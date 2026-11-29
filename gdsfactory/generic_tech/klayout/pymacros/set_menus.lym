@@ -21,7 +21,10 @@ __version__ = "10.0.0rc1"
 
 
 def set_menu():
-    menu = pya.Application.instance().main_window().menu()
+    main_window = pya.Application.instance().main_window()
+    if main_window is None:  # batch mode (klayout -b)
+        return
+    menu = main_window.menu()
 
     s0 = "gdsfactory"
     if not (menu.is_menu(s0)):
