@@ -60,7 +60,7 @@ def write_test_manifest(
             ci.targets = c.called_cells()
 
         for _ci in ci.each():
-            cell = c.kcl[_ci.inst_cell().cell_index()]
+            cell = c.kcl.dkcells[_ci.inst_cell().cell_index()]
 
             if cell.info.get("doe"):
                 disp = (_ci.trans() * _ci.inst_trans()).disp
