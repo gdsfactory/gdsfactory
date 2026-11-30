@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any, cast
 
@@ -24,6 +25,61 @@ from gdsfactory.typings import (
     Step,
     Strs,
 )
+
+
+def _port_at_route_end(
+    route_port: kf.port.ProtoPort[Any],
+    ports: Sequence[gf.Port],
+    dbu: float,
+) -> int | None:
+    """Return the index of the port that a route starts or ends on.
+
+    A route port faces the port it connects to. An auto-taper moves the route
+    port along that port's axis, so match on the axis rather than the center.
+    """
+    x, y = route_port.dcenter
+    best: tuple[float, int] | None = None
+    for index, port in enumerate(ports):
+        if round((route_port.orientation - port.orientation) % 360) != 180:
+            continue
+        angle = math.radians(port.orientation)
+        dx, dy = x - port.dx, y - port.dy
+        along = dx * math.cos(angle) + dy * math.sin(angle)
+        across = -dx * math.sin(angle) + dy * math.cos(angle)
+        if abs(across) > dbu or along < -dbu:
+            continue
+        if best is None or along < best[0]:
+            best = (along, index)
+    return None if best is None else best[1]
+
+
+def _fiber_port_names(
+    routes: Sequence[kf.routing.generic.ManhattanRoute],
+    ports: Sequence[gf.Port],
+    gc_ports: Sequence[gf.Port],
+    fallback: Sequence[str],
+    dbu: float,
+) -> list[str]:
+    """Name each grating after the component port that its route comes from.
+
+    Falls back to the previous list-order naming if the routes can't be
+    matched one to one with the ports and gratings.
+    """
+    names: dict[int, str] = {}
+    for route in routes:
+        start = _port_at_route_end(route.start_port, ports, dbu)
+        end = _port_at_route_end(route.end_port, gc_ports, dbu)
+        if start is None or end is None or end in names:
+            return list(fallback)
+        name = ports[start].name
+        if name is None:
+            return list(fallback)
+        names[end] = name
+    every_grating = sorted(names) == list(range(len(gc_ports)))
+    unique = len(set(names.values())) == len(names)
+    if not (every_grating and unique):
+        return list(fallback)
+    return [names[index] for index in range(len(gc_ports))]
 
 
 def route_fiber_array(
@@ -332,7 +388,7 @@ def route_fiber_array(
         bbox = component_to_route.bbox()
         _bboxes.append(kdb.DBox(bbox.left, bbox.bottom, bbox.right, bbox.top))
 
-    route_bundle(
+    routes = route_bundle(
         component,
         ports1=cast(Sequence[gf.Port], list(to_route)),
         ports2=cast(Sequence[gf.Port], list(gc_ports)),
@@ -363,10 +419,13 @@ def route_fiber_array(
             )
 
     fiber_ports = [gc.ports[gc_port_name_fiber] for gc in io_gratings]
+    fiber_port_names = _fiber_port_names(
+        routes, to_route, gc_ports, fallback=port_names, dbu=component.kcl.dbu
+    )
 
     component.ports = kf.DPorts(kcl=component.kcl)
 
-    for component_port, port in zip(port_names, fiber_ports, strict=False):
+    for component_port, port in zip(fiber_port_names, fiber_ports, strict=False):
         component.add_port(name=component_port, port=port)
 
     component.add_ports(ports_not_terminated)
