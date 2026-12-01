@@ -1991,6 +1991,12 @@ def topic(
         topic_path.info["Rmin"] = radius
         return topic_path
 
+    if angle < 0:
+        mirror = True
+        angle = abs(angle)
+    else:
+        mirror = False
+
     # 1. Define transition angle as p*angle.
     theta_t = np.radians(angle)
     theta_p = p * theta_t
@@ -2049,6 +2055,8 @@ def topic(
     topic_path.points = points
     topic_path.end_angle = angle
     topic_path.info["Rmin"] = Rc
+    if mirror:
+        topic_path.mirror((1, 0))
 
     return topic_path
 

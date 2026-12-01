@@ -669,6 +669,44 @@ def test_topic_zero_angle_raises_error() -> None:
         gf.path.topic(angle=0)
 
 
+@pytest.mark.parametrize("angle", [-45.0, -90.0, -180.0])
+def test_topic_negative_angle(angle: float) -> None:
+    """Negative-angle TOPIC bends should mirror the positive-angle bend across the x-axis."""
+    p_pos = gf.path.topic(radius=10, angle=-angle, p=0.1, npoints=100)
+    p_neg = gf.path.topic(radius=10, angle=angle, p=0.1, npoints=100)
+    p_arc = gf.path.arc(radius=10, angle=angle, npoints=100)
+
+    expected_points = p_pos.points * np.array([1.0, -1.0])
+    assert np.allclose(p_neg.points, expected_points, atol=1e-9)
+    assert np.allclose(p_neg.points[-1], p_arc.points[-1], atol=1e-9)
+    assert p_neg.start_angle % 360 == pytest.approx(0.0)
+    assert p_neg.end_angle % 360 == pytest.approx(angle % 360)
+
+    start_tangent = np.degrees(
+        np.arctan2(
+            p_neg.points[1, 1] - p_neg.points[0, 1],
+            p_neg.points[1, 0] - p_neg.points[0, 0],
+        )
+    )
+    assert abs((start_tangent - p_neg.start_angle + 180) % 360 - 180) < 1.0
+
+
+def test_topic_negative_angle_extrude_and_smooth() -> None:
+    """Negative-angle TOPIC extrusion has no self-intersections and works in path.smooth."""
+    c = gf.components.bend_topic(radius=10, angle=-90, p=0.1)
+    assert np.allclose(c.ports["o2"].center, (10.0, -10.0), atol=1e-3)
+    assert c.ports["o2"].orientation == pytest.approx(270.0)
+
+    layer = c.kcl.layer(gf.get_cross_section("strip").layer)
+    region = gf.kdb.Region(c.begin_shapes_rec(layer))
+    assert region.strange_polygon_check().size() == 0
+
+    p_smooth = gf.path.smooth(
+        [(0, 0), (20, 0), (20, -20)], radius=5, bend=gf.path.topic
+    )
+    assert p_smooth.points[:, 1].max() <= 1e-9
+
+
 def test_arc_zero_angle_returns_origin() -> None:
     """Test that arc(angle=0) returns 2 points at origin."""
     p = gf.path.arc(radius=10, angle=0)
