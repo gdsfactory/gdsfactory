@@ -603,6 +603,14 @@ def route_bundle(
         route_constraints = list(constraints or [])
 
     try:
+        check_port_pairs(
+            ports1_,
+            ports2_,
+            allow_width_mismatch=allow_width_mismatch,
+            allow_layer_mismatch=allow_layer_mismatch,
+            allow_type_mismatch=allow_type_mismatch,
+            sort_ports=sort_ports,
+        )
         route = kf.routing.optical.route_bundle(
             component,
             ports1_,
@@ -686,6 +694,81 @@ def route_bundle(
             )
 
     return route
+
+
+def _layer_label(port: Port) -> str:
+    """Returns the layer name, or ``layer/datatype`` for layers without a name."""
+    try:
+        return gf.get_layer_name(port.layer)
+    except (KeyError, ValueError):
+        return str(gf.get_layer_info(port.layer))
+
+
+def check_port_pairs(
+    ports1: Sequence[Port],
+    ports2: Sequence[Port],
+    allow_width_mismatch: bool | None = None,
+    allow_layer_mismatch: bool | None = None,
+    allow_type_mismatch: bool | None = None,
+    sort_ports: bool = False,
+) -> None:
+    """Raises if the two ends of a route differ in width, layer or port type.
+
+    The router only checks the start of each route, so a mismatch at the end
+    would otherwise give a route that silently connects incompatible ports.
+
+    Args:
+        ports1: start ports.
+        ports2: end ports, in the same order as ports1.
+        allow_width_mismatch: allow different widths. None uses the kfactory config.
+        allow_layer_mismatch: allow different layers. None uses the kfactory config.
+        allow_type_mismatch: allow different port types. None uses the kfactory config.
+        sort_ports: the router pairs the ports after sorting them. The pairs are
+            not known here, so check that every end port matches some port on
+            the other side instead.
+    """
+    if allow_width_mismatch is None:
+        allow_width_mismatch = kf.config.allow_width_mismatch
+    if allow_layer_mismatch is None:
+        allow_layer_mismatch = kf.config.allow_layer_mismatch
+    if allow_type_mismatch is None:
+        allow_type_mismatch = kf.config.allow_type_mismatch
+
+    checks: list[tuple[str, str, Any]] = []
+    if not allow_width_mismatch:
+        checks.append(("width", "allow_width_mismatch", lambda p: p.width))
+    if not allow_layer_mismatch:
+        checks.append(("layer", "allow_layer_mismatch", _layer_label))
+    if not allow_type_mismatch:
+        checks.append(("port_type", "allow_type_mismatch", lambda p: p.port_type))
+
+    def _pairs() -> list[tuple[Port, Port]]:
+        if not sort_ports:
+            return list(zip(ports1, ports2, strict=True))
+        # Pair every port with a port of the other side that has the same values,
+        # or with the first one, so that the error names a real mismatch.
+        pairs: list[tuple[Port, Port]] = []
+        for side, other in ((ports1, ports2), (ports2, ports1)):
+            for p in side:
+                keys = tuple(get(p) for _, _, get in checks)
+                if not any(
+                    tuple(get(o) for _, _, get in checks) == keys for o in other
+                ):
+                    pairs.append((p, other[0]) if side is ports1 else (other[0], p))
+        return pairs
+
+    for p1, p2 in _pairs():
+        mismatches = [
+            f"{name} {get(p1)!r} != {get(p2)!r} ({flag})"
+            for name, flag, get in checks
+            if get(p1) != get(p2)
+        ]
+        if mismatches:
+            raise ValueError(
+                f"Cannot route port {p1.name!r} to port {p2.name!r}: "
+                + ", ".join(mismatches)
+                + ". Set the allow_* flag to True to route anyway."
+            )
 
 
 route_bundle_electrical = partial(
