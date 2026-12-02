@@ -3,7 +3,10 @@ from __future__ import annotations
 __all__ = ["mzi"]
 
 from gdsfactory.component import Component
-from gdsfactory.component_functions._get_component import get_component
+from gdsfactory.component_functions._get_component import (
+    accepts_setting,
+    get_component,
+)
 from gdsfactory.typings import ComponentSpec, CrossSectionSpec
 
 
@@ -171,23 +174,32 @@ def mzi(
     b6.connect(port1, syl.ports[port2])
     b6.name = "b6"
 
+    # Phase shifters and heaters built for one waveguide type may take no
+    # cross_section, so only pass it to straights that accept it.
+    xs_top = (
+        {"cross_section": cross_section_x_top}
+        if accepts_setting(straight_x_top, "cross_section")
+        else {}
+    )
+    xs_bot = (
+        {"cross_section": cross_section_x_bot}
+        if accepts_setting(straight_x_bot, "cross_section")
+        else {}
+    )
+
     straight_x_top = (
-        get_component(
-            straight_x_top, length=length_x, cross_section=cross_section_x_top
-        )
+        get_component(straight_x_top, length=length_x, **xs_top)
         if length_x
-        else get_component(straight_x_top, cross_section=cross_section_x_top)
+        else get_component(straight_x_top, **xs_top)
     )
     sxt = c << straight_x_top
 
     length_x = length_x or abs(sxt.ports[port1].x - sxt.ports[port2].x)
 
     straight_x_bot = (
-        get_component(
-            straight_x_bot, length=length_x, cross_section=cross_section_x_bot
-        )
+        get_component(straight_x_bot, length=length_x, **xs_bot)
         if length_x
-        else get_component(straight_x_bot, cross_section=cross_section_x_bot)
+        else get_component(straight_x_bot, **xs_bot)
     )
     sxb = c << straight_x_bot
     sxb.connect(port1, b6.ports[port2], mirror=mirror_bot)
