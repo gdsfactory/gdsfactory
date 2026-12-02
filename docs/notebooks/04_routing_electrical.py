@@ -160,17 +160,20 @@ cc = gf.routing.add_pads_bot(component=c, port_names=("l_e4", "r_e4"), fanout_le
 cc.plot()
 
 
+# %% [markdown]
+# `add_pads_top` keeps the component orientation, so route the ports that face north.
+
 # %%
 c = gf.components.straight_heater_metal(length=110)
-cc = gf.routing.add_pads_top(component=c, port_names=("l_e4", "r_e4"), fanout_length=80)
+cc = gf.routing.add_pads_top(component=c, port_names=("l_e2", "r_e2"), fanout_length=80)
 cc.plot()
 
 # %%
 c = gf.c.nxn(
     xsize=600,
     ysize=200,
-    north=0,
-    south=3,
+    north=3,
+    south=0,
     wg_width=10,
     layer="M3",
     port_type="electrical",
