@@ -30,6 +30,7 @@ from gdsfactory.routing.resolve_pins import resolve_pins
 from gdsfactory.routing.sort_ports import get_port_x, get_port_y
 from gdsfactory.routing.utils import (
     get_default_bend,
+    get_pdk_port_cross_section,
     to_kf_error_action,
     validate_bend90,
 )
@@ -384,6 +385,10 @@ def route_bundle(
     ports2_ = ports2_resolved
     port_type = port_type or ports1_[0].port_type
 
+    if cross_section is None:
+        cross_section = get_pdk_port_cross_section(
+            cast("float", route_width), cast("LayerSpec", layer), c.kcl
+        )
     if cross_section is None:
         cross_section = partial(
             gf.cross_section.cross_section,

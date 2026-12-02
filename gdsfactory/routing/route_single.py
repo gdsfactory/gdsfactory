@@ -41,6 +41,7 @@ from gdsfactory.config import CONF
 from gdsfactory.routing.auto_taper import add_auto_tapers
 from gdsfactory.routing.utils import (
     get_default_bend,
+    get_pdk_port_cross_section,
     to_kf_error_action,
     validate_bend90,
 )
@@ -152,6 +153,10 @@ def route_single(
     p2 = port2
     port_type = port_type or p1.port_type
 
+    if cross_section is None:
+        cross_section = get_pdk_port_cross_section(
+            cast("float", route_width), cast("LayerSpec", layer), c.kcl
+        )
     if cross_section is None:
         cross_section = gf.cross_section.cross_section(
             layer=cast("LayerSpec", layer),

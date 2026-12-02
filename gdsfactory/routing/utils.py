@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Literal
 
-from gdsfactory.typings import ComponentSpec, Port
+from gdsfactory.typings import ComponentSpec, LayerSpec, Port
 
 if TYPE_CHECKING:
+    import kfactory as kf
+
     from gdsfactory.component import Component
     from gdsfactory.cross_section import CrossSection
 
@@ -27,6 +29,25 @@ def to_kf_error_action(
     if action == "ignore":
         return None
     return action
+
+
+def get_pdk_port_cross_section(
+    width: float, layer: LayerSpec, kcl: kf.KCLayout
+) -> CrossSection | None:
+    """Returns the PDK's port profile for a route given by width and layer.
+
+    Returns None if the active PDK maps no profile to the layer. A bare
+    profile built for a mapped layer would lack the PDK's radii, and would
+    block the PDK's own profile of the same geometry from being registered.
+    """
+    from gdsfactory.cross_section.utils import get_port_cross_section
+    from gdsfactory.pdk import get_active_pdk, get_layer_info
+
+    layer_info = get_layer_info(layer)
+    key = (layer_info.layer, layer_info.datatype)
+    if key not in get_active_pdk().port_cross_sections:
+        return None
+    return get_port_cross_section(width, layer_info, kcl)
 
 
 def get_default_bend(port_type: str, cross_section: CrossSection) -> ComponentSpec:
