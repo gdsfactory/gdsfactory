@@ -142,8 +142,36 @@ def wire_corner45(
 
     c = Component()
     a = width / 2
-    xpts = [0, radius + a, radius + a, -np.sqrt(2) * width]
-    ypts = [-a, radius, radius + np.sqrt(2) * width, -a]
+    d = np.sqrt(2) * width
+    if with_corner90_ports:
+        # 45 degree band of width `width` from (0, -a) to (radius + a, radius),
+        # with its two acute tips squared off by `width`-wide stubs so the
+        # outline never gets narrower than the wire (no min-width DRC errors).
+        xpts = [
+            -d,
+            0,
+            radius + a,
+            radius + a,
+            radius - a,
+            radius - a,
+            width - d,
+            -d,
+        ]
+        ypts = [
+            -a,
+            -a,
+            radius,
+            radius + d,
+            radius + d,
+            radius - width + d,
+            a,
+            a,
+        ]
+    else:
+        # Mitre joint: the tips are the 45 degree ports (width `d`) and get
+        # covered by the straights connected to them.
+        xpts = [0, radius + a, radius + a, -d]
+        ypts = [-a, radius, radius + d, -a]
     c.add_polygon(list(zip(xpts, ypts, strict=False)), layer=layer)
 
     if with_corner90_ports:
