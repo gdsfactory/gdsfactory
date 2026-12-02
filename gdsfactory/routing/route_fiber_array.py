@@ -314,7 +314,8 @@ def route_fiber_array(
         separation=separation,
         radius=dy,
     )
-    delta_y = abs(to_route[0].y - gc_ports_tmp[0].y)
+    # Measure from the port closest to the gratings, whatever the port order.
+    delta_y = abs(min(p.y for p in to_route) - gc_ports_tmp[0].y)
 
     if min_y > delta_y:
         for io_gratings in io_gratings_lines:

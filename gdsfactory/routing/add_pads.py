@@ -177,6 +177,10 @@ def add_pads_top(
 ) -> Component:
     """Returns new component with ports connected top pads.
 
+    The component keeps its orientation. It is mirrored about the x-axis,
+    routed to pads below with `add_pads_bot`, and the result is mirrored back,
+    so ports that face north are routed straight up to the pads.
+
     Args:
         component: component spec to connect to.
         select_ports: function to select_ports.
@@ -235,9 +239,19 @@ def add_pads_top(
         cc.plot()
         ```
     """
+    component = gf.get_component(component)
+
+    # Mirror the component so that its north-facing ports face south, towards
+    # the pads that add_pads_bot places below it.
+    component_mirrored = Component()
+    mirrored_ref = component_mirrored << component
+    mirrored_ref.mirror_y()
+    component_mirrored.add_ports(mirrored_ref.ports)
+    component_mirrored.copy_child_info(component)
+
     c = Component()
     _c = add_pads_bot(
-        component=component,
+        component=component_mirrored,
         select_ports=select_ports,
         port_names=port_names,
         cross_section=cross_section,
