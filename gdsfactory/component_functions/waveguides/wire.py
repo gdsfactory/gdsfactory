@@ -142,14 +142,45 @@ def wire_corner45(
 
     c = Component()
     a = width / 2
-    xpts = [0, radius + a, radius + a, -np.sqrt(2) * width]
-    ypts = [-a, radius, radius + np.sqrt(2) * width, -a]
+    d = np.sqrt(2) * width
+    if with_corner90_ports:
+        # 45 degree band of width `width` from (0, -a) to (radius + a, radius),
+        # with its two acute tips squared off by `width`-wide stubs so the
+        # outline never gets narrower than the wire (no min-width DRC errors).
+        # The ports sit on the stub ends. `d` is snapped to the grid so the
+        # metal ends exactly on the port faces (no gaps or slivers).
+        d = float(gf.snap.snap_to_grid(d))
+        xpts = [
+            -d,
+            0,
+            radius + a,
+            radius + a,
+            radius - a,
+            radius - a,
+            width - d,
+            -d,
+        ]
+        ypts = [
+            -a,
+            -a,
+            radius,
+            radius + d,
+            radius + d,
+            radius - width + d,
+            a,
+            a,
+        ]
+    else:
+        # Mitre joint: the tips are the 45 degree ports (width `d`) and get
+        # covered by the straights connected to them.
+        xpts = [0, radius + a, radius + a, -d]
+        ypts = [-a, radius, radius + d, -a]
     c.add_polygon(list(zip(xpts, ypts, strict=False)), layer=layer)
 
     if with_corner90_ports:
         c.add_port(
             name="e1",
-            center=(0, 0),
+            center=(-d, 0),
             width=width,
             orientation=180,
             layer=layer,
@@ -158,7 +189,7 @@ def wire_corner45(
         )
         c.add_port(
             name="e2",
-            center=(radius, radius),
+            center=(radius, radius + d),
             width=width,
             orientation=90,
             layer=layer,
@@ -185,7 +216,11 @@ def wire_corner45(
             layer=layer,
             port_type="electrical",
         )
-    c.info["length"] = float(np.sqrt(2) * radius)
+    if with_corner90_ports:
+        # Centerline from e1 to e2: two stubs and the 45 degree section.
+        c.info["length"] = float(2 * d + np.sqrt(2) * radius + a * (4 - 3 * np.sqrt(2)))
+    else:
+        c.info["length"] = float(np.sqrt(2) * radius)
     for port in c.ports:
         if port.port_type == "electrical":
             c.create_pin(ports=[port], name=port.name)
