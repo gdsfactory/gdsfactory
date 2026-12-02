@@ -9,6 +9,7 @@ import klayout.db as kdb
 import gdsfactory as gf
 from gdsfactory.component import Component, ComponentReference
 from gdsfactory.port import select_ports_optical
+from gdsfactory.routing.auto_taper import get_auto_taper_length
 from gdsfactory.routing.route_bundle import get_min_spacing, route_bundle
 from gdsfactory.routing.utils import (
     direction_ports_from_list_ports,
@@ -308,7 +309,16 @@ def route_fiber_array(
         gc_ports_tmp += cast(
             list[gf.Port], [gc.ports[gc_port_name] for gc in io_gratings]
         )
-    min_y = get_min_spacing(
+
+    # route_bundle adds tapers at both ends, which take room from the fanout.
+    taper_length = 0.0
+    if auto_taper:
+        layer_transitions = kwargs.get("layer_transitions")
+        taper_length = max(
+            get_auto_taper_length(p, xs, layer_transitions) for p in to_route
+        ) + get_auto_taper_length(gc_ports_tmp[0], xs, layer_transitions)
+
+    min_y = taper_length + get_min_spacing(
         cast(Sequence[gf.Port], to_route),
         cast(Sequence[gf.Port], gc_ports_tmp),
         separation=separation,
