@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import warnings
 from collections.abc import Mapping
 from typing import Any
@@ -26,6 +27,43 @@ def _spec_name(component: ComponentSpec) -> str | None:
         name = component.get("component") or component.get("function")
         return str(name).split(".")[-1] if name else None
     return None
+
+
+def accepts_setting(component: ComponentSpec, setting: str) -> bool:
+    """Returns True if the factory behind ``component`` takes ``setting``.
+
+    A factory takes the setting if it has a parameter with that name or
+    ``**kwargs``. Returns True when the factory can't be found or inspected, so
+    that ``get_component`` reports the usual error.
+
+    Args:
+        component: Component, ComponentFactory, string or dict.
+        setting: keyword argument name, e.g. ``"cross_section"``.
+    """
+    import gdsfactory.components
+
+    if isinstance(component, Component):
+        return True
+    if callable(component):
+        factory: Any = component
+    else:
+        pdk = get_active_pdk()
+        name = _spec_name(component)
+        if name is None:
+            return True
+        if name in pdk.cells or name in pdk.containers:
+            factory = pdk.get_cell(name)
+        else:
+            factory = getattr(gdsfactory.components, name, None)
+        if not callable(factory):
+            return True
+    try:
+        parameters = inspect.signature(factory).parameters
+    except (TypeError, ValueError):
+        return True
+    return setting in parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+    )
 
 
 def get_component(
