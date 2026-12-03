@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any, TypeAlias
+from typing import Any, Literal, TypeAlias
 
 import kfactory as kf
 from kfactory import DAsymmetricCrossSection as AsymmetricCrossSection
@@ -118,12 +118,19 @@ class Transition(BaseModel, arbitrary_types_allowed=True):
                 transition used if widths are different between the two input CrossSections.
         offset_type: 'sine', 'linear', 'parabolic' or Callable. Sets the type of offset \
                 transition used if offsets are different between the two input CrossSections.
+        unpaired: what to do with strips that have no partner on the same layer in \
+                the other cross-section. 'drop' omits them (with a warning), 'tip' \
+                tapers them to (or from) a tip of ``tip_width`` and 'error' raises.
+        tip_width: tip width in um for unpaired strips when ``unpaired='tip'``. \
+                A float for every layer, or a mapping from layer to width.
     """
 
     cross_section1: CrossSectionSpec
     cross_section2: CrossSectionSpec
     width_type: typings.WidthTypes | Callable[[float, float, float], float] = "sine"
     offset_type: typings.WidthTypes | Callable[[float, float, float], float] = "sine"
+    unpaired: Literal["drop", "tip", "error"] = "drop"
+    tip_width: float | dict[Any, float] | None = None
 
     @field_serializer("width_type")
     def serialize_width(
@@ -149,6 +156,11 @@ class TransitionAsymmetric(BaseModel, arbitrary_types_allowed=True):
         width_type2: transition type for upper edge width.
         offset_type1: transition type for lower edge offset.
         offset_type2: transition type for upper edge offset.
+        unpaired: what to do with strips that have no partner on the same layer in \
+                the other cross-section. 'drop' omits them (with a warning), 'tip' \
+                tapers them to (or from) a tip of ``tip_width`` and 'error' raises.
+        tip_width: tip width in um for unpaired strips when ``unpaired='tip'``. \
+                A float for every layer, or a mapping from layer to width.
     """
 
     cross_section1: CrossSectionSpec
@@ -157,6 +169,8 @@ class TransitionAsymmetric(BaseModel, arbitrary_types_allowed=True):
     width_type2: typings.WidthTypes | Callable[[float, float, float], float] = "sine"
     offset_type1: typings.WidthTypes | Callable[[float, float, float], float] = "sine"
     offset_type2: typings.WidthTypes | Callable[[float, float, float], float] = "sine"
+    unpaired: Literal["drop", "tip", "error"] = "drop"
+    tip_width: float | dict[Any, float] | None = None
 
     @field_serializer("width_type1")
     def serialize_width_type1(

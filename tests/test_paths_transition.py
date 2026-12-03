@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+import warnings
+from typing import Any
+
+import pytest
+
 import gdsfactory as gf
+from gdsfactory.typings import LayerSpec
 
 
 def test_path_transition_class() -> None:
@@ -12,7 +18,8 @@ def test_path_transition_class() -> None:
     X2 = gf.cross_section.strip(width=None, sections=(s0,))
 
     T = gf.path.transition(X1, X2)
-    c = gf.path.extrude_transition(P, T)
+    with pytest.warns(UserWarning, match=r"no partner.*\(3, 0\)"):
+        c = gf.path.extrude_transition(P, T)
     assert c
 
 
@@ -25,7 +32,8 @@ def test_path_transition_asymmetric_class() -> None:
     X2 = gf.cross_section.strip(width=None, sections=(s0,))
 
     T = gf.path.transition_asymmetric(X1, X2)
-    c = gf.path.extrude_transition(P, T)
+    with pytest.warns(UserWarning, match=r"no partner.*\(3, 0\)"):
+        c = gf.path.extrude_transition(P, T)
     assert c
 
 
@@ -93,3 +101,224 @@ def test_taper_cross_section_round_tripped_layer_spec() -> None:
 
     t2 = gf.components.taper_cross_section(xs1_rt, xs2, length=10, linear=True)
     assert any(t2.get_polygons(merge=False).values())
+
+
+def _xs_with_n() -> gf.CrossSection:
+    return gf.cross_section.cross_section(
+        width=0.5, layer="WG", sections=(("SLAB90", -1.5, 1.5), ("N", -1.0, 1.0))
+    )
+
+
+def _xs_without_n() -> gf.CrossSection:
+    return gf.cross_section.cross_section(
+        width=1.0, layer="WG", sections=(("SLAB90", -3.0, 3.0),)
+    )
+
+
+def _region(c: Any, layer: LayerSpec) -> gf.kdb.Region:
+    return gf.kdb.Region(c.begin_shapes_rec(gf.get_layer(layer)))
+
+
+def _width_at(c: Any, layer: LayerSpec, x: float) -> float:
+    """Width of ``layer`` along y in a thin slice at ``x``."""
+    dbu = c.kcl.dbu
+    box = gf.kdb.Box(
+        round((x - 0.001) / dbu), -(10**6), round((x + 0.001) / dbu), 10**6
+    )
+    return float(_region(c, layer).__and__(gf.kdb.Region(box)).bbox().height() * dbu)
+
+
+def test_transition_drop_unpaired_warns() -> None:
+    p = gf.path.straight(length=10, npoints=2)
+    t = gf.path.transition(_xs_with_n(), _xs_without_n(), width_type="linear")
+    with pytest.warns(UserWarning, match=r"no partner.*N \(20, 0\)"):
+        c = gf.path.extrude_transition(p, t)
+    assert _region(c, "N").is_empty()
+
+
+@pytest.mark.parametrize("explicit", ["skip_transition", "section_pairs"])
+def test_transition_drop_explicit_is_silent(explicit: str) -> None:
+    p = gf.path.straight(length=10, npoints=2)
+    xs1 = _xs_with_n()
+    t = gf.path.transition(xs1, _xs_without_n(), width_type="linear")
+    layers = [gf.get_layer(s.layer) for s in xs1.get_sections()]
+    n, slab = layers.index(gf.get_layer("N")), layers.index(gf.get_layer("SLAB90"))
+    kwargs = (
+        {"skip_transition": [n]}
+        if explicit == "skip_transition"
+        else {"section_pairs": [(0, 0), (slab, 1)]}
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        c = gf.path.extrude_transition(p, t, **kwargs)
+    assert _region(c, "N").is_empty()
+
+
+def test_transition_different_main_layers_drop_is_silent() -> None:
+    """Main strips on different (intent) layers keep the legacy behaviour."""
+    cs1 = gf.cross_section.strip(width=1, layer=(1, 0), sections=(("WGCLAD", -1, 1),))
+    cs2 = gf.cross_section.strip(width=1, layer=(2, 0), sections=(("WGCLAD", -2, 2),))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        c = gf.path.extrude_transition(
+            gf.path.straight(length=10), gf.path.transition(cs1, cs2)
+        )
+    assert c.ports["o1"].layer == gf.get_layer((1, 0))
+    assert c.ports["o2"].layer == gf.get_layer((2, 0))
+
+
+def test_transition_tip_from_cross_section1() -> None:
+    length, tip = 10, 0.15
+    c = gf.components.taper_cross_section(
+        _xs_with_n(),
+        _xs_without_n(),
+        length=length,
+        linear=True,
+        npoints=2,
+        unpaired="tip",
+        tip_width=tip,
+    )
+    assert _width_at(c, "N", 0.01) == pytest.approx(2.0, abs=0.01)
+    assert _width_at(c, "N", length - 0.01) == pytest.approx(tip, abs=0.01)
+    assert c.area("N") == pytest.approx((2.0 + tip) / 2 * length, abs=1e-3)
+    assert c.ports["o1"].width == 0.5
+    assert c.ports["o2"].width == 1.0
+    assert {gf.get_layer_tuple(layer) for layer in c.layers} == {
+        (1, 0),
+        (3, 0),
+        (20, 0),
+    }
+
+
+@pytest.mark.parametrize("tip_width", [{"N": 0.2}, {(20, 0): 0.2}])
+def test_transition_tip_from_cross_section2(tip_width: dict[LayerSpec, float]) -> None:
+    length = 10
+    t = gf.path.transition(
+        _xs_without_n(),
+        _xs_with_n(),
+        width_type="linear",
+        offset_type="linear",
+        unpaired="tip",
+        tip_width=tip_width,
+    )
+    c = gf.path.extrude_transition(gf.path.straight(length=length, npoints=2), t)
+    assert _width_at(c, "N", 0.01) == pytest.approx(0.2, abs=0.01)
+    assert _width_at(c, "N", length - 0.01) == pytest.approx(2.0, abs=0.01)
+    area = _region(c, "N").area() * c.kcl.dbu**2
+    assert area == pytest.approx((2.0 + 0.2) / 2 * length, abs=1e-3)
+
+
+def test_taper_cross_section_tip_width_by_layer_name() -> None:
+    c = gf.components.taper_cross_section(
+        _xs_without_n(),
+        _xs_with_n(),
+        length=10,
+        linear=True,
+        npoints=2,
+        unpaired="tip",
+        tip_width={"N": 0.2},
+    )
+    assert c.area("N") == pytest.approx((2.0 + 0.2) / 2 * 10, abs=1e-3)
+
+
+def test_transition_tip_zero_width_is_a_point() -> None:
+    c = gf.components.taper_cross_section(
+        _xs_with_n(),
+        _xs_without_n(),
+        length=10,
+        linear=True,
+        npoints=2,
+        unpaired="tip",
+        tip_width=0,
+    )
+    assert c.area("N") == pytest.approx(10.0, abs=1e-3)
+
+
+def test_transition_tip_exclude_layers() -> None:
+    c = gf.components.taper_cross_section(
+        _xs_without_n(),
+        _xs_with_n(),
+        length=10,
+        unpaired="tip",
+        tip_width=0.15,
+        exclude_layers=["N"],
+    )
+    assert _region(c, "N").is_empty()
+
+
+def test_transition_strip_to_nitride_matches_taper_sc_nc() -> None:
+    """Different main layers: silicon ends in a tip, nitride starts from a tip."""
+    c = gf.components.taper_cross_section(
+        "strip",
+        "nitride",
+        length=20,
+        linear=True,
+        npoints=2,
+        unpaired="tip",
+        tip_width=0.15,
+    )
+    ref = gf.components.taper_sc_nc(width1=0.5, width2=1.0, length=20)
+    for layer in ("WG", "WGN"):
+        assert (_region(c, layer) ^ _region(ref, layer)).is_empty(), layer
+
+    o1, o2 = c.ports["o1"], c.ports["o2"]
+    assert (o1.layer, o1.width, o1.orientation) == (gf.get_layer("WG"), 0.5, 180)
+    assert (o2.layer, o2.width, o2.orientation) == (gf.get_layer("WGN"), 1.0, 0)
+    assert gf.get_cross_section(o2.cross_section).get_sections()[0].layer == (
+        gf.get_cross_section("nitride").get_sections()[0].layer
+    )
+
+
+def test_transition_asymmetric_tip() -> None:
+    t = gf.path.transition_asymmetric(
+        "strip", "nitride", width_type1="linear", unpaired="tip", tip_width=0.15
+    )
+    c = gf.path.extrude_transition(gf.path.straight(length=20, npoints=2), t)
+    assert not _region(c, "WG").is_empty()
+    assert not _region(c, "WGN").is_empty()
+    assert {p.name for p in c.ports} == {"o1", "o2"}
+
+
+def test_transition_tip_along_bend() -> None:
+    p = gf.path.euler(radius=10, angle=90, npoints=200)
+    t = gf.path.transition(
+        _xs_with_n(), _xs_without_n(), unpaired="tip", tip_width=0.15
+    )
+    c = gf.path.extrude_transition(p, t)
+    n = _region(c, "N")
+    assert n.count() == 1
+    assert n.merged().count() == 1
+    assert {p.name for p in c.ports} == {"o1", "o2"}
+
+
+def test_transition_unpaired_error() -> None:
+    t = gf.path.transition(_xs_with_n(), _xs_without_n(), unpaired="error")
+    with pytest.raises(ValueError, match=r"no partner.*N \(20, 0\)"):
+        gf.path.extrude_transition(gf.path.straight(length=10), t)
+
+
+def test_transition_no_common_layers_suggests_tip() -> None:
+    with pytest.raises(ValueError, match="unpaired='tip'"):
+        gf.path.transition("strip", "nitride")
+
+
+@pytest.mark.parametrize(
+    ("tip_width", "match"),
+    [(None, "requires tip_width"), (-0.1, ">= 0")],
+)
+def test_transition_tip_width_validation(tip_width: float | None, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        gf.path.transition("strip", "nitride", unpaired="tip", tip_width=tip_width)
+
+
+def test_transition_tip_width_missing_layer() -> None:
+    t = gf.path.transition(
+        _xs_with_n(), _xs_without_n(), unpaired="tip", tip_width={"SLAB90": 0.1}
+    )
+    with pytest.raises(ValueError, match=r"no entry for unpaired layer N"):
+        gf.path.extrude_transition(gf.path.straight(length=10), t)
+
+
+def test_transition_unpaired_invalid_mode() -> None:
+    with pytest.raises(ValueError, match="unpaired must be"):
+        gf.path.transition("strip", "strip", unpaired="taper")  # type: ignore[arg-type]

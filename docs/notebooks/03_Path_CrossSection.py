@@ -937,6 +937,35 @@ c_skip = gf.path.extrude_transition(p, t_skip, skip_transition=[1])
 c_skip.plot()
 
 # %% [markdown]
+# ### Layers that end in a tip
+#
+# A strip with no partner on the same layer in the other cross-section is dropped by default, with a warning.
+# Pass `unpaired="tip"` and a `tip_width` to taper it instead: a strip that exists only in `cross_section1` narrows to a tip at the end, and a strip that exists only in `cross_section2` grows from a tip at the start.
+# `tip_width` is a float for every layer or a mapping from layer to width. Use `unpaired="error"` to reject unpaired strips.
+
+# %%
+x1 = gf.cross_section.cross_section(
+    width=0.5, layer="WG", sections=(("SLAB90", -1.5, 1.5), ("N", -1.0, 1.0))
+)
+x2 = gf.cross_section.cross_section(
+    width=1.0, layer="WG", sections=(("SLAB90", -3.0, 3.0),)
+)
+t_tip = gf.path.transition(
+    x1, x2, width_type="linear", unpaired="tip", tip_width=0.15
+)
+c_tip = gf.path.extrude_transition(p, t_tip)
+c_tip.plot()
+
+# %% [markdown]
+# Main strips are matched by layer too, so a transition between different waveguide layers, such as silicon strip to silicon nitride, gives a silicon strip that ends in a tip and a nitride strip that starts from one.
+
+# %%
+c_sin = gf.components.taper_cross_section(
+    "strip", "nitride", length=20, linear=True, unpaired="tip", tip_width=0.15
+)
+c_sin.plot()
+
+# %% [markdown]
 # ## Creating new cross_sections
 #
 # You can create cross sections in three ways:

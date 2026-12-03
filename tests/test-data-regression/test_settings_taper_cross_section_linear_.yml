@@ -4,11 +4,12 @@ info:
   route_info_strip_rib_tip_taper_length: 10
   route_info_type: strip_rib_tip
   route_info_weight: 10
-name: taper_cross_section_gdsfactorypcomponentsptapersptaper__a8929b2f
+name: taper_cross_section_gdsfactorypcomponentsptapersptaper__75417b16
 settings:
   cross_section1: strip_rib_tip
   cross_section2: rib2
   length: 10
   linear: true
   npoints: 2
+  unpaired: drop
   width_type: sine

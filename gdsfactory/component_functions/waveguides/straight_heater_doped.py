@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import warnings
+
 __all__ = ["straight_heater_doped_rib", "straight_heater_doped_strip"]
 
 import gdsfactory as gf
@@ -98,9 +100,14 @@ def straight_heater_doped_rib(
     )
     taper_component: Component | None = None
     if taper:
-        taper_component = get_component(
-            taper, cross_section1=cross_section, cross_section2=cross_section_heater
-        )
+        # The heater strips start after the taper, so dropping them is intended.
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", message=r"extrude_transition\(\) found strips with no partner"
+            )
+            taper_component = get_component(
+                taper, cross_section1=cross_section, cross_section2=cross_section_heater
+            )
         length -= taper_component.xsize * 2
 
     wg = c << get_component(
