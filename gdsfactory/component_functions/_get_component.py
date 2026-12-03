@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Mapping
+from functools import partial
+from inspect import signature
 from typing import Any
 
 from gdsfactory.component import Component
@@ -26,6 +28,39 @@ def _spec_name(component: ComponentSpec) -> str | None:
         name = component.get("component") or component.get("function")
         return str(name).split(".")[-1] if name else None
     return None
+
+
+def without_radial_offset(bend: ComponentSpec) -> ComponentSpec:
+    """Returns the bend spec with ``radial_offset=0`` if its factory takes it.
+
+    Coupling bends use it so that ``Pdk.bend_radial_offsets`` doesn't change the
+    drawn coupling gap. Other specs, and every spec when the PDK sets no
+    default offsets, are returned unchanged.
+    """
+    import gdsfactory.components
+
+    pdk = get_active_pdk()
+    if isinstance(bend, Component) or not pdk.bend_radial_offsets:
+        return bend
+    name = _spec_name(bend)
+    if name is None:
+        factory = bend
+    else:
+        factory = pdk.cells.get(name) or getattr(gdsfactory.components, name, None)
+    try:
+        if (
+            not callable(factory)
+            or "radial_offset" not in signature(factory).parameters
+        ):
+            return bend
+    except (TypeError, ValueError):
+        return bend
+    if isinstance(bend, str):
+        return {"component": bend, "settings": {"radial_offset": 0}}
+    if isinstance(bend, dict):
+        settings = {**bend.get("settings", {}), "radial_offset": 0}
+        return {**bend, "settings": settings}
+    return partial(bend, radial_offset=0)
 
 
 def get_component(

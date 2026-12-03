@@ -226,7 +226,9 @@ def route_bundle(
         cross_section: CrossSection or function that returns a cross_section.
             Required unless both layer and route_width are given. Mutually exclusive with layer.
         layer: layer to use for the route. Requires route_width. Mutually exclusive with cross_section.
-        separation: bundle separation (center to center) in um.
+        separation: bundle separation (center to center) in um. Bends with a
+            radial_offset increase it by their offset, so that the drawn spacing
+            between routes stays the same.
         bend: function for the bend. If None, follows the type of the ports being
             routed: wire_corner for an electrical route (wire_corner_sections for a
             multi-section one), bend_euler otherwise. For asymmetric cross sections,
@@ -425,6 +427,12 @@ def route_bundle(
         bend90 = get_bend(bend)
     for bend_cell in bend90 if isinstance(bend90, tuple) else (bend90,):
         validate_bend90(bend_cell, port_type, default_bend)
+    # bends drawn outside their ports (bend_circular radial_offset) come closer
+    # to the neighbouring route by that offset, so keep the drawn spacing.
+    separation += max(
+        abs(bend_cell.info.get("radial_offset", 0) or 0)
+        for bend_cell in (bend90 if isinstance(bend90, tuple) else (bend90,))
+    )
 
     taper_cell = gf.get_component(taper) if taper else None
 

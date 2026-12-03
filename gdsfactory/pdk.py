@@ -38,6 +38,7 @@ from gdsfactory.typings import (
     CrossSectionSpec,
     Layer,
     LayerSpec,
+    LayerSpecs,
     LayerTransitions,
     MaterialSpec,
     PathType,
@@ -45,6 +46,8 @@ from gdsfactory.typings import (
 )
 
 _ACTIVE_PDK: Pdk | None = None
+type RadialOffset = float | Callable[[float], float]
+type BendRadialOffset = RadialOffset | tuple[RadialOffset, LayerSpecs]
 component_settings = ["function", "component", "settings"]
 cross_section_settings = ["function", "cross_section", "settings"]
 
@@ -163,6 +166,12 @@ class Pdk(BaseModel):
         material_aliases: legacy names to canonical material names.
         routing_strategies: functions enabled to route.
         bend_points_distance: default points distance for bends in um.
+        bend_radial_offsets: default outward offset (um) of circular bends, keyed by
+            cross-section name. A value is the offset, a float or a function of
+            the bend radius, or a tuple (offset, layers) with the layers that
+            shift; without layers only the main section shifts. Used by
+            bend_circular. Set it when you create the Pdk: cells already built
+            are cached and keep their geometry.
         connectivity: defines connectivity between layers through vias.
         dbu: database unit in um. Applied to kf.kcl on activate().
            Default 0.001 (1 nm/dbu).
@@ -204,6 +213,7 @@ class Pdk(BaseModel):
     material_aliases: dict[str, str] = Field(default_factory=dict)
     routing_strategies: RoutingStrategies | None = None
     bend_points_distance: float = 20 * nm
+    bend_radial_offsets: dict[str, BendRadialOffset] = Field(default_factory=dict)
     connectivity: Sequence[ConnectivitySpec] | None = None
     max_cellname_length: int = CONF.max_cellname_length
     dbu: float = Field(default=1 * nm, gt=0)
@@ -255,7 +265,7 @@ class Pdk(BaseModel):
         self.cross_sections = cross_sections
         self.cells = cells
         self.containers = containers
-        for field in ("material_cards", "material_aliases"):
+        for field in ("material_cards", "material_aliases", "bend_radial_offsets"):
             inherited = {}
             for pdk in (*self.base_pdks, self):
                 inherited.update(getattr(pdk, field))
@@ -734,6 +744,37 @@ class Pdk(BaseModel):
 
         d = {"blocks": blocks, "xsections": xsections_widths, "header": header}
         return yaml.safe_dump(d)
+
+    def get_bend_radial_offset(
+        self, cross_section: CrossSection, radius: float
+    ) -> float:
+        """Default outward offset (um) of a circular bend from bend_radial_offsets.
+
+        Returns 0 for cross sections without an entry. Warns for an unnamed
+        cross section (for example a named one with another width) when the PDK
+        sets defaults, because no default can apply to it.
+        """
+        if self.bend_radial_offsets and not cross_section.base.is_named:
+            warnings.warn(
+                f"Cross section {cross_section.name!r} has no name, so "
+                "Pdk.bend_radial_offsets doesn't apply and the bend has no "
+                "radial_offset. Pass radial_offset or register the cross section.",
+                stacklevel=4,
+            )
+        value = self.bend_radial_offsets.get(cross_section.name, 0.0)
+        if isinstance(value, tuple):
+            value = value[0]
+        return float(value(radius) if callable(value) else value)
+
+    def get_bend_radial_offset_layers(
+        self, cross_section: CrossSection
+    ) -> LayerSpecs | None:
+        """Layers that shift in a circular bend with a radial offset.
+
+        None means the main section only.
+        """
+        value = self.bend_radial_offsets.get(cross_section.name)
+        return value[1] if isinstance(value, tuple) else None
 
     def get_cross_section_name(self, cross_section: CrossSection) -> str:
         return cross_section.name

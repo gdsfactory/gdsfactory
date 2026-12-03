@@ -4,7 +4,10 @@ __all__ = ["coupler90"]
 
 import gdsfactory as gf
 from gdsfactory.component import Component
-from gdsfactory.component_functions._get_component import get_component
+from gdsfactory.component_functions._get_component import (
+    get_component,
+    without_radial_offset,
+)
 from gdsfactory.typings import ComponentSpec, CrossSectionSpec
 
 
@@ -43,7 +46,7 @@ def coupler90(
     xs_bend = cross_section_bend or cross_section
 
     bend90 = get_component(
-        bend,
+        without_radial_offset(bend),
         radius=radius,
         cross_section=xs_bend,
     )

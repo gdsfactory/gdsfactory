@@ -8,7 +8,7 @@ import gdsfactory as gf
 from gdsfactory import component_functions as cf
 from gdsfactory.component import Component, ComponentAllAngle
 from gdsfactory.component_functions import CellAlias
-from gdsfactory.typings import CrossSectionSpec, ExtrusionPorts
+from gdsfactory.typings import CrossSectionSpec, ExtrusionPorts, LayerSpecs
 
 from .._schematic import bend_schematic
 
@@ -23,6 +23,8 @@ def bend_circular(
     width: float | None = None,
     cross_section: CrossSectionSpec = "strip",
     allow_min_radius_violation: bool = False,
+    radial_offset: float | None = None,
+    radial_offset_layers: LayerSpecs | None = None,
     **kwargs: Unpack[ExtrusionPorts],
 ) -> Component:
     """Returns a radial arc.
@@ -36,6 +38,12 @@ def bend_circular(
         width: width to use. Defaults to cross_section.width.
         cross_section: spec (CrossSection, string or dict).
         allow_min_radius_violation: if True allows radius to be smaller than cross_section radius.
+        radial_offset: outward shift (um) of the core, to match the bend mode to
+            the straight-waveguide mode. Ports stay on the arc, so the bend has
+            a step at each end. None takes the cross section's default from
+            ``Pdk.bend_radial_offsets``.
+        radial_offset_layers: layers that shift. None takes them from
+            ``Pdk.bend_radial_offsets``, else the main section only.
         kwargs: optional ``port_type`` override for ports o1/o2.
             Defaults to the PDK's port policy.
     """
@@ -48,6 +56,8 @@ def bend_circular(
         width=width,
         cross_section=cross_section,
         allow_min_radius_violation=allow_min_radius_violation,
+        radial_offset=radial_offset,
+        radial_offset_layers=radial_offset_layers,
         **kwargs,
     )
 
@@ -62,6 +72,8 @@ def bend_circular_all_angle(
     width: float | None = None,
     cross_section: CrossSectionSpec = "strip",
     allow_min_radius_violation: bool = False,
+    radial_offset: float | None = None,
+    radial_offset_layers: LayerSpecs | None = None,
 ) -> ComponentAllAngle:
     """Returns a radial arc.
 
@@ -74,6 +86,12 @@ def bend_circular_all_angle(
         width: width to use. Defaults to cross_section.width.
         cross_section: spec (CrossSection, string or dict).
         allow_min_radius_violation: if True allows radius to be smaller than cross_section radius.
+        radial_offset: outward shift (um) of the core, to match the bend mode to
+            the straight-waveguide mode. Ports stay on the arc, so the bend has
+            a step at each end. None takes the cross section's default from
+            ``Pdk.bend_radial_offsets``.
+        radial_offset_layers: layers that shift. None takes them from
+            ``Pdk.bend_radial_offsets``, else the main section only.
     """
     return cf.bend_circular_all_angle(
         radius=radius,
@@ -84,6 +102,8 @@ def bend_circular_all_angle(
         width=width,
         cross_section=cross_section,
         allow_min_radius_violation=allow_min_radius_violation,
+        radial_offset=radial_offset,
+        radial_offset_layers=radial_offset_layers,
     )
 
 
