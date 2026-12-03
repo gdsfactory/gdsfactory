@@ -5,6 +5,9 @@ Adapted from PHIDL https://github.com/amccaugh/phidl/ by Adam McCaughan
 
 from __future__ import annotations
 
+import os
+import pathlib
+
 import freetype
 import numpy as np
 import numpy.typing as npt
@@ -33,19 +36,25 @@ except ImportError:
     )
 
 
-def _get_font_by_file(file: str) -> freetype.Face:
+def _get_font_by_file(file: str | os.PathLike[str]) -> freetype.Face:
     """Load font file.
 
     Args:
         file: Load a font face from a given file.
     """
+    font_path = pathlib.Path(file)
+    cache_key = os.fspath(font_path)
     # Cache opened fonts
-    if file in _cached_fonts:
-        return _cached_fonts[file]
+    if cache_key in _cached_fonts:
+        return _cached_fonts[cache_key]
 
-    font_renderer = freetype.Face(file)
+    # Open via Python's file API rather than passing a path string to FreeType,
+    # because FreeType's C fopen on Windows uses the ANSI codepage and fails on
+    # non-ASCII paths. freetype-py retains the read bytes on Face._filebodys.
+    with font_path.open("rb") as font_stream:
+        font_renderer = freetype.Face(font_stream)
     font_renderer.set_char_size(32 * 64)  # 32pt size
-    _cached_fonts[file] = font_renderer
+    _cached_fonts[cache_key] = font_renderer
     return font_renderer
 
 
