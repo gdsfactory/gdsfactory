@@ -58,9 +58,10 @@ def bezier(
     Args:
         control_points: list of points.
         npoints: number of points varying between 0 and 1.
-        with_manhattan_facing_angles: bool.
-        start_angle: optional start angle in deg.
-        end_angle: optional end angle in deg.
+        with_manhattan_facing_angles: snaps the start and end angles to the nearest
+            Manhattan angle. If False, keeps the angles of the sampled curve.
+        start_angle: optional start angle in deg. Overrides the snapped or sampled angle.
+        end_angle: optional end angle in deg. Overrides the snapped or sampled angle.
         cross_section: spec.
         bend_radius_error_type: error type.
         allow_min_radius_violation: bool.
@@ -76,10 +77,18 @@ def bezier(
     path_points = bezier_curve(t, control_points)
     path = gf.Path(path_points)
 
-    if with_manhattan_facing_angles:
-        path.start_angle = start_angle or snap_angle(path.start_angle)
-        path.end_angle = end_angle or snap_angle(path.end_angle)
-    else:
+    # An explicit angle always wins, including 0 deg.
+    if start_angle is not None:
+        path.start_angle = start_angle
+    elif with_manhattan_facing_angles:
+        path.start_angle = snap_angle(path.start_angle)
+
+    if end_angle is not None:
+        path.end_angle = end_angle
+    elif with_manhattan_facing_angles:
+        path.end_angle = snap_angle(path.end_angle)
+
+    if not with_manhattan_facing_angles:
         # The caller asked to keep the angles of the sampled curve.
         path._inferred_angles = (False, False)
 

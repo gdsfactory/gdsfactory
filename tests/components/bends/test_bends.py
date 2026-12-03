@@ -381,3 +381,32 @@ def test_bend_modified_hermite_s() -> None:
     assert np.isclose(
         np.abs(c["o2"].center[1] - c["o1"].center[1]), 2 * effective_radius
     )
+
+
+def test_bezier_explicit_angles_without_manhattan_snapping() -> None:
+    """Explicit angles are used when the Manhattan snapping is disabled."""
+    sampled = gf.components.bezier(with_manhattan_facing_angles=False)
+    assert sampled.ports["o2"].orientation == pytest.approx(0.1033, abs=1e-4)
+
+    c = gf.components.bezier(
+        with_manhattan_facing_angles=False, start_angle=0, end_angle=0
+    )
+    assert c.info["start_angle"] == 0
+    assert c.info["end_angle"] == 0
+    assert c.ports["o1"].orientation == 180
+    assert c.ports["o2"].orientation == 0
+
+
+def test_bezier_explicit_zero_angle_is_not_snapped() -> None:
+    """An explicit angle of 0 deg is not replaced by the snapped angle."""
+    control_points = ((0.0, 0.0), (0.0, 5.0), (5.0, 10.0), (10.0, 10.0))
+    snapped = gf.components.bezier(
+        control_points=control_points, allow_min_radius_violation=True
+    )
+    assert snapped.info["start_angle"] == 90
+
+    c = gf.components.bezier(
+        control_points=control_points, start_angle=0, allow_min_radius_violation=True
+    )
+    assert c.info["start_angle"] == 0
+    assert c.info["end_angle"] == 0
