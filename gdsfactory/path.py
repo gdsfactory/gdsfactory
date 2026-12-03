@@ -54,6 +54,136 @@ def _simplify(
     return np.asarray(ls_simple.coords)
 
 
+def _has_collinear_reversal(
+    points: Sequence[tuple[int, int]] | Sequence[tuple[float, float]],
+    *,
+    atol: float = 0.0,
+) -> bool:
+    """Return True if a closed polygon ring collapses or reverses along an edge."""
+    clean: list[tuple[int | float, int | float]] = []
+    for pt in points:
+        if not clean:
+            clean.append(pt)
+            continue
+        prev = clean[-1]
+        if atol == 0.0:
+            if pt != prev:
+                clean.append(pt)
+        elif math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > atol:
+            clean.append(pt)
+    if len(clean) > 1:
+        first, last = clean[0], clean[-1]
+        if (
+            first == last
+            if atol == 0.0
+            else math.hypot(first[0] - last[0], first[1] - last[1]) <= atol
+        ):
+            clean.pop()
+    if len(clean) < 3:
+        return True
+    n = len(clean)
+    for i in range(n):
+        a = clean[i]
+        b = clean[(i + 1) % n]
+        c = clean[(i + 2) % n]
+        ux, uy = b[0] - a[0], b[1] - a[1]
+        vx, vy = c[0] - b[0], c[1] - b[1]
+        cross = ux * vy - uy * vx
+        dot = ux * vx + uy * vy
+        if atol == 0.0:
+            if cross == 0 and dot < 0:
+                return True
+        else:
+            norm_u = math.hypot(ux, uy)
+            norm_v = math.hypot(vx, vy)
+            if norm_u > atol and norm_v > atol:
+                denom = norm_u * norm_v
+                if abs(cross / denom) <= atol and (dot / denom) < -0.999:
+                    return True
+    return False
+
+
+def _is_simple_polyline(points: npt.NDArray[np.floating[Any]]) -> bool:
+    import shapely.geometry as sg
+
+    return bool(sg.LineString(points).is_simple)
+
+
+def _validate_extruded_section(
+    path_points: npt.NDArray[np.floating[Any]],
+    points1: npt.NDArray[np.floating[Any]],
+    points2: npt.NDArray[np.floating[Any]],
+    hull: npt.NDArray[np.floating[Any]],
+    shape: kdb.Shape | None,
+    *,
+    section_index: int,
+    layer: LayerSpec | kdb.LayerInfo,
+    all_angle: bool,
+) -> None:
+    """Validate that an extruded section does not pinch, fold, or self-intersect."""
+    dp = np.diff(path_points, axis=0)
+    dp_norm_sq = np.sum(dp * dp, axis=1)
+    valid = dp_norm_sq > 1e-24
+    if np.any(valid):
+        valid_dp = dp[valid]
+        valid_norm_sq = dp_norm_sq[valid]
+        for bound in (points1, points2):
+            dq = np.diff(bound, axis=0)[valid]
+            ratios = np.sum(dq * valid_dp, axis=1) / valid_norm_sq
+            if np.any(ratios < -1e-3):
+                raise ValueError(
+                    f"Cannot extrude section {section_index} on layer {layer!r}: "
+                    "inner offset boundary folds back past the bend center."
+                )
+
+    if all_angle or shape is None:
+        if len(hull) < 3:
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded polygon collapsed to fewer than 3 vertices."
+            )
+        x, y = hull[:, 0], hull[:, 1]
+        area = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+        if area <= 0:
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded polygon collapsed to zero area."
+            )
+        hull_pts = [(float(px), float(py)) for px, py in hull]
+        if _has_collinear_reversal(hull_pts, atol=1e-9):
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded boundary pinches closed or retraces itself."
+            )
+        import shapely.geometry as sg
+
+        if not sg.Polygon(hull_pts).is_valid and _is_simple_polyline(path_points):
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded boundary self-intersects."
+            )
+    else:
+        poly = shape.polygon
+        if poly.is_empty() or poly.area() <= 0:
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded polygon collapsed to zero area at database resolution."
+            )
+        hull_pts_int = [(pt.x, pt.y) for pt in poly.each_point_hull()]
+        if _has_collinear_reversal(hull_pts_int):
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded boundary pinches closed or retraces itself at database resolution."
+            )
+        if kdb.Region(poly).strange_polygon_check().size() > 0 and _is_simple_polyline(
+            path_points
+        ):
+            raise ValueError(
+                f"Cannot extrude section {section_index} on layer {layer!r}: "
+                "extruded boundary self-intersects at database resolution."
+            )
+
+
 def reflect_points(
     points: npt.NDArray[np.floating[Any]],
     p1: tuple[float, float] = (0, 0),
@@ -1196,8 +1326,17 @@ def extrude(
                 if tolerance is not None
                 else points2
             )
-            shape = c.add_polygon(
-                np.concatenate((upper, lower[::-1])), layer=section.layer
+            hull = np.concatenate((upper, lower[::-1]))
+            shape = c.add_polygon(hull, layer=section.layer)
+            _validate_extruded_section(
+                path.points,
+                points1,
+                points2,
+                hull,
+                shape,
+                section_index=i,
+                layer=section.layer,
+                all_angle=all_angle,
             )
             if not all_angle:
                 bbox += shape.bbox()
@@ -1347,7 +1486,18 @@ def extrude_transition(
                 if tolerance is not None
                 else points2
             )
-            c.add_polygon(np.concatenate((u, lower_points[::-1])), layer=a.layer)
+            hull = np.concatenate((u, lower_points[::-1]))
+            shape = c.add_polygon(hull, layer=a.layer)
+            _validate_extruded_section(
+                p.points,
+                points1,
+                points2,
+                hull,
+                shape,
+                section_index=i,
+                layer=a.layer,
+                all_angle=all_angle,
+            )
         if i in selected_ports:
             start, end, port_type = selected_ports[i]
             _add_section_port(
