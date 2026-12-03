@@ -343,9 +343,9 @@ ALL_ANGLE_USES: list[Callable[[ComponentSpec], Result]] = [
     ring_double_bend_coupler,
 ]
 
-HERMITE = "https://github.com/gdsfactory/gdsfactory/issues/HERMITE"
-SPIRAL_DOUBLE = "https://github.com/gdsfactory/gdsfactory/issues/SPIRAL_DOUBLE"
-COUPLER_BEND = "https://github.com/gdsfactory/gdsfactory/issues/COUPLER_BEND"
+HERMITE = "https://github.com/gdsfactory/gdsfactory/issues/4982"
+SPIRAL_DOUBLE = "https://github.com/gdsfactory/gdsfactory/issues/4983"
+COUPLER_BEND = "https://github.com/gdsfactory/gdsfactory/issues/4984"
 
 KNOWN_FAILURES: dict[tuple[str, str], str] = {
     **{

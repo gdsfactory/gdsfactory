@@ -8,7 +8,7 @@ import pytest
 
 import gdsfactory as gf
 
-FIXED_LENGTH = "https://github.com/gdsfactory/gdsfactory/issues/FIXED_LENGTH"
+FIXED_LENGTH = "https://github.com/gdsfactory/gdsfactory/issues/4985"
 
 
 @pytest.mark.parametrize(
