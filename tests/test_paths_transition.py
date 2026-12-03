@@ -322,3 +322,68 @@ def test_transition_tip_width_missing_layer() -> None:
 def test_transition_unpaired_invalid_mode() -> None:
     with pytest.raises(ValueError, match="unpaired must be"):
         gf.path.transition("strip", "strip", unpaired="taper")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("unpaired", ["drop", "error"])
+def test_transition_tip_width_validated_in_every_mode(unpaired: str) -> None:
+    with pytest.raises(ValueError, match=">= 0"):
+        gf.path.transition("strip", "strip", unpaired=unpaired, tip_width=-1)  # type: ignore[arg-type]
+
+
+def _xs_main_and_slab(main: LayerSpec, width: float, slab: float) -> Any:
+    return gf.cross_section.strip(
+        width=None,
+        sections=(
+            (gf.get_layer(main), -width / 2, width / 2),
+            (gf.get_layer("SLAB90"), -slab / 2, slab / 2),
+        ),
+    )
+
+
+def test_transition_drop_exclude_second_main_layer_keeps_ports() -> None:
+    """Excluding only the second main layer must not drop the main pair's ports."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        c = gf.components.taper_cross_section(
+            _xs_main_and_slab("WG", 0.5, 4),
+            _xs_main_and_slab("WGN", 1.0, 6),
+            exclude_layers=["WGN"],
+        )
+    assert {p.name for p in c.ports} == {"o1", "o2"}
+    assert c.ports["o1"].width == 0.5
+    assert c.ports["o2"].width == 1.0
+    assert not _region(c, "SLAB90").is_empty()
+    assert _region(c, "WGN").is_empty()
+
+
+def test_transition_tip_explicit_settings_keyed_by_cross_section1() -> None:
+    """Explicit hidden/simplify/ports only address the first cross section."""
+    x1 = _xs_main_and_slab("WG", 0.5, 3)
+    x2 = _xs_main_and_slab("WGN", 1.0, 3)
+    t = gf.path.transition(x1, x2, unpaired="tip", tip_width=0.1)
+    p = gf.path.straight(length=10)
+
+    c = gf.path.extrude_transition(p, t, hidden=[0])
+    assert _region(c, "WG").is_empty()
+    assert not _region(c, "WGN").is_empty()
+
+    c = gf.path.extrude_transition(p, t, hidden=[1])
+    assert _region(c, "SLAB90").is_empty()
+    assert not _region(c, "WGN").is_empty()
+
+    # x2-only main strip keeps its own default end port.
+    c = gf.path.extrude_transition(p, t, ports={0: ("in", None, "optical")})
+    assert {p.name for p in c.ports} == {"in", "o2"}
+    assert c.ports["o2"].layer == gf.get_layer("WGN")
+
+
+def test_transition_tip_explicit_ports_name_both_ends_of_a_pair() -> None:
+    x1 = gf.cross_section.strip(width=0.5)
+    x2 = gf.cross_section.strip(width=1.0)
+    t = gf.path.transition(x1, x2, unpaired="tip", tip_width=0.1)
+    c = gf.path.extrude_transition(
+        gf.path.straight(length=10), t, ports={0: ("in", "out", "optical")}
+    )
+    assert {p.name for p in c.ports} == {"in", "out"}
+    assert c.ports["in"].width == 0.5
+    assert c.ports["out"].width == 1.0

@@ -854,12 +854,13 @@ def _check_transition(
         raise ValueError(
             f"{name}() unpaired must be 'drop', 'tip' or 'error', got {unpaired!r}"
         )
-    if unpaired == "tip":
-        if tip_width is None:
-            raise ValueError(f"{name}() unpaired='tip' requires tip_width")
+    if tip_width is not None:
         widths = tip_width.values() if isinstance(tip_width, dict) else [tip_width]
         if any(w < 0 for w in widths):
             raise ValueError(f"{name}() tip_width must be >= 0, got {tip_width!r}")
+    if unpaired == "tip":
+        if tip_width is None:
+            raise ValueError(f"{name}() unpaired='tip' requires tip_width")
         return
     layers1 = {get_layer(section.layer) for section in x1.get_sections()}
     layers2 = {get_layer(section.layer) for section in x2.get_sections()}
@@ -1340,7 +1341,9 @@ def extrude_transition(
     Multiple strips on a layer pair in signed-bound order. ``section_pairs``
     makes other pairings explicit. ``skip_transition`` (indices of the first
     cross section) and ``skip_transition2`` (indices of the second cross section)
-    omit strips.
+    omit strips. In ``'drop'`` mode the main pair is skipped only through
+    ``skip_transition``, as before, so excluding the layer of the second main
+    strip keeps the ports.
 
     Strips left without a partner follow ``transition.unpaired``:
 
@@ -1354,11 +1357,13 @@ def extrude_transition(
       auxiliary strips, so main strips on different layers both get tips.
     - ``'error'``: raise ``ValueError``.
 
-    ``ports``, ``hidden`` and ``simplify`` default to the extrusion settings of
-    the first cross section, keyed by its strip indices. With ``'tip'`` and
-    ``'error'``, ports at the start come from the first cross section's settings
-    and ports at the end from the second's, and strips that exist only in the
-    second cross section use its ``hidden`` and ``simplify`` settings.
+    ``ports``, ``hidden`` and ``simplify`` are keyed by the strip indices of the
+    first cross section and default to its extrusion settings. A pair uses the
+    entry of its first-cross-section strip, and an explicit ``ports`` entry
+    names both ends. With ``'tip'`` and ``'error'``, when ``ports`` is not
+    given, ports at the end come from the second cross section's settings.
+    Strips that exist only in the second cross section always use its own
+    ``ports``, ``hidden`` and ``simplify`` settings.
     """
     from gdsfactory.pdk import get_layer
 
@@ -1472,37 +1477,35 @@ def extrude_transition(
     )
     c = ComponentAllAngle() if all_angle else Component()
     legacy = mode == "drop"
-    if legacy:
-        selected_ports2, simplify2, hidden2 = selected_ports, simplify1, hidden1
-    else:
-        selected_ports2, _, simplify2, hidden2, _ = _extrude_settings(
-            x2, ports, None, simplify, hidden, None
-        )
+    # Explicit settings are keyed by cross_section1 only; strips of
+    # cross_section2 without a partner use cross_section2's own settings.
+    selected_ports2, _, simplify2, hidden2, _ = _extrude_settings(
+        x2, None, None, None, None, None
+    )
+    # A pair takes both port names from its cross_section1 entry in drop mode
+    # (as before) and whenever ports are given explicitly.
+    end_ports_from_x1 = legacy or ports is not None
     start_angle = (p.start_angle + 180) % 360
 
     for i, j in pairs:
-        if i in skipped1 or j in skipped2:
+        # In drop mode the main strips are always paired, even on different
+        # layers, so only skip_transition can skip them (as before).
+        if i in skipped1 or (j in skipped2 and not (legacy and i == j == 0)):
             continue
         a, b = s1[i], s2[j]
         points1, points2 = strip(center(a), center(b), a.width, b.width)
         if i not in hidden1 and a.layer == b.layer:
             draw(points1, points2, a.layer, tolerance_of(simplify1, i))
-        if legacy:
-            if i in selected_ports:
-                start, end, port_type = selected_ports[i]
-                _add_section_port(
-                    c, start, port_type, x1, i, points1, points2, 0, start_angle
-                )
-                _add_section_port(
-                    c, end, port_type, x2, j, points1, points2, -1, p.end_angle
-                )
-            continue
         if i in selected_ports:
-            start, _, port_type = selected_ports[i]
+            start, end, port_type = selected_ports[i]
             _add_section_port(
                 c, start, port_type, x1, i, points1, points2, 0, start_angle
             )
-        if j in selected_ports2:
+            if end_ports_from_x1:
+                _add_section_port(
+                    c, end, port_type, x2, j, points1, points2, -1, p.end_angle
+                )
+        if not end_ports_from_x1 and j in selected_ports2:
             _, end, port_type = selected_ports2[j]
             _add_section_port(
                 c, end, port_type, x2, j, points1, points2, -1, p.end_angle
