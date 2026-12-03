@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import klayout.db as kdb
@@ -814,3 +815,64 @@ def test_bend_zero_angle_does_not_explode(bend: Any) -> None:
 def test_bend_explicit_npoints_is_honored() -> None:
     """An explicit npoints must win over the floor, unchanged from prior behavior."""
     assert len(gf.path.arc(radius=0.5, angle=90, npoints=4).points) == 4
+
+
+def _cosine_sbend_points(npoints: int = 101) -> npt.NDArray[np.float64]:
+    """Returns a sampled S-bend whose tangent is 0 deg at both ends."""
+    t = np.linspace(0, 1, npoints)
+    return np.column_stack((20 * t, 5 * (1 - np.cos(np.pi * t)) / 2))
+
+
+def test_extrude_warns_on_almost_manhattan_inferred_angles() -> None:
+    path = Path(_cosine_sbend_points())
+    assert path.end_angle == pytest.approx(0.3534, abs=1e-4)
+
+    with pytest.warns(UserWarning, match="inferred from the") as record:
+        c = path.extrude(cross_section="strip")
+    assert len(record) == 2
+    assert "start_angle=0" in str(record[0].message)
+    assert "end_angle=0" in str(record[1].message)
+    assert c.ports["o2"].orientation == pytest.approx(0.3534, abs=1e-4)
+
+
+def test_extrude_does_not_warn_with_explicit_angles() -> None:
+    points = _cosine_sbend_points()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        c = Path(points, start_angle=0, end_angle=0).extrude(cross_section="strip")
+        assert c.ports["o1"].orientation == 180
+        assert c.ports["o2"].orientation == 0
+
+        # angles set after the path was created
+        path = Path(points)
+        path.start_angle = 0
+        path.end_angle = 0
+        path.extrude(cross_section="strip")
+
+        # keeping the inferred angle on purpose
+        inferred = Path(points).end_angle
+        Path(points, start_angle=inferred, end_angle=inferred).extrude(
+            cross_section="strip"
+        )
+
+
+def test_extrude_does_not_warn_on_exact_angles() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        # straight ends are exact, even when they are almost Manhattan
+        Path([(0, 0), (10, 0.3)]).extrude(cross_section="strip")
+        Path([(0, 0), (5, 0.15), (10, 0.3)]).extrude(cross_section="strip")
+        # corners of a polyline are not a sampled curve
+        Path([(0, 0), (10, 0), (10.1, 5)]).extrude(cross_section="strip")
+        # built-in curves set their angles analytically
+        (gf.path.arc(radius=10, angle=30) + gf.path.arc(radius=10, angle=-30)).extrude(
+            cross_section="strip"
+        )
+        gf.path.euler(radius=10, angle=90).extrude(cross_section="strip")
+        gf.components.bend_s(size=(20, 5))
+        gf.components.bezier(with_manhattan_facing_angles=False)
+
+
+def test_copied_path_keeps_inferred_angles() -> None:
+    with pytest.warns(UserWarning, match="inferred from the"):
+        Path(Path(_cosine_sbend_points())).extrude(cross_section="strip")

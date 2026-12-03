@@ -79,6 +79,9 @@ def bezier(
     if with_manhattan_facing_angles:
         path.start_angle = start_angle or snap_angle(path.start_angle)
         path.end_angle = end_angle or snap_angle(path.end_angle)
+    else:
+        # The caller asked to keep the angles of the sampled curve.
+        path._inferred_angles = (False, False)
 
     c = path.extrude(xs, width_function=width_function, add_bbox=True)
     curv = curvature(path_points, t)

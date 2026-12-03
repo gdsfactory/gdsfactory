@@ -148,6 +148,7 @@ class Config(Settings):
     on_collision: Literal["error", "show_error", "warning"] | None = "warning"
     on_placer_error: Literal["error", "show_error", "warning"] | None = "warning"
     raise_on_error: bool = False
+    on_non_manhattan_instance: Literal["ignore", "warn", "error"] = "warn"
 
 
 _defaults = Config()

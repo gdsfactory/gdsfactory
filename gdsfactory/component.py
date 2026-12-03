@@ -522,6 +522,11 @@ class ComponentBase(ProtoKCell[float, BaseKCell], ABC):
         if not with_metadata:
             save_options.write_context_info = False
 
+        if CONF.on_non_manhattan_instance != "ignore":
+            from gdsfactory.non_manhattan import check_non_manhattan_instances
+
+            check_non_manhattan_instances(self, skip_cell_functions=True, stacklevel=3)
+
         self.write(
             filename=gdspath,
             save_options=save_options,

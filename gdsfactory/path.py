@@ -91,6 +91,81 @@ def reflect_points(
     return reflected_points[0] if return_single_point else reflected_points  # type: ignore[no-any-return]
 
 
+_ALMOST_MANHATTAN_TOLERANCE = 5.0
+"""Largest deviation from a Manhattan angle, in degrees, that is reported."""
+_SAMPLED_CURVE_MAX_TURN = 10.0
+"""Largest angle between two segments, in degrees, to consider them a sampled curve."""
+
+
+def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
+    """Warns if an angle inferred from raw points is almost Manhattan.
+
+    ``Path(points)`` infers the angle at each end from the first and last
+    segments. For a sampled curve that is only an approximation of the tangent,
+    so a curve that is meant to end at 0 or 90 degrees ends a fraction of a
+    degree off. That tilts the end face of the extrusion and gives a
+    non-Manhattan port.
+
+    Only the angles that are still the inferred ones are reported, and only at
+    ends that are still turning: the angle of a straight end is exact.
+
+    Args:
+        path: path to check.
+        stacklevel: stack level of the warning.
+    """
+    inferred_start, inferred_end = getattr(path, "_inferred_angles", (False, False))
+    points = path.points
+    if not (inferred_start or inferred_end) or len(points) < 3:
+        return
+
+    def angle(p1: Any, p2: Any) -> float:
+        return float(np.arctan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / np.pi)
+
+    def difference(a: float, b: float) -> float:
+        return abs((a - b + 180) % 360 - 180)
+
+    ends = []
+    if inferred_start:
+        ends.append(
+            (
+                "start",
+                path.start_angle,
+                angle(points[0], points[1]),
+                angle(points[1], points[2]),
+            )
+        )
+    if inferred_end:
+        ends.append(
+            (
+                "end",
+                path.end_angle,
+                angle(points[-2], points[-1]),
+                angle(points[-3], points[-2]),
+            )
+        )
+
+    for name, current, inferred, neighbor in ends:
+        if difference(current, inferred) > 1e-9:
+            continue  # the angle was set after the path was created
+        deviation = abs((inferred + 45) % 90 - 45)
+        turn = difference(neighbor, inferred)
+        if (
+            1e-6 < deviation < _ALMOST_MANHATTAN_TOLERANCE
+            and 1e-6 < turn < _SAMPLED_CURVE_MAX_TURN
+        ):
+            manhattan = round(inferred / 90) * 90 % 360
+            warnings.warn(
+                f"Path {name}_angle was inferred from the {name} segment as "
+                f"{inferred % 360:.4g} deg, which is {deviation:.3g} deg off "
+                f"{manhattan} deg. A sampled curve only approximates its tangent, "
+                "which tilts the end face of the extrusion and gives a "
+                f"non-Manhattan port. Use gf.Path(points, {name}_angle={manhattan}) "
+                f"if that is the intended angle, or {name}_angle="
+                f"{inferred % 360:.4g} to keep it.",
+                stacklevel=stacklevel,
+            )
+
+
 class Path(UMGeometricObject):
     """You can extrude a Path with a CrossSection to create a Component.
 
@@ -123,11 +198,17 @@ class Path(UMGeometricObject):
         self.start_angle: float = 0
         self.end_angle: float = 0
         self.info: dict[str, Any] = {}
+        # True for the angles that were inferred from the first and last segments
+        # of raw points, which is only an approximation for a sampled curve.
+        self._inferred_angles: tuple[bool, bool] = (False, False)
         if path is not None:
             if isinstance(path, Path):
                 self.points = np.array(path.points, dtype=np.float64)
                 self.start_angle = path.start_angle
                 self.end_angle = path.end_angle
+                self._inferred_angles = getattr(
+                    path, "_inferred_angles", (False, False)
+                )
                 self.info = {}
             elif (
                 (np.asarray(path, dtype=object).ndim == 2)
@@ -140,6 +221,7 @@ class Path(UMGeometricObject):
                     self.start_angle = np.arctan2(ny1, nx1) / np.pi * 180
                     nx2, ny2 = self.points[-1] - self.points[-2]
                     self.end_angle = np.arctan2(ny2, nx2) / np.pi * 180
+                    self._inferred_angles = (start_angle is None, end_angle is None)
             elif np.asarray(path, dtype=object).size > 1:
                 self.append(path)
             else:
@@ -1134,6 +1216,8 @@ def extrude(
     from gdsfactory.cross_section.utils import cross_section as make_cross_section
     from gdsfactory.cross_section.utils import get_port_cross_section, with_width
 
+    _warn_if_almost_manhattan(p, stacklevel=4)
+
     if (cross_section is None) == (layer is None):
         raise ValueError("Provide exactly one of 'cross_section' or 'layer'")
     if layer is not None and width is None:
@@ -1272,6 +1356,7 @@ def extrude_transition(
     ``ports``, ``hidden`` and ``simplify`` default to the extrusion settings of
     the first cross section, keyed by its strip indices.
     """
+    _warn_if_almost_manhattan(p, stacklevel=4)
     if not isinstance(transition, Transition | TransitionAsymmetric):
         raise TypeError("Expected Transition or TransitionAsymmetric")
     x1 = gf.get_cross_section(transition.cross_section1)

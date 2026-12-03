@@ -78,9 +78,17 @@ gf.kcl.dbu = 1e-3 # Change back 1 DataBase Unit to 1 nm.
 #
 # It's crucial to always maintain ports with Manhattan orientations (0, 90, 180, 270 degrees). Non-Manhattan ports can lead to ports snapping off the grid, resulting in 1nm gaps in your layouts, which can be detrimental to the design's integrity.
 #
-# Although **gdsfactory** provides functions to connect and route component ports that are off-grid or have non-Manhattan orientations.
+# **gdsfactory** can still connect and route ports that are off-grid or have non-Manhattan orientations, but you need to build them as all-angle cells (see [Fix Non manhattan connections](#fix-non-manhattan-connections) below).
 #
-# > **Note:** If you intend to create off-grid ports and non-Manhattan connections, you must enable this feature manually. This should be done with caution and a thorough understanding of the potential implications on your design.
+# What happens when a regular instance ends up at an angle that is not a multiple of 90 degrees depends on where you build it:
+#
+# | Where | Behaviour |
+# | --- | --- |
+# | Inside a `@gf.cell` function | Error. You can opt out with `@gf.cell(check_instances=...)` |
+# | In a component built outside a `@gf.cell` function | Warning when you call `write_gds` |
+# | All-angle cells (`@gf.vcell`) placed with `add_ref_off_grid` | Always allowed |
+#
+# > **Note:** The `flatten` and `vinstances` options of `check_instances` silence the error, but they do not remove the notch when the instantiated cell is a regular `Component`, because its ports and vertices are already snapped to the grid. Only all-angle cells give a clean connection.
 
 # %%
 c = gf.Component()
@@ -181,3 +189,186 @@ c
 # If you zoom into the connection you will now see a perfect connection:
 #
 # ![no gap](images/grid_snapping_no_gap.png)
+
+# %% [markdown]
+# ## Example: an S-bend made of two arcs
+#
+# An S-bend built from two circular arcs is a good example, because it hides the problem: both ports of the S-bend are Manhattan, and the non-Manhattan connection is in the middle.
+#
+# It is also intermittent. With a 10 um radius, arcs of 15, 30, 37 and 60 degrees leave notches, while 10, 20, 22.5 and 45 degrees do not.
+
+# %%
+from gdsfactory.non_manhattan import find_non_manhattan_instances
+
+
+def sbend_two_arcs(angle: float = 30, radius: float = 10) -> gf.Component:
+    """S-bend made of two regular arcs. Do not build it like this."""
+    c = gf.Component()
+    bend = gf.components.bend_circular(angle=angle, radius=radius)
+    b1 = c << bend
+    b2 = c << bend
+    b2.connect("o1", b1.ports["o2"], mirror=True)
+    c.add_port("o1", port=b1.ports["o1"])
+    c.add_port("o2", port=b2.ports["o2"])
+    return c
+
+
+c = sbend_two_arcs()
+for inst in find_non_manhattan_instances(c):
+    print(inst)
+c
+
+# %% [markdown]
+# The second arc is placed at 30 degrees, and there are notches at the connection. The output port is also off its exact position.
+#
+# The same function decorated with `@gf.cell` raises an error instead, because of the non-Manhattan instance.
+#
+# ### Fix 1: join the paths, then extrude
+#
+# When the pieces are the same waveguide, join them as a `gf.Path` and extrude once. You get a single polygon, with no connection in the middle.
+
+# %%
+path = gf.path.arc(radius=10, angle=30) + gf.path.arc(radius=10, angle=-30)
+c = path.extrude(cross_section="strip")
+print(find_non_manhattan_instances(c))
+c
+
+# %% [markdown]
+# For an S-bend you can also use `gf.components.bend_s`, where you define the size, so both ports are on grid.
+#
+# ### Fix 2: an all-angle cell
+#
+# When the pieces are different cells, build them in an all-angle cell.
+
+
+# %%
+@gf.vcell
+def sbend_all_angle(angle: float = 30, radius: float = 10) -> gf.ComponentAllAngle:
+    c = gf.ComponentAllAngle()
+    bend = gf.c.bend_circular_all_angle(angle=angle, radius=radius)
+    b1 = c << bend
+    b2 = c << bend
+    b2.connect("o1", b1.ports["o2"], mirror=True)
+    c.add_port("o1", port=b1.ports["o1"])
+    c.add_port("o2", port=b2.ports["o2"])
+    return c
+
+
+c = gf.Component()
+c.add_ref_off_grid(sbend_all_angle())
+c.insert_vinsts()
+print(find_non_manhattan_instances(c))
+c
+
+# %% [markdown]
+# ## Example: a tilted device
+#
+# You cannot join the paths when you connect different devices, for example an MMI at the end of a tilted waveguide.
+
+# %%
+c = gf.Component()
+s = c << gf.components.straight(length=10)
+s.rotate(7)
+m = c << gf.components.mmi1x2()
+m.connect("o1", s.ports["o2"])
+
+for inst in find_non_manhattan_instances(c):
+    print(inst)
+c
+
+# %% [markdown]
+# Here the all-angle cell is the fix. It can also hold regular cells, such as the MMI.
+
+
+# %%
+@gf.vcell
+def tilted_mmi(angle: float = 7) -> gf.ComponentAllAngle:
+    c = gf.ComponentAllAngle()
+    s = c << gf.c.straight_all_angle(length=10)
+    s.rotate(angle)
+    m = c << gf.components.mmi1x2()
+    m.connect("o1", s.ports["o2"])
+    return c
+
+
+c = gf.Component()
+c.add_ref_off_grid(tilted_mmi())
+c.insert_vinsts()
+print(find_non_manhattan_instances(c))
+c
+
+# %% [markdown]
+# ## Sampled curves: check the angle at the ends
+#
+# A path has a `start_angle` and an `end_angle`. The extrusion uses them for the end faces and for the port orientations.
+#
+# The curves in `gf.path` (`arc`, `euler`, `smooth`, ...) set these angles exactly. When you create a path from your own points, the angles are inferred from the first and the last segment, which is only an approximation of the tangent of a sampled curve.
+#
+# For example, this cosine S-bend is meant to start and end at 0 degrees:
+
+# %%
+import numpy as np
+
+t = np.linspace(0, 1, 101)
+points = np.column_stack((20 * t, 5 * (1 - np.cos(np.pi * t)) / 2))
+
+path = gf.Path(points)
+print(path.start_angle, path.end_angle)
+
+# %% [markdown]
+# Both angles are 0.35 degrees off. With 21 points the error is 1.76 degrees. The end faces of the extrusion are tilted (4 nm over a 500 nm width with 101 points, 16 nm with 21 points) and the ports are not Manhattan, so anything you connect to them becomes a non-Manhattan instance.
+#
+# More points make the tilt smaller than the grid, but the ports are still off (0.035 degrees with 1001 points).
+#
+# `extrude` warns when an inferred angle is less than 5 degrees off a Manhattan angle:
+
+# %%
+import warnings
+
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    c = path.extrude(cross_section="strip")
+
+for warning in caught:
+    print(warning.message)
+
+print([port.orientation for port in c.ports])
+
+# %% [markdown]
+# To fix it, define the angles:
+
+# %%
+path = gf.Path(points, start_angle=0, end_angle=0)
+c = path.extrude(cross_section="strip")
+print([port.orientation for port in c.ports])
+c
+
+# %% [markdown]
+# The warning only applies to the ends of a sampled curve. A straight end is exact, so a path that really ends at 2 degrees does not warn. If you want to keep an inferred angle, pass it as `start_angle` or `end_angle`.
+
+# %% [markdown]
+# ## Find non manhattan instances
+#
+# `find_non_manhattan_instances` lists the regular instances that are not placed at a multiple of 90 degrees, in the component and in the cells below it. It also counts the notches and gaps narrower than `notch_threshold` (20 nm by default) around the ports of each instance.
+
+# %%
+for inst in find_non_manhattan_instances(c1):
+    print(inst)
+
+# %% [markdown]
+# The all-angle version has none:
+
+# %%
+c2 = gf.Component()
+c2.add_ref_off_grid(snap_bends())
+c2.insert_vinsts()
+find_non_manhattan_instances(c2)
+
+# %% [markdown]
+# `write_gds` runs the same search and warns if it finds any. It skips the cells built by a `@gf.cell` function, which are already checked when they are created. You can turn the warning into an error (for example in your tests) or silence it:
+#
+# ```python
+# gf.CONF.on_non_manhattan_instance = "error"  # "ignore", "warn" (default) or "error"
+# ```
+#
+# You can also run the check yourself on any component with `gf.non_manhattan.check_non_manhattan_instances(c, on_non_manhattan="error")`.
