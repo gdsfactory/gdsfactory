@@ -310,3 +310,75 @@ def test_extrude_cross_section_list_of_sections() -> None:
 def test_extrude_cross_section_width() -> None:
     c = gf.path.extrude(gf.path.straight(length=10), cross_section="strip", width=2.4)
     assert c.ports["o1"].width == 2.4
+
+
+def test_extrude_clean_arc_control_unchanged() -> None:
+    import klayout.db as kdb
+
+    c = gf.path.arc(radius=10, angle=180, npoints=3).extrude(width=2, layer=(1, 0))
+    layer = c.kcl.layer(1, 0)
+    shapes = list(c.shapes(layer).each())
+    assert len(shapes) == 1
+    poly = shapes[0].polygon
+    assert poly.area() > 0
+    assert kdb.Region(poly).strange_polygon_check().size() == 0
+
+
+@pytest.mark.parametrize(
+    ("angle", "width", "npoints"),
+    [
+        pytest.param(180, 20, 3, id="exact-retrace-at-limit"),
+        pytest.param(179, 22, 3, id="self-intersection-past-center"),
+        pytest.param(180, 19.9, 3, id="miter-fold-past-center"),
+        pytest.param(180, 19.9999, 3, id="grid-snapped-collapse-coarse"),
+        pytest.param(180, 19.9995, 50, id="grid-snapped-collapse-fine"),
+        pytest.param(180, 20, 50, id="fine-arc-pinch"),
+        pytest.param(180, 22, 50, id="fine-arc-self-intersection"),
+    ],
+)
+def test_extrude_rejects_pinched_or_folded_circular_section(
+    angle: float, width: float, npoints: int
+) -> None:
+    p = gf.path.arc(radius=10, angle=angle, npoints=npoints)
+    with pytest.raises(
+        ValueError, match=r"extrude|self-intersect|retrace|fold|collaps"
+    ):
+        p.extrude(width=width, layer=(1, 0))
+
+
+def test_extrude_rejects_pinched_auxiliary_section() -> None:
+    p = gf.path.arc(radius=10, angle=180, npoints=3)
+    valid_xs = gf.cross_section.cross_section(
+        width=1.0,
+        layer=(1, 0),
+        sections=(gf.cross_section.Section((2, 0), -6.0, -4.0),),
+    )
+    assert p.extrude(valid_xs)
+
+    pinched_xs = gf.cross_section.cross_section(
+        width=1.0,
+        layer=(1, 0),
+        sections=(gf.cross_section.Section((2, 0), -10.0, -9.0),),
+    )
+    with pytest.raises(ValueError, match=r"(?i)section 1"):
+        p.extrude(pinched_xs)
+
+    crossed_xs = gf.cross_section.cross_section(
+        width=1.0,
+        layer=(1, 0),
+        sections=(gf.cross_section.Section((2, 0), -11.0, -9.0),),
+    )
+    with pytest.raises(ValueError, match=r"(?i)section 1"):
+        p.extrude(crossed_xs)
+
+
+def test_extrude_all_angle_and_transition_reject_folded_section() -> None:
+    p = gf.path.arc(radius=10, angle=179, npoints=3)
+    with pytest.raises(ValueError):
+        p.extrude(width=22, layer=(1, 0), all_angle=True)
+
+    xs1 = gf.cross_section.cross_section(width=20, layer=(1, 0))
+    xs2 = gf.cross_section.cross_section(width=22, layer=(1, 0))
+    transition = gf.path.transition(xs1, xs2)
+    with pytest.raises(ValueError):
+        p.extrude_transition(transition)

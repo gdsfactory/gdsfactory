@@ -46,7 +46,9 @@ def _smooth_path(
     path = gf.path.smooth(points=np.array(points), radius=radius, bend=gf.path.euler)
     section = (_LAYER, -(width / 2), width / 2)
     return gf.path.extrude(
-        path, gf.cross_section.cross_section(width=None, sections=(section,))
+        path,
+        gf.cross_section.cross_section(width=None, sections=(section,)),
+        validate=False,
     )
 
 

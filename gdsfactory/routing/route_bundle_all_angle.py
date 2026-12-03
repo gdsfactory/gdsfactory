@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from kfactory.routing.aa.optical import OpticalAllAngleRoute, route_bundle
 
 import gdsfactory as gf
@@ -51,6 +53,11 @@ def route_bundle_all_angle(
 
     c = gf.get_component(component)
 
+    def _bend_factory(*args: Any, **kwargs: Any) -> Any:
+        if isinstance(kwargs.get("width"), int):
+            kwargs["width"] = c.kcl.to_um(kwargs["width"])
+        return bend_func(*args, **kwargs)
+
     return route_bundle(
         c=c,
         start_ports=ports1,
@@ -58,7 +65,7 @@ def route_bundle_all_angle(
         backbone=to_kdb_dpoints(backbone),
         separation=separation,
         straight_factory=straight_func,
-        bend_factory=bend_func,
+        bend_factory=_bend_factory,
         bend_ports=bend_ports,
         straight_ports=straight_ports,
     )
