@@ -40,12 +40,18 @@ MANHATTAN_BENDS: dict[str, ComponentSpec] = {
     "bend_circular": "bend_circular",
     "bend_modified_hermite": "bend_modified_hermite",
     "bend_topic": "bend_topic",
+    "bend_circular_radial_offset": partial(
+        gf.components.bend_circular, radial_offset=0.05
+    ),
 }
 ALL_ANGLE_BENDS: dict[str, ComponentSpec] = {
     "bend_euler_all_angle": "bend_euler_all_angle",
     "bend_circular_all_angle": "bend_circular_all_angle",
     "bend_modified_hermite_all_angle": "bend_modified_hermite_all_angle",
     "bend_topic_all_angle": "bend_topic_all_angle",
+    "bend_circular_all_angle_radial_offset": partial(
+        gf.components.bend_circular_all_angle, radial_offset=0.05
+    ),
 }
 NOT_BENDS = {
     # 180 degree versions of the bends above

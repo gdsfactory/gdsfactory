@@ -10,6 +10,7 @@ from typing import Literal, Unpack, overload
 
 import numpy as np
 import numpy.typing as npt
+from kfactory import kdb
 
 import gdsfactory as gf
 from gdsfactory.component import Component, ComponentAllAngle
@@ -119,15 +120,18 @@ def _bend_circular(
 
     p = arc(radius=radius, angle=angle, npoints=npoints, angular_step=angular_step)
     ports = {0: ("o1", "o2", kwargs["port_type"])} if "port_type" in kwargs else None
+    length = p.length()
     if radial_offset:
         shift = radial_offset if angle > 0 else -radial_offset
         indices = _section_indices(x, radial_offset_layers)
         c = _extrude_with_offset(p, x, shift, indices, all_angle, ports)
         c.info["radial_offset"] = float(radial_offset)
+        if 0 in indices:  # the length of the shifted core, as routers measure it
+            length *= (radius + radial_offset) / radius
     else:
         c = p.extrude(x, all_angle=all_angle, ports=ports)
 
-    c.info["length"] = float(snap_to_grid(p.length()))
+    c.info["length"] = float(snap_to_grid(length))
     c.info["dy"] = float(abs(p.points[0][0] - p.points[-1][0]))
     c.info["radius"] = float(radius)
     c.info["width"] = width or x.width
@@ -162,41 +166,75 @@ def _extrude_with_offset(
 ) -> Component | ComponentAllAngle:
     """Extrude a path with the strips at indices shifted by offset (um, + is right).
 
-    The ports are the ones of the unshifted extrusion, on the path.
+    The other strips and the ports are the ones of the unshifted extrusion.
 
-    All-angle bends keep their end faces unshifted for one database unit, so
+    The shifted strips keep their end faces unshifted for one database unit, so
     that the faces have the same vertices as the faces of the waveguides they
-    connect to. Off-grid faces with other vertices round differently to the
-    grid and leave a crack at the step.
+    connect to. Faces with other vertices round differently to the grid when
+    the bend is placed off-grid and leave a crack at the step.
     """
     sections = x.get_sections()
     centers = [(s.section_min + s.section_max) / 2 for s in sections]
-    shifted_path, offset_function = (
-        p,
-        {i: _constant(centers[i] + offset) for i in indices},
+    config = x.kcl.get_extrude_config(x)
+    hidden = set(config.hidden) if config is not None else set()
+    others = set(range(len(sections))) - indices
+    c = p.extrude(
+        x, all_angle=all_angle, ports=ports, hidden=hidden | indices, add_bbox=False
     )
     if all_angle:
-        shifted_path = _with_end_stubs(p, x.kcl.dbu)
-        offset_function = {i: _shifted_inside(centers[i], offset) for i in indices}
-    c = p.extrude(
-        x,
-        all_angle=all_angle,
-        ports=ports,
-        hidden=range(len(sections)),
-        add_bbox=False,
-    )
-    shifted = shifted_path.extrude(
-        x, all_angle=all_angle, ports={}, offset_function=offset_function
-    )
-    for layer_index in shifted.kcl.layer_indexes():
-        if isinstance(shifted, ComponentAllAngle):
+        reach = max(
+            max(abs(sections[i].section_min), abs(sections[i].section_max))
+            for i in indices
+        ) + abs(offset)
+        shifted = _with_end_stubs(p, x.kcl.dbu, reach).extrude(
+            x,
+            all_angle=True,
+            ports={},
+            hidden=hidden | others,
+            add_bbox=False,
+            offset_function={i: _shifted_inside(centers[i], offset) for i in indices},
+        )
+        for layer_index in shifted.kcl.layer_indexes():
             for shape in shifted.shapes(layer_index).each():
                 c.shapes(layer_index).insert(shape)
-        else:
-            c.shapes(layer_index).insert(shifted.shapes(layer_index))
-    if isinstance(shifted, Component):
-        shifted.delete()
+        return c
+
+    shifted = p.extrude(
+        x,
+        ports={},
+        hidden=hidden | others,
+        add_bbox=False,
+        offset_function={i: _constant(centers[i] + offset) for i in indices},
+    )
+    unshifted = p.extrude(x, ports={}, hidden=hidden | others, add_bbox=False)
+    faces = _end_faces(p, x.kcl.dbu)
+    for layer_index in shifted.kcl.layer_indexes():
+        region = kdb.Region(shifted.shapes(layer_index))
+        if region.is_empty():
+            continue
+        region = (region - faces) + (kdb.Region(unshifted.shapes(layer_index)) & faces)
+        c.shapes(layer_index).insert(region.merged())
+    shifted.delete()
+    unshifted.delete()
     return c
+
+
+def _end_faces(p: gf.Path, dbu: float) -> kdb.Region:
+    """One database unit deep boxes inside a Manhattan path at its two ends."""
+    faces = kdb.Region()
+    reach = 10**9
+    for point, angle in (
+        (p.points[0], p.start_angle),
+        (p.points[-1], p.end_angle + 180),
+    ):
+        x0, y0 = (round(v / dbu) for v in point)
+        dx, dy = (round(np.cos(np.deg2rad(angle))), round(np.sin(np.deg2rad(angle))))
+        x1, y1 = x0 + dx, y0 + dy
+        if dx:
+            faces.insert(kdb.Box(min(x0, x1), -reach, max(x0, x1), reach))
+        else:
+            faces.insert(kdb.Box(-reach, min(y0, y1), reach, max(y0, y1)))
+    return faces
 
 
 def _section_indices(x: gf.CrossSection, layers: LayerSpecs | None) -> set[int]:
@@ -234,13 +272,29 @@ def _shifted_inside(
     return f
 
 
-def _with_end_stubs(p: gf.Path, length: float) -> gf.Path:
-    """Path with an extra point at length (um) from each end, along the end tangents."""
+def _with_end_stubs(p: gf.Path, dbu: float, reach: float) -> gf.Path:
+    """Path with an extra point near each end, along the end tangents.
+
+    The extra point is far enough from the end that the strips, up to reach (um)
+    from the path, don't fold back past the end face where the path turns into
+    its first segment.
+    """
     points = p.points
     start = np.deg2rad(p.start_angle)
     end = np.deg2rad(p.end_angle)
-    first = points[0] + length * np.array([np.cos(start), np.sin(start)])
-    last = points[-1] - length * np.array([np.cos(end), np.sin(end)])
+    t0 = np.array([np.cos(start), np.sin(start)])
+    t1 = np.array([np.cos(end), np.sin(end)])
+
+    def stub(
+        tangent: npt.NDArray[np.floating], segment: npt.NDArray[np.floating]
+    ) -> float:
+        cross = tangent[0] * segment[1] - tangent[1] * segment[0]
+        turn = np.arctan2(abs(cross), np.dot(tangent, segment))
+        length = 2 * reach * np.tan(turn / 2)
+        return max(dbu, float(np.ceil(length / dbu)) * dbu)
+
+    first = points[0] + stub(t0, points[1] - points[0]) * t0
+    last = points[-1] - stub(t1, points[-1] - points[-2]) * t1
     return gf.Path(
         np.vstack([points[:1], first, points[1:-1], last, points[-1:]]),
         start_angle=p.start_angle,

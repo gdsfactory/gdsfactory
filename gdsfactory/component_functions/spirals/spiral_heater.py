@@ -174,17 +174,21 @@ def spiral_racetrack_fixed_length(
     if spiral.ports["o1"].x > spiral.ports["o2"].x:
         spiral.mirror_x()
 
+    # bends drawn outside their ports (bend_circular radial_offset) widen the
+    # bounding box; measure from the waveguides as drawn without the offset.
+    xmin = spiral.xmin + _radial_offset(bend, min_radius, cross_section)
+
     # add a bit more to the spiral racetrack to make the in and out ports be aligned in y
     in_wg = c << get_component(
         straight,
-        length=spiral.ports["o1"].x - spiral.xmin,
+        length=spiral.ports["o1"].x - xmin,
         cross_section=cross_section,
     )
     if np.mod(n_straight_sections // 2, 2) == 1:
         in_wg.mirror_y()
     in_wg.connect("o1", spiral.ports["o1"])
 
-    c.info["length"] += spiral.ports["o1"].x - spiral.xmin
+    c.info["length"] += spiral.ports["o1"].x - xmin
 
     temp_component = Component()
 
@@ -214,6 +218,14 @@ def spiral_racetrack_fixed_length(
     c.add_port("o1", port=in_wg.ports["o2"])
     c.info["length"] += c.kcl.dbu * routes[0].length
     return c
+
+
+def _radial_offset(
+    bend: ComponentSpec, radius: float, cross_section: CrossSectionSpec
+) -> float:
+    """Radial offset of the 180 degree bends of a racetrack spiral (um)."""
+    b = get_component(bend, angle=180, radius=radius, cross_section=cross_section)
+    return abs(b.info.get("radial_offset", 0) or 0)
 
 
 def _req_straight_len(
@@ -271,6 +283,7 @@ def _req_straight_len(
     tx = abs(p1.x - p2.x)
     ty = abs(p1.y - p2.y)
     bend_length = _bend.info.get("length", min_radius * np.pi / 2)
+    offset = _radial_offset(bend, min_radius, cross_section)
 
     for str_len in straight_lengths:
         _spiral = get_component(
@@ -291,11 +304,11 @@ def _req_straight_len(
         if o1.x > o2.x:
             o1_x = -o1.x
             o2_x = -o2.x
-            xmin = -_spiral.xmax
+            xmin = -_spiral.xmax + offset
         else:
             o1_x = o1.x
             o2_x = o2.x
-            xmin = _spiral.xmin
+            xmin = _spiral.xmin + offset
 
         total_length = _spiral.info["length"]
         total_length += o1_x - xmin

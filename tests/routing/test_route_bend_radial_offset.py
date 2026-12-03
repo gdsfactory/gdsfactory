@@ -34,6 +34,12 @@ def _min_space(c: gf.Component) -> int:
     return min(pair.distance() for pair in pairs.each())
 
 
+def _steps(r: kf.kdb.Region) -> int:
+    """Edges as long as the offset: the steps at the ends of offset bends."""
+    step = round(OFFSET * 1000)
+    return sum(1 for e in r.edges().each() if abs(e.length() - step) <= 2)
+
+
 def _bend(radial_offset: float) -> Callable[..., gf.Component]:
     return partial(gf.components.bend_circular, radial_offset=radial_offset)
 
@@ -106,7 +112,7 @@ def _z_bundle(radial_offset: float, separation: float = 3.0) -> gf.Component:
     return c
 
 
-ROUTES = {"L": (_l_route, 1), "Z": (_z_route, 2), "U": (_u_route, 3)}
+ROUTES = {"L": (_l_route, 1), "Z": (_z_route, 2), "U": (_u_route, 4)}
 
 
 @pytest.mark.parametrize("name", ROUTES)
@@ -116,8 +122,8 @@ def test_route_single(name: str) -> None:
     assert ref.count() == offset.count() == 1
     assert not (ref ^ offset).is_empty()
     # a step on both edges at each end of every bend
-    assert ref.notch_check(400).count() == 0
-    assert offset.notch_check(400).count() == 4 * n_bends
+    assert _steps(ref) == 0
+    assert _steps(offset) == 4 * n_bends
 
 
 def test_route_bundle_connected() -> None:
@@ -173,7 +179,7 @@ def test_routes_use_pdk_default(restore_pdk: None) -> None:
     )
     bends = [i.cell for i in route.instances if "bend" in i.cell.name]
     assert bends and all(b.info["radial_offset"] == OFFSET for b in bends)
-    assert _region(c).notch_check(400).count() == 4
+    assert _steps(_region(c)) == 4
 
     c = gf.Component()
     w1 = c << gf.components.straight(length=20)

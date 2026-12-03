@@ -30,17 +30,30 @@ def _spec_name(component: ComponentSpec) -> str | None:
     return None
 
 
+def _sets_radial_offset(bend: ComponentSpec) -> bool:
+    """Whether a partial or dict spec sets a nonzero radial_offset."""
+    if isinstance(bend, partial):
+        return bool(bend.keywords.get("radial_offset")) or _sets_radial_offset(
+            bend.func
+        )
+    if isinstance(bend, dict):
+        return bool(bend.get("settings", {}).get("radial_offset"))
+    return False
+
+
 def without_radial_offset(bend: ComponentSpec) -> ComponentSpec:
     """Returns the bend spec with ``radial_offset=0`` if its factory takes it.
 
-    Coupling bends use it so that ``Pdk.bend_radial_offsets`` doesn't change the
-    drawn coupling gap. Other specs, and every spec when the PDK sets no
-    default offsets, are returned unchanged.
+    Coupling bends use it so that a radial offset, from ``Pdk.bend_radial_offsets``
+    or set in the spec, doesn't change the drawn coupling gap. Specs without an
+    offset are returned unchanged when the PDK sets no default offsets.
     """
     import gdsfactory.components
 
     pdk = get_active_pdk()
-    if isinstance(bend, Component) or not pdk.bend_radial_offsets:
+    if isinstance(bend, Component):
+        return bend
+    if not pdk.bend_radial_offsets and not _sets_radial_offset(bend):
         return bend
     name = _spec_name(bend)
     if name is None:

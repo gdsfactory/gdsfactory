@@ -204,3 +204,167 @@ def test_coupling_cells_unchanged_without_defaults(name: str) -> None:
         assert "radial_offset" not in inst.cell.settings or (
             inst.cell.settings["radial_offset"] is None
         )
+
+
+def _conformance_params(all_angle: bool) -> list[object]:
+    from tests.components.bends import test_bend_conformance as conformance
+
+    uses = conformance.ALL_ANGLE_USES if all_angle else conformance.MANHATTAN_USES
+    bend = "bend_circular_all_angle" if all_angle else "bend_circular"
+    params = []
+    for use in uses:
+        issue = conformance.KNOWN_FAILURES.get((bend, use.__name__))
+        marks = [pytest.mark.xfail(reason=issue, strict=True)] if issue else []
+        params.append(pytest.param(use, bend, id=use.__name__, marks=marks))
+    return params
+
+
+@pytest.mark.parametrize(
+    ("use", "bend"), [*_conformance_params(False), *_conformance_params(True)]
+)
+def test_pdk_default_in_every_use(use: object, bend: str, restore_pdk: None) -> None:
+    """Every bend use from the conformance suite, with a PDK default offset."""
+    from tests.components.bends import test_bend_conformance as conformance
+
+    _activate_offsets({"strip": OFFSET})
+    conformance._check(use, bend)  # type: ignore[arg-type]
+
+
+# Properties of offset bends over radii, angles, offsets and cross-sections.
+PROPERTY_CROSS_SECTIONS = {
+    "strip": ("strip", None),
+    "rib_core": ("rib", None),
+    "rib_all": ("rib", ["WG", "SLAB90"]),
+    "heater_both": ("strip_heater_metal", ["WG", "HEATER"]),
+    "trenches": ("rib_with_trenches", ["DEEP_ETCH", "WG_ABSTRACT"]),
+}
+MANHATTAN_ANGLES = [90, -90, 180, -180]
+ALL_ANGLE_ANGLES = [30, 120, -45, 179]
+
+
+def _layer_regions(
+    c: gf.Component | gf.ComponentAllAngle,
+) -> dict[object, kf.kdb.Region]:
+    out = {}
+    for li in c.kcl.layer_indexes():
+        if isinstance(c, gf.ComponentAllAngle):
+            r = kf.kdb.Region()
+            for shape in c.shapes(li).each():
+                r.insert(shape.to_itype(c.kcl.dbu))
+        else:
+            r = kf.kdb.Region(c.begin_shapes_rec(li))
+        if not r.is_empty():
+            out[c.kcl.get_info(li)] = r.merged()
+    return out
+
+
+def _same(a: kf.kdb.Region, b: kf.kdb.Region, tolerance: int = 2) -> bool:
+    x = a ^ b
+    return x.is_empty() or x.sized(-tolerance).is_empty()
+
+
+@pytest.mark.parametrize("radius", [5, 37.3])
+@pytest.mark.parametrize("radial_offset", [0.05, -0.05, 0.3])
+@pytest.mark.parametrize("xs_name", PROPERTY_CROSS_SECTIONS)
+@pytest.mark.parametrize(
+    ("all_angle", "angle"),
+    [(False, a) for a in MANHATTAN_ANGLES] + [(True, a) for a in ALL_ANGLE_ANGLES],
+)
+def test_offset_properties(
+    radius: float, radial_offset: float, xs_name: str, all_angle: bool, angle: float
+) -> None:
+    """Offset bends keep their ports, polygons and unshifted layers.
+
+    Shifted layers are the arc of radius R + offset, away from the stubs at the
+    ends.
+    """
+    xs, layers = PROPERTY_CROSS_SECTIONS[xs_name]
+    fn = (
+        gf.components.bend_circular_all_angle
+        if all_angle
+        else gf.components.bend_circular
+    )
+    kw = dict(
+        radius=radius,
+        angle=angle,
+        cross_section=xs,
+        angular_step=0.5,
+        allow_min_radius_violation=True,
+    )
+    ref = fn(radial_offset=0, **kw)
+    bend = fn(radial_offset=radial_offset, radial_offset_layers=layers, **kw)
+    bigger = fn(radial_offset=0, **{**kw, "radius": radius + radial_offset})
+
+    for p, p_ref in zip(bend.ports, ref.ports, strict=True):
+        assert (p.name, p.width, p.port_type) == (
+            p_ref.name,
+            p_ref.width,
+            p_ref.port_type,
+        )
+        assert p.center == pytest.approx(p_ref.center)
+        assert p.orientation == pytest.approx(p_ref.orientation)
+
+    x = gf.get_cross_section(xs)
+    sections = x.get_sections()
+    shifted = (
+        {sections[0].layer}
+        if layers is None
+        else {gf.get_layer_info(layer) for layer in layers}
+    )
+    reach = max(max(abs(s.section_min), abs(s.section_max)) for s in sections)
+    ends = kf.kdb.Region()
+    for p in ref.ports:
+        cx, cy = round(p.center[0] * 1000), round(p.center[1] * 1000)
+        r = round((reach + abs(radial_offset) + 0.15) * 1000)
+        ends.insert(
+            kf.kdb.Polygon.ellipse(kf.kdb.Box(cx - r, cy - r, cx + r, cy + r), 64)
+        )
+    sign = 1 if angle > 0 else -1
+    move = kf.kdb.Trans(0, False, 0, round(-sign * radial_offset * 1000))
+
+    r_ref, r_bend, r_big = (
+        _layer_regions(ref),
+        _layer_regions(bend),
+        _layer_regions(bigger),
+    )
+    for layer in set(r_ref) | set(r_bend):
+        if layer in x.bbox_sections:
+            continue
+        a = r_ref.get(layer, kf.kdb.Region())
+        b = r_bend.get(layer, kf.kdb.Region())
+        assert b.count() == a.count(), layer
+        if layer in shifted:
+            expected = r_big.get(layer, kf.kdb.Region()).transformed(move)
+            assert _same(b - ends, expected - ends), layer
+        else:
+            assert (a ^ b).is_empty(), layer
+
+
+@pytest.mark.parametrize("angle", MANHATTAN_ANGLES)
+@pytest.mark.parametrize("xs_name", ["strip", "rib_all", "trenches"])
+def test_offset_off_grid_placement(angle: float, xs_name: str) -> None:
+    """Bend and straights placed at off-grid angles stay one polygon per layer."""
+    xs, layers = PROPERTY_CROSS_SECTIONS[xs_name]
+    bend = gf.components.bend_circular(
+        radius=10,
+        angle=angle,
+        cross_section=xs,
+        radial_offset=OFFSET,
+        radial_offset_layers=layers,
+    )
+    inner = gf.Component()
+    b = inner << bend
+    for name in ("o1", "o2"):
+        s = inner << gf.components.straight(length=5, cross_section=xs)
+        s.connect("o1", b.ports[name])
+    top = gf.Component()
+    for k, rotation in enumerate((0, 17.3, 33.1, 61.7)):
+        top.create_inst(
+            inner, kf.kdb.DCplxTrans(1, rotation, False, 100 * k + 0.1234, 0.4321)
+        )
+    for layer, region in _layer_regions(inner).items():
+        flat = kf.kdb.Region(top.begin_shapes_rec(top.kcl.layer(layer))).merged()
+        assert flat.count() == 4 * region.count(), layer
+        assert flat.isolated_check(5, False, kf.kdb.Metrics.Projection).is_empty(), (
+            layer
+        )
