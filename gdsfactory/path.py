@@ -1243,6 +1243,7 @@ def extrude(
     offset_function: Callable | dict[int, Callable] | None = None,
     insets: dict[int, tuple[float, float]] | None = None,
     hidden: Collection[int] | None = None,
+    validate: bool = True,
 ) -> AnyComponent:
     """Extrude a transverse profile along a path.
 
@@ -1328,16 +1329,17 @@ def extrude(
             )
             hull = np.concatenate((upper, lower[::-1]))
             shape = c.add_polygon(hull, layer=section.layer)
-            _validate_extruded_section(
-                path.points,
-                points1,
-                points2,
-                hull,
-                shape,
-                section_index=i,
-                layer=section.layer,
-                all_angle=all_angle,
-            )
+            if validate:
+                _validate_extruded_section(
+                    path.points,
+                    points1,
+                    points2,
+                    hull,
+                    shape,
+                    section_index=i,
+                    layer=section.layer,
+                    all_angle=all_angle,
+                )
             if not all_angle:
                 bbox += shape.bbox()
         if i in selected_ports:
