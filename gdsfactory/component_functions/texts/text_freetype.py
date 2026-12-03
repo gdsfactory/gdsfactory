@@ -76,8 +76,8 @@ def text_freetype(
 
         font_path = pathlib.Path(font)
         # Load the font. If we've passed a valid file, try to load that, otherwise search system fonts
-        if font_path.is_file() and font_path.suffix in {".otf", ".ttf"}:
-            face = _get_font_by_file(str(font))
+        if font_path.is_file() and font_path.suffix.lower() in {".otf", ".ttf"}:
+            face = _get_font_by_file(font_path)
         else:
             face = _get_font_by_name(str(font))
 
