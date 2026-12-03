@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from functools import partial
 
 import kfactory as kf
 import pytest
@@ -368,3 +369,16 @@ def test_offset_off_grid_placement(angle: float, xs_name: str) -> None:
         assert flat.isolated_check(5, False, kf.kdb.Metrics.Projection).is_empty(), (
             layer
         )
+
+
+@pytest.mark.parametrize("length", [800, 1000, 1400])
+def test_spiral_racetrack_fixed_length_keeps_ports_and_length(length: float) -> None:
+    ref = gf.components.spiral_racetrack_fixed_length(
+        length=length, bend="bend_circular"
+    )
+    c = gf.components.spiral_racetrack_fixed_length(
+        length=length,
+        bend=partial(gf.components.bend_circular, radial_offset=OFFSET),
+    )
+    assert _ports(c) == _ports(ref)
+    assert c.info["length"] == pytest.approx(length, abs=0.01)
