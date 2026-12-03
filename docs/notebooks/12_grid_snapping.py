@@ -344,7 +344,7 @@ print([port.orientation for port in c.ports])
 c
 
 # %% [markdown]
-# The warning only applies to the ends of a sampled curve. A straight end is exact, so a path that really ends at 2 degrees does not warn. If you want to keep an inferred angle, pass it as `start_angle` or `end_angle`.
+# The warning only applies to the ends of a sampled curve, where the last vertices keep turning the same way. A straight end is exact, so a path that really ends at 2 degrees does not warn, and neither does a single corner of a polyline. If you want to keep an inferred angle, pass it as `start_angle` or `end_angle`.
 
 # %% [markdown]
 # ## Find non manhattan instances
@@ -365,7 +365,7 @@ c2.insert_vinsts()
 find_non_manhattan_instances(c2)
 
 # %% [markdown]
-# `write_gds` runs the same search and warns if it finds any. It skips the cells built by a `@gf.cell` function, which are already checked when they are created. You can turn the warning into an error (for example in your tests) or silence it:
+# `write_gds` runs the same search and warns if it finds any. It skips the cells built by a `@gf.cell` function and the cells below them, such as an imported GDS, because they are already checked when they are created. You can turn the warning into an error (for example in your tests) or silence it:
 #
 # ```python
 # gf.CONF.on_non_manhattan_instance = "error"  # "ignore", "warn" (default) or "error"

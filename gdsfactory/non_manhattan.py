@@ -33,7 +33,10 @@ class NonManhattanInstanceError(ValueError):
 
 @dataclass(frozen=True)
 class NonManhattanInstance:
-    """A regular instance with a rotation that is not a multiple of 90 degrees.
+    """A regular instance with a non-Manhattan rotation or a magnification.
+
+    Both are stored as a complex transformation, which places the vertices and
+    ports of the instance off the grid.
 
     Attributes:
         parent: name of the cell that contains the instance.
@@ -55,10 +58,13 @@ class NonManhattanInstance:
 
     def __str__(self) -> str:
         """Returns a one line description."""
+        magnification = (
+            "" if self.magnification == 1 else f", magnification {self.magnification:g}"
+        )
         notches = "" if self.notches is None else f", {self.notches} notch(es)"
         return (
             f"{self.name!r} ({self.cell!r}) in {self.parent!r} "
-            f"at {self.orientation:g} deg{notches}"
+            f"at {self.orientation:g} deg{magnification}{notches}"
         )
 
 
@@ -98,12 +104,23 @@ def _is_cell_function_output(cell: Any) -> bool:
     return getattr(cell, "function_name", None) is not None
 
 
-def _regular_cells(component: Any, recursive: bool) -> list[Any]:
+def _regular_cells(
+    component: Any, recursive: bool, skip_cell_functions: bool = False
+) -> list[Any]:
     """Returns the regular (non-virtual) cells to inspect.
 
     All-angle cells and virtual instances are allowed, so they are only
     traversed to reach the regular cells below them.
+
+    Args:
+        component: component to inspect.
+        recursive: also return the cells below the component.
+        skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
+            function and everything below them, unless a cell is also reached
+            through a cell that is not skipped.
     """
+    if skip_cell_functions and _is_cell_function_output(component):
+        return []
     if not recursive:
         return [] if isinstance(component, kf.VKCell) else [component]
 
@@ -121,9 +138,16 @@ def _regular_cells(component: Any, recursive: bool) -> list[Any]:
         index = cell.cell_index()
         if index in cells:
             continue
+        if skip_cell_functions and _is_cell_function_output(cell):
+            continue
         cells[index] = cell
-        for child in cell.called_cells():
-            cells.setdefault(child, kcl[child])
+        if skip_cell_functions:
+            # Walk one level at a time, so that the subtree of a skipped cell
+            # is skipped with it.
+            stack.extend(kcl[child] for child in cell.kdb_cell.each_child_cell())
+        else:
+            for child in cell.called_cells():
+                cells.setdefault(child, kcl[child])
         stack.extend(inst.cell for inst in cell.vinsts)
     return list(cells.values())
 
@@ -134,7 +158,7 @@ def find_non_manhattan_instances(
     notch_threshold: float | None = 0.02,
     skip_cell_functions: bool = False,
 ) -> list[NonManhattanInstance]:
-    """Returns the regular instances that are not placed at a multiple of 90 degrees.
+    """Returns the regular instances with a non-Manhattan rotation or a magnification.
 
     Virtual instances (``Component.add_ref_off_grid``) are not reported, as they
     are resolved in floating point.
@@ -145,9 +169,11 @@ def find_non_manhattan_instances(
         notch_threshold: count the notches and gaps narrower than this around
             each instance port, in um. None skips the measurement.
         skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
-            function. Those are already checked when they are created, so a
+            function and the cells below them, for example an imported GDS.
+            Those cells are already checked when they are created, so a
             non-Manhattan instance in them was allowed on purpose with
-            ``gf.cell(check_instances=...)``.
+            ``gf.cell(check_instances=...)``. A cell that is also placed
+            outside a cell function is still inspected.
 
     .. code::
 
@@ -162,9 +188,9 @@ def find_non_manhattan_instances(
             print(inst)
     """
     kcl = component.kcl
-    cells = _regular_cells(component, recursive=recursive)
-    if skip_cell_functions:
-        cells = [cell for cell in cells if not _is_cell_function_output(cell)]
+    cells = _regular_cells(
+        component, recursive=recursive, skip_cell_functions=skip_cell_functions
+    )
 
     threshold = None if notch_threshold is None else kcl.to_dbu(notch_threshold)
 
@@ -210,7 +236,8 @@ def check_non_manhattan_instances(
         notch_threshold: count the notches narrower than this, in um.
             None skips the measurement, which is faster.
         skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
-            function, which are already checked when they are created.
+            function and the cells below them, which are already checked
+            when they are created.
         stacklevel: stack level of the warning.
     """
     from gdsfactory.config import CONF
@@ -233,7 +260,7 @@ def check_non_manhattan_instances(
         lines.append(f"  ... and {len(found) - _MAX_REPORTED} more")
     message = (
         f"{component.name!r} has {len(found)} instance(s) that are not placed at a "
-        "multiple of 90 degrees:\n" + "\n".join(lines) + "\n"
+        "multiple of 90 degrees or that are magnified:\n" + "\n".join(lines) + "\n"
         "Their vertices and ports snap to the grid independently, which can leave "
         "sub-nm notches and gaps at the connections. Build them as all-angle cells "
         "(gf.vcell, gf.ComponentAllAngle, bend_euler_all_angle, straight_all_angle) "

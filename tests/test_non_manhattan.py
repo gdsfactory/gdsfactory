@@ -4,6 +4,7 @@ import warnings
 from pathlib import Path
 
 import pytest
+from kfactory import kdb
 
 import gdsfactory as gf
 from gdsfactory.non_manhattan import (
@@ -131,6 +132,50 @@ def test_write_gds_respects_cell_function_opt_out(tmp_path: Path) -> None:
         warnings.simplefilter("error")
         c.write_gds(tmp_path / "array_polar.gds")
         top.write_gds(tmp_path / "top.gds")
+
+
+def test_write_gds_skips_cells_below_cell_functions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An imported GDS inside a cell function is covered by its opt-out."""
+    gdspath = tmp_path / "imported.gds"
+    child = _regular(30)
+    child.name = "non_manhattan_imported"
+    with monkeypatch.context() as m:
+        m.setattr(gf.CONF, "on_non_manhattan_instance", "ignore")
+        child.write_gds(gdspath)
+
+    @gf.cell(check_instances=False)
+    def wrapper() -> gf.Component:
+        c = gf.Component()
+        c << gf.import_gds(gdspath)
+        return c
+
+    wrapped = wrapper()
+    assert len(find_non_manhattan_instances(wrapped)) == 2
+    assert find_non_manhattan_instances(wrapped, skip_cell_functions=True) == []
+
+    top = gf.Component()
+    top << wrapped
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        top.write_gds(tmp_path / "top.gds")
+
+    # still reported when the same cell is also placed outside a cell function
+    top << gf.import_gds(gdspath)
+    assert len(find_non_manhattan_instances(top, skip_cell_functions=True)) == 2
+
+
+def test_magnified_instances_are_described() -> None:
+    c = gf.Component()
+    ref = c << gf.components.straight()
+    ref.dcplx_trans = kdb.DCplxTrans(2, 0, False, 0, 0)
+    (found,) = find_non_manhattan_instances(c, notch_threshold=None)
+    assert found.orientation == 0
+    assert found.magnification == 2
+    assert str(found).endswith("at 0 deg, magnification 2")
+    with pytest.warns(UserWarning, match="or that are magnified"):
+        check_non_manhattan_instances(c, on_non_manhattan="warn")
 
 
 def test_write_gds_is_silent_for_clean_layouts(tmp_path: Path) -> None:

@@ -864,6 +864,8 @@ def test_extrude_does_not_warn_on_exact_angles() -> None:
         Path([(0, 0), (5, 0.15), (10, 0.3)]).extrude(cross_section="strip")
         # corners of a polyline are not a sampled curve
         Path([(0, 0), (10, 0), (10.1, 5)]).extrude(cross_section="strip")
+        Path([(0, 0), (10, 0), (20, 0.5)]).extrude(cross_section="strip")
+        Path([(0, 0), (10, 0), (20, 0.5), (30, 0)]).extrude(cross_section="strip")
         # built-in curves set their angles analytically
         (gf.path.arc(radius=10, angle=30) + gf.path.arc(radius=10, angle=-30)).extrude(
             cross_section="strip"
@@ -873,6 +875,52 @@ def test_extrude_does_not_warn_on_exact_angles() -> None:
         gf.components.bezier(with_manhattan_facing_angles=False)
 
 
-def test_copied_path_keeps_inferred_angles() -> None:
-    with pytest.warns(UserWarning, match="inferred from the"):
-        Path(Path(_cosine_sbend_points())).extrude(cross_section="strip")
+def _curve_with_straight_start() -> npt.NDArray[np.float64]:
+    """Returns a straight lead-in followed by a sampled curve.
+
+    The start angle is exact, so appending the points does not rotate them, and
+    only the end angle is inferred from a turning segment.
+    """
+    return np.vstack(([(-5.0, 0.0)], _cosine_sbend_points()))
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda points: Path(Path(points)),
+        lambda points: Path(points).copy(),
+        lambda points: gf.path.straight(5).append(Path(points)),
+        lambda points: gf.path.straight(5).append(points),
+        lambda points: gf.path.straight(5) + Path(points),
+        lambda points: Path([gf.path.straight(5), points]),
+    ],
+    ids=["path", "copy", "append_path", "append_points", "add", "list"],
+)
+def test_derived_path_keeps_inferred_angles(build: Any) -> None:
+    with pytest.warns(UserWarning, match="end_angle was inferred") as record:
+        build(_curve_with_straight_start()).extrude(cross_section="strip")
+    assert len(record) == 1
+
+
+def test_appending_a_straight_end_clears_the_inferred_angle() -> None:
+    path = Path(_curve_with_straight_start())
+    path.append(gf.path.straight(5))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        path.extrude(cross_section="strip")
+
+
+@pytest.mark.parametrize("extrude", [Path.extrude, gf.path.extrude])
+def test_inferred_angle_warning_points_at_the_caller(extrude: Any) -> None:
+    path = Path(_curve_with_straight_start())
+    with pytest.warns(UserWarning, match="inferred from the") as record:
+        extrude(path, cross_section="strip")
+    assert record[0].filename == __file__
+
+
+def test_inferred_angle_warning_comes_after_argument_checks() -> None:
+    path = Path(_curve_with_straight_start())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match="exactly one of"):
+            gf.path.extrude(path)

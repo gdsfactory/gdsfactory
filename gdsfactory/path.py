@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import warnings
 from collections.abc import Callable, Collection, Sequence
 from typing import Any, Literal, NamedTuple, TypeVar, cast, overload
@@ -97,7 +98,11 @@ _SAMPLED_CURVE_MAX_TURN = 10.0
 """Largest angle between two segments, in degrees, to consider them a sampled curve."""
 
 
-def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
+_PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
+"""Frames in this directory are skipped when a warning points at the caller."""
+
+
+def _warn_if_almost_manhattan(path: Path) -> None:
     """Warns if an angle inferred from raw points is almost Manhattan.
 
     ``Path(points)`` infers the angle at each end from the first and last
@@ -107,22 +112,36 @@ def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
     non-Manhattan port.
 
     Only the angles that are still the inferred ones are reported, and only at
-    ends that are still turning: the angle of a straight end is exact.
+    ends that look like a sampled curve: the last two vertices turn the same
+    way by a small angle. A straight end has an exact angle, and a single
+    corner is a polyline, not a sampled curve.
+
+    The warning points at the first caller outside gdsfactory.
 
     Args:
         path: path to check.
-        stacklevel: stack level of the warning.
     """
     inferred_start, inferred_end = getattr(path, "_inferred_angles", (False, False))
     points = path.points
-    if not (inferred_start or inferred_end) or len(points) < 3:
+    if not (inferred_start or inferred_end) or len(points) < 4:
         return
 
     def angle(p1: Any, p2: Any) -> float:
         return float(np.arctan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / np.pi)
 
+    def signed_turn(a: float, b: float) -> float:
+        return (b - a + 180) % 360 - 180
+
     def difference(a: float, b: float) -> float:
-        return abs((a - b + 180) % 360 - 180)
+        return abs(signed_turn(a, b))
+
+    def is_sampled_curve(p0: Any, p1: Any, p2: Any, p3: Any) -> bool:
+        a1, a2, a3 = angle(p0, p1), angle(p1, p2), angle(p2, p3)
+        turns = (signed_turn(a1, a2), signed_turn(a2, a3))
+        return (
+            all(1e-6 < abs(turn) < _SAMPLED_CURVE_MAX_TURN for turn in turns)
+            and turns[0] * turns[1] > 0
+        )
 
     ends = []
     if inferred_start:
@@ -131,7 +150,7 @@ def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
                 "start",
                 path.start_angle,
                 angle(points[0], points[1]),
-                angle(points[1], points[2]),
+                is_sampled_curve(*points[:4]),
             )
         )
     if inferred_end:
@@ -140,19 +159,15 @@ def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
                 "end",
                 path.end_angle,
                 angle(points[-2], points[-1]),
-                angle(points[-3], points[-2]),
+                is_sampled_curve(*points[-4:]),
             )
         )
 
-    for name, current, inferred, neighbor in ends:
+    for name, current, inferred, sampled in ends:
         if difference(current, inferred) > 1e-9:
             continue  # the angle was set after the path was created
         deviation = abs((inferred + 45) % 90 - 45)
-        turn = difference(neighbor, inferred)
-        if (
-            1e-6 < deviation < _ALMOST_MANHATTAN_TOLERANCE
-            and 1e-6 < turn < _SAMPLED_CURVE_MAX_TURN
-        ):
+        if sampled and 1e-6 < deviation < _ALMOST_MANHATTAN_TOLERANCE:
             manhattan = round(inferred / 90) * 90 % 360
             warnings.warn(
                 f"Path {name}_angle was inferred from the {name} segment as "
@@ -162,7 +177,8 @@ def _warn_if_almost_manhattan(path: Path, stacklevel: int = 2) -> None:
                 f"non-Manhattan port. Use gf.Path(points, {name}_angle={manhattan}) "
                 f"if that is the intended angle, or {name}_angle="
                 f"{inferred % 360:.4g} to keep it.",
-                stacklevel=stacklevel,
+                stacklevel=2,
+                skip_file_prefixes=(_PACKAGE_DIR,),
             )
 
 
@@ -345,6 +361,7 @@ class Path(UMGeometricObject):
             start_angle = path.start_angle
             end_angle = path.end_angle
             points = path.points
+            inferred = getattr(path, "_inferred_angles", (False, False))
         # If array[N][2]
         elif (
             (np.asarray(path, dtype=object).ndim == 2)
@@ -354,7 +371,9 @@ class Path(UMGeometricObject):
         ):
             points = np.asarray(path, dtype=np.float64)
             start_angle, end_angle = 0, 0
+            inferred = (False, False)
             if len(points) > 1:
+                inferred = (True, True)
                 nx1, ny1 = points[1] - points[0]
                 start_angle = np.arctan2(ny1, nx1) / np.pi * 180
                 nx2, ny2 = points[-1] - points[-2]
@@ -368,6 +387,14 @@ class Path(UMGeometricObject):
                 "Path.append() the `path` argument must be either "
                 "a Path object, an array-like[N][2] list of points, or a list of these"
             )
+
+        # The start of an empty path comes from the appended path, the end
+        # always does.
+        current = getattr(self, "_inferred_angles", (False, False))
+        self._inferred_angles = (
+            inferred[0] if len(self.points) < 2 else current[0],
+            inferred[1],
+        )
 
         # Connect beginning of new points with old points
         points = rotate_points(points, angle=self.end_angle - start_angle)
@@ -746,6 +773,7 @@ class Path(UMGeometricObject):
         p.points = np.array(self.points)
         p.start_angle = self.start_angle
         p.end_angle = self.end_angle
+        p._inferred_angles = getattr(self, "_inferred_angles", (False, False))
         return p
 
     def mirror(
@@ -1216,12 +1244,11 @@ def extrude(
     from gdsfactory.cross_section.utils import cross_section as make_cross_section
     from gdsfactory.cross_section.utils import get_port_cross_section, with_width
 
-    _warn_if_almost_manhattan(p, stacklevel=4)
-
     if (cross_section is None) == (layer is None):
         raise ValueError("Provide exactly one of 'cross_section' or 'layer'")
     if layer is not None and width is None:
         raise ValueError("When providing 'layer', 'width' must also be provided")
+    _warn_if_almost_manhattan(p)
     if cross_section is not None:
         xs = gf.get_cross_section(cross_section)
     else:
@@ -1356,9 +1383,9 @@ def extrude_transition(
     ``ports``, ``hidden`` and ``simplify`` default to the extrusion settings of
     the first cross section, keyed by its strip indices.
     """
-    _warn_if_almost_manhattan(p, stacklevel=4)
     if not isinstance(transition, Transition | TransitionAsymmetric):
         raise TypeError("Expected Transition or TransitionAsymmetric")
+    _warn_if_almost_manhattan(p)
     x1 = gf.get_cross_section(transition.cross_section1)
     x2 = gf.get_cross_section(transition.cross_section2)
     s1, s2 = x1.get_sections(), x2.get_sections()
