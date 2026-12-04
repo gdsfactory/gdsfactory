@@ -85,7 +85,7 @@ gf.kcl.dbu = 1e-3 # Change back 1 DataBase Unit to 1 nm.
 # | Where | Behaviour |
 # | --- | --- |
 # | Inside a `@gf.cell` function | Error. You can opt out with `@gf.cell(check_instances=...)` |
-# | In a component built outside a `@gf.cell` function | Warning when you call `write_gds` |
+# | In a component built outside a `@gf.cell` function | Allowed. `write_gds(on_non_manhattan="warn")` or `gf.CONF.on_non_manhattan_instance` reports it |
 # | All-angle cells (`@gf.vcell`) placed with `add_ref_off_grid` | Always allowed |
 #
 # > **Note:** The `flatten` and `vinstances` options of `check_instances` silence the error, but they do not remove the notch when the instantiated cell is a regular `Component`, because its ports and vertices are already snapped to the grid. Only all-angle cells give a clean connection.
@@ -365,10 +365,21 @@ c2.insert_vinsts()
 find_non_manhattan_instances(c2)
 
 # %% [markdown]
-# `write_gds` runs the same search and warns if it finds any. It skips the cells built by a `@gf.cell` function and the cells below them, such as an imported GDS, because they are already checked when they are created. You can turn the warning into an error (for example in your tests) or silence it:
+# Writing a component can run the same search. It is off by default. Turn it on for one call, or for all calls (for example in your tests):
 #
 # ```python
-# gf.CONF.on_non_manhattan_instance = "error"  # "ignore", "warn" (default) or "error"
+# c.write_gds("chip.gds", on_non_manhattan="warn")  # "ignore", "warn" or "error"
+# gf.CONF.on_non_manhattan_instance = "error"  # default "ignore"
+# ```
+#
+# It runs in `write_gds`, `write` and `gf.write_cells` (`gf write-cells --on-non-manhattan error` from the command line).
+#
+# It skips the instances that were already checked when their cell was created. A `@gf.cell` function raises on a non-Manhattan instance among its direct instances, so those are skipped. The cells below it, such as an imported GDS, are still checked. If the function turned the check off with `@gf.cell(check_instances=False)`, everything below it is skipped too.
+#
+# The warning is a `gf.non_manhattan.NonManhattanInstanceWarning`, and the warning for inferred path angles is a `gf.path.InferredAngleWarning`. Both point at your code, so filter them by category:
+#
+# ```python
+# warnings.filterwarnings("ignore", category=gf.path.InferredAngleWarning)
 # ```
 #
 # You can also run the check yourself on any component with `gf.non_manhattan.check_non_manhattan_instances(c, on_non_manhattan="error")`.

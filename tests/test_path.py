@@ -15,7 +15,7 @@ import gdsfactory as gf
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
 from gdsfactory.gpdk import LAYER
-from gdsfactory.path import Path, _parabolic_transition
+from gdsfactory.path import InferredAngleWarning, Path, _parabolic_transition
 
 
 def test_path_zero_length() -> None:
@@ -827,12 +827,20 @@ def test_extrude_warns_on_almost_manhattan_inferred_angles() -> None:
     path = Path(_cosine_sbend_points())
     assert path.end_angle == pytest.approx(0.3534, abs=1e-4)
 
-    with pytest.warns(UserWarning, match="inferred from the") as record:
+    with pytest.warns(InferredAngleWarning, match="inferred from the") as record:
         c = path.extrude(cross_section="strip")
     assert len(record) == 2
     assert "start_angle=0" in str(record[0].message)
     assert "end_angle=0" in str(record[1].message)
     assert c.ports["o2"].orientation == pytest.approx(0.3534, abs=1e-4)
+
+
+def test_inferred_angle_warning_can_be_filtered_by_category() -> None:
+    path = Path(_cosine_sbend_points())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warnings.filterwarnings("ignore", category=InferredAngleWarning)
+        path.extrude(cross_section="strip")
 
 
 def test_extrude_does_not_warn_with_explicit_angles() -> None:

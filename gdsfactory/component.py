@@ -95,6 +95,7 @@ if TYPE_CHECKING:
         NetlistNamer,
         PortMatcher,
     )
+    from gdsfactory.non_manhattan import NonManhattanBehavior
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
     from gdsfactory.typings import (
@@ -218,6 +219,21 @@ class ComponentBase(ProtoKCell[float, BaseKCell], ABC):
     def add_polygon(
         self, points: _PolygonPoints | kdb.Region, layer: LayerSpec | kdb.LayerInfo
     ) -> kdb.Shape | None: ...
+
+    if TYPE_CHECKING:
+        # Only declared for type checking: a method here would come before the
+        # kfactory ``write`` in the MRO and hide it from the subclasses.
+        def write(
+            self,
+            filename: str | pathlib.Path,
+            save_options: kdb.SaveLayoutOptions | None = None,
+            convert_external_cells: bool = False,
+            set_meta_data: bool = True,
+            autoformat_from_file_extension: bool = True,
+            deduplicate_cell_names: bool = False,
+            clear_existing_meta: bool = True,
+            on_non_manhattan: NonManhattanBehavior | None = None,
+        ) -> None: ...
 
     def bbox_np(self) -> npt.NDArray[np.float64]:
         """Returns the bounding box of the Component as a numpy array."""
@@ -476,6 +492,7 @@ class ComponentBase(ProtoKCell[float, BaseKCell], ABC):
         exclude_layers: Sequence[LayerSpec] | None = None,
         no_empty_cells: bool = False,
         deduplicate_cell_names: bool = True,
+        on_non_manhattan: NonManhattanBehavior | None = None,
     ) -> pathlib.Path:
         """Write component to GDS and returns gdspath.
 
@@ -488,6 +505,9 @@ class ComponentBase(ProtoKCell[float, BaseKCell], ABC):
             no_empty_cells: if True, does not save empty cells.
             deduplicate_cell_names: if True, renames cells with identical names to
                 `cell_name$1`, `cell_name$2` etc.
+            on_non_manhattan: "ignore", "warn" or "error" for regular instances
+                that are not placed at a multiple of 90 degrees.
+                Defaults to ``gf.CONF.on_non_manhattan_instance``. See ``write``.
         """
         from gdsfactory.pdk import get_layer
 
@@ -522,15 +542,11 @@ class ComponentBase(ProtoKCell[float, BaseKCell], ABC):
         if not with_metadata:
             save_options.write_context_info = False
 
-        if CONF.on_non_manhattan_instance != "ignore":
-            from gdsfactory.non_manhattan import check_non_manhattan_instances
-
-            check_non_manhattan_instances(self, skip_cell_functions=True, stacklevel=3)
-
         self.write(
             filename=gdspath,
             save_options=save_options,
             deduplicate_cell_names=deduplicate_cell_names,
+            on_non_manhattan=on_non_manhattan,
         )
         return pathlib.Path(gdspath)
 
@@ -739,8 +755,31 @@ class Component(ComponentBase, kf.DKCell):
         autoformat_from_file_extension: bool = True,
         deduplicate_cell_names: bool = True,
         clear_existing_meta: bool = True,
+        on_non_manhattan: NonManhattanBehavior | None = None,
     ) -> None:
-        """Write component to GDS, fixing pin metadata for kfactory compat."""
+        """Write component to GDS, fixing pin metadata for kfactory compat.
+
+        Args:
+            filename: file to write to.
+            save_options: klayout save options.
+            convert_external_cells: convert library cells to static cells.
+            set_meta_data: write the ports, settings and info as metadata.
+            autoformat_from_file_extension: pick the format from the extension.
+            deduplicate_cell_names: rename cells with identical names.
+            clear_existing_meta: clear the layout metadata first.
+            on_non_manhattan: "ignore", "warn" or "error" for regular instances
+                that are not placed at a multiple of 90 degrees, which snap their
+                vertices and ports to the grid independently. Defaults to
+                ``gf.CONF.on_non_manhattan_instance`` ("ignore"). The instances
+                already checked by a cell function are skipped
+                (see ``gf.non_manhattan.find_non_manhattan_instances``).
+        """
+        if (on_non_manhattan or CONF.on_non_manhattan_instance) != "ignore":
+            from gdsfactory.non_manhattan import check_non_manhattan_instances
+
+            check_non_manhattan_instances(
+                self, on_non_manhattan=on_non_manhattan, skip_checked_cells=True
+            )
         if set_meta_data:
             self.insert_vinsts()
             if clear_existing_meta:
@@ -1665,6 +1704,49 @@ class Component(ComponentBase, kf.DKCell):
 
 
 class ComponentAllAngle(ComponentBase, kf.VKCell):
+    @override
+    def write(
+        self,
+        filename: str | pathlib.Path,
+        save_options: kdb.SaveLayoutOptions | None = None,
+        convert_external_cells: bool = False,
+        set_meta_data: bool = True,
+        autoformat_from_file_extension: bool = True,
+        deduplicate_cell_names: bool = False,
+        clear_existing_meta: bool = True,
+        on_non_manhattan: NonManhattanBehavior | None = None,
+    ) -> None:
+        """Write the all-angle component to GDS.
+
+        Args:
+            filename: file to write to.
+            save_options: klayout save options.
+            convert_external_cells: convert library cells to static cells.
+            set_meta_data: write the ports, settings and info as metadata.
+            autoformat_from_file_extension: pick the format from the extension.
+            deduplicate_cell_names: rename cells with identical names.
+            clear_existing_meta: clear the layout metadata first.
+            on_non_manhattan: "ignore", "warn" or "error" for regular instances
+                below this component that are not placed at a multiple of 90
+                degrees. Defaults to ``gf.CONF.on_non_manhattan_instance``.
+                See ``Component.write``.
+        """
+        if (on_non_manhattan or CONF.on_non_manhattan_instance) != "ignore":
+            from gdsfactory.non_manhattan import check_non_manhattan_instances
+
+            check_non_manhattan_instances(
+                self, on_non_manhattan=on_non_manhattan, skip_checked_cells=True
+            )
+        super().write(
+            filename,
+            save_options=save_options,
+            convert_external_cells=convert_external_cells,
+            set_meta_data=set_meta_data,
+            autoformat_from_file_extension=autoformat_from_file_extension,
+            deduplicate_cell_names=deduplicate_cell_names,
+            clear_existing_meta=clear_existing_meta,
+        )
+
     def plot(self, **kwargs: Any) -> None:
         """Plots the Component using klayout."""
         c = Component()

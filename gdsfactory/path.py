@@ -102,6 +102,16 @@ _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 """Frames in this directory are skipped when a warning points at the caller."""
 
 
+class InferredAngleWarning(UserWarning):
+    """Warns that a path angle inferred from a sampled curve is almost Manhattan.
+
+    Filter it by category, for example
+    ``warnings.filterwarnings("ignore", category=InferredAngleWarning)``.
+    The warning points at the first caller outside gdsfactory, so a ``module``
+    filter does not match it.
+    """
+
+
 def _warn_if_almost_manhattan(path: Path) -> None:
     """Warns if an angle inferred from raw points is almost Manhattan.
 
@@ -177,6 +187,7 @@ def _warn_if_almost_manhattan(path: Path) -> None:
                 f"non-Manhattan port. Use gf.Path(points, {name}_angle={manhattan}) "
                 f"if that is the intended angle, or {name}_angle="
                 f"{inferred % 360:.4g} to keep it.",
+                InferredAngleWarning,
                 stacklevel=2,
                 skip_file_prefixes=(_PACKAGE_DIR,),
             )
@@ -2324,6 +2335,7 @@ def smooth(
 
 
 __all__ = [
+    "InferredAngleWarning",
     "Path",
     "along_path",
     "arc",

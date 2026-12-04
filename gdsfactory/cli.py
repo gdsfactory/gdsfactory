@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pathlib
 from enum import Enum
+from typing import Any
 
 import typer
 from kfactory.cli.build import build
@@ -41,6 +42,14 @@ def layermap_to_dataclass(
     lyp_to_dataclass(lyp_filepath=filepath_lyp)
 
 
+class NonManhattanOption(str, Enum):
+    """Behavior for instances that are not placed at a multiple of 90 degrees."""
+
+    ignore = "ignore"
+    warn = "warn"
+    error = "error"
+
+
 @app.command()
 def write_cells(
     gdspath: str,
@@ -48,15 +57,24 @@ def write_cells(
         "", "--dirpath", help="Directory path to write GDS files to"
     ),
     recursively: bool = typer.Option(True, help="Write cells recursively"),
+    on_non_manhattan: NonManhattanOption | None = typer.Option(
+        None,
+        "--on-non-manhattan",
+        help="'ignore', 'warn' or 'error' for instances that are not placed at a "
+        "multiple of 90 degrees. Defaults to gf.CONF.on_non_manhattan_instance.",
+    ),
 ) -> None:
     """Write each all level cells into separate GDS files."""
     from gdsfactory.write_cells import write_cells as write_cells_top_cells
     from gdsfactory.write_cells import write_cells_recursively
 
+    kwargs: dict[str, Any] = {}
+    if on_non_manhattan is not None:
+        kwargs["on_non_manhattan"] = on_non_manhattan.value
     if recursively:
-        write_cells_recursively(gdspath=gdspath, dirpath=dirpath)
+        write_cells_recursively(gdspath=gdspath, dirpath=dirpath, **kwargs)
     else:
-        write_cells_top_cells(gdspath=gdspath, dirpath=dirpath)
+        write_cells_top_cells(gdspath=gdspath, dirpath=dirpath, **kwargs)
 
 
 @app.command()

@@ -12,7 +12,9 @@ only once, so they do not have this problem.
 
 from __future__ import annotations
 
+import os
 import warnings
+import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -20,15 +22,42 @@ import kfactory as kf
 from kfactory import kdb
 
 if TYPE_CHECKING:
-    from gdsfactory.component import Component, ComponentAllAngle
+    from kfactory.kcell import ProtoKCell
 
 type NonManhattanBehavior = Literal["ignore", "warn", "error"]
 
 _MAX_REPORTED = 10
 
+_PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
+"""Frames in this directory are skipped when a warning points at the caller."""
+
+_CHECKED_INSTANCES = {
+    kf.conf.CheckInstances.RAISE,
+    kf.conf.CheckInstances.FLATTEN,
+    kf.conf.CheckInstances.VINSTANCES,
+}
+"""``check_instances`` values that leave no complex direct instance in a cell."""
+
+_unchecked_cells: weakref.WeakValueDictionary[int, Any] = weakref.WeakValueDictionary()
+"""Cells built by a cell function with the instance check turned off.
+
+Keyed by ``id`` of the cell base, which is also stored as the value, so that a
+reused ``id`` of a deleted cell does not match.
+"""
+
 
 class NonManhattanInstanceError(ValueError):
     """Raised when a component contains non-Manhattan instances."""
+
+
+class NonManhattanInstanceWarning(UserWarning):
+    """Warns that a component contains non-Manhattan instances.
+
+    Filter it by category, for example
+    ``warnings.filterwarnings("error", category=NonManhattanInstanceWarning)``.
+    The warning points at the first caller outside gdsfactory, so a ``module``
+    filter does not match it.
+    """
 
 
 @dataclass(frozen=True)
@@ -95,19 +124,52 @@ def _count_notches(cell: Any, inst: Any, threshold: int) -> int:
     return count
 
 
-def _is_cell_function_output(cell: Any) -> bool:
-    """Returns True if the cell was built by a ``gf.cell`` decorated function.
+def instances_are_checked(check_instances: Any) -> bool:
+    """Returns True if ``check_instances`` removes or rejects complex instances.
 
-    Those cells are already checked when they are created (``check_instances``),
-    so a non-Manhattan instance in them is a deliberate opt-out.
+    Args:
+        check_instances: ``check_instances`` value of a cell function.
+            None means the kfactory default.
     """
+    if check_instances is None:
+        check_instances = kf.config.check_instances
+    return check_instances in _CHECKED_INSTANCES
+
+
+def mark_instances_unchecked(cell: Any) -> None:
+    """Records that a cell was built with the instance check turned off.
+
+    Used as a post process by ``gf.cell``, so that the cells below it, for
+    example an imported GDS, are not reported on write either.
+
+    Args:
+        cell: cell built by a cell function.
+    """
+    _unchecked_cells[id(cell.base)] = cell.base
+
+
+def _is_cell_function_output(cell: Any) -> bool:
+    """Returns True if the cell was built by a cell function."""
     return getattr(cell, "function_name", None) is not None
 
 
+def _instances_unchecked(cell: Any) -> bool:
+    """Returns True if a cell function turned the instance check off.
+
+    The flag is set by ``gf.cell``. A cell function cell that still has
+    complex instances can only come from a turned off check, which also covers
+    cells built with ``kf.cell``.
+    """
+    base = cell.base
+    if _unchecked_cells.get(id(base)) is base:
+        return True
+    return any(inst.is_complex() for inst in cell.kdb_cell.each_inst())
+
+
 def _regular_cells(
-    component: Any, recursive: bool, skip_cell_functions: bool = False
+    component: Any, recursive: bool, skip_checked_cells: bool = False
 ) -> list[Any]:
-    """Returns the regular (non-virtual) cells to inspect.
+    """Returns the regular (non-virtual) cells whose instances are inspected.
 
     All-angle cells and virtual instances are allowed, so they are only
     traversed to reach the regular cells below them.
@@ -115,17 +177,19 @@ def _regular_cells(
     Args:
         component: component to inspect.
         recursive: also return the cells below the component.
-        skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
-            function and everything below them, unless a cell is also reached
-            through a cell that is not skipped.
+        skip_checked_cells: skip the cells whose instances were checked when
+            they were created. See ``find_non_manhattan_instances``.
     """
-    if skip_cell_functions and _is_cell_function_output(component):
-        return []
     if not recursive:
-        return [] if isinstance(component, kf.VKCell) else [component]
+        if isinstance(component, kf.VKCell):
+            return []
+        if skip_checked_cells and _is_cell_function_output(component):
+            return []
+        return [component]
 
     kcl = component.kcl
     cells: dict[int, Any] = {}
+    visited: set[int] = set()
     seen_virtual: set[int] = set()
     stack = [component]
     while stack:
@@ -136,27 +200,37 @@ def _regular_cells(
                 stack.extend(inst.cell for inst in cell.insts)
             continue
         index = cell.cell_index()
-        if index in cells:
+        if index in visited:
             continue
-        if skip_cell_functions and _is_cell_function_output(cell):
-            continue
-        cells[index] = cell
-        if skip_cell_functions:
-            # Walk one level at a time, so that the subtree of a skipped cell
-            # is skipped with it.
-            stack.extend(kcl[child] for child in cell.kdb_cell.each_child_cell())
-        else:
-            for child in cell.called_cells():
-                cells.setdefault(child, kcl[child])
+        visited.add(index)
         stack.extend(inst.cell for inst in cell.vinsts)
+        if not skip_checked_cells:
+            cells[index] = cell
+            for child in cell.called_cells():
+                if child not in visited:
+                    visited.add(child)
+                    cells[child] = kcl[child]
+            continue
+        # Each cell is classified on its own, so a cell is visited once even
+        # when it is reached through several parents.
+        if _is_cell_function_output(cell):
+            if _instances_unchecked(cell):
+                continue  # opted out, together with everything below it
+        else:
+            cells[index] = cell
+        stack.extend(
+            kcl[child]
+            for child in cell.kdb_cell.each_child_cell()
+            if child not in visited
+        )
     return list(cells.values())
 
 
 def find_non_manhattan_instances(
-    component: Component | ComponentAllAngle,
+    component: ProtoKCell[Any, Any],
     recursive: bool = True,
     notch_threshold: float | None = 0.02,
-    skip_cell_functions: bool = False,
+    skip_checked_cells: bool = False,
 ) -> list[NonManhattanInstance]:
     """Returns the regular instances with a non-Manhattan rotation or a magnification.
 
@@ -168,12 +242,14 @@ def find_non_manhattan_instances(
         recursive: also inspect the cells below the component.
         notch_threshold: count the notches and gaps narrower than this around
             each instance port, in um. None skips the measurement.
-        skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
-            function and the cells below them, for example an imported GDS.
-            Those cells are already checked when they are created, so a
-            non-Manhattan instance in them was allowed on purpose with
-            ``gf.cell(check_instances=...)``. A cell that is also placed
-            outside a cell function is still inspected.
+        skip_checked_cells: skip the instances that were already checked
+            when their cell was created. Those are the direct instances of the
+            cells built by a cell function, which raise on a non-Manhattan
+            instance by default. If the cell function turned that check off
+            (``gf.cell(check_instances=False)``), everything below it is
+            skipped too, for example an imported GDS. The cells below a cell
+            function that kept the check are still inspected, because the
+            check only covers the direct instances.
 
     .. code::
 
@@ -189,7 +265,7 @@ def find_non_manhattan_instances(
     """
     kcl = component.kcl
     cells = _regular_cells(
-        component, recursive=recursive, skip_cell_functions=skip_cell_functions
+        component, recursive=recursive, skip_checked_cells=skip_checked_cells
     )
 
     threshold = None if notch_threshold is None else kcl.to_dbu(notch_threshold)
@@ -219,12 +295,11 @@ def find_non_manhattan_instances(
 
 
 def check_non_manhattan_instances(
-    component: Component | ComponentAllAngle,
+    component: ProtoKCell[Any, Any],
     on_non_manhattan: NonManhattanBehavior | None = None,
     recursive: bool = True,
     notch_threshold: float | None = None,
-    skip_cell_functions: bool = False,
-    stacklevel: int = 2,
+    skip_checked_cells: bool = False,
 ) -> list[NonManhattanInstance]:
     """Warns or raises if the component has non-Manhattan instances.
 
@@ -235,10 +310,11 @@ def check_non_manhattan_instances(
         recursive: also check the cells below the component.
         notch_threshold: count the notches narrower than this, in um.
             None skips the measurement, which is faster.
-        skip_cell_functions: skip the cells built by a ``gf.cell`` decorated
-            function and the cells below them, which are already checked
-            when they are created.
-        stacklevel: stack level of the warning.
+        skip_checked_cells: skip the instances that were already checked
+            when their cell was created. See ``find_non_manhattan_instances``.
+
+    The warning is a ``NonManhattanInstanceWarning`` and points at the first
+    caller outside gdsfactory.
     """
     from gdsfactory.config import CONF
 
@@ -250,7 +326,7 @@ def check_non_manhattan_instances(
         component,
         recursive=recursive,
         notch_threshold=notch_threshold,
-        skip_cell_functions=skip_cell_functions,
+        skip_checked_cells=skip_checked_cells,
     )
     if not found:
         return found
@@ -270,13 +346,21 @@ def check_non_manhattan_instances(
     )
     if behavior == "error":
         raise NonManhattanInstanceError(message)
-    warnings.warn(message, stacklevel=stacklevel)
+    warnings.warn(
+        message,
+        NonManhattanInstanceWarning,
+        stacklevel=2,
+        skip_file_prefixes=(_PACKAGE_DIR,),
+    )
     return found
 
 
 __all__ = [
     "NonManhattanInstance",
     "NonManhattanInstanceError",
+    "NonManhattanInstanceWarning",
     "check_non_manhattan_instances",
     "find_non_manhattan_instances",
+    "instances_are_checked",
+    "mark_instances_unchecked",
 ]
