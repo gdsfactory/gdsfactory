@@ -5,9 +5,12 @@ from __future__ import annotations
 import pathlib
 from pathlib import Path
 
+import kfactory as kf
+
 from gdsfactory import logger
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.name import clean_name
+from gdsfactory.non_manhattan import NonManhattanBehavior, check_non_manhattan_instances
 from gdsfactory.typings import PathType
 
 script_prefix = """
@@ -96,21 +99,45 @@ def get_import_gds_script(dirpath: PathType, module: str | None = None) -> str:
     return "\n".join(script)
 
 
+def _check_top_cells(
+    kcl: kf.KCLayout, on_non_manhattan: NonManhattanBehavior | None
+) -> None:
+    """Checks the non-Manhattan instances of a layout once, before it is split.
+
+    Every cell is reached from a top cell, so the cells are scanned once
+    instead of once for each file that contains them. A GDS file has no record
+    of the checks that ran when its cells were created, so no cell is skipped.
+    """
+    from gdsfactory.config import CONF
+
+    if (on_non_manhattan or CONF.on_non_manhattan_instance) == "ignore":
+        return
+    for top_cell in kcl.top_cells():
+        check_non_manhattan_instances(
+            kcl[top_cell.cell_index()], on_non_manhattan=on_non_manhattan
+        )
+
+
 def write_cells_recursively(
     gdspath: PathType,
     dirpath: PathType | None = None,
+    on_non_manhattan: NonManhattanBehavior | None = None,
 ) -> dict[str, Path]:
     """Write gdstk cells recursively.
 
     Args:
         gdspath: gds file to write cells from.
         dirpath: directory for the GDS file to write to.
+        on_non_manhattan: "ignore", "warn" or "error" for regular instances
+            that are not placed at a multiple of 90 degrees.
+            Defaults to ``gf.CONF.on_non_manhattan_instance``.
 
     Returns:
         gdspaths: dict of cell name to gdspath.
     """
     with temporary_kcl(str(gdspath)) as temp_kcl:
         temp_kcl.read(gdspath)
+        _check_top_cells(temp_kcl, on_non_manhattan)
         dirpath = dirpath or pathlib.Path.cwd()
         dirpath = pathlib.Path(dirpath).absolute()
         dirpath.mkdir(exist_ok=True, parents=True)
@@ -127,6 +154,7 @@ def write_cells_recursively(
 def write_cells(
     gdspath: PathType,
     dirpath: PathType | None = None,
+    on_non_manhattan: NonManhattanBehavior | None = None,
 ) -> dict[str, Path]:
     """Writes cells into separate GDS files.
 
@@ -134,12 +162,16 @@ def write_cells(
         gdspath: GDS file to write cells.
         dirpath: directory path to write GDS files to.
             Defaults to current working directory.
+        on_non_manhattan: "ignore", "warn" or "error" for regular instances
+            that are not placed at a multiple of 90 degrees.
+            Defaults to ``gf.CONF.on_non_manhattan_instance``.
 
     Returns:
         gdspaths: dict of cell name to gdspath.
     """
     with temporary_kcl(str(gdspath)) as temp_kcl:
         temp_kcl.read(gdspath)
+        _check_top_cells(temp_kcl, on_non_manhattan)
         components = [
             temp_kcl[top_cell.cell_index()] for top_cell in temp_kcl.top_cells()
         ]

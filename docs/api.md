@@ -190,6 +190,12 @@ extrusion options.
 
 ::: gdsfactory.get_netlist.get_netlist
 
+## Checks
+
+::: gdsfactory.non_manhattan.find_non_manhattan_instances
+
+::: gdsfactory.non_manhattan.check_non_manhattan_instances
+
 ## Diffing
 
 ::: gdsfactory.difftest

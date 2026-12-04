@@ -53,6 +53,7 @@ from gdsfactory import labels
 from gdsfactory import typings
 from gdsfactory import path
 from gdsfactory import snap
+from gdsfactory import non_manhattan
 from gdsfactory import read
 from gdsfactory import add_ports
 from gdsfactory import write_cells
@@ -166,6 +167,7 @@ __all__ = (
     "kf",
     "labels",
     "logger",
+    "non_manhattan",
     "pack",
     "partial",
     "path",

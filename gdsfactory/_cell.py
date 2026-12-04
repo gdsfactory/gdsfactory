@@ -14,6 +14,8 @@ from kfactory.schematic import DSchematic
 from kfactory.serialization import clean_name
 from kfactory.typings import MetaData
 
+from gdsfactory.non_manhattan import instances_are_checked, mark_instances_unchecked
+
 if TYPE_CHECKING:
     from gdsfactory import Schematic
     from gdsfactory.component import Component, ComponentAllAngle
@@ -129,6 +131,10 @@ def cell(
         drop_params = ["self", "cls"]
     if post_process is None:
         post_process = []
+    if not instances_are_checked(check_instances):
+        # Remember the opt-out, so that writing the cell does not report the
+        # instances below it either.
+        post_process = [*post_process, mark_instances_unchecked]
     cell_kwargs: dict[str, Any] = dict(
         output_type=Component,
         set_settings=set_settings,

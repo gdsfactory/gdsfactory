@@ -221,6 +221,36 @@ class TestWriteCells:
                 gdspath=str(sample_gds_file), dirpath=str(output_dir)
             )
 
+    def test_write_cells_on_non_manhattan(
+        self, runner: CliRunner, sample_gds_file: Path, temp_dir: Path
+    ) -> None:
+        """Test write-cells with --on-non-manhattan."""
+        output_dir = temp_dir / "output"
+
+        with patch("gdsfactory.write_cells.write_cells_recursively") as mock_write:
+            result = runner.invoke(
+                app,
+                [
+                    "write-cells",
+                    str(sample_gds_file),
+                    "--dirpath",
+                    str(output_dir),
+                    "--on-non-manhattan",
+                    "error",
+                ],
+            )
+            assert result.exit_code == 0
+            mock_write.assert_called_once_with(
+                gdspath=str(sample_gds_file),
+                dirpath=str(output_dir),
+                on_non_manhattan="error",
+            )
+
+        result = runner.invoke(
+            app, ["write-cells", str(sample_gds_file), "--on-non-manhattan", "x"]
+        )
+        assert result.exit_code != 0
+
 
 class TestMergeGds:
     """Test merge-gds command."""
