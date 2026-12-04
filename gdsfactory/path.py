@@ -1362,8 +1362,12 @@ def extrude_transition(
     entry of its first-cross-section strip, and an explicit ``ports`` entry
     names both ends. With ``'tip'`` and ``'error'``, when ``ports`` is not
     given, ports at the end come from the second cross section's settings.
-    Strips that exist only in the second cross section always use its own
-    ``ports``, ``hidden`` and ``simplify`` settings.
+
+    Strips that exist only in the second cross section use its own ``hidden``
+    and ``simplify`` settings, with two exceptions. An explicit ``ports``
+    replaces all the ports: entry 0 names both ends of the main strips, even
+    when they are on different layers, and the other strips of the second
+    cross section get no ports. A scalar ``simplify`` applies to every strip.
     """
     from gdsfactory.pdk import get_layer
 
@@ -1477,11 +1481,17 @@ def extrude_transition(
     )
     c = ComponentAllAngle() if all_angle else Component()
     legacy = mode == "drop"
-    # Explicit settings are keyed by cross_section1 only; strips of
-    # cross_section2 without a partner use cross_section2's own settings.
+    # Explicit settings are keyed by cross_section1. Strips of cross_section2
+    # without a partner use cross_section2's own settings, except that an
+    # explicit ports entry 0 names both ends of the main strips, explicit ports
+    # replace the default ports, and a scalar simplify applies to every strip.
     selected_ports2, _, simplify2, hidden2, _ = _extrude_settings(
         x2, None, None, None, None, None
     )
+    if ports is not None:
+        selected_ports2 = {0: ports[0]} if 0 in ports else {}
+    if simplify is not None and not isinstance(simplify, dict):
+        simplify2 = simplify
     # A pair takes both port names from its cross_section1 entry in drop mode
     # (as before) and whenever ports are given explicitly.
     end_ports_from_x1 = legacy or ports is not None

@@ -371,10 +371,59 @@ def test_transition_tip_explicit_settings_keyed_by_cross_section1() -> None:
     assert _region(c, "SLAB90").is_empty()
     assert not _region(c, "WGN").is_empty()
 
-    # x2-only main strip keeps its own default end port.
-    c = gf.path.extrude_transition(p, t, ports={0: ("in", None, "optical")})
-    assert {p.name for p in c.ports} == {"in", "o2"}
+    # without explicit ports, the x2-only main strip keeps its own end port
+    c = gf.path.extrude_transition(p, t)
+    assert {p.name for p in c.ports} == {"o1", "o2"}
     assert c.ports["o2"].layer == gf.get_layer("WGN")
+
+
+def test_transition_tip_explicit_ports_name_both_main_strips() -> None:
+    """Entry 0 names both main strips, even when they are on different layers."""
+    t = gf.path.transition(
+        _xs_main_and_slab("WG", 0.5, 3),
+        _xs_main_and_slab("WGN", 1.0, 3),
+        unpaired="tip",
+        tip_width=0.1,
+    )
+    p = gf.path.straight(length=10)
+
+    c = gf.path.extrude_transition(p, t, ports={0: ("a", "b", "optical")})
+    assert {p.name for p in c.ports} == {"a", "b"}
+    assert c.ports["a"].layer == gf.get_layer("WG")
+    assert c.ports["b"].layer == gf.get_layer("WGN")
+    assert c.ports["b"].width == 1.0
+
+    c = gf.path.extrude_transition(p, t, ports={0: ("in", None, "optical")})
+    assert {p.name for p in c.ports} == {"in"}
+
+    c = gf.path.extrude_transition(p, t, ports={})
+    assert not list(c.ports)
+
+
+def _num_points(c: Any, layer: LayerSpec) -> int:
+    return sum(polygon.num_points() for polygon in _region(c, layer).each())
+
+
+def test_transition_tip_scalar_simplify_applies_to_every_strip() -> None:
+    t = gf.path.transition(
+        _xs_main_and_slab("WG", 0.5, 3),
+        _xs_main_and_slab("WGN", 1.0, 3),
+        unpaired="tip",
+        tip_width=0.1,
+    )
+    p = gf.path.arc(radius=10, npoints=400)
+
+    c = gf.path.extrude_transition(p, t)
+    assert _num_points(c, "WGN") == 800
+
+    c = gf.path.extrude_transition(p, t, simplify=0.2)
+    assert _num_points(c, "WG") < 50
+    assert _num_points(c, "WGN") < 50
+
+    # a dict is keyed by the first cross section only
+    c = gf.path.extrude_transition(p, t, simplify={0: 0.2})
+    assert _num_points(c, "WG") < 50
+    assert _num_points(c, "WGN") == 800
 
 
 def test_transition_tip_explicit_ports_name_both_ends_of_a_pair() -> None:
