@@ -95,13 +95,13 @@ bbox:
   name: bbox_gdsfactorypcomponentspshapespbbox_Cmmi1x2_LSLAB90__8f73da71
 bend_circular:
   children: []
-  name: bend_circular_gdsfactorypcomponentspbendspbend_circular_949aafe9
+  name: bend_circular_gdsfactorypcomponentspbendspbend_circular_c5eeda7e
 bend_circular180:
   children: []
-  name: bend_circular_gdsfactorypcomponentspbendspbend_circular_89f01867
+  name: bend_circular_gdsfactorypcomponentspbendspbend_circular_233d4628
 bend_circular_all_angle:
   children: []
-  name: bend_circular_all_angle_RNone_A90_NNone_ASNone_LNone_WN_18c02085
+  name: bend_circular_all_angle_RNone_A90_NNone_ASNone_LNone_WN_e26df133
 bend_circular_heater:
   children: []
   name: bend_circular_heater_gdsfactorypcomponentspbendspbend_c_a7034330
@@ -158,8 +158,8 @@ bend_topic_s:
   name: bend_topic_s_gdsfactorypcomponentspbendspbend_topic_RNo_d06a41da
 bendu_double:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_7db8d848
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_89f01867
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_233d4628
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_85789e1d
   name: bendu_double_gdsfactorypcomponentsppcmspcutback_2x2_Cmm_6ad902cb
 bent_beam:
   children: []
@@ -295,7 +295,7 @@ coupler90bend:
   name: coupler90bend_gdsfactorypcomponentspcouplerspcoupler90b_a5a28ce7
 coupler90circular:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_949aafe9
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_c5eeda7e
   - straight_gdsfactorypcomponentspwaveguidespstraight_L10__f2286423
   name: coupler90_gdsfactorypcomponentspcouplerspcoupler90_G0p2_393cec8e
 coupler_adiabatic:
@@ -306,8 +306,8 @@ coupler_asymmetric:
   name: coupler_asymmetric_gdsfactorypcomponentspcouplerspcoupl_f4854d7b
 coupler_bend:
   children:
-  - bend_circular_all_angle_R10_A90_NNone_ASNone_LNone_WNon_5720d7b7
-  - bend_circular_all_angle_R10p7_A60_NNone_ASNone_LNone_WN_9f56c48a
+  - bend_circular_all_angle_R10_A90_NNone_ASNone_LNone_WNon_ce99e776
+  - bend_circular_all_angle_R10p7_A60_NNone_ASNone_LNone_WN_884a771c
   - bend_euler_gdsfactorypcomponentspbendspbend_euler_RNone_5085889c_<trans>
   name: coupler_bend_gdsfactorypcomponentspringspring_single_be_33d3cd75
 coupler_bent_half:
@@ -341,8 +341,8 @@ coupler_ring:
   name: coupler_ring_gdsfactorypcomponentspcouplerspcoupler_rin_9cdfdde6
 coupler_ring_bend:
   children:
-  - bend_circular_all_angle_R10_A90_NNone_ASNone_LNone_WNon_5720d7b7
-  - bend_circular_all_angle_R10p7_A45_NNone_ASNone_LNone_WN_3dcfabd4
+  - bend_circular_all_angle_R10_A90_NNone_ASNone_LNone_WNon_ce99e776
+  - bend_circular_all_angle_R10p7_A45_NNone_ASNone_LNone_WN_e3288a23
   - bend_euler_gdsfactorypcomponentspbendspbend_euler_RNone_04a6bc98_<trans>
   - coupler_bend_gdsfactorypcomponentspringspring_single_be_881e6e7a
   - straight_gdsfactorypcomponentspwaveguidespstraight_L0_N_6819b7a0
@@ -388,8 +388,8 @@ crossing_linear_taper:
   name: crossing_linear_taper_gdsfactorypcomponentspwaveguidesp_720cf0b8
 cutback_2x2:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_7db8d848
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_89f01867
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_233d4628
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_85789e1d
   - bendu_double_gdsfactorypcomponentsppcmspcutback_2x2_Cmm_6ad902cb
   - mmi2x2_gdsfactorypcomponentspmmispmmi2x2_WNone_WT1_LT10_d84946bc
   - straight_double_gdsfactorypcomponentsppcmspcutback_2x2__8707a764
@@ -408,7 +408,7 @@ cutback_bend180:
   name: cutback_bend180_gdsfactorypcomponentsppcmspcutback_bend_1e933a35
 cutback_bend180circular:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_89f01867
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_233d4628
   - straight_gdsfactorypcomponentspwaveguidespstraight_L28p_b6ae3113
   - straight_gdsfactorypcomponentspwaveguidespstraight_L5_N_32b584f5
   name: cutback_bend180_gdsfactorypcomponentsppcmspcutback_bend_31b2d334
@@ -420,7 +420,7 @@ cutback_bend90:
   name: cutback_bend90_gdsfactorypcomponentsppcmspcutback_bend__2e65ed36
 cutback_bend90circular:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_949aafe9
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_c5eeda7e
   - straight_gdsfactorypcomponentspwaveguidespstraight_L30__a17b4e39
   - straight_gdsfactorypcomponentspwaveguidespstraight_L5_N_32b584f5
   name: cutback_bend90_gdsfactorypcomponentsppcmspcutback_bend__3a512cfc
@@ -1174,8 +1174,8 @@ resonator_cpw:
   name: resonator_cpw_gdsfactorypcomponentspquantumpresonator_L_cafe5f4c
 resonator_lumped:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_1ee178c2
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_2c700090
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_525532eb
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_9b4a0c33
   - interdigital_capacitor_gdsfactorypcomponentspanalogpint_412debcc
   - straight_gdsfactorypcomponentspwaveguidespstraight_L5_N_b0269090
   - straight_gdsfactorypcomponentspwaveguidespstraight_L60__5bc9f748
@@ -1192,20 +1192,20 @@ ring:
   name: ring_gdsfactorypcomponentspringspring_R10_W0p5_AR2p5_LW_5fead3f6
 ring_asymmetric:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_35685adf
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_04ad29f0
   - straight_gdsfactorypcomponentspwaveguidespstraight_L2_N_815d3d03
   - straight_gdsfactorypcomponentspwaveguidespstraight_L4_N_a6eac62c
   name: ring_asymmetric_gdsfactorypcomponentspringspring_crow_R_9ac0ce2c
 ring_crow:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_35685adf
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_04ad29f0
   - ring_asymmetric_gdsfactorypcomponentspringspring_crow_R_df3911fe
   - straight_gdsfactorypcomponentspwaveguidespstraight_L0_N_6819b7a0
   - straight_gdsfactorypcomponentspwaveguidespstraight_L20__31a8c163
   name: ring_crow_gdsfactorypcomponentspringspring_crow_G0p2_0p_d55005d8
 ring_crow_couplers:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_35685adf
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_04ad29f0
   - coupler_gdsfactorypcomponentspcouplerspcoupler_G0p236_L_75dd060a
   name: ring_crow_couplers_gdsfactorypcomponentspringspring_cro_cb10ddba
 ring_double:
@@ -1359,12 +1359,12 @@ spiral_racetrack:
   name: spiral_racetrack_gdsfactorypcomponentspspiralspspiral_h_8b5fa3a7
 spiral_racetrack_fixed_length:
   children:
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_275ea23c
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_4b1750de
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_5281f12a
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_7d8e4b82
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_9561282e
-  - bend_circular_gdsfactorypcomponentspbendspbend_circular_b5e3dba6
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_0d579e6b
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_1b7cbbf2
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_28ffc85e
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_3d7917f1
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_5730c310
+  - bend_circular_gdsfactorypcomponentspbendspbend_circular_9d36fe00
   - bend_s_gdsfactorypcomponentspbendspbend_s_S48p891792626_4a98ec2d
   - spiral_racetrack_gdsfactorypcomponentspspiralspspiral_h_8bcd40b9
   - straight_gdsfactorypcomponentspwaveguidespstraight_L15__872c1d86

@@ -4,7 +4,10 @@ __all__ = ["ring_asymmetric", "ring_crow"]
 
 import gdsfactory as gf
 from gdsfactory.component import Component
-from gdsfactory.component_functions._get_component import get_component
+from gdsfactory.component_functions._get_component import (
+    get_component,
+    without_radial_offset,
+)
 from gdsfactory.typings import ComponentSpec, CrossSectionSpec
 
 
@@ -93,7 +96,7 @@ def ring_crow(
             length_x=length_x,
             length_y=length_y,
             straight=straight,
-            bend=bend,
+            bend=without_radial_offset(bend),
             cross_section=cross_section,
         )
         xs = gf.get_cross_section(cross_section)
