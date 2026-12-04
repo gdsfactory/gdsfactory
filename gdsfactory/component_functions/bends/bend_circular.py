@@ -181,11 +181,10 @@ def _extrude_with_offset(
     c = p.extrude(
         x, all_angle=all_angle, ports=ports, hidden=hidden | indices, add_bbox=False
     )
+    reach = max(
+        max(abs(sections[i].section_min), abs(sections[i].section_max)) for i in indices
+    ) + abs(offset)
     if all_angle:
-        reach = max(
-            max(abs(sections[i].section_min), abs(sections[i].section_max))
-            for i in indices
-        ) + abs(offset)
         shifted = _with_end_stubs(p, x.kcl.dbu, reach).extrude(
             x,
             all_angle=True,
@@ -207,7 +206,7 @@ def _extrude_with_offset(
         offset_function={i: _constant(centers[i] + offset) for i in indices},
     )
     unshifted = p.extrude(x, ports={}, hidden=hidden | others, add_bbox=False)
-    faces = _end_faces(p, x.kcl.dbu)
+    faces = _end_faces(p, x.kcl.dbu, reach)
     for layer_index in shifted.kcl.layer_indexes():
         region = kdb.Region(shifted.shapes(layer_index))
         if region.is_empty():
@@ -219,21 +218,29 @@ def _extrude_with_offset(
     return c
 
 
-def _end_faces(p: gf.Path, dbu: float) -> kdb.Region:
-    """One database unit deep boxes inside a Manhattan path at its two ends."""
+def _end_faces(p: gf.Path, dbu: float, reach: float) -> kdb.Region:
+    """One database unit deep boxes inside the path at its Manhattan ends.
+
+    Each box spans reach (um) plus one database unit to both sides of the end
+    point, so that it covers the strips at that end and no other part of the
+    path (bends over 180 degrees cross the lines of their end faces). Ends that
+    are not Manhattan get no box.
+    """
     faces = kdb.Region()
-    reach = 10**9
+    half = int(np.ceil(reach / dbu)) + 1
     for point, angle in (
         (p.points[0], p.start_angle),
         (p.points[-1], p.end_angle + 180),
     ):
+        if not np.isclose(angle % 90, 0) and not np.isclose(angle % 90, 90):
+            continue
         x0, y0 = (round(v / dbu) for v in point)
         dx, dy = (round(np.cos(np.deg2rad(angle))), round(np.sin(np.deg2rad(angle))))
         x1, y1 = x0 + dx, y0 + dy
         if dx:
-            faces.insert(kdb.Box(min(x0, x1), -reach, max(x0, x1), reach))
+            faces.insert(kdb.Box(min(x0, x1), y0 - half, max(x0, x1), y0 + half))
         else:
-            faces.insert(kdb.Box(-reach, min(y0, y1), reach, max(y0, y1)))
+            faces.insert(kdb.Box(x0 - half, min(y0, y1), x0 + half, max(y0, y1)))
     return faces
 
 

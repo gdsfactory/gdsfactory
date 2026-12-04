@@ -10,8 +10,11 @@ __all__ = [
 import numpy as np
 
 import gdsfactory as gf
-from gdsfactory.component import Component
-from gdsfactory.component_functions._get_component import get_component
+from gdsfactory.component import Component, ComponentReference
+from gdsfactory.component_functions._get_component import (
+    get_component,
+    without_radial_offset,
+)
 from gdsfactory.component_functions.bends.bend_s import get_min_sbend_size
 from gdsfactory.typings import (
     ComponentSpec,
@@ -176,7 +179,9 @@ def spiral_racetrack_fixed_length(
 
     # bends drawn outside their ports (bend_circular radial_offset) widen the
     # bounding box; measure from the waveguides as drawn without the offset.
-    xmin = spiral.xmin + _radial_offset(bend, min_radius, cross_section)
+    xmin, _ = _xspan_without_offset(
+        spiral, _radial_offset_deltas(bend, min_radius, cross_section)
+    )
 
     # add a bit more to the spiral racetrack to make the in and out ports be aligned in y
     in_wg = c << get_component(
@@ -220,12 +225,52 @@ def spiral_racetrack_fixed_length(
     return c
 
 
-def _radial_offset(
+def _radial_offset_deltas(
     bend: ComponentSpec, radius: float, cross_section: CrossSectionSpec
-) -> float:
-    """Radial offset of the 180 degree bends of a racetrack spiral (um)."""
+) -> dict[int, float]:
+    """How far (um) a radial offset moves the 180 degree bends outward, per layer.
+
+    Only the layers that shift (bend_circular radial_offset_layers) have an
+    entry. Empty for bends without an offset.
+    """
     b = get_component(bend, angle=180, radius=radius, cross_section=cross_section)
-    return abs(b.info.get("radial_offset", 0) or 0)
+    if not b.info.get("radial_offset"):
+        return {}
+    b0 = get_component(
+        without_radial_offset(bend),
+        angle=180,
+        radius=radius,
+        cross_section=cross_section,
+    )
+    deltas = {}
+    for layer in b.kcl.layer_indexes():
+        box, box0 = b.dbbox(layer), b0.dbbox(layer)
+        if box.empty() or box0.empty():
+            continue
+        delta = box.width() - box0.width()
+        if not np.isclose(delta, 0):
+            deltas[layer] = delta
+    return deltas
+
+
+def _xspan_without_offset(
+    component: Component | ComponentReference, deltas: dict[int, float]
+) -> tuple[float, float]:
+    """The x span (xmin, xmax in um) of a racetrack spiral without its bend offset.
+
+    The outermost waveguides on the left and right are 180 degree bends, so
+    each layer that shifts moves back in by its delta.
+    """
+    if not deltas:
+        return component.xmin, component.xmax
+    xmins, xmaxs = [], []
+    for layer in component.kcl.layer_indexes():
+        box = component.dbbox(layer)
+        if box.empty():
+            continue
+        xmins.append(box.left + deltas.get(layer, 0))
+        xmaxs.append(box.right - deltas.get(layer, 0))
+    return min(xmins), max(xmaxs)
 
 
 def _req_straight_len(
@@ -283,7 +328,7 @@ def _req_straight_len(
     tx = abs(p1.x - p2.x)
     ty = abs(p1.y - p2.y)
     bend_length = _bend.info.get("length", min_radius * np.pi / 2)
-    offset = _radial_offset(bend, min_radius, cross_section)
+    deltas = _radial_offset_deltas(bend, min_radius, cross_section)
 
     for str_len in straight_lengths:
         _spiral = get_component(
@@ -301,14 +346,15 @@ def _req_straight_len(
 
         o1 = _spiral.ports["o1"]
         o2 = _spiral.ports["o2"]
+        spiral_xmin, spiral_xmax = _xspan_without_offset(_spiral, deltas)
         if o1.x > o2.x:
             o1_x = -o1.x
             o2_x = -o2.x
-            xmin = -_spiral.xmax + offset
+            xmin = -spiral_xmax
         else:
             o1_x = o1.x
             o2_x = o2.x
-            xmin = _spiral.xmin + offset
+            xmin = spiral_xmin
 
         total_length = _spiral.info["length"]
         total_length += o1_x - xmin

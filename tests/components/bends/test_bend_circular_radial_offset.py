@@ -371,6 +371,43 @@ def test_offset_off_grid_placement(angle: float, xs_name: str) -> None:
         )
 
 
+@pytest.mark.parametrize("angle", [270, -270])
+def test_offset_over_180_degrees_has_no_notch(angle: float) -> None:
+    """The lines of the end faces cross the arc again; it stays shifted there.
+
+    The start face is on x = 0 and crosses the arc at (0, +-2R). The end face
+    is on y = +-R and crosses the arc at (R, +-R). The core across 1 dbu wide
+    cuts through those points is the same on both sides of the line.
+    """
+    radius = 10_000  # dbu
+    sign = 1 if angle > 0 else -1
+    core = _region(
+        gf.components.bend_circular(radius=10, angle=angle, radial_offset=OFFSET)
+    )
+
+    def column(x: int) -> list[tuple[int, int]]:
+        box = kf.kdb.Box(x, -3 * radius, x + 1, 3 * radius)
+        cut = core & kf.kdb.Region(box) & kf.kdb.Region(_far_side(sign, radius))
+        return [(p.bbox().bottom, p.bbox().top) for p in cut.each()]
+
+    def row(y: int) -> list[tuple[int, int]]:
+        box = kf.kdb.Box(radius // 2, y, 2 * radius, y + 1)
+        return [(p.bbox().left, p.bbox().right) for p in (core & box).each()]
+
+    assert column(-1) == column(0) == column(1) != []
+    y = sign * radius
+    assert row(y - 1) == row(y) == row(y + 1) != []
+
+
+def _far_side(sign: int, radius: int) -> kf.kdb.Box:
+    """The half plane, away from the start port, with the top of the arc."""
+    return (
+        kf.kdb.Box(-3 * radius, radius, 3 * radius, 3 * radius)
+        if sign > 0
+        else kf.kdb.Box(-3 * radius, -3 * radius, 3 * radius, -radius)
+    )
+
+
 @pytest.mark.parametrize("length", [800, 1000, 1400])
 def test_spiral_racetrack_fixed_length_keeps_ports_and_length(length: float) -> None:
     ref = gf.components.spiral_racetrack_fixed_length(
@@ -382,3 +419,24 @@ def test_spiral_racetrack_fixed_length_keeps_ports_and_length(length: float) -> 
     )
     assert _ports(c) == _ports(ref)
     assert c.info["length"] == pytest.approx(length, abs=0.01)
+
+
+@pytest.mark.parametrize("layers", [None, ["WG", "SLAB90"]])
+def test_spiral_racetrack_fixed_length_wider_unshifted_layer(
+    layers: list[str] | None,
+) -> None:
+    """The slab of a rib is wider than the core; only shifted layers count."""
+    ref = gf.components.spiral_racetrack_fixed_length(
+        length=1500, cross_section="rib", bend="bend_circular"
+    )
+    c = gf.components.spiral_racetrack_fixed_length(
+        length=1500,
+        cross_section="rib",
+        bend=partial(
+            gf.components.bend_circular,
+            radial_offset=OFFSET,
+            radial_offset_layers=layers,
+        ),
+    )
+    assert _ports(c) == _ports(ref)
+    assert c.info["length"] == pytest.approx(1500, abs=0.01)
