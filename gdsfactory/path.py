@@ -837,17 +837,62 @@ def transition_adiabatic(
     return xs, ws[::order]
 
 
+UnpairedModes = Literal["drop", "tip", "error"]
+TipWidth = float | dict[str, float] | dict[LayerSpec, float] | None
+
+
+def _check_transition(
+    name: str,
+    x1: CrossSection,
+    x2: CrossSection,
+    unpaired: UnpairedModes,
+    tip_width: TipWidth,
+) -> None:
+    from gdsfactory.pdk import get_layer
+
+    if unpaired not in ("drop", "tip", "error"):
+        raise ValueError(
+            f"{name}() unpaired must be 'drop', 'tip' or 'error', got {unpaired!r}"
+        )
+    if tip_width is not None:
+        widths = tip_width.values() if isinstance(tip_width, dict) else [tip_width]
+        if any(w < 0 for w in widths):
+            raise ValueError(f"{name}() tip_width must be >= 0, got {tip_width!r}")
+    if unpaired == "tip":
+        if tip_width is None:
+            raise ValueError(f"{name}() unpaired='tip' requires tip_width")
+        return
+    layers1 = {get_layer(section.layer) for section in x1.get_sections()}
+    layers2 = {get_layer(section.layer) for section in x2.get_sections()}
+    layers1.add(get_layer(x1.layer))
+    layers2.add(get_layer(x2.layer))
+    if not layers1.intersection(layers2):
+        raise ValueError(
+            f"{name}() found no common layers X1 {layers1} and X2 {layers2}. "
+            "Use unpaired='tip' with tip_width to taper strips that exist in only "
+            "one cross-section."
+        )
+
+
 def transition(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
     width_type: WidthTypes | Callable[[float, float, float], float] = "sine",
     offset_type: WidthTypes | Callable[[float, float, float], float] = "sine",
+    unpaired: UnpairedModes = "drop",
+    tip_width: TipWidth = None,
 ) -> Transition:
     """Returns a smoothly-transitioning between two CrossSections.
 
-    Only cross-sectional elements that have the `name` (as in X.add(..., name = 'wg') )
-    parameter specified in both input CrosSections will be created.
-    Port names will be cloned from the input CrossSections in reverse.
+    Strips are paired by layer (see ``extrude_transition``).
+    A strip without a partner on the same layer is handled by ``unpaired``:
+
+    - ``'drop'``: omit it and warn (default, backward compatible).
+    - ``'tip'``: a strip that exists only in ``cross_section1`` tapers to a tip of
+      ``tip_width`` at the end; a strip only in ``cross_section2`` grows from a
+      tip at the start. Main strips on different layers (for example silicon
+      to silicon nitride) are handled the same way.
+    - ``'error'``: raise ``ValueError``.
 
     Args:
         cross_section1: First CrossSection.
@@ -856,29 +901,24 @@ def transition(
                 if any widths are different between the two input CrossSections.
         offset_type: 'sine', 'parabolic', 'linear' or Callable. type of width transition used \
                 if any widths are different between the two input CrossSections. \
-
+        unpaired: 'drop', 'tip' or 'error'. How to handle strips with no partner \
+                on the same layer in the other cross-section.
+        tip_width: tip width in um for unpaired strips when ``unpaired='tip'``. \
+                A float for every layer, or a mapping from layer to width.
     """
-    from gdsfactory.pdk import get_cross_section, get_layer
+    from gdsfactory.pdk import get_cross_section
 
     X1 = get_cross_section(cross_section1)
     X2 = get_cross_section(cross_section2)
-
-    layers1 = {get_layer(section.layer) for section in X1.get_sections()}
-    layers2 = {get_layer(section.layer) for section in X2.get_sections()}
-    layers1.add(get_layer(X1.layer))
-    layers2.add(get_layer(X2.layer))
-
-    has_common_layers = bool(layers1.intersection(layers2))
-    if not has_common_layers:
-        raise ValueError(
-            f"transition() found no common layers X1 {layers1} and X2 {layers2}"
-        )
+    _check_transition("transition", X1, X2, unpaired, tip_width)
 
     return Transition(
         cross_section1=X1,
         cross_section2=X2,
         width_type=width_type,
         offset_type=offset_type,
+        unpaired=unpaired,
+        tip_width=tip_width,
     )
 
 
@@ -889,6 +929,8 @@ def transition_asymmetric(
     width_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
     offset_type1: WidthTypes | Callable[[float, float, float], float] = "sine",
     offset_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
+    unpaired: UnpairedModes = "drop",
+    tip_width: TipWidth = None,
 ) -> TransitionAsymmetric:
     """Returns a smoothly-transitioning object between two CrossSections with asymmetric transitions.
 
@@ -899,22 +941,15 @@ def transition_asymmetric(
         width_type2: transition type for upper edge width.
         offset_type1: transition type for lower edge offset.
         offset_type2: transition type for upper edge offset.
+        unpaired: 'drop', 'tip' or 'error'. How to handle strips with no partner \
+                on the same layer in the other cross-section (see ``transition``).
+        tip_width: tip width in um for unpaired strips when ``unpaired='tip'``.
     """
-    from gdsfactory.pdk import get_cross_section, get_layer
+    from gdsfactory.pdk import get_cross_section
 
     X1 = get_cross_section(cross_section1)
     X2 = get_cross_section(cross_section2)
-
-    layers1 = {get_layer(section.layer) for section in X1.get_sections()}
-    layers2 = {get_layer(section.layer) for section in X2.get_sections()}
-    layers1.add(get_layer(X1.layer))
-    layers2.add(get_layer(X2.layer))
-
-    has_common_layers = bool(layers1.intersection(layers2))
-    if not has_common_layers:
-        raise ValueError(
-            f"transition_asymmetric() found no common layers X1 {layers1} and X2 {layers2}"
-        )
+    _check_transition("transition_asymmetric", X1, X2, unpaired, tip_width)
 
     return TransitionAsymmetric(
         cross_section1=X1,
@@ -923,6 +958,8 @@ def transition_asymmetric(
         width_type2=width_type2,
         offset_type1=offset_type1,
         offset_type2=offset_type2,
+        unpaired=unpaired,
+        tip_width=tip_width,
     )
 
 
@@ -1254,6 +1291,39 @@ def extrude(
     return c
 
 
+def _transition_pairs(
+    s1: Sequence[Any], s2: Sequence[Any], legacy_main: bool
+) -> list[tuple[int, int]]:
+    """Pair strips by layer in signed-bound order.
+
+    With ``legacy_main`` the main strips are always paired, even on different
+    layers, and only auxiliary strips are matched by layer. Otherwise the main
+    strips take part in the layer matching like any other strip.
+    """
+    if legacy_main:
+        pairs = [(0, 0)]
+        first = 1
+    else:
+        pairs = []
+        first = 0
+    for layer in dict.fromkeys(s.layer for s in s1[first:]):
+        pairs.extend(
+            zip(
+                [i for i, s in enumerate(s1) if i >= first and s.layer == layer],
+                [j for j, s in enumerate(s2) if j >= first and s.layer == layer],
+                strict=False,
+            )
+        )
+    return pairs
+
+
+def _layer_label(layer: Any) -> str:
+    try:
+        return f"{gf.get_layer_name(layer)} {gf.get_layer_tuple(layer)}"
+    except Exception:
+        return str(layer)
+
+
 def extrude_transition(
     p: Path,
     transition: Transition | TransitionAsymmetric,
@@ -1262,35 +1332,94 @@ def extrude_transition(
     ports: dict[int, tuple[str | None, str | None, str]] | None = None,
     section_pairs: Sequence[tuple[int, int]] | None = None,
     skip_transition: Sequence[int] = (),
+    skip_transition2: Sequence[int] = (),
     hidden: Collection[int] | None = None,
     simplify: float | dict[int, float] | None = None,
 ) -> AnyComponent:
     """Extrude paired strips, matching the main strips and auxiliary strips by layer.
 
     Multiple strips on a layer pair in signed-bound order. ``section_pairs``
-    makes other pairings explicit. Unpaired and skipped strips are omitted.
-    ``ports``, ``hidden`` and ``simplify`` default to the extrusion settings of
-    the first cross section, keyed by its strip indices.
+    makes other pairings explicit. ``skip_transition`` (indices of the first
+    cross section) and ``skip_transition2`` (indices of the second cross section)
+    omit strips. In ``'drop'`` mode the main pair is skipped only through
+    ``skip_transition``, as before, so excluding the layer of the second main
+    strip keeps the ports.
+
+    Strips left without a partner follow ``transition.unpaired``:
+
+    - ``'drop'``: omitted. A warning lists dropped auxiliary strips unless
+      ``section_pairs`` is given. The main strips are always paired, as before;
+      main strips on different layers (for example intent layers) are not drawn
+      but still get their ports.
+    - ``'tip'``: a strip of the first cross section tapers to a tip of
+      ``transition.tip_width`` at the end; a strip of the second cross section
+      grows from a tip at the start. Main strips are matched by layer like
+      auxiliary strips, so main strips on different layers both get tips.
+    - ``'error'``: raise ``ValueError``.
+
+    ``ports``, ``hidden`` and ``simplify`` are keyed by the strip indices of the
+    first cross section and default to its extrusion settings. A pair uses the
+    entry of its first-cross-section strip, and an explicit ``ports`` entry
+    names both ends. With ``'tip'`` and ``'error'``, when ``ports`` is not
+    given, ports at the end come from the second cross section's settings.
+
+    Strips that exist only in the second cross section use its own ``hidden``
+    and ``simplify`` settings, with two exceptions. An explicit ``ports``
+    replaces all the ports: entry 0 names both ends of the main strips, even
+    when they are on different layers, and the other strips of the second
+    cross section get no ports. A scalar ``simplify`` applies to every strip.
     """
+    from gdsfactory.pdk import get_layer
+
     if not isinstance(transition, Transition | TransitionAsymmetric):
         raise TypeError("Expected Transition or TransitionAsymmetric")
+    mode = transition.unpaired
     x1 = gf.get_cross_section(transition.cross_section1)
     x2 = gf.get_cross_section(transition.cross_section2)
     s1, s2 = x1.get_sections(), x2.get_sections()
     if section_pairs is None:
-        pairs = [(0, 0)]
-        for layer in dict.fromkeys(s.layer for s in s1[1:]):
-            pairs.extend(
-                zip(
-                    [i for i, s in enumerate(s1) if i and s.layer == layer],
-                    [i for i, s in enumerate(s2) if i and s.layer == layer],
-                    strict=False,
-                )
-            )
+        pairs = _transition_pairs(s1, s2, legacy_main=mode == "drop")
     else:
         pairs = list(section_pairs)
-    if not pairs:
+
+    paired1 = {i for i, _ in pairs}
+    paired2 = {j for _, j in pairs}
+    skipped1, skipped2 = set(skip_transition), set(skip_transition2)
+    unpaired1 = [i for i in range(len(s1)) if i not in paired1 | skipped1]
+    unpaired2 = [j for j in range(len(s2)) if j not in paired2 | skipped2]
+
+    if unpaired1 or unpaired2:
+        layers1 = [_layer_label(s1[i].layer) for i in unpaired1]
+        layers2 = [_layer_label(s2[j].layer) for j in unpaired2]
+        message = (
+            "extrude_transition() found strips with no partner on the same layer: "
+            f"cross_section1 {layers1}, cross_section2 {layers2}."
+        )
+        if mode == "error":
+            raise ValueError(message)
+        if mode == "drop" and section_pairs is None:
+            warnings.warn(
+                f"{message} They are dropped. Use unpaired='tip' with tip_width "
+                "to taper them, or skip_transition to omit them explicitly.",
+                stacklevel=3,
+            )
+    if not pairs and mode != "tip":
         raise ValueError("transition() found no common layers")
+
+    tip_width = transition.tip_width
+
+    def get_tip_width(layer: Any) -> float:
+        if isinstance(tip_width, dict):
+            for key, value in tip_width.items():
+                if get_layer(key) == get_layer(layer):
+                    return float(value)
+            raise ValueError(
+                f"tip_width has no entry for unpaired layer {_layer_label(layer)}"
+            )
+        if tip_width is None:
+            raise ValueError("unpaired='tip' requires tip_width")
+        return float(tip_width)
+
     if isinstance(transition, TransitionAsymmetric):
         wt1, wt2 = transition.width_type1, transition.width_type2
         ot1, ot2 = transition.offset_type1, transition.offset_type2
@@ -1301,6 +1430,7 @@ def extrude_transition(
         ([0.0], np.cumsum(np.linalg.norm(np.diff(p.points, axis=0), axis=1)))
     )
     t = lengths / lengths[-1]
+    directions = _compute_offset_directions(p.points)
 
     def interpolate(
         kind: WidthTypes | Callable, a: float, b: float
@@ -1313,57 +1443,107 @@ def extrude_transition(
             "parabolic": _parabolic_transition,
         }[kind](a, b)(t)
 
-    selected_ports, _, simplify, hidden, _ = _extrude_settings(
-        x1, ports, None, simplify, hidden, None
-    )
-    c = ComponentAllAngle() if all_angle else Component()
-    for i, j in pairs:
-        if i in skip_transition:
-            continue
-        tolerance = simplify.get(i) if isinstance(simplify, dict) else simplify
-        a, b = s1[i], s2[j]
-        o1, o2 = (
-            (a.section_min + a.section_max) / 2,
-            (b.section_min + b.section_max) / 2,
-        )
-        upper = interpolate(ot1, o1, o2) + interpolate(wt1, a.width, b.width) / 2
-        lower = interpolate(ot2, o1, o2) - interpolate(wt2, a.width, b.width) / 2
-        points1, points2 = _apply_offsets(
+    def center(section: Any) -> float:
+        return float((section.section_min + section.section_max) / 2)
+
+    def strip(
+        o1: float, o2: float, w1: float, w2: float
+    ) -> tuple[npt.NDArray[np.floating[Any]], npt.NDArray[np.floating[Any]]]:
+        upper = interpolate(ot1, o1, o2) + interpolate(wt1, w1, w2) / 2
+        lower = interpolate(ot2, o1, o2) - interpolate(wt2, w1, w2) / 2
+        return _apply_offsets(
             p.points,
             upper,
             lower,
-            *_compute_offset_directions(p.points),
+            *directions,
             start_angle=p.start_angle,
             end_angle=p.end_angle,
         )
-        if i not in hidden and a.layer == b.layer and p.length() > 1e-3:
-            u = (
-                _simplify(points1, tolerance=tolerance)
-                if tolerance is not None
-                else points1
-            )
-            lower_points = (
-                _simplify(points2, tolerance=tolerance)
-                if tolerance is not None
-                else points2
-            )
-            c.add_polygon(np.concatenate((u, lower_points[::-1])), layer=a.layer)
+
+    def draw(
+        points1: npt.NDArray[np.floating[Any]],
+        points2: npt.NDArray[np.floating[Any]],
+        layer: Any,
+        tolerance: float | None,
+    ) -> None:
+        if p.length() <= 1e-3:
+            return
+        if tolerance is not None:
+            points1 = _simplify(points1, tolerance=tolerance)
+            points2 = _simplify(points2, tolerance=tolerance)
+        c.add_polygon(np.concatenate((points1, points2[::-1])), layer=layer)
+
+    def tolerance_of(simp: float | dict[int, float] | None, i: int) -> float | None:
+        return simp.get(i) if isinstance(simp, dict) else simp
+
+    selected_ports, _, simplify1, hidden1, _ = _extrude_settings(
+        x1, ports, None, simplify, hidden, None
+    )
+    c = ComponentAllAngle() if all_angle else Component()
+    legacy = mode == "drop"
+    # Explicit settings are keyed by cross_section1. Strips of cross_section2
+    # without a partner use cross_section2's own settings, except that an
+    # explicit ports entry 0 names both ends of the main strips, explicit ports
+    # replace the default ports, and a scalar simplify applies to every strip.
+    selected_ports2, _, simplify2, hidden2, _ = _extrude_settings(
+        x2, None, None, None, None, None
+    )
+    if ports is not None:
+        selected_ports2 = {0: ports[0]} if 0 in ports else {}
+    if simplify is not None and not isinstance(simplify, dict):
+        simplify2 = simplify
+    # A pair takes both port names from its cross_section1 entry in drop mode
+    # (as before) and whenever ports are given explicitly.
+    end_ports_from_x1 = legacy or ports is not None
+    start_angle = (p.start_angle + 180) % 360
+
+    for i, j in pairs:
+        # In drop mode the main strips are always paired, even on different
+        # layers, so only skip_transition can skip them (as before).
+        if i in skipped1 or (j in skipped2 and not (legacy and i == j == 0)):
+            continue
+        a, b = s1[i], s2[j]
+        points1, points2 = strip(center(a), center(b), a.width, b.width)
+        if i not in hidden1 and a.layer == b.layer:
+            draw(points1, points2, a.layer, tolerance_of(simplify1, i))
         if i in selected_ports:
             start, end, port_type = selected_ports[i]
             _add_section_port(
-                c,
-                start,
-                port_type,
-                x1,
-                i,
-                points1,
-                points2,
-                0,
-                (p.start_angle + 180) % 360,
+                c, start, port_type, x1, i, points1, points2, 0, start_angle
             )
+            if end_ports_from_x1:
+                _add_section_port(
+                    c, end, port_type, x2, j, points1, points2, -1, p.end_angle
+                )
+        if not end_ports_from_x1 and j in selected_ports2:
+            _, end, port_type = selected_ports2[j]
             _add_section_port(
                 c, end, port_type, x2, j, points1, points2, -1, p.end_angle
             )
+
+    if mode == "tip":
+        for i in unpaired1:
+            a = s1[i]
+            o = center(a)
+            points1, points2 = strip(o, o, a.width, get_tip_width(a.layer))
+            if i not in hidden1:
+                draw(points1, points2, a.layer, tolerance_of(simplify1, i))
+            if i in selected_ports:
+                start, _, port_type = selected_ports[i]
+                _add_section_port(
+                    c, start, port_type, x1, i, points1, points2, 0, start_angle
+                )
+        for j in unpaired2:
+            b = s2[j]
+            o = center(b)
+            points1, points2 = strip(o, o, get_tip_width(b.layer), b.width)
+            if j not in hidden2:
+                draw(points1, points2, b.layer, tolerance_of(simplify2, j))
+            if j in selected_ports2:
+                _, end, port_type = selected_ports2[j]
+                _add_section_port(
+                    c, end, port_type, x2, j, points1, points2, -1, p.end_angle
+                )
     c.info["length"] = p.length()
     return c
 

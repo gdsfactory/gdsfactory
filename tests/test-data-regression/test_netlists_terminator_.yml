@@ -1,5 +1,5 @@
 instances:
-  taper_cross_section_gdsfactorypcomponentsptapersptaper__18bca297_0_0:
+  taper_cross_section_gdsfactorypcomponentsptapersptaper__57d58f3b_0_0:
     component: taper_cross_section
     info:
       route_info_length: 50
@@ -14,13 +14,15 @@ instances:
       length: 50
       linear: false
       npoints: 100
+      tip_width: null
+      unpaired: drop
       width_type: sine
 nets: []
 placements:
-  taper_cross_section_gdsfactorypcomponentsptapersptaper__18bca297_0_0:
+  taper_cross_section_gdsfactorypcomponentsptapersptaper__57d58f3b_0_0:
     mirror: false
     rotation: 0
     x: 0
     y: 0
 ports:
-  o1: taper_cross_section_gdsfactorypcomponentsptapersptaper__18bca297_0_0,o1
+  o1: taper_cross_section_gdsfactorypcomponentsptapersptaper__57d58f3b_0_0,o1
