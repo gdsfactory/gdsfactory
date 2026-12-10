@@ -71,7 +71,7 @@ def build_big_device_electrical_pads() -> gf.Component:
     return gf.routing.add_pads_top(
         component,
         port_names=top_port_names,
-        fanout_length=None,
+        fanout_length=200,
         pad_pitch=120,
         straight_separation=20,
     )
