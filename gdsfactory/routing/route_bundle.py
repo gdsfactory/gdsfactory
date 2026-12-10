@@ -726,7 +726,17 @@ def check_port_pairs(
         sort_ports: the router pairs the ports after sorting them. The pairs are
             not known here, so check that every end port matches some port on
             the other side instead.
+
+    Raises:
+        ValueError: if the two port lists have different lengths, or a checked
+            property differs between the paired ports.
     """
+    if len(ports1) != len(ports2):
+        raise ValueError(
+            "ports1 and ports2 must have the same length: "
+            f"{len(ports1)} != {len(ports2)}"
+        )
+
     if allow_width_mismatch is None:
         allow_width_mismatch = kf.config.allow_width_mismatch
     if allow_layer_mismatch is None:

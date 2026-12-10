@@ -76,6 +76,13 @@ def test_matching_ports_route() -> None:
     )
 
 
+def test_check_port_pairs_length_mismatch() -> None:
+    """Unequal lists fail with the named length check, not a bare zip error."""
+    wg = gf.components.straight(cross_section="strip")
+    with pytest.raises(ValueError, match="must have the same length"):
+        check_port_pairs([wg.ports["o2"], wg.ports["o2"]], [wg.ports["o1"]])
+
+
 def test_check_port_pairs_sorted_bundle() -> None:
     """With sort_ports the pairs are unknown, so mixed bundles must not fail."""
     wg = gf.components.straight(cross_section="strip")
