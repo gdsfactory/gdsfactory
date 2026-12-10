@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from typing import Any
 
@@ -235,11 +236,33 @@ def add_pads_top(
         layer="M3",
         port_type="electrical",
         )
-        cc = gf.routing.add_pads_top(component=c, port_names=("e1", "e4"), fanout_length=50)
+        cc = gf.routing.add_pads_top(component=c, port_names=("e2", "e3"), fanout_length=50)
         cc.plot()
         ```
     """
     component = gf.get_component(component)
+
+    # add_pads_bot routes the component's south-facing ports to the pads it
+    # places below. This function mirrors the component first, so it should be
+    # given ports that face north in the original orientation. A port that faces
+    # elsewhere is still routed, but around the component instead of straight up
+    # to its pads.
+    ports = (
+        [component[name] for name in port_names]
+        if port_names
+        else select_ports(component.ports)
+    )
+    not_north = [p for p in ports if p.orientation != 90]
+    if not_north:
+        names = ", ".join(f"{p.name!r} ({p.orientation} degrees)" for p in not_north)
+        warnings.warn(
+            "add_pads_top routes ports that face north (90 degrees) to the pads "
+            f"above the component. These selected ports do not: {names}. "
+            "Rotate the component or select north-facing ports, or the routes "
+            "will run around the component.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     # Mirror the component so that its north-facing ports face south, towards
     # the pads that add_pads_bot places below it.

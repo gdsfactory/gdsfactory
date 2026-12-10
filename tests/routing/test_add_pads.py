@@ -31,6 +31,21 @@ def _region(c: Component, layer: tuple[int, int]) -> gf.kdb.Region:
     return gf.kdb.Region(c.begin_shapes_rec(c.kcl.layer(*layer))).merged()
 
 
+def test_add_pads_top_warns_on_non_north_ports() -> None:
+    """Selecting ports that do not face north warns, instead of routing around."""
+    c = gf.components.nxn(
+        xsize=600,
+        ysize=200,
+        north=2,
+        south=3,
+        wg_width=10,
+        layer="M3",
+        port_type="electrical",
+    )
+    with pytest.warns(UserWarning, match="face north"):
+        gf.routing.add_pads_top(c, port_names=("e1", "e4"), fanout_length=80)
+
+
 def test_add_pads_top_routes_north_ports_up() -> None:
     """North-facing ports go straight up to the pads without crossing the device."""
     mzi = gf.components.mzi(
