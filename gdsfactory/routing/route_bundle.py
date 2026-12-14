@@ -696,12 +696,14 @@ def route_bundle(
     return route
 
 
-def _layer_label(port: Port) -> str:
+def _layer_label(layer: int) -> str:
     """Returns the layer name, or ``layer/datatype`` for layers without a name."""
-    try:
-        return gf.get_layer_name(port.layer)
-    except (KeyError, ValueError):
-        return str(gf.get_layer_info(port.layer))
+    if gf.get_active_pdk().layers is not None:
+        try:
+            return gf.get_layer_name(layer)
+        except (KeyError, ValueError):
+            pass
+    return str(gf.get_layer_info(layer))
 
 
 def check_port_pairs(
@@ -748,9 +750,12 @@ def check_port_pairs(
     if not allow_width_mismatch:
         checks.append(("width", "allow_width_mismatch", lambda p: p.width))
     if not allow_layer_mismatch:
-        checks.append(("layer", "allow_layer_mismatch", _layer_label))
+        checks.append(("layer", "allow_layer_mismatch", lambda p: p.layer))
     if not allow_type_mismatch:
         checks.append(("port_type", "allow_type_mismatch", lambda p: p.port_type))
+
+    def _label(name: str, value: Any) -> str:
+        return repr(_layer_label(value) if name == "layer" else value)
 
     def _pairs() -> list[tuple[Port, Port]]:
         if not sort_ports:
@@ -769,7 +774,7 @@ def check_port_pairs(
 
     for p1, p2 in _pairs():
         mismatches = [
-            f"{name} {get(p1)!r} != {get(p2)!r} ({flag})"
+            f"{name} {_label(name, get(p1))} != {_label(name, get(p2))} ({flag})"
             for name, flag, get in checks
             if get(p1) != get(p2)
         ]

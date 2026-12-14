@@ -94,3 +94,20 @@ def test_check_port_pairs_sorted_bundle() -> None:
         check_port_pairs(ports1, ports2, sort_ports=False)
     with pytest.raises(ValueError, match="allow_layer_mismatch"):
         check_port_pairs(ports1, [metal.ports["e1"]] * 2, sort_ports=True)
+
+
+def test_check_port_pairs_pdk_without_layer_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A PDK without layer names compares layers and labels them layer/datatype."""
+    wg = gf.components.straight(cross_section="strip")
+    metal = gf.components.straight(cross_section="metal_routing")
+    monkeypatch.setattr(gf.get_active_pdk(), "layers", None)
+    check_port_pairs([wg.ports["o2"]], [wg.ports["o1"]])
+    with pytest.raises(ValueError, match=r"layer '[^']*1/0[^']*' != '[^']*49/0[^']*'"):
+        check_port_pairs(
+            [wg.ports["o2"]],
+            [metal.ports["e1"]],
+            allow_width_mismatch=True,
+            allow_type_mismatch=True,
+        )
