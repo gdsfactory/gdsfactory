@@ -10,7 +10,7 @@ gdsii = { path = "../gdsii" }
 earcutr = "0.4"
 # `geo`'s defaults (spade, multithreading) pull in rand/getrandom/rayon, which
 # the wasm builds do not want; BooleanOps only needs i_overlay.
-geo = { version = "0.32", default-features = false }
+geo = { version = "0.34", default-features = false }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 # `float_roundtrip` is not a default: without it serde_json parses an f64 by a
