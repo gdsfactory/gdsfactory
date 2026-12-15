@@ -39,6 +39,10 @@ groups keep reusable release calls separate from standalone correctness runs.
 Wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
 ARM64, macOS Intel and ARM64, and Windows x86_64. macOS uses explicit
 `macos-15-intel` and `macos-15` runners rather than sharing `macos-latest`.
+After granting the Blacksmith GitHub App access to this repository, set the
+Actions variable `BLACKSMITH_MACOS=true` to run both the Apple Silicon build
+and its smoke tests on `blacksmith-6vcpu-macos-15`. Unset it to return to
+GitHub-hosted runners. Intel builds stay on GitHub in either case.
 Each wheel is tested on its native architecture with Python 3.12 and 3.14;
 the cross-built Linux ARM wheel is tested on `ubuntu-24.04-arm`.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
