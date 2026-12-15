@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-blake2 = "0.10"
+blake2 = "0.11"
 gdsf-types = { path = "../gdsf-types" }
 ruff_python_ast = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
 ruff_python_parser = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
