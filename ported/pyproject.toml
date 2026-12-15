@@ -26,7 +26,7 @@ test = [
     "kfactory==3.5.0",
     "klayout==0.30.14",
     "trimesh==5.2.1",
-    "pandas==3.1.1",
+    "pandas==3.1.2",
     "shapely==2.2.0",
     "scikit-image==0.26.0",
     "mapbox-earcut==2.1.0",
