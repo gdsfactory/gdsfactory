@@ -261,7 +261,7 @@ jobs:
         run: aws s3 sync "$BENCH_S3_PREFIX" benchmarks/ --exclude latest.json || echo "::warning::no historical benchmark records"
 
       - name: Download this commit's benchmark record
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: bench-record
           path: benchmarks
@@ -275,7 +275,7 @@ jobs:
         run: just status-site status-site --parity-log target/parity.log
 
       - name: Download the pinned v9 archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: docs-v9
           path: target/docs-v9
