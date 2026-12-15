@@ -113,7 +113,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@v4
       - *setup-mbx
       - name: Check generated pages, including new files
         run: |
