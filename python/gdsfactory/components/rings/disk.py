@@ -10,8 +10,15 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-single')
-def disk(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="ring-single")
+def disk(
+    radius=10.0,
+    gap=0.2,
+    wrap_angle_deg=180.0,
+    parity=1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Disk Resonator.
 
     Args:
@@ -25,10 +32,32 @@ def disk(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section: gf
         A disk resonator: a `circle` of `radius` beside a bus that wraps
         `wrap_angle_deg` round it, `gap` away. `parity` -1 turns it half round.
     """
-    return cf.disk(radius=radius, gap=gap, wrap_angle_deg=wrap_angle_deg, parity=parity, cross_section=cross_section, bend_circular="bend_circular", circle="circle", straight="straight")
+    return cf.disk(
+        radius=radius,
+        gap=gap,
+        wrap_angle_deg=wrap_angle_deg,
+        parity=parity,
+        cross_section=cross_section,
+        bend_circular="bend_circular",
+        circle="circle",
+        straight="straight",
+    )
 
-@gf.cell(symbol='disk-heater')
-def disk_heater(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section: gf.cross_section.CrossSectionSpec="strip", heater_layer='HEATER', via_stack='via_stack_heater_mtop', heater_width=5.0, heater_extent=2.0, via_width=10.0, port_orientation=90):
+
+@gf.cell(symbol="disk-heater")
+def disk_heater(
+    radius=10.0,
+    gap=0.2,
+    wrap_angle_deg=180.0,
+    parity=1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_layer="HEATER",
+    via_stack="via_stack_heater_mtop",
+    heater_width=5.0,
+    heater_extent=2.0,
+    via_width=10.0,
+    port_orientation=90,
+):
     """Disk Resonator with top metal heater.
 
     Args:
@@ -48,4 +77,18 @@ def disk_heater(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_sect
         A `disk` with a top metal heater over it and a heater via stack at each
         end; `e1`/`e2` are those stacks' north ports.
     """
-    return cf.disk_heater(radius=radius, gap=gap, wrap_angle_deg=wrap_angle_deg, parity=parity, cross_section=cross_section, heater_layer=heater_layer, via_stack=via_stack, heater_width=heater_width, heater_extent=heater_extent, via_width=via_width, port_orientation=port_orientation, disk="disk", rectangle="rectangle")
+    return cf.disk_heater(
+        radius=radius,
+        gap=gap,
+        wrap_angle_deg=wrap_angle_deg,
+        parity=parity,
+        cross_section=cross_section,
+        heater_layer=heater_layer,
+        via_stack=via_stack,
+        heater_width=heater_width,
+        heater_extent=heater_extent,
+        via_width=via_width,
+        port_orientation=port_orientation,
+        disk="disk",
+        rectangle="rectangle",
+    )

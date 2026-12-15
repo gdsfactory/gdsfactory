@@ -7,10 +7,10 @@ import pytest
 import pytest as _pytest
 
 
-
 from typing import TYPE_CHECKING
 
 from gdsfactory.read.from_yaml import from_yaml
+
 try:
     from gdsfactory.read.from_yaml_gen import from_yaml_to_code
 except Exception:  # gdsfactory10 does not carry it

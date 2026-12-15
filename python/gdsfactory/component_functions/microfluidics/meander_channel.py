@@ -1,13 +1,21 @@
 """microfluidics.meander_channel: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.microfluidics._helpers import _ports
 
 
-def meander_channel(channel_width=1.0, n_turns=5, turn_spacing=5.0, straight_length=20.0, reservoir_length=5.0, reservoir_height=5.0, layer="WG", port_type="optical"):
+def meander_channel(
+    channel_width=1.0,
+    n_turns=5,
+    turn_spacing=5.0,
+    straight_length=20.0,
+    reservoir_length=5.0,
+    reservoir_height=5.0,
+    layer="WG",
+    port_type="optical",
+):
     """Returns a microfluidic meander (serpentine) channel.
 
     Builds a series of connected rectangles forming a serpentine path.
@@ -48,7 +56,12 @@ def meander_channel(channel_width=1.0, n_turns=5, turn_spacing=5.0, straight_len
         x0, x1 = (x, x + reservoir_length) if east else (x - reservoir_length, x)
         c.add_rectangle(lay, x0, y - rh, x1, y + rh)
         inlet = (-reservoir_length, 0, 180, reservoir_height)
-        outlet = (x + reservoir_length if east else x - reservoir_length, y, 0 if east else 180, reservoir_height)
+        outlet = (
+            x + reservoir_length if east else x - reservoir_length,
+            y,
+            0 if east else 180,
+            reservoir_height,
+        )
     else:
         inlet = (0.0, 0, 180, channel_width)
         outlet = (x, y, 0 if east else 180, channel_width)

@@ -5,8 +5,14 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='coupler-asymmetric')
-def coupler_asymmetric(gap=0.234, dy=2.5, dx=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="coupler-asymmetric")
+def coupler_asymmetric(
+    gap=0.234,
+    dy=2.5,
+    dx=10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Bend coupled to straight waveguide.
 
     Args:
@@ -30,4 +36,11 @@ def coupler_asymmetric(gap=0.234, dy=2.5, dx=10.0, cross_section: gf.cross_secti
         combined west end (both guides and the gap), `o2` the straight's west
         end, `o3` the bend's far end.
     """
-    return cf.coupler_asymmetric(gap=gap, dy=dy, dx=dx, cross_section=cross_section, bend_s="bend_s", straight="straight")
+    return cf.coupler_asymmetric(
+        gap=gap,
+        dy=dy,
+        dx=dx,
+        cross_section=cross_section,
+        bend_s="bend_s",
+        straight="straight",
+    )

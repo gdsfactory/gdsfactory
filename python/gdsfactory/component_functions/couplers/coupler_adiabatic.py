@@ -1,6 +1,5 @@
 """couplers.coupler_adiabatic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_s import bezier
@@ -9,7 +8,20 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.cross_section import with_width
 
 
-def coupler_adiabatic(length1=20.0, length2=50.0, length3=30.0, wg_sep=1.0, input_wg_sep=3.0, output_wg_sep=3.0, dw=0.1, cross_section="strip", *, bezier, coupler_straight, taper):
+def coupler_adiabatic(
+    length1=20.0,
+    length2=50.0,
+    length3=30.0,
+    wg_sep=1.0,
+    input_wg_sep=3.0,
+    output_wg_sep=3.0,
+    dw=0.1,
+    cross_section="strip",
+    *,
+    bezier,
+    coupler_straight,
+    taper,
+):
     """Returns 50/50 adiabatic coupler.
 
     Design based on asymmetric adiabatic 3dB coupler designs, such as those.
@@ -62,18 +74,30 @@ def coupler_adiabatic(length1=20.0, length2=50.0, length3=30.0, wg_sep=1.0, inpu
     )
 
     # The straight sets the gap only; the tapers span the entire coupling region.
-    coupler = c << gf.get_cell(coupler_straight)(length=0, gap=wg_sep, cross_section=cross_section)
-    taper_top = c << gf.get_cell(taper)(length=length2, width1=width, width2=width_top, cross_section=cross_section)
-    taper_bot = c << gf.get_cell(taper)(length=length2, width1=width, width2=width_bot, cross_section=cross_section)
+    coupler = c << gf.get_cell(coupler_straight)(
+        length=0, gap=wg_sep, cross_section=cross_section
+    )
+    taper_top = c << gf.get_cell(taper)(
+        length=length2, width1=width, width2=width_top, cross_section=cross_section
+    )
+    taper_bot = c << gf.get_cell(taper)(
+        length=length2, width1=width, width2=width_bot, cross_section=cross_section
+    )
     taper_bot.connect("o1", coupler["o1"])
     taper_top.connect("o1", coupler["o2"])
 
-    sbend_left_top = c << gf.get_cell(bezier)(control_points=control_points_input_top, cross_section=x_top)
-    sbend_left_bot = c << gf.get_cell(bezier)(control_points=control_points_input_bottom, cross_section=x_bot)
+    sbend_left_top = c << gf.get_cell(bezier)(
+        control_points=control_points_input_top, cross_section=x_top
+    )
+    sbend_left_bot = c << gf.get_cell(bezier)(
+        control_points=control_points_input_bottom, cross_section=x_bot
+    )
     sbend_left_top.connect("o2", taper_top["o2"])
     sbend_left_bot.connect("o2", taper_bot["o2"])
 
-    sbend_right = gf.get_cell(bezier)(control_points=control_points_output_top, cross_section=cross_section)
+    sbend_right = gf.get_cell(bezier)(
+        control_points=control_points_output_top, cross_section=cross_section
+    )
     sbend_right_top = c << sbend_right
     sbend_right_bot = c << sbend_right
     sbend_right_top.connect("o1", coupler["o3"])

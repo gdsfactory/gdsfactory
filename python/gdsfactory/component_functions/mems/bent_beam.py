@@ -1,6 +1,5 @@
 """mems.bent_beam: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -9,7 +8,15 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
 
-def bent_beam(beam_width=1.0, beam_length=40.0, bend_angle=170.0, anchor_width=5.0, anchor_length=5.0, layer="WG", port_type="electrical"):
+def bent_beam(
+    beam_width=1.0,
+    beam_length=40.0,
+    bend_angle=170.0,
+    anchor_width=5.0,
+    anchor_length=5.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a V-shaped bent beam thermal actuator.
 
     Two straight beam segments meeting at an apex that points upward,
@@ -34,7 +41,10 @@ def bent_beam(beam_width=1.0, beam_length=40.0, bend_angle=170.0, anchor_width=5
     dx, dy = beam_length * np.cos(half_angle), beam_length * np.sin(half_angle)
     left = np.array([dx, dy]) / np.linalg.norm([dx, dy])
     right = np.array([dx, -dy]) / np.linalg.norm([dx, -dy])
-    left_norm, right_norm = np.array([-left[1], left[0]]), np.array([-right[1], right[0]])
+    left_norm, right_norm = (
+        np.array([-left[1], left[0]]),
+        np.array([-right[1], right[0]]),
+    )
     hw = beam_width / 2
     start, apex, end = np.array([-dx, 0.0]), np.array([0.0, dy]), np.array([dx, 0.0])
     points = [

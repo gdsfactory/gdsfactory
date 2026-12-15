@@ -1,6 +1,5 @@
 """vias.via_stack_with_offset: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import warnings
 
 import gdsfactory as gf
@@ -11,8 +10,20 @@ from gdsfactory.component_functions.vias._helpers import _fill
 from gdsfactory.component_functions.vias.via_stack import _add_layer_ports
 
 
-def _offset_stack(name, size_x, size_y, layers, vias, layer_to_port_orientations=None, port_orientations=(180, 90, 0, 270),
-                  sizes=None, layer_offsets=None, offsets=None, *, compass):
+def _offset_stack(
+    name,
+    size_x,
+    size_y,
+    layers,
+    vias,
+    layer_to_port_orientations=None,
+    port_orientations=(180, 90, 0, 270),
+    sizes=None,
+    layer_offsets=None,
+    offsets=None,
+    *,
+    compass,
+):
     """`layers` stacked at `y0`, each a `compass` plate grown by its
     `layer_offsets` entry (positive grows, negative shrinks), joined by the
     `vias` at the same indices (`None` skips), with the layer ports of
@@ -22,7 +33,11 @@ def _offset_stack(name, size_x, size_y, layers, vias, layer_to_port_orientations
     layers = list(layers)
     vias = list(vias)
     count = len(layers)
-    sizes_list = [tuple(entry) for entry in sizes] if sizes is not None else [(size_x, size_y)] * count
+    sizes_list = (
+        [tuple(entry) for entry in sizes]
+        if sizes is not None
+        else [(size_x, size_y)] * count
+    )
     layer_offsets = list(layer_offsets) if layer_offsets is not None else [0.0] * count
     offsets = list(offsets) if offsets is not None else [0.0] * count
     if len({count, len(layer_offsets), len(vias), len(sizes_list)}) > 1:
@@ -61,24 +76,49 @@ def _offset_stack(name, size_x, size_y, layers, vias, layer_to_port_orientations
         layer_refs[resolved] = ref
         last_size = (width, height)
         if index > 0 and get_layer(layer) not in port_layers:
-            previous = c << gf.get_cell(compass)(size=(width, height), layer=layers[index - 1])
+            previous = c << gf.get_cell(compass)(
+                size=(width, height), layer=layers[index - 1]
+            )
             previous.ymin = y0
         if via_name is not None:
-            _fill(c, width, height, gf.get_cell(via_name)(), center=(0.0, y0 + height / 2 + offset))
+            _fill(
+                c,
+                width,
+                height,
+                gf.get_cell(via_name)(),
+                center=(0.0, y0 + height / 2 + offset),
+            )
             y0 += height
         y0 += offset
     bottom = c << gf.get_cell(compass)(size=last_size, layer=layers[-2])
     bottom.ymin = layer_ref.ymin
-    _add_layer_ports(c, size_x, size_y, layers, layer_to_port_orientations, port_orientations,
-                     layer_centres=centres, layer_sizes=layer_sizes, layer_refs=layer_refs)
+    _add_layer_ports(
+        c,
+        size_x,
+        size_y,
+        layers,
+        layer_to_port_orientations,
+        port_orientations,
+        layer_centres=centres,
+        layer_sizes=layer_sizes,
+        layer_refs=layer_refs,
+    )
     if size_x is not None:
         c.info["xsize"], c.info["ysize"] = size_x, size_y
     return c
 
 
-def via_stack_with_offset(layers=("PPP", "M1"), size=(10.0, 10.0), sizes=None,
-                          layer_offsets=None, vias=(None, "viac"), offsets=None,
-                          layer_to_port_orientations=None, *, compass):
+def via_stack_with_offset(
+    layers=("PPP", "M1"),
+    size=(10.0, 10.0),
+    sizes=None,
+    layer_offsets=None,
+    vias=(None, "viac"),
+    offsets=None,
+    layer_to_port_orientations=None,
+    *,
+    compass,
+):
     """Rectangular layer transition with offset between layers.
 
     Args:
@@ -121,9 +161,18 @@ def via_stack_with_offset(layers=("PPP", "M1"), size=(10.0, 10.0), sizes=None,
     if size and sizes:
         raise ValueError("You need to set either size or sizes")
     size_x, size_y = size if size is not None else (None, None)
-    return _offset_stack("via_stack_with_offset", size_x, size_y, layers, vias,
-                         layer_to_port_orientations=layer_to_port_orientations,
-                         sizes=sizes, layer_offsets=layer_offsets, offsets=offsets, compass=compass)
+    return _offset_stack(
+        "via_stack_with_offset",
+        size_x,
+        size_y,
+        layers,
+        vias,
+        layer_to_port_orientations=layer_to_port_orientations,
+        sizes=sizes,
+        layer_offsets=layer_offsets,
+        offsets=offsets,
+        compass=compass,
+    )
 
 
 def via_stack_with_offset_ppp_m1(size=(10.0, 10.0), *, compass):
@@ -153,7 +202,14 @@ def via_stack_with_offset_ppp_m1(size=(10.0, 10.0), *, compass):
             vias[0] = None
     """
     size_x, size_y = size
-    return _offset_stack("via_stack_with_offset_ppp_m1", size_x, size_y, ("PPP", "M1"), (None, "viac"), compass=compass)
+    return _offset_stack(
+        "via_stack_with_offset_ppp_m1",
+        size_x,
+        size_y,
+        ("PPP", "M1"),
+        (None, "viac"),
+        compass=compass,
+    )
 
 
 def via_stack_with_offset_m1_m3(size=(10.0, 10.0), *, compass):
@@ -183,4 +239,11 @@ def via_stack_with_offset_m1_m3(size=(10.0, 10.0), *, compass):
             vias[0] = None
     """
     size_x, size_y = size
-    return _offset_stack("via_stack_with_offset_m1_m3", size_x, size_y, ("M1", "M2", "MTOP"), (None, "via1", "via2"), compass=compass)
+    return _offset_stack(
+        "via_stack_with_offset_m1_m3",
+        size_x,
+        size_y,
+        ("M1", "M2", "MTOP"),
+        (None, "via1", "via2"),
+        compass=compass,
+    )

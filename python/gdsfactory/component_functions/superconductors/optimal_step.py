@@ -1,6 +1,5 @@
 """superconductors.optimal_step: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -8,7 +7,15 @@ from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions.layers import get_layer
 
 
-def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=1e-3, anticrowding_factor=1.2, symmetric=False, layer=(1, 0)):
+def optimal_step(
+    start_width=10,
+    end_width=22,
+    num_pts=50,
+    width_tol=1e-3,
+    anticrowding_factor=1.2,
+    symmetric=False,
+    layer=(1, 0),
+):
     """Returns an optimally-rounded step geometry.
 
     Args:
@@ -30,10 +37,18 @@ def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=1e-3, antic
         Berggren): the parametric curve of the current-crowding-free transition,
         with its endpoints found by inverting the curve.
     """
+
     def step_points(eta, width, a):
         gamma = (a**2 + width**2) / (a**2 - width**2)
         w = np.exp(1j * eta)
-        zeta = 4j / np.pi * (width * np.arctan(np.sqrt((w - gamma) / (gamma + 1))) + a * np.arctan(np.sqrt((gamma - 1) / (w - gamma))))
+        zeta = (
+            4j
+            / np.pi
+            * (
+                width * np.arctan(np.sqrt((w - gamma) / (gamma + 1)))
+                + a * np.arctan(np.sqrt((gamma - 1) / (w - gamma)))
+            )
+        )
         return np.real(zeta), np.imag(zeta)
 
     def invert_step_point(x_desired=-10, y_desired=None, width=1, a=2):
@@ -57,14 +72,23 @@ def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=1e-3, antic
     num_squares = 1.0
     if start_width == end_width:
         if symmetric:
-            ypts = [-start_width / 2, start_width / 2, start_width / 2, -start_width / 2]
+            ypts = [
+                -start_width / 2,
+                start_width / 2,
+                start_width / 2,
+                -start_width / 2,
+            ]
             xpts = [0, 0, start_width, start_width]
         else:
             ypts = [0, start_width, start_width, 0]
             xpts = [0, 0, start_width, start_width]
     else:
-        xmin, _ = invert_step_point(y_desired=start_width * (1 + width_tol), width=start_width, a=end_width)
-        xmax, _ = invert_step_point(y_desired=end_width * (1 - width_tol), width=start_width, a=end_width)
+        xmin, _ = invert_step_point(
+            y_desired=start_width * (1 + width_tol), width=start_width, a=end_width
+        )
+        xmax, _ = invert_step_point(
+            y_desired=end_width * (1 - width_tol), width=start_width, a=end_width
+        )
         xpts = list(np.linspace(xmin, xmax, num_pts))
         for x in xpts:
             _, y = invert_step_point(x_desired=x, width=start_width, a=end_width)
@@ -85,7 +109,11 @@ def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=1e-3, antic
         if reverse:
             xpts = [-x for x in xpts]
             start_width, end_width = end_width, start_width
-        num_squares = float(np.round(np.sum(np.diff(x_num_sq) / ((y_num_sq[:-1] + y_num_sq[1:]) / 2)), 3))
+        num_squares = float(
+            np.round(
+                np.sum(np.diff(x_num_sq) / ((y_num_sq[:-1] + y_num_sq[1:]) / 2)), 3
+            )
+        )
 
     c = gf.Component("optimal_step")
     c.add_polygon(list(zip(xpts, ypts)), lay)

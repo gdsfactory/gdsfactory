@@ -1,6 +1,5 @@
 """rings.ring: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -8,7 +7,14 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 
 
-def ring(radius=10.0, width=0.5, angle_resolution=2.5, layer="WG", angle=360.0, distance_resolution=None):
+def ring(
+    radius=10.0,
+    width=0.5,
+    angle_resolution=2.5,
+    layer="WG",
+    angle=360.0,
+    distance_resolution=None,
+):
     """Returns a ring.
 
     Args:
@@ -31,7 +37,11 @@ def ring(radius=10.0, width=0.5, angle_resolution=2.5, layer="WG", angle=360.0, 
         raise ValueError(f"distance_resolution={distance_resolution} must be positive")
     c = gf.Component("ring")
     inner, outer = radius - width / 2, radius + width / 2
-    num = int(math.ceil(2 * math.pi * outer * angle / 360 / distance_resolution)) if distance_resolution is not None else int(math.ceil(angle / angle_resolution))
+    num = (
+        int(math.ceil(2 * math.pi * outer * angle / 360 / distance_resolution))
+        if distance_resolution is not None
+        else int(math.ceil(angle / angle_resolution))
+    )
     t = [math.radians(angle) * i / num for i in range(num + 1)]
     points = [(inner * math.cos(a), inner * math.sin(a)) for a in t]
     points += [(outer * math.cos(a), outer * math.sin(a)) for a in reversed(t)]

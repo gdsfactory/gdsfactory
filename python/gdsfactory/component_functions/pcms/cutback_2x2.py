@@ -10,7 +10,13 @@ from gdsfactory.component_functions.pcms._helpers import _sequence
 from gdsfactory.component_functions.xsections import strip
 
 
-def bendu_double(component="mmi2x2", cross_section="strip", bend180="bend_circular180", port1="o1", port2="o2"):
+def bendu_double(
+    component="mmi2x2",
+    cross_section="strip",
+    bend180="bend_circular180",
+    port1="o1",
+    port2="o2",
+):
     """Returns double bend.
 
     Args:
@@ -39,7 +45,14 @@ def bendu_double(component="mmi2x2", cross_section="strip", bend180="bend_circul
     return c
 
 
-def straight_double(component="mmi2x2", cross_section="strip", port1="o1", port2="o2", straight_length=None, straight="straight"):
+def straight_double(
+    component="mmi2x2",
+    cross_section="strip",
+    port1="o1",
+    port2="o2",
+    straight_length=None,
+    straight="straight",
+):
     """Returns double straight.
 
     Args:
@@ -80,7 +93,10 @@ def cutback_2x2(
     mirror=False,
     straight_length=None,
     cross_section="strip",
-    straight="straight", *, bendu_double, straight_double
+    straight="straight",
+    *,
+    bendu_double,
+    straight_double,
 ):
     """Returns a daisy chain of splitters for measuring their loss.
 
@@ -106,10 +122,19 @@ def cutback_2x2(
     c = gf.Component("cutback_2x2")
     component_ref = _as_component(component)
     bend = gf.get_cell(bendu_double)(
-        component=component_ref, cross_section=cross_section, bend180=bend180, port1=port1, port2=port2
+        component=component_ref,
+        cross_section=cross_section,
+        bend180=bend180,
+        port1=port1,
+        port2=port2,
     )
     wg = gf.get_cell(straight_double)(
-        component=component_ref, cross_section=cross_section, straight_length=straight_length, port1=port1, port2=port2, straight=straight
+        component=component_ref,
+        cross_section=cross_section,
+        straight_length=straight_length,
+        port1=port1,
+        port2=port2,
+        straight=straight,
     )
     symbols = {
         "A": (component_ref, port1, port3),
@@ -122,7 +147,9 @@ def cutback_2x2(
     sequence = ""
     for i in range(rows):
         sequence += "AB" * cols
-        sequence += ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        sequence += (
+            ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        )
     sequence = sequence[:-1] + "-_"
     for i in range(rows):
         sequence += "AB" * cols

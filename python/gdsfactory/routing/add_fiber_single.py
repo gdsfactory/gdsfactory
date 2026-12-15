@@ -4,10 +4,20 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from typing import Any, Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import BoundingBoxes, ComponentSpec, ComponentSpecOrList, Coordinates, CrossSectionSpec, LayerSpec, SelectPorts, Step
+    from gdsfactory.typings import (
+        BoundingBoxes,
+        ComponentSpec,
+        ComponentSpecOrList,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        SelectPorts,
+        Step,
+    )
 
 
 import gdsfactory as gf
@@ -19,17 +29,32 @@ from gdsfactory._migration import mirrors
 __all__ = ["add_fiber_single"]
 
 
-def _fiber_single_first(component, grating_coupler, gc_port_name, cross_section, pitch, port_names,
-                        select_ports, **kwargs):
+def _fiber_single_first(
+    component,
+    grating_coupler,
+    gc_port_name,
+    cross_section,
+    pitch,
+    port_names,
+    select_ports,
+    **kwargs,
+):
     """The first pass of `add_fiber_single`: the component turned a quarter and
     one grating row, routed to `port_names`."""
     c1 = gf.Component("add_fiber_single_first")
     ref = c1 << component
     ref.rotate(90.0)
     route_fiber_array(
-        c1, ref, grating_coupler=grating_coupler, gc_port_name=gc_port_name,
-        cross_section=cross_section, with_loopback=False,
-        port_names=tuple(port_names), pitch=pitch, select_ports=select_ports, **kwargs,
+        c1,
+        ref,
+        grating_coupler=grating_coupler,
+        gc_port_name=gc_port_name,
+        cross_section=cross_section,
+        with_loopback=False,
+        port_names=tuple(port_names),
+        pitch=pitch,
+        select_ports=select_ports,
+        **kwargs,
     )
     return c1
 
@@ -87,19 +112,19 @@ def _fiber_single_first(component, grating_coupler, gc_port_name, cross_section,
     ),
 )
 def add_fiber_single(
-    component: ComponentSpec = 'straight',
-    grating_coupler: ComponentSpecOrList = 'grating_coupler_te',
-    gc_port_name: str = 'o1',
-    gc_port_name_fiber: str = 'o2',
+    component: ComponentSpec = "straight",
+    grating_coupler: ComponentSpecOrList = "grating_coupler_te",
+    gc_port_name: str = "o1",
+    gc_port_name_fiber: str = "o2",
     select_ports: SelectPorts = None,
     cross_section: CrossSectionSpec = None,
     input_port_names: Sequence[str] | None = None,
     pitch: float = 70.0,
     with_loopback: bool = True,
     loopback_spacing: float = 100.0,
-    straight: ComponentSpec = 'straight',
+    straight: ComponentSpec = "straight",
     mirror_grating_coupler: bool = False,
-    bend: Annotated[ComponentSpec, MirrorAdded] = 'bend_euler',
+    bend: Annotated[ComponentSpec, MirrorAdded] = "bend_euler",
     fanout_length: Annotated[float | None, MirrorAdded] = None,
     max_y0_optical: Annotated[Any, MirrorAdded] = None,
     with_loopback_inside: Annotated[bool, MirrorAdded] = True,
@@ -113,7 +138,7 @@ def add_fiber_single(
     x_grating_offset: Annotated[float, MirrorAdded] = 0.0,
     radius: Annotated[float | None, MirrorAdded] = None,
     radius_loopback: Annotated[float | None, MirrorAdded] = None,
-    port_type: Annotated[str, MirrorAdded] = 'optical',
+    port_type: Annotated[str, MirrorAdded] = "optical",
     route_width: Annotated[float | None, MirrorAdded] = None,
     start_straight_length: Annotated[float, MirrorAdded] = 0.0,
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
@@ -213,13 +238,17 @@ def add_fiber_single(
     if not list(pick(component.ports)):
         raise ValueError(f"no optical ports found in {component.cell_name()!r}")
     gc = _as_component(
-        grating_coupler[0] if isinstance(grating_coupler, (list, tuple)) else grating_coupler
+        grating_coupler[0]
+        if isinstance(grating_coupler, (list, tuple))
+        else grating_coupler
     )
     if mirror_grating_coupler:
         gc = gf.functions.mirror(gc)
     gc_port_names = [port.name for port in gc.ports]
     if gc_port_name_fiber not in gc_port_names:
-        gc_port_name_fiber = next((name for name in gc_port_names if name is not None), None)
+        gc_port_name_fiber = next(
+            (name for name in gc_port_names if name is not None), None
+        )
     if gc_port_name not in gc_port_names:
         gc_port_name = next((name for name in gc_port_names if name is not None), None)
     if gc_port_name is None or gc_port_name_fiber is None:
@@ -285,14 +314,23 @@ def add_fiber_single(
         port.name for port in c1.ports if port.name not in input_port_names
     ]
     route_fiber_array(
-        c2, ref2, grating_coupler=grating_coupler, gc_port_name=gc_port_name,
-        cross_section=cross_section, select_ports=pick, with_loopback=False,
-        port_names=output_port_names, pitch=pitch, **route_kwargs,
+        c2,
+        ref2,
+        grating_coupler=grating_coupler,
+        gc_port_name=gc_port_name,
+        cross_section=cross_section,
+        select_ports=pick,
+        with_loopback=False,
+        port_names=output_port_names,
+        pitch=pitch,
+        **route_kwargs,
     )
     c2.copy_child_info(component)
 
     if with_loopback:
-        straight_kwargs = {"cross_section": cross_section} if cross_section is not None else {}
+        straight_kwargs = (
+            {"cross_section": cross_section} if cross_section is not None else {}
+        )
         straight_component = c2 << gf.get_component(
             straight, length=c2.ysize - 2 * gc.xsize, **straight_kwargs
         )

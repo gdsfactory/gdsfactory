@@ -1,6 +1,5 @@
 """filters.dbr: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.couplers._helpers import snap2
@@ -14,7 +13,9 @@ PERIOD = 0.318
 W0, DW = 0.5, 0.1
 
 
-def dbr_cell(w1=W0 - DW / 2, w2=W0 + DW / 2, l1=PERIOD / 2, l2=PERIOD / 2, cross_section="strip"):
+def dbr_cell(
+    w1=W0 - DW / 2, w2=W0 + DW / 2, l1=PERIOD / 2, l2=PERIOD / 2, cross_section="strip"
+):
     """Distributed Bragg Reflector unit cell.
 
     Args:
@@ -52,7 +53,18 @@ def dbr_cell(w1=W0 - DW / 2, w2=W0 + DW / 2, l1=PERIOD / 2, l2=PERIOD / 2, cross
     return c
 
 
-def dbr(w1=W0 - DW / 2, w2=W0 + DW / 2, l1=PERIOD / 2, l2=PERIOD / 2, n=10, straight_length=0.01, cross_section="strip", *, dbr_cell, straight):
+def dbr(
+    w1=W0 - DW / 2,
+    w2=W0 + DW / 2,
+    l1=PERIOD / 2,
+    l2=PERIOD / 2,
+    n=10,
+    straight_length=0.01,
+    cross_section="strip",
+    *,
+    dbr_cell,
+    straight,
+):
     """Distributed Bragg Reflector.
 
     Args:
@@ -84,7 +96,9 @@ def dbr(w1=W0 - DW / 2, w2=W0 + DW / 2, l1=PERIOD / 2, l2=PERIOD / 2, n=10, stra
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("dbr")
     period = gf.snap.snap_to_grid(l1) + gf.snap.snap_to_grid(l2)
-    cell = gf.get_cell(dbr_cell)(w1=w1, w2=w2, l1=l1, l2=l2, cross_section=cross_section)
+    cell = gf.get_cell(dbr_cell)(
+        w1=w1, w2=w2, l1=l1, l2=l2, cross_section=cross_section
+    )
     cells = [(c << cell).movex(i * period) for i in range(n)]
     stub = gf.get_cell(straight)(length=straight_length, cross_section=cross_section)
     # A stub on each end of the cell, then the east one past the last period.

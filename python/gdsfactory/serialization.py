@@ -43,7 +43,9 @@ def _round(value: Any, digits: int | None) -> Any:
     if digits is not None:
         return np.round(value, digits)
     if isinstance(value, np.ndarray):
-        return np.vectorize(lambda item: _round(item, None), otypes=[value.dtype])(value)
+        return np.vectorize(lambda item: _round(item, None), otypes=[value.dtype])(
+            value
+        )
     number = float(value)
     if not np.isfinite(number):
         return number
@@ -56,7 +58,9 @@ def _round(value: Any, digits: int | None) -> Any:
 )
 def complex_encoder(
     obj: complex | np.complexfloating,
-    digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS,
+    digits: Annotated[
+        int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
+    ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
 ) -> dict[str, Any]:
     """A complex number as a `{real, imag}` dict, as gdsfactory9's.
 
@@ -87,7 +91,9 @@ def clean_value_json(
     value: Any,
     include_module: bool = True,
     serialize_function_as_dict: bool = True,
-    serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS,
+    serialization_max_digits: Annotated[
+        int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
+    ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
 ) -> str | int | float | dict[str, Any] | list[Any] | bool | Any | None:
     """A JSON-serialisable value, as gdsfactory9's ``clean_value_json``.
 
@@ -140,13 +146,16 @@ def clean_value_json(
         return value.hash_geometry()
     if hasattr(value, "model_dump") and callable(value.model_dump):
         # A pydantic model, as gdsfactory's (a `None` field is dropped).
-        dumped = {key: item for key, item in value.model_dump().items() if item is not None}
+        dumped = {
+            key: item for key, item in value.model_dump().items() if item is not None
+        }
         return clean_value_json(
             dumped, serialization_max_digits=serialization_max_digits
         )
     if hasattr(value, "get_component_spec") and callable(value.get_component_spec):
         return clean_value_json(
-            value.get_component_spec(), serialization_max_digits=serialization_max_digits
+            value.get_component_spec(),
+            serialization_max_digits=serialization_max_digits,
         )
     if hasattr(value, "to_dict") and callable(value.to_dict):
         return clean_value_json(
@@ -156,7 +165,9 @@ def clean_value_json(
         # A `toolz.compose` object, as gdsfactory's: the functions in
         # application order.
         return [
-            clean_value_json(value.first, serialization_max_digits=serialization_max_digits)
+            clean_value_json(
+                value.first, serialization_max_digits=serialization_max_digits
+            )
         ] + [
             clean_value_json(func, serialization_max_digits=serialization_max_digits)
             for func in value.funcs
@@ -190,7 +201,9 @@ def clean_value_json(
             serialization_max_digits,
         )
     if isinstance(value, dict):
-        return clean_dict(value.copy(), serialization_max_digits=serialization_max_digits)
+        return clean_dict(
+            value.copy(), serialization_max_digits=serialization_max_digits
+        )
     if isinstance(value, (list, tuple, set)):
         return tuple(
             clean_value_json(item, serialization_max_digits=serialization_max_digits)
@@ -212,7 +225,9 @@ def clean_value_json(
 )
 def clean_dict(
     dictionary: dict[str, Any],
-    serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS,
+    serialization_max_digits: Annotated[
+        int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
+    ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
 ) -> dict[str, Any]:
     """Every value of `dictionary` cleaned, as gdsfactory9's.
 
@@ -244,7 +259,9 @@ def clean_value_partial(
     value: functools.partial[Any],
     include_module: bool = True,
     serialize_function_as_dict: bool = True,
-    serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS,
+    serialization_max_digits: Annotated[
+        int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
+    ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
 ) -> str | Any | dict[str, str | Any | dict[str, Any]]:
     """A `functools.partial` as a `{function, settings}` dict, as gdsfactory9's.
 

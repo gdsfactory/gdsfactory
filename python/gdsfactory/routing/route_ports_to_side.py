@@ -4,11 +4,19 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Any, Literal, Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import ComponentSpec, Coordinates, CrossSectionSpec, LayerSpec, Port, Ports
+    from gdsfactory.typings import (
+        ComponentSpec,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        Port,
+        Ports,
+    )
 
 
 import numpy as np
@@ -18,9 +26,15 @@ from .route_bundle import route_bundle
 
 from gdsfactory._migration import mirrors
 
-__all__ = ["route_ports_to_side", "route_ports_to_x", "route_ports_to_y",
-           "sort_key_west_to_east", "sort_key_east_to_west",
-           "sort_key_south_to_north", "sort_key_north_to_south"]
+__all__ = [
+    "route_ports_to_side",
+    "route_ports_to_x",
+    "route_ports_to_y",
+    "sort_key_west_to_east",
+    "sort_key_east_to_west",
+    "sort_key_south_to_north",
+    "sort_key_north_to_south",
+]
 
 
 def sort_key_west_to_east(port) -> float:
@@ -62,7 +76,13 @@ def sort_key_north_to_south(port) -> float:
         "raise_on_error": "gdsfactory10 routes place or raise \u2014 there is no error policy",
         "router": "use route_bundle_electrical for the electrical model",
     },
-    pending=("auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"),
+    pending=(
+        "auto_taper",
+        "min_straight_taper",
+        "path_length_matching_config",
+        "sbend",
+        "taper",
+    ),
     type_divergence={
         "return": "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]",
     },
@@ -94,9 +114,9 @@ def route_ports_to_side(
     component: Component,
     cross_section: CrossSectionSpec,
     ports: Ports | None = None,
-    side: Literal['north', 'east', 'south', 'west'] = 'north',
-    x: float | None | Literal['east', 'west'] = None,
-    y: float | None | Literal['north', 'south'] = None,
+    side: Literal["north", "east", "south", "west"] = "north",
+    x: float | None | Literal["east", "west"] = None,
+    y: float | None | Literal["north", "south"] = None,
     separation: Annotated[float, MirrorAdded] = 10.0,
     radius: Annotated[float, MirrorAdded] = 10.0,
     extension_length: Annotated[float, MirrorAdded] = 0.0,
@@ -125,7 +145,12 @@ def route_ports_to_side(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
-) -> Annotated[tuple[list[Spine], NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]")]:
+) -> Annotated[
+    tuple[list[Spine], NDArray[np.float64]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]"
+    ),
+]:
     """Route ports to a given side, as `gf.routing.route_ports_to_side`.
 
     Returns the spines and the new ports as an `(N, 3)` `float64` array of
@@ -210,32 +235,66 @@ def route_ports_to_side(
 
     if side in {"north", "south"}:
         return route_ports_to_y(
-            component, ports, cross_section, y=(y if y is not None else side),
-            side=side, separation=separation, radius=radius,
-            extension_length=extension_length, extend_left=extend_left,
-            extend_right=extend_right, x0_left=x0_left, x0_right=x0_right,
+            component,
+            ports,
+            cross_section,
+            y=(y if y is not None else side),
+            side=side,
+            separation=separation,
+            radius=radius,
+            extension_length=extension_length,
+            extend_left=extend_left,
+            extend_right=extend_right,
+            x0_left=x0_left,
+            x0_right=x0_right,
             backward_port_side_split_index=backward_port_side_split_index,
             start_straight_length=start_straight_length,
-            dx_start=dx_start, dy_start=dy_start, bend=bend, straight=straight,
-            end_straight_length=end_straight_length, bboxes=bboxes,
-            sort_ports=sort_ports, config=config, waypoints=waypoints, steps=steps,
-            start_angles=start_angles, end_angles=end_angles,
-            layer_label=layer_label, show_waypoints=show_waypoints,
+            dx_start=dx_start,
+            dy_start=dy_start,
+            bend=bend,
+            straight=straight,
+            end_straight_length=end_straight_length,
+            bboxes=bboxes,
+            sort_ports=sort_ports,
+            config=config,
+            waypoints=waypoints,
+            steps=steps,
+            start_angles=start_angles,
+            end_angles=end_angles,
+            layer_label=layer_label,
+            show_waypoints=show_waypoints,
             layer_marker=layer_marker,
         )
     if side in {"east", "west"}:
         return route_ports_to_x(
-            component, ports, cross_section, x=(x if x is not None else side),
-            side=side, separation=separation, radius=radius,
-            extension_length=extension_length, extend_bottom=extend_bottom,
-            extend_top=extend_top, y0_bottom=y0_bottom, y0_top=y0_top,
+            component,
+            ports,
+            cross_section,
+            x=(x if x is not None else side),
+            side=side,
+            separation=separation,
+            radius=radius,
+            extension_length=extension_length,
+            extend_bottom=extend_bottom,
+            extend_top=extend_top,
+            y0_bottom=y0_bottom,
+            y0_top=y0_top,
             backward_port_side_split_index=backward_port_side_split_index,
             start_straight_length=start_straight_length,
-            dx_start=dx_start, dy_start=dy_start, bend=bend, straight=straight,
-            end_straight_length=end_straight_length, bboxes=bboxes,
-            sort_ports=sort_ports, config=config, waypoints=waypoints, steps=steps,
-            start_angles=start_angles, end_angles=end_angles,
-            layer_label=layer_label, show_waypoints=show_waypoints,
+            dx_start=dx_start,
+            dy_start=dy_start,
+            bend=bend,
+            straight=straight,
+            end_straight_length=end_straight_length,
+            bboxes=bboxes,
+            sort_ports=sort_ports,
+            config=config,
+            waypoints=waypoints,
+            steps=steps,
+            start_angles=start_angles,
+            end_angles=end_angles,
+            layer_label=layer_label,
+            show_waypoints=show_waypoints,
             layer_marker=layer_marker,
         )
     raise ValueError(f"side={side} must be 'north', 'south', 'east' or 'west'")
@@ -264,7 +323,13 @@ def route_ports_to_side(
         "raise_on_error": "gdsfactory10 routes place or raise \u2014 there is no error policy",
         "router": "use route_bundle_electrical for the electrical model",
     },
-    pending=("auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"),
+    pending=(
+        "auto_taper",
+        "min_straight_taper",
+        "path_length_matching_config",
+        "sbend",
+        "taper",
+    ),
     type_divergence={
         "return": "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]",
     },
@@ -274,7 +339,7 @@ def route_ports_to_x(
     component: Component,
     ports: Ports,
     cross_section: CrossSectionSpec,
-    x: float | Literal['east', 'west'] = 'east',
+    x: float | Literal["east", "west"] = "east",
     separation: float = 10.0,
     radius: float = 10.0,
     extend_bottom: float = 0.0,
@@ -286,7 +351,7 @@ def route_ports_to_x(
     start_straight_length: float = 0.01,
     dx_start: float | None = None,
     dy_start: float | None = None,
-    side: Literal['east', 'west'] = 'east',
+    side: Literal["east", "west"] = "east",
     bend: Annotated[ComponentSpec | None, MirrorAdded] = None,
     straight: Annotated[ComponentSpec | None, MirrorAdded] = None,
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
@@ -300,7 +365,12 @@ def route_ports_to_x(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
-) -> Annotated[tuple[list[Spine], list[Port]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]:
+) -> Annotated[
+    tuple[list[Spine], list[Port]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
+    ),
+]:
     """Route ports to a vertical side, as gdsfactory9's `route_ports_to_x`.
 
     Args:
@@ -428,15 +498,29 @@ def route_ports_to_x(
         else:
             raise ValueError(f"{side=} should be either 'west' or 'east'")
         new_port = (x + extension_length, y, new_angle)
-        routes.extend(route_bundle(
-            component, port, new_port, start_straight_length=ssl,
-            radius=radius, cross_section=cross_section, bend=bend, straight=straight,
-            end_straight_length=end_straight_length,
-            bboxes=bboxes, sort_ports=sort_ports, config=config, waypoints=waypoints, steps=steps,
-            start_angles=start_angles, end_angles=end_angles,
-            layer_label=layer_label, show_waypoints=show_waypoints,
-            layer_marker=layer_marker,
-        ))
+        routes.extend(
+            route_bundle(
+                component,
+                port,
+                new_port,
+                start_straight_length=ssl,
+                radius=radius,
+                cross_section=cross_section,
+                bend=bend,
+                straight=straight,
+                end_straight_length=end_straight_length,
+                bboxes=bboxes,
+                sort_ports=sort_ports,
+                config=config,
+                waypoints=waypoints,
+                steps=steps,
+                start_angles=start_angles,
+                end_angles=end_angles,
+                layer_label=layer_label,
+                show_waypoints=show_waypoints,
+                layer_marker=layer_marker,
+            )
+        )
         new_ports.append((new_port[0], new_port[1], (new_angle + 180) % 360))
 
     y_optical_bot = y0_bottom
@@ -501,7 +585,13 @@ def route_ports_to_x(
         "raise_on_error": "gdsfactory10 routes place or raise \u2014 there is no error policy",
         "router": "use route_bundle_electrical for the electrical model",
     },
-    pending=("auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"),
+    pending=(
+        "auto_taper",
+        "min_straight_taper",
+        "path_length_matching_config",
+        "sbend",
+        "taper",
+    ),
     type_divergence={
         "return": "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]",
     },
@@ -511,7 +601,7 @@ def route_ports_to_y(
     component: Component,
     ports: Ports,
     cross_section: CrossSectionSpec,
-    y: float | Literal['north', 'south'] = 'north',
+    y: float | Literal["north", "south"] = "north",
     separation: float = 10.0,
     radius: float = 10.0,
     x0_left: float | None = None,
@@ -523,7 +613,7 @@ def route_ports_to_y(
     start_straight_length: float = 0.01,
     dx_start: float | None = None,
     dy_start: float | None = None,
-    side: Literal['north', 'south'] = 'north',
+    side: Literal["north", "south"] = "north",
     bend: Annotated[ComponentSpec | None, MirrorAdded] = None,
     straight: Annotated[ComponentSpec | None, MirrorAdded] = None,
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
@@ -537,7 +627,12 @@ def route_ports_to_y(
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
-) -> Annotated[tuple[list[Spine], list[Port]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]:
+) -> Annotated[
+    tuple[list[Spine], list[Port]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
+    ),
+]:
     """Route ports to a horizontal side, as gdsfactory9's `route_ports_to_y`.
 
     Args:
@@ -636,9 +731,15 @@ def route_ports_to_y(
     x0_right += extend_right
 
     if y == "north":
-        y_float = max(p.y + a * abs(math.cos(math.radians(p.orientation))) for p in ports) + by
+        y_float = (
+            max(p.y + a * abs(math.cos(math.radians(p.orientation))) for p in ports)
+            + by
+        )
     elif y == "south":
-        y_float = min(p.y - a * abs(math.cos(math.radians(p.orientation))) for p in ports) - by
+        y_float = (
+            min(p.y - a * abs(math.cos(math.radians(p.orientation))) for p in ports)
+            - by
+        )
     else:
         y_float = y
 
@@ -675,15 +776,29 @@ def route_ports_to_y(
         if (new_port[0] - port.x) ** 2 + (new_port[1] - port.y) ** 2 < 1:
             new_ports.append((new_port[0], new_port[1], (new_angle + 180) % 360))
             return
-        routes.extend(route_bundle(
-            component, port, new_port, start_straight_length=ssl,
-            radius=radius, cross_section=cross_section, bend=bend, straight=straight,
-            end_straight_length=end_straight_length,
-            bboxes=bboxes, sort_ports=sort_ports, config=config, waypoints=waypoints, steps=steps,
-            start_angles=start_angles, end_angles=end_angles,
-            layer_label=layer_label, show_waypoints=show_waypoints,
-            layer_marker=layer_marker,
-        ))
+        routes.extend(
+            route_bundle(
+                component,
+                port,
+                new_port,
+                start_straight_length=ssl,
+                radius=radius,
+                cross_section=cross_section,
+                bend=bend,
+                straight=straight,
+                end_straight_length=end_straight_length,
+                bboxes=bboxes,
+                sort_ports=sort_ports,
+                config=config,
+                waypoints=waypoints,
+                steps=steps,
+                start_angles=start_angles,
+                end_angles=end_angles,
+                layer_label=layer_label,
+                show_waypoints=show_waypoints,
+                layer_marker=layer_marker,
+            )
+        )
         new_ports.append((new_port[0], new_port[1], (new_angle + 180) % 360))
 
     x_optical_left = x0_left

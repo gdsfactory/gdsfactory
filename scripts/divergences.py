@@ -62,9 +62,18 @@ CHECKS = {"gds", "netlist", "parity"}
 
 # check -> (test file, the Python a generated region holds)
 REGIONS = {
-    "gds": ("tests/components/test_components.py", "SLIVER_DIVERGENCE = frozenset(\n    {{\n{items}    }}\n)\n"),
-    "netlist": ("tests/components/test_netlists.py", "ACCEPTED_DIVERGENCES = frozenset(\n    {{\n{items}    }}\n)\n"),
-    "parity": ("ported/tests/components/test_upstream_parity.py", "_TIME_DEPENDENT = frozenset(\n    {{\n{items}    }}\n)\n"),
+    "gds": (
+        "tests/components/test_components.py",
+        "SLIVER_DIVERGENCE = frozenset(\n    {{\n{items}    }}\n)\n",
+    ),
+    "netlist": (
+        "tests/components/test_netlists.py",
+        "ACCEPTED_DIVERGENCES = frozenset(\n    {{\n{items}    }}\n)\n",
+    ),
+    "parity": (
+        "ported/tests/components/test_upstream_parity.py",
+        "_TIME_DEPENDENT = frozenset(\n    {{\n{items}    }}\n)\n",
+    ),
 }
 
 
@@ -74,7 +83,9 @@ def validate(cells: dict[str, dict]) -> None:
         if not name or not isinstance(name, str):
             raise ValueError(f"divergences.toml: invalid cell name {name!r}")
         if entry.get("kind") not in KINDS:
-            raise ValueError(f"divergences.toml: {name}: unknown kind {entry.get('kind')!r}")
+            raise ValueError(
+                f"divergences.toml: {name}: unknown kind {entry.get('kind')!r}"
+            )
         checks = entry.get("checks", [])
         bad = set(checks) - CHECKS
         if bad or not checks:
@@ -103,7 +114,9 @@ def dump(cells: dict[str, dict]) -> str:
         entry = cells[name]
         key = name if BARE_KEY_RE.match(name) else json.dumps(name, ensure_ascii=False)
         checks = sorted(set(entry["checks"]))
-        checks_lit = "[" + ", ".join(json.dumps(c, ensure_ascii=False) for c in checks) + "]"
+        checks_lit = (
+            "[" + ", ".join(json.dumps(c, ensure_ascii=False) for c in checks) + "]"
+        )
         lines += [
             "",
             f"[cells.{key}]",
@@ -120,7 +133,9 @@ def dump(cells: dict[str, dict]) -> str:
     return content
 
 
-def sync(cells: dict[str, dict], *, root: Path = ROOT, check: bool = False) -> list[str]:
+def sync(
+    cells: dict[str, dict], *, root: Path = ROOT, check: bool = False
+) -> list[str]:
     """Sync generated test regions and `cells.md` from `cells`; return changed relpaths."""
     drifted = []
     for key, (rel, template) in REGIONS.items():
@@ -200,7 +215,13 @@ def page(cells: dict[str, dict]) -> str:
         checks = ", ".join(sorted(entry["checks"]))
         lines.append(f"| `{name}` | {KINDS[entry['kind']]} | {checks} | {why} |")
     counts = {kind: sum(e["kind"] == kind for e in cells.values()) for kind in KINDS}
-    lines += ["", f"{len(cells)} cells: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n) + ".", ""]
+    lines += [
+        "",
+        f"{len(cells)} cells: "
+        + ", ".join(f"{n} {k}" for k, n in counts.items() if n)
+        + ".",
+        "",
+    ]
     return "\n".join(lines)
 
 
@@ -211,7 +232,9 @@ def main(argv: list[str]) -> int:
     if check and drifted:
         print("divergences: out of date, run `just divergences`: " + ", ".join(drifted))
         return 1
-    print(f"divergences: {len(cells)} cells, {len(drifted)} file(s) {'stale' if check else 'updated'}")
+    print(
+        f"divergences: {len(cells)} cells, {len(drifted)} file(s) {'stale' if check else 'updated'}"
+    )
     return 0
 
 

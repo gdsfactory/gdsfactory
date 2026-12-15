@@ -4,8 +4,9 @@ from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer='WG'):
+def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer="WG"):
     """Returns optimally-rounded 90 degree bend that is sharp on the outer corner.
 
     Args:
@@ -23,4 +24,6 @@ def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer='WG'):
         A 90-degree bend of `width` whose inner corner follows the optimal
         curve, ports `e1` north and `e2` east.
     """
-    return cf.optimal_90deg(width=width, num_pts=num_pts, length_adjust=length_adjust, layer=layer)
+    return cf.optimal_90deg(
+        width=width, num_pts=num_pts, length_adjust=length_adjust, layer=layer
+    )

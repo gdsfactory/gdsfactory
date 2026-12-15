@@ -1,6 +1,5 @@
 """shapes.rounded_rectangle: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -9,7 +8,15 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 
 
-def rounded_rectangle(width=20.0, height=10.0, corner_radius_x=3.0, corner_radius_y=0.0, n_corner_points=20, layer="WG", port_type=None):
+def rounded_rectangle(
+    width=20.0,
+    height=10.0,
+    corner_radius_x=3.0,
+    corner_radius_y=0.0,
+    n_corner_points=20,
+    layer="WG",
+    port_type=None,
+):
     """Returns a rectangle with rounded corners, centered at origin.
 
     Args:
@@ -44,12 +51,30 @@ def rounded_rectangle(width=20.0, height=10.0, corner_radius_x=3.0, corner_radiu
     c.add_polygon(points, lay)
     if port_type:
         prefix = "o" if port_type == "optical" else "e"
-        for index, (x, y, angle, port_width) in enumerate(((hw, 0, 0, height - 2 * ry), (-hw, 0, 180, height - 2 * ry), (0, hh, 90, width - 2 * rx), (0, -hh, 270, width - 2 * rx))):
-            c.add_port(f"{prefix}{index + 1}", x, y, angle, gf.rect(lay, port_width), port_type=port_type)
+        for index, (x, y, angle, port_width) in enumerate(
+            (
+                (hw, 0, 0, height - 2 * ry),
+                (-hw, 0, 180, height - 2 * ry),
+                (0, hh, 90, width - 2 * rx),
+                (0, -hh, 270, width - 2 * rx),
+            )
+        ):
+            c.add_port(
+                f"{prefix}{index + 1}",
+                x,
+                y,
+                angle,
+                gf.rect(lay, port_width),
+                port_type=port_type,
+            )
         names = [f"{prefix}{index + 1}" for index in range(4)]
         from gdsfactory.component_functions._geometry import auto_rename_ports
 
-        auto_rename_ports(c, names if port_type == "optical" else [], names if port_type != "optical" else [])
+        auto_rename_ports(
+            c,
+            names if port_type == "optical" else [],
+            names if port_type != "optical" else [],
+        )
         if port_type == "electrical":
             c.add_pin("pad", [f"e{index + 1}" for index in range(4)])
     return c

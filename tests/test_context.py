@@ -99,9 +99,7 @@ def test_gdsf_itself_has_no_flavor(tmp_path):
 
 
 def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path):
-    """The scan names a module declaring `class LAYER(LayerMap):` too.
-
-    """
+    """The scan names a module declaring `class LAYER(LayerMap):` too."""
     root = tmp_path
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "pkg"\n')
     package = tmp_path / "pkg"
@@ -276,7 +274,8 @@ def test_a_shared_library_cell_survives_a_store_reopen(tmp_path):
     import textwrap
 
     _shared_flavor_project(tmp_path)
-    (tmp_path / "build_one.py").write_text(textwrap.dedent('''\
+    (tmp_path / "build_one.py").write_text(
+        textwrap.dedent("""\
         import importlib
         import sys
 
@@ -285,14 +284,21 @@ def test_a_shared_library_cell_survives_a_store_reopen(tmp_path):
         gdsfactory.open_store(sys.argv[1])
         component = importlib.import_module("sharedflavors.%s.cells" % sys.argv[2]).wrap()
         print(sorted(component.get_polygons()))
-    '''))
+    """)
+    )
     expected = {"a": "[(11, 0)]", "b": "[(22, 0)]"}
-    for order, store in ((('a', 'b'), ".gdsf"), (('b', 'a'), ".gdsf2")):
+    for order, store in ((("a", "b"), ".gdsf"), (("b", "a"), ".gdsf2")):
         for flavor in order:
             result = subprocess.run(
-                [sys.executable, str(tmp_path / "build_one.py"),
-                 str(tmp_path / store), flavor],
-                cwd=tmp_path, capture_output=True, text=True,
+                [
+                    sys.executable,
+                    str(tmp_path / "build_one.py"),
+                    str(tmp_path / store),
+                    flavor,
+                ],
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
             )
             assert result.returncode == 0, result.stderr
             assert result.stdout.strip() == expected[flavor], (flavor, result.stdout)
@@ -534,7 +540,8 @@ def test_cached_ports_resolve_profiles_in_the_build_context(tmp_path):
         "from gdsfactory.technology.layer_map import LayerMap\n"
         "LAYER = LayerMap('cachedprofiles', WG=(17, 0))\n"
     )
-    (package / "cells.py").write_text(textwrap.dedent('''\
+    (package / "cells.py").write_text(
+        textwrap.dedent("""\
         import os
         import gdsfactory
 
@@ -564,12 +571,18 @@ def test_cached_ports_resolve_profiles_in_the_build_context(tmp_path):
             else:
                 raise AssertionError('a resolved profile must still reject a width mismatch')
             return c
-        '''))
+        """)
+    )
     setup = "import gdsfactory; gdsfactory.open_store('.gdsf'); from cachedprofiles.cells import child, joined; "
-    for call in ("child()", "import os; os.environ['GDSF_TEST_COLD_PROFILE'] = '1'; joined()"):
+    for call in (
+        "child()",
+        "import os; os.environ['GDSF_TEST_COLD_PROFILE'] = '1'; joined()",
+    ):
         result = subprocess.run(
             [sys.executable, "-c", setup + call],
-            cwd=tmp_path, capture_output=True, text=True,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
         )
         assert result.returncode == 0, result.stderr
 

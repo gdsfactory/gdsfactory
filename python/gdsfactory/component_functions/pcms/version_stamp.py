@@ -1,6 +1,5 @@
 """pcms.version_stamp: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -43,12 +42,24 @@ def qrcode(data="mask01", psize=1, layer="WG"):
         for j, value in enumerate(row):
             if value:
                 x, y = i * psize, j * psize
-                c.add_polygon([(x + a, y + a), (x + a, y - a), (x - a, y - a), (x - a, y + a)], lay)
+                c.add_polygon(
+                    [(x + a, y + a), (x + a, y - a), (x - a, y - a), (x - a, y + a)],
+                    lay,
+                )
     return c
 
 
-def version_stamp(labels=("demo_label",), with_qr_code=False, layer="WG", pixel_size=1,
-                  version="", text_size=10, *, qrcode, text):
+def version_stamp(
+    labels=("demo_label",),
+    with_qr_code=False,
+    layer="WG",
+    pixel_size=1,
+    version="",
+    text_size=10,
+    *,
+    qrcode,
+    text,
+):
     """Component with module version and date.
 
     Args:
@@ -74,19 +85,31 @@ def version_stamp(labels=("demo_label",), with_qr_code=False, layer="WG", pixel_
     c = gf.Component("version_stamp")
     x = 0.0
     if with_qr_code:
-        code = gf.get_cell(qrcode)(layer=layer, data=f"{timestamp}/{platform.node()}",
-                                  psize=pixel_size)
+        code = gf.get_cell(qrcode)(
+            layer=layer, data=f"{timestamp}/{platform.node()}", psize=pixel_size
+        )
         q = c << code
         q.center = (0.0, 0.0)
         x = q.xsize * 0.5 + 10
 
-    _ = c << gf.get_cell(text)(position=(x, text_size + 2 * pixel_size),
-                                text=short_stamp, layer=layer, justify="left", size=text_size)
+    _ = c << gf.get_cell(text)(
+        position=(x, text_size + 2 * pixel_size),
+        text=short_stamp,
+        layer=layer,
+        justify="left",
+        size=text_size,
+    )
     if version:
-        _ = c << gf.get_cell(text)(position=(x, 0), text=version,
-                                    layer=layer, justify="left", size=text_size)
+        _ = c << gf.get_cell(text)(
+            position=(x, 0), text=version, layer=layer, justify="left", size=text_size
+        )
     for i, line in enumerate(labels):
-        _ = c << gf.get_cell(text)(position=(x, -(i + 1) * (text_size + 2 * pixel_size)),
-                                    text=line, layer=layer, justify="left", size=text_size)
+        _ = c << gf.get_cell(text)(
+            position=(x, -(i + 1) * (text_size + 2 * pixel_size)),
+            text=line,
+            layer=layer,
+            justify="left",
+            size=text_size,
+        )
     c.flatten()
     return c

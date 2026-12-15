@@ -10,7 +10,7 @@
 def cell(_func: Callable[..., Component] | None = None, /, *, check_ports: bool = True, symbol: Annotated[Any, MirrorAdded] = None, schematic: Annotated[Any, MirrorAdded] = None, check_instances: Any | None = None, basename: str | None = None, register_factory: bool = True, post_process: Iterable[Callable[[Component], None]] | None = None, tags: Sequence[str] = (), ports: dict[str, list[str]] | None = None) -> Callable[..., Component] | Callable[[Callable[..., Component]], Callable[..., Component]]
 ```
 
-*Source: [`python/gdsfactory/_cell.py:68`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_cell.py#L68)*
+*Source: [`python/gdsfactory/_cell.py:90`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_cell.py#L90)*
 
 Declare a parametric cell.
 
@@ -128,7 +128,7 @@ with warnings.catch_warnings(record=True) as caught:
 def clear_cache(kcl: Annotated[Any, MirrorTypeDivergence('gdsfactory10 has no kfactory KCLayout')] = None) -> None
 ```
 
-*Source: [`python/gdsfactory/_kcl.py:66`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_kcl.py#L66)*
+*Source: [`python/gdsfactory/_kcl.py:71`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_kcl.py#L71)*
 
 Drop gdsfactory10's in-process caches, as gdsfactory9's `clear_cache`.
 
@@ -185,7 +185,7 @@ with temporary_kcl("scratch") as session:
 def xsection(func: Callable[..., CrossSection] | None = None, *, name: Annotated[str | None, MirrorAdded] = None) -> Callable[..., CrossSection]
 ```
 
-*Source: [`python/gdsfactory/_xsection.py:23`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_xsection.py#L23)*
+*Source: [`python/gdsfactory/_xsection.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_xsection.py#L43)*
 
 Declare a cross-section factory.
 
@@ -240,7 +240,7 @@ c.plot()
 def show(component: Component, *, target: Annotated[Literal['gdsf', 'klayout', 'matplotlib'], MirrorAdded] = 'gdsf', layer_stack: Annotated[LayerStack | None, MirrorAdded] = None, wait: Annotated[bool, MirrorAdded] = False, connectivity: Annotated[bool | None, MirrorAdded] = None, lyrdb: Annotated[str | os.PathLike | None, MirrorTypeDivergence('a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save')] = None, l2n: Annotated[str | os.PathLike | None, MirrorTypeDivergence('a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save')] = None, technology: str | None = None, keep_position: bool = True, set_technology: bool = True, file_format: Annotated[Literal['gds', 'oas'], MirrorTypeDivergence("default 'gds', a deliberate divergence: gdsfactory10's GDS writer is its reference stream; gdsfactory9 defaults to 'oas', still available as file_format='oas'")] = 'gds') -> Any
 ```
 
-*Source: [`python/gdsfactory/_show.py:30`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_show.py#L30)*
+*Source: [`python/gdsfactory/_show.py:33`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_show.py#L33)*
 
 Show a component (or a `.gds` path).
 

@@ -37,6 +37,7 @@ dev = [
     # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
     # gives each worker its own store.
     "pytest-xdist>=3",
+    "ruff==0.17.7",
     "scikit-image>=0.24",
     "scipy>=1.13",
     "shapely>=2",
@@ -48,6 +49,10 @@ dev = [
 module-name = "gdsfactory._gdsf"
 python-source = "python"
 features = ["pyo3/extension-module"]
+
+[tool.ruff]
+# Keep local formatting consistent with the pre-commit hook.
+extend-exclude = ["vendor", "python/gdsfactory/_gdsf.pyi"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

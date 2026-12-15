@@ -4,8 +4,11 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def circle_wave(radius=10.0, amplitude=1.0, n_oscillations=8, angle_resolution=1.0, layer='WG'):
+def circle_wave(
+    radius=10.0, amplitude=1.0, n_oscillations=8, angle_resolution=1.0, layer="WG"
+):
     """Returns a circle with a sinusoidal boundary variation.
 
     The boundary radius varies as r(theta) = radius + amplitude * sin(n * theta).
@@ -20,4 +23,10 @@ def circle_wave(radius=10.0, amplitude=1.0, n_oscillations=8, angle_resolution=1
     Notes:
         A circle whose radius ripples `n_oscillations` times around it.
     """
-    return cf.circle_wave(radius=radius, amplitude=amplitude, n_oscillations=n_oscillations, angle_resolution=angle_resolution, layer=layer)
+    return cf.circle_wave(
+        radius=radius,
+        amplitude=amplitude,
+        n_oscillations=n_oscillations,
+        angle_resolution=angle_resolution,
+        layer=layer,
+    )

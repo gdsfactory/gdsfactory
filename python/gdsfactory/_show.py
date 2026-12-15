@@ -1,11 +1,14 @@
-"""Showing a component: a host application, the standalone viewer, KLayout or matplotlib.
-
-"""
+"""Showing a component: a host application, the standalone viewer, KLayout or matplotlib."""
 
 from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
-from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, MirrorTypeDivergence
+from gdsfactory._migration import (
+    GdsfDivergenceWarning,
+    MirrorAdded,
+    MirrorTypeDivergence,
+)
+
 if TYPE_CHECKING:
     from typing import Literal
     from gdsfactory._gdsf import Component
@@ -50,12 +53,27 @@ def show(
     layer_stack: Annotated[LayerStack | None, MirrorAdded] = None,
     wait: Annotated[bool, MirrorAdded] = False,
     connectivity: Annotated[bool | None, MirrorAdded] = None,
-    lyrdb: Annotated[str | os.PathLike | None, MirrorTypeDivergence("a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save")] = None,
-    l2n: Annotated[str | os.PathLike | None, MirrorTypeDivergence("a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save")] = None,
+    lyrdb: Annotated[
+        str | os.PathLike | None,
+        MirrorTypeDivergence(
+            "a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save"
+        ),
+    ] = None,
+    l2n: Annotated[
+        str | os.PathLike | None,
+        MirrorTypeDivergence(
+            "a path only: gdsfactory10 has no KLayout ReportDatabase/LayoutToNetlist object to save"
+        ),
+    ] = None,
     technology: str | None = None,
     keep_position: bool = True,
     set_technology: bool = True,
-    file_format: Annotated[Literal["gds", "oas"], MirrorTypeDivergence("default 'gds', a deliberate divergence: gdsfactory10's GDS writer is its reference stream; gdsfactory9 defaults to 'oas', still available as file_format='oas'")] = "gds",
+    file_format: Annotated[
+        Literal["gds", "oas"],
+        MirrorTypeDivergence(
+            "default 'gds', a deliberate divergence: gdsfactory10's GDS writer is its reference stream; gdsfactory9 defaults to 'oas', still available as file_format='oas'"
+        ),
+    ] = "gds",
 ) -> Any:
     """Show a component (or a `.gds` path).
 
@@ -197,12 +215,16 @@ def _store_holds(key, store_path=None):
     check reads the component's own store and then restores the current one.
     """
     current = _store()
-    if store_path is None or os.path.realpath(current.path) == os.path.realpath(store_path):
+    if store_path is None or os.path.realpath(current.path) == os.path.realpath(
+        store_path
+    ):
         return current.artifact(key) is not None
     library = _session._library_id_from_store_path(store_path)
     if library is None:
         return current.artifact(key) is not None
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(store_path))))
+    root = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(store_path)))
+    )
     token = _session._activate_library_store(library, root, force=True)
     try:
         return _store().artifact(key) is not None
@@ -215,7 +237,9 @@ def _show_standalone(component, *, layer_stack=None, wait=False, connectivity=No
     from ._viewer_connectivity import viewer_connectivity
 
     environment = os.environ.copy()
-    environment["GDSF_VIEWER_CONNECTIVITY"] = json.dumps(viewer_connectivity(connectivity))
+    environment["GDSF_VIEWER_CONNECTIVITY"] = json.dumps(
+        viewer_connectivity(connectivity)
+    )
     if isinstance(component, (str, os.PathLike)):
         layout = os.fspath(component)
     else:
@@ -312,7 +336,9 @@ def _mcp_tool_call(stream, name, arguments):
     )
     handshake = receive()
     if "error" in handshake:
-        raise OSError(handshake["error"].get("message", "the host refused the handshake"))
+        raise OSError(
+            handshake["error"].get("message", "the host refused the handshake")
+        )
     send({"jsonrpc": "2.0", "method": "notifications/initialized"})
     send(
         {
@@ -337,7 +363,11 @@ def _mcp_tool_call(stream, name, arguments):
 def _tool_error_message(result) -> str:
     """The text of an MCP tool-error result, else a generic refusal."""
     for block in result.get("content") or ():
-        if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+        if (
+            isinstance(block, dict)
+            and block.get("type") == "text"
+            and isinstance(block.get("text"), str)
+        ):
             return block["text"]
     return "the host refused the call"
 
@@ -371,7 +401,11 @@ def _viewer_binary() -> str:
         return configured
     package = os.path.dirname(os.path.abspath(__file__))
     # Windows puts the binary beside the package as `gdsf-viewer.exe`.
-    names = ("gdsf-viewer.exe", "bin/gdsf-viewer.exe") if os.name == "nt" else ("gdsf-viewer", "bin/gdsf-viewer")
+    names = (
+        ("gdsf-viewer.exe", "bin/gdsf-viewer.exe")
+        if os.name == "nt"
+        else ("gdsf-viewer", "bin/gdsf-viewer")
+    )
     for candidate in names:
         path = os.path.join(package, candidate)
         if os.path.isfile(path) and os.access(path, os.X_OK):

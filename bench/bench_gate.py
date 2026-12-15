@@ -29,8 +29,14 @@ ROWS = (
     ("import, empty", lambda s: statistics.median(s["import"]["gdsf/disk/empty"])),
     ("import, warm", lambda s: statistics.median(s["import"]["gdsf/disk/warm"])),
     ("library", lambda s: statistics.median(s["library"]["gdsf/disk"])),
-    ("rerun", lambda s: statistics.median([sample["ms"] for sample in s["rerun"]["gdsf/disk"]])),
+    (
+        "rerun",
+        lambda s: statistics.median(
+            [sample["ms"] for sample in s["rerun"]["gdsf/disk"]]
+        ),
+    ),
 )
+
 
 def summary(record: dict) -> dict[str, float]:
     """The gate's summary rows from a record, in ms."""
@@ -41,11 +47,15 @@ def summary(record: dict) -> dict[str, float]:
         out["compose"] = statistics.median(compose["gdsf/disk"])
     compose_rerun = scenarios.get("compose_rerun")
     if compose_rerun:
-        out["compose rerun"] = statistics.median([sample["ms"] for sample in compose_rerun["gdsf/disk"]])
+        out["compose rerun"] = statistics.median(
+            [sample["ms"] for sample in compose_rerun["gdsf/disk"]]
+        )
     return out
+
 
 def ident(record: dict) -> str:
     return record["revision"] + ("-dirty" if record.get("dirty") else "")
+
 
 def compare(base: dict, head: dict, threshold: float) -> tuple[list[str], bool]:
     """Markdown lines and whether any row warned."""
@@ -78,16 +88,29 @@ def compare(base: dict, head: dict, threshold: float) -> tuple[list[str], bool]:
         ]
     return lines, warned
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="the baseline record (the newest main record from S3)")
-    parser.add_argument("--threshold", type=float, default=20.0, help="percent slower that warns (default 20)")
+    parser.add_argument(
+        "--base",
+        required=True,
+        help="the baseline record (the newest main record from S3)",
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=20.0,
+        help="percent slower that warns (default 20)",
+    )
     parser.add_argument("head", nargs="+", help="the record(s) the pull request adds")
     args = parser.parse_args()
 
     base_path = Path(args.base)
     if not base_path.exists():
-        print(f"bench-gate: {base_path} does not exist; nothing to compare", file=sys.stderr)
+        print(
+            f"bench-gate: {base_path} does not exist; nothing to compare",
+            file=sys.stderr,
+        )
         return 0
     base = json.loads(base_path.read_text())
 
@@ -105,8 +128,11 @@ def main() -> int:
     if warned:
         # An annotation is visible on the pull request; it does not fail the
         # run, so the gate is advisory.
-        print(f"::warning::the benchmark gate saw a summary row more than {args.threshold:.0f}% slower than {base_path.name}")
+        print(
+            f"::warning::the benchmark gate saw a summary row more than {args.threshold:.0f}% slower than {base_path.name}"
+        )
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

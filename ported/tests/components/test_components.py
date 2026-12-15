@@ -92,7 +92,6 @@ def get_component_with_defaults(name: str) -> gf.Component:
     return cells[name]()
 
 
-
 def _stable_name(name: str) -> str:
     """Drops the parts of a cell name that differ between runs or platforms.
 

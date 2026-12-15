@@ -1,6 +1,5 @@
 """spirals.delay_snake_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_euler import bend_euler
@@ -9,7 +8,19 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def delay_snake_sbend(length=100.0, length1=0.0, length4=0.0, radius=5.0, waveguide_spacing=5.0, sbend_xsize=100.0, cross_section="strip", bend="bend_euler", sbend="bend_s", *, straight):
+def delay_snake_sbend(
+    length=100.0,
+    length1=0.0,
+    length4=0.0,
+    radius=5.0,
+    waveguide_spacing=5.0,
+    sbend_xsize=100.0,
+    cross_section="strip",
+    bend="bend_euler",
+    sbend="bend_s",
+    *,
+    straight,
+):
     r"""Returns compact Snake with sbend in the middle.
 
     Input port faces west and output port faces east.
@@ -51,14 +62,25 @@ def delay_snake_sbend(length=100.0, length1=0.0, length4=0.0, radius=5.0, wavegu
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("delay_snake_sbend")
     bend180_radius = (radius + waveguide_spacing) / 2
-    bend_component = gf.get_cell(bend)(radius=bend180_radius, angle=180.0, cross_section=cross_section)
-    sbend_component = gf.get_component(sbend, size=(sbend_xsize, radius), cross_section=cross_section)
+    bend_component = gf.get_cell(bend)(
+        radius=bend180_radius, angle=180.0, cross_section=cross_section
+    )
+    sbend_component = gf.get_component(
+        sbend, size=(sbend_xsize, radius), cross_section=cross_section
+    )
     b1 = c << bend_component
     b2 = c << bend_component
     bs = (c << sbend_component).mirror()
-    length23 = length - (2 * bend_component.info["length"] - sbend_component.info["length"]) - length1 - length4
+    length23 = (
+        length
+        - (2 * bend_component.info["length"] - sbend_component.info["length"])
+        - length1
+        - length4
+    )
     if length23 / 2 < 0:
-        raise ValueError(f"length2 = {length23 / 2} < 0; reduce length1 or length4 or increase length")
+        raise ValueError(
+            f"length2 = {length23 / 2} < 0; reduce length1 or length4 or increase length"
+        )
     s1 = c << gf.get_cell(straight)(length=length1, cross_section=cross_section)
     s2 = c << gf.get_cell(straight)(length=length23 / 2, cross_section=cross_section)
     s3 = c << gf.get_cell(straight)(length=length23 / 2, cross_section=cross_section)
@@ -71,5 +93,11 @@ def delay_snake_sbend(length=100.0, length1=0.0, length4=0.0, radius=5.0, wavegu
     s4.connect("o1", s3["o2"])
     c.add_port("o1", port=s1["o1"])
     c.add_port("o2", port=s4["o2"])
-    c.info["length"] = length1 + length23 + length4 + 2 * bend_component.info["length"] + sbend_component.info["length"]
+    c.info["length"] = (
+        length1
+        + length23
+        + length4
+        + 2 * bend_component.info["length"]
+        + sbend_component.info["length"]
+    )
     return c

@@ -6,8 +6,18 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def mmi_90degree_hybrid(width=0.5, width_taper=1.7, length_taper=40.0, length_mmi=175.0, width_mmi=10.0, gap_mmi=0.8, cross_section: gf.cross_section.CrossSectionSpec="strip", straight='straight'):
+def mmi_90degree_hybrid(
+    width=0.5,
+    width_taper=1.7,
+    length_taper=40.0,
+    length_mmi=175.0,
+    width_mmi=10.0,
+    gap_mmi=0.8,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    straight="straight",
+):
     r"""90 degree hybrid based on a 4x4 MMI.
 
     Default values from Watanabe et al.,
@@ -61,4 +71,14 @@ def mmi_90degree_hybrid(width=0.5, width_taper=1.7, length_taper=40.0, length_mm
         `LO_in` and outputs `I_out1`, `Q_out1`, `Q_out2`, `I_out2`, each port
         tapered from `width` to `width_taper`.
     """
-    return cf.mmi_90degree_hybrid(width=width, width_taper=width_taper, length_taper=length_taper, length_mmi=length_mmi, width_mmi=width_mmi, gap_mmi=gap_mmi, cross_section=cross_section, straight=straight, taper="taper")
+    return cf.mmi_90degree_hybrid(
+        width=width,
+        width_taper=width_taper,
+        length_taper=length_taper,
+        length_mmi=length_mmi,
+        width_mmi=width_mmi,
+        gap_mmi=gap_mmi,
+        cross_section=cross_section,
+        straight=straight,
+        taper="taper",
+    )

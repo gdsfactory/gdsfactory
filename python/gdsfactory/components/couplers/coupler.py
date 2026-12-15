@@ -5,8 +5,11 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='coupler')
-def coupler_straight(length=10.0, gap=0.27, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="coupler")
+def coupler_straight(
+    length=10.0, gap=0.27, cross_section: gf.cross_section.CrossSectionSpec = "strip"
+):
     """Coupler_straight with two parallel straights.
 
     Args:
@@ -24,10 +27,20 @@ def coupler_straight(length=10.0, gap=0.27, cross_section: gf.cross_section.Cros
         Two parallel straights `gap` apart: the lower on y=0, ports `o1` (lower
         west), `o2` (upper west), `o3` (upper east), `o4` (lower east).
     """
-    return cf.coupler_straight(length=length, gap=gap, cross_section=cross_section, straight="straight")
+    return cf.coupler_straight(
+        length=length, gap=gap, cross_section=cross_section, straight="straight"
+    )
 
-@gf.cell(symbol='coupler')
-def coupler_symmetric(bend='bend_s', gap=0.234, dy=4.0, dx=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip", allow_min_radius_violation=False):
+
+@gf.cell(symbol="coupler")
+def coupler_symmetric(
+    bend="bend_s",
+    gap=0.234,
+    dy=4.0,
+    dx=10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    allow_min_radius_violation=False,
+):
     r"""Two coupled straights with bends.
 
     Args:
@@ -55,10 +68,26 @@ def coupler_symmetric(bend='bend_s', gap=0.234, dy=4.0, dx=10.0, cross_section: 
         Two Bezier S-bends fanning out from `gap` apart at x=0 to `dy` apart at
         x=`dx`, symmetric about y=0.
     """
-    return cf.coupler_symmetric(bend=bend, gap=gap, dy=dy, dx=dx, cross_section=cross_section, allow_min_radius_violation=allow_min_radius_violation)
+    return cf.coupler_symmetric(
+        bend=bend,
+        gap=gap,
+        dy=dy,
+        dx=dx,
+        cross_section=cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
 
-@gf.cell(symbol='coupler')
-def coupler(gap=0.236, length=20.0, dy=4.0, dx=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip", allow_min_radius_violation=False, bend='bend_s'):
+
+@gf.cell(symbol="coupler")
+def coupler(
+    gap=0.236,
+    length=20.0,
+    dy=4.0,
+    dx=10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    allow_min_radius_violation=False,
+    bend="bend_s",
+):
     r"""Symmetric coupler.
 
     Args:
@@ -88,4 +117,14 @@ def coupler(gap=0.236, length=20.0, dy=4.0, dx=10.0, cross_section: gf.cross_sec
         A directional coupler: `coupler_straight` of `length` between two
         `coupler_symmetric` fan-outs. The straight's lower guide is on y=0.
     """
-    return cf.coupler(gap=gap, length=length, dy=dy, dx=dx, cross_section=cross_section, allow_min_radius_violation=allow_min_radius_violation, bend=bend, coupler_straight="coupler_straight", coupler_symmetric="coupler_symmetric")
+    return cf.coupler(
+        gap=gap,
+        length=length,
+        dy=dy,
+        dx=dx,
+        cross_section=cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+        bend=bend,
+        coupler_straight="coupler_straight",
+        coupler_symmetric="coupler_symmetric",
+    )

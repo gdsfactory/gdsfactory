@@ -1,6 +1,5 @@
 """shapes.bbox: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -60,5 +59,8 @@ def bbox(component="rectangle", layer="WG", top=0.0, bottom=0.0, left=0.0, right
     if isinstance(component, str) or callable(component):
         component = gf.get_component(component)
     # gdsfactory's `bbox` draws only the box; it does not reference the component.
-    c.add_polygon(bbox_to_points(component.bbox, top=top, bottom=bottom, left=left, right=right), get_layer(layer))
+    c.add_polygon(
+        bbox_to_points(component.bbox, top=top, bottom=bottom, left=left, right=right),
+        get_layer(layer),
+    )
     return c

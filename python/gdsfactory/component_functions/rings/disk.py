@@ -1,6 +1,5 @@
 """rings.disk: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -15,7 +14,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def disk(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section="strip", *, bend_circular, circle, straight):
+def disk(
+    radius=10.0,
+    gap=0.2,
+    wrap_angle_deg=180.0,
+    parity=1,
+    cross_section="strip",
+    *,
+    bend_circular,
+    circle,
+    straight,
+):
     """Disk Resonator.
 
     Args:
@@ -47,14 +56,23 @@ def disk(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section="st
         # gdsfactory extrudes arcs turning right; that is a circular bend
         # turning left, mirrored.
         def right_arc(angle):
-            return (c << gf.get_cell(bend_circular)(radius=r_bend, angle=angle, cross_section=cross_section)).mirror_y()
+            return (
+                c
+                << gf.get_cell(bend_circular)(
+                    radius=r_bend, angle=angle, cross_section=cross_section
+                )
+            ).mirror_y()
 
         bend_in = right_arc(wrap_angle_deg / 2.0)
         middle = right_arc(wrap_angle_deg).rotate(180 + wrap_angle_deg / 2.0)
         bend_in.connect("o2", middle["o2"])
-        bend_out = right_arc(wrap_angle_deg / 2.0).connect("o2", middle["o1"], mirror=True)
+        bend_out = right_arc(wrap_angle_deg / 2.0).connect(
+            "o2", middle["o1"], mirror=True
+        )
         refs += [bend_in, middle, bend_out]
-    run = gf.get_cell(straight)(length=(bus_length - 4 * size_x) / 2.0, cross_section=cross_section)
+    run = gf.get_cell(straight)(
+        length=(bus_length - 4 * size_x) / 2.0, cross_section=cross_section
+    )
     left = c << run
     right = c << run
     if middle is not None:
@@ -80,7 +98,22 @@ def disk(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section="st
     return c
 
 
-def disk_heater(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_section="strip", heater_layer="HEATER", via_stack="via_stack_heater_mtop", heater_width=5.0, heater_extent=2.0, via_width=10.0, port_orientation=90, *, disk, rectangle):
+def disk_heater(
+    radius=10.0,
+    gap=0.2,
+    wrap_angle_deg=180.0,
+    parity=1,
+    cross_section="strip",
+    heater_layer="HEATER",
+    via_stack="via_stack_heater_mtop",
+    heater_width=5.0,
+    heater_extent=2.0,
+    via_width=10.0,
+    port_orientation=90,
+    *,
+    disk,
+    rectangle,
+):
     """Disk Resonator with top metal heater.
 
     Args:
@@ -103,10 +136,18 @@ def disk_heater(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_sect
     cross_section = gf.get_cross_section(cross_section)
     _, width = core(cross_section)
     c = gf.Component("disk_heater")
-    disc = c << gf.get_cell(disk)(radius=radius, gap=gap, wrap_angle_deg=wrap_angle_deg, parity=parity, cross_section=cross_section)
+    disc = c << gf.get_cell(disk)(
+        radius=radius,
+        gap=gap,
+        wrap_angle_deg=wrap_angle_deg,
+        parity=parity,
+        cross_section=cross_section,
+    )
     dx = disc.xmax - disc.xmin
     dy = disc.ymax - disc.ymin
-    heater = c << gf.get_cell(rectangle)(size=(dx + 2 * heater_extent, heater_width), layer=heater_layer)
+    heater = c << gf.get_cell(rectangle)(
+        size=(dx + 2 * heater_extent, heater_width), layer=heater_layer
+    )
     heater.x = disc.x
     heater.y = dy / 2 + disc.ymin + (width + gap) / 2
     try:
@@ -121,7 +162,11 @@ def disk_heater(radius=10.0, gap=0.2, wrap_angle_deg=180.0, parity=1, cross_sect
     c2.y = heater.y
     c.add_ports(disc.ports)
     for name, ref in (("e1", c1), ("e2", c2)):
-        matched = [port for port in ref.ports if port_orientation is None or port.orientation == port_orientation]
+        matched = [
+            port
+            for port in ref.ports
+            if port_orientation is None or port.orientation == port_orientation
+        ]
         for index, port in enumerate(matched):
             c.add_port(name if len(matched) == 1 else f"{name}_{index}", port=port)
     c.add_pin("e1", ["e1"])

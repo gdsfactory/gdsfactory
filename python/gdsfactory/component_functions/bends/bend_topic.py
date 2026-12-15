@@ -1,6 +1,5 @@
 """bends.bend_topic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -10,7 +9,16 @@ from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
 
 
-def bend_topic(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip", layer="", width=0.0, allow_min_radius_violation=False):
+def bend_topic(
+    radius=0.0,
+    angle=90.0,
+    p=0.1,
+    npoints=100,
+    cross_section="strip",
+    layer="",
+    width=0.0,
+    allow_min_radius_violation=False,
+):
     """Returns a regular degree Third Order Polynomial Interconnected Circular (TOPIC) bend component.
 
     The implementation follows the description in this publication <https://arxiv.org/html/2411.15025v1>.
@@ -35,10 +43,29 @@ def bend_topic(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip"
         `radius` through `angle` degrees: two TOP transitions joined by the
         circular arc whose centre the constraint `p` fixes.
     """
-    return _bend_topic(radius=radius, angle=angle, p=p, npoints=npoints, cross_section=cross_section, layer=layer, width=width, allow_min_radius_violation=allow_min_radius_violation)
+    return _bend_topic(
+        radius=radius,
+        angle=angle,
+        p=p,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
 
 
-def _bend_topic(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip", layer="", width=0.0, allow_min_radius_violation=False, component=None):
+def _bend_topic(
+    radius=0.0,
+    angle=90.0,
+    p=0.1,
+    npoints=100,
+    cross_section="strip",
+    layer="",
+    width=0.0,
+    allow_min_radius_violation=False,
+    component=None,
+):
     """`bend_topic`, built into `component` (a `ComponentAllAngle` for the
     all-angle variant, issue #29) when one is given."""
     # A profile **spec** (a name, a dict or a factory) resolves here, as
@@ -52,7 +79,13 @@ def _bend_topic(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip
         core_layer, core_width = core(cross_section)
         cross_section = gf.CrossSection(
             cross_section.name,
-            [(get_layer(layer) if layer else core_layer, -(width or core_width) / 2, (width or core_width) / 2)],
+            [
+                (
+                    get_layer(layer) if layer else core_layer,
+                    -(width or core_width) / 2,
+                    (width or core_width) / 2,
+                )
+            ],
             radius=radius,
             domain=cross_section.domain,
         )
@@ -67,7 +100,16 @@ def _bend_topic(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip
     return c
 
 
-def bend_topic180(radius=0.0, p=0.1, npoints=100, cross_section="strip", layer="", width=0.0, *, bend_topic):
+def bend_topic180(
+    radius=0.0,
+    p=0.1,
+    npoints=100,
+    cross_section="strip",
+    layer="",
+    width=0.0,
+    *,
+    bend_topic,
+):
     """`bend_topic` turned half round (gdsfactory9's `bend_topic180`).
 
     Args:
@@ -80,7 +122,15 @@ def bend_topic180(radius=0.0, p=0.1, npoints=100, cross_section="strip", layer="
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("bend_topic180")
-    bend = gf.get_cell(bend_topic)(radius=radius, angle=180.0, p=p, npoints=npoints, cross_section=cross_section, layer=layer, width=width)
+    bend = gf.get_cell(bend_topic)(
+        radius=radius,
+        angle=180.0,
+        p=p,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+    )
     c.add_ports((c << bend).ports)
     c.info["length"] = bend.info["length"]
     # gdsfactory flattens here, so the netlist records no instances.
@@ -88,7 +138,19 @@ def bend_topic180(radius=0.0, p=0.1, npoints=100, cross_section="strip", layer="
     return c
 
 
-def bend_topic_s(radius=0.0, p=0.1, npoints=100, layer="", width=0.0, cross_section="strip", port1="o1", port2="o2", allow_min_radius_violation=False, *, bend_topic):
+def bend_topic_s(
+    radius=0.0,
+    p=0.1,
+    npoints=100,
+    layer="",
+    width=0.0,
+    cross_section="strip",
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+    *,
+    bend_topic,
+):
     """Sbend made of 2 topic bends.
 
     Args:
@@ -121,7 +183,16 @@ def bend_topic_s(radius=0.0, p=0.1, npoints=100, layer="", width=0.0, cross_sect
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("bend_topic_s")
-    bend = gf.get_cell(bend_topic)(radius=radius, angle=90, p=p, npoints=npoints, layer=layer, width=width, cross_section=cross_section, allow_min_radius_violation=allow_min_radius_violation)
+    bend = gf.get_cell(bend_topic)(
+        radius=radius,
+        angle=90,
+        p=p,
+        npoints=npoints,
+        layer=layer,
+        width=width,
+        cross_section=cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     first = c << bend
     second = (c << bend).connect(port1, first[port2], mirror=True)
     c.add_port(port1, port=first[port1])
@@ -130,7 +201,18 @@ def bend_topic_s(radius=0.0, p=0.1, npoints=100, layer="", width=0.0, cross_sect
     return c
 
 
-def bend_topic_all_angle(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_section="strip", layer="", width=0.0, allow_min_radius_violation=False, *, bend_topic):
+def bend_topic_all_angle(
+    radius=0.0,
+    angle=90.0,
+    p=0.1,
+    npoints=100,
+    cross_section="strip",
+    layer="",
+    width=0.0,
+    allow_min_radius_violation=False,
+    *,
+    bend_topic,
+):
     """Returns a Third Order Polynomial Interconnected Circular (TOPIC) bend component of arbitrary angle.
 
     The implementation follows the description in this publication <https://arxiv.org/html/2411.15025v1>.
@@ -157,7 +239,17 @@ def bend_topic_all_angle(radius=0.0, angle=90.0, p=0.1, npoints=100, cross_secti
         ports keep their exact coordinates, so a parent that places it off
         grid rounds them once.
     """
-    c = _bend_topic(radius=radius, angle=angle, p=p, npoints=npoints, cross_section=cross_section, layer=layer, width=width, allow_min_radius_violation=allow_min_radius_violation, component=gf.ComponentAllAngle("bend_topic_all_angle"))
+    c = _bend_topic(
+        radius=radius,
+        angle=angle,
+        p=p,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        allow_min_radius_violation=allow_min_radius_violation,
+        component=gf.ComponentAllAngle("bend_topic_all_angle"),
+    )
     # gdsfactory's all-angle bends record no info.
     c.info.clear()
     return c

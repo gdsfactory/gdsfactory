@@ -4,8 +4,9 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def circle(radius=10.0, angle_resolution=2.5, layer='WG'):
+def circle(radius=10.0, angle_resolution=2.5, layer="WG"):
     """Generate a circle geometry.
 
     Args:

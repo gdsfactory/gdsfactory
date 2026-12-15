@@ -192,7 +192,9 @@ def test_bend_tuple_validation() -> None:
     s2.move((100, 100))
 
     with pytest.raises(ValueError, match="bend tuple must have 2 elements"):
-        gf.routing.route_bundle(c, [s1.ports["o2"]], [s2.ports["o1"]], bend=("bend_euler",))
+        gf.routing.route_bundle(
+            c, [s1.ports["o2"]], [s2.ports["o1"]], bend=("bend_euler",)
+        )
 
     with pytest.raises(ValueError, match="0 'optical' ports"):
         gf.routing.route_bundle(
@@ -203,7 +205,9 @@ def test_bend_tuple_validation() -> None:
             bend=("wire_corner", "wire_corner"),
         )
 
-    with pytest.raises(ValueError, match="min_bend_radius 2 < CrossSection.radius_min 3.5"):
+    with pytest.raises(
+        ValueError, match="min_bend_radius 2 < CrossSection.radius_min 3.5"
+    ):
         gf.routing.route_bundle(
             c,
             [s1.ports["o2"]],

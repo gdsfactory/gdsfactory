@@ -1,12 +1,19 @@
 """shapes.rectangle: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.compass import compass
 
 
-def rectangle(size=(4.0, 2.0), layer="WG", centered=False, port_type="electrical", port_orientations=(180, 90, 0, -90), *, compass):
+def rectangle(
+    size=(4.0, 2.0),
+    layer="WG",
+    centered=False,
+    port_type="electrical",
+    port_orientations=(180, 90, 0, -90),
+    *,
+    compass,
+):
     """Returns a rectangle.
 
     Args:
@@ -27,7 +34,12 @@ def rectangle(size=(4.0, 2.0), layer="WG", centered=False, port_type="electrical
     else:
         size_x, size_y = size
     c = gf.Component("rectangle")
-    ref = c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer, port_type=port_type, port_orientations=port_orientations)
+    ref = c << gf.get_cell(compass)(
+        size=(size_x, size_y),
+        layer=layer,
+        port_type=port_type,
+        port_orientations=port_orientations,
+    )
     if not centered:
         ref.move((size_x / 2, size_y / 2))
     c.add_ports(ref.ports)
@@ -42,7 +54,14 @@ def rectangle(size=(4.0, 2.0), layer="WG", centered=False, port_type="electrical
 
 def _marker(name, size_x, size_y, layer, centered, *, rectangle):
     c = gf.Component(name)
-    c.add_ports((c << gf.get_cell(rectangle)(size=(size_x, size_y), layer=layer, centered=centered)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(rectangle)(
+                size=(size_x, size_y), layer=layer, centered=centered
+            )
+        ).ports
+    )
     c.add_pin("pad", ["e1", "e2", "e3", "e4"])
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
@@ -73,7 +92,9 @@ def marker_tm(size=(10.4, 10.4), layer="TM", centered=True, *, rectangle):
     return _marker("marker_tm", size_x, size_y, layer, centered, rectangle=rectangle)
 
 
-def grating_coupler_dual_pol_unit_cell(size=(0.3, 0.3), layer="SLAB150", centered=True, *, rectangle):
+def grating_coupler_dual_pol_unit_cell(
+    size=(0.3, 0.3), layer="SLAB150", centered=True, *, rectangle
+):
     """One cell of a dual-polarization grating: a centred `rectangle` with no
     ports.
 
@@ -90,7 +111,14 @@ def grating_coupler_dual_pol_unit_cell(size=(0.3, 0.3), layer="SLAB150", centere
     return c
 
 
-def rectangles(size=(4.0, 2.0), offsets=(0.0, 0.0), layers=("WG", "SLAB150"), centered=True, *, rectangle):
+def rectangles(
+    size=(4.0, 2.0),
+    offsets=(0.0, 0.0),
+    layers=("WG", "SLAB150"),
+    centered=True,
+    *,
+    rectangle,
+):
     """Returns overimposed rectangles.
 
     Args:
@@ -124,7 +152,11 @@ def rectangles(size=(4.0, 2.0), offsets=(0.0, 0.0), layers=("WG", "SLAB150"), ce
     c = gf.Component("rectangles")
     previous = None
     for layer, offset in zip(layers, offsets):
-        ref = c << gf.get_cell(rectangle)(size=(size_x + 2 * offset, size_y + 2 * offset), layer=layer, centered=centered)
+        ref = c << gf.get_cell(rectangle)(
+            size=(size_x + 2 * offset, size_y + 2 * offset),
+            layer=layer,
+            centered=centered,
+        )
         if previous is not None:
             ref.center = previous.center
         previous = ref

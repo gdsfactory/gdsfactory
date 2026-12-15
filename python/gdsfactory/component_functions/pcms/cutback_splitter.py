@@ -1,6 +1,5 @@
 """pcms.cutback_splitter: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.containers._helpers import _as_component
@@ -58,7 +57,9 @@ def cutback_splitter(
     sequence = ""
     for i in range(rows):
         sequence += "AB" * cols
-        sequence += ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        sequence += (
+            ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        )
     sequence = sequence[:-1] + "-_"
     for i in range(rows):
         sequence += "AB" * cols

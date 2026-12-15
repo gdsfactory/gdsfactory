@@ -6,9 +6,21 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.waveguides.crossing_waveguide import _crossing_ports, _arms
-@gf.cell(symbol='crossing-arm')
-def crossing_arm(r1=3.0, r2=1.1, w=1.2, L=3.4, layer_slab='SLAB150', cross_section: gf.cross_section.CrossSectionSpec="strip"):
+from gdsfactory.component_functions.waveguides.crossing_waveguide import (
+    _crossing_ports,
+    _arms,
+)
+
+
+@gf.cell(symbol="crossing-arm")
+def crossing_arm(
+    r1=3.0,
+    r2=1.1,
+    w=1.2,
+    L=3.4,
+    layer_slab="SLAB150",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns crossing arm.
 
     Args:
@@ -23,10 +35,19 @@ def crossing_arm(r1=3.0, r2=1.1, w=1.2, L=3.4, layer_slab='SLAB150', cross_secti
         One arm of a crossing: an elliptical slab pad under a core that widens
         to `w` at the centre.
     """
-    return cf.crossing_arm(r1=r1, r2=r2, w=w, L=L, layer_slab=layer_slab, cross_section=cross_section, ellipse="ellipse")
+    return cf.crossing_arm(
+        r1=r1,
+        r2=r2,
+        w=w,
+        L=L,
+        layer_slab=layer_slab,
+        cross_section=cross_section,
+        ellipse="ellipse",
+    )
 
-@gf.cell(symbol='crossing')
-def crossing(arm='crossing_arm'):
+
+@gf.cell(symbol="crossing")
+def crossing(arm="crossing_arm"):
     """Waveguide crossing.
 
     Args:
@@ -37,8 +58,11 @@ def crossing(arm='crossing_arm'):
     """
     return cf.crossing(arm=arm)
 
-@gf.cell(symbol='crossing')
-def crossing_etched(width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg='WG', layer_slab='SLAB150'):
+
+@gf.cell(symbol="crossing")
+def crossing_etched(
+    width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg="WG", layer_slab="SLAB150"
+):
     """Waveguide crossing.
 
     Full crossing has to be on WG layer (to start with a 220nm slab).
@@ -57,10 +81,26 @@ def crossing_etched(width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg='WG', laye
         A crossing drawn on one layer: two crossed ellipses and a cross-shaped
         taper.
     """
-    return cf.crossing_etched(width=width, r1=r1, r2=r2, w=w, L=L, layer_wg=layer_wg, layer_slab=layer_slab, ellipse="ellipse")
+    return cf.crossing_etched(
+        width=width,
+        r1=r1,
+        r2=r2,
+        w=w,
+        L=L,
+        layer_wg=layer_wg,
+        layer_slab=layer_slab,
+        ellipse="ellipse",
+    )
 
-@gf.cell(symbol='crossing')
-def crossing_linear_taper(width1=2.5, width2=0.5, length=3.0, cross_section: gf.cross_section.CrossSectionSpec="strip", taper='taper'):
+
+@gf.cell(symbol="crossing")
+def crossing_linear_taper(
+    width1=2.5,
+    width2=0.5,
+    length=3.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper="taper",
+):
     """Returns Crossing based on a taper.
 
     The default is a dummy taper.
@@ -76,10 +116,25 @@ def crossing_linear_taper(width1=2.5, width2=0.5, length=3.0, cross_section: gf.
         A crossing of four `taper`s, `width1` at the centre and `width2` at the
         ports.
     """
-    return cf.crossing_linear_taper(width1=width1, width2=width2, length=length, cross_section=cross_section, taper=taper)
+    return cf.crossing_linear_taper(
+        width1=width1,
+        width2=width2,
+        length=length,
+        cross_section=cross_section,
+        taper=taper,
+    )
 
-@gf.cell(symbol='crossing45')
-def crossing45(crossing='crossing', port_spacing=40.0, dx=0.0, alpha=0.08, npoints=101, cross_section: gf.cross_section.CrossSectionSpec="strip", cross_section_bends: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="crossing45")
+def crossing45(
+    crossing="crossing",
+    port_spacing=40.0,
+    dx=0.0,
+    alpha=0.08,
+    npoints=101,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bends: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Returns 45deg crossing with bends.
 
     Args:
@@ -112,4 +167,13 @@ def crossing45(crossing='crossing', port_spacing=40.0, dx=0.0, alpha=0.08, npoin
         A 45-degree crossing with Bezier bends, as gdsfactory9's `crossing45`
         (the crossing is placed off-grid at 45 degrees).
     """
-    return cf.crossing45(crossing=crossing, port_spacing=port_spacing, dx=dx, alpha=alpha, npoints=npoints, cross_section=cross_section, cross_section_bends=cross_section_bends, bezier="bezier")
+    return cf.crossing45(
+        crossing=crossing,
+        port_spacing=port_spacing,
+        dx=dx,
+        alpha=alpha,
+        npoints=npoints,
+        cross_section=cross_section,
+        cross_section_bends=cross_section_bends,
+        bezier="bezier",
+    )

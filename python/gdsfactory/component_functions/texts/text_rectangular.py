@@ -1,13 +1,24 @@
 """texts.text_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.texts.text_rectangular_font import CHARACTERS, _pixels, rectangular_font
+from gdsfactory.component_functions.texts.text_rectangular_font import (
+    CHARACTERS,
+    _pixels,
+    rectangular_font,
+)
 
 
-def text_rectangular(text="abcd", size=10.0, position=(0.0, 0.0), justify="left", layer="WG", layers=None, font=None):
+def text_rectangular(
+    text="abcd",
+    size=10.0,
+    position=(0.0, 0.0),
+    justify="left",
+    layer="WG",
+    layers=None,
+    font=None,
+):
     """Pixel based font, guaranteed to be manhattan, without acute angles.
 
     Args:
@@ -57,11 +68,23 @@ def text_rectangular(text="abcd", size=10.0, position=(0.0, 0.0), justify="left"
     for lay_spec in (layer, *(layers or ())):
         lay = get_layer(lay_spec)
         for sx, sy in squares:
-            c.add_rectangle(lay, sx + shift + position[0], sy + position[1], sx + shift + position[0] + size, sy + position[1] + size)
+            c.add_rectangle(
+                lay,
+                sx + shift + position[0],
+                sy + position[1],
+                sx + shift + position[0] + size,
+                sy + position[1] + size,
+            )
     return c
 
 
-def text_rectangular_multi_layer(text="abcd", layers=("WG", "M1", "M2", "MTOP"), text_factory="text_rectangular", size=10.0, justify="left"):
+def text_rectangular_multi_layer(
+    text="abcd",
+    layers=("WG", "M1", "M2", "MTOP"),
+    text_factory="text_rectangular",
+    size=10.0,
+    justify="left",
+):
     """Returns rectangular text in different layers.
 
     Args:
@@ -83,5 +106,7 @@ def text_rectangular_multi_layer(text="abcd", layers=("WG", "M1", "M2", "MTOP"),
     """
     c = gf.Component("text_rectangular_multi_layer")
     for layer in layers:
-        c << gf.get_component(text_factory, text=text, size=size, justify=justify, layer=layer)
+        c << gf.get_component(
+            text_factory, text=text, size=size, justify=justify, layer=layer
+        )
     return c

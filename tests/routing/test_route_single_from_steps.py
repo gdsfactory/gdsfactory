@@ -1,4 +1,5 @@
 import pytest
+
 A_METAL_PROFILE_HAS_NO_BEND = (
     "gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a "
     "metal or multi-section profile's ports are `optical` and the route "
@@ -132,7 +133,7 @@ def _bends(c: gf.Component) -> list[str]:
         ("strip", "bend_euler"),
         # Optical, even though it has an electrical heater section.
         ("strip_heater_metal", "bend_euler"),
-                ("metal_routing", "wire_corner"),
+        ("metal_routing", "wire_corner"),
     ],
 )
 def test_route_single_default_bend(cross_section: str, bend: str) -> None:

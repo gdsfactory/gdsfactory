@@ -47,9 +47,7 @@ def _warn_oasis_through_gds(path) -> None:
         )
 
 
-_NO_CONFLICT = (
-    "KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with"
-)
+_NO_CONFLICT = "KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with"
 
 
 def _read_cells(path) -> list[Component]:
@@ -202,7 +200,9 @@ def import_gds_multiple_top_cells(
 
 
 @mirrors("gdsfactory.read.import_gds.import_gds_with_conflicts")
-def import_gds_with_conflicts(gdspath: str | Path, cellname: str | None = None) -> Component:
+def import_gds_with_conflicts(
+    gdspath: str | Path, cellname: str | None = None
+) -> Component:
     """Read a layout file, as gdsfactory9's ``import_gds_with_conflicts``.
 
     Re-modeled: there is no layout cache to conflict with, so this is

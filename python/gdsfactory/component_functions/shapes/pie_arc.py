@@ -1,6 +1,5 @@
 """shapes.pie_arc: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -9,7 +8,14 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 
 
-def pie_arc(radius=10.0, radius_y=0.0, start_angle=0.0, end_angle=90.0, angle_resolution=2.5, layer="WG"):
+def pie_arc(
+    radius=10.0,
+    radius_y=0.0,
+    start_angle=0.0,
+    end_angle=90.0,
+    angle_resolution=2.5,
+    layer="WG",
+):
     """Returns a pie-shaped arc (sector/wedge), centered at origin.
 
     The shape is a closed polygon from the origin along two radial lines
@@ -30,6 +36,8 @@ def pie_arc(radius=10.0, radius_y=0.0, start_angle=0.0, end_angle=90.0, angle_re
     c = gf.Component("pie_arc")
     num = max(int(abs(end_angle - start_angle) / angle_resolution), 2)
     theta = linspace(math.radians(start_angle), math.radians(end_angle), num)
-    points = [(0.0, 0.0)] + [(radius * math.cos(t), radius_y * math.sin(t)) for t in theta]
+    points = [(0.0, 0.0)] + [
+        (radius * math.cos(t), radius_y * math.sin(t)) for t in theta
+    ]
     c.add_polygon(points, get_layer(layer))
     return c

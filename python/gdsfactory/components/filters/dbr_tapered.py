@@ -8,8 +8,19 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def dbr_tapered(length=10.0, period=0.85, dc=0.5, w1=0.4, w2=1.0, taper_length=20.0, fins=False, fin_size=(0.2, 0.05), cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def dbr_tapered(
+    length=10.0,
+    period=0.85,
+    dc=0.5,
+    w1=0.4,
+    w2=1.0,
+    taper_length=20.0,
+    fins=False,
+    fin_size=(0.2, 0.05),
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Distributed Bragg Reflector Cell class.
 
     Tapers the input straight to a
@@ -54,4 +65,17 @@ def dbr_tapered(length=10.0, period=0.85, dc=0.5, w1=0.4, w2=1.0, taper_length=2
         tapered to `w2` over `taper_length` at both ends, under a row of `w2`
         teeth `period` apart (duty cycle `dc`), with optional fins at the ends.
     """
-    return cf.dbr_tapered(length=length, period=period, dc=dc, w1=w1, w2=w2, taper_length=taper_length, fins=fins, fin_size=fin_size, cross_section=cross_section, rectangle="rectangle", straight="straight", taper="taper")
+    return cf.dbr_tapered(
+        length=length,
+        period=period,
+        dc=dc,
+        w1=w1,
+        w2=w2,
+        taper_length=taper_length,
+        fins=fins,
+        fin_size=fin_size,
+        cross_section=cross_section,
+        rectangle="rectangle",
+        straight="straight",
+        taper="taper",
+    )

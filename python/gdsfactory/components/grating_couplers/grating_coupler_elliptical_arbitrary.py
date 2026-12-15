@@ -3,8 +3,24 @@ from gdsfactory.component_functions.grating_couplers.functions import _arbitrary
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_elliptical_uniform(n_periods=20, period=0.75, fill_factor=0.5, taper_length=16.6, taper_angle=60.0, wavelength=1.554, fiber_angle=15.0, nclad=1.443, layer_slab='SLAB150', layer_grating='', taper_to_slab_offset=-3.0, spiked=True, bias_gap=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_elliptical_uniform(
+    n_periods=20,
+    period=0.75,
+    fill_factor=0.5,
+    taper_length=16.6,
+    taper_angle=60.0,
+    wavelength=1.554,
+    fiber_angle=15.0,
+    nclad=1.443,
+    layer_slab="SLAB150",
+    layer_grating="",
+    taper_to_slab_offset=-3.0,
+    spiked=True,
+    bias_gap=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base
@@ -59,10 +75,41 @@ def grating_coupler_elliptical_uniform(n_periods=20, period=0.75, fill_factor=0.
         period as the gap, every tooth on its own ellipse matched to its period.
         `layer_grating` empty means the waveguide's layer.
     """
-    return cf.grating_coupler_elliptical_uniform(n_periods=n_periods, period=period, fill_factor=fill_factor, taper_length=taper_length, taper_angle=taper_angle, wavelength=wavelength, fiber_angle=fiber_angle, nclad=nclad, layer_slab=layer_slab, layer_grating=layer_grating, taper_to_slab_offset=taper_to_slab_offset, spiked=spiked, bias_gap=bias_gap, cross_section=cross_section)
+    return cf.grating_coupler_elliptical_uniform(
+        n_periods=n_periods,
+        period=period,
+        fill_factor=fill_factor,
+        taper_length=taper_length,
+        taper_angle=taper_angle,
+        wavelength=wavelength,
+        fiber_angle=fiber_angle,
+        nclad=nclad,
+        layer_slab=layer_slab,
+        layer_grating=layer_grating,
+        taper_to_slab_offset=taper_to_slab_offset,
+        spiked=spiked,
+        bias_gap=bias_gap,
+        cross_section=cross_section,
+    )
 
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_elliptical_arbitrary(gaps=(0.1,) * 10, widths=(0.5,) * 10, taper_length=16.6, taper_angle=60.0, wavelength=1.554, fiber_angle=15.0, nclad=1.443, layer_slab='SLAB150', layer_grating=None, taper_to_slab_offset=-3.0, polarization='te', spiked=True, bias_gap=0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_elliptical_arbitrary(
+    gaps=(0.1,) * 10,
+    widths=(0.5,) * 10,
+    taper_length=16.6,
+    taper_angle=60.0,
+    wavelength=1.554,
+    fiber_angle=15.0,
+    nclad=1.443,
+    layer_slab="SLAB150",
+    layer_grating=None,
+    taper_to_slab_offset=-3.0,
+    polarization="te",
+    spiked=True,
+    bias_gap=0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base
@@ -108,4 +155,19 @@ def grating_coupler_elliptical_arbitrary(gaps=(0.1,) * 10, widths=(0.5,) * 10, t
         by it; `layer_grating` empty means the waveguide's layer. `polarization` and
         `wavelength` are recorded as info, as gdsfactory9 does.
     """
-    return cf.grating_coupler_elliptical_arbitrary(gaps=gaps, widths=widths, taper_length=taper_length, taper_angle=taper_angle, wavelength=wavelength, fiber_angle=fiber_angle, nclad=nclad, layer_slab=layer_slab, layer_grating=layer_grating, taper_to_slab_offset=taper_to_slab_offset, polarization=polarization, spiked=spiked, bias_gap=bias_gap, cross_section=cross_section)
+    return cf.grating_coupler_elliptical_arbitrary(
+        gaps=gaps,
+        widths=widths,
+        taper_length=taper_length,
+        taper_angle=taper_angle,
+        wavelength=wavelength,
+        fiber_angle=fiber_angle,
+        nclad=nclad,
+        layer_slab=layer_slab,
+        layer_grating=layer_grating,
+        taper_to_slab_offset=taper_to_slab_offset,
+        polarization=polarization,
+        spiked=spiked,
+        bias_gap=bias_gap,
+        cross_section=cross_section,
+    )

@@ -1,4 +1,3 @@
-
 import pytest
 from pytest_regressions.data_regression import DataRegressionFixture
 

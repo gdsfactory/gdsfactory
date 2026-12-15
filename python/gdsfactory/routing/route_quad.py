@@ -9,6 +9,7 @@ polygon, not a bends-and-straights route.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec, Port

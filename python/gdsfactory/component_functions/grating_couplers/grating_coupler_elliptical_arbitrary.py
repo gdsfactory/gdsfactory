@@ -1,13 +1,27 @@
 """grating_couplers.grating_coupler_elliptical_arbitrary: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.grating_couplers.functions import _arbitrary
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_elliptical_uniform(n_periods=20, period=0.75, fill_factor=0.5, taper_length=16.6, taper_angle=60.0, wavelength=1.554, fiber_angle=15.0, nclad=1.443, layer_slab="SLAB150", layer_grating="", taper_to_slab_offset=-3.0, spiked=True, bias_gap=0.0, cross_section="strip"):
+def grating_coupler_elliptical_uniform(
+    n_periods=20,
+    period=0.75,
+    fill_factor=0.5,
+    taper_length=16.6,
+    taper_angle=60.0,
+    wavelength=1.554,
+    fiber_angle=15.0,
+    nclad=1.443,
+    layer_slab="SLAB150",
+    layer_grating="",
+    taper_to_slab_offset=-3.0,
+    spiked=True,
+    bias_gap=0.0,
+    cross_section="strip",
+):
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base
@@ -65,10 +79,40 @@ def grating_coupler_elliptical_uniform(n_periods=20, period=0.75, fill_factor=0.
     cross_section = gf.get_cross_section(cross_section)
     gaps = (period * (1 - fill_factor),) * n_periods
     widths = (period * fill_factor,) * n_periods
-    return _arbitrary("grating_coupler_elliptical_uniform", gaps, widths, taper_length, taper_angle, wavelength, fiber_angle, nclad, layer_slab, layer_grating, taper_to_slab_offset, spiked, bias_gap, cross_section)
+    return _arbitrary(
+        "grating_coupler_elliptical_uniform",
+        gaps,
+        widths,
+        taper_length,
+        taper_angle,
+        wavelength,
+        fiber_angle,
+        nclad,
+        layer_slab,
+        layer_grating,
+        taper_to_slab_offset,
+        spiked,
+        bias_gap,
+        cross_section,
+    )
 
 
-def grating_coupler_elliptical_arbitrary(gaps=(0.1,) * 10, widths=(0.5,) * 10, taper_length=16.6, taper_angle=60.0, wavelength=1.554, fiber_angle=15.0, nclad=1.443, layer_slab="SLAB150", layer_grating=None, taper_to_slab_offset=-3.0, polarization="te", spiked=True, bias_gap=0, cross_section="strip"):
+def grating_coupler_elliptical_arbitrary(
+    gaps=(0.1,) * 10,
+    widths=(0.5,) * 10,
+    taper_length=16.6,
+    taper_angle=60.0,
+    wavelength=1.554,
+    fiber_angle=15.0,
+    nclad=1.443,
+    layer_slab="SLAB150",
+    layer_grating=None,
+    taper_to_slab_offset=-3.0,
+    polarization="te",
+    spiked=True,
+    bias_gap=0,
+    cross_section="strip",
+):
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base
@@ -115,7 +159,22 @@ def grating_coupler_elliptical_arbitrary(gaps=(0.1,) * 10, widths=(0.5,) * 10, t
         `wavelength` are recorded as info, as gdsfactory9 does.
     """
     cross_section = gf.get_cross_section(cross_section)
-    c = _arbitrary("grating_coupler_elliptical_arbitrary", gaps, widths, taper_length, taper_angle, wavelength, fiber_angle, nclad, layer_slab, layer_grating, taper_to_slab_offset, spiked, bias_gap, cross_section)
+    c = _arbitrary(
+        "grating_coupler_elliptical_arbitrary",
+        gaps,
+        widths,
+        taper_length,
+        taper_angle,
+        wavelength,
+        fiber_angle,
+        nclad,
+        layer_slab,
+        layer_grating,
+        taper_to_slab_offset,
+        spiked,
+        bias_gap,
+        cross_section,
+    )
     c.info["polarization"] = polarization
     c.info["wavelength"] = wavelength
     return c

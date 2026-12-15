@@ -7,8 +7,20 @@ from gdsfactory.component_functions.vias.via import via
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.vias.via_stack import _stack
+
+
 @gf.cell
-def via_stack(size=(11.0, 11.0), layers=("M1", "M2", "MTOP"), layer_offsets=None, vias=("via1", "via2", None), layer_to_port_orientations=None, correct_size=False, slot_horizontal=False, slot_vertical=False, port_orientations=(180, 90, 0, 270)):
+def via_stack(
+    size=(11.0, 11.0),
+    layers=("M1", "M2", "MTOP"),
+    layer_offsets=None,
+    vias=("via1", "via2", None),
+    layer_to_port_orientations=None,
+    correct_size=False,
+    slot_horizontal=False,
+    slot_vertical=False,
+    port_orientations=(180, 90, 0, 270),
+):
     """Rectangular via array stack.
 
     You can use it to connect different metal layers or metals to silicon.
@@ -36,7 +48,19 @@ def via_stack(size=(11.0, 11.0), layers=("M1", "M2", "MTOP"), layer_offsets=None
         layer (`(x, y)` or a scalar for both); `correct_size` grows the stack to fit
         a via instead of raising; `slot_horizontal`/`slot_vertical` fill with slots.
     """
-    return cf.via_stack(size=size, layers=layers, layer_offsets=layer_offsets, vias=vias, layer_to_port_orientations=layer_to_port_orientations, correct_size=correct_size, slot_horizontal=slot_horizontal, slot_vertical=slot_vertical, port_orientations=port_orientations, compass="compass")
+    return cf.via_stack(
+        size=size,
+        layers=layers,
+        layer_offsets=layer_offsets,
+        vias=vias,
+        layer_to_port_orientations=layer_to_port_orientations,
+        correct_size=correct_size,
+        slot_horizontal=slot_horizontal,
+        slot_vertical=slot_vertical,
+        port_orientations=port_orientations,
+        compass="compass",
+    )
+
 
 @gf.cell
 def via_stack_m1_m3(size_x=11.0, size_y=11.0):
@@ -48,6 +72,7 @@ def via_stack_m1_m3(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_m1_m3(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
     """`via_stack` (M1, M2, MTOP).
@@ -57,6 +82,7 @@ def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
         size_y: size in y.
     """
     return cf.via_stack_m1_mtop(size=(size_x, size_y), compass="compass")
+
 
 @gf.cell
 def via_stack_m2_m3(size_x=11.0, size_y=11.0):
@@ -68,6 +94,7 @@ def via_stack_m2_m3(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_m2_m3(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_heater_m2(size_x=11.0, size_y=11.0):
     """A HEATER-M2 stack, a VIA1 grid between.
@@ -77,6 +104,7 @@ def via_stack_heater_m2(size_x=11.0, size_y=11.0):
         size_y: size in y.
     """
     return cf.via_stack_heater_m2(size=(size_x, size_y), compass="compass")
+
 
 @gf.cell
 def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
@@ -88,6 +116,7 @@ def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_heater_mtop(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_heater_m3(size_x=11.0, size_y=11.0):
     """`via_stack_heater_mtop`.
@@ -97,6 +126,7 @@ def via_stack_heater_m3(size_x=11.0, size_y=11.0):
         size_y: size in y.
     """
     return cf.via_stack_heater_m3(size=(size_x, size_y), compass="compass")
+
 
 @gf.cell
 def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
@@ -108,6 +138,7 @@ def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
     """
     return cf.via_stack_heater_mtop_mini(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_slab_m1(size_x=11.0, size_y=11.0):
     """A SLAB90-M1 stack, a VIAC then a VIA1 grid between.
@@ -117,6 +148,7 @@ def via_stack_slab_m1(size_x=11.0, size_y=11.0):
         size_y: size in y.
     """
     return cf.via_stack_slab_m1(size=(size_x, size_y), compass="compass")
+
 
 @gf.cell
 def via_stack_slab_m2(size_x=11.0, size_y=11.0):
@@ -128,6 +160,7 @@ def via_stack_slab_m2(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_slab_m2(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_slab_m3(size_x=11.0, size_y=11.0):
     """A SLAB90-M1-M2-MTOP stack, VIAC, VIA1 then VIA2 grids between.
@@ -137,6 +170,7 @@ def via_stack_slab_m3(size_x=11.0, size_y=11.0):
         size_y: size in y.
     """
     return cf.via_stack_slab_m3(size=(size_x, size_y), compass="compass")
+
 
 @gf.cell
 def via_stack_npp_m1(size_x=11.0, size_y=11.0):
@@ -148,6 +182,7 @@ def via_stack_npp_m1(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_npp_m1(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
     """A SLAB90-NPP-M1 stack, a VIAC grid up to M1.
@@ -158,6 +193,7 @@ def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
     """
     return cf.via_stack_slab_npp_m3(size=(size_x, size_y), compass="compass")
 
+
 @gf.cell
 def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
     """A small M1-M2 stack with 0.1 vias for a doped meander heater.
@@ -167,7 +203,10 @@ def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_meander_doped(size=(size_x, size_y), compass="compass", via="via")
+    return cf.via_stack_heater_meander_doped(
+        size=(size_x, size_y), compass="compass", via="via"
+    )
+
 
 @gf.cell
 def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
@@ -178,7 +217,10 @@ def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_ring_pn(size=(size_x, size_y), compass="compass", via="via")
+    return cf.via_stack_heater_ring_pn(
+        size=(size_x, size_y), compass="compass", via="via"
+    )
+
 
 @gf.cell
 def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
@@ -189,10 +231,20 @@ def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_m1_horizontal(size=(size_x, size_y), compass="compass", via="via")
+    return cf.via_stack_slab_m1_horizontal(
+        size=(size_x, size_y), compass="compass", via="via"
+    )
+
 
 @gf.cell
-def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=None, vias=("via1", "via2", None), layer_port=None, correct_size=False):
+def via_stack_corner45(
+    width=10.0,
+    layers=("M1", "M2", "MTOP"),
+    layer_offsets=None,
+    vias=("via1", "via2", None),
+    layer_port=None,
+    correct_size=False,
+):
     """Rectangular via array stack at a 45 degree angle.
 
     Args:
@@ -210,10 +262,20 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
         a via instead of raising; gdsfactory's `wire_corner45` keeps its default
         `radius` (10), so the chamfer is 10 regardless of `width`.
     """
-    return cf.via_stack_corner45(width=width, layers=layers, layer_offsets=layer_offsets, vias=vias, layer_port=layer_port, correct_size=correct_size)
+    return cf.via_stack_corner45(
+        width=width,
+        layers=layers,
+        layer_offsets=layer_offsets,
+        vias=vias,
+        layer_port=layer_port,
+        correct_size=correct_size,
+    )
+
 
 @gf.cell
-def via_stack_corner45_extended(corner='via_stack_corner45', via_stack='via_stack', width=3.0, length=10.0):
+def via_stack_corner45_extended(
+    corner="via_stack_corner45", via_stack="via_stack", width=3.0, length=10.0
+):
     """Rectangular via array stack at a 45 degree angle.
 
     Args:
@@ -225,4 +287,6 @@ def via_stack_corner45_extended(corner='via_stack_corner45', via_stack='via_stac
     Notes:
         A `corner` with a `via_stack` on each of its slanted ports.
     """
-    return cf.via_stack_corner45_extended(corner=corner, via_stack=via_stack, width=width, length=length)
+    return cf.via_stack_corner45_extended(
+        corner=corner, via_stack=via_stack, width=width, length=length
+    )

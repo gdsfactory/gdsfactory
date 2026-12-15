@@ -1,13 +1,20 @@
 """pads.pads_shorted: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.pads.pad import pad
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 
 
-def pads_shorted(pad="pad", columns=8, pad_pitch=150.0, layer_metal="MTOP", metal_width=10.0, *, rectangle):
+def pads_shorted(
+    pad="pad",
+    columns=8,
+    pad_pitch=150.0,
+    layer_metal="MTOP",
+    metal_width=10.0,
+    *,
+    rectangle,
+):
     """Returns a 1D array of shorted_pads.
 
     Args:
@@ -25,5 +32,7 @@ def pads_shorted(pad="pad", columns=8, pad_pitch=150.0, layer_metal="MTOP", meta
     one = gf.get_component(pad)
     for i in range(columns):
         (c << one).movex(i * pad_pitch - columns / 2 * pad_pitch + pad_pitch / 2)
-    c << gf.get_cell(rectangle)(size=(pad_pitch * (columns - 1), metal_width), layer=layer_metal, centered=True)
+    c << gf.get_cell(rectangle)(
+        size=(pad_pitch * (columns - 1), metal_width), layer=layer_metal, centered=True
+    )
     return c

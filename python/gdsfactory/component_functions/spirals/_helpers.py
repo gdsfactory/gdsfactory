@@ -1,6 +1,5 @@
 """spirals._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -9,7 +8,9 @@ from gdsfactory.component_functions.layers import get_layer
 
 def _theta(n_turns, angle_resolution, start=0.0):
     theta_max = n_turns * 2 * np.pi
-    return np.linspace(start, theta_max, int(np.ceil(theta_max / np.radians(angle_resolution))) + 1)
+    return np.linspace(
+        start, theta_max, int(np.ceil(theta_max / np.radians(angle_resolution))) + 1
+    )
 
 
 def _edges(theta, r, dr, width):

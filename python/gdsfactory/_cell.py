@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from typing import Callable
 
@@ -26,9 +27,30 @@ import inspect
 import os
 import sys
 import warnings
-from gdsfactory._fingerprints import _declare_code, _next_generation, _refuse_if_stale, _source_file, _source_line
-from gdsfactory._session import _build, _consume, _frames, _observe, _observed, _recheck_observed, _relative_source, _store
-from gdsfactory._params import _Default, _canonical_arguments, _param, _param_specs, _refuse_stale_arguments
+from gdsfactory._fingerprints import (
+    _declare_code,
+    _next_generation,
+    _refuse_if_stale,
+    _source_file,
+    _source_line,
+)
+from gdsfactory._session import (
+    _build,
+    _consume,
+    _frames,
+    _observe,
+    _observed,
+    _recheck_observed,
+    _relative_source,
+    _store,
+)
+from gdsfactory._params import (
+    _Default,
+    _canonical_arguments,
+    _param,
+    _param_specs,
+    _refuse_stale_arguments,
+)
 from gdsfactory._resolve import _rehydrate
 
 
@@ -97,7 +119,10 @@ def cell(
     post_process: Iterable[Callable[[Component], None]] | None = None,
     tags: Sequence[str] = (),
     ports: dict[str, list[str]] | None = None,
-) -> Callable[..., Component] | Callable[[Callable[..., Component]], Callable[..., Component]]:
+) -> (
+    Callable[..., Component]
+    | Callable[[Callable[..., Component]], Callable[..., Component]]
+):
     """Declare a parametric cell.
 
     Use `@gdsfactory.cell` or `@gdsfactory.cell(symbol="mmi1x2")`. `symbol` names an SVG in
@@ -181,7 +206,9 @@ def cell(
     func = _func
     tags = tuple(sorted({str(tag) for tag in tags or ()}))
     post_process = tuple(post_process or ())
-    ports_definition = None if ports is None else {side: list(names) for side, names in ports.items()}
+    ports_definition = (
+        None if ports is None else {side: list(names) for side, names in ports.items()}
+    )
     if schematic is not None:
         schematic = os.fspath(schematic)
     if func is None:
@@ -360,7 +387,9 @@ def cell(
                 # by all of it.
                 if schematic is not None:
                     component.set_circuit_derived_from(schematic)
-                key = session.stage(name, code_hash, params, component, consumed, context)
+                key = session.stage(
+                    name, code_hash, params, component, consumed, context
+                )
                 # Name it here too, not only on the path below: a cell built
                 # **inside** another build reaches this branch, and without its
                 # settings-bearing name two children of one factory at the same place
@@ -380,7 +409,11 @@ def cell(
         component.display_name = session.display_name(key)
         component.key = key
         component.store_path = session.path
-        component.reference = {"kind": "cell", "definition": name, "params": dict(params)}
+        component.reference = {
+            "kind": "cell",
+            "definition": name,
+            "params": dict(params),
+        }
         component.revision = code_hash
         component._set_settings(params)
         # Keep the decorator's projection on cached calls too.
@@ -452,7 +485,9 @@ def _check_ports_definition(
     if len(component.ports) != sum(len(names) for names in definition.values()):
         raise ValueError(message)
     if by_side:
-        if any(port.name not in definition.get(_side(port), []) for port in component.ports):
+        if any(
+            port.name not in definition.get(_side(port), []) for port in component.ports
+        ):
             raise ValueError(message)
     else:
         declared = [name for names in definition.values() for name in names]
@@ -485,9 +520,6 @@ class _LazySchematicCell:
 
 schematic_cell = _LazySchematicCell()
 """gdsfactory's `schematic_cell`, forwarding to `gdsfactory.cell`."""
-
-
-
 
 
 class _LazyVcell:
@@ -543,12 +575,16 @@ def _label_named_instances(component: Component) -> None:
 
     layer = _instance_label_layer()
     present = {
-        text for text, _, _, *label_layer in component.labels() if tuple(label_layer) == tuple(layer)
+        text
+        for text, _, _, *label_layer in component.labels()
+        if tuple(label_layer) == tuple(layer)
     }
     for inst in named:
         if inst.explicit_name in present:
             continue
-        add_instance_label(component, inst, layer=layer, instance_name=inst.explicit_name)
+        add_instance_label(
+            component, inst, layer=layer, instance_name=inst.explicit_name
+        )
 
 
 _INSTANCES_LABELLED = weakref.WeakSet()

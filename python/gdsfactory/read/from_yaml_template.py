@@ -25,11 +25,10 @@ def __getattr__(name: str) -> Any:
     return module_getattr(__name__, name)
 
 
-
-
-
 @mirrors("gdsfactory.read.from_yaml_template.get_default_settings_dict")
-def get_default_settings_dict(default_settings: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def get_default_settings_dict(
+    default_settings: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
     """The `value` of each default setting, as gdsfactory9's.
 
     Args:
@@ -99,6 +98,3 @@ def split_default_settings_from_yaml(yaml_lines: list[str]) -> tuple[str, str]:
         else:
             other_lines.append(line)
     return "\n".join(other_lines), "\n".join(settings_lines)
-
-
-

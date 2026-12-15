@@ -50,28 +50,67 @@ OUT = os.path.join(ROOT, "mirror.toml")
 # The note is the reason a module's stubs are in **review**: what a port would
 # need, and why gdsfactory10 does not build it on its own.
 REVIEW_NOTES = {
-    "gdsfactory9": ("skip", "the root mirror surface; `Region` is a klayout type, a stub"),
-    "gdsfactory._cell": ("skip", "the extra names are gdsfactory9 internals; `gdsfactory.cell` is the public surface"),
+    "gdsfactory9": (
+        "skip",
+        "the root mirror surface; `Region` is a klayout type, a stub",
+    ),
+    "gdsfactory._cell": (
+        "skip",
+        "the extra names are gdsfactory9 internals; `gdsfactory.cell` is the public surface",
+    ),
     "gdsfactory._deprecation": ("skip", "gdsfactory10 has no deprecation shim"),
-    "gdsfactory._kcl": ("skip", "gdsfactory10's store and `Session` replace the layout cache"),
+    "gdsfactory._kcl": (
+        "skip",
+        "gdsfactory10's store and `Session` replace the layout cache",
+    ),
     "gdsfactory.add_padding": ("skip", "needs a `Component` padding operation"),
-    "gdsfactory.add_pins": ("skip", "pin markers and logical pins via Component.add_pin"),
+    "gdsfactory.add_pins": (
+        "skip",
+        "pin markers and logical pins via Component.add_pin",
+    ),
     "gdsfactory.add_ports": ("skip", "needs ports read from GDS markers or labels"),
     "gdsfactory.boolean": ("skip", "needs the reference shapes of a boolean"),
-    "gdsfactory.component": ("skip", "needs `Component` API additions; `boolean_and`/… are `gdsfactory.boolean`/`gdsfactory.merge`"),
-    "gdsfactory.component_layout": ("skip", "point rotate/reflect; `parse_move`/`parse_coordinate` live in `gdsf-picyml`"),
-    "gdsfactory.cli": ("skip", "gdsfactory10 has its own CLI; gdsfactory9's click commands are not mirrored"),
+    "gdsfactory.component": (
+        "skip",
+        "needs `Component` API additions; `boolean_and`/… are `gdsfactory.boolean`/`gdsfactory.merge`",
+    ),
+    "gdsfactory.component_layout": (
+        "skip",
+        "point rotate/reflect; `parse_move`/`parse_coordinate` live in `gdsf-picyml`",
+    ),
+    "gdsfactory.cli": (
+        "skip",
+        "gdsfactory10 has its own CLI; gdsfactory9's click commands are not mirrored",
+    ),
     "gdsfactory.cross_section": (
         "skip",
         "the `Transition` model and `cross_section`/`with_width` need the kfactory profile "
         "builders; the presets need a layer source, and gdsfactory10 has no PDK",
     ),
-    "gdsfactory.cross_section.base": ("skip", "needs a transition model; `CrossSection` is Rust"),
-    "gdsfactory.cross_section.heater": ("skip", "project cross-sections (the demo's `xsections`)"),
-    "gdsfactory.cross_section.pn_junction": ("skip", "project cross-sections (the demo's `xsections`)"),
-    "gdsfactory.cross_section.presets": ("skip", "project cross-sections (the demo's `xsections`)"),
-    "gdsfactory.cross_section.utils": ("skip", "`xsection` moves here later; `with_width`/`get_cross_sections` later"),
-    "gdsfactory.difftest": ("skip", "the parity tests compare; the types are gdsfactory10-side"),
+    "gdsfactory.cross_section.base": (
+        "skip",
+        "needs a transition model; `CrossSection` is Rust",
+    ),
+    "gdsfactory.cross_section.heater": (
+        "skip",
+        "project cross-sections (the demo's `xsections`)",
+    ),
+    "gdsfactory.cross_section.pn_junction": (
+        "skip",
+        "project cross-sections (the demo's `xsections`)",
+    ),
+    "gdsfactory.cross_section.presets": (
+        "skip",
+        "project cross-sections (the demo's `xsections`)",
+    ),
+    "gdsfactory.cross_section.utils": (
+        "skip",
+        "`xsection` moves here later; `with_width`/`get_cross_sections` later",
+    ),
+    "gdsfactory.difftest": (
+        "skip",
+        "the parity tests compare; the types are gdsfactory10-side",
+    ),
     "gdsfactory.difftest_git": ("skip", "a git diff driver, tooling"),
     "gdsfactory.export": ("skip", "export is not built"),
     "gdsfactory.export.to_3d": ("skip", "`gdsf-3d`"),
@@ -79,30 +118,63 @@ REVIEW_NOTES = {
     "gdsfactory.export.to_np": ("skip", "numpy export is not built"),
     "gdsfactory.export.to_stl": ("skip", "STL needs a 3D mesh"),
     "gdsfactory.export.to_svg": ("skip", "the symbol library renders SVG"),
-    "gdsfactory.functions": ("skip", "geometry/utility helpers; `area` is `Component.area`"),
+    "gdsfactory.functions": (
+        "skip",
+        "geometry/utility helpers; `area` is `Component.area`",
+    ),
     "gdsfactory.get_factories": ("skip", "the scanner is `gdsf-scan`/`gdsf-project`"),
-    "gdsfactory.generic_tech.klayout": ("skip", "the KLayout DRC/LVS runners need the klayout Python module"),
-    "gdsfactory.get_netlist": ("skip", "the circuit model is Rust; a netlist projection later"),
+    "gdsfactory.generic_tech.klayout": (
+        "skip",
+        "the KLayout DRC/LVS runners need the klayout Python module",
+    ),
+    "gdsfactory.get_netlist": (
+        "skip",
+        "the circuit model is Rust; a netlist projection later",
+    ),
     "gdsfactory.gpdk": ("skip", "the project's layers and layer stack"),
     "gdsfactory.gpdk.get_klayout_pyxs": ("skip", "KLayout"),
     "gdsfactory.gpdk.layer_map": ("skip", "the project's layers"),
     "gdsfactory.gpdk.layer_stack": ("skip", "`gdsf-layerstack` and the project"),
-    "gdsfactory.gpdk.simulation_settings": ("skip", "simulation settings are project data"),
+    "gdsfactory.gpdk.simulation_settings": (
+        "skip",
+        "simulation settings are project data",
+    ),
     "gdsfactory.grid": ("skip", "`grid`/`grid_with_text` are not ported"),
     "gdsfactory.install": ("skip", "KLayout installers"),
     "gdsfactory.kf": ("intended", "the refused kfactory namespace: a stub by design"),
     "gdsfactory.labels": ("skip", "labels are in the model; the helpers are not built"),
-    "gdsfactory.labels.add_label_yaml": ("skip", "labels are in the model; the helpers are not"),
-    "gdsfactory.labels.add_labels": ("skip", "labels are in the model; the helpers are not"),
+    "gdsfactory.labels.add_label_yaml": (
+        "skip",
+        "labels are in the model; the helpers are not",
+    ),
+    "gdsfactory.labels.add_labels": (
+        "skip",
+        "labels are in the model; the helpers are not",
+    ),
     "gdsfactory.labels.ehva": ("skip", "labels are in the model; the helpers are not"),
-    "gdsfactory.labels.write_labels": ("skip", "labels are in the model; the helpers are not"),
-    "gdsfactory.labels.write_test_manifest": ("skip", "labels are in the model; the helpers are not"),
+    "gdsfactory.labels.write_labels": (
+        "skip",
+        "labels are in the model; the helpers are not",
+    ),
+    "gdsfactory.labels.write_test_manifest": (
+        "skip",
+        "labels are in the model; the helpers are not",
+    ),
     "gdsfactory.name": ("skip", "gdsfactory10's name conventions differ by design"),
     "gdsfactory.pack": ("skip", "packing is not ported (rectpack)"),
-    "gdsfactory.path": ("skip", "needs a `Path` model; `extrude`/`simplify`/`transition_adiabatic` are Rust"),
+    "gdsfactory.path": (
+        "skip",
+        "needs a `Path` model; `extrude`/`simplify`/`transition_adiabatic` are Rust",
+    ),
     "gdsfactory.pdk": ("skip", "no PDK registry"),
-    "gdsfactory.port": ("skip", "read-only ports: the type selectors, the renamers and the constructors that need a port type, a layer or `with_width` are out of scope"),
-    "gdsfactory.read": ("skip", "the `.pic.yml` importer is Rust; the extra readers are later"),
+    "gdsfactory.port": (
+        "skip",
+        "read-only ports: the type selectors, the renamers and the constructors that need a port type, a layer or `with_width` are out of scope",
+    ),
+    "gdsfactory.read": (
+        "skip",
+        "the `.pic.yml` importer is Rust; the extra readers are later",
+    ),
     "gdsfactory.read.from_gdspaths": ("skip", "reading a directory of GDS is later"),
     "gdsfactory.read.from_np": ("skip", "numpy/pixel import is later"),
     "gdsfactory.read.from_updk": ("skip", "updk import is later"),
@@ -113,19 +185,40 @@ REVIEW_NOTES = {
     ),
     "gdsfactory.read.from_yaml_gen": ("skip", "yaml-to-code is later"),
     "gdsfactory.read.from_yaml_template": ("skip", "yaml templates are later"),
-    "gdsfactory.read.import_gds": ("skip", "`gdsfactory.read_gds` is the reader; the variants are later"),
-    "gdsfactory.routing": ("skip", "the all-angle/astar/sbend/dubins/sharp routers are deferred"),
-    "gdsfactory.routing.add_electrical_pads_shortest": ("skip", "needs the routing operations"),
-    "gdsfactory.routing.add_electrical_pads_top": ("skip", "needs the routing operations"),
-    "gdsfactory.routing.add_electrical_pads_top_dc": ("skip", "needs the routing operations"),
+    "gdsfactory.read.import_gds": (
+        "skip",
+        "`gdsfactory.read_gds` is the reader; the variants are later",
+    ),
+    "gdsfactory.routing": (
+        "skip",
+        "the all-angle/astar/sbend/dubins/sharp routers are deferred",
+    ),
+    "gdsfactory.routing.add_electrical_pads_shortest": (
+        "skip",
+        "needs the routing operations",
+    ),
+    "gdsfactory.routing.add_electrical_pads_top": (
+        "skip",
+        "needs the routing operations",
+    ),
+    "gdsfactory.routing.add_electrical_pads_top_dc": (
+        "skip",
+        "needs the routing operations",
+    ),
     "gdsfactory.routing.add_pads": ("skip", "needs the routing operations"),
     "gdsfactory.routing.auto_taper": ("skip", "needs an auto-taper"),
     "gdsfactory.routing.factories": ("skip", "routing strategy factories"),
     "gdsfactory.routing.resolve_pins": ("skip", "needs pins"),
     "gdsfactory.routing.route_astar": ("skip", "the astar router is deferred"),
-    "gdsfactory.routing.route_bundle_all_angle": ("skip", "the all-angle router is deferred"),
+    "gdsfactory.routing.route_bundle_all_angle": (
+        "skip",
+        "the all-angle router is deferred",
+    ),
     "gdsfactory.routing.route_bundle_sbend": ("skip", "the sbend router is deferred"),
-    "gdsfactory.routing.route_bundle": ("skip", "`TOLERANCE`/`OpticalManhattanRoute` are gdsfactory9 internals"),
+    "gdsfactory.routing.route_bundle": (
+        "skip",
+        "`TOLERANCE`/`OpticalManhattanRoute` are gdsfactory9 internals",
+    ),
     "gdsfactory.routing.route_dubins": ("skip", "the dubins router is deferred"),
     "gdsfactory.routing.route_sharp": ("skip", "the sharp router is deferred"),
     "gdsfactory.routing.route_single_sbend": ("skip", "the sbend router is deferred"),
@@ -137,16 +230,34 @@ REVIEW_NOTES = {
     "gdsfactory.serialization": ("skip", "the canonical JSON param form is Rust"),
     "gdsfactory.snap": ("skip", "grid checks; `gdsfactory.snap` is the Rust rounder"),
     "gdsfactory.symbols": ("skip", "the SVG symbol library is Rust-side"),
-    "gdsfactory.technology": ("skip", "the layer-stack/model classes live in the `gdsf-layerstack`/`gdsf-layerprops` Rust crates"),
+    "gdsfactory.technology": (
+        "skip",
+        "the layer-stack/model classes live in the `gdsf-layerstack`/`gdsf-layerprops` Rust crates",
+    ),
     "gdsfactory.technology.color_utils": ("skip", "`gdsf-layerprops`"),
-    "gdsfactory.technology.klayout_tech": ("skip", "`KLayoutTechnology` needs the KLayout Python package"),
-    "gdsfactory.technology.layer_map": ("skip", "`lyp_to_dataclass` needs KLayout's `.lyp` reader"),
-    "gdsfactory.technology.layer_stack": ("skip", "`get_component_with_derived_layers` needs a Rust layer/polygon read API"),
-    "gdsfactory.technology.layer_views": ("skip", "`test_load_lyp` needs the KLayout `.lyp` reader"),
+    "gdsfactory.technology.klayout_tech": (
+        "skip",
+        "`KLayoutTechnology` needs the KLayout Python package",
+    ),
+    "gdsfactory.technology.layer_map": (
+        "skip",
+        "`lyp_to_dataclass` needs KLayout's `.lyp` reader",
+    ),
+    "gdsfactory.technology.layer_stack": (
+        "skip",
+        "`get_component_with_derived_layers` needs a Rust layer/polygon read API",
+    ),
+    "gdsfactory.technology.layer_views": (
+        "skip",
+        "`test_load_lyp` needs the KLayout `.lyp` reader",
+    ),
     "gdsfactory.technology.processes": ("skip", "the process schema is project data"),
     "gdsfactory.technology.variation": ("skip", "`gdsf-layerstack` variation"),
     "gdsfactory.technology.xml_utils": ("skip", "xml helpers, tooling"),
-    "gdsfactory.technology.yaml_utils": ("skip", "PyYAML is outside numpy; the Rust layer-stack crate owns the YAML"),
+    "gdsfactory.technology.yaml_utils": (
+        "skip",
+        "PyYAML is outside numpy; the Rust layer-stack crate owns the YAML",
+    ),
     "gdsfactory.utils": ("skip", "kfactory/KLayout conversions"),
     "gdsfactory.watch": ("skip", "a host application's project watcher"),
     "gdsfactory.write_cells": ("skip", "KLayout code generation"),
@@ -288,7 +399,11 @@ def classify(
     record = stub_record(obj)
     if record is not None:
         owner = getattr(obj, "__module__", type(obj).__module__)
-        if record.reason.startswith("refused") or owner in ("gdsfactory.kf", "gdsfactory.kdb", "gdsfactory.kcl"):
+        if record.reason.startswith("refused") or owner in (
+            "gdsfactory.kf",
+            "gdsfactory.kdb",
+            "gdsfactory.kcl",
+        ):
             return {
                 "kind": record.kind,
                 "status": "removed-with-alternative",
@@ -313,7 +428,8 @@ def classify(
             entry["pending"] = list(declaration["pending"])
         if declaration["removed"]:
             entry["removed"] = {
-                key: link_notes(reason) for key, reason in declaration["removed"].items()
+                key: link_notes(reason)
+                for key, reason in declaration["removed"].items()
             }
         if declaration["review"]:
             raw_review = declaration["review"]

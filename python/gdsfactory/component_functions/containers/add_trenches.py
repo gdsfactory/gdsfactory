@@ -1,6 +1,5 @@
 """containers.add_trenches: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_euler import bend_euler
@@ -9,7 +8,19 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.bbox import bbox
 
 
-def add_trenches(component="coupler", layer_component="WG", layer_trench="DEEP_ETCH", width_trench=2.0, cross_section=None, top=None, bot=None, right=0.0, left=0.0, *, bbox):
+def add_trenches(
+    component="coupler",
+    layer_component="WG",
+    layer_trench="DEEP_ETCH",
+    width_trench=2.0,
+    cross_section=None,
+    top=None,
+    bot=None,
+    right=0.0,
+    left=0.0,
+    *,
+    bbox,
+):
     """Return inverted component with trenches.
 
     Args:
@@ -50,8 +61,17 @@ def add_trenches(component="coupler", layer_component="WG", layer_trench="DEEP_E
 
     core = component
     core.flatten()
-    clad = gf.get_cell(bbox)(component=core, layer=layer_trench, top=top, bottom=bot, left=left, right=right)
-    result = gf.boolean(clad, core, operation="not", layer1=get_layer(layer_trench), layer2=get_layer(layer_component), layer=get_layer(layer_trench))
+    clad = gf.get_cell(bbox)(
+        component=core, layer=layer_trench, top=top, bottom=bot, left=left, right=right
+    )
+    result = gf.boolean(
+        clad,
+        core,
+        operation="not",
+        layer1=get_layer(layer_trench),
+        layer2=get_layer(layer_component),
+        layer=get_layer(layer_trench),
+    )
     result.add_ports(core.ports)
     return result
 
@@ -63,7 +83,14 @@ def add_trenches90(*, add_trenches, bend_euler):
     Args:
     """
     c = gf.Component("add_trenches90")
-    c.add_ports((c << gf.get_cell(add_trenches)(component=gf.get_cell(bend_euler)(), top=0.0, left=0.0, right=2.0)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(add_trenches)(
+                component=gf.get_cell(bend_euler)(), top=0.0, left=0.0, right=2.0
+            )
+        ).ports
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c

@@ -35,9 +35,7 @@ def test_function_stub_raises_and_keeps_shape():
     assert inspect.signature(bare) == inspect.Signature(
         [
             inspect.Parameter("a", inspect.Parameter.POSITIONAL_OR_KEYWORD),
-            inspect.Parameter(
-                "b", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=2
-            ),
+            inspect.Parameter("b", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=2),
         ]
     )
     assert bare.__name__ == "bare"

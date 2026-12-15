@@ -24,8 +24,15 @@ from gdsfactory._materializers import (  # noqa: F401
     place_tapers,
 )
 
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 import gdsfactory.component_functions.xsections  # noqa: F401
 ```
@@ -55,7 +62,12 @@ bend = gf.get_component("bend_euler", radius=5, cross_section=xs_start)
 
 route = gf.Component("route")
 spans = place_bends_at_corners(route, spine, bend)
-print("placed:", [inst.cell.function_name for inst in route.insts], "| spans left:", len(spans))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in route.insts],
+    "| spans left:",
+    len(spans),
+)
 plot_spines(spine, route)
 ```
 
@@ -74,7 +86,12 @@ def transition(start, end, slope=0.1):
 
 
 spans = place_tapers(route, spans, transition, prefer=lambda xs: -xs.width)
-print("placed:", [inst.cell.function_name for inst in route.insts], "| spans left:", len(spans))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in route.insts],
+    "| spans left:",
+    len(spans),
+)
 plot_spines(spine, route)
 ```
 
@@ -86,7 +103,12 @@ when nothing is left over.
 ```gdsf
 straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
 spans = place_straights(route, spans, straight)
-print("placed:", [inst.cell.function_name for inst in route.insts], "| spans left:", len(spans))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in route.insts],
+    "| spans left:",
+    len(spans),
+)
 gf.plot(route, width=680, height=340)
 ```
 
@@ -119,7 +141,12 @@ def manhattan_materializer(c, spines, radius=5.0, taper_slope=0.1):
 
 together = gf.Component("together")
 leftover = manhattan_materializer(together, [spine])
-print("placed:", [inst.cell.function_name for inst in together.insts], "| leftover:", len(leftover))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in together.insts],
+    "| leftover:",
+    len(leftover),
+)
 gf.plot(together, width=680, height=340)
 ```
 
@@ -135,7 +162,12 @@ vertical = Spine(np.array([[0.0, -15.0], [0.0, 15.0]]), strip, strip)
 
 crossing = gf.Component("crossing")
 spans = place_crossings(crossing, [horizontal, vertical], lambda angle: gf.c.crossing())
-print("placed:", [inst.cell.function_name for inst in crossing.insts], "| spans left:", len(spans))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in crossing.insts],
+    "| spans left:",
+    len(spans),
+)
 plot_spines([horizontal, vertical], crossing)
 ```
 
@@ -159,10 +191,19 @@ def spine_from_turns(runs, start=(0.0, 0.0), heading=0.0):
 odd = spine_from_turns([(25.0, 0.0), (18.0, 37.0), (22.0, -23.0), (15.0, 12.0)])
 route_odd = gf.Component("non_manhattan")
 spans = place_bends(
-    route_odd, odd, lambda angle: gf.get_component("bend_euler", radius=5, angle=angle, cross_section=strip)
+    route_odd,
+    odd,
+    lambda angle: gf.get_component(
+        "bend_euler", radius=5, angle=angle, cross_section=strip
+    ),
 )
 spans = place_straights(route_odd, spans, straight)
-print("placed:", [inst.cell.function_name for inst in route_odd.insts], "| spans left:", len(spans))
+print(
+    "placed:",
+    [inst.cell.function_name for inst in route_odd.insts],
+    "| spans left:",
+    len(spans),
+)
 plot_spines(odd, route_odd)
 ```
 
@@ -185,7 +226,9 @@ def asym_xs(width=0.5, band=0.5):
 
 
 asym = asym_xs()
-asym_spine = Spine(np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 20.0], [40.0, 20.0]]), asym, asym)
+asym_spine = Spine(
+    np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 20.0], [40.0, 20.0]]), asym, asym
+)
 
 
 def merged(component):
@@ -197,7 +240,9 @@ def merged(component):
 
 # One cell: the placer reflects it to fit the right turn, so the band steps.
 one_cell = gf.Component("one_cell")
-placed = place_bends_at_corners(one_cell, asym_spine, gf.get_component("bend_euler", radius=5, cross_section=asym))
+placed = place_bends_at_corners(
+    one_cell, asym_spine, gf.get_component("bend_euler", radius=5, cross_section=asym)
+)
 place_straights(one_cell, placed, straight)
 print("one cell:    ", merged(one_cell), "  # the band splits")
 

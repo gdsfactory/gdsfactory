@@ -1,6 +1,5 @@
 """mmis.mmi: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.couplers._helpers import snap2
@@ -8,7 +7,22 @@ from gdsfactory.component_functions.mmis._helpers import _mmi
 from gdsfactory.component_functions.xsections import strip
 
 
-def mmi(inputs=1, outputs=4, width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_mmi=5.0, gap_input_tapers=0.25, gap_output_tapers=0.25, cross_section="strip", taper="taper", straight="straight", input_positions=None, output_positions=None):
+def mmi(
+    inputs=1,
+    outputs=4,
+    width=0.0,
+    width_taper=1.0,
+    length_taper=10.0,
+    length_mmi=5.5,
+    width_mmi=5.0,
+    gap_input_tapers=0.25,
+    gap_output_tapers=0.25,
+    cross_section="strip",
+    taper="taper",
+    straight="straight",
+    input_positions=None,
+    output_positions=None,
+):
     r"""Mxn MultiMode Interferometer (MMI).
 
     Args:
@@ -54,6 +68,28 @@ def mmi(inputs=1, outputs=4, width=0.0, width_taper=1.0, length_taper=10.0, leng
     cross_section = gf.get_cross_section(cross_section)
     spacing_in = snap2(gap_input_tapers) + width_taper
     spacing_out = snap2(gap_output_tapers) + width_taper
-    ins = input_positions if input_positions is not None else [-(inputs - 1) * spacing_in / 2 + i * spacing_in for i in range(inputs)]
-    outs = output_positions if output_positions is not None else [-(outputs - 1) * spacing_out / 2 + i * spacing_out for i in range(outputs)]
-    return _mmi("mmi", ins, outs, width, width_taper, length_taper, length_mmi, width_mmi, cross_section, taper, straight)
+    ins = (
+        input_positions
+        if input_positions is not None
+        else [-(inputs - 1) * spacing_in / 2 + i * spacing_in for i in range(inputs)]
+    )
+    outs = (
+        output_positions
+        if output_positions is not None
+        else [
+            -(outputs - 1) * spacing_out / 2 + i * spacing_out for i in range(outputs)
+        ]
+    )
+    return _mmi(
+        "mmi",
+        ins,
+        outs,
+        width,
+        width_taper,
+        length_taper,
+        length_mmi,
+        width_mmi,
+        cross_section,
+        taper,
+        straight,
+    )

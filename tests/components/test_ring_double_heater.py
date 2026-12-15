@@ -59,7 +59,9 @@ def test_ring_double_heater_partial_euler_matches_default() -> None:
         assert len(xor.get_polygons(by="tuple").get(layer, [])) == 0
 
 
-@pytest.mark.parametrize("cross_section_bend", ["strip_heater_metal", "strip_heater_doped"])
+@pytest.mark.parametrize(
+    "cross_section_bend", ["strip_heater_metal", "strip_heater_doped"]
+)
 def test_coupler90_non_core_band_ports_match_default_euler(
     cross_section_bend: str,
 ) -> None:

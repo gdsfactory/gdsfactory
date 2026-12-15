@@ -1,6 +1,5 @@
 """analog.interdigital_capacitor: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 from itertools import chain
 
@@ -10,7 +9,9 @@ from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
 
-def interdigital_capacitor(fingers=4, finger_length=20.0, finger_gap=2.0, thickness=5.0, layer="M1"):
+def interdigital_capacitor(
+    fingers=4, finger_length=20.0, finger_gap=2.0, thickness=5.0, layer="M1"
+):
     """Generate an interdigital capacitor component with ports on both ends.
 
     An interdigital capacitor consists of interleaved metal fingers that create
@@ -53,7 +54,12 @@ def interdigital_capacitor(fingers=4, finger_length=20.0, finger_gap=2.0, thickn
         (t + fl, height - t),
         (t, height - t),
         *chain.from_iterable(
-            ((t, height - 2 * i * (t + fg)), (t + fl, height - 2 * i * (t + fg)), (t + fl, height - 2 * i * (t + fg) - t), (t, height - 2 * i * (t + fg) - t))
+            (
+                (t, height - 2 * i * (t + fg)),
+                (t + fl, height - 2 * i * (t + fg)),
+                (t + fl, height - 2 * i * (t + fg) - t),
+                (t, height - 2 * i * (t + fg) - t),
+            )
             for i in range(math.ceil(fingers / 2))
         ),
         (t, 0),

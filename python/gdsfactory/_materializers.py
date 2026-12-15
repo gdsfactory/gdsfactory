@@ -65,11 +65,24 @@ import numpy as np
 from gdsfactory._resolve import _resolve_pcell
 from gdsfactory._routes import _materialize_bends
 
-__all__ = ["Spine", "link", "UnplacedError", "chain", "place", "place_all",
-           "require_placed", "plot_spines",
-           "place_crossings", "place_sbends", "place_bends_at_corners",
-           "place_bends", "place_straights", "place_tapers",
-           "place_extrude", "place_taper_polygon"]
+__all__ = [
+    "Spine",
+    "link",
+    "UnplacedError",
+    "chain",
+    "place",
+    "place_all",
+    "require_placed",
+    "plot_spines",
+    "place_crossings",
+    "place_sbends",
+    "place_bends_at_corners",
+    "place_bends",
+    "place_straights",
+    "place_tapers",
+    "place_extrude",
+    "place_taper_polygon",
+]
 
 # Anything smaller than this is treated as zero when checking for parallel or
 # perpendicular lines, or for a zero-length leftover. Coordinates are in
@@ -156,8 +169,10 @@ class Spine:
         self.points = points
         self.start = _end_port(self.start, points, at_start=True)
         self.end = _end_port(self.end, points, at_start=False)
-        for name, port, point in (("start", self.start, points[0]),
-                                  ("end", self.end, points[-1])):
+        for name, port, point in (
+            ("start", self.start, points[0]),
+            ("end", self.end, points[-1]),
+        ):
             center = np.asarray(port.center, dtype=float)
             if float(np.hypot(*(center - point))) > _END_TOLERANCE:
                 raise ValueError(
@@ -368,8 +383,9 @@ def _add_ref(component, cell, x, y, *, angle=0.0, reflection=False, off_grid=Fal
     reference.
     """
     if off_grid:
-        return component.add_ref_off_grid(cell, x=x, y=y, angle=angle,
-                                          reflection=reflection)
+        return component.add_ref_off_grid(
+            cell, x=x, y=y, angle=angle, reflection=reflection
+        )
     return component.add_ref(cell, x=x, y=y, angle=angle, reflection=reflection)
 
 
@@ -389,8 +405,9 @@ def _bend_transform(bend, in_port, out_port, corner, u, v):
 
     # STEP 1: where does *this* bend turn about, in its own frame?
     # (See `_intersection`: extend the two port tangent lines to their meet.)
-    local_corner = _intersection(np.asarray(pin.center, float), d_in,
-                                 np.asarray(pout.center, float), d_out)
+    local_corner = _intersection(
+        np.asarray(pin.center, float), d_in, np.asarray(pout.center, float), d_out
+    )
 
     # STEP 2: does the bend need mirroring for this corner?
     #
@@ -424,7 +441,7 @@ def _bend_transform(bend, in_port, out_port, corner, u, v):
     # translation is simply the spine corner minus that offset.
     kx, ky = (float(local_corner[0]), float(local_corner[1]))
     if reflection:
-        ky = -ky                      # mirror about x, matching add_ref's order
+        ky = -ky  # mirror about x, matching add_ref's order
     r = math.radians(theta)
     kx, ky = kx * math.cos(r) - ky * math.sin(r), kx * math.sin(r) + ky * math.cos(r)
     return float(corner[0]) - kx, float(corner[1]) - ky, theta, reflection
@@ -443,8 +460,12 @@ def _transformed_center(local, x, y, angle, reflection, off_grid=False):
         py = -py
     ox, oy = (x, y) if off_grid else (gf._snap(x), gf._snap(y))
     r = math.radians(angle)
-    return np.array([ox + px * math.cos(r) - py * math.sin(r),
-                     oy + px * math.sin(r) + py * math.cos(r)])
+    return np.array(
+        [
+            ox + px * math.cos(r) - py * math.sin(r),
+            oy + px * math.sin(r) + py * math.cos(r),
+        ]
+    )
 
 
 def _place_bend(parent, bend, in_port, out_port, corner, u, v, off_grid=False):
@@ -457,8 +478,9 @@ def _place_bend(parent, bend, in_port, out_port, corner, u, v, off_grid=False):
     back: their global centres are where the leftover straights begin and end.
     """
     x, y, angle, reflection = _bend_transform(bend, in_port, out_port, corner, u, v)
-    return _add_ref(parent, bend, x, y, angle=angle, reflection=reflection,
-                    off_grid=off_grid)
+    return _add_ref(
+        parent, bend, x, y, angle=angle, reflection=reflection, off_grid=off_grid
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -466,8 +488,9 @@ def _place_bend(parent, bend, in_port, out_port, corner, u, v, off_grid=False):
 # ---------------------------------------------------------------------------
 
 
-def _split_at_corners(component, spine, bend_for, *, only_90, off_grid,
-                      in_port, out_port):
+def _split_at_corners(
+    component, spine, bend_for, *, only_90, off_grid, in_port, out_port
+):
     """Place a bend on every corner of one ``spine`` and return the leftover
     straight spines.
 
@@ -513,14 +536,14 @@ def _split_at_corners(component, spine, bend_for, *, only_90, off_grid,
     placements: list[tuple] = []
     for i in range(1, len(points) - 1):
         prev, corner, nxt = points[i - 1], points[i], points[i + 1]
-        u = _unit(corner - prev)     # direction travelled into the corner
-        v = _unit(nxt - corner)      # direction travelled out of it
+        u = _unit(corner - prev)  # direction travelled into the corner
+        v = _unit(nxt - corner)  # direction travelled out of it
 
         # Dot product is 1 for a straight-through vertex (a redundant point on
         # a straight run), -1 for a full reversal, and cos(angle) otherwise.
         dot = float(np.dot(u, v))
         if dot > 1.0 - 1e-6:
-            continue                 # collinear: no turn, so no bend
+            continue  # collinear: no turn, so no bend
         if only_90 and abs(dot) > 1e-6:
             # The Manhattan rule only places 90-degree bends; refuse loudly
             # rather than place something wrong.
@@ -538,11 +561,12 @@ def _split_at_corners(component, spine, bend_for, *, only_90, off_grid,
         angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
         cross = float(u[0] * v[1] - u[1] * v[0])
         bend = bend_for(angle if cross > 0 else -angle)
-        x, y, theta, reflection = _bend_transform(
-            bend, in_port, out_port, corner, u, v)
+        x, y, theta, reflection = _bend_transform(bend, in_port, out_port, corner, u, v)
         pin, pout = bend.ports[in_port], bend.ports[out_port]
-        bends[i] = (_transformed_center(pin.center, x, y, theta, reflection, off_grid),
-                    _transformed_center(pout.center, x, y, theta, reflection, off_grid))
+        bends[i] = (
+            _transformed_center(pin.center, x, y, theta, reflection, off_grid),
+            _transformed_center(pout.center, x, y, theta, reflection, off_grid),
+        )
         placements.append((i, bend, x, y, theta, reflection))
 
     # Walk the segments, checking that every bend fits. On a failure, place
@@ -554,7 +578,7 @@ def _split_at_corners(component, spine, bend_for, *, only_90, off_grid,
         seg_len = math.hypot(float(seg[0]), float(seg[1]))
         if seg_len < _EPS:
             raise ValueError(f"spine has a zero-length segment at vertex {k}")
-        d = seg / seg_len            # unit direction of this segment
+        d = seg / seg_len  # unit direction of this segment
 
         # Where this segment starts and ends once the bends took their
         # pieces: a bend's out-port (in-port) at a corner with a bend, else the
@@ -577,15 +601,20 @@ def _split_at_corners(component, spine, bend_for, *, only_90, off_grid,
     # consecutive boundary ports (the spine's ends and the placed bends' ports).
     placed = {}
     for i, bend, x, y, theta, reflection in placements:
-        placed[i] = _add_ref(component, bend, x, y, angle=theta,
-                             reflection=reflection, off_grid=off_grid)
+        placed[i] = _add_ref(
+            component, bend, x, y, angle=theta, reflection=reflection, off_grid=off_grid
+        )
     leftover: list[Spine] = []
     begin, begin_port = 0, spine.start
     for i in [*sorted(placed), last]:
         end_port = placed[i].ports[in_port] if i in placed else spine.end
-        _piece(component, leftover,
-               [begin_port.center, *points[begin + 1:i], end_port.center],
-               begin_port, end_port)
+        _piece(
+            component,
+            leftover,
+            [begin_port.center, *points[begin + 1 : i], end_port.center],
+            begin_port,
+            end_port,
+        )
         if i in placed:
             begin, begin_port = i, placed[i].ports[out_port]
     return leftover
@@ -595,7 +624,9 @@ def _piece(component, leftover, points, start, end) -> None:
     """Hand on the piece of spine from port `start` to port `end`, or link the
     two ports directly when the piece has no length."""
     points = _dedupe(points)
-    length = float(np.sum(np.hypot(*np.diff(points, axis=0).T))) if len(points) > 1 else 0.0
+    length = (
+        float(np.sum(np.hypot(*np.diff(points, axis=0).T))) if len(points) > 1 else 0.0
+    )
     # Shorter than half a grid step is no length: the two ports coincide.
     if length < 5e-4:
         link(component, start, end)
@@ -623,8 +654,16 @@ def _handed(bend, bend_reflected):
     return lambda turn: bend if turn > 0 else bend_reflected
 
 
-def place_bends_at_corners(component, spine, bend, bend_reflected=None, *,
-                          off_grid=False, in_port="o1", out_port="o2"):
+def place_bends_at_corners(
+    component,
+    spine,
+    bend,
+    bend_reflected=None,
+    *,
+    off_grid=False,
+    in_port="o1",
+    out_port="o2",
+):
     """Place ``bend`` on every 90-degree corner of ``spine``, into ``component``.
 
     The Manhattan rule: ``bend`` is one *realized* 90-degree cell -- say
@@ -647,14 +686,21 @@ def place_bends_at_corners(component, spine, bend, bend_reflected=None, *,
     adapt = _handed(bend, bend_reflected)
     leftover: list[Spine] = []
     for one in batch:
-        leftover.extend(_split_at_corners(
-            component, one, adapt,
-            only_90=True, off_grid=off_grid, in_port=in_port, out_port=out_port))
+        leftover.extend(
+            _split_at_corners(
+                component,
+                one,
+                adapt,
+                only_90=True,
+                off_grid=off_grid,
+                in_port=in_port,
+                out_port=out_port,
+            )
+        )
     return leftover
 
 
-def place_bends(component, spine, bend, *, off_grid=False,
-                in_port="o1", out_port="o2"):
+def place_bends(component, spine, bend, *, off_grid=False, in_port="o1", out_port="o2"):
     """Place a bend on every corner of ``spine``, at any angle.
 
     The non-Manhattan counterpart of :func:`place_bends_at_corners`. ``bend``
@@ -676,9 +722,17 @@ def place_bends(component, spine, bend, *, off_grid=False,
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     leftover: list[Spine] = []
     for one in batch:
-        leftover.extend(_split_at_corners(
-            component, one, bend,
-            only_90=False, off_grid=off_grid, in_port=in_port, out_port=out_port))
+        leftover.extend(
+            _split_at_corners(
+                component,
+                one,
+                bend,
+                only_90=False,
+                off_grid=off_grid,
+                in_port=in_port,
+                out_port=out_port,
+            )
+        )
     return leftover
 
 
@@ -687,9 +741,17 @@ def place_bends(component, spine, bend, *, off_grid=False,
 # ---------------------------------------------------------------------------
 
 
-def place_straights(component, spine, straight, *, length_param="length",
-                    cross_section_param="cross_section", off_grid=False,
-                    in_port="o1", out_port="o2"):
+def place_straights(
+    component,
+    spine,
+    straight,
+    *,
+    length_param="length",
+    cross_section_param="cross_section",
+    off_grid=False,
+    in_port="o1",
+    out_port="o2",
+):
     """Place ``straight`` on every straight, uniform-cross-section span, into
     ``component``, and return the spans it could not place.
 
@@ -751,11 +813,13 @@ def place_straights(component, spine, straight, *, length_param="length",
         # The straight pcell is drawn along +x with `o1` at the origin, so its
         # length is the span length, its cross-section is the span's, and a
         # single rotation lays it from `a` to `b`.
-        cell = straight(**{length_param: length,
-                           cross_section_param: one.start.cross_section})
+        cell = straight(
+            **{length_param: length, cross_section_param: one.start.cross_section}
+        )
         angle = math.degrees(math.atan2(float(b[1] - a[1]), float(b[0] - a[0])))
-        ref = _add_ref(component, cell, float(a[0]), float(a[1]), angle=angle,
-                       off_grid=off_grid)
+        ref = _add_ref(
+            component, cell, float(a[0]), float(a[1]), angle=angle, off_grid=off_grid
+        )
         link(component, one.start, ref.ports[in_port])
         link(component, ref.ports[out_port], one.end)
 
@@ -782,8 +846,17 @@ def _compatible(a, b) -> bool:
     return a == b
 
 
-def place_tapers(component, spine, transition, *, prefer=None, at="start",
-                 off_grid=False, in_port="o1", out_port="o2"):
+def place_tapers(
+    component,
+    spine,
+    transition,
+    *,
+    prefer=None,
+    at="start",
+    off_grid=False,
+    in_port="o1",
+    out_port="o2",
+):
     """Place a transition cell on every *straight* span whose ends disagree.
 
     The mirror image of :func:`place_straights`: where a plain straight claims
@@ -861,8 +934,9 @@ def place_tapers(component, spine, transition, *, prefer=None, at="start",
         # check is exact (`_compatible`), which is what distinguishes a strip
         # from a rib.
         cell = transition(start_xs, end_xs)
-        if (not _compatible(cell.ports[in_port].cross_section, start_xs)
-                or not _compatible(cell.ports[out_port].cross_section, end_xs)):
+        if not _compatible(
+            cell.ports[in_port].cross_section, start_xs
+        ) or not _compatible(cell.ports[out_port].cross_section, end_xs):
             leftover.append(one)
             continue
 
@@ -870,10 +944,11 @@ def place_tapers(component, spine, transition, *, prefer=None, at="start",
         # ports. This is what a fixed slope made the length, read back off the
         # cell instead of guessed from the widths here.
         pin, pout = cell.ports[in_port], cell.ports[out_port]
-        taper_len = math.hypot(float(pout.center[0] - pin.center[0]),
-                               float(pout.center[1] - pin.center[1]))
+        taper_len = math.hypot(
+            float(pout.center[0] - pin.center[0]), float(pout.center[1] - pin.center[1])
+        )
         if taper_len < _EPS:
-            leftover.append(one)          # degenerate transition
+            leftover.append(one)  # degenerate transition
             continue
         if taper_len > span + _EPS:
             # Fixed slope, so it cannot be squeezed into a shorter span.
@@ -897,8 +972,9 @@ def place_tapers(component, spine, transition, *, prefer=None, at="start",
             t0 = b - d * taper_len
         else:  # center
             t0 = (a + b) / 2.0 - d * (taper_len / 2.0)
-        ref = _add_ref(component, cell, float(t0[0]), float(t0[1]), angle=angle,
-                       off_grid=off_grid)
+        ref = _add_ref(
+            component, cell, float(t0[0]), float(t0[1]), angle=angle, off_grid=off_grid
+        )
         tin, tout = ref.ports[in_port], ref.ports[out_port]
         _piece(component, leftover, [a, tin.center], one.start, tin)
         _piece(component, leftover, [tout.center, b], tout, one.end)
@@ -938,7 +1014,7 @@ def _turns(points) -> list[tuple[int, float]]:
         dot = float(np.dot(u, v))
         angle = math.degrees(math.atan2(cross, dot))
         if abs(angle) < 1e-6:
-            continue                       # straight-through vertex
+            continue  # straight-through vertex
         turns.append((i, angle))
     return turns
 
@@ -954,7 +1030,7 @@ def _collinear_between(points, i, j) -> bool:
     if length < _EPS:
         return False
     d = d / length
-    for v in points[i + 1:j]:
+    for v in points[i + 1 : j]:
         offset = (v - b) - float(np.dot(v - b, d)) * d
         if math.hypot(float(offset[0]), float(offset[1])) > 1e-6:
             return False
@@ -972,8 +1048,9 @@ def _dedupe(points) -> np.ndarray:
     return np.array(out, dtype=float)
 
 
-def _place_sbends_on_spine(component, spine, sbend, max_offset, in_port, out_port,
-                           off_grid=False):
+def _place_sbends_on_spine(
+    component, spine, sbend, max_offset, in_port, out_port, off_grid=False
+):
     """Place the leftmost S-bend-fitting step of one spine, then recurse on
     the two sides.
 
@@ -984,8 +1061,13 @@ def _place_sbends_on_spine(component, spine, sbend, max_offset, in_port, out_por
     """
     points = np.asarray(spine.points, dtype=float)
     for k in range(len(points) - 1):
-        if math.hypot(float(points[k + 1][0] - points[k][0]),
-                      float(points[k + 1][1] - points[k][1])) < _EPS:
+        if (
+            math.hypot(
+                float(points[k + 1][0] - points[k][0]),
+                float(points[k + 1][1] - points[k][1]),
+            )
+            < _EPS
+        ):
             raise ValueError("place_sbends got a zero-length segment")
     # The profiles the route carries; an S-bend on either is a legal join, and
     # a profile change either side of it is a transition for a later pass.
@@ -1003,15 +1085,15 @@ def _place_sbends_on_spine(component, spine, sbend, max_offset, in_port, out_por
             continue
 
         b, c = points[i], points[j]
-        u = _unit(b - points[i - 1])       # direction travelled into the first corner
-        theta = abs(turn_i)                # the turn at each corner
+        u = _unit(b - points[i - 1])  # direction travelled into the first corner
+        theta = abs(turn_i)  # the turn at each corner
         if theta > 90.0 + 1e-6:
             # Only *forward* steps. An S-bend is a forward-only offset, so if
             # the middle leg points back along the incoming direction (the
             # spine doubles back) the S-bend would straighten it rather than
             # follow it. Leave such a step to the bend pass.
             continue
-        m = math.hypot(float(c[0] - b[0]), float(c[1] - b[1]))   # middle leg
+        m = math.hypot(float(c[0] - b[0]), float(c[1] - b[1]))  # middle leg
         if m < _EPS:
             continue
 
@@ -1022,22 +1104,24 @@ def _place_sbends_on_spine(component, spine, sbend, max_offset, in_port, out_por
         # function of the turn angle for arbitrary corners.
         bound = max_offset(theta) if callable(max_offset) else max_offset
         if m >= bound - _EPS:
-            continue                       # two bends fit here
+            continue  # two bends fit here
 
         # The lateral offset the S-bend must make: the middle leg's component
         # perpendicular to the incoming direction.
-        n = np.array([-u[1], u[0]])        # left of the incoming direction
-        offset = float(np.dot(c - b, n))   # signed
+        n = np.array([-u[1], u[0]])  # left of the incoming direction
+        offset = float(np.dot(c - b, n))  # signed
         if abs(offset) < _EPS:
             continue
 
         # The adapter owns the cell's length and handedness: it is parametric
         # on the *signed* offset, so the cell it builds already offsets to the
         # right side and the pass never reflects.
-        cell = sbend(gf._snap(offset))        # on the grid, as a cell key
+        cell = sbend(gf._snap(offset))  # on the grid, as a cell key
         pin, pout = cell.ports[in_port], cell.ports[out_port]
-        if not (any(_compatible(pin.cross_section, xs) for xs in profiles)
-                and any(_compatible(pout.cross_section, xs) for xs in profiles)):
+        if not (
+            any(_compatible(pin.cross_section, xs) for xs in profiles)
+            and any(_compatible(pout.cross_section, xs) for xs in profiles)
+        ):
             continue
 
         # Measure the cell back: length along its axis, offset to the side.
@@ -1045,46 +1129,63 @@ def _place_sbends_on_spine(component, spine, sbend, max_offset, in_port, out_por
         length = float(d[0])
         cell_offset = abs(float(d[1]))
         if length <= _EPS or abs(cell_offset - abs(offset)) > 1e-3:
-            continue                       # adapter did not make this offset
+            continue  # adapter did not make this offset
 
         # Center the S-bend's length on the midpoint of the two corners (for 90
         # degrees that is the shared corner coordinate, as before). `p` is the
         # start's distance along the incoming leg from the previous vertex.
         a = math.hypot(float(b[0] - points[i - 1][0]), float(b[1] - points[i - 1][1]))
         cos_theta = math.cos(math.radians(theta))
-        c_u = a + m * cos_theta            # the second corner's position along u
+        c_u = a + m * cos_theta  # the second corner's position along u
         p = (a + c_u) / 2.0 - length / 2.0
         # P must lie on the incoming segment AB, and Q on the outgoing CD.
         if p < -_EPS or p > a + _EPS:
             continue
-        d_len = math.hypot(float(points[j + 1][0] - c[0]),
-                           float(points[j + 1][1] - c[1]))
+        d_len = math.hypot(
+            float(points[j + 1][0] - c[0]), float(points[j + 1][1] - c[1])
+        )
         q = p + length
         if q < c_u - _EPS or q > c_u + d_len + _EPS:
             continue
 
         start = points[i - 1] + p * u
         angle = math.degrees(math.atan2(float(u[1]), float(u[0])))
-        ref = _add_ref(component, cell, float(start[0]), float(start[1]),
-                       angle=angle, off_grid=off_grid)
+        ref = _add_ref(
+            component,
+            cell,
+            float(start[0]),
+            float(start[1]),
+            angle=angle,
+            off_grid=off_grid,
+        )
 
         # Split at the placed cell's two ports and recurse on each side: the
         # pieces end at those ports.
         placed_in, placed_out = ref.ports[in_port], ref.ports[out_port]
         sides: list[Spine] = []
-        _piece(component, sides, [*points[:i], placed_in.center], spine.start, placed_in)
-        _piece(component, sides, [placed_out.center, *points[j + 1:]], placed_out, spine.end)
+        _piece(
+            component, sides, [*points[:i], placed_in.center], spine.start, placed_in
+        )
+        _piece(
+            component,
+            sides,
+            [placed_out.center, *points[j + 1 :]],
+            placed_out,
+            spine.end,
+        )
         leftover: list[Spine] = []
         for side in sides:
             leftover += _place_sbends_on_spine(
-                component, side, sbend, max_offset, in_port, out_port, off_grid)
+                component, side, sbend, max_offset, in_port, out_port, off_grid
+            )
         return leftover
 
-    return [spine]                         # no fit: hand the whole spine on
+    return [spine]  # no fit: hand the whole spine on
 
 
-def place_sbends(component, spine, sbend, *, max_offset, off_grid=False,
-                 in_port="o1", out_port="o2"):
+def place_sbends(
+    component, spine, sbend, *, max_offset, off_grid=False, in_port="o1", out_port="o2"
+):
     """Replace S-bend-fitting steps with ``sbend``, before the bend pass.
 
     ``sbend`` is an adapter parametric on the **signed** offset:
@@ -1117,8 +1218,11 @@ def place_sbends(component, spine, sbend, *, max_offset, off_grid=False,
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     leftover: list[Spine] = []
     for one in batch:
-        leftover.extend(_place_sbends_on_spine(
-            component, one, sbend, max_offset, in_port, out_port, off_grid))
+        leftover.extend(
+            _place_sbends_on_spine(
+                component, one, sbend, max_offset, in_port, out_port, off_grid
+            )
+        )
     return leftover
 
 
@@ -1139,8 +1243,12 @@ def _segments(points):
     pts = np.asarray(points, dtype=float)
     cum = [0.0]
     for k in range(len(pts) - 1):
-        cum.append(cum[-1] + math.hypot(float(pts[k + 1][0] - pts[k][0]),
-                                        float(pts[k + 1][1] - pts[k][1])))
+        cum.append(
+            cum[-1]
+            + math.hypot(
+                float(pts[k + 1][0] - pts[k][0]), float(pts[k + 1][1] - pts[k][1])
+            )
+        )
     return pts, cum
 
 
@@ -1183,8 +1291,15 @@ def _segment_intersection(p1, p2, q1, q2):
     return t, u, p1 + t * r
 
 
-def place_crossings(component, spine, crossing, *, off_grid=False,
-                    a_ports=("o1", "o3"), b_ports=("o4", "o2")):
+def place_crossings(
+    component,
+    spine,
+    crossing,
+    *,
+    off_grid=False,
+    a_ports=("o1", "o3"),
+    b_ports=("o4", "o2"),
+):
     """Place a crossing wherever two spines cross, then split both there.
 
     The one multi-spine pass. It takes the whole work-list, finds every
@@ -1210,7 +1325,7 @@ def place_crossings(component, spine, crossing, *, off_grid=False,
     """
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     info = [_segments(one.points) for one in batch]
-    consumed = [[] for _ in batch]    # per spine: (s0, s1, port_in, port_out)
+    consumed = [[] for _ in batch]  # per spine: (s0, s1, port_in, port_out)
 
     for a in range(len(batch)):
         for b in range(a + 1, len(batch)):
@@ -1218,8 +1333,7 @@ def place_crossings(component, spine, crossing, *, off_grid=False,
             pb, cb = info[b]
             for ka in range(len(pa) - 1):
                 for kb in range(len(pb) - 1):
-                    hit = _segment_intersection(pa[ka], pa[ka + 1],
-                                                pb[kb], pb[kb + 1])
+                    hit = _segment_intersection(pa[ka], pa[ka + 1], pb[kb], pb[kb + 1])
                     if hit is None:
                         continue
                     t, u, x = hit
@@ -1241,20 +1355,30 @@ def place_crossings(component, spine, crossing, *, off_grid=False,
                     p_out_a = np.asarray(cell.ports[pa_out].center, dtype=float)
                     p_in_b = np.asarray(cell.ports[pb_in].center, dtype=float)
                     p_out_b = np.asarray(cell.ports[pb_out].center, dtype=float)
-                    for xs_a, xs_b in ((cell.ports[pa_in].cross_section, batch[a].start.cross_section),
-                                       (cell.ports[pa_out].cross_section, batch[a].end.cross_section),
-                                       (cell.ports[pb_in].cross_section, batch[b].start.cross_section),
-                                       (cell.ports[pb_out].cross_section, batch[b].end.cross_section)):
+                    for xs_a, xs_b in (
+                        (cell.ports[pa_in].cross_section, batch[a].start.cross_section),
+                        (cell.ports[pa_out].cross_section, batch[a].end.cross_section),
+                        (cell.ports[pb_in].cross_section, batch[b].start.cross_section),
+                        (cell.ports[pb_out].cross_section, batch[b].end.cross_section),
+                    ):
                         if not _compatible(xs_a, xs_b):
                             raise ValueError(
                                 "the crossing cell's ports do not match the "
                                 "route's cross-sections"
                             )
 
-                    da = math.hypot(float(p_out_a[0] - p_in_a[0]),
-                                    float(p_out_a[1] - p_in_a[1])) / 2.0
-                    db = math.hypot(float(p_out_b[0] - p_in_b[0]),
-                                    float(p_out_b[1] - p_in_b[1])) / 2.0
+                    da = (
+                        math.hypot(
+                            float(p_out_a[0] - p_in_a[0]), float(p_out_a[1] - p_in_a[1])
+                        )
+                        / 2.0
+                    )
+                    db = (
+                        math.hypot(
+                            float(p_out_b[0] - p_in_b[0]), float(p_out_b[1] - p_in_b[1])
+                        )
+                        / 2.0
+                    )
                     centre = (p_in_a + p_out_a) / 2.0
 
                     # Center the cell on the crossing, x-axis along the first
@@ -1262,17 +1386,28 @@ def place_crossings(component, spine, crossing, *, off_grid=False,
                     # right-turning second spine needs no reflection.
                     theta = math.atan2(float(u_a[1]), float(u_a[0]))
                     cx, cy = float(centre[0]), float(centre[1])
-                    cx, cy = (cx * math.cos(theta) - cy * math.sin(theta),
-                              cx * math.sin(theta) + cy * math.cos(theta))
-                    ref = _add_ref(component, cell, float(x[0]) - cx, float(x[1]) - cy,
-                                   angle=math.degrees(theta), off_grid=off_grid)
+                    cx, cy = (
+                        cx * math.cos(theta) - cy * math.sin(theta),
+                        cx * math.sin(theta) + cy * math.cos(theta),
+                    )
+                    ref = _add_ref(
+                        component,
+                        cell,
+                        float(x[0]) - cx,
+                        float(x[1]) - cy,
+                        angle=math.degrees(theta),
+                        off_grid=off_grid,
+                    )
 
                     # The arms must lie on the two leg segments, not overrun.
                     s_a = ca[ka] + t * (ca[ka + 1] - ca[ka])
                     s_b = cb[kb] + u * (cb[kb + 1] - cb[kb])
-                    if (s_a - da < ca[ka] - 1e-9 or s_a + da > ca[ka + 1] + 1e-9
-                            or s_b - db < cb[kb] - 1e-9
-                            or s_b + db > cb[kb + 1] + 1e-9):
+                    if (
+                        s_a - da < ca[ka] - 1e-9
+                        or s_a + da > ca[ka + 1] + 1e-9
+                        or s_b - db < cb[kb] - 1e-9
+                        or s_b + db > cb[kb + 1] + 1e-9
+                    ):
                         raise ValueError(
                             f"crossing arm does not fit the leg at "
                             f"{tuple(round(v, 6) for v in x)}"
@@ -1281,31 +1416,48 @@ def place_crossings(component, spine, crossing, *, off_grid=False,
                     # its arm's near end and leaves at the one nearest its far
                     # end.
                     for index, s_mid, half, names, (pts, cum) in (
-                            (a, s_a, da, a_ports, (pa, ca)),
-                            (b, s_b, db, b_ports, (pb, cb))):
+                        (a, s_a, da, a_ports, (pa, ca)),
+                        (b, s_b, db, b_ports, (pb, cb)),
+                    ):
                         near = _point_at(pts, cum, s_mid - half)
-                        ports = sorted((ref.ports[name] for name in names),
-                                       key=lambda port: float(np.hypot(
-                                           *(np.asarray(port.center, float) - near))))
-                        consumed[index].append((s_mid - half, s_mid + half,
-                                                ports[0], ports[1]))
+                        ports = sorted(
+                            (ref.ports[name] for name in names),
+                            key=lambda port: float(
+                                np.hypot(*(np.asarray(port.center, float) - near))
+                            ),
+                        )
+                        consumed[index].append(
+                            (s_mid - half, s_mid + half, ports[0], ports[1])
+                        )
 
     leftover: list[Spine] = []
     for idx, one in enumerate(batch):
         points, cum = info[idx]
         produced = one.start
         prev = 0.0
-        for s0, s1, port_in, port_out in sorted(consumed[idx], key=lambda item: item[0]):
+        for s0, s1, port_in, port_out in sorted(
+            consumed[idx], key=lambda item: item[0]
+        ):
             if s0 < prev - 1e-9:
                 raise ValueError("two crossings are too close on one spine")
             piece = _subspine(points, cum, prev, s0)
-            _piece(component, leftover, [produced.center, *piece[1:-1], port_in.center],
-                   produced, port_in)
+            _piece(
+                component,
+                leftover,
+                [produced.center, *piece[1:-1], port_in.center],
+                produced,
+                port_in,
+            )
             produced = port_out
             prev = s1
         piece = _subspine(points, cum, prev, cum[-1])
-        _piece(component, leftover, [produced.center, *piece[1:-1], one.end.center],
-               produced, one.end)
+        _piece(
+            component,
+            leftover,
+            [produced.center, *piece[1:-1], one.end.center],
+            produced,
+            one.end,
+        )
     return leftover
 
 
@@ -1337,8 +1489,12 @@ def place_extrude(component, spine, *, ports=None):
         if not one.uniform:
             leftover.append(one)
             continue
-        gf.extrude(component, one.start.cross_section, np.asarray(one.points, float),
-                   ports=ports)
+        gf.extrude(
+            component,
+            one.start.cross_section,
+            np.asarray(one.points, float),
+            ports=ports,
+        )
         link(component, one.start, one.end)
     return leftover
 
@@ -1362,12 +1518,14 @@ def _taper_offsets(start_xs, end_xs, points):
     if len(first) != len(last):
         return None
     pts = np.asarray(points, dtype=float)
-    cum = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(pts[:, 0]),
-                                                    np.diff(pts[:, 1])))])
+    cum = np.concatenate(
+        [[0.0], np.cumsum(np.hypot(np.diff(pts[:, 0]), np.diff(pts[:, 1])))]
+    )
     total = cum[-1] if cum[-1] > _EPS else 1.0
     offsets = {}
     for band, ((layer1, low1, high1), (layer2, low2, high2)) in enumerate(
-            zip(first, last)):
+        zip(first, last)
+    ):
         if layer1 != layer2:
             return None
         offsets[band] = (
@@ -1377,8 +1535,9 @@ def _taper_offsets(start_xs, end_xs, points):
     return offsets
 
 
-def place_taper_polygon(component, spine, taper, *, prefer=None, at="start",
-                        ports=None):
+def place_taper_polygon(
+    component, spine, taper, *, prefer=None, at="start", ports=None
+):
     """Place a bounded, fixed-slope width taper as a polygon, leaving uniform
     runs for :func:`place_extrude`.
 
@@ -1417,16 +1576,17 @@ def place_taper_polygon(component, spine, taper, *, prefer=None, at="start",
             taper_pts = _subspine(points, cum, total - length, total)
         offsets = _taper_offsets(start_xs, end_xs, taper_pts)
         if offsets is None:
-            leftover.append(one)          # not a taper: a layer or band change
+            leftover.append(one)  # not a taper: a layer or band change
             continue
-        gf.extrude(component, start_xs, taper_pts,
-                   band_offsets=offsets, ports=ports)
+        gf.extrude(component, start_xs, taper_pts, band_offsets=offsets, ports=ports)
         if length >= total - 5e-4:
             link(component, one.start, one.end)
         elif where == "start":
             cut = _cut(taper_pts, end_xs)
             link(component, one.start, cut)
-            _piece(component, leftover, _subspine(points, cum, length, total), cut, one.end)
+            _piece(
+                component, leftover, _subspine(points, cum, length, total), cut, one.end
+            )
         else:
             rest = _subspine(points, cum, 0.0, total - length)
             cut = _cut(rest, start_xs)
@@ -1478,6 +1638,7 @@ def chain(*materializers):
     then taper" becomes a *single* materializer, which can itself be composed
     with more passes or handed to :func:`place`/:func:`place_all`.
     """
+
     def materialize(component, spines):
         # Start from the work-list and let every pass reduce it. A pass that
         # empties it stops the chain: there is nothing left for later passes.
@@ -1489,6 +1650,7 @@ def chain(*materializers):
             if not leftover:
                 break
         return leftover
+
     return materialize
 
 
@@ -1566,20 +1728,34 @@ def plot_spines(spines, materialized=None):
     width = 0.05
     for one in spines:
         view.add_path((0, 0), width, np.asarray(one.points, dtype=float))
-        for point, cross_section in ((one.points[0], one.start.cross_section),
-                                     (one.points[-1], one.end.cross_section)):
+        for point, cross_section in (
+            (one.points[0], one.start.cross_section),
+            (one.points[-1], one.end.cross_section),
+        ):
             layer = int(md5(cross_section.name.encode()).hexdigest(), 16) % 10 + 1
             x, y = float(point[0]), float(point[1])
             view.add_polygon(
-                [(x - width, y - width), (x - width, y + width),
-                 (x + width, y + width), (x + width, y - width)],
+                [
+                    (x - width, y - width),
+                    (x - width, y + width),
+                    (x + width, y + width),
+                    (x + width, y - width),
+                ],
                 (layer, 0),
             )
     return view.plot()
 
 
-def bends_and_straights(component, spines, *, straight=None, bend=None,
-                        bend_right=None, radius=10.0, transition=None):
+def bends_and_straights(
+    component,
+    spines,
+    *,
+    straight=None,
+    bend=None,
+    bend_right=None,
+    radius=10.0,
+    transition=None,
+):
     """The SDK's fallback bend-and-straight materializer.
 
     `straight`/`bend`/`bend_right` are **encoded references** (a JSON string of
@@ -1599,9 +1775,7 @@ def bends_and_straights(component, spines, *, straight=None, bend=None,
         if encoded:
             return _resolve_pcell(json.loads(encoded))
         return (
-            _resolve_pcell({"definition": fallback, "params": {}})
-            if fallback
-            else None
+            _resolve_pcell({"definition": fallback, "params": {}}) if fallback else None
         )
 
     straight_factory = factory(straight, "gdsfactory.components.straight")
@@ -1628,12 +1802,20 @@ def bends_and_straights(component, spines, *, straight=None, bend=None,
         # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
         # matching for this spine so a multi-spine batch cannot drop it.
         placed = list(component.insts)[before:]
-        domain = getattr(spine.start, "domain", None) or getattr(spine.end, "domain", None)
+        domain = getattr(spine.start, "domain", None) or getattr(
+            spine.end, "domain", None
+        )
         chain = [_route_ports(inst, domain) for inst in placed]
         if any(len(ports) < 2 for ports in chain):
-            _record_route(component, spine.start, spine.end, placed, points=spine.points)
+            _record_route(
+                component, spine.start, spine.end, placed, points=spine.points
+            )
             continue
-        ends = [spine.start, *(port for ports in chain for port in ports[:2]), spine.end]
+        ends = [
+            spine.start,
+            *(port for ports in chain for port in ports[:2]),
+            spine.end,
+        ]
         for first, second in zip(ends[::2], ends[1::2]):
             link(component, first, second)
 
@@ -1644,4 +1826,6 @@ def bends_and_straights(component, spines, *, straight=None, bend=None,
 # must name it at import, with no project store and no project-declared
 # materializer.
 #
-_gdsf.register_factory("materializer", "gdsf.builtin.bends_and_straights", bends_and_straights)
+_gdsf.register_factory(
+    "materializer", "gdsf.builtin.bends_and_straights", bends_and_straights
+)

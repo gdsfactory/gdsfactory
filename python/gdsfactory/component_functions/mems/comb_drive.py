@@ -1,13 +1,25 @@
 """mems.comb_drive: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
 
-def comb_drive(finger_width=0.5, finger_length=10.0, finger_gap=0.5, n_fingers=20, finger_overlap=5.0, shuttle_width=5.0, shuttle_length=30.0, spring_width=0.5, spring_length=20.0, n_spring_folds=4, anchor_size=10.0, layer="WG"):
+def comb_drive(
+    finger_width=0.5,
+    finger_length=10.0,
+    finger_gap=0.5,
+    n_fingers=20,
+    finger_overlap=5.0,
+    shuttle_width=5.0,
+    shuttle_length=30.0,
+    spring_width=0.5,
+    spring_length=20.0,
+    n_spring_folds=4,
+    anchor_size=10.0,
+    layer="WG",
+):
     """Returns a comb drive actuator with interdigitated fingers and folded springs.
 
     A central shuttle with comb fingers on both sides, fixed electrodes
@@ -44,8 +56,22 @@ def comb_drive(finger_width=0.5, finger_length=10.0, finger_gap=0.5, n_fingers=2
         _box(c, lay, shl, fy, shl + finger_length, fy + finger_width)
         _box(c, lay, -shl - finger_length, fy, -shl, fy + finger_width)
     bar_x = shl + 2 * finger_length - finger_overlap
-    _box(c, lay, bar_x, -height / 2 - shuttle_width, bar_x + shuttle_width, height / 2 + shuttle_width)
-    _box(c, lay, -bar_x - shuttle_width, -height / 2 - shuttle_width, -bar_x, height / 2 + shuttle_width)
+    _box(
+        c,
+        lay,
+        bar_x,
+        -height / 2 - shuttle_width,
+        bar_x + shuttle_width,
+        height / 2 + shuttle_width,
+    )
+    _box(
+        c,
+        lay,
+        -bar_x - shuttle_width,
+        -height / 2 - shuttle_width,
+        -bar_x,
+        height / 2 + shuttle_width,
+    )
     for i in range(n_fingers):
         fy = start_y + i * pitch + finger_width + finger_gap
         _box(c, lay, bar_x - finger_length, fy, bar_x, fy + finger_width)
@@ -60,13 +86,24 @@ def comb_drive(finger_width=0.5, finger_length=10.0, finger_gap=0.5, n_fingers=2
                 _box(c, lay, x - sw, y, x + sw, y_end)
                 if fold < n_spring_folds - 1:
                     next_x = x + x_sign * fold_pitch
-                    _box(c, lay, min(x, next_x) - sw, y_end - sw, max(x, next_x) + sw, y_end + sw)
+                    _box(
+                        c,
+                        lay,
+                        min(x, next_x) - sw,
+                        y_end - sw,
+                        max(x, next_x) + sw,
+                        y_end + sw,
+                    )
                     x, direction = next_x, -direction
                 y = y_end
     for x_sign in (1, -1):
         for y_sign in (1, -1):
             last_x = x_sign * shl * 0.5 + (n_spring_folds - 1) * x_sign * fold_pitch
-            last_y = y_sign * (shw + spring_length) if n_spring_folds % 2 == 1 else y_sign * shw
+            last_y = (
+                y_sign * (shw + spring_length)
+                if n_spring_folds % 2 == 1
+                else y_sign * shw
+            )
             y0 = last_y - anchor_size / 2 * y_sign + anchor_size * y_sign / 2
             y1 = last_y + anchor_size / 2 * y_sign + anchor_size * y_sign / 2
             _box(c, lay, last_x - anchor_size / 2, y0, last_x + anchor_size / 2, y1)

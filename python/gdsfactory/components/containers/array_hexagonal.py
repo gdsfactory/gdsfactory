@@ -2,8 +2,11 @@ import gdsfactory as gf
 from gdsfactory.component_functions.shapes.circle import circle
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def array_hexagonal(component="circle", columns=10, rows=10, pitch=25.0, centered=True, add_ports=True):
+def array_hexagonal(
+    component="circle", columns=10, rows=10, pitch=25.0, centered=True, add_ports=True
+):
     """Returns a hexagonal close-packed array of components.
 
     Even rows are placed normally, odd rows are offset by pitch/2.
@@ -22,4 +25,11 @@ def array_hexagonal(component="circle", columns=10, rows=10, pitch=25.0, centere
         offset by `pitch/2`, rows `pitch*sqrt(3)/2` apart. gdsfactory9's default
         component is `circle`; here it is a component-reference parameter.
     """
-    return cf.array_hexagonal(component=component, columns=columns, rows=rows, pitch=pitch, centered=centered, add_ports=add_ports)
+    return cf.array_hexagonal(
+        component=component,
+        columns=columns,
+        rows=rows,
+        pitch=pitch,
+        centered=centered,
+        add_ports=add_ports,
+    )

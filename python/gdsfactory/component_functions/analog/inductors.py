@@ -1,6 +1,5 @@
 """analog.inductors: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -22,7 +21,9 @@ def inductor(
     layer_metal="M3",
     layer_inductor="M1",
     layer_metal_pin="WG_PIN",
-    layers_no_fill=("DEVREC", "NO_TILE_SI"), *, rectangle
+    layers_no_fill=("DEVREC", "NO_TILE_SI"),
+    *,
+    rectangle,
 ):
     """Create a 2-turn inductor.
 
@@ -62,9 +63,26 @@ def inductor(
         points.append((r * math.cos(angle), r * math.sin(angle) + centre_y))
     points.append((-space / 2, centre_y - r * math.cos(eighth / 2)))
     c = gf.Component("inductor")
-    start = round(math.degrees(math.atan2(points[1][1] - points[0][1], points[1][0] - points[0][0])), 6)
-    end = round(math.degrees(math.atan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])), 6)
-    sweep(c, points, metal_routing(width=w, layer=layer_metal), start, end, ports=("o1", "o2"))
+    start = round(
+        math.degrees(
+            math.atan2(points[1][1] - points[0][1], points[1][0] - points[0][0])
+        ),
+        6,
+    )
+    end = round(
+        math.degrees(
+            math.atan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])
+        ),
+        6,
+    )
+    sweep(
+        c,
+        points,
+        metal_routing(width=w, layer=layer_metal),
+        start,
+        end,
+        ports=("o1", "o2"),
+    )
     length = 2 * r + s
     lead = gf.get_cell(rectangle)(size=(s, length), layer=layer_metal)
     (c << lead).move((-s - s / 2, 0))
@@ -73,7 +91,13 @@ def inductor(
     c.add_port("P1", -s, s, 270, gf.rect(metal, s))
     c.add_port("P2", s, s, 270, gf.rect(metal, s))
     r_outer = (d / 2 + length) / math.cos(eighth / 2)
-    octagon = [(r_outer * math.cos(i * eighth + eighth / 2), r_outer * math.sin(i * eighth + eighth / 2) + centre_y) for i in range(8)]
+    octagon = [
+        (
+            r_outer * math.cos(i * eighth + eighth / 2),
+            r_outer * math.sin(i * eighth + eighth / 2) + centre_y,
+        )
+        for i in range(8)
+    ]
     c.add_polygon(octagon, get_layer(layer_inductor))
     for layer in layers_no_fill:
         c.add_polygon(octagon, get_layer(layer))

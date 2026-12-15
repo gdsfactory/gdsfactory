@@ -23,6 +23,7 @@ def assert_xor_fails(
 
 _gds_dir = Path(__file__).parent / "gds"
 
+
 def test_xor1(capsys: pytest.CaptureFixture[Any]) -> None:
     """Assert that the XOR flags the layer with A not B differences."""
     ref_gds = _gds_dir / "big_rect.gds"
@@ -143,4 +144,3 @@ def test_diff_missing_layer(tmp_path: Path) -> None:
     assert layer.polygon_count_ref == 1
 
     gf.clear_cache()
-

@@ -329,7 +329,9 @@ def test_tech_inheriting_consumer_shares_venv_pdk_store(tmp_path: Path) -> None:
     assert store_names == ["fakepdk.cband"]
 
 
-def test_import_resolves_no_store_and_the_default_follows_the_package(tmp_path: Path) -> None:
+def test_import_resolves_no_store_and_the_default_follows_the_package(
+    tmp_path: Path,
+) -> None:
     """Importing gdsfactory10 picks no store (choosing one must not scan the project or
     its `.venv`); the default, resolved on first use, is the library the
     project's own package declares."""
@@ -381,4 +383,3 @@ def test_open_store_releases_previous_session(tmp_path: Path) -> None:
         """,
     )
     assert out == "ok"
-

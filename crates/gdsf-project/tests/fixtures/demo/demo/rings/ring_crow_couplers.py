@@ -4,8 +4,15 @@ from gdsfactory.component_functions.couplers.coupler import coupler
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-double')
-def ring_crow_couplers(radius=(10.0, 10.0, 10.0), bends=None, ring_cross_sections=None, couplers=None, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="ring-double")
+def ring_crow_couplers(
+    radius=(10.0, 10.0, 10.0),
+    bends=None,
+    ring_cross_sections=None,
+    couplers=None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Coupled ring resonators with coupler components between gaps.
 
     Args:
@@ -49,4 +56,10 @@ def ring_crow_couplers(radius=(10.0, 10.0, 10.0), bends=None, ring_cross_section
         corresponding `radius` and `ring_cross_sections`. `o1`/`o2` are the lowest
         coupler's west and east ends, `o3`/`o4` the highest's.
     """
-    return cf.ring_crow_couplers(radius=radius, bends=bends, ring_cross_sections=ring_cross_sections, couplers=couplers, cross_section=cross_section)
+    return cf.ring_crow_couplers(
+        radius=radius,
+        bends=bends,
+        ring_cross_sections=ring_cross_sections,
+        couplers=couplers,
+        cross_section=cross_section,
+    )

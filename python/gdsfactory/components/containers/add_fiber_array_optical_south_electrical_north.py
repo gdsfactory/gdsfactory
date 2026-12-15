@@ -1,6 +1,8 @@
 import gdsfactory as gf
 from gdsfactory import routing
-from gdsfactory.component_functions.containers.add_fiber_array_optical_south_electrical_north import AddFiberArrayOpticalSouthElectricalNorthOptions
+from gdsfactory.component_functions.containers.add_fiber_array_optical_south_electrical_north import (
+    AddFiberArrayOpticalSouthElectricalNorthOptions,
+)
 from gdsfactory.component_functions.containers.array_component import array
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.pads.pad import pad
@@ -8,8 +10,24 @@ from gdsfactory.component_functions.xsections import metal_routing, strip
 import gdsfactory.component_functions as cf
 from typing import Unpack
 
+
 @gf.cell
-def add_fiber_array_optical_south_electrical_north(component='straight_heater_metal', pad="pad", grating_coupler='grating_coupler_te', cross_section_metal: gf.cross_section.CrossSectionSpec="metal_routing", with_loopback=True, pad_pitch=100.0, pitch=127.0, pad_gc_spacing=250.0, electrical_port_names=(), electrical_port_orientation=90.0, npads=0, port_types_grating_couplers=None, auto_taper_pads=True, **kwargs: Unpack[AddFiberArrayOpticalSouthElectricalNorthOptions]):
+def add_fiber_array_optical_south_electrical_north(
+    component="straight_heater_metal",
+    pad="pad",
+    grating_coupler="grating_coupler_te",
+    cross_section_metal: gf.cross_section.CrossSectionSpec = "metal_routing",
+    with_loopback=True,
+    pad_pitch=100.0,
+    pitch=127.0,
+    pad_gc_spacing=250.0,
+    electrical_port_names=(),
+    electrical_port_orientation=90.0,
+    npads=0,
+    port_types_grating_couplers=None,
+    auto_taper_pads=True,
+    **kwargs: Unpack[AddFiberArrayOpticalSouthElectricalNorthOptions],
+):
     """Returns a fiber array with Optical gratings on South and Electrical pads on North.
 
     This a test configuration for DC pads.
@@ -67,4 +85,20 @@ def add_fiber_array_optical_south_electrical_north(component='straight_heater_me
         An optical fiber array on the south and electrical pads on the north, as
         gdsfactory9's container of the same name.
     """
-    return cf.add_fiber_array_optical_south_electrical_north(component=component, pad=pad, grating_coupler=grating_coupler, cross_section_metal=cross_section_metal, with_loopback=with_loopback, pad_pitch=pad_pitch, pitch=pitch, pad_gc_spacing=pad_gc_spacing, electrical_port_names=electrical_port_names, electrical_port_orientation=electrical_port_orientation, npads=npads, port_types_grating_couplers=port_types_grating_couplers, auto_taper_pads=auto_taper_pads, array="array", **kwargs)
+    return cf.add_fiber_array_optical_south_electrical_north(
+        component=component,
+        pad=pad,
+        grating_coupler=grating_coupler,
+        cross_section_metal=cross_section_metal,
+        with_loopback=with_loopback,
+        pad_pitch=pad_pitch,
+        pitch=pitch,
+        pad_gc_spacing=pad_gc_spacing,
+        electrical_port_names=electrical_port_names,
+        electrical_port_orientation=electrical_port_orientation,
+        npads=npads,
+        port_types_grating_couplers=port_types_grating_couplers,
+        auto_taper_pads=auto_taper_pads,
+        array="array",
+        **kwargs,
+    )

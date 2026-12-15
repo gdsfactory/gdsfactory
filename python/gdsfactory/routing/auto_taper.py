@@ -9,6 +9,7 @@ the project's store and its far port returned.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import CrossSectionSpec, LayerTransitions, Port, Ports
@@ -101,14 +102,20 @@ def add_auto_tapers(
         if taper is None:
             same_layer = getattr(port, "layer", None) == layer
             width = getattr(port, "width", None)
-            if not same_layer or width is None or abs(float(width) - float(target_width)) < 1e-9:
+            if (
+                not same_layer
+                or width is None
+                or abs(float(width) - float(target_width)) < 1e-9
+            ):
                 result.append(port)
                 continue
             taper = layer_transitions.get(layer, WIDTH_TAPER)
         reverse = bool(getattr(taper, "reverse", False))
         taper_name = taper if isinstance(taper, str) else getattr(taper, "name", taper)
         result.append(
-            _place_taper(component, port, target_width, taper_name, reverse, cross_section)
+            _place_taper(
+                component, port, target_width, taper_name, reverse, cross_section
+            )
         )
     return result
 

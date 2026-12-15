@@ -1,6 +1,5 @@
 """containers.splitter_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 from gdsfactory import routing
 
@@ -9,8 +8,14 @@ from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 from gdsfactory.component_functions.xsections import strip
 
 
-def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s="bend_s",
-                  bend_s_xsize=0.0, cross_section="strip"):
+def splitter_tree(
+    coupler="mmi1x2",
+    noutputs=4,
+    spacing=(90.0, 50.0),
+    bend_s="bend_s",
+    bend_s_xsize=0.0,
+    cross_section="strip",
+):
     """Tree of power splitters.
 
     Args:
@@ -45,11 +50,16 @@ def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s="be
     coupler = _as_component(coupler)
 
     def by_orientation(orientation):
-        key = {0: lambda port: -port.y, 180: lambda port: port.y,
-               90: lambda port: port.x, 270: lambda port: -port.x}[orientation]
+        key = {
+            0: lambda port: -port.y,
+            180: lambda port: port.y,
+            90: lambda port: port.x,
+            270: lambda port: -port.x,
+        }[orientation]
         waveguide_layer = gf.get_layer("WG")[0]
         optical = (
-            port for port in coupler.ports
+            port
+            for port in coupler.ports
             if not port.cross_section_name.startswith("gdsf.builtin.")
             or f"layer={waveguide_layer}," in port.cross_section_name
         )
@@ -67,12 +77,14 @@ def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s="be
     bend = None
     if bend_s:
         dy_coupler_ports = abs(
-            coupler.ports[e0_port_name].center[1] - coupler.ports[e1_port_name].center[1]
+            coupler.ports[e0_port_name].center[1]
+            - coupler.ports[e1_port_name].center[1]
         )
         bend_s_ysize = dy / 4 - dy_coupler_ports / 2
         bend_s_xsize = bend_s_xsize or dx
         bend = gf.get_component(
-            bend_s, cross_section=cross_section,
+            bend_s,
+            cross_section=cross_section,
             size=(bend_s_xsize, bend_s_ysize),
         )
 
@@ -102,7 +114,12 @@ def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s="be
                 )
             if cols > col > 0:
                 for port in ref.ports:
-                    if port.name not in ["o1", e0_port_name, e1_port_name, w0_port_name]:
+                    if port.name not in [
+                        "o1",
+                        e0_port_name,
+                        e1_port_name,
+                        w0_port_name,
+                    ]:
                         c.add_port(f"{port.name}_{col}_{i}", port=port)
                         i += 1
             if col == cols - 1 and bend is None:
@@ -137,4 +154,6 @@ def switch_tree(*, mzi1x2_2x2_heater, splitter_tree):
 
           dx
     """
-    return gf.get_cell(splitter_tree)(coupler=gf.get_cell(mzi1x2_2x2_heater)(), spacing=(500.0, 100.0))
+    return gf.get_cell(splitter_tree)(
+        coupler=gf.get_cell(mzi1x2_2x2_heater)(), spacing=(500.0, 100.0)
+    )

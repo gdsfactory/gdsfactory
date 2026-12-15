@@ -7,7 +7,7 @@ import gdsfactory as gf
     "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which equals the placed cells' summed "
-    "`info[\"length\"]` here (170.405 µm at radius 20, 171.087 at 50)"
+    '`info["length"]` here (170.405 µm at radius 20, 171.087 at 50)'
 )
 @pytest.mark.parametrize("radius", [20.0, 50.0])
 def test_radius_override_reaches_the_target(radius: float) -> None:

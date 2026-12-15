@@ -207,7 +207,10 @@ def nelder_mead(func, x0, xatol=1e-4, fatol=1e-4, maxiter=None):
     sim, fsim = sim[order], fsim[order]
     iterations = 1
     while iterations < maxiter:
-        if np.max(np.abs(sim[1:] - sim[0])) <= xatol and np.max(np.abs(fsim[0] - fsim[1:])) <= fatol:
+        if (
+            np.max(np.abs(sim[1:] - sim[0])) <= xatol
+            and np.max(np.abs(fsim[0] - fsim[1:])) <= fatol
+        ):
             break
         centroid = np.add.reduce(sim[:-1], 0) / n
         reflected = (1.0 + rho) * centroid - rho * sim[-1]
@@ -266,8 +269,11 @@ def cubic_spline(x, y, xnew):
         i = min(max(int(np.searchsorted(x, value, side="right")) - 1, 0), n - 1)
         before, after = (x[i + 1] - value) / h[i], (value - x[i]) / h[i]
         result[k] = (
-            before * y[i] + after * y[i + 1]
-            + ((before**3 - before) * m[i] + (after**3 - after) * m[i + 1]) * h[i] ** 2 / 6
+            before * y[i]
+            + after * y[i + 1]
+            + ((before**3 - before) * m[i] + (after**3 - after) * m[i + 1])
+            * h[i] ** 2
+            / 6
         )
     return result
 
@@ -298,4 +304,6 @@ def angles_deg(points):
     """The direction of each segment of `points`, in degrees (gdsfactory9's)."""
     points = np.asarray(points, dtype=float)
     rolled = np.roll(points, -1, 0)
-    return np.degrees(np.arctan2(rolled[:, 1] - points[:, 1], rolled[:, 0] - points[:, 0]))
+    return np.degrees(
+        np.arctan2(rolled[:, 1] - points[:, 1], rolled[:, 0] - points[:, 0])
+    )

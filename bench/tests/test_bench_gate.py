@@ -16,7 +16,13 @@ sys.path.insert(0, str(ROOT / "bench"))
 import bench_gate
 
 
-def record(revision: str, *, machine: str = "Darwin arm64", import_ms: float = 300.0, library_ms: float = 1000.0) -> dict:
+def record(
+    revision: str,
+    *,
+    machine: str = "Darwin arm64",
+    import_ms: float = 300.0,
+    library_ms: float = 1000.0,
+) -> dict:
     """A minimal record with the rows the gate reads."""
 
     def samples(value: float) -> list[float]:
@@ -35,30 +41,42 @@ def record(revision: str, *, machine: str = "Darwin arm64", import_ms: float = 3
                 "gdsf/disk/warm": samples(import_ms),
             },
             "library": {"gdsf/disk": samples(library_ms)},
-            "rerun": {"gdsf/disk": [{"ms": library_ms, "import_ms": import_ms, "calls_ms": 1.0}]},
+            "rerun": {
+                "gdsf/disk": [
+                    {"ms": library_ms, "import_ms": import_ms, "calls_ms": 1.0}
+                ]
+            },
         },
     }
 
 
 class BenchGateTests(unittest.TestCase):
     def test_a_slower_row_warns(self):
-        lines, warned = bench_gate.compare(record("base", import_ms=300.0), record("head", import_ms=400.0), 20.0)
+        lines, warned = bench_gate.compare(
+            record("base", import_ms=300.0), record("head", import_ms=400.0), 20.0
+        )
         self.assertTrue(warned)
         self.assertTrue(any("1.33x" in line and ":warning:" in line for line in lines))
 
     def test_a_smaller_change_does_not_warn(self):
-        lines, warned = bench_gate.compare(record("base", import_ms=300.0), record("head", import_ms=330.0), 20.0)
+        lines, warned = bench_gate.compare(
+            record("base", import_ms=300.0), record("head", import_ms=330.0), 20.0
+        )
         self.assertFalse(warned)
         self.assertTrue(any("1.10x" in line for line in lines))
 
     def test_a_different_machine_is_named_not_compared_silently(self):
         lines, _ = bench_gate.compare(
-            record("base", machine="Linux x86_64"), record("head", machine="Darwin arm64"), 20.0
+            record("base", machine="Linux x86_64"),
+            record("head", machine="Darwin arm64"),
+            20.0,
         )
         self.assertTrue(any("different machines" in line for line in lines))
 
     def test_a_faster_row_does_not_warn(self):
-        _, warned = bench_gate.compare(record("base", library_ms=1000.0), record("head", library_ms=200.0), 20.0)
+        _, warned = bench_gate.compare(
+            record("base", library_ms=1000.0), record("head", library_ms=200.0), 20.0
+        )
         self.assertFalse(warned)
 
 

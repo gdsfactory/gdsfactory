@@ -63,7 +63,14 @@ def turned() -> gf.Component:
 
 
 s, t = snapped(), turned()
-print("Manhattan add_ref:  references", len(s.insts), "| origin", s.insts[0].origin, "| off grid", s.off_grid)
+print(
+    "Manhattan add_ref:  references",
+    len(s.insts),
+    "| origin",
+    s.insts[0].origin,
+    "| off grid",
+    s.off_grid,
+)
 print("30° add_ref:        references", len(t.insts), "| off grid", t.off_grid)
 assert len(s.insts) == 1 and s.insts[0].origin == (0.0, 0.0)
 assert len(t.insts) == 0 and not t.off_grid
@@ -86,7 +93,9 @@ def kept() -> gf.Component:
 
 
 k = kept()
-print("references", len(k.insts), "| off grid", k.off_grid, "| o2", k.ports["o2"].center)
+print(
+    "references", len(k.insts), "| off grid", k.off_grid, "| o2", k.ports["o2"].center
+)
 assert len(k.insts) == 1 and k.off_grid
 ```
 
@@ -182,7 +191,9 @@ def P(c_kind: str, p_mode: str, export: bool) -> gf.Component:
 
 
 @gf.cell
-def G(c_kind: str, p_mode: str, export: bool, g_mode: str, connect: bool) -> gf.Component:
+def G(
+    c_kind: str, p_mode: str, export: bool, g_mode: str, connect: bool
+) -> gf.Component:
     c = gf.Component()
     ref = place(c, P(c_kind, p_mode, export), g_mode)
     if connect:
@@ -201,7 +212,9 @@ Read each row against the rules: P bakes C only for `rot30`. P is off grid when 
 
 ```gdsf
 print(f"{'C':6} {'P places C':11} {'export':7} {'P keeps C':10} {'P off grid'}")
-for c_kind, p_mode, export in itertools.product(["grid", "exact"], MODES, [False, True]):
+for c_kind, p_mode, export in itertools.product(
+    ["grid", "exact"], MODES, [False, True]
+):
     p = P(c_kind, p_mode, export)
     print(f"{c_kind:6} {p_mode:11} {export!s:7} {bool(p.insts)!s:10} {p.off_grid}")
 ```
@@ -211,11 +224,15 @@ for c_kind, p_mode, export in itertools.product(["grid", "exact"], MODES, [False
 Now fix P as an off-grid cell (all-angle C, placed exactly, ports exported) and vary only how G places it. `W` is a straight that G connects to one of P's exact ports.
 
 ```gdsf
-print(f"{'G places P':11} {'G refs':8} {'G off grid':11} {'G refs with W':18} {'off grid with W'}")
+print(
+    f"{'G places P':11} {'G refs':8} {'G off grid':11} {'G refs with W':18} {'off grid with W'}"
+)
 for g_mode in MODES:
     plain = G("exact", "exact", True, g_mode, False)
     with_w = G("exact", "exact", True, g_mode, True)
-    print(f"{g_mode:11} {str(refs(plain)):8} {plain.off_grid!s:11} {str(refs(with_w)):18} {with_w.off_grid}")
+    print(
+        f"{g_mode:11} {str(refs(plain)):8} {plain.off_grid!s:11} {str(refs(with_w)):18} {with_w.off_grid}"
+    )
 ```
 
 - `grid` and `snap`: G keeps a plain reference to P's stored cell (rule 3). G is not off grid, because nothing it holds is exact.
@@ -233,7 +250,12 @@ That is the accepted edge case: **off-grid geometry without off-grid ports**. Th
 
 ```gdsf
 def points(c: gf.Component) -> list[tuple[float, float]]:
-    return [pt for polys in c.get_polygons_points().values() for poly in polys for pt in poly]
+    return [
+        pt
+        for polys in c.get_polygons_points().values()
+        for poly in polys
+        for pt in poly
+    ]
 
 
 def max_gap_nm(a: gf.Component, b: gf.Component) -> float:
@@ -242,8 +264,12 @@ def max_gap_nm(a: gf.Component, b: gf.Component) -> float:
 
 
 gaps = {}
-for c_kind, p_mode, g_mode in itertools.product(["grid", "exact"], MODES, ["exact", "rot30"]):
-    gap = max_gap_nm(G(c_kind, p_mode, False, g_mode, False), G(c_kind, p_mode, True, g_mode, False))
+for c_kind, p_mode, g_mode in itertools.product(
+    ["grid", "exact"], MODES, ["exact", "rot30"]
+):
+    gap = max_gap_nm(
+        G(c_kind, p_mode, False, g_mode, False), G(c_kind, p_mode, True, g_mode, False)
+    )
     gaps[c_kind, p_mode, g_mode] = gap
     print(f"C {c_kind:6} P places C {p_mode:6} G places P {g_mode:6} -> {gap:.2f} nm")
 
@@ -309,9 +335,16 @@ def measure(label, c):
             if d == 0:
                 parent[root(i)] = root(j)
             elif d < CRACK_DBU:
-                cracks.append((round(float(d), 3), tuple(round(float(v) / 1000, 3) for v in where)))
+                cracks.append(
+                    (
+                        round(float(d), 3),
+                        tuple(round(float(v) / 1000, 3) for v in where),
+                    )
+                )
     regions = len({root(i) for i in range(len(polys))})
-    print(f"{label}: {regions} regions ({len(polys)} merged polygons), {len(cracks)} cracks")
+    print(
+        f"{label}: {regions} regions ({len(polys)} merged polygons), {len(cracks)} cracks"
+    )
     for d, where in cracks:
         print(f"    {d} dbu near {where} µm")
     return regions, cracks
@@ -340,7 +373,14 @@ def bundle_route(bend):
     return c
 
 
-bundles = {bend: bundle_route(bend) for bend in ["bend_euler_all_angle", "bend_circular_all_angle", "bend_topic_all_angle"]}
+bundles = {
+    bend: bundle_route(bend)
+    for bend in [
+        "bend_euler_all_angle",
+        "bend_circular_all_angle",
+        "bend_topic_all_angle",
+    ]
+}
 bundles["bend_euler_all_angle"]
 ```
 
@@ -370,22 +410,38 @@ def ends(name):
 
 def spine(p1, p2, out=15.0, back=10.0):
     a0, b0 = np.array(p1.center), np.array(p2.center)
-    da = np.array([np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))])
-    db = np.array([np.cos(np.radians(p2.orientation)), np.sin(np.radians(p2.orientation))])
+    da = np.array(
+        [np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))]
+    )
+    db = np.array(
+        [np.cos(np.radians(p2.orientation)), np.sin(np.radians(p2.orientation))]
+    )
     return Spine(np.array([a0, a0 + out * da, b0 + back * db, b0]), p1, p2)
 
 
 def materialized(bend):
     c, pairs = ends(f"materialized_{bend.__name__}")
     materializer = chain(
-        partial(place_bends, bend=lambda turn: bend(angle=turn, cross_section="strip"), off_grid=True),
-        partial(place_straights, straight=gf.components.straight_all_angle, off_grid=True),
+        partial(
+            place_bends,
+            bend=lambda turn: bend(angle=turn, cross_section="strip"),
+            off_grid=True,
+        ),
+        partial(
+            place_straights, straight=gf.components.straight_all_angle, off_grid=True
+        ),
     )
     gf.route(c, [spine(p1, p2) for p1, p2 in pairs], materializer)
     return c
 
 
-routed = {bend.__name__: materialized(bend) for bend in [gf.components.bend_euler_all_angle, gf.components.bend_circular_all_angle]}
+routed = {
+    bend.__name__: materialized(bend)
+    for bend in [
+        gf.components.bend_euler_all_angle,
+        gf.components.bend_circular_all_angle,
+    ]
+}
 routed["bend_euler_all_angle"]
 ```
 

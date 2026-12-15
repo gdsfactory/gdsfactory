@@ -1,6 +1,5 @@
 """waveguides.straight_pin_slot: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.waveguides.straight import straight
@@ -19,7 +18,9 @@ def straight_pin_slot(
     via_stack_spacing=3.0,
     via_stack_slab_spacing=2.0,
     taper="taper_strip_to_ridge",
-    width=None, *, straight
+    width=None,
+    *,
+    straight,
 ):
     """Returns a PIN straight waveguide with slotted via.
 
@@ -76,8 +77,12 @@ def straight_pin_slot(
         c.add_ports(via_top.ports, prefix="top_")
         c.add_pin("bot", ["bot_e1", "bot_e2", "bot_e3", "bot_e4"])
         c.add_pin("top", ["top_e1", "top_e2", "top_e3", "top_e4"])
-    slab_top = gf.get_component(via_stack_slab_top or via_stack_slab, size=(length, via_stack_slab_width))
-    slab_bot = gf.get_component(via_stack_slab_bot or via_stack_slab, size=(length, via_stack_slab_width))
+    slab_top = gf.get_component(
+        via_stack_slab_top or via_stack_slab, size=(length, via_stack_slab_width)
+    )
+    slab_bot = gf.get_component(
+        via_stack_slab_bot or via_stack_slab, size=(length, via_stack_slab_width)
+    )
     slot_top = c << slab_top
     slot_top.x = wg.x
     slot_top.ymin = via_stack_slab_spacing / 2
@@ -87,7 +92,18 @@ def straight_pin_slot(
     return c
 
 
-def straight_pn_slot(length=500.0, via_stack="via_stack_m1_mtop", via_stack_width=10.0, via_stack_slab="via_stack_slab_m1_horizontal", via_stack_slab_width=None, via_stack_spacing=3.0, via_stack_slab_spacing=2.0, taper="taper_strip_to_ridge", *, straight_pin_slot):
+def straight_pn_slot(
+    length=500.0,
+    via_stack="via_stack_m1_mtop",
+    via_stack_width=10.0,
+    via_stack_slab="via_stack_slab_m1_horizontal",
+    via_stack_slab_width=None,
+    via_stack_spacing=3.0,
+    via_stack_slab_spacing=2.0,
+    taper="taper_strip_to_ridge",
+    *,
+    straight_pin_slot,
+):
     """`straight_pin_slot` on the `pn` profile (gdsfactory9's alias).
 
     Args:
@@ -101,7 +117,22 @@ def straight_pn_slot(length=500.0, via_stack="via_stack_m1_mtop", via_stack_widt
         taper: optional taper.
     """
     c = gf.Component("straight_pn_slot")
-    c.add_ports((c << gf.get_cell(straight_pin_slot)(length=length, cross_section=pn(), via_stack=via_stack, via_stack_width=via_stack_width, via_stack_slab=via_stack_slab, via_stack_slab_width=via_stack_slab_width, via_stack_spacing=via_stack_spacing, via_stack_slab_spacing=via_stack_slab_spacing, taper=taper)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(straight_pin_slot)(
+                length=length,
+                cross_section=pn(),
+                via_stack=via_stack,
+                via_stack_width=via_stack_width,
+                via_stack_slab=via_stack_slab,
+                via_stack_slab_width=via_stack_slab_width,
+                via_stack_spacing=via_stack_spacing,
+                via_stack_slab_spacing=via_stack_slab_spacing,
+                taper=taper,
+            )
+        ).ports
+    )
     c.add_pin("bot", ["bot_e1", "bot_e2", "bot_e3", "bot_e4"])
     c.add_pin("top", ["top_e1", "top_e2", "top_e3", "top_e4"])
     return c

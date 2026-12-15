@@ -169,7 +169,11 @@ def _is_dependency(file: str) -> bool:
     """A frame in the standard library or an installed package is not a
     project's own code: gdsfactory10 is the library, and neither is the build."""
     path = os.path.abspath(file)
-    for prefix in {sys.prefix, sys.base_prefix, getattr(sys, "exec_prefix", sys.prefix)}:
+    for prefix in {
+        sys.prefix,
+        sys.base_prefix,
+        getattr(sys, "exec_prefix", sys.prefix),
+    }:
         if path.startswith(prefix + os.sep):
             return True
     return f"{os.sep}site-packages{os.sep}" in path
@@ -324,7 +328,9 @@ def _inherited_library(module_name: str) -> str:
     """The tech-owning library a tech-inheriting module builds in:
     its top-level package's (`_inherited_of`)."""
     top = module_name.split(".", 1)[0]
-    return _inherited_of(top, project_root_of_module(module_name), _declaring_directory(top))
+    return _inherited_of(
+        top, project_root_of_module(module_name), _declaring_directory(top)
+    )
 
 
 @functools.cache
@@ -350,7 +356,9 @@ def _inherited_of(top: str, root: str, top_dir: str | None) -> str:
             library = _tech_library_of(name)
             # A library is imported when the import names it or something in
             # it, not merely its enclosing package (`fakepdk` holds several).
-            if library is not None and (name == library or name.startswith(library + ".")):
+            if library is not None and (
+                name == library or name.startswith(library + ".")
+            ):
                 matched.add(library)
     if len(matched) == 1:
         return next(iter(matched))
@@ -437,7 +445,9 @@ def enter_library(library: str, *, switch_store: bool = True):
             importlib.import_module(library)
         except Exception:  # noqa: BLE001 -- library may not be importable yet
             pass
-    root = project_root_of_module(library) if library != "gdsfactory" else gdsf_project()
+    root = (
+        project_root_of_module(library) if library != "gdsfactory" else gdsf_project()
+    )
     build_token = _BUILD.set((root, library))
     store_token = None
     if switch_store:
@@ -448,7 +458,8 @@ def enter_library(library: str, *, switch_store: bool = True):
             # temporary `open_store(tmp)` path.
             pinned_is_library_store = (
                 _session._PINNED_STORE is not None
-                and _session._library_id_from_store_path(_session._PINNED_STORE) is not None
+                and _session._library_id_from_store_path(_session._PINNED_STORE)
+                is not None
             )
             store_token = _session._activate_library_store(
                 library,
@@ -534,7 +545,11 @@ def _flavor_structure(module_name: str, kind: str) -> str | None:
     top-level packages (`ph18da`, `ph18dab`, `ph18dac`), installed `.venv`
     PDKs, and tech-inheriting design libraries (`mycspdk`, `myph18da`).
     """
-    if not module_name or module_name == "gdsfactory" or module_name.startswith("gdsfactory."):
+    if (
+        not module_name
+        or module_name == "gdsfactory"
+        or module_name.startswith("gdsfactory.")
+    ):
         return None
     root = project_root_of_module(module_name)
     if os.path.abspath(root) == gdsf_project():
@@ -627,7 +642,9 @@ def context_id_of_root(root: str) -> int:
     belongs to.
 
     """
-    module = _declaration_module(os.path.abspath(root), os.path.abspath(root), "LayerMap")
+    module = _declaration_module(
+        os.path.abspath(root), os.path.abspath(root), "LayerMap"
+    )
     if module is None:
         return 0
     import importlib
@@ -738,7 +755,9 @@ def _process_entries(module_name: str, flavor: str) -> list[tuple[str, str]]:
                 "materials",
                 encode(
                     {
-                        name: material.to_dict() if hasattr(material, "to_dict") else material
+                        name: material.to_dict()
+                        if hasattr(material, "to_dict")
+                        else material
                         for name, material in materials.items()
                     }
                 ),
@@ -838,7 +857,9 @@ def _layer_map_instances(module: Any) -> list[Any]:
     from gdsfactory.technology.layer_map import LayerMap
 
     return [
-        value for name, value in sorted(vars(module).items()) if isinstance(value, LayerMap)
+        value
+        for name, value in sorted(vars(module).items())
+        if isinstance(value, LayerMap)
     ]
 
 

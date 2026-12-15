@@ -1,12 +1,13 @@
 """containers.array_hexagonal: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.circle import circle
 
 
-def array_hexagonal(component="circle", columns=10, rows=10, pitch=25.0, centered=True, add_ports=True):
+def array_hexagonal(
+    component="circle", columns=10, rows=10, pitch=25.0, centered=True, add_ports=True
+):
     """Returns a hexagonal close-packed array of components.
 
     Even rows are placed normally, odd rows are offset by pitch/2.

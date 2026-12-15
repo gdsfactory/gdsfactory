@@ -81,9 +81,17 @@ def _extract_record(raw: dict[str, Any], filename: str) -> dict[str, Any]:
         _median(imp.get(f"{ram_key}/warm") or imp.get(ram_key)) if ram_key else None,
     )
     lib = scenarios.get("library") or {}
-    put("library", _median(lib.get(disk_key)), _median(lib.get(ram_key)) if ram_key else None)
+    put(
+        "library",
+        _median(lib.get(disk_key)),
+        _median(lib.get(ram_key)) if ram_key else None,
+    )
     rerun = scenarios.get("rerun") or {}
-    put("rerun", _sample_ms_median(rerun.get(disk_key)), _sample_ms_median(rerun.get(ram_key)) if ram_key else None)
+    put(
+        "rerun",
+        _sample_ms_median(rerun.get(disk_key)),
+        _sample_ms_median(rerun.get(ram_key)) if ram_key else None,
+    )
     comp = scenarios.get("compose") or {}
     put(
         "compose",
@@ -107,7 +115,9 @@ def _extract_record(raw: dict[str, Any], filename: str) -> dict[str, Any]:
                 sums[str(key)] = None
                 continue
             values = [
-                _median((entry.get(key) or {}).get(measure)) for entry in cells.values() if isinstance(entry, dict)
+                _median((entry.get(key) or {}).get(measure))
+                for entry in cells.values()
+                if isinstance(entry, dict)
             ]
             values = [v for v in values if v is not None]
             sums[key] = round(sum(values), 3) if values else None
@@ -182,12 +192,16 @@ def load_benchmark_history(records_dir: Path) -> dict[str, Any]:
     raw_records.sort(key=lambda item: (item[0], item[1]))
     records = [_extract_record(data, name) for _, name, data in raw_records]
     latest_cells = _extract_latest_cells(raw_records[-1][2]) if raw_records else []
-    latest_build_errors = _extract_build_errors(raw_records[-1][2]) if raw_records else []
+    latest_build_errors = (
+        _extract_build_errors(raw_records[-1][2]) if raw_records else []
+    )
     machines = sorted({r["machine"] for r in records if r["machine"]})
     default_machine = records[-1]["machine"] if records else ""
 
     return {
-        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec="seconds"
+        ),
         "scenarios": SCENARIO_META,
         "machines": machines,
         "default_machine": default_machine,
@@ -213,7 +227,9 @@ def export_benchmarks_site(records_dir: Path, out_dir: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Export the static Benchmarks dashboard.")
+    parser = argparse.ArgumentParser(
+        description="Export the static Benchmarks dashboard."
+    )
     parser.add_argument("--records", type=Path, default=ROOT / "benchmarks")
     parser.add_argument("--out", type=Path, default=ROOT / "benchmarks-site")
     args = parser.parse_args(argv)

@@ -20,9 +20,7 @@ def test_import_gds_hierarchy() -> None:
 
 
 @pytest.mark.parametrize("reader", [import_gds, import_gds_multiple_top_cells])
-def test_import_gds_read_error(
-    tmp_path: Path, reader: Callable[..., object]
-) -> None:
+def test_import_gds_read_error(tmp_path: Path, reader: Callable[..., object]) -> None:
     gdspath = tmp_path / "missing.gds"
 
     with pytest.raises(RuntimeError):

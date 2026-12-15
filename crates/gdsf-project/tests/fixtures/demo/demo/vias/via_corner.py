@@ -1,13 +1,22 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 
+
 # The default is the two metal profiles by **name**: a tuple of
 # `(profile, orientations)` pairs holding the factory objects cannot be a
 # declared parameter default (the store's schema holds primitives), and a name
 # resolves through `get_cross_section` to the same profile gdsfactory9's
 # `metal2`/`metal3` build.
 @gf.cell
-def via_corner(cross_section: gf.cross_section.CrossSectionSpec=(('metal2', (0, 180)), ('metal3', (90, 270))), vias=('via1',), layers_labels=('m2', 'm3'), **kwargs):
+def via_corner(
+    cross_section: gf.cross_section.CrossSectionSpec = (
+        ("metal2", (0, 180)),
+        ("metal3", (90, 270)),
+    ),
+    vias=("via1",),
+    layers_labels=("m2", "m3"),
+    **kwargs,
+):
     """Returns Corner via.
 
     Use in place of wire_corner to route between two layers.
@@ -23,4 +32,10 @@ def via_corner(cross_section: gf.cross_section.CrossSectionSpec=(('metal2', (0, 
         `cross_section` pairs each profile with the orientations its port may take,
         and `kwargs` are cross-section settings.
     """
-    return cf.via_corner(cross_section=cross_section, vias=vias, layers_labels=layers_labels, compass="compass", **kwargs)
+    return cf.via_corner(
+        cross_section=cross_section,
+        vias=vias,
+        layers_labels=layers_labels,
+        compass="compass",
+        **kwargs,
+    )

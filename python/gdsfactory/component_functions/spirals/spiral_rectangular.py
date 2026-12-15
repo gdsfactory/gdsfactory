@@ -1,6 +1,5 @@
 """spirals.spiral_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -41,8 +40,16 @@ def spiral_rectangular(n_turns=4, width=1.0, start_length=10.0, pitch=3.0, layer
         if n == 0:
             continue
         nx, ny = -sy / n, sx / n
-        outer += [(xs[i] + nx * hw, ys[i] + ny * hw), (xs[i + 1] + nx * hw, ys[i + 1] + ny * hw)]
-        inner += [(xs[i] - nx * hw, ys[i] - ny * hw), (xs[i + 1] - nx * hw, ys[i + 1] - ny * hw)]
+        outer += [
+            (xs[i] + nx * hw, ys[i] + ny * hw),
+            (xs[i + 1] + nx * hw, ys[i + 1] + ny * hw),
+        ]
+        inner += [
+            (xs[i] - nx * hw, ys[i] - ny * hw),
+            (xs[i + 1] - nx * hw, ys[i + 1] - ny * hw),
+        ]
     c = gf.Component("spiral_rectangular")
-    c.add_polygon([(float(x), float(y)) for x, y in outer + inner[::-1]], get_layer(layer))
+    c.add_polygon(
+        [(float(x), float(y)) for x, y in outer + inner[::-1]], get_layer(layer)
+    )
     return c

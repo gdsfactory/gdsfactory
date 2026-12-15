@@ -1,6 +1,5 @@
 """containers.component_sequence: gdsfactory9's sequence container, rebuilt with gdsfactory10."""
 
-
 from collections import Counter
 
 import gdsfactory as gf
@@ -9,7 +8,9 @@ import gdsfactory as gf
 class SequenceGenerator:
     """gdsfactory9's sequence generator: a start, a repeated middle and an end."""
 
-    def __init__(self, start_sequence="IL", repeated_sequence="ASASBSBS", end_sequence="LO"):
+    def __init__(
+        self, start_sequence="IL", repeated_sequence="ASASBSBS", end_sequence="LO"
+    ):
         self.start_sequence = start_sequence
         self.end_sequence = end_sequence
         self.repeated_sequence = repeated_sequence
@@ -169,6 +170,8 @@ def component_sequence(
     component.add_port(name=port_name2, port=reference.ports[next_port])
 
     for name, (reference_name, alias_port_name) in ports_map.items():
-        component.add_port(name=name, port=component.insts[reference_name].ports[alias_port_name])
+        component.add_port(
+            name=name, port=component.insts[reference_name].ports[alias_port_name]
+        )
 
     return component

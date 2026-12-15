@@ -10,7 +10,11 @@ import gdsfactory as gf
 from demo._native import NativeElectricalModel as E
 
 
-@gf.model(engine="circulox", symbol="bessel-driver", ports={"inp": (-100, 0, 180), "out": (100, 0, 0)})
+@gf.model(
+    engine="circulox",
+    symbol="bessel-driver",
+    ports={"inp": (-100, 0, 180), "out": (100, 0, 0)},
+)
 def bessel3(f3db_Hz=100e9):
     """Unity-DC-gain driver with a third-order Bessel electrical bandwidth."""
     return E.compiled("std.bessel3", ["inp", "out"], parameters={"f3db_Hz": f3db_Hz})
@@ -90,6 +94,10 @@ def photodetector(responsivity_A_per_W=0.8, bandwidth_Hz=100e9):
     )
 
 
-@gf.model(engine="circulox", symbol="optical-termination", ports={"p0_re": (-100, -20, 180), "p0_im": (-100, 20, 180)})
+@gf.model(
+    engine="circulox",
+    symbol="optical-termination",
+    ports={"p0_re": (-100, -20, 180), "p0_im": (-100, 20, 180)},
+)
 def optical_termination():
     return E.compiled("std.terminator", ["p0_re", "p0_im"], parameters={"r0": 1.0})

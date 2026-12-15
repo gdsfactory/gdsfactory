@@ -10,7 +10,7 @@
 def activate(self, force: bool = False) -> None
 ```
 
-*Source: [`python/gdsfactory/pdk.py:292`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L292)*
+*Source: [`python/gdsfactory/pdk.py:295`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L295)*
 
 Warn that gdsfactory10 has no PDK activation (gdsfactory9's ``Pdk.activate``).
 
@@ -40,7 +40,7 @@ with warnings.catch_warnings():
 def extract_args_from_docstring(docstring: str) -> dict[str, Any]
 ```
 
-*Source: [`python/gdsfactory/pdk.py:109`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L109)*
+*Source: [`python/gdsfactory/pdk.py:110`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L110)*
 
 Settings from a uPDK-style function docstring, as gdsfactory9's.
 

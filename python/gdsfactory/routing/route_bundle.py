@@ -11,10 +11,21 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorAlternative, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import BoundingBox, ComponentSpec, Coordinate, Coordinates, CrossSectionSpec, LayerSpec, Pin, Port, Ports
+    from gdsfactory.typings import (
+        BoundingBox,
+        ComponentSpec,
+        Coordinate,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        Pin,
+        Port,
+        Ports,
+    )
 
 
 from dataclasses import dataclass, field
@@ -81,9 +92,14 @@ class Route(Spine):
             return float(self._length)
         if self.instances:
             if self.layer is not None and self.width:
-                return 1000.0 * sum(
-                    float(instance.cell.area(self.layer)) for instance in self.instances
-                ) / float(self.width)
+                return (
+                    1000.0
+                    * sum(
+                        float(instance.cell.area(self.layer))
+                        for instance in self.instances
+                    )
+                    / float(self.width)
+                )
             return 1000.0 * float(
                 sum(
                     instance.cell.info["length"]
@@ -137,8 +153,12 @@ def _boxes(bboxes) -> list:
             box = (box.left, box.bottom, box.right, box.top)
         flat = np.asarray(box, dtype=np.float64).ravel()
         if flat.shape != (4,):
-            raise ValueError(f"bbox {box!r} is not (x0, y0, x1, y1) or ((x0, y0), (x1, y1))")
-        boxes.append(_Box((_dbu(flat[0]), _dbu(flat[1])), (_dbu(flat[2]), _dbu(flat[3]))))
+            raise ValueError(
+                f"bbox {box!r} is not (x0, y0, x1, y1) or ((x0, y0), (x1, y1))"
+            )
+        boxes.append(
+            _Box((_dbu(flat[0]), _dbu(flat[1])), (_dbu(flat[2]), _dbu(flat[3])))
+        )
     return boxes
 
 
@@ -170,7 +190,11 @@ def _with_angle(port, angle):
         return port
     x, y = float(port.center[0]), float(port.center[1])
     return SimpleNamespace(
-        x=x, y=y, center=(x, y), angle=float(angle), orientation=float(angle),
+        x=x,
+        y=y,
+        center=(x, y),
+        angle=float(angle),
+        orientation=float(angle),
         width=getattr(port, "width", 0.0),
     )
 
@@ -314,7 +338,9 @@ def _label_lengths(component, routes, layer_label) -> None:
             else (float(route.points[0][0]), float(route.points[0][1]))
         )
         component.add_label(
-            text=f"{route.route_length * 0.001:.3f}", position=position, layer=layer_label
+            text=f"{route.route_length * 0.001:.3f}",
+            position=position,
+            layer=layer_label,
         )
 
 
@@ -341,7 +367,13 @@ def _label_lengths(component, routes, layer_label) -> None:
         "constraints": "kfactory solver constraint objects; gdsfactory10 has no constraint solver to hand them to",
         "name": "only names kfactory constraints, which gdsfactory10 does not have",
     },
-    pending=("auto_taper", "min_straight_taper", "path_length_matching_config", "sbend", "taper"),
+    pending=(
+        "auto_taper",
+        "min_straight_taper",
+        "path_length_matching_config",
+        "sbend",
+        "taper",
+    ),
     type_divergence={
         "bboxes": "gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box",
         "return": "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]",
@@ -362,18 +394,33 @@ def route_bundle(
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
     separation: float = 3.0,
-    bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (),
+    bboxes: Annotated[
+        Sequence[BoundingBox] | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box"
+        ),
+    ] = (),
     sort_ports: bool = False,
     layer_label: LayerSpec | None = None,
     port1: Annotated[Port | None, MirrorAlternative("ports1")] = None,
     port2: Annotated[Port | None, MirrorAlternative("ports2")] = None,
-    waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None,
+    waypoints: Annotated[
+        Coordinates | Sequence[Coordinate] | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point"
+        ),
+    ] = None,
     steps: Sequence[dict[str, float]] | None = None,
     start_angles: float | Sequence[float] | None = None,
     end_angles: float | Sequence[float] | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
-) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]:
+) -> Annotated[
+    list[Spine],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
+    ),
+]:
     """Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
     `ports1`/`ports2` are two sequences of ports, or (with `ports2=None`)
@@ -450,13 +497,17 @@ def route_bundle(
     # gdsfactory's single-pair spelling, kept as a deprecated alias.
     if port1 is not None or port2 is not None:
         warnings.warn(
-            'route_bundle(port1=, port2=) is deprecated; use ports1=, ports2=',
+            "route_bundle(port1=, port2=) is deprecated; use ports1=, ports2=",
             stacklevel=2,
         )
         ports1 = ports1 if ports1 is not None else [port1]
-        ports2 = ports2 if ports2 is not None else ([port2] if port2 is not None else None)
+        ports2 = (
+            ports2 if ports2 is not None else ([port2] if port2 is not None else None)
+        )
     if ports1 is None:
-        raise TypeError("route_bundle() missing 1 required positional argument: 'ports1'")
+        raise TypeError(
+            "route_bundle() missing 1 required positional argument: 'ports1'"
+        )
 
     pairs = _pairs(ports1, ports2)
 
@@ -483,10 +534,12 @@ def route_bundle(
         _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
         _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
         widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
-        bend90_radius=_dbu(radius), separation=_dbu(separation),
+        bend90_radius=_dbu(radius),
+        separation=_dbu(separation),
         starts=[_dbu(start_straight_length)] * len(pairs),
         ends=[_dbu(end_straight_length)] * len(pairs),
-        bboxes=_boxes(bboxes), sort_ports=sort_ports,
+        bboxes=_boxes(bboxes),
+        sort_ports=sort_ports,
     )
     # A caller's `waypoints` is the corridor each route follows (gdsfactory's
     # `waypoints`), the route still starting and ending at its ports; without one
@@ -502,14 +555,19 @@ def route_bundle(
                     _per_port(end_angles, len(pairs)),
                 )
             ],
-            given, separation, radius, sort_ports=sort_ports,
+            given,
+            separation,
+            radius,
+            sort_ports=sort_ports,
         )
         if given is not None and len(pairs) > 1
         else None
     )
-    planned = [] if corridors is None else [
-        (pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors
-    ]
+    planned = (
+        []
+        if corridors is None
+        else [(pairs[i][0], pairs[j][1], spine) for i, j, spine in corridors]
+    )
     for index, router in enumerate([] if corridors is not None else routers):
         if given is not None:
             port1, port2 = pairs[index]
@@ -533,9 +591,17 @@ def route_bundle(
         placements = []
         for port1, port2, spine in planned:
             before = len(list(component.insts))
-            route_single(component, port1, port2, bend=bend, straight=straight,
-                         cross_section=cross_section, radius=radius, waypoints=spine,
-                         auto_taper=False)
+            route_single(
+                component,
+                port1,
+                port2,
+                bend=bend,
+                straight=straight,
+                cross_section=cross_section,
+                radius=radius,
+                waypoints=spine,
+                auto_taper=False,
+            )
             placements.append(list(component.insts)[before:])
     else:
         # A materializer takes a work-list: the whole bundle's
@@ -556,13 +622,18 @@ def route_bundle(
         ]
     spines = []
     for (port1, port2, spine), placed in zip(planned, placements):
-        spines.append(_route(
-            port1, port2, spine, cross_section,
-            instances=tuple(placed),
-            layer=getattr(port1, "layer", None),
-            width=getattr(port1, "width", None),
-            n_bend90=sum(1 for instance in placed if "bend" in instance.cell.name),
-        ))
+        spines.append(
+            _route(
+                port1,
+                port2,
+                spine,
+                cross_section,
+                instances=tuple(placed),
+                layer=getattr(port1, "layer", None),
+                width=getattr(port1, "width", None),
+                n_bend90=sum(1 for instance in placed if "bend" in instance.cell.name),
+            )
+        )
     _label_lengths(component, spines, layer_label)
     _place_markers(component, waypoints, layer_marker)
     return spines
@@ -622,8 +693,11 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
     ]
     count = len(pairs)
     plan = dict(
-        widths=[_dbu(w) for w in widths], bend90_radius=_dbu(radius),
-        separation=_dbu(separation), starts=[0] * count, ends=[0] * count,
+        widths=[_dbu(w) for w in widths],
+        bend90_radius=_dbu(radius),
+        separation=_dbu(separation),
+        starts=[0] * count,
+        ends=[0] * count,
     )
     fan_in = route_smart([a for a, _ in pairs], heads, sort_ports=True, **plan)
     start_of = {router.end_index: router for router in fan_in}
@@ -634,7 +708,10 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
     else:
         ends = {lane: start_of[lane].start_index for lane in range(count)}
         fan_out = route_smart(
-            [pairs[ends[lane]][1] for lane in range(count)], tails, sort_ports=False, **plan
+            [pairs[ends[lane]][1] for lane in range(count)],
+            tails,
+            sort_ports=False,
+            **plan,
         )
         end_of = {router.end_index: router for router in fan_out}
 
@@ -764,15 +841,30 @@ def route_bundle_electrical(
     sort_ports: bool = False,
     auto_taper: bool = False,
     taper: ComponentSpec | None = None,
-    bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (),
-    waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None,
+    bboxes: Annotated[
+        Sequence[BoundingBox] | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box"
+        ),
+    ] = (),
+    waypoints: Annotated[
+        Coordinates | Sequence[Coordinate] | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point"
+        ),
+    ] = None,
     steps: Sequence[dict[str, float]] | None = None,
     start_angles: float | Sequence[float] | None = None,
     end_angles: float | Sequence[float] | None = None,
     layer_label: LayerSpec | None = None,
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
-) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]:
+) -> Annotated[
+    list[Spine],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
+    ),
+]:
     """Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
     The pairs are one `route_smart` bundle (bend radius 0), each a mitered metal
@@ -864,7 +956,10 @@ def route_bundle_electrical(
         if port_width is None or abs(float(port_width) - float(line_width)) < 1e-9:
             return port
         ref = component << gf.get_component(
-            taper, width1=line_width, width2=float(port_width), cross_section=cross_section
+            taper,
+            width1=line_width,
+            width2=float(port_width),
+            cross_section=cross_section,
         )
         ref.connect("o2", port)
         return ref.ports["o1"]
@@ -877,17 +972,21 @@ def route_bundle_electrical(
         routers = route_smart(
             _angled(first, start_angles, "start_angles"),
             _angled(second, end_angles, "end_angles"),
-            widths=[_dbu(line_width)] * len(pairs), bend90_radius=0,
+            widths=[_dbu(line_width)] * len(pairs),
+            bend90_radius=0,
             separation=_dbu(separation),
             starts=[_dbu(start_straight_length)] * len(pairs),
             ends=[_dbu(end_straight_length)] * len(pairs),
-            bboxes=_boxes(bboxes), sort_ports=sort_ports,
+            bboxes=_boxes(bboxes),
+            sort_ports=sort_ports,
         )
         routed = [
             (
                 first[router.start_index],
                 second[router.end_index],
-                np.asarray([(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64),
+                np.asarray(
+                    [(_um(x), _um(y)) for x, y in router.start.pts], dtype=np.float64
+                ),
             )
             for router in routers
         ]
@@ -896,10 +995,15 @@ def route_bundle_electrical(
         # it, several each take a lane `separation` apart.
         given = np.asarray(waypoints, dtype=np.float64)
         if len(pairs) == 1:
-            corridors = [(
-                0, 0,
-                np.vstack([first[0].center, given, second[0].center]).astype(np.float64),
-            )]
+            corridors = [
+                (
+                    0,
+                    0,
+                    np.vstack([first[0].center, given, second[0].center]).astype(
+                        np.float64
+                    ),
+                )
+            ]
         else:
             corridors = _waypoint_lanes(
                 [
@@ -911,10 +1015,15 @@ def route_bundle_electrical(
                         _per_port(end_angles, len(pairs)),
                     )
                 ],
-                given, separation, 0.0, width=line_width, sort_ports=sort_ports,
+                given,
+                separation,
+                0.0,
+                width=line_width,
+                sort_ports=sort_ports,
             )
         routed = [
-            (first[i], second[j], _without_collinear(spine)) for i, j, spine in corridors
+            (first[i], second[j], _without_collinear(spine))
+            for i, j, spine in corridors
         ]
     previous = list(component.ports)
     spines = []

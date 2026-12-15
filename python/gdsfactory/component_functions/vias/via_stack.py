@@ -1,6 +1,5 @@
 """vias.via_stack: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 import warnings
 
@@ -23,7 +22,18 @@ def _offset_xy(offset):
 _COMPASS_PORT = {180: "e1", 90: "e2", 0: "e3", 270: "e4"}
 
 
-def _add_layer_ports(c, size_x, size_y, layers, layer_to_port_orientations=None, port_orientations=None, layer_centres=None, layer_sizes=None, visited_layers=None, layer_refs=None):
+def _add_layer_ports(
+    c,
+    size_x,
+    size_y,
+    layers,
+    layer_to_port_orientations=None,
+    port_orientations=None,
+    layer_centres=None,
+    layer_sizes=None,
+    visited_layers=None,
+    layer_refs=None,
+):
     """Add `e1`..`eN` on each layer named in `layer_to_port_orientations`
     (suffixed with the layer when several layers carry ports), or the top
     layer's `port_orientations`.
@@ -71,8 +81,19 @@ def _add_layer_ports(c, size_x, size_y, layers, layer_to_port_orientations=None,
             suffix = f"_{layer[0]}_{layer[1]}" if multi else ""
             port_name = f"e{index + 1}{suffix}"
             compass_port = _COMPASS_PORT[angle]
-            link = ref[compass_port] if ref is not None and compass_port in ref.ports else None
-            c.add_port(port_name, position[0], position[1], angle, gf.rect(layer, position[2]), port=link)
+            link = (
+                ref[compass_port]
+                if ref is not None and compass_port in ref.ports
+                else None
+            )
+            c.add_port(
+                port_name,
+                position[0],
+                position[1],
+                angle,
+                gf.rect(layer, position[2]),
+                port=link,
+            )
             names.append(port_name)
     if names:
         c.add_pin("pad", names)
@@ -111,10 +132,21 @@ def _fill_stack_via(c, width, height, via_name, slot_horizontal, slot_vertical):
     _fill(c, width, height, one)
 
 
-def _stack(name, size_x, size_y, layers, vias, layer_to_port_orientations=None,
-           port_orientations=(180, 90, 0, 270), layer_offsets=None,
-           correct_size=False, slot_horizontal=False, slot_vertical=False,
-           *, compass):
+def _stack(
+    name,
+    size_x,
+    size_y,
+    layers,
+    vias,
+    layer_to_port_orientations=None,
+    port_orientations=(180, 90, 0, 270),
+    layer_offsets=None,
+    correct_size=False,
+    slot_horizontal=False,
+    slot_vertical=False,
+    *,
+    compass,
+):
     """A stack of `layers`, each a `compass` plate grown by its
     `layer_offsets` entry, joined by the `vias` at the same indices (`None`
     skips), with the layer ports of `_add_layer_ports`. `correct_size` grows
@@ -163,18 +195,42 @@ def _stack(name, size_x, size_y, layers, vias, layer_to_port_orientations=None,
     for via_name, offset in zip(vias, layer_offsets):
         if via_name is not None:
             offset_x, offset_y = _offset_xy(offset)
-            _fill_stack_via(c, size_x + 2 * offset_x, size_y + 2 * offset_y, via_name,
-                            slot_horizontal, slot_vertical)
-    _add_layer_ports(c, size_x, size_y, layers, layer_to_port_orientations, port_orientations,
-                     layer_sizes=layer_sizes, visited_layers=set(layer_sizes), layer_refs=layer_refs)
+            _fill_stack_via(
+                c,
+                size_x + 2 * offset_x,
+                size_y + 2 * offset_y,
+                via_name,
+                slot_horizontal,
+                slot_vertical,
+            )
+    _add_layer_ports(
+        c,
+        size_x,
+        size_y,
+        layers,
+        layer_to_port_orientations,
+        port_orientations,
+        layer_sizes=layer_sizes,
+        visited_layers=set(layer_sizes),
+        layer_refs=layer_refs,
+    )
     c.info["xsize"], c.info["ysize"] = size_x, size_y
     return c
 
 
-def via_stack(size=(11.0, 11.0), layers=("M1", "M2", "MTOP"), layer_offsets=None,
-              vias=("via1", "via2", None), layer_to_port_orientations=None,
-              correct_size=False, slot_horizontal=False, slot_vertical=False,
-              port_orientations=(180, 90, 0, 270), *, compass):
+def via_stack(
+    size=(11.0, 11.0),
+    layers=("M1", "M2", "MTOP"),
+    layer_offsets=None,
+    vias=("via1", "via2", None),
+    layer_to_port_orientations=None,
+    correct_size=False,
+    slot_horizontal=False,
+    slot_vertical=False,
+    port_orientations=(180, 90, 0, 270),
+    *,
+    compass,
+):
     """Rectangular via array stack.
 
     You can use it to connect different metal layers or metals to silicon.
@@ -204,12 +260,20 @@ def via_stack(size=(11.0, 11.0), layers=("M1", "M2", "MTOP"), layer_offsets=None
         a via instead of raising; `slot_horizontal`/`slot_vertical` fill with slots.
     """
     size_x, size_y = size
-    return _stack("via_stack", size_x, size_y, layers, vias,
-                  layer_to_port_orientations=layer_to_port_orientations,
-                  port_orientations=port_orientations,
-                  layer_offsets=layer_offsets, correct_size=correct_size,
-                  slot_horizontal=slot_horizontal, slot_vertical=slot_vertical,
-                  compass=compass)
+    return _stack(
+        "via_stack",
+        size_x,
+        size_y,
+        layers,
+        vias,
+        layer_to_port_orientations=layer_to_port_orientations,
+        port_orientations=port_orientations,
+        layer_offsets=layer_offsets,
+        correct_size=correct_size,
+        slot_horizontal=slot_horizontal,
+        slot_vertical=slot_vertical,
+        compass=compass,
+    )
 
 
 def via_stack_m1_m3(size=(11.0, 11.0), *, compass):
@@ -219,7 +283,14 @@ def via_stack_m1_m3(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_m1_m3", size_x, size_y, ("M1", "M2", "MTOP"), ("via1", "via2", None), compass=compass)
+    return _stack(
+        "via_stack_m1_m3",
+        size_x,
+        size_y,
+        ("M1", "M2", "MTOP"),
+        ("via1", "via2", None),
+        compass=compass,
+    )
 
 
 def via_stack_m1_mtop(size=(11.0, 11.0), *, compass):
@@ -229,7 +300,14 @@ def via_stack_m1_mtop(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_m1_mtop", size_x, size_y, ("M1", "M2", "MTOP"), ("via1", "via2", None), compass=compass)
+    return _stack(
+        "via_stack_m1_mtop",
+        size_x,
+        size_y,
+        ("M1", "M2", "MTOP"),
+        ("via1", "via2", None),
+        compass=compass,
+    )
 
 
 def via_stack_m2_m3(size=(11.0, 11.0), *, compass):
@@ -239,7 +317,14 @@ def via_stack_m2_m3(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_m2_m3", size_x, size_y, ("M2", "MTOP"), ("via2", None), compass=compass)
+    return _stack(
+        "via_stack_m2_m3",
+        size_x,
+        size_y,
+        ("M2", "MTOP"),
+        ("via2", None),
+        compass=compass,
+    )
 
 
 def via_stack_heater_m2(size=(11.0, 11.0), *, compass):
@@ -249,7 +334,14 @@ def via_stack_heater_m2(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_heater_m2", size_x, size_y, ("HEATER", "M2"), (None, "via1"), compass=compass)
+    return _stack(
+        "via_stack_heater_m2",
+        size_x,
+        size_y,
+        ("HEATER", "M2"),
+        (None, "via1"),
+        compass=compass,
+    )
 
 
 def via_stack_heater_mtop(size=(11.0, 11.0), *, compass):
@@ -259,7 +351,14 @@ def via_stack_heater_mtop(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_heater_mtop", size_x, size_y, ("HEATER", "M2", "MTOP"), (None, "via1", "via2"), compass=compass)
+    return _stack(
+        "via_stack_heater_mtop",
+        size_x,
+        size_y,
+        ("HEATER", "M2", "MTOP"),
+        (None, "via1", "via2"),
+        compass=compass,
+    )
 
 
 def via_stack_heater_m3(size=(11.0, 11.0), *, compass):
@@ -269,7 +368,14 @@ def via_stack_heater_m3(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_heater_m3", size_x, size_y, ("HEATER", "M2", "MTOP"), (None, "via1", "via2"), compass=compass)
+    return _stack(
+        "via_stack_heater_m3",
+        size_x,
+        size_y,
+        ("HEATER", "M2", "MTOP"),
+        (None, "via1", "via2"),
+        compass=compass,
+    )
 
 
 def via_stack_heater_mtop_mini(size=(4.0, 4.0), *, compass):
@@ -279,7 +385,14 @@ def via_stack_heater_mtop_mini(size=(4.0, 4.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_heater_mtop_mini", size_x, size_y, ("HEATER", "M2", "MTOP"), (None, "via1", "via2"), compass=compass)
+    return _stack(
+        "via_stack_heater_mtop_mini",
+        size_x,
+        size_y,
+        ("HEATER", "M2", "MTOP"),
+        (None, "via1", "via2"),
+        compass=compass,
+    )
 
 
 def via_stack_slab_m1(size=(11.0, 11.0), *, compass):
@@ -289,7 +402,14 @@ def via_stack_slab_m1(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_slab_m1", size_x, size_y, ("SLAB90", "M1"), ("viac", "via1"), compass=compass)
+    return _stack(
+        "via_stack_slab_m1",
+        size_x,
+        size_y,
+        ("SLAB90", "M1"),
+        ("viac", "via1"),
+        compass=compass,
+    )
 
 
 def via_stack_slab_m2(size=(11.0, 11.0), *, compass):
@@ -299,7 +419,14 @@ def via_stack_slab_m2(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_slab_m2", size_x, size_y, ("SLAB90", "M1", "M2"), ("viac", "via1", None), compass=compass)
+    return _stack(
+        "via_stack_slab_m2",
+        size_x,
+        size_y,
+        ("SLAB90", "M1", "M2"),
+        ("viac", "via1", None),
+        compass=compass,
+    )
 
 
 def via_stack_slab_m3(size=(11.0, 11.0), *, compass):
@@ -309,7 +436,14 @@ def via_stack_slab_m3(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_slab_m3", size_x, size_y, ("SLAB90", "M1", "M2", "MTOP"), ("viac", "via1", "via2", None), compass=compass)
+    return _stack(
+        "via_stack_slab_m3",
+        size_x,
+        size_y,
+        ("SLAB90", "M1", "M2", "MTOP"),
+        ("viac", "via1", "via2", None),
+        compass=compass,
+    )
 
 
 def via_stack_npp_m1(size=(11.0, 11.0), *, compass):
@@ -319,7 +453,14 @@ def via_stack_npp_m1(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_npp_m1", size_x, size_y, ("WG", "NPP", "M1"), (None, None, "viac"), compass=compass)
+    return _stack(
+        "via_stack_npp_m1",
+        size_x,
+        size_y,
+        ("WG", "NPP", "M1"),
+        (None, None, "viac"),
+        compass=compass,
+    )
 
 
 def via_stack_slab_npp_m3(size=(11.0, 11.0), *, compass):
@@ -329,7 +470,14 @@ def via_stack_slab_npp_m3(size=(11.0, 11.0), *, compass):
         size: size in x and y.
     """
     size_x, size_y = size
-    return _stack("via_stack_slab_npp_m3", size_x, size_y, ("SLAB90", "NPP", "M1"), (None, None, "viac"), compass=compass)
+    return _stack(
+        "via_stack_slab_npp_m3",
+        size_x,
+        size_y,
+        ("SLAB90", "NPP", "M1"),
+        (None, None, "viac"),
+        compass=compass,
+    )
 
 
 def via_stack_heater_meander_doped(size=(1.5, 1.5), *, compass, via):
@@ -341,7 +489,10 @@ def via_stack_heater_meander_doped(size=(1.5, 1.5), *, compass, via):
     """
     size_x, size_y = size
     c = gf.Component("via_stack_heater_meander_doped")
-    plates = [c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer) for layer in ("M1", "M2")]
+    plates = [
+        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        for layer in ("M1", "M2")
+    ]
     v = dict(size=(0.1, 0.1), enclosure=0.1, pitch=0.2)
     _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIAC"))
     _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIA1"))
@@ -360,7 +511,10 @@ def via_stack_heater_ring_pn(size=(0.5, 0.5), *, compass, via):
     """
     size_x, size_y = size
     c = gf.Component("via_stack_heater_ring_pn")
-    plates = [c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer) for layer in ("M1", "M2", "M3")]
+    plates = [
+        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        for layer in ("M1", "M2", "M3")
+    ]
     v = dict(size=(0.1, 0.1), enclosure=0.01, pitch=0.2)
     _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIAC"))
     _fill(c, size_x, size_y, gf.get_cell(via)(**v, layer="VIA1"))
@@ -379,18 +533,37 @@ def via_stack_slab_m1_horizontal(size=(11.0, 11.0), *, compass, via):
     """
     size_x, size_y = size
     c = gf.Component("via_stack_slab_m1_horizontal")
-    plates = [c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer) for layer in ("SLAB90", "M1")]
+    plates = [
+        c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer)
+        for layer in ("SLAB90", "M1")
+    ]
     enclosure = 1.0
     for layer in ("VIAC", "VIA1"):
-        _fill(c, size_x, size_y, gf.get_cell(via)(size=(size_x - 2 * enclosure, 0.7), layer=layer, enclosure=enclosure, pitch=2.0))
+        _fill(
+            c,
+            size_x,
+            size_y,
+            gf.get_cell(via)(
+                size=(size_x - 2 * enclosure, 0.7),
+                layer=layer,
+                enclosure=enclosure,
+                pitch=2.0,
+            ),
+        )
     c.add_ports(plates[-1].ports)
     c.add_pin("pad", ["e1", "e2", "e3", "e4"])
     c.info["xsize"], c.info["ysize"] = size_x, size_y
     return c
 
 
-def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=None,
-                       vias=("via1", "via2", None), layer_port=None, correct_size=False):
+def via_stack_corner45(
+    width=10.0,
+    layers=("M1", "M2", "MTOP"),
+    layer_offsets=None,
+    vias=("via1", "via2", None),
+    layer_port=None,
+    correct_size=False,
+):
     """Rectangular via array stack at a 45 degree angle.
 
     Args:
@@ -412,7 +585,9 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
     radius = 10.0
     layers = list(layers)
     vias = list(vias)
-    layer_offsets = list(layer_offsets) if layer_offsets is not None else [0.0] * len(layers)
+    layer_offsets = (
+        list(layer_offsets) if layer_offsets is not None else [0.0] * len(layers)
+    )
     if len({len(layers), len(layer_offsets), len(vias)}) > 1:
         warnings.warn(
             f"Got {len(layers)} layers, {len(layer_offsets)} layer_offsets, {len(vias)} vias",
@@ -429,9 +604,12 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
             continue
         corner_width = width + 2 * offset
         a = corner_width / 2
-        points = [(0.0, -a), (radius + a, radius),
-                  (radius + a, radius + math.sqrt(2) * corner_width),
-                  (-math.sqrt(2) * corner_width, -a)]
+        points = [
+            (0.0, -a),
+            (radius + a, radius),
+            (radius + a, radius + math.sqrt(2) * corner_width),
+            (-math.sqrt(2) * corner_width, -a),
+        ]
         c.add_polygon(points, get_layer(layer))
         if layer == layer_port:
             slanted = round(corner_width * math.sqrt(2), 3)
@@ -455,7 +633,9 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
         pitch_y = one.info["row_pitch"]
         min_width = w + 2 * enclosure
         min_height = h + 2 * enclosure
-        if correct_size and (min_width > width45 or (min_width <= width45 and min_height > height)):
+        if correct_size and (
+            min_width > width45 or (min_width <= width45 and min_height > height)
+        ):
             warnings.warn(
                 f"Changing size from ({width}, {height}) to "
                 f"({max(min_width, width45)}, {max(min_height, height)}) to fit a via!",
@@ -470,7 +650,11 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
         while y_covered + enclosure < height:
             y = ymin + y_covered + h / 2
             xpos0 = xmin + (y_covered + h) + xoff_enc
-            xwidth = width45 if (y_covered + h) < (height - width45) else height - (y_covered + h)
+            xwidth = (
+                width45
+                if (y_covered + h) < (height - width45)
+                else height - (y_covered + h)
+            )
             if min_width <= xwidth:
                 vias_per_row = (xwidth - 2 * xoff_enc - 2 * h) / pitch_x + 1
                 for i in range(int(vias_per_row)):
@@ -481,7 +665,9 @@ def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=No
     return c
 
 
-def via_stack_corner45_extended(corner="via_stack_corner45", via_stack="via_stack", width=3.0, length=10.0):
+def via_stack_corner45_extended(
+    corner="via_stack_corner45", via_stack="via_stack", width=3.0, length=10.0
+):
     """Rectangular via array stack at a 45 degree angle.
 
     Args:

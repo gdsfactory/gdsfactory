@@ -5,8 +5,25 @@ from gdsfactory.component_functions.shapes.rectangle import rectangle
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def die_with_pads(size=(11470.0, 4900.0), ngratings=14, npads=31, grating_pitch=250.0, pad_pitch=300.0, grating_coupler='grating_coupler_te', cross_section: gf.cross_section.CrossSectionSpec="strip", pad="pad", layer_floorplan='FLOORPLAN', edge_to_pad_distance=150.0, edge_to_grating_distance=150.0, with_loopback=True, loopback_radius=0.0, pad_port_name_top='e4', pad_port_name_bot='e2'):
+def die_with_pads(
+    size=(11470.0, 4900.0),
+    ngratings=14,
+    npads=31,
+    grating_pitch=250.0,
+    pad_pitch=300.0,
+    grating_coupler="grating_coupler_te",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    pad="pad",
+    layer_floorplan="FLOORPLAN",
+    edge_to_pad_distance=150.0,
+    edge_to_grating_distance=150.0,
+    with_loopback=True,
+    loopback_radius=0.0,
+    pad_port_name_top="e4",
+    pad_port_name_bot="e2",
+):
     """A die with grating couplers and pads.
 
     Args:
@@ -29,4 +46,22 @@ def die_with_pads(size=(11470.0, 4900.0), ngratings=14, npads=31, grating_pitch=
     Notes:
         A die with grating couplers and pads, as gdsfactory's `die_with_pads`.
     """
-    return cf.die_with_pads(size=size, ngratings=ngratings, npads=npads, grating_pitch=grating_pitch, pad_pitch=pad_pitch, grating_coupler=grating_coupler, cross_section=cross_section, pad=pad, layer_floorplan=layer_floorplan, edge_to_pad_distance=edge_to_pad_distance, edge_to_grating_distance=edge_to_grating_distance, with_loopback=with_loopback, loopback_radius=loopback_radius, pad_port_name_top=pad_port_name_top, pad_port_name_bot=pad_port_name_bot, grating_coupler_array="grating_coupler_array", rectangle="rectangle")
+    return cf.die_with_pads(
+        size=size,
+        ngratings=ngratings,
+        npads=npads,
+        grating_pitch=grating_pitch,
+        pad_pitch=pad_pitch,
+        grating_coupler=grating_coupler,
+        cross_section=cross_section,
+        pad=pad,
+        layer_floorplan=layer_floorplan,
+        edge_to_pad_distance=edge_to_pad_distance,
+        edge_to_grating_distance=edge_to_grating_distance,
+        with_loopback=with_loopback,
+        loopback_radius=loopback_radius,
+        pad_port_name_top=pad_port_name_top,
+        pad_port_name_bot=pad_port_name_bot,
+        grating_coupler_array="grating_coupler_array",
+        rectangle="rectangle",
+    )

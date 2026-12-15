@@ -33,7 +33,17 @@ from urllib.parse import quote
 
 
 SITE_URL = "https://gdsfactory.github.io/gdsfactory/"
-_TEXT_SUFFIXES = {".html", ".htm", ".txt", ".md", ".json", ".xml", ".css", ".js", ".mjs"}
+_TEXT_SUFFIXES = {
+    ".html",
+    ".htm",
+    ".txt",
+    ".md",
+    ".json",
+    ".xml",
+    ".css",
+    ".js",
+    ".mjs",
+}
 # Match entire literal URLs so a same-site URL embedded in an external URL's
 # query or path is not rewritten independently of that external URL.
 _ABSOLUTE_URL = re.compile(r"https?://[^\s<>\"'`]+")
@@ -49,7 +59,7 @@ def _rebase_archive_links(archive: Path) -> None:
         url = match[0]
         if not url.startswith(root):
             return url
-        suffix = url[len(root):]
+        suffix = url[len(root) :]
         if suffix.startswith("/9"):
             remainder = suffix[2:]
             if not remainder or remainder[0] in "/" + root_endings:
@@ -127,7 +137,11 @@ def assemble_docs(site: Path, legacy_site: Path) -> dict[str, dict[str, str]]:
     """
     site = site.resolve()
     legacy_site = legacy_site.resolve()
-    if site == legacy_site or site in legacy_site.parents or legacy_site in site.parents:
+    if (
+        site == legacy_site
+        or site in legacy_site.parents
+        or legacy_site in site.parents
+    ):
         raise ValueError("Current and legacy site roots must not overlap")
     # Complete input validation before replacing even an existing archive.
     for root, label in ((legacy_site, "Legacy"), (site, "Current")):
@@ -181,7 +195,9 @@ def assemble_docs(site: Path, legacy_site: Path) -> dict[str, dict[str, str]]:
         if page == Path("index.html"):
             report["collisions"]["index.html"] = "v10 root is reserved"
             continue
-        slug = page.parent if page.name == "index.html" else page.with_name(page.name[:-5])
+        slug = (
+            page.parent if page.name == "index.html" else page.with_name(page.name[:-5])
+        )
         if slug / "index.html" in legacy_pages:
             target = f"9/{slug.as_posix()}/"
         else:

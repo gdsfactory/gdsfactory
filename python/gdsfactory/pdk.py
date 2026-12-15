@@ -64,6 +64,7 @@ def _resolve_factory(name: str) -> Callable[..., Any]:
         raise ValueError(f"{module_name!r} has no {attr!r}")
     return factory
 
+
 nm = 1e-3
 """One nanometer, in the micron units gdsfactory10 geometry uses."""
 
@@ -225,7 +226,9 @@ class _Declarations(Mapping):
             return False
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}({self.prefix!r}, {self.kind!r}, {len(self)} names)"
+        return (
+            f"{type(self).__name__}({self.prefix!r}, {self.kind!r}, {len(self)} names)"
+        )
 
 
 @dataclass
@@ -424,7 +427,9 @@ class Pdk:
         if isinstance(cross_section, str):
             registered = self.cross_section_factory(cross_section)
             if registered is None:
-                raise ValueError(f"cross-section {cross_section!r} not in PDK {self.name!r}")
+                raise ValueError(
+                    f"cross-section {cross_section!r} not in PDK {self.name!r}"
+                )
             return self.get_cross_section(registered(**kwargs))
         if callable(cross_section):
             return self.get_cross_section(cross_section(**kwargs))
@@ -461,7 +466,9 @@ class Pdk:
             return self.constants.get(constant_name)
         return getattr(self.constants, constant_name)
 
-    def get_component(self, component: Any, *args: Any, settings: dict | None = None, **kwargs: Any) -> Any:
+    def get_component(
+        self, component: Any, *args: Any, settings: dict | None = None, **kwargs: Any
+    ) -> Any:
         """Resolve a component spec and build it, as gdsfactory9's.
 
         The one `get_component` (`gdsfactory.get_component`, in
@@ -505,7 +512,9 @@ class Pdk:
         """A material's refractive index, when the PDK has index data."""
         index = self.materials_index
         if index is None:
-            raise NotImplementedError(f"PDK {self.name!r} does not implement 'get_material_index'")
+            raise NotImplementedError(
+                f"PDK {self.name!r} does not implement 'get_material_index'"
+            )
         if callable(index):
             return index(material, *args, **kwargs)
         return index[material]

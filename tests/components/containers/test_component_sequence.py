@@ -1,10 +1,10 @@
-
 import pytest as _pytest
 
 
 import pytest
 
 import gdsfactory as gf
+
 try:
     from gdsfactory.components.containers.component_sequence import (
         SequenceGenerator,
@@ -13,7 +13,12 @@ try:
         parse_component_name,
     )
 except Exception:  # gdsfactory10 does not carry it
-    SequenceGenerator, _flip_ref, component_sequence, parse_component_name = None, None, None, None
+    SequenceGenerator, _flip_ref, component_sequence, parse_component_name = (
+        None,
+        None,
+        None,
+        None,
+    )
 
 
 def test_sequence_generator_default() -> None:

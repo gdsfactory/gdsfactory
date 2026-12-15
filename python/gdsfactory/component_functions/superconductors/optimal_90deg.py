@@ -1,6 +1,5 @@
 """superconductors.optimal_90deg: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -30,7 +29,11 @@ def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer="WG"):
     lay = get_layer(layer)
     a = 2 * width
     v = np.logspace(-length_adjust, length_adjust, num_pts)
-    xi = a / 2.0 * ((1 + 2 / np.pi * np.arcsinh(1 / v)) + 1j * (1 + 2 / np.pi * np.arcsinh(v)))
+    xi = (
+        a
+        / 2.0
+        * ((1 + 2 / np.pi * np.arcsinh(1 / v)) + 1j * (1 + 2 / np.pi * np.arcsinh(v)))
+    )
     xpts, ypts = list(np.real(xi)), list(np.imag(xi))
     d = 2 * xpts[0]
     xpts += [width, 0, 0, d, d, xpts[0]]

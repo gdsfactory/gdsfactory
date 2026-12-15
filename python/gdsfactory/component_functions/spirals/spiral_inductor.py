@@ -1,6 +1,5 @@
 """spirals.spiral_inductor: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -14,7 +13,9 @@ from gdsfactory.component_functions.layers import get_layer
 CHUNK = 2000
 
 
-def spiral_inductor(width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer="M1"):
+def spiral_inductor(
+    width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer="M1"
+):
     """Polygonal spiral inductor.
 
     Args:
@@ -72,7 +73,14 @@ def spiral_inductor(width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.
         piece = points[start : start + CHUNK + 1]
         if len(piece) < 2:
             continue
-        geometry.sweep(c, piece, cross_section, boundary_angle(start), boundary_angle(start + len(piece) - 1), ports=None)
+        geometry.sweep(
+            c,
+            piece,
+            cross_section,
+            boundary_angle(start),
+            boundary_angle(start + len(piece) - 1),
+            ports=None,
+        )
 
     def port_angle(degrees):
         """The closing tangent is exactly +x but the accumulated heading leaves
@@ -80,6 +88,8 @@ def spiral_inductor(width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.
         return round(degrees, 9) % 360
 
     c.add_port("e1", *points[0], port_angle(boundary_angle(0) + 180), cross_section)
-    c.add_port("e2", *points[-1], port_angle(boundary_angle(len(points) - 1)), cross_section)
+    c.add_port(
+        "e2", *points[-1], port_angle(boundary_angle(len(points) - 1)), cross_section
+    )
     c.info["length"] = geometry.path_length(points)
     return c

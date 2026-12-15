@@ -1,6 +1,5 @@
 """couplers.coupler_ring: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import add_clockwise
@@ -10,7 +9,19 @@ from gdsfactory.component_functions.couplers.coupler90 import coupler90
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler_ring(gap=0.2, radius=10.0, length_x=4.0, length_extension=0.0, cross_section="strip", cross_section_bend=None, bend="bend_euler", straight="straight", *, coupler90, coupler_straight):
+def coupler_ring(
+    gap=0.2,
+    radius=10.0,
+    length_x=4.0,
+    length_extension=0.0,
+    cross_section="strip",
+    cross_section_bend=None,
+    bend="bend_euler",
+    straight="straight",
+    *,
+    coupler90,
+    coupler_straight,
+):
     """Coupler for ring.
 
     Args:
@@ -52,10 +63,20 @@ def coupler_ring(gap=0.2, radius=10.0, length_x=4.0, length_extension=0.0, cross
     length_extension = length_extension or 3.0 + radius
     gap = snap2(gap)
     c = gf.Component("coupler_ring")
-    quarter = gf.get_cell(coupler90)(gap=gap, radius=radius, length_straight=length_extension, cross_section=cross_section, cross_section_bend=cross_section_bend, bend=bend, straight=straight)
+    quarter = gf.get_cell(coupler90)(
+        gap=gap,
+        radius=radius,
+        length_straight=length_extension,
+        cross_section=cross_section,
+        cross_section_bend=cross_section_bend,
+        bend=bend,
+        straight=straight,
+    )
     left = c << quarter
     right = c << quarter
-    middle = c << gf.get_cell(coupler_straight)(gap=gap, length=length_x, cross_section=cross_section)
+    middle = c << gf.get_cell(coupler_straight)(
+        gap=gap, length=length_x, cross_section=cross_section
+    )
     # The straight joins the right quarter from the west; the left quarter is
     # connected mirrored, so it turns the other way.
     middle.connect("o4", right["o1"])
@@ -64,7 +85,9 @@ def coupler_ring(gap=0.2, radius=10.0, length_x=4.0, length_extension=0.0, cross
     c.add_port("o2", port=left["o3"])
     c.add_port("o3", port=right["o3"])
     c.add_port("o4", port=right["o4"])
-    electrical = [port for ref in (left, right) for port in ref.ports if port.name.startswith("e")]
+    electrical = [
+        port for ref in (left, right) for port in ref.ports if port.name.startswith("e")
+    ]
     add_clockwise(c, electrical, prefix="e")
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()

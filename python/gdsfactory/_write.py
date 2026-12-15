@@ -1,11 +1,10 @@
-"""Writing a component as GDS or OASIS, referenced cells resolved through the store.
-
-"""
+"""Writing a component as GDS or OASIS, referenced cells resolved through the store."""
 
 from __future__ import annotations
 
 from gdsfactory._gdsf import write_gds as _write_gds
 from gdsfactory._session import _store
+
 
 def _is_oasis_name(path) -> bool:
     """Whether `path`'s name is an OASIS one (`.oas`/`.oasis`)."""

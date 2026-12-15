@@ -112,15 +112,25 @@ def test_layer_marker_places_a_square_per_waypoint(electrical) -> None:
         c, ports1, ports2 = _pads()
         before = len(c.insts)
         gf.routing.route_bundle_electrical(
-            c, ports1, ports2, width=10, layer=(49, 0),
-            waypoints=[(75, 200), (475, 200)], show_waypoints=True, layer_marker=(2, 0),
+            c,
+            ports1,
+            ports2,
+            width=10,
+            layer=(49, 0),
+            waypoints=[(75, 200), (475, 200)],
+            show_waypoints=True,
+            layer_marker=(2, 0),
         )
         markers = len(c.insts) - before
     else:
         c, ports1, ports2 = _mmis()
         gf.routing.route_bundle(
-            c, ports1, ports2, sort_ports=True,
-            steps=[{"dx": 60}, {"dy": 80}], layer_marker=(2, 0),
+            c,
+            ports1,
+            ports2,
+            sort_ports=True,
+            steps=[{"dx": 60}, {"dy": 80}],
+            layer_marker=(2, 0),
         )
         markers = sum(1 for inst in c.insts if "rectangle" in inst.cell.name)
     assert markers == 2
@@ -172,13 +182,22 @@ def test_bboxes_accept_a_component_bbox() -> None:
 def test_electrical_waypoints_run_each_wire_in_its_own_lane() -> None:
     c, ports1, ports2 = _pads()
     routes = gf.routing.route_bundle_electrical(
-        c, ports1, ports2, width=10, layer=(49, 0), separation=5,
+        c,
+        ports1,
+        ports2,
+        width=10,
+        layer=(49, 0),
+        separation=5,
         waypoints=[(75, 200), (475, 200)],
     )
     # Each wire's longest horizontal leg is its lane.
     lanes = sorted(
         max(
-            ((abs(x1 - x0), float(y0)) for (x0, y0), (x1, y1) in zip(route.points[:-1], route.points[1:]) if y0 == y1),
+            (
+                (abs(x1 - x0), float(y0))
+                for (x0, y0), (x1, y1) in zip(route.points[:-1], route.points[1:])
+                if y0 == y1
+            ),
         )[1]
         for route in routes
     )

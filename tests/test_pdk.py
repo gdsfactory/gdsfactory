@@ -5,6 +5,7 @@ import pytest
 import gdsfactory as gf
 from gdsfactory.gpdk import LAYER
 
+
 def test_get_cross_section() -> None:
     assert gf.pdk.get_cross_section("strip") == gf.cross_section.strip()
     assert (
@@ -92,4 +93,3 @@ def test_taper_cross_section_instance_matches_str_spec() -> None:
     t_str = gf.components.taper(width2=10, cross_section="strip")
     assert [p.width for p in t_obj.ports] == [0.5, 10.0]
     assert [p.width for p in t_str.ports] == [0.5, 10.0]
-

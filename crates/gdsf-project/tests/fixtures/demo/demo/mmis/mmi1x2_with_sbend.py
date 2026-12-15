@@ -6,8 +6,14 @@ from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.mmis.mmi1x2_with_sbend import _mmi_widths
-@gf.cell(symbol='mmi1x2')
-def mmi1x2_with_sbend(with_sbend=True, s_bend='bend_s', cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+
+@gf.cell(symbol="mmi1x2")
+def mmi1x2_with_sbend(
+    with_sbend=True,
+    s_bend="bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns 1x2 splitter for Cband.
 
     <https://opg.optica.org/oe/fulltext.cfm?uri=oe-21-1-1310&id=248418>
@@ -21,4 +27,9 @@ def mmi1x2_with_sbend(with_sbend=True, s_bend='bend_s', cross_section: gf.cross_
         A 1x2 splitter with a cubic width profile and optional S-bends, as
         gdsfactory's `mmi1x2_with_sbend`.
     """
-    return cf.mmi1x2_with_sbend(with_sbend=with_sbend, s_bend=s_bend, cross_section=cross_section, straight="straight")
+    return cf.mmi1x2_with_sbend(
+        with_sbend=with_sbend,
+        s_bend=s_bend,
+        cross_section=cross_section,
+        straight="straight",
+    )

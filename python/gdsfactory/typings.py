@@ -174,9 +174,7 @@ ComponentBaseFactory = Callable[..., component.ComponentBase]
 ComponentFactoryDict = dict[str, ComponentFactory]
 ComponentFactories = Sequence[ComponentFactory]
 
-ComponentSpec = (
-    str | ComponentFactory | dict[str, Any] | partial[component.Component]
-)
+ComponentSpec = str | ComponentFactory | dict[str, Any] | partial[component.Component]
 ComponentAllAngleSpec = (
     str | ComponentAllAngleFactory | dict[str, Any] | component.ComponentAllAngle
 )

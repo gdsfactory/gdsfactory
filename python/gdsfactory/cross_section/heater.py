@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
 
@@ -34,12 +35,12 @@ from gdsfactory.cross_section.utils import (
 )
 def strip_heater_metal_undercut(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     heater_width: float = 2.5,
     trench_width: float = 6.5,
     trench_gap: float = 2.0,
-    layer_heater: LayerSpec = 'HEATER',
-    layer_trench: LayerSpec = 'DEEPTRENCH',
+    layer_heater: LayerSpec = "HEATER",
+    layer_trench: LayerSpec = "DEEPTRENCH",
     sections: Sections | None = None,
     radius: float = 10.0,
     radius_min: float = 3.5,
@@ -55,7 +56,7 @@ def strip_heater_metal_undercut(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with top metal and undercut trenches on both.
 
@@ -146,9 +147,9 @@ def strip_heater_metal_undercut(
 )
 def strip_heater_metal(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     heater_width: float = 2.5,
-    layer_heater: LayerSpec = 'HEATER',
+    layer_heater: LayerSpec = "HEATER",
     sections: Sections | None = None,
     radius: float = 10.0,
     radius_min: float = 3.5,
@@ -164,7 +165,7 @@ def strip_heater_metal(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with top heater metal.
 
@@ -237,10 +238,10 @@ def strip_heater_metal(
 )
 def strip_heater_doped(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     heater_width: float = 2.0,
     heater_gap: float = 0.8,
-    layers_heater: LayerSpecs = ('WG', 'NPP'),
+    layers_heater: LayerSpecs = ("WG", "NPP"),
     bbox_offsets_heater: tuple[float, ...] = (0, 0.1),
     sections: Sections | None = None,
     radius: float = 10.0,
@@ -257,7 +258,7 @@ def strip_heater_doped(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with N++ doped heaters on both sides.
 
@@ -352,11 +353,11 @@ def strip_heater_doped(
 )
 def rib_heater_doped(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     heater_width: float = 2.0,
     heater_gap: float = 0.8,
-    layer_heater: LayerSpec = 'NPP',
-    layer_slab: LayerSpec = 'SLAB90',
+    layer_heater: LayerSpec = "NPP",
+    layer_slab: LayerSpec = "SLAB90",
     slab_gap: float = 0.2,
     with_top_heater: bool = True,
     with_bot_heater: bool = True,
@@ -375,7 +376,7 @@ def rib_heater_doped(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns rib cross_section with N++ doped heaters on both sides.
 
@@ -497,14 +498,14 @@ def rib_heater_doped(
 )
 def rib_heater_doped_via_stack(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     heater_width: float = 1.0,
     heater_gap: float = 0.8,
-    layer_slab: LayerSpec = 'SLAB90',
-    layer_heater: LayerSpec = 'NPP',
+    layer_slab: LayerSpec = "SLAB90",
+    layer_heater: LayerSpec = "NPP",
     via_stack_width: float = 2.0,
     via_stack_gap: float = 0.8,
-    layers_via_stack: LayerSpecs = ('NPP', 'VIAC'),
+    layers_via_stack: LayerSpecs = ("NPP", "VIAC"),
     bbox_offsets_via_stack: tuple[float, ...] = (0, -0.2),
     slab_gap: float = 0.2,
     slab_offset: float = 0,
@@ -525,7 +526,7 @@ def rib_heater_doped_via_stack(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns rib cross_section with N++ doped heaters on both sides.
 

@@ -1,6 +1,5 @@
 """shapes.fractal: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -27,14 +26,20 @@ def _square_fractal(offsets):
             return [[(-hs, -hs), (hs, -hs), (hs, hs), (-hs, hs)]]
         third = size / 3
         sub = generate(depth - 1, third)
-        return [[(x + i * third, y + j * third) for x, y in poly] for i, j in offsets for poly in sub]
+        return [
+            [(x + i * third, y + j * third) for x, y in poly]
+            for i, j in offsets
+            for poly in sub
+        ]
 
     return generate
 
 
 _FRACTALS = {
     "sierpinski_triangle": _sierpinski_triangle,
-    "sierpinski_carpet": _square_fractal([(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if (i, j) != (0, 0)]),
+    "sierpinski_carpet": _square_fractal(
+        [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if (i, j) != (0, 0)]
+    ),
     "vicsek_cross": _square_fractal([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]),
     "vicsek_saltire": _square_fractal([(0, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)]),
 }

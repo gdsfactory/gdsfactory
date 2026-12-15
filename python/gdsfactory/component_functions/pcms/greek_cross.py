@@ -1,12 +1,14 @@
 """pcms.greek_cross: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 from gdsfactory import routing
 
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.vias.via_stack import via_stack_m1_mtop, via_stack_npp_m1
+from gdsfactory.component_functions.vias.via_stack import (
+    via_stack_m1_mtop,
+    via_stack_npp_m1,
+)
 from gdsfactory.component_functions.xsections import metal_routing
 
 
@@ -24,7 +26,16 @@ def _electrical_cross(length, width, layer):
     return c
 
 
-def greek_cross(length=30.0, layers=("WG", "N"), widths=(2.0, 3.0), offsets=None, via_stack="via_stack_npp_m1", layer_index=0, *, _electrical_cross):
+def greek_cross(
+    length=30.0,
+    layers=("WG", "N"),
+    widths=(2.0, 3.0),
+    offsets=None,
+    via_stack="via_stack_npp_m1",
+    layer_index=0,
+    *,
+    _electrical_cross,
+):
     """Simple greek cross with via stacks at the endpoints.
 
     Process control monitor for dopant sheet resistivity and linewidth variation.
@@ -89,9 +100,14 @@ def _as_component(spec):
     return gf.get_component(spec)
 
 
-def greek_cross_with_pads(pad="pad", pad_pitch=150.0, greek_cross_component="greek_cross",
-                          pad_via="via_stack_m1_mtop", cross_section={"cross_section": "metal_routing", "settings": {"layer": "M1"}},
-                          pad_port_name="e4"):
+def greek_cross_with_pads(
+    pad="pad",
+    pad_pitch=150.0,
+    greek_cross_component="greek_cross",
+    pad_via="via_stack_m1_mtop",
+    cross_section={"cross_section": "metal_routing", "settings": {"layer": "M1"}},
+    pad_port_name="e4",
+):
     """A `greek_cross` under four probe pads, each pad wired to the cross by a
     `route_single_electrical`.
 
@@ -107,9 +123,7 @@ def greek_cross_with_pads(pad="pad", pad_pitch=150.0, greek_cross_component="gre
     cross_section = gf.get_cross_section(cross_section)
     pad_via = gf.get_component(pad_via)
 
-
     greek_cross_component = gf.get_component(greek_cross_component)
-
 
     pad = gf.get_component(pad)
 
@@ -134,11 +148,19 @@ def greek_cross_with_pads(pad="pad", pad_pitch=150.0, greek_cross_component="gre
         pad_ref.x = index * pad_pitch + pad_ref.xsize / 2
         via_ref = c << pad_via
         if index < 2:
-            via_ref.connect("e2", pad_ref["e4"], allow_layer_mismatch=True,
-                            allow_width_mismatch=True)
+            via_ref.connect(
+                "e2",
+                pad_ref["e4"],
+                allow_layer_mismatch=True,
+                allow_width_mismatch=True,
+            )
         else:
-            via_ref.connect("e4", pad_ref["e2"], allow_layer_mismatch=True,
-                            allow_width_mismatch=True)
+            via_ref.connect(
+                "e4",
+                pad_ref["e2"],
+                allow_layer_mismatch=True,
+                allow_width_mismatch=True,
+            )
 
         routing.route_single_electrical(
             c,

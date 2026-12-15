@@ -7,6 +7,7 @@ gdsfactory10 reads every cell with `gdsfactory.read_gds` and writes each with `w
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from pathlib import Path
     from gdsfactory.typings import PathType

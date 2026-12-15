@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
@@ -61,13 +62,32 @@ def clean_name(
     for char in allowed_characters or []:
         allowed += re.escape(char)
     replace_map = {
-        " ": "_", "!": "", "?": "", "#": "_", "%": "_", "(": "", ")": "",
-        "*": "_", ",": "_", "-": "m", ".": "p", "/": "_", ":": "_",
-        "=": "", "@": "_", "[": "", "]": "", "{": "", "}": "", "$": "",
+        " ": "_",
+        "!": "",
+        "?": "",
+        "#": "_",
+        "%": "_",
+        "(": "",
+        ")": "",
+        "*": "_",
+        ",": "_",
+        "-": "m",
+        ".": "p",
+        "/": "_",
+        ":": "_",
+        "=": "",
+        "@": "_",
+        "[": "",
+        "]": "",
+        "{": "",
+        "}": "",
+        "$": "",
     }
     if remove_dots:
         replace_map["."] = ""
-    return re.sub(f"[^{allowed}]", lambda match: replace_map.get(match.group(0), ""), name)
+    return re.sub(
+        f"[^{allowed}]", lambda match: replace_map.get(match.group(0), ""), name
+    )
 
 
 def clean_value(value):
@@ -119,7 +139,12 @@ def get_component_name(component_type, *args, **kwargs):
     },
 )
 def get_instance_name_from_alias(
-    reference: Annotated[Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    reference: Annotated[
+        Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
 ) -> str:
     """The instance name from a reference's name or a hash, as gdsfactory9's.
 
@@ -151,8 +176,13 @@ def get_instance_name_from_alias(
 )
 def get_instance_name_from_label(
     component: Component,
-    reference: Annotated[Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
-    layer_label: LayerSpec = 'LABEL_INSTANCE',
+    reference: Annotated[
+        Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
+    layer_label: LayerSpec = "LABEL_INSTANCE",
 ) -> str:
     """The instance name from a label at the reference, as gdsfactory9's.
 

@@ -1,6 +1,5 @@
 """mmis.mmi1x2_with_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -17,7 +16,9 @@ def _mmi_widths():
     return _numerics.cubic_spline(xold, base, np.linspace(0, 1, 100)).tolist()
 
 
-def mmi1x2_with_sbend(with_sbend=True, s_bend="bend_s", cross_section="strip", *, straight):
+def mmi1x2_with_sbend(
+    with_sbend=True, s_bend="bend_s", cross_section="strip", *, straight
+):
     """Returns 1x2 splitter for Cband.
 
     <https://opg.optica.org/oe/fulltext.cfm?uri=oe-21-1-1310&id=248418>
@@ -33,7 +34,9 @@ def mmi1x2_with_sbend(with_sbend=True, s_bend="bend_s", cross_section="strip", *
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("mmi1x2_with_sbend")
-    sweep_varying(c, straight_points(2.0, 100), _mmi_widths(), cross_section, 0.0, 0.0, ports=None)
+    sweep_varying(
+        c, straight_points(2.0, 100), _mmi_widths(), cross_section, 0.0, 0.0, ports=None
+    )
 
     stub = gf.get_cell(straight)(length=0.25, cross_section=cross_section)
     sl = c << stub

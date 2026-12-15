@@ -51,18 +51,25 @@ def git_show(rev: str | None, path: str) -> str | None:
     """`path` as it was at `rev`, or None when there is no such revision or file."""
     if rev is None:
         return None
-    done = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True, text=True)
+    done = subprocess.run(
+        ["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True, text=True
+    )
     return done.stdout if done.returncode == 0 else None
 
 
 def week_ago_rev() -> str | None:
     done = subprocess.run(
-        ["git", "rev-list", "-1", "--before=7 days ago", "HEAD"], cwd=ROOT, capture_output=True, text=True
+        ["git", "rev-list", "-1", "--before=7 days ago", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
     return done.stdout.strip() or None
 
 
-def delta(now: float | None, then: float | None, *, unit: str = "", better: str = "up") -> str:
+def delta(
+    now: float | None, then: float | None, *, unit: str = "", better: str = "up"
+) -> str:
     """`+3`, `-1.2x`, or `=`, with an arrow when it is a change for the better/worse."""
     if now is None or then is None:
         return "–"
@@ -71,7 +78,11 @@ def delta(now: float | None, then: float | None, *, unit: str = "", better: str 
         return "="
     good = (diff > 0) == (better == "up")
     sign = "+" if diff > 0 else "−"
-    text = f"{sign}{abs(diff):g}{unit}" if isinstance(diff, int) else f"{sign}{abs(diff):.1f}{unit}"
+    text = (
+        f"{sign}{abs(diff):g}{unit}"
+        if isinstance(diff, int)
+        else f"{sign}{abs(diff):.1f}{unit}"
+    )
     return f"{text} {'▲' if good else '▼'}"
 
 
@@ -179,7 +190,12 @@ def timings(record: dict | None) -> list[tuple[str, float | None]]:
         rows.append(("import, warm store", _median(warm)))
     for measure in ("cold", "hit"):
         cells = scenarios["cells"].values()
-        rows.append((f"every cell, {measure}", sum(_median(c[ours_key][measure]) or 0 for c in cells if ours_key in c)))
+        rows.append(
+            (
+                f"every cell, {measure}",
+                sum(_median(c[ours_key][measure]) or 0 for c in cells if ours_key in c),
+            )
+        )
     if ours_key in scenarios["library"]:
         rows.append(("library", _median(scenarios["library"][ours_key])))
     rerun = scenarios["rerun"]
@@ -187,7 +203,9 @@ def timings(record: dict | None) -> list[tuple[str, float | None]]:
         rows.append(("rerun", _median([s["ms"] for s in rerun[ours_key]])))
     compose = scenarios.get("compose")
     if compose and ours_key in compose:
-        rows.append((f"compose, {compose['references']} refs", _median(compose[ours_key])))
+        rows.append(
+            (f"compose, {compose['references']} refs", _median(compose[ours_key]))
+        )
     return rows
 
 
@@ -207,9 +225,14 @@ def ledger_runs(text: str) -> list[dict]:
     """The ledger's history rows, newest first."""
     runs = []
     for line in text.splitlines():
-        match = re.match(r"^\| (\d{4}-\d\d-\d\d) \| `([^`]+)` \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+)", line)
+        match = re.match(
+            r"^\| (\d{4}-\d\d-\d\d) \| `([^`]+)` \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+)",
+            line,
+        )
         if match:
-            date, commit, passed, failed, errors, import_errors, skipped = match.groups()
+            date, commit, passed, failed, errors, import_errors, skipped = (
+                match.groups()
+            )
             runs.append(
                 {
                     "date": date,
@@ -251,7 +274,9 @@ def render(records_dir: Path, today: datetime.date) -> str:
 
     cells_now = cell_divergences((ROOT / "divergences.toml").read_text())
     cells_then = cell_divergences(git_show(then_rev, "divergences.toml"))
-    cell_pages = {f"{entry['page']}.md" for entry in cells_now.values() if entry.get("page")}
+    cell_pages = {
+        f"{entry['page']}.md" for entry in cells_now.values() if entry.get("page")
+    }
     pages = divergence_pages(exclude=cell_pages)
 
     records = load_records(records_dir)
@@ -263,11 +288,14 @@ def render(records_dir: Path, today: datetime.date) -> str:
     run_now = runs[0] if runs else None
     run_then = run_at(runs, today - WEEK)
 
-
     def share(run):
         if not run:
             return None
-        return 100 * run["passed"] / (run["passed"] + run["failed"]) if run["passed"] + run["failed"] else None
+        return (
+            100 * run["passed"] / (run["passed"] + run["failed"])
+            if run["passed"] + run["failed"]
+            else None
+        )
 
     rows = [
         (
@@ -297,7 +325,11 @@ def render(records_dir: Path, today: datetime.date) -> str:
         (
             "[Cells allowed to differ](#divergences)",
             str(len(cells_now)),
-            delta(len(cells_now), len(cells_then) if cells_then is not None else None, better="down"),
+            delta(
+                len(cells_now),
+                len(cells_then) if cells_then is not None else None,
+                better="down",
+            ),
             f"[`divergences.toml`]({BLOB}/divergences.toml)",
         ),
     ]
@@ -332,7 +364,9 @@ def render(records_dir: Path, today: datetime.date) -> str:
         better = "down" if status in {"Pending", "Review"} else "up"
         if status.startswith("Removed"):
             better = "none"
-        change = delta(now, then) if better == "none" else delta(now, then, better=better)
+        change = (
+            delta(now, then) if better == "none" else delta(now, then, better=better)
+        )
         if better == "none":
             change = change.replace(" ▲", "").replace(" ▼", "")
         out.append(f"| {status} | {now} | {change} |")
@@ -340,7 +374,9 @@ def render(records_dir: Path, today: datetime.date) -> str:
     # Performance
     out += ["", "## Performance", ""]
     if latest is None:
-        out.append(f"No benchmark records in this build ({NOT_RECORDED}). CI publishes them on every push to `main`.")
+        out.append(
+            f"No benchmark records in this build ({NOT_RECORDED}). CI publishes them on every push to `main`."
+        )
     else:
         out += [
             "GDSFactory's own median wall time on the CI runner, building every",
@@ -353,8 +389,15 @@ def render(records_dir: Path, today: datetime.date) -> str:
         for label, value in timings(latest):
             out.append(f"| {label} | {ms(value)} |")
         if built is not None:
-            failed = sorted(name for name, entry in latest["build"].items() if entry["status"] != "ok")
-            out += ["", f"{built.get('ok', 0)} cells build with their defaults and are timed; {len(failed)} do not."]
+            failed = sorted(
+                name
+                for name, entry in latest["build"].items()
+                if entry["status"] != "ok"
+            )
+            out += [
+                "",
+                f"{built.get('ok', 0)} cells build with their defaults and are timed; {len(failed)} do not.",
+            ]
             if failed:
                 out += ["", "| Cell | Reason |", "|---|---|"]
                 for name in failed:
@@ -362,11 +405,23 @@ def render(records_dir: Path, today: datetime.date) -> str:
                     out.append(f"| `{name}` | {reason} |")
         recent = records[-8:]
         if len(recent) > 1:
-            out += ["", "Library build time over the last records:", "", "| Record | Date | Library |", "|---|---|---:|"]
+            out += [
+                "",
+                "Library build time over the last records:",
+                "",
+                "| Record | Date | Library |",
+                "|---|---|---:|",
+            ]
             for record in reversed(recent):
                 rev = record["revision"]
-                link = f"[`{rev[:9]}`]({REPO}/commit/{rev})" if re.fullmatch(r"[0-9a-f]{7,40}", rev) else f"`{rev}`"
-                out.append(f"| {link} | {record.get('date', '')[:10]} | {ms(library_ms(record))} |")
+                link = (
+                    f"[`{rev[:9]}`]({REPO}/commit/{rev})"
+                    if re.fullmatch(r"[0-9a-f]{7,40}", rev)
+                    else f"`{rev}`"
+                )
+                out.append(
+                    f"| {link} | {record.get('date', '')[:10]} | {ms(library_ms(record))} |"
+                )
 
     # Ported tests
     out += ["", "## Ported tests", ""]
@@ -410,7 +465,9 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     text = render(args.records, datetime.date.today())
     args.out.write_text(text)
-    print(f"status: wrote {args.out.relative_to(ROOT) if args.out.is_relative_to(ROOT) else args.out}")
+    print(
+        f"status: wrote {args.out.relative_to(ROOT) if args.out.is_relative_to(ROOT) else args.out}"
+    )
     return 0
 
 

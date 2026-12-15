@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Sequence
     from numpy.typing import NDArray
@@ -48,9 +49,24 @@ Route = Any
     },
 )
 def boolean_and(
-    component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-    component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]:
+    component1: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+    component2: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """The intersection of two components, as gdsfactory9's.
 
     Re-modeled over the Rust boolean (`a` not (`a` not `b`)).
@@ -94,9 +110,24 @@ def boolean_and(
     },
 )
 def boolean_not(
-    component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-    component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]:
+    component1: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+    component2: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """`component1` minus `component2`, as gdsfactory9's.
 
     Args:
@@ -147,9 +178,24 @@ boolean_operations = {
     },
 )
 def boolean_or(
-    component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-    component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]:
+    component1: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+    component2: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """The union of two components, as gdsfactory9's.
 
     Re-modeled: the components are placed by reference in a new component.
@@ -196,9 +242,24 @@ def boolean_or(
     },
 )
 def boolean_xor(
-    component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-    component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")],
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]:
+    component1: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+    component2: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """The symmetric difference of two components, as gdsfactory9's.
 
     Args:
@@ -222,7 +283,9 @@ def boolean_xor(
         len(boolean_xor(a, b).get_polygons()[(1, 0)])
         ```
     """
-    c = boolean_or(boolean_not(component1, component2), boolean_not(component2, component1))
+    c = boolean_or(
+        boolean_not(component1, component2), boolean_not(component2, component1)
+    )
     return c
 
 
@@ -298,8 +361,18 @@ def _offset_polygon(points, offset):
     },
 )
 def copy(
-    region: Annotated[Sequence[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")],
-) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")]:
+    region: Annotated[
+        Sequence[NDArray[np.float64]],
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region"
+        ),
+    ],
+) -> Annotated[
+    list[NDArray[np.float64]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """A copy of a region (a sequence of polygons), as gdsfactory9's `copy`.
 
     Re-modeled: gdsfactory10 has no klayout `Region`, so `region` is an iterable of
@@ -411,7 +484,12 @@ def nets_to_connections(
 )
 def points_to_polygon(
     points: Coordinates,
-) -> Annotated[NDArray[np.float64], MirrorTypeDivergence("gdsfactory10 returns NDArray[np.float64] instead of gdsfactory9's kdb.Polygon | kdb.DPolygon | kdb.Region")]:
+) -> Annotated[
+    NDArray[np.float64],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns NDArray[np.float64] instead of gdsfactory9's kdb.Polygon | kdb.DPolygon | kdb.Region"
+    ),
+]:
     """A polygon from points, as gdsfactory9's.
 
     Re-modeled: gdsfactory10 has no klayout `Polygon`, so the points come back as a
@@ -441,10 +519,20 @@ def points_to_polygon(
     },
 )
 def size(
-    region: Annotated[Sequence[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")],
+    region: Annotated[
+        Sequence[NDArray[np.float64]],
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region"
+        ),
+    ],
     offset: float,
     dbu: float = 1000.0,
-) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")]:
+) -> Annotated[
+    list[NDArray[np.float64]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region"
+    ),
+]:
     """Grow a region by `offset`, as gdsfactory9's `size`.
 
     Re-modeled: `region` is an iterable of `(n, 2)` point arrays; `dbu` is

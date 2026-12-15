@@ -49,7 +49,13 @@ def test_steps_are_relative_to_each_port_and_marked() -> None:
     # Out along the port to x=40, up to y=40, then a bend-radius loop over
     # and down onto the anchor's axis, as kfactory joins a last waypoint.
     assert route.points.tolist() == [
-        [10, 0], [40, 0], [40, 40], [40, 50], [60, 50], [60, 0], [100, 0]
+        [10, 0],
+        [40, 0],
+        [40, 40],
+        [40, 50],
+        [60, 50],
+        [60, 0],
+        [100, 0],
     ]
     # What is drawn is that route: a bend at each of its four corners.
     assert route.n_bend90 == 4
@@ -59,7 +65,9 @@ def test_steps_are_relative_to_each_port_and_marked() -> None:
 
 def test_start_angles_reach_route_bundle() -> None:
     c, port = _straight()
-    (route,), _ = gf.routing.route_ports_to_y(c, [port], "strip", y=100, start_angles=90)
+    (route,), _ = gf.routing.route_ports_to_y(
+        c, [port], "strip", y=100, start_angles=90
+    )
     # It leaves north, not east.
     assert route.points[1][0] == pytest.approx(route.points[0][0])
     assert route.points[1][1] > route.points[0][1]
@@ -77,7 +85,12 @@ def test_show_waypoints_needs_a_marker_layer() -> None:
     c, port = _straight()
     with pytest.raises(ValueError, match="needs layer_marker"):
         gf.routing.route_ports_to_x(
-            c, [port], "strip", x=100, waypoints=[(40, 0), (40, 20)], show_waypoints=True
+            c,
+            [port],
+            "strip",
+            x=100,
+            waypoints=[(40, 0), (40, 20)],
+            show_waypoints=True,
         )
 
 
@@ -85,7 +98,9 @@ def test_show_waypoints_needs_a_marker_layer() -> None:
 def test_pending_route_bundle_args_still_warn(name) -> None:
     c, port = _straight()
     with pytest.raises(GdsfDivergenceWarning, match=name):
-        gf.routing.route_ports_to_side(c, "strip", ports=[port], side="east", **{name: True})
+        gf.routing.route_ports_to_side(
+            c, "strip", ports=[port], side="east", **{name: True}
+        )
 
 
 def test_route_bundle_turns_onto_a_tuple_end_off_a_diagonal_waypoint() -> None:
@@ -97,7 +112,13 @@ def test_route_bundle_turns_onto_a_tuple_end_off_a_diagonal_waypoint() -> None:
     # instead carries on up off the last waypoint and turns onto the end's
     # axis with room for its bends, never doubling back over the waypoints.
     assert route.points.tolist() == [
-        [10, 0], [40, 0], [40, 40], [40, 50], [60, 50], [60, 0], [100, 0]
+        [10, 0],
+        [40, 0],
+        [40, 40],
+        [40, 50],
+        [60, 50],
+        [60, 0],
+        [100, 0],
     ]
     assert route.n_bend90 == 4
 
@@ -106,6 +127,9 @@ def test_route_single_refuses_waypoints_that_double_back() -> None:
     c, port = _straight()
     with pytest.raises(ValueError, match=r"double back on themselves at \(40, 40\)"):
         gf.routing.route_single(
-            c, port, (100, 0, 180), cross_section="strip",
+            c,
+            port,
+            (100, 0, 180),
+            cross_section="strip",
             waypoints=[(10, 0), (40, 0), (40, 40), (40, 0), (100, 0)],
         )

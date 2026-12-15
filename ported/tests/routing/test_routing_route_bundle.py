@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+
 A_METAL_PROFILE_HAS_NO_BEND = (
     "gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a "
     "metal or multi-section profile's ports are `optical` and the route "

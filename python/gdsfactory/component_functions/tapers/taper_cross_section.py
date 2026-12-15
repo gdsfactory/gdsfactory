@@ -1,6 +1,5 @@
 """tapers.taper_cross_section: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -8,7 +7,15 @@ from gdsfactory.component_functions._geometry import transition_sweep
 from gdsfactory.component_functions.xsections import rib2, strip_rib_tip
 
 
-def taper_cross_section(cross_section1="strip_rib_tip", cross_section2="rib2", length=10.0, npoints=100, linear=False, width_type="sine", exclude_layers=None):
+def taper_cross_section(
+    cross_section1="strip_rib_tip",
+    cross_section2="rib2",
+    length=10.0,
+    npoints=100,
+    linear=False,
+    width_type="sine",
+    exclude_layers=None,
+):
     r"""Returns taper transition between cross_section1 and cross_section2.
 
     Args:
@@ -49,11 +56,26 @@ def taper_cross_section(cross_section1="strip_rib_tip", cross_section2="rib2", l
         excluded = {get_layer_tuple(layer) for layer in exclude_layers}
 
         def _filter(xs):
-            kept = [index for index, band in enumerate(xs.bands()) if index == 0 or band[0] not in excluded]
+            kept = [
+                index
+                for index, band in enumerate(xs.bands())
+                if index == 0 or band[0] not in excluded
+            ]
             bands = [xs.bands()[index] for index in kept]
             tolerances = dict(xs.simplify)
-            simplify = [(at, tolerances[index]) for at, index in enumerate(kept) if index in tolerances]
-            return gf.CrossSection(xs.name, bands, [0], xs.radius_min, domain=xs.domain, simplify=simplify or None)
+            simplify = [
+                (at, tolerances[index])
+                for at, index in enumerate(kept)
+                if index in tolerances
+            ]
+            return gf.CrossSection(
+                xs.name,
+                bands,
+                [0],
+                xs.radius_min,
+                domain=xs.domain,
+                simplify=simplify or None,
+            )
 
         cross_section1 = _filter(cross_section1)
         cross_section2 = _filter(cross_section2)
@@ -75,7 +97,14 @@ def taper_cross_section(cross_section1="strip_rib_tip", cross_section2="rib2", l
     return c
 
 
-def taper_cross_section_linear(cross_section1="strip_rib_tip", cross_section2="rib2", length=10.0, npoints=2, *, taper_cross_section):
+def taper_cross_section_linear(
+    cross_section1="strip_rib_tip",
+    cross_section2="rib2",
+    length=10.0,
+    npoints=2,
+    *,
+    taper_cross_section,
+):
     r"""A `taper_cross_section` that changes linearly, sampled at its ends.
 
     Args:
@@ -98,14 +127,27 @@ def taper_cross_section_linear(cross_section1="strip_rib_tip", cross_section2="r
     cross_section1 = gf.get_cross_section(cross_section1)
     cross_section2 = gf.get_cross_section(cross_section2)
     c = gf.Component("taper_cross_section_linear")
-    taper = gf.get_cell(taper_cross_section)(cross_section1=cross_section1, cross_section2=cross_section2, length=length, npoints=npoints, linear=True)
+    taper = gf.get_cell(taper_cross_section)(
+        cross_section1=cross_section1,
+        cross_section2=cross_section2,
+        length=length,
+        npoints=npoints,
+        linear=True,
+    )
     c.add_ports((c << taper).ports)
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def taper_cross_section_sine(cross_section1="strip_rib_tip", cross_section2="rib2", length=10.0, npoints=101, *, taper_cross_section):
+def taper_cross_section_sine(
+    cross_section1="strip_rib_tip",
+    cross_section2="rib2",
+    length=10.0,
+    npoints=101,
+    *,
+    taper_cross_section,
+):
     r"""A `taper_cross_section` that changes as a half cosine.
 
     Args:
@@ -128,14 +170,27 @@ def taper_cross_section_sine(cross_section1="strip_rib_tip", cross_section2="rib
     cross_section1 = gf.get_cross_section(cross_section1)
     cross_section2 = gf.get_cross_section(cross_section2)
     c = gf.Component("taper_cross_section_sine")
-    taper = gf.get_cell(taper_cross_section)(cross_section1=cross_section1, cross_section2=cross_section2, length=length, npoints=npoints, width_type="sine")
+    taper = gf.get_cell(taper_cross_section)(
+        cross_section1=cross_section1,
+        cross_section2=cross_section2,
+        length=length,
+        npoints=npoints,
+        width_type="sine",
+    )
     c.add_ports((c << taper).ports)
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def taper_cross_section_parabolic(cross_section1="strip_rib_tip", cross_section2="rib2", length=10.0, npoints=101, *, taper_cross_section):
+def taper_cross_section_parabolic(
+    cross_section1="strip_rib_tip",
+    cross_section2="rib2",
+    length=10.0,
+    npoints=101,
+    *,
+    taper_cross_section,
+):
     r"""A `taper_cross_section` that changes as a square root.
 
     Args:
@@ -158,7 +213,13 @@ def taper_cross_section_parabolic(cross_section1="strip_rib_tip", cross_section2
     cross_section1 = gf.get_cross_section(cross_section1)
     cross_section2 = gf.get_cross_section(cross_section2)
     c = gf.Component("taper_cross_section_parabolic")
-    taper = gf.get_cell(taper_cross_section)(cross_section1=cross_section1, cross_section2=cross_section2, length=length, npoints=npoints, width_type="parabolic")
+    taper = gf.get_cell(taper_cross_section)(
+        cross_section1=cross_section1,
+        cross_section2=cross_section2,
+        length=length,
+        npoints=npoints,
+        width_type="parabolic",
+    )
     c.add_ports((c << taper).ports)
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()

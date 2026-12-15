@@ -1,6 +1,5 @@
 """bends.bend_s: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -14,7 +13,15 @@ from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
 
 
-def bend_s(size=(11.0, 1.8), npoints=99, cross_section="strip", width=None, allow_min_radius_violation=False, *, straight):
+def bend_s(
+    size=(11.0, 1.8),
+    npoints=99,
+    cross_section="strip",
+    width=None,
+    allow_min_radius_violation=False,
+    *,
+    straight,
+):
     """Return S bend with bezier curve.
 
     stores min_bend_radius property in self.info['min_bend_radius']
@@ -63,14 +70,22 @@ def bend_s(size=(11.0, 1.8), npoints=99, cross_section="strip", width=None, allo
     c.info["min_bend_radius"] = (
         float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))
     )
-    c.info["start_angle"] = float(np.degrees(np.arctan2(points[1][1] - points[0][1], points[1][0] - points[0][0])))
-    c.info["end_angle"] = float(np.degrees(np.arctan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])))
+    c.info["start_angle"] = float(
+        np.degrees(np.arctan2(points[1][1] - points[0][1], points[1][0] - points[0][0]))
+    )
+    c.info["end_angle"] = float(
+        np.degrees(
+            np.arctan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])
+        )
+    )
     if not allow_min_radius_violation:
         validate_radius(cross_section, c.info["min_bend_radius"])
     return c
 
 
-def bend_s_mode_converter(size=(25.0, 3.0), npoints=99, cross_section="strip", *, bend_s):
+def bend_s_mode_converter(
+    size=(25.0, 3.0), npoints=99, cross_section="strip", *, bend_s
+):
     """A `bend_s` 25 um long, offset by 3 um.
 
     Args:
@@ -81,7 +96,14 @@ def bend_s_mode_converter(size=(25.0, 3.0), npoints=99, cross_section="strip", *
     size_x, size_y = size
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("bend_s_mode_converter")
-    c.add_ports((c << gf.get_cell(bend_s)(size=(size_x, size_y), npoints=npoints, cross_section=cross_section)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(bend_s)(
+                size=(size_x, size_y), npoints=npoints, cross_section=cross_section
+            )
+        ).ports
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
@@ -101,13 +123,25 @@ def _sbend_angle_middle_length(jog, radius, p=1, use_eff=False):
     bounded Brent minimization over its displacement."""
     full = _euler_displacement(radius, 90.0, p, use_eff)
     if jog <= full:
-        objective = lambda theta: (_euler_displacement(radius, theta, p, use_eff) - jog) ** 2
+        objective = lambda theta: (
+            (_euler_displacement(radius, theta, p, use_eff) - jog) ** 2
+        )
         angle, _ = _numerics.minimize_scalar_bounded(objective, (1.0, 90.0))
         return float(angle), 0.0
     return 90.0, 2 * jog - 2 * full
 
 
-def bend_s_offset(offset=40.0, radius=0.0, cross_section="strip", width=0.0, p=1, with_arc_floorplan=False, npoints=0, angular_step=None, with_euler=None):
+def bend_s_offset(
+    offset=40.0,
+    radius=0.0,
+    cross_section="strip",
+    width=0.0,
+    p=1,
+    with_arc_floorplan=False,
+    npoints=0,
+    angular_step=None,
+    with_euler=None,
+):
     """Return S bend made of two bends with a straight section.
 
     Args:
@@ -138,16 +172,29 @@ def bend_s_offset(offset=40.0, radius=0.0, cross_section="strip", width=0.0, p=1
             p = 0
     cross_section = gf.get_cross_section(cross_section)
     if width:
-        cross_section = gf.CrossSection(cross_section.name, [(core(cross_section)[0], -width / 2, width / 2)], radius_min=cross_section.radius_min, domain=cross_section.domain)
+        cross_section = gf.CrossSection(
+            cross_section.name,
+            [(core(cross_section)[0], -width / 2, width / 2)],
+            radius_min=cross_section.radius_min,
+            domain=cross_section.domain,
+        )
     radius = radius or 10.0
     # gdsfactory enforces the profile's minimum on the resolved radius here.
     validate_radius(cross_section, radius)
-    angle, middle_length = _sbend_angle_middle_length(abs(offset) / 2, radius, p, with_arc_floorplan)
+    angle, middle_length = _sbend_angle_middle_length(
+        abs(offset) / 2, radius, p, with_arc_floorplan
+    )
     angle = math.copysign(angle, offset)
 
     def euler_points(sign):
         if angular_step is not None:
-            return gf.path.euler(radius=radius, angle=sign, p=p, use_eff=with_arc_floorplan, angular_step=angular_step).points
+            return gf.path.euler(
+                radius=radius,
+                angle=sign,
+                p=p,
+                use_eff=with_arc_floorplan,
+                angular_step=angular_step,
+            ).points
         return geometry.euler(radius, sign, p, with_arc_floorplan, npoints or None)
 
     segments = [
@@ -169,7 +216,18 @@ def _quarter(angle):
     return round(angle / 90.0) * 90.0
 
 
-def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npoints=201, with_manhattan_facing_angles=True, start_angle=None, end_angle=None, cross_section=None, bend_radius_error_type=None, allow_min_radius_violation=False, width=None, width_function=None):
+def bezier(
+    control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)),
+    npoints=201,
+    with_manhattan_facing_angles=True,
+    start_angle=None,
+    end_angle=None,
+    cross_section=None,
+    bend_radius_error_type=None,
+    allow_min_radius_violation=False,
+    width=None,
+    width_function=None,
+):
     """Returns Bezier bend.
 
     Args:
@@ -194,13 +252,23 @@ def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npo
     cross_section = resolve_profile(cross_section, width=width, default="strip")
     points = geometry.bezier(control_points, npoints)
     if start_angle is None:
-        start = math.degrees(math.atan2(control_points[1][1] - control_points[0][1], control_points[1][0] - control_points[0][0]))
+        start = math.degrees(
+            math.atan2(
+                control_points[1][1] - control_points[0][1],
+                control_points[1][0] - control_points[0][0],
+            )
+        )
         if with_manhattan_facing_angles:
             start = _quarter(start)
     else:
         start = start_angle
     if end_angle is None:
-        end = math.degrees(math.atan2(control_points[-1][1] - control_points[-2][1], control_points[-1][0] - control_points[-2][0]))
+        end = math.degrees(
+            math.atan2(
+                control_points[-1][1] - control_points[-2][1],
+                control_points[-1][0] - control_points[-2][0],
+            )
+        )
         if with_manhattan_facing_angles:
             end = _quarter(end)
     else:
@@ -217,7 +285,9 @@ def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npo
         # so hand it a function that reads the arc-length fraction of the point
         # it is evaluated on.
         path_points = np.asarray(points, dtype=np.float64)
-        lengths = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(path_points, axis=0), axis=1))))
+        lengths = np.concatenate(
+            ([0.0], np.cumsum(np.linalg.norm(np.diff(path_points, axis=0), axis=1)))
+        )
         t_arc = lengths / lengths[-1] if lengths[-1] else lengths
         last = len(t_arc) - 1
 
@@ -230,7 +300,9 @@ def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npo
         if callable(width_function):
             width_function = _by_arc_length(width_function)
         else:
-            width_function = {band: _by_arc_length(func) for band, func in width_function.items()}
+            width_function = {
+                band: _by_arc_length(func) for band, func in width_function.items()
+            }
         c = gf.path.extrude(
             gf.path.Path(points, start_angle=start, end_angle=end),
             cross_section,
@@ -246,7 +318,9 @@ def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npo
     t = np.linspace(0, 1, len(points))
     curv = curvature(points, t)
     peak = float(np.max(np.abs(curv))) if len(curv) else 0.0
-    min_bend_radius = float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))
+    min_bend_radius = (
+        float("inf") if peak == 0 else float(snap_to_grid(float(1 / peak)))
+    )
     c.info["min_bend_radius"] = min_bend_radius
     if not allow_min_radius_violation:
         validate_radius(cross_section, min_bend_radius, bend_radius_error_type)

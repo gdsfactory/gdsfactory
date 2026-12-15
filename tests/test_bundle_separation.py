@@ -27,18 +27,30 @@ def _distance(a, b, c, d):
 
     if cross(a, b, c) * cross(a, b, d) < 0 and cross(c, d, a) * cross(c, d, b) < 0:
         return 0.0
-    return min(point_segment(a, c, d), point_segment(b, c, d),
-               point_segment(c, a, b), point_segment(d, a, b))
+    return min(
+        point_segment(a, c, d),
+        point_segment(b, c, d),
+        point_segment(c, a, b),
+        point_segment(d, a, b),
+    )
 
 
 def _gap(spine1, spine2):
-    return min(_distance(a, b, c, d) for a, b in _segments(spine1) for c, d in _segments(spine2))
+    return min(
+        _distance(a, b, c, d)
+        for a, b in _segments(spine1)
+        for c, d in _segments(spine2)
+    )
 
 
 def _all_angle_bundle(separation):
     c = gf.Component(f"all_angle_{separation}")
-    w1 = c << gf.components.array(gf.components.straight, rows=3, columns=1, row_pitch=10)
-    w2 = c << gf.components.array(gf.components.straight, rows=3, columns=1, row_pitch=10)
+    w1 = c << gf.components.array(
+        gf.components.straight, rows=3, columns=1, row_pitch=10
+    )
+    w2 = c << gf.components.array(
+        gf.components.straight, rows=3, columns=1, row_pitch=10
+    )
     w2.rotate(-30)
     w2.movex(140)
     w2.movey(-10)
@@ -79,12 +91,17 @@ def test_route_bundle_waypoints_keeps_separation():
         starts.append(s.ports["o2"])
         ends.append(t.ports["o1"])
     routes = gf.routing.route_bundle(
-        c, starts, ends, cross_section="strip", radius=10, separation=3,
+        c,
+        starts,
+        ends,
+        cross_section="strip",
+        radius=10,
+        separation=3,
         waypoints=[(60, -10), (60, 100), (90, 100), (90, 160)],
     )
     pitch = starts[0].width + 3
     for i, first in enumerate(routes):
-        for second in routes[i + 1:]:
+        for second in routes[i + 1 :]:
             assert _gap(first, second) >= pitch - 0.01
     for route, start, end in zip(routes, starts, ends):
         assert tuple(route.points[0]) == pytest.approx(tuple(start.center))
@@ -101,8 +118,12 @@ def test_route_bundle_waypoint_lanes_fan_out_without_crossing():
     b.rotate(180)
     b.move((200, 80))
     routes = gf.routing.route_bundle(
-        c, [a.ports["o2"], a.ports["o3"]], [b.ports["o2"], b.ports["o3"]],
-        sort_ports=True, cross_section="strip", waypoints=[(60, 0), (60, 80)],
+        c,
+        [a.ports["o2"], a.ports["o3"]],
+        [b.ports["o2"], b.ports["o3"]],
+        sort_ports=True,
+        cross_section="strip",
+        waypoints=[(60, 0), (60, 80)],
     )
     # The routes never cross: they come no closer than the ports themselves.
     assert _gap(routes[0], routes[1]) == pytest.approx(1.25)

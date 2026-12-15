@@ -1,15 +1,27 @@
 """pads.pad: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
-from gdsfactory.component_functions._geometry import auto_rename_ports as _auto_rename_ports
+from gdsfactory.component_functions._geometry import (
+    auto_rename_ports as _auto_rename_ports,
+)
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.compass import compass
 
 
-def pad(size=(100.0, 100.0), layer="MTOP", port_orientation=0, port_type="pad", port_orientations=(180, 90, 0, -90), bbox_layers=None, bbox_offsets=None, port_inclusion=0.0, *, compass):
+def pad(
+    size=(100.0, 100.0),
+    layer="MTOP",
+    port_orientation=0,
+    port_type="pad",
+    port_orientations=(180, 90, 0, -90),
+    bbox_layers=None,
+    bbox_offsets=None,
+    port_inclusion=0.0,
+    *,
+    compass,
+):
     """Returns rectangular pad with ports.
 
     Args:
@@ -29,17 +41,34 @@ def pad(size=(100.0, 100.0), layer="MTOP", port_orientation=0, port_type="pad", 
     """
     size_x, size_y = size
     if port_orientation % 90:
-        raise ValueError(f"port_orientation={port_orientation} must be a multiple of 90")
+        raise ValueError(
+            f"port_orientation={port_orientation} must be a multiple of 90"
+        )
     c = gf.Component("pad")
-    ref = c << gf.get_cell(compass)(size=(size_x, size_y), layer=layer, port_orientations=port_orientations, port_inclusion=port_inclusion)
+    ref = c << gf.get_cell(compass)(
+        size=(size_x, size_y),
+        layer=layer,
+        port_orientations=port_orientations,
+        port_inclusion=port_inclusion,
+    )
     c.add_ports(ref.ports)
     c.info["size"] = [size_x, size_y]
     c.info["xsize"] = size_x
     c.info["ysize"] = size_y
     width = size_y if port_orientation % 180 == 0 else size_x
-    electrical_port(c, "pad", 0, 0, port_orientation, width, get_layer(layer), port_type)
-    for bbox_layer, offset in zip(bbox_layers or (), bbox_offsets or (0.0,) * len(bbox_layers or ())):
-        c.add_rectangle(get_layer(bbox_layer), -size_x / 2 - offset, -size_y / 2 - offset, size_x / 2 + offset, size_y / 2 + offset)
+    electrical_port(
+        c, "pad", 0, 0, port_orientation, width, get_layer(layer), port_type
+    )
+    for bbox_layer, offset in zip(
+        bbox_layers or (), bbox_offsets or (0.0,) * len(bbox_layers or ())
+    ):
+        c.add_rectangle(
+            get_layer(bbox_layer),
+            -size_x / 2 - offset,
+            -size_y / 2 - offset,
+            size_x / 2 + offset,
+            size_y / 2 + offset,
+        )
     c.add_pin("pad", [*ref.ports.names(), "pad"])
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
@@ -112,7 +141,18 @@ def _pad_array(
     return c
 
 
-def pad_array(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, port_orientation=0, size=None, layer="MTOP", pad=None, centered_ports=False, auto_rename_ports=False):
+def pad_array(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    port_orientation=0,
+    size=None,
+    layer="MTOP",
+    pad=None,
+    centered_ports=False,
+    auto_rename_ports=False,
+):
     """Returns 2D array of pads.
 
     Args:
@@ -134,12 +174,28 @@ def pad_array(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, port_orien
         `auto_rename_ports` renumbers them `e1`....
     """
     return _pad_array(
-        "pad_array", columns, rows, column_pitch, row_pitch, port_orientation,
-        size, layer, pad, centered_ports, auto_rename_ports,
+        "pad_array",
+        columns,
+        rows,
+        column_pitch,
+        row_pitch,
+        port_orientation,
+        size,
+        layer,
+        pad,
+        centered_ports,
+        auto_rename_ports,
     )
 
 
-def pad_array90(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer="MTOP"):
+def pad_array90(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face north.
 
     Args:
@@ -152,12 +208,26 @@ def pad_array90(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(10
     """
     size_x, size_y = size
     return _pad_array(
-        "pad_array90", columns, rows, column_pitch, row_pitch, 90,
-        (size_x, size_y), layer, None,
+        "pad_array90",
+        columns,
+        rows,
+        column_pitch,
+        row_pitch,
+        90,
+        (size_x, size_y),
+        layer,
+        None,
     )
 
 
-def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer="MTOP"):
+def pad_array180(
+    columns=1,
+    rows=3,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face west.
 
     Args:
@@ -170,12 +240,26 @@ def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(1
     """
     size_x, size_y = size
     return _pad_array(
-        "pad_array180", columns, rows, column_pitch, row_pitch, 180,
-        (size_x, size_y), layer, None,
+        "pad_array180",
+        columns,
+        rows,
+        column_pitch,
+        row_pitch,
+        180,
+        (size_x, size_y),
+        layer,
+        None,
     )
 
 
-def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer="MTOP"):
+def pad_array270(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face south.
 
     Args:
@@ -188,12 +272,26 @@ def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(1
     """
     size_x, size_y = size
     return _pad_array(
-        "pad_array270", columns, rows, column_pitch, row_pitch, 270,
-        (size_x, size_y), layer, None,
+        "pad_array270",
+        columns,
+        rows,
+        column_pitch,
+        row_pitch,
+        270,
+        (size_x, size_y),
+        layer,
+        None,
     )
 
 
-def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer="MTOP"):
+def pad_array0(
+    columns=1,
+    rows=3,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A one-column `pad_array` whose pads face east.
 
     Args:
@@ -206,8 +304,15 @@ def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100
     """
     size_x, size_y = size
     return _pad_array(
-        "pad_array0", columns, rows, column_pitch, row_pitch, 0,
-        (size_x, size_y), layer, None,
+        "pad_array0",
+        columns,
+        rows,
+        column_pitch,
+        row_pitch,
+        0,
+        (size_x, size_y),
+        layer,
+        None,
     )
 
 
@@ -221,7 +326,14 @@ def pad_small(size=(80.0, 80.0), layer="MTOP", port_orientation=0, *, pad):
     """
     size_x, size_y = size
     c = gf.Component("pad_small")
-    c.add_ports((c << gf.get_cell(pad)(size=(size_x, size_y), layer=layer, port_orientation=port_orientation)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(pad)(
+                size=(size_x, size_y), layer=layer, port_orientation=port_orientation
+            )
+        ).ports
+    )
     c.add_pin("pad", ["e1", "e2", "e3", "e4", "pad"])
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()

@@ -6,8 +6,30 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='mmi1x2')
-def mmi_tapered(inputs=1, outputs=2, width=0.0, width_taper_in=2.0, length_taper_in=1.0, width_taper_out=0.0, length_taper_out=0.0, width_taper=1.0, length_taper=10.0, length_taper_start=0.0, length_taper_end=0.0, length_mmi=5.5, width_mmi=5.0, width_mmi_inner=0.0, gap_input_tapers=0.25, gap_output_tapers=0.25, cross_section: gf.cross_section.CrossSectionSpec="strip", taper='taper', input_positions=None, output_positions=None):
+
+@gf.cell(symbol="mmi1x2")
+def mmi_tapered(
+    inputs=1,
+    outputs=2,
+    width=0.0,
+    width_taper_in=2.0,
+    length_taper_in=1.0,
+    width_taper_out=0.0,
+    length_taper_out=0.0,
+    width_taper=1.0,
+    length_taper=10.0,
+    length_taper_start=0.0,
+    length_taper_end=0.0,
+    length_mmi=5.5,
+    width_mmi=5.0,
+    width_mmi_inner=0.0,
+    gap_input_tapers=0.25,
+    gap_output_tapers=0.25,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper="taper",
+    input_positions=None,
+    output_positions=None,
+):
     """Mxn MultiMode Interferometer (MMI).
 
     This is jut a more general version of the mmi component.
@@ -62,4 +84,25 @@ def mmi_tapered(inputs=1, outputs=2, width=0.0, width_taper_in=2.0, length_taper
         (`input_positions`/`output_positions` override the spacing) and named
         clockwise. A width or length of 0 means gdsfactory's default for it.
     """
-    return cf.mmi_tapered(inputs=inputs, outputs=outputs, width=width, width_taper_in=width_taper_in, length_taper_in=length_taper_in, width_taper_out=width_taper_out, length_taper_out=length_taper_out, width_taper=width_taper, length_taper=length_taper, length_taper_start=length_taper_start, length_taper_end=length_taper_end, length_mmi=length_mmi, width_mmi=width_mmi, width_mmi_inner=width_mmi_inner, gap_input_tapers=gap_input_tapers, gap_output_tapers=gap_output_tapers, cross_section=cross_section, taper=taper, input_positions=input_positions, output_positions=output_positions)
+    return cf.mmi_tapered(
+        inputs=inputs,
+        outputs=outputs,
+        width=width,
+        width_taper_in=width_taper_in,
+        length_taper_in=length_taper_in,
+        width_taper_out=width_taper_out,
+        length_taper_out=length_taper_out,
+        width_taper=width_taper,
+        length_taper=length_taper,
+        length_taper_start=length_taper_start,
+        length_taper_end=length_taper_end,
+        length_mmi=length_mmi,
+        width_mmi=width_mmi,
+        width_mmi_inner=width_mmi_inner,
+        gap_input_tapers=gap_input_tapers,
+        gap_output_tapers=gap_output_tapers,
+        cross_section=cross_section,
+        taper=taper,
+        input_positions=input_positions,
+        output_positions=output_positions,
+    )

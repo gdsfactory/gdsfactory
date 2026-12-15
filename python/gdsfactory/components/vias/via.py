@@ -4,8 +4,20 @@ from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.vias.via import _via
+
+
 @gf.cell
-def via(size=(0.7, 0.7), layer='VIAC', enclosure=1.0, pitch=2.0, column_pitch=0.0, row_pitch=0.0, bbox_layers=None, bbox_offset=0.0, bbox_offsets=None):
+def via(
+    size=(0.7, 0.7),
+    layer="VIAC",
+    enclosure=1.0,
+    pitch=2.0,
+    column_pitch=0.0,
+    row_pitch=0.0,
+    bbox_layers=None,
+    bbox_offset=0.0,
+    bbox_offsets=None,
+):
     """Rectangular via.
 
     Args:
@@ -40,10 +52,29 @@ def via(size=(0.7, 0.7), layer='VIAC', enclosure=1.0, pitch=2.0, column_pitch=0.
         `pitch`. `bbox_layers` draws a bounding box on each, grown by
         `bbox_offsets` (or every entry by `bbox_offset`).
     """
-    return cf.via(size=size, layer=layer, enclosure=enclosure, pitch=pitch, column_pitch=column_pitch, row_pitch=row_pitch, bbox_layers=bbox_layers, bbox_offset=bbox_offset, bbox_offsets=bbox_offsets)
+    return cf.via(
+        size=size,
+        layer=layer,
+        enclosure=enclosure,
+        pitch=pitch,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        bbox_layers=bbox_layers,
+        bbox_offset=bbox_offset,
+        bbox_offsets=bbox_offsets,
+    )
+
 
 @gf.cell
-def via_circular(radius=0.35, layer='VIAC', enclosure=1.0, pitch=2.0, column_pitch=0.0, row_pitch=0.0, angle_resolution=2.5):
+def via_circular(
+    radius=0.35,
+    layer="VIAC",
+    enclosure=1.0,
+    pitch=2.0,
+    column_pitch=0.0,
+    row_pitch=0.0,
+    angle_resolution=2.5,
+):
     """Circular via.
 
     Args:
@@ -59,10 +90,19 @@ def via_circular(radius=0.35, layer='VIAC', enclosure=1.0, pitch=2.0, column_pit
         A round via of `radius`, centred on the origin, recording the same
         `info` keys (with `radius`).
     """
-    return cf.via_circular(radius=radius, layer=layer, enclosure=enclosure, pitch=pitch, column_pitch=column_pitch, row_pitch=row_pitch, angle_resolution=angle_resolution)
+    return cf.via_circular(
+        radius=radius,
+        layer=layer,
+        enclosure=enclosure,
+        pitch=pitch,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        angle_resolution=angle_resolution,
+    )
+
 
 @gf.cell
-def via1(size=(0.7, 0.7), layer='VIA1'):
+def via1(size=(0.7, 0.7), layer="VIA1"):
     """A `via` on `VIA1` (M1 to M2).
 
     Args:
@@ -86,8 +126,9 @@ def via1(size=(0.7, 0.7), layer='VIA1'):
     """
     return cf.via1(size=size, layer=layer, via="via")
 
+
 @gf.cell
-def via2(size=(0.7, 0.7), layer='VIA2'):
+def via2(size=(0.7, 0.7), layer="VIA2"):
     """A `via` on `VIA2` (M2 to MTOP).
 
     Args:
@@ -111,8 +152,9 @@ def via2(size=(0.7, 0.7), layer='VIA2'):
     """
     return cf.via2(size=size, layer=layer, via="via")
 
+
 @gf.cell
-def viac(size=(0.7, 0.7), layer='VIAC'):
+def viac(size=(0.7, 0.7), layer="VIAC"):
     """A `via` on `VIAC` (contact to M1).
 
     Args:

@@ -7,9 +7,7 @@ import gdsfactory as gf
 
 @pytest.mark.parametrize("layer", [(1, 0), (41, 0)])
 @pytest.mark.parametrize("port_type", ["electrical", "optical"])
-def test_resonator_cpw_port_types(
-    layer: gf.typings.LayerSpec, port_type: str
-) -> None:
+def test_resonator_cpw_port_types(layer: gf.typings.LayerSpec, port_type: str) -> None:
     """Explicit resonator port types override the layer's extrusion policy."""
     c = gf.c.resonator_cpw(layer_metal=layer, port_type=port_type)
     assert {p.name for p in c.ports} == {"input", "output"}

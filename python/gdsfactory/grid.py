@@ -10,10 +10,17 @@ column and row to its own children.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Literal
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import Anchor, ComponentSpec, ComponentSpecs, Float2, Spacing
+    from gdsfactory.typings import (
+        Anchor,
+        ComponentSpec,
+        ComponentSpecs,
+        Float2,
+        Spacing,
+    )
 
 
 from collections.abc import Sequence
@@ -30,7 +37,12 @@ def _anchor(reference, name):
     `name` is one of `center`/`cc`, `sw`, `nw`, `se`, `ne`, `cw`, `ce`, `sc`,
     `nc`, or one of the scalars `west`/`east`/`south`/`north`.
     """
-    xmin, ymin, xmax, ymax = reference.xmin, reference.ymin, reference.xmax, reference.ymax
+    xmin, ymin, xmax, ymax = (
+        reference.xmin,
+        reference.ymin,
+        reference.xmax,
+        reference.ymax,
+    )
     xc, yc = (xmin + xmax) / 2, (ymin + ymax) / 2
     points = {
         "center": (xc, yc),
@@ -76,7 +88,9 @@ def _alignment(reference, align_x, align_y):
     return x, y
 
 
-def _place_grid(c, components, spacing, shape, align_x, align_y, rotation, mirror, flex):
+def _place_grid(
+    c, components, spacing, shape, align_x, align_y, rotation, mirror, flex
+):
     """Place `components` in `c` as kfactory's `grid`/`flexgrid`; the references in order.
 
     `shape` is `(rows, columns)`, filled row by row; it must hold every
@@ -148,11 +162,11 @@ def _place_grid(c, components, spacing, shape, align_x, align_y, rotation, mirro
 
 @mirrors("gdsfactory.grid.grid")
 def grid(
-    components: ComponentSpecs = ('rectangle', 'triangle'),
+    components: ComponentSpecs = ("rectangle", "triangle"),
     spacing: Spacing | float = (5.0, 5.0),
     shape: tuple[int, int] | None = None,
-    align_x: Literal['origin', 'xmin', 'xmax', 'center'] = 'center',
-    align_y: Literal['origin', 'ymin', 'ymax', 'center'] = 'center',
+    align_x: Literal["origin", "xmin", "xmax", "center"] = "center",
+    align_y: Literal["origin", "ymin", "ymax", "center"] = "center",
     rotation: int = 0,
     mirror: bool = False,
     flex: bool = False,
@@ -202,17 +216,17 @@ def grid(
 
 @mirrors("gdsfactory.grid.grid_with_text")
 def grid_with_text(
-    components: Sequence[ComponentSpec] = ('rectangle', 'triangle'),
-    text_prefix: str = '',
+    components: Sequence[ComponentSpec] = ("rectangle", "triangle"),
+    text_prefix: str = "",
     text_offsets: Sequence[Float2] | None = None,
     text_anchors: Sequence[Anchor] | None = None,
     text_mirror: bool = False,
     text_rotation: int = 0,
-    text: ComponentSpec | None = 'text_rectangular',
+    text: ComponentSpec | None = "text_rectangular",
     spacing: Spacing | float = (5.0, 5.0),
     shape: tuple[int, int] | None = None,
-    align_x: Literal['origin', 'xmin', 'xmax', 'center'] = 'center',
-    align_y: Literal['origin', 'ymin', 'ymax', 'center'] = 'center',
+    align_x: Literal["origin", "xmin", "xmax", "center"] = "center",
+    align_y: Literal["origin", "ymin", "ymax", "center"] = "center",
     rotation: int = 0,
     mirror: bool = False,
     labels: Sequence[str] | None = None,

@@ -1,4 +1,3 @@
-
 import pytest
 import pytest as _pytest
 
@@ -6,6 +5,7 @@ import pytest as _pytest
 import pandas as pd
 
 import gdsfactory as gf
+
 try:
     from gdsfactory.samples.sample_reticle import sample_reticle
 except Exception:  # gdsfactory10 does not carry it

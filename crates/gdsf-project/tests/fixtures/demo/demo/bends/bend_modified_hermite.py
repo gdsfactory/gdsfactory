@@ -6,8 +6,23 @@ from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.bends.bend_modified_hermite import _hermite
-@gf.cell(symbol='bend-south-west')
-def bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, port1='o1', port2='o2', allow_min_radius_violation=False):
+
+
+@gf.cell(symbol="bend-south-west")
+def bend_modified_hermite(
+    radius=15.0,
+    angle=90.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+):
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -34,10 +49,35 @@ def bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5,
         (`width1`/`width2` None mean the cross-section's width; an explicit `0.0`
         is a zero width). `o1` faces south.
     """
-    return cf.bend_modified_hermite(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section, layer=layer, port1=port1, port2=port2, allow_min_radius_violation=allow_min_radius_violation)
+    return cf.bend_modified_hermite(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        layer=layer,
+        port1=port1,
+        port2=port2,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
 
-@gf.cell(symbol='sbend-vertical')
-def bend_modified_hermite_s(radius=15.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, width=None, port1='o1', port2='o2', allow_min_radius_violation=False):
+
+@gf.cell(symbol="sbend-vertical")
+def bend_modified_hermite_s(
+    radius=15.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    width=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+):
     """Sbend made of 2 modified Hermite bends.
 
     Args:
@@ -56,10 +96,32 @@ def bend_modified_hermite_s(radius=15.0, inner_tangent_magnitude=26.5, outer_tan
         An S-bend of two 90-degree modified-Hermite bends, the second mirrored
         so it ends parallel to where it started.
     """
-    return cf.bend_modified_hermite_s(radius=radius, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, cross_section=cross_section, layer=layer, width=width, port1=port1, port2=port2, allow_min_radius_violation=allow_min_radius_violation, bend_modified_hermite="bend_modified_hermite")
+    return cf.bend_modified_hermite_s(
+        radius=radius,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        port1=port1,
+        port2=port2,
+        allow_min_radius_violation=allow_min_radius_violation,
+        bend_modified_hermite="bend_modified_hermite",
+    )
 
-@gf.cell(symbol='bend180-south')
-def bend_modified_hermite180(radius=15.0, angle=180.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="bend180-south")
+def bend_modified_hermite180(
+    radius=15.0,
+    angle=180.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`bend_modified_hermite` through 180 degrees.
 
     Args:
@@ -72,10 +134,34 @@ def bend_modified_hermite180(radius=15.0, angle=180.0, inner_tangent_magnitude=2
         width2: width to use at output. Defaults to cross_section.width.
         cross_section: spec (CrossSection, string or dict).
     """
-    return cf.bend_modified_hermite180(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section, bend_modified_hermite="bend_modified_hermite")
+    return cf.bend_modified_hermite180(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        bend_modified_hermite="bend_modified_hermite",
+    )
 
-@gf.cell(symbol='bend-south-west')
-def bend_modified_hermite_all_angle(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, port1='o1', port2='o2', allow_min_radius_violation=False):
+
+@gf.cell(symbol="bend-south-west")
+def bend_modified_hermite_all_angle(
+    radius=15.0,
+    angle=90.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+):
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -103,4 +189,18 @@ def bend_modified_hermite_all_angle(radius=15.0, angle=90.0, inner_tangent_magni
         gdsfactory's `bend_modified_hermite_all_angle`: the demo's
         `bend_modified_hermite`, with an arbitrary angle.
     """
-    return cf.bend_modified_hermite_all_angle(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section, layer=layer, port1=port1, port2=port2, allow_min_radius_violation=allow_min_radius_violation, bend_modified_hermite="bend_modified_hermite")
+    return cf.bend_modified_hermite_all_angle(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        layer=layer,
+        port1=port1,
+        port2=port2,
+        allow_min_radius_violation=allow_min_radius_violation,
+        bend_modified_hermite="bend_modified_hermite",
+    )

@@ -19,6 +19,7 @@ import importlib.util
 import sys
 from gdsfactory._session import _store
 
+
 def _resolve_cell_name(name: str) -> str:
     """The fully qualified name a cell-factory `name` stands for: itself when the store knows it, else the one cell factory with that
     leaf. The resolution is the extension's (`_gdsf.resolve_cell_name`, which
@@ -99,7 +100,9 @@ def get_component(component, *args, settings=None, **kwargs):
     if callable(component):
         return component(*args, **kwargs)
     if not isinstance(component, str):
-        raise TypeError(f"get_component expects a name or a callable, got {type(component).__name__}")
+        raise TypeError(
+            f"get_component expects a name or a callable, got {type(component).__name__}"
+        )
     merged = dict(kwargs)
     merged.update(settings or {})
     return _resolve_factory(component)(*args, **merged)
@@ -231,7 +234,9 @@ def _cross_section_ref(value):
     """A profile's kind-tagged reference, from a `CrossSection` or a reference."""
     if value is None:
         return None
-    return _cross_section_reference(value) if hasattr(value, "port_reference") else value
+    return (
+        _cross_section_reference(value) if hasattr(value, "port_reference") else value
+    )
 
 
 # `extrude` accepts a cross-section name as well as a `CrossSection`, as
@@ -246,4 +251,6 @@ def extrude(component: Any, cross_section: Any, points: Any, **kwargs: Any) -> A
     """
     from gdsfactory.pdk import get_cross_section
 
-    return _rust_extrude(component, get_cross_section(_rehydrate(cross_section)), points, **kwargs)
+    return _rust_extrude(
+        component, get_cross_section(_rehydrate(cross_section)), points, **kwargs
+    )

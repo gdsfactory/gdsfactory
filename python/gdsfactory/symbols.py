@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeVar
+
 if TYPE_CHECKING:
     from typing import Callable
     from gdsfactory._gdsf import Component
@@ -40,7 +41,7 @@ class ToSymbol(Protocol):
 @mirrors("gdsfactory.symbols.floorplan_with_block_letters")
 def floorplan_with_block_letters(
     component: Component,
-    copy_layers: LayerSpecs = ('WG',),
+    copy_layers: LayerSpecs = ("WG",),
     text_layer: LayerSpec = (2, 0),
     bbox_layer: LayerSpec = (90, 0),
 ) -> Component:

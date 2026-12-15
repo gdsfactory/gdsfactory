@@ -5,8 +5,12 @@ from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.spirals.spiral_inductor import CHUNK
-@gf.cell(symbol='inductor-electrical')
-def spiral_inductor(width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer='M1'):
+
+
+@gf.cell(symbol="inductor-electrical")
+def spiral_inductor(
+    width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer="M1"
+):
     """Polygonal spiral inductor.
 
     Args:
@@ -27,4 +31,11 @@ def spiral_inductor(width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.
         shrinks by `(pitch + width) / 2` each turn, and a closing `tail`; ports
         `e1` and `e2`.
     """
-    return cf.spiral_inductor(width=width, pitch=pitch, turns=turns, outer_diameter=outer_diameter, tail=tail, layer=layer)
+    return cf.spiral_inductor(
+        width=width,
+        pitch=pitch,
+        turns=turns,
+        outer_diameter=outer_diameter,
+        tail=tail,
+        layer=layer,
+    )

@@ -4,8 +4,19 @@ from gdsfactory.component_functions.mmis._helpers import _mmi
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='mmi1x2')
-def mmi1x2(width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_mmi=2.5, gap_mmi=0.25, cross_section: gf.cross_section.CrossSectionSpec="strip", taper='taper', straight='straight'):
+
+@gf.cell(symbol="mmi1x2")
+def mmi1x2(
+    width=0.0,
+    width_taper=1.0,
+    length_taper=10.0,
+    length_mmi=5.5,
+    width_mmi=2.5,
+    gap_mmi=0.25,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper="taper",
+    straight="straight",
+):
     r"""1x2 MultiMode Interferometer (MMI).
 
     Args:
@@ -41,4 +52,14 @@ def mmi1x2(width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_
         A 1x2 MMI: `o1` west on y=0, `o2`/`o3` east at +/-(gap_mmi + width_taper)/2.
         `width` 0 means the cross-section's width.
     """
-    return cf.mmi1x2(width=width, width_taper=width_taper, length_taper=length_taper, length_mmi=length_mmi, width_mmi=width_mmi, gap_mmi=gap_mmi, cross_section=cross_section, taper=taper, straight=straight)
+    return cf.mmi1x2(
+        width=width,
+        width_taper=width_taper,
+        length_taper=length_taper,
+        length_mmi=length_mmi,
+        width_mmi=width_mmi,
+        gap_mmi=gap_mmi,
+        cross_section=cross_section,
+        taper=taper,
+        straight=straight,
+    )

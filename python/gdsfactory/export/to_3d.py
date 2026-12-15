@@ -10,6 +10,7 @@ etched through it.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Any
     from gdsfactory._gdsf import Component
@@ -184,7 +185,9 @@ def to_3d(
         if level.background:
             mesh = _background_mesh(flat, level, polygons_of)
         else:
-            mesh = _extrude_polygons(polygons_of(layer_tuple), level.zmin, level.thickness)
+            mesh = _extrude_polygons(
+                polygons_of(layer_tuple), level.zmin, level.thickness
+            )
         if mesh is not None and len(mesh.faces):
             geometry[name] = mesh
     if not geometry:

@@ -10,7 +10,7 @@
 def add_padding(component: ComponentSpec, layers: LayerSpecs = ('PADDING',), default: float = 50.0, top: float | None = None, bottom: float | None = None, right: float | None = None, left: float | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_padding.py:20`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L20)*
+*Source: [`python/gdsfactory/add_padding.py:21`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L21)*
 
 Add padding layers to a component, as gdsfactory9's.
 
@@ -45,7 +45,7 @@ c.plot()
 def add_padding_to_size(component: ComponentSpec, layers: LayerSpecs = ('PADDING',), xsize: float | None = None, ysize: float | None = None, left: float = 0, bottom: float = 0) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_padding.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L73)*
+*Source: [`python/gdsfactory/add_padding.py:74`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L74)*
 
 Grow a component to a size with padding layers, as gdsfactory9's.
 
@@ -78,7 +78,7 @@ c.plot()
 def get_padding_points(component: Annotated[Component | Instance | Any, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference; gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell; gdsfactory10 has no kfactory type (ComponentBase | ComponentReference | kf.kcell.ProtoKCell[float, Any])")], default: float = 50.0, top: float | None = None, bottom: float | None = None, right: float | None = None, left: float | None = None) -> list[Coordinate]
 ```
 
-*Source: [`python/gdsfactory/add_padding.py:129`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L129)*
+*Source: [`python/gdsfactory/add_padding.py:130`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_padding.py#L130)*
 
 The padding outline points for a component, as gdsfactory9's.
 

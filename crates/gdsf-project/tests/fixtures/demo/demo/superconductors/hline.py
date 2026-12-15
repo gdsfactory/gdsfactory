@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def hline(length=10.0, width=0.5, layer='WG', port_type='optical'):
+def hline(length=10.0, width=0.5, layer="WG", port_type="optical"):
     """Creates a horizontal straight line component with ports on east and west sides.
 
     This component is commonly used in photonic and superconducting circuits as a basic

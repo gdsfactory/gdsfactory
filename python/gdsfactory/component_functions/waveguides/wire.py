@@ -1,6 +1,5 @@
 """waveguides.wire: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -11,7 +10,13 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import metal_routing
 
 
-def wire_corner(cross_section=None, width=None, port_names=("e1", "e2"), port_types=("electrical", "electrical"), radius=None):
+def wire_corner(
+    cross_section=None,
+    width=None,
+    port_names=("e1", "e2"),
+    port_types=("electrical", "electrical"),
+    radius=None,
+):
     """Returns 45 degrees electrical corner wire.
 
     Args:
@@ -43,7 +48,9 @@ def wire_corner(cross_section=None, width=None, port_names=("e1", "e2"), port_ty
     return c
 
 
-def wire_corner45(radius=10.0, cross_section=None, layer=None, width=None, with_corner90_ports=True):
+def wire_corner45(
+    radius=10.0, cross_section=None, layer=None, width=None, with_corner90_ports=True
+):
     """Returns 90 degrees electrical corner wire.
 
     Args:
@@ -64,14 +71,23 @@ def wire_corner45(radius=10.0, cross_section=None, layer=None, width=None, with_
     a = width / 2
     d = math.sqrt(2) * width
     c = gf.Component("wire_corner45")
-    c.add_polygon([(0, -a), (radius + a, radius), (radius + a, radius + d), (-d, -a)], layer)
+    c.add_polygon(
+        [(0, -a), (radius + a, radius), (radius + a, radius + d), (-d, -a)], layer
+    )
     if with_corner90_ports:
         c.add_port("e1", 0, 0, 180, cross_section, port_type="electrical")
         c.add_port("e2", radius, radius, 90, cross_section, port_type="electrical")
     else:
         w = round(width * math.sqrt(2), 3)
         c.add_port("e1", -w / 2, -a, 270, gf.rect(layer, w), port_type="electrical")
-        c.add_port("e2", radius + a, radius + w / 2, 0, gf.rect(layer, w), port_type="electrical")
+        c.add_port(
+            "e2",
+            radius + a,
+            radius + w / 2,
+            0,
+            gf.rect(layer, w),
+            port_type="electrical",
+        )
     c.add_pin("e1", ["e1"])
     c.add_pin("e2", ["e2"])
     # gdsfactory records the 45-degree corner's path length, radius*sqrt(2),
@@ -128,7 +144,14 @@ def wire_corner45_straight(radius=0.0, cross_section=None, width=None):
     cross_section = resolve_profile(cross_section, width=width, default=metal_routing())
     c = gf.Component("wire_corner45_straight")
     r = radius or 10.0
-    geometry.sweep(c, [(0.0, 0.0), (r / 2.0, 0.0), (r, r / 2.0), (r, r)], cross_section, 0, 90, ports=("e1", "e2"))
+    geometry.sweep(
+        c,
+        [(0.0, 0.0), (r / 2.0, 0.0), (r, r / 2.0), (r, r)],
+        cross_section,
+        0,
+        90,
+        ports=("e1", "e2"),
+    )
     c.add_pin("e1", ["e1"])
     c.add_pin("e2", ["e2"])
     return c

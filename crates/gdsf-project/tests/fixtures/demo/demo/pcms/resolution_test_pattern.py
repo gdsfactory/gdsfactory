@@ -3,8 +3,9 @@ import numpy as np
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def resolution_test_pattern(radius=50.0, n_spokes=36, width=1.0, layer='WG'):
+def resolution_test_pattern(radius=50.0, n_spokes=36, width=1.0, layer="WG"):
     """Radial Siemens star resolution test pattern.
 
     Creates a circle of alternating filled/empty pie-shaped wedges.
@@ -21,4 +22,6 @@ def resolution_test_pattern(radius=50.0, n_spokes=36, width=1.0, layer='WG'):
         A Siemens star: every other one of `n_spokes` wedges of a `radius`
         disk.
     """
-    return cf.resolution_test_pattern(radius=radius, n_spokes=n_spokes, width=width, layer=layer)
+    return cf.resolution_test_pattern(
+        radius=radius, n_spokes=n_spokes, width=width, layer=layer
+    )

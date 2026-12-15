@@ -1,6 +1,5 @@
 """vias.via_corner: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.vias._helpers import _fill
@@ -11,7 +10,9 @@ from gdsfactory.port import select_ports
 def via_corner(
     cross_section=((metal2, (0, 180)), (metal3, (90, 270))),
     vias=("via1",),
-    layers_labels=("m2", "m3"), *, compass,
+    layers_labels=("m2", "m3"),
+    *,
+    compass,
     **kwargs,
 ):
     """Returns Corner via.

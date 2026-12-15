@@ -1,13 +1,18 @@
 """rings.ring_crow_couplers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import _coincide
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_crow_couplers(radius=(10.0, 10.0, 10.0), bends=None, ring_cross_sections=None, couplers=None, cross_section="strip"):
+def ring_crow_couplers(
+    radius=(10.0, 10.0, 10.0),
+    bends=None,
+    ring_cross_sections=None,
+    couplers=None,
+    cross_section="strip",
+):
     """Coupled ring resonators with coupler components between gaps.
 
     Args:
@@ -59,8 +64,12 @@ def ring_crow_couplers(radius=(10.0, 10.0, 10.0), bends=None, ring_cross_section
     coupler_refs = [c << gf.get_component(cp) for cp in couplers]
     c.add_port("o1", port=coupler_refs[0]["o1"])
     c.add_port("o2", port=coupler_refs[0]["o4"])
-    for index, (ring_radius, bend, ring_xs) in enumerate(zip(radius, bends, ring_cross_sections)):
-        bend_component = gf.get_component(bend, radius=ring_radius, cross_section=ring_xs)
+    for index, (ring_radius, bend, ring_xs) in enumerate(
+        zip(radius, bends, ring_cross_sections)
+    ):
+        bend_component = gf.get_component(
+            bend, radius=ring_radius, cross_section=ring_xs
+        )
         b1 = (c << bend_component).connect("o1", coupler_refs[index]["o3"])
         b2 = (c << bend_component).connect("o1", b1["o2"])
         coupler_refs[index + 1].connect("o4", b2["o2"])

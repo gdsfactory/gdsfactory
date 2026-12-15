@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
@@ -39,19 +40,26 @@ def add_straight(
 
 @mirrors(
     "gdsfactory.routing.route_single_sbend.route_bundle_sbend",
-    type_divergence={"return": "gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference"},
+    type_divergence={
+        "return": "gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference"
+    },
 )
 def route_bundle_sbend(
     component: Component,
     port1: Port,
     port2: Port,
-    bend_s: ComponentSpec = 'bend_s',
-    cross_section: CrossSectionSpec = 'strip',
+    bend_s: ComponentSpec = "bend_s",
+    cross_section: CrossSectionSpec = "strip",
     allow_layer_mismatch: bool = False,
     allow_width_mismatch: bool = False,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
-) -> Annotated[Instance, MirrorTypeDivergence("gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference")]:
+) -> Annotated[
+    Instance,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference"
+    ),
+]:
     """An Sbend connecting two ports, as gdsfactory9's.
 
     Re-modeled: `bend_s`/`straight` come from the project's store.

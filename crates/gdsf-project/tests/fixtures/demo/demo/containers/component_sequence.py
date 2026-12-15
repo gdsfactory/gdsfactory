@@ -9,7 +9,12 @@ from gdsfactory.component_functions.containers.component_sequence import (
     parse_component_name,
 )
 
-__all__ = ["SequenceGenerator", "component_sequence", "parse_component_name", "_flip_ref"]
+__all__ = [
+    "SequenceGenerator",
+    "component_sequence",
+    "parse_component_name",
+    "_flip_ref",
+]
 
 
 @gf.cell

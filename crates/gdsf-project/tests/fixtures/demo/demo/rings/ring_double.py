@@ -4,8 +4,22 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-double')
-def ring_double(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=0.01, length_y=0.01, bend='bend_euler', length_extension=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", straight='straight', coupler_ring='coupler_ring', coupler_ring_top=None):
+
+@gf.cell(symbol="ring-double")
+def ring_double(
+    gap=0.2,
+    gap_top=0.0,
+    gap_bot=0.0,
+    radius=10.0,
+    length_x=0.01,
+    length_y=0.01,
+    bend="bend_euler",
+    length_extension=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    straight="straight",
+    coupler_ring="coupler_ring",
+    coupler_ring_top=None,
+):
     """Returns a double bus ring.
 
     two couplers (ct: top, cb: bottom)
@@ -52,4 +66,17 @@ def ring_double(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=0.01, l
         joined by risers of `length_y`. `o1`/`o2` are the lower bus, `o3`/`o4` the
         upper (`o3` west). `gap_top`/`gap_bot` 0 mean `gap`.
     """
-    return cf.ring_double(gap=gap, gap_top=gap_top, gap_bot=gap_bot, radius=radius, length_x=length_x, length_y=length_y, bend=bend, length_extension=length_extension, cross_section=cross_section, straight=straight, coupler_ring=coupler_ring, coupler_ring_top=coupler_ring_top)
+    return cf.ring_double(
+        gap=gap,
+        gap_top=gap_top,
+        gap_bot=gap_bot,
+        radius=radius,
+        length_x=length_x,
+        length_y=length_y,
+        bend=bend,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        straight=straight,
+        coupler_ring=coupler_ring,
+        coupler_ring_top=coupler_ring_top,
+    )

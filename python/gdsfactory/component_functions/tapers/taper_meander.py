@@ -1,6 +1,5 @@
 """tapers.taper_meander: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -25,7 +24,9 @@ def _snap_width(width):
     return round(width / 0.002) * 0.002
 
 
-def taper_meander_section(x_start=1.0, x_end=11.0, num_pts=30, layer="WG", x_taper=None, w_taper=None):
+def taper_meander_section(
+    x_start=1.0, x_end=11.0, num_pts=30, layer="WG", x_taper=None, w_taper=None
+):
     """One straight section of `taper_meander`: `x_taper`/`w_taper`'s widths
     from `x_start` to `x_end`, linearly (the default profile when unset), laid
     from the origin.
@@ -43,7 +44,11 @@ def taper_meander_section(x_start=1.0, x_end=11.0, num_pts=30, layer="WG", x_tap
     xdata = MEANDER_X if x_taper is None else tuple(x_taper)
     wdata = MEANDER_W if w_taper is None else tuple(w_taper)
     x = np.linspace(0, x_end - x_start, num_pts)
-    widths = np.linspace(float(np.interp(x_start, xdata, wdata)), float(np.interp(x_end, xdata, wdata)), num_pts)
+    widths = np.linspace(
+        float(np.interp(x_start, xdata, wdata)),
+        float(np.interp(x_end, xdata, wdata)),
+        num_pts,
+    )
     xs = np.concatenate([x, x[::-1]]).tolist()
     ys = np.concatenate([widths / 2, -widths[::-1] / 2]).tolist()
     c.add_polygon(list(zip(xs, ys)), lay)
@@ -52,7 +57,9 @@ def taper_meander_section(x_start=1.0, x_end=11.0, num_pts=30, layer="WG", x_tap
     return c
 
 
-def taper_meander_arc(radius=10.0, width1=1.0, width2=2.0, theta=45.0, angle_resolution=2.5, layer="WG"):
+def taper_meander_arc(
+    radius=10.0, width1=1.0, width2=2.0, theta=45.0, angle_resolution=2.5, layer="WG"
+):
     """One turn of `taper_meander`: an arc of `width1` through `theta`.
     As gdsfactory9's, `o2` sits at the centre of the arc's bounding box and
     faces `theta + 90` degrees, and has width `width2`.
@@ -69,14 +76,39 @@ def taper_meander_arc(radius=10.0, width1=1.0, width2=2.0, theta=45.0, angle_res
     lay = get_layer(layer)
     w1, w2 = _snap_width(width1), _snap_width(width2)
     points = arc(radius, theta, math.ceil(abs(theta / angle_resolution)) + 1)
-    sweep(c, points, gf.CrossSection("taper_meander_arc", [(lay, -w1 / 2, w1 / 2)], domain="unspecified"), 0, theta, ports=None)
+    sweep(
+        c,
+        points,
+        gf.CrossSection(
+            "taper_meander_arc", [(lay, -w1 / 2, w1 / 2)], domain="unspecified"
+        ),
+        0,
+        theta,
+        ports=None,
+    )
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     c.add_port("o1", 0, 0, 180, gf.rect(lay, w1))
-    c.add_port("o2", (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (theta + 90) % 360, gf.rect(lay, w2))
+    c.add_port(
+        "o2",
+        (min(xs) + max(xs)) / 2,
+        (min(ys) + max(ys)) / 2,
+        (theta + 90) % 360,
+        gf.rect(lay, w2),
+    )
     return c
 
 
-def taper_meander(x_taper=None, w_taper=None, meander_length=1000.0, spacing_factor=3.0, min_spacing=0.5, layer="WG", *, taper_meander_arc, taper_meander_section):
+def taper_meander(
+    x_taper=None,
+    w_taper=None,
+    meander_length=1000.0,
+    spacing_factor=3.0,
+    min_spacing=0.5,
+    layer="WG",
+    *,
+    taper_meander_arc,
+    taper_meander_section,
+):
     """Create a meander from arrays of x-positions and widths.
 
     Typically used for creating meandered tapers.
@@ -106,18 +138,36 @@ def taper_meander(x_taper=None, w_taper=None, meander_length=1000.0, spacing_fac
     c = gf.Component("taper_meander")
     x1 = min(xdata)
     x2 = x1 + meander_length
-    section = (c << gf.get_cell(taper_meander_section)(x_start=x1, x_end=x2, num_pts=50, layer=layer, x_taper=xdata, w_taper=wdata))
+    section = c << gf.get_cell(taper_meander_section)(
+        x_start=x1, x_end=x2, num_pts=50, layer=layer, x_taper=xdata, w_taper=wdata
+    )
     c.add_port("o1", port=section["o1"])
     direction = -1
     while x2 < max(xdata):
         width = taper_width(x2)
         radius = max(spacing_factor * width, min_spacing)
         arc_length = math.pi * radius
-        turn = c << gf.get_cell(taper_meander_arc)(radius=radius, width1=width, width2=taper_width(x2 + arc_length), theta=180 * direction, layer=layer)
+        turn = c << gf.get_cell(taper_meander_arc)(
+            radius=radius,
+            width1=width,
+            width2=taper_width(x2 + arc_length),
+            theta=180 * direction,
+            layer=layer,
+        )
         turn.connect("o1", section["o2"])
         direction = -direction
         x1 = x2 + arc_length
         x2 = x1 + meander_length
-        section = (c << gf.get_cell(taper_meander_section)(x_start=x1, x_end=x2, num_pts=30, layer=layer, x_taper=xdata, w_taper=wdata)).connect("o1", turn["o2"])
+        section = (
+            c
+            << gf.get_cell(taper_meander_section)(
+                x_start=x1,
+                x_end=x2,
+                num_pts=30,
+                layer=layer,
+                x_taper=xdata,
+                w_taper=wdata,
+            )
+        ).connect("o1", turn["o2"])
     c.add_port("o2", port=section["o2"])
     return c

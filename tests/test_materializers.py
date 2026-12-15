@@ -49,8 +49,11 @@ def test_bends_and_straights_on_a_manhattan_spine() -> None:
     references (the cell world), and leave nothing behind."""
     _open_store()
     base = gf.get_cross_section("strip")
-    bend = gf.get_component("gdsfactory.components.bends.bend_euler.bend_euler",
-                              radius=5.0, cross_section=base)
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=5.0,
+        cross_section=base,
+    )
     # The generic cells expose a bare `rect`, so take the profile they actually
     # carry: a span's two ends are uniform when they are that same
     # cross-section.
@@ -94,8 +97,7 @@ def test_a_width_change_is_a_real_taper() -> None:
         return abs(xs2.width - xs1.width) / slope
 
     component = gf.Component("taper")
-    leftover = place_taper_polygon(component, spine, taper,
-                                   prefer=lambda xs: -xs.width)
+    leftover = place_taper_polygon(component, spine, taper, prefer=lambda xs: -xs.width)
     leftover = place_extrude(component, leftover)
 
     assert leftover == []
@@ -114,7 +116,9 @@ def test_place_all_raises_on_a_leftover() -> None:
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
 
     try:
-        place_all(gf.Component("route"), partial(place_straights, straight=straight), spine)
+        place_all(
+            gf.Component("route"), partial(place_straights, straight=straight), spine
+        )
     except UnplacedError as error:
         assert "could not be placed" in str(error)
     else:  # pragma: no cover - the route must not fully materialize
@@ -158,8 +162,11 @@ def test_materialize_config_runs_a_function_materializer() -> None:
     }
     component = gf.Component("route")
     gf._materialize_config(
-        component, config, [(0.0, 0.0), (10.0, 0.0)],
-        from_=gf.get_cross_section("strip"), to=None,
+        component,
+        config,
+        [(0.0, 0.0), (10.0, 0.0)],
+        from_=gf.get_cross_section("strip"),
+        to=None,
     )
     assert len(list(component.insts)) == 0
     assert component.element_count() == 1
@@ -175,7 +182,7 @@ def test_the_new_shape_materializer_is_the_implementation() -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
-    materializer = a_route.configure()   # the declared defaults
+    materializer = a_route.configure()  # the declared defaults
     config = materializer.config()
     assert config["kind"]["function"]["name"] == a_route.materializer_name
     assert "applies_to" not in config
@@ -189,8 +196,11 @@ def test_the_new_shape_materializer_is_the_implementation() -> None:
     # The serializable config runs the implementation too (a host's path).
     routed = gf.Component("from_config")
     gf._materialize_config(
-        routed, config, [(0.0, 0.0), (10.0, 0.0)],
-        from_=gf.get_cross_section("strip"), to=None,
+        routed,
+        config,
+        [(0.0, 0.0), (10.0, 0.0)],
+        from_=gf.get_cross_section("strip"),
+        to=None,
     )
     assert routed.element_count() == 1
 
@@ -219,8 +229,11 @@ def test_a_straight_length_is_on_the_grid() -> None:
 
     def straight(length, cross_section=None):
         lengths.append(length)
-        return gf.get_component("gdsfactory.components.waveguides.straight.straight",
-                                  length=length, cross_section=cross_section)
+        return gf.get_component(
+            "gdsfactory.components.waveguides.straight.straight",
+            length=length,
+            cross_section=cross_section,
+        )
 
     spine = Spine(np.array([[0.0, 0.0], [10.0 + 1e-9, 0.0]]), xs, xs)
     leftover = place_straights(gf.Component("snapped"), spine, straight)
@@ -256,8 +269,11 @@ def test_a_bend_that_does_not_fit_is_a_leftover_not_an_error() -> None:
     the pass declines, it does not raise, and it places nothing."""
     _open_store()
     xs = gf.get_cross_section("strip")
-    bend = gf.get_component("gdsfactory.components.bends.bend_euler.bend_euler",
-                              radius=20.0, cross_section=xs)
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=20.0,
+        cross_section=xs,
+    )
     # An L whose legs are 5 um, far shorter than the bend's tangents.
     spine = Spine(np.array([[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]]), xs, xs)
 
@@ -277,8 +293,11 @@ def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
     _open_store()
     x05 = gf.get_cross_section("strip", width=0.5)
     x10 = gf.get_cross_section("strip", width=1.0)
-    bend = gf.get_component("gdsfactory.components.bends.bend_euler.bend_euler",
-                              radius=20.0, cross_section=x05)
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=20.0,
+        cross_section=x05,
+    )
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
     spine = Spine(np.array([[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]]), x05, x10)
 
@@ -314,7 +333,9 @@ def test_handed_bends_keep_an_asymmetric_band_continuous() -> None:
     bend = gf.get_component(cell, radius=5.0, angle=90.0, cross_section=asym)
     bend_reflected = gf.get_component(cell, radius=5.0, angle=-90.0, cross_section=asym)
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
-    spine = Spine(np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 20.0], [40.0, 20.0]]), asym, asym)
+    spine = Spine(
+        np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 20.0], [40.0, 20.0]]), asym, asym
+    )
 
     component = gf.Component("asymmetric")
     leftover = place_bends_at_corners(component, spine, bend, bend_reflected)
@@ -331,18 +352,26 @@ def test_place_sbends_takes_a_signed_offset() -> None:
     _open_store()
     straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
     # The cross-section the cells actually carry (a bare `rect` otherwise).
-    strip = gf.get_component(
-        "gdsfactory.components.waveguides.straight.straight", length=10.0
-    ).ports["o1"].cross_section
+    strip = (
+        gf.get_component(
+            "gdsfactory.components.waveguides.straight.straight", length=10.0
+        )
+        .ports["o1"]
+        .cross_section
+    )
 
     def sbend(offset):
         length = max(4.0 * abs(offset), 10.0)
-        return gf.get_component("gdsfactory.components.bends.bend_s.bend_s",
-                                size=(length, offset), cross_section=strip)
+        return gf.get_component(
+            "gdsfactory.components.bends.bend_s.bend_s",
+            size=(length, offset),
+            cross_section=strip,
+        )
 
     for dy in (8.0, -8.0):
         spine = Spine(
-            np.array([[0.0, 0.0], [30.0, 0.0], [30.0, dy], [60.0, dy]]), strip, strip)
+            np.array([[0.0, 0.0], [30.0, 0.0], [30.0, dy], [60.0, dy]]), strip, strip
+        )
         component = gf.Component(f"step{dy}")
         leftover = place_sbends(component, spine, sbend, max_offset=20.0)
         leftover = place_straights(component, leftover, straight)
@@ -361,7 +390,9 @@ def test_place_crossings_places_without_a_mirror() -> None:
     vertical = Spine(np.array([[0.0, -15.0], [0.0, 15.0]]), strip, strip)
 
     component = gf.Component("crossing")
-    leftover = place_crossings(component, [horizontal, vertical], lambda angle: crossing)
+    leftover = place_crossings(
+        component, [horizontal, vertical], lambda angle: crossing
+    )
     leftover = place_straights(component, leftover, straight)
 
     assert leftover == []

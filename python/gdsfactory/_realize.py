@@ -1,6 +1,4 @@
-"""Realizing a definition for a host application, and store maintenance.
-
-"""
+"""Realizing a definition for a host application, and store maintenance."""
 
 from __future__ import annotations
 
@@ -17,9 +15,9 @@ from gdsfactory._fingerprints import _refresh_project
 from gdsfactory._session import _flush, _store, build, open_store
 from gdsfactory._materializer import ConfiguredMaterializer
 
+
 def _accepted(function, params: dict) -> dict:
-    """The parameters `function` declares; extra keys are another consumer's. A `**kwargs` cell keeps every key.
-    """
+    """The parameters `function` declares; extra keys are another consumer's. A `**kwargs` cell keeps every key."""
     try:
         signature = inspect.signature(function)
     except (TypeError, ValueError):
@@ -29,7 +27,9 @@ def _accepted(function, params: dict) -> dict:
         for parameter in signature.parameters.values()
     ):
         return params
-    return {name: value for name, value in params.items() if name in signature.parameters}
+    return {
+        name: value for name, value in params.items() if name in signature.parameters
+    }
 
 
 def realize(
@@ -74,8 +74,7 @@ def realize(
 
         target = function.configure if hasattr(function, "configure") else function
         params = {
-            name: _rehydrate(value)
-            for name, value in _accepted(target, params).items()
+            name: _rehydrate(value) for name, value in _accepted(target, params).items()
         }
         if hasattr(function, "configure"):
             # A materializer's factory face is `.configure`, not a call.
@@ -121,6 +120,8 @@ def compact(store: str, destination: str) -> tuple[int, int]:
     _store().compact_to(destination)
 
     def size(path):
-        return sum(os.path.getsize(os.path.join(path, name)) for name in os.listdir(path))
+        return sum(
+            os.path.getsize(os.path.join(path, name)) for name in os.listdir(path)
+        )
 
     return (size(store) // 1024, size(destination) // 1024)

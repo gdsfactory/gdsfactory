@@ -1,6 +1,5 @@
 """mems.folded_spring: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
@@ -8,7 +7,16 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
 
-def folded_spring(beam_width=0.5, beam_length=20.0, n_folds=4, fold_gap=1.0, anchor_width=5.0, anchor_length=3.0, layer="WG", port_type="electrical"):
+def folded_spring(
+    beam_width=0.5,
+    beam_length=20.0,
+    n_folds=4,
+    fold_gap=1.0,
+    anchor_width=5.0,
+    anchor_length=3.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a folded flexure spring (serpentine meander).
 
     Alternating horizontal beams connected at their ends forming a
@@ -41,9 +49,18 @@ def folded_spring(beam_width=0.5, beam_length=20.0, n_folds=4, fold_gap=1.0, anc
         y += beam_width + fold_gap
     top_y = y - fold_gap
     anchor_x = beam_length if (n_folds - 1) % 2 == 0 else 0.0
-    _box(c, lay, anchor_x - anchor_width / 2, top_y, anchor_x + anchor_width / 2, top_y + anchor_length)
+    _box(
+        c,
+        lay,
+        anchor_x - anchor_width / 2,
+        top_y,
+        anchor_x + anchor_width / 2,
+        top_y + anchor_length,
+    )
     electrical_port(c, "e1", 0, -anchor_length, 270, anchor_width, lay, port_type)
-    electrical_port(c, "e2", anchor_x, top_y + anchor_length, 90, anchor_width, lay, port_type)
+    electrical_port(
+        c, "e2", anchor_x, top_y + anchor_length, 90, anchor_width, lay, port_type
+    )
     c.add_pin("e1", ["e1"])
     c.add_pin("e2", ["e2"])
     return c

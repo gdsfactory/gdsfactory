@@ -15,8 +15,16 @@ from .route_manhattan import _route_manhattan_dbu
 from ._trans import _dbu, _trans_of, _um, _Trans
 
 
-def route_loopback(port1, port2, radius, bend180_radius=None, start_straight=0.0,
-                   end_straight=0.0, d_loop=200.0, inside=False) -> NDArray[np.float64]:
+def route_loopback(
+    port1,
+    port2,
+    radius,
+    bend180_radius=None,
+    start_straight=0.0,
+    end_straight=0.0,
+    d_loop=200.0,
+    inside=False,
+) -> NDArray[np.float64]:
     """kfactory's `route_loopback` backbone, in microns.
 
     `port1`/`port2` are parallel ports pointing the same way; `radius`,
@@ -29,7 +37,9 @@ def route_loopback(port1, port2, radius, bend180_radius=None, start_straight=0.0
         key=lambda item: -(original.inverted() * item[0]).disp()[1],
     )
     if (t1.angle != t2.angle) and ((t1.x == t2.x) or (t1.y == t2.y)):
-        raise ValueError("for a standard loopback the ports must point the same way and be parallel")
+        raise ValueError(
+            "for a standard loopback the ports must point the same way and be parallel"
+        )
 
     r = _dbu(radius)
     r180 = None if bend180_radius is None else _dbu(bend180_radius)

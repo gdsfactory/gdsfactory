@@ -44,7 +44,11 @@ from .add_pads import add_pads_bot, add_pads_top
 from .fanout2x2 import fanout2x2
 from .resolve_pins import resolve_pin_pair, resolve_pins
 from .route_astar import route_astar
-from .route_bundle import route_bundle, route_bundle_electrical, route_bundle_from_waypoints
+from .route_bundle import (
+    route_bundle,
+    route_bundle_electrical,
+    route_bundle_from_waypoints,
+)
 from .route_bundle_all_angle import route_bundle_all_angle
 from .route_bundle_sbend import route_bundle_sbend
 from .route_dubins import route_dubins

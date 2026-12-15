@@ -1,6 +1,5 @@
 """shapes.dash: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -10,12 +9,30 @@ from gdsfactory.component_functions.layers import get_layer
 def _bezier3(px, py, n):
     """gdsfactory9's `dash` cubic Bezier through four control points."""
     t = np.linspace(0, 1, n)
-    x = (1 - t) ** 3 * px[0] + 3 * (1 - t) ** 2 * t * px[1] + 3 * (1 - t) * t**2 * px[2] + t**3 * px[3]
-    y = (1 - t) ** 3 * py[0] + 3 * (1 - t) ** 2 * t * py[1] + 3 * (1 - t) * t**2 * py[2] + t**3 * py[3]
+    x = (
+        (1 - t) ** 3 * px[0]
+        + 3 * (1 - t) ** 2 * t * px[1]
+        + 3 * (1 - t) * t**2 * px[2]
+        + t**3 * px[3]
+    )
+    y = (
+        (1 - t) ** 3 * py[0]
+        + 3 * (1 - t) ** 2 * t * py[1]
+        + 3 * (1 - t) * t**2 * py[2]
+        + t**3 * py[3]
+    )
     return x.tolist(), y.tolist()
 
 
-def dash(width=10.0, width_end=1.0, length=20.0, taper_length=5.0, tip_length=2.0, n_bezier_points=30, layer="WG"):
+def dash(
+    width=10.0,
+    width_end=1.0,
+    length=20.0,
+    taper_length=5.0,
+    tip_length=2.0,
+    n_bezier_points=30,
+    layer="WG",
+):
     """Returns a dash shape with Bezier-curved tapered tips.
 
     An elongated shape wider in the middle (width) that tapers via
@@ -40,10 +57,16 @@ def dash(width=10.0, width_end=1.0, length=20.0, taper_length=5.0, tip_length=2.
     pxup, pyup = Lt * np.cos(alpha), Lt * np.sin(alpha)
     curves = [
         ([-W / 2, -W / 2, -W / 2, -Wend / 2], [L / 3, L / 2, L / 2, L / 2 + Ltap]),
-        ([-Wend / 2, -Wend / 2 + pxup, Wend / 2 - pxup, Wend / 2], [L / 2 + Ltap, L / 2 + Ltap + pyup, L / 2 + Ltap + pyup, L / 2 + Ltap]),
+        (
+            [-Wend / 2, -Wend / 2 + pxup, Wend / 2 - pxup, Wend / 2],
+            [L / 2 + Ltap, L / 2 + Ltap + pyup, L / 2 + Ltap + pyup, L / 2 + Ltap],
+        ),
         ([Wend / 2, W / 2, W / 2, W / 2], [L / 2 + Ltap, L / 2, L / 2, L / 3]),
         ([W / 2, W / 2, W / 2, Wend / 2], [-L / 3, -L / 2, -L / 2, -L / 2 - Ltap]),
-        ([Wend / 2, Wend / 2 - pxup, -Wend / 2 + pxup, -Wend / 2], [-L / 2 - Ltap, -L / 2 - Ltap - pyup, -L / 2 - Ltap - pyup, -L / 2 - Ltap]),
+        (
+            [Wend / 2, Wend / 2 - pxup, -Wend / 2 + pxup, -Wend / 2],
+            [-L / 2 - Ltap, -L / 2 - Ltap - pyup, -L / 2 - Ltap - pyup, -L / 2 - Ltap],
+        ),
         ([-Wend / 2, -W / 2, -W / 2, -W / 2], [-L / 2 - Ltap, -L / 2, -L / 2, -L / 3]),
     ]
     points = []

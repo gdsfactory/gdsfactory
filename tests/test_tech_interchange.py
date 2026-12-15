@@ -206,9 +206,7 @@ def test_the_stack_round_trips_through_the_apps_file(tmp_path):
 
 
 def test_the_class_form_is_the_same_map_as_the_value_form():
-    """`class LAYER(LayerMap): ...` yields the value the call does.
-
-    """
+    """`class LAYER(LayerMap): ...` yields the value the call does."""
     from gdsfactory.technology.layer_map import LayerMap
 
     class LAYER(LayerMap):
@@ -226,9 +224,7 @@ def test_the_class_form_is_the_same_map_as_the_value_form():
 
 
 def test_a_class_declaration_binds_and_writes_the_value_form(tmp_path):
-    """A `ClassDef` is a binding, and an edit rewrites it as the call.
-
-    """
+    """A `ClassDef` is a binding, and an edit rewrites it as the call."""
     from gdsfactory.technology import source
     from gdsfactory.technology.layer_map import LayerMap
 

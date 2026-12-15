@@ -1,16 +1,33 @@
 """grating_couplers.grating_coupler_dual_pol: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
-from gdsfactory.component_functions.shapes.rectangle import grating_coupler_dual_pol_unit_cell, rectangle
+from gdsfactory.component_functions.shapes.rectangle import (
+    grating_coupler_dual_pol_unit_cell,
+    rectangle,
+)
 from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_dual_pol(unit_cell="grating_coupler_dual_pol_unit_cell", period_x=0.58, period_y=0.58, x_span=11.0, y_span=11.0, length_taper=150.0, width_taper=10.0, polarization="te", wavelength=1.55, taper="taper", base_layer="WG", cross_section="strip", *, rectangle):
+def grating_coupler_dual_pol(
+    unit_cell="grating_coupler_dual_pol_unit_cell",
+    period_x=0.58,
+    period_y=0.58,
+    x_span=11.0,
+    y_span=11.0,
+    length_taper=150.0,
+    width_taper=10.0,
+    polarization="te",
+    wavelength=1.55,
+    taper="taper",
+    base_layer="WG",
+    cross_section="strip",
+    *,
+    rectangle,
+):
     r"""2 dimensional, dual polarization grating coupler.
 
     Based on a photonic crystal with a unit cell that is usually an ellipse,
@@ -82,10 +99,24 @@ def grating_coupler_dual_pol(unit_cell="grating_coupler_dual_pol_unit_cell", per
     # every shifted copy separately.
     dx = -(num_x * period_x) / 2 - cell.xmin
     dy = -(num_y * period_y) / 2 - cell.ymin
-    c.add_ref(cell, x=dx, y=dy, columns=num_x, rows=num_y, column_pitch=period_x, row_pitch=period_y)
+    c.add_ref(
+        cell,
+        x=dx,
+        y=dy,
+        columns=num_x,
+        rows=num_y,
+        column_pitch=period_x,
+        row_pitch=period_y,
+    )
     c.add_port(f"vertical_{polarization.lower()}", 0, 0, 0, gf.rect(layer, x_span))
     c.info["wavelength"] = wavelength
-    feed = gf.get_component(taper, length=length_taper, width1=wg_width, width2=width_taper, cross_section=cross_section)
+    feed = gf.get_component(
+        taper,
+        length=length_taper,
+        width1=wg_width,
+        width2=width_taper,
+        cross_section=cross_section,
+    )
     west = c << feed
     west.xmax = -x_span / 2
     west.y = 0

@@ -29,7 +29,13 @@ NOTEBOOKS = ROOT / "notebooks"
 def kernel_argv(python: Path | None) -> list[str]:
     """The kernel command: --python if given, else the SDK project via uv."""
     if python:
-        return [str(python.absolute()), "-m", "ipykernel_launcher", "-f", "{connection_file}"]
+        return [
+            str(python.absolute()),
+            "-m",
+            "ipykernel_launcher",
+            "-f",
+            "{connection_file}",
+        ]
     return [
         "uv",
         "run",
@@ -53,7 +59,9 @@ def validate(path: Path, book) -> None:
     imports = set()
     for cell in book.cells:
         if cell.cell_type == "code":
-            assert cell.execution_count is None and not cell.outputs, f"{path}: outputs not cleared"
+            assert cell.execution_count is None and not cell.outputs, (
+                f"{path}: outputs not cleared"
+            )
             tree = ast.parse(cell.source, filename=str(path))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
@@ -64,7 +72,10 @@ def validate(path: Path, book) -> None:
         elif cell.cell_type == "markdown":
             for target in re.findall(r"\]\(([^)]+)\)", cell.source):
                 if not target.startswith(("https:", "http:", "#")):
-                    assert (path.parent / target.split("#", 1)[0]).exists(), (path, target)
+                    assert (path.parent / target.split("#", 1)[0]).exists(), (
+                        path,
+                        target,
+                    )
     assert "gdsfactory" in imports, f"{path}: does not import gdsfactory"
 
 
@@ -86,7 +97,10 @@ def main() -> None:
         help="Optionally retain executed copies outside source notebooks",
     )
     args = parser.parse_args()
-    books = [(path, nbformat.read(path, as_version=4)) for path in sorted(NOTEBOOKS.glob("*.ipynb"))]
+    books = [
+        (path, nbformat.read(path, as_version=4))
+        for path in sorted(NOTEBOOKS.glob("*.ipynb"))
+    ]
     assert books, "No notebooks"
     for path, book in books:
         validate(path, book)

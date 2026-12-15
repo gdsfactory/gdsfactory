@@ -7,10 +7,19 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Any, Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import BoundingBoxes, ComponentSpec, CrossSectionSpec, LayerSpec, Port, SelectPorts, Strs
+    from gdsfactory.typings import (
+        BoundingBoxes,
+        ComponentSpec,
+        CrossSectionSpec,
+        LayerSpec,
+        Port,
+        SelectPorts,
+        Strs,
+    )
 
 
 from gdsfactory._migration import mirrors
@@ -67,23 +76,23 @@ def _pin_route_ports(pad_component):
     pending=("min_straight_taper", "path_length_matching_config", "sbend", "taper"),
 )
 def add_pads_bot(
-    component: ComponentSpec = 'interdigitated_electrodes',
+    component: ComponentSpec = "interdigitated_electrodes",
     select_ports: SelectPorts = None,
     port_names: Strs | None = None,
-    cross_section: CrossSectionSpec = 'metal_routing',
-    pad_port_name: str = 'e1',
-    pad: ComponentSpec = 'pad_rectangular',
+    cross_section: CrossSectionSpec = "metal_routing",
+    pad_port_name: str = "e1",
+    pad: ComponentSpec = "pad_rectangular",
     bend: ComponentSpec = None,
     straight_separation: float = 15.0,
     pad_pitch: float = 100.0,
-    port_type: str = 'electrical',
+    port_type: str = "electrical",
     allow_width_mismatch: bool = True,
     fanout_length: float | None = None,
     route_width: float | None = None,
     bboxes: BoundingBoxes | None = None,
     avoid_component_bbox: bool = False,
     auto_taper: bool = True,
-    straight: str = 'straight',
+    straight: str = "straight",
     max_y0_optical: Any = None,
     with_loopback_inside: bool = True,
     straight_to_grating_spacing: float = 5.0,
@@ -289,23 +298,23 @@ def add_pads_bot(
     pending=("min_straight_taper", "path_length_matching_config", "sbend", "taper"),
 )
 def add_pads_top(
-    component: ComponentSpec = 'interdigitated_electrodes',
+    component: ComponentSpec = "interdigitated_electrodes",
     select_ports: SelectPorts = None,
     port_names: Strs | None = None,
-    cross_section: CrossSectionSpec = 'metal_routing',
-    pad_port_name: str = 'e1',
-    pad: ComponentSpec = 'pad_rectangular',
+    cross_section: CrossSectionSpec = "metal_routing",
+    pad_port_name: str = "e1",
+    pad: ComponentSpec = "pad_rectangular",
     bend: ComponentSpec = None,
     straight_separation: float = 15.0,
     pad_pitch: float = 100.0,
-    port_type: str = 'electrical',
+    port_type: str = "electrical",
     allow_width_mismatch: bool = True,
     fanout_length: float | None = None,
     route_width: float | None = 0,
     bboxes: BoundingBoxes | None = None,
     avoid_component_bbox: bool = False,
     auto_taper: bool = True,
-    straight: str = 'straight',
+    straight: str = "straight",
     max_y0_optical: Any = None,
     with_loopback_inside: bool = True,
     straight_to_grating_spacing: float = 5.0,

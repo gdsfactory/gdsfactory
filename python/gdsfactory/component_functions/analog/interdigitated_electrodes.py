@@ -1,13 +1,21 @@
 """analog.interdigitated_electrodes: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
 
-def interdigitated_electrodes(n_fingers=10, finger_width=0.5, finger_length=10.0, finger_gap=0.5, bus_width=2.0, bus_length=0.0, layer="MTOP", port_type="electrical"):
+def interdigitated_electrodes(
+    n_fingers=10,
+    finger_width=0.5,
+    finger_length=10.0,
+    finger_gap=0.5,
+    bus_width=2.0,
+    bus_length=0.0,
+    layer="MTOP",
+    port_type="electrical",
+):
     """Interdigitated electrode pattern.
 
     Two horizontal bus bars (top and bottom) with alternating fingers extending
@@ -46,9 +54,21 @@ def interdigitated_electrodes(n_fingers=10, finger_width=0.5, finger_length=10.0
     for i in range(n_fingers):
         x = x_start + i * pitch
         if i % 2 == 0:
-            c.add_rectangle(lay, x - finger_width / 2, bottom_top, x + finger_width / 2, bottom_top + finger_length)
+            c.add_rectangle(
+                lay,
+                x - finger_width / 2,
+                bottom_top,
+                x + finger_width / 2,
+                bottom_top + finger_length,
+            )
         else:
-            c.add_rectangle(lay, x - finger_width / 2, top_bottom - finger_length, x + finger_width / 2, top_bottom)
+            c.add_rectangle(
+                lay,
+                x - finger_width / 2,
+                top_bottom - finger_length,
+                x + finger_width / 2,
+                top_bottom,
+            )
     for name, x, y, angle in (
         ("bot_left", -half, (bottom_bottom + bottom_top) / 2, 180),
         ("bot_right", half, (bottom_bottom + bottom_top) / 2, 0),

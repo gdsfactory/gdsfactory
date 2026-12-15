@@ -228,7 +228,9 @@ def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(tmp_path):
     def off_grid_port() -> gf.Component:
         c = gf.Component()
         c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
-        c.add_port(name="o1", center=(0.0004, 0.5), width=0.5, orientation=180, layer=(1, 0))
+        c.add_port(
+            name="o1", center=(0.0004, 0.5), width=0.5, orientation=180, layer=(1, 0)
+        )
         return c
 
     component = off_grid_port()

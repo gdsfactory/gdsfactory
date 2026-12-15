@@ -4,8 +4,18 @@ from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.shapes.dash import _bezier3
+
+
 @gf.cell
-def dash(width=10.0, width_end=1.0, length=20.0, taper_length=5.0, tip_length=2.0, n_bezier_points=30, layer='WG'):
+def dash(
+    width=10.0,
+    width_end=1.0,
+    length=20.0,
+    taper_length=5.0,
+    tip_length=2.0,
+    n_bezier_points=30,
+    layer="WG",
+):
     """Returns a dash shape with Bezier-curved tapered tips.
 
     An elongated shape wider in the middle (width) that tapers via
@@ -25,4 +35,12 @@ def dash(width=10.0, width_end=1.0, length=20.0, taper_length=5.0, tip_length=2.
         A dash: a `width` bar `length` long whose ends taper, on Bezier curves,
         to rounded tips `width_end` wide.
     """
-    return cf.dash(width=width, width_end=width_end, length=length, taper_length=taper_length, tip_length=tip_length, n_bezier_points=n_bezier_points, layer=layer)
+    return cf.dash(
+        width=width,
+        width_end=width_end,
+        length=length,
+        taper_length=taper_length,
+        tip_length=tip_length,
+        n_bezier_points=n_bezier_points,
+        layer=layer,
+    )

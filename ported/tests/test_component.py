@@ -41,8 +41,7 @@ _skip_klayout_lock = pytest.mark.decided(
 #
 # Recursive layer ops are accepted but not honored: children are store cells.
 _skip_recursive_layers = pytest.mark.skip(
-    reason="recursive layer ops are accepted but not honored: children are "
-    "store cells"
+    reason="recursive layer ops are accepted but not honored: children are store cells"
 )
 
 
@@ -204,8 +203,6 @@ def test_region_copy() -> None:
     assert region_copy.bbox().width() == region.bbox().width()
 
 
-
-
 @skip_klayout
 def test_component_all_angle_add_polygon() -> None:
     c = gf.ComponentAllAngle()
@@ -261,8 +258,6 @@ def test_component_all_angle_add_label() -> None:
 
     c.add_label(text="test", position=kf.kdb.DPoint(30, 40), layer="WG")
     assert len(list(c.shapes(get_layer(LAYER.WG)).each())) == 2
-
-
 
 
 @_skip_klayout_lock
@@ -399,5 +394,3 @@ def test_fix_min_space() -> None:
     assert np.isclose(c.area((3, 0)), expected_area), (
         f"{c.area((3, 0))} != {expected_area}"
     )
-
-

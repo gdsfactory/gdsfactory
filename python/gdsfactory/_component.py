@@ -14,6 +14,7 @@ from gdsfactory._resolve import get_component
 from gdsfactory._write import _warn_oasis_through_gds, _write_layout
 from gdsfactory._show import plot, show
 
+
 def _component_write(
     self,
     filename,

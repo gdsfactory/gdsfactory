@@ -1,6 +1,5 @@
 """pads.pad_gsg: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import sweep
@@ -46,8 +45,18 @@ def pad_gsg(length=100.0, cross_section="gsg"):
     return c
 
 
-def pad_gsg_short(size=(22.0, 7.0), layer_metal="MTOP", metal_spacing=5.0, short=True,
-                  pad="pad", pad_pitch=150.0, route_xsize=50.0, *, array, rectangle):
+def pad_gsg_short(
+    size=(22.0, 7.0),
+    layer_metal="MTOP",
+    metal_spacing=5.0,
+    short=True,
+    pad="pad",
+    pad_pitch=150.0,
+    route_xsize=50.0,
+    *,
+    array,
+    rectangle,
+):
     """Returns high speed GSG pads for calibrating the RF probes.
 
     Args:
@@ -80,8 +89,14 @@ def pad_gsg_short(size=(22.0, 7.0), layer_metal="MTOP", metal_spacing=5.0, short
     gnd_top.movex(-metal_spacing)
     gnd_bot.movex(-metal_spacing)
 
-    pads = c << gf.get_cell(array)(component=pad, columns=1, rows=3, column_pitch=0.0,
-                      row_pitch=pad_pitch, centered=True)
+    pads = c << gf.get_cell(array)(
+        component=pad,
+        columns=1,
+        rows=3,
+        column_pitch=0.0,
+        row_pitch=pad_pitch,
+        centered=True,
+    )
     pads.xmin = via.xmax + route_xsize
     pads.y = 0
 
@@ -91,8 +106,16 @@ def pad_gsg_short(size=(22.0, 7.0), layer_metal="MTOP", metal_spacing=5.0, short
     return c
 
 
-def pad_gsg_open(size=(22.0, 7.0), layer_metal="MTOP", metal_spacing=5.0, pad="pad",
-                 pad_pitch=150.0, route_xsize=50.0, *, pad_gsg_short):
+def pad_gsg_open(
+    size=(22.0, 7.0),
+    layer_metal="MTOP",
+    metal_spacing=5.0,
+    pad="pad",
+    pad_pitch=150.0,
+    route_xsize=50.0,
+    *,
+    pad_gsg_short,
+):
     """`pad_gsg_short` with the ground connection open.
 
     Args:
@@ -106,5 +129,12 @@ def pad_gsg_open(size=(22.0, 7.0), layer_metal="MTOP", metal_spacing=5.0, pad="p
 
     pad = gf.get_component(pad)
 
-    return gf.get_cell(pad_gsg_short)(size=size, layer_metal=layer_metal, metal_spacing=metal_spacing,
-                         short=False, pad=pad, pad_pitch=pad_pitch, route_xsize=route_xsize)
+    return gf.get_cell(pad_gsg_short)(
+        size=size,
+        layer_metal=layer_metal,
+        metal_spacing=metal_spacing,
+        short=False,
+        pad=pad,
+        pad_pitch=pad_pitch,
+        route_xsize=route_xsize,
+    )

@@ -5,8 +5,19 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-single')
-def ring_single(gap=0.2, radius=10.0, length_x=4.0, length_y=0.6, length_extension=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", bend='bend_euler', straight='straight', coupler_ring='coupler_ring'):
+
+@gf.cell(symbol="ring-single")
+def ring_single(
+    gap=0.2,
+    radius=10.0,
+    length_x=4.0,
+    length_y=0.6,
+    length_extension=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    bend="bend_euler",
+    straight="straight",
+    coupler_ring="coupler_ring",
+):
     """Returns a single ring resonator with a directional coupler.
 
     This component creates a ring resonator that consists of:
@@ -71,4 +82,14 @@ def ring_single(gap=0.2, radius=10.0, length_x=4.0, length_y=0.6, length_extensi
         `p=0` circular Euler bend cspdk's `ring_single` passes), so the geometry is the
         caller's answer rather than this cell's own default.
     """
-    return cf.ring_single(gap=gap, radius=radius, length_x=length_x, length_y=length_y, length_extension=length_extension, cross_section=cross_section, bend=bend, straight=straight, coupler_ring=coupler_ring)
+    return cf.ring_single(
+        gap=gap,
+        radius=radius,
+        length_x=length_x,
+        length_y=length_y,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        bend=bend,
+        straight=straight,
+        coupler_ring=coupler_ring,
+    )

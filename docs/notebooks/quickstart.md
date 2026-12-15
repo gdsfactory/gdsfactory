@@ -25,8 +25,15 @@ import gdsfactory as gf
 
 # Walk up to the project root (the directory with pyproject.toml) and open its store,
 # or fall back to a temporary store when running outside a project.
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 ```
 
@@ -43,9 +50,10 @@ def waveguide(length=10.0, width=0.5):
     c = gf.Component("waveguide")
     c.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
     xs = gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
-    c.add_port("o1", 0, 0, 180, xs)     # west, facing back
+    c.add_port("o1", 0, 0, 180, xs)  # west, facing back
     c.add_port("o2", length, 0, 0, xs)  # east, facing forward
     return c
+
 
 wg = waveguide(length=8.0)
 print("cell: ", wg.cell_name())
@@ -76,6 +84,7 @@ one as a cached factory. The built-in `strip` is the default.
 @gf.xsection
 def my_strip(width=0.5):
     return gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
+
 
 strip = gf.get_cross_section("strip")
 print("built-in 'strip':", strip.name, "width", strip.width, "on layer", strip.layer)
@@ -114,6 +123,7 @@ def arm(length=5.0, radius=5.0):
     c.add_port("o1", port=s1["o1"])
     c.add_port("o2", port=s2["o2"])
     return c
+
 
 arm = arm()
 print("ports:", arm.ports.names())

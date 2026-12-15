@@ -42,18 +42,26 @@ def test_mirrors_targets_are_unique():
     for path in sorted(PACKAGE.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 continue
             for decorator in node.decorator_list:
                 if not isinstance(decorator, ast.Call):
                     continue
                 func = decorator.func
-                name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+                name = (
+                    func.id
+                    if isinstance(func, ast.Name)
+                    else getattr(func, "attr", None)
+                )
                 if name != "mirrors" or not decorator.args:
                     continue
                 target = decorator.args[0]
                 if isinstance(target, ast.Constant) and isinstance(target.value, str):
-                    seen[target.value].append(f"{path.relative_to(PACKAGE)}:{node.lineno}")
+                    seen[target.value].append(
+                        f"{path.relative_to(PACKAGE)}:{node.lineno}"
+                    )
     assert seen, "found no @mirrors declarations"
     repeated = {target: where for target, where in seen.items() if len(where) > 1}
     assert not repeated, f"@mirrors targets declared more than once: {repeated}"
@@ -91,12 +99,20 @@ def test_get_cross_section_takes_cladding_whatever_imports_first():
         xs = gf.get_cross_section("strip", cladding_layers=["SLAB90"], cladding_offsets=[3])
         assert len(xs.bands()) == len(plain.bands()) + 1, xs.bands()
     """
-    _run("import gdsfactory as gf\nimport gdsfactory.components\n" + textwrap.dedent(check))
+    _run(
+        "import gdsfactory as gf\nimport gdsfactory.components\n"
+        + textwrap.dedent(check)
+    )
     _run(
         "import gdsfactory as gf\nimport gdsfactory.component_functions.xsections\n"
         "import gdsfactory.components\n" + textwrap.dedent(check)
     )
-    _run("import gdsfactory as gf\n" + textwrap.dedent(check) + "import gdsfactory.components\n" + textwrap.dedent(check))
+    _run(
+        "import gdsfactory as gf\n"
+        + textwrap.dedent(check)
+        + "import gdsfactory.components\n"
+        + textwrap.dedent(check)
+    )
 
 
 def test_one_get_component():

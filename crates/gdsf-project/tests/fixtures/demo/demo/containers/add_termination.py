@@ -4,8 +4,14 @@ from gdsfactory.component_functions.tapers.taper import taper_terminator
 
 __all__ = ["add_termination", "taper_terminator"]
 
+
 @gf.cell
-def add_termination(component='straight', port_names=(), terminator='taper_terminator', terminator_port_name=''):
+def add_termination(
+    component="straight",
+    port_names=(),
+    terminator="taper_terminator",
+    terminator_port_name="",
+):
     """Returns component with terminator on some ports.
 
     Args:
@@ -18,4 +24,9 @@ def add_termination(component='straight', port_names=(), terminator='taper_termi
         A copy of `component` with `terminator` on the named ports (all by
         default), as gdsfactory's `add_termination`.
     """
-    return cf.add_termination(component=component, port_names=port_names, terminator=terminator, terminator_port_name=terminator_port_name)
+    return cf.add_termination(
+        component=component,
+        port_names=port_names,
+        terminator=terminator,
+        terminator_port_name=terminator_port_name,
+    )

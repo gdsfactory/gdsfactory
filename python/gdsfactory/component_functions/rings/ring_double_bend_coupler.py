@@ -1,13 +1,24 @@
 """rings.ring_double_bend_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_double_bend_coupler(radius=5.0, gap=0.2, coupling_angle_coverage=70.0, bend="bend_circular_all_angle", length_x=0.6, length_y=0.6, cross_section_inner="strip", cross_section_outer="strip", *, coupler_ring_bend, straight):
+def ring_double_bend_coupler(
+    radius=5.0,
+    gap=0.2,
+    coupling_angle_coverage=70.0,
+    bend="bend_circular_all_angle",
+    length_x=0.6,
+    length_y=0.6,
+    cross_section_inner="strip",
+    cross_section_outer="strip",
+    *,
+    coupler_ring_bend,
+    straight,
+):
     """Returns ring with double curved couplers.
 
     Args:
@@ -36,9 +47,17 @@ def ring_double_bend_coupler(radius=5.0, gap=0.2, coupling_angle_coverage=70.0, 
         cross_section_outer=cross_section_outer,
         bend=bend,
     )
-    half_height = radius + core(cross_section_inner)[1] / 2 + gap + core(cross_section_outer)[1] + length_y / 2
+    half_height = (
+        radius
+        + core(cross_section_inner)[1] / 2
+        + gap
+        + core(cross_section_outer)[1]
+        + length_y / 2
+    )
     if half_ring.ysize > half_height:
-        raise ValueError("The coupling_angle_coverage is too large for the given bend radius: the coupling waveguides will overlap.")
+        raise ValueError(
+            "The coupling_angle_coverage is too large for the given bend radius: the coupling waveguides will overlap."
+        )
 
     cb = c << half_ring
     ct = c << half_ring

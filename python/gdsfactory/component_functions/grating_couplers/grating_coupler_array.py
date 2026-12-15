@@ -1,17 +1,25 @@
 """grating_couplers.grating_coupler_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 from gdsfactory import routing
 
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_array(grating_coupler="grating_coupler_elliptical", pitch=127.0, n=6,
-                         port_name="o1", rotation=-90, with_loopback=False,
-                         cross_section="strip", straight_to_grating_spacing=10.0,
-                         centered=True, radius=0.0, bend="bend_euler",
-                         mirror_grating_coupler=False):
+def grating_coupler_array(
+    grating_coupler="grating_coupler_elliptical",
+    pitch=127.0,
+    n=6,
+    port_name="o1",
+    rotation=-90,
+    with_loopback=False,
+    cross_section="strip",
+    straight_to_grating_spacing=10.0,
+    centered=True,
+    radius=0.0,
+    bend="bend_euler",
+    mirror_grating_coupler=False,
+):
     """Array of grating couplers.
 
     Args:
@@ -49,13 +57,22 @@ def grating_coupler_array(grating_coupler="grating_coupler_elliptical", pitch=12
 
     if with_loopback:
         if rotation != -90:
-            raise ValueError(f"with_loopback works only with rotation = -90, got {rotation=}")
+            raise ValueError(
+                f"with_loopback works only with rotation = -90, got {rotation=}"
+            )
         if not radius:
             radius = 10.0
         port0 = ports["o0"]
         port1 = ports[f"o{n - 1}"]
         d_loop = straight_to_grating_spacing + max(gc.ysize, gc.xsize) + radius
         waypoints = routing.route_loopback(port0, port1, radius, d_loop=d_loop)
-        routing.route_single(c, port0, port1, waypoints=waypoints,
-                            cross_section=cross_section, radius=radius, bend=bend)
+        routing.route_single(
+            c,
+            port0,
+            port1,
+            waypoints=waypoints,
+            cross_section=cross_section,
+            radius=radius,
+            bend=bend,
+        )
     return c

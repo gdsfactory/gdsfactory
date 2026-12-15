@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest as _pytest
 
 
-
 import contextlib
 import inspect
 from collections.abc import Callable, Iterator
@@ -30,7 +29,9 @@ try:
         for name in getattr(cf, "__all__", [])
         if inspect.isfunction(getattr(cf, name)) and name != "get_component"
     )
-except AttributeError:  # gdsfactory10's `gdsfactory.components` is not gdsfactory9's namespace
+except (
+    AttributeError
+):  # gdsfactory10's `gdsfactory.components` is not gdsfactory9's namespace
     component_function_names = []
 
 
@@ -421,19 +422,25 @@ def test_cell_matches_component_function(name: str) -> None:
         assert inspect.getdoc(cell) == inspect.getdoc(function)
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_component_functions_are_not_cached() -> None:
     assert cf.straight() is not cf.straight()
     assert gf.components.straight() is gf.components.straight()
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_component_functions_not_registered_as_pdk_cells() -> None:
     functions = {getattr(cf, name) for name in component_function_names}
     assert functions.isdisjoint(gf.get_active_pdk().cells.values())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_components(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.mmi1x2())
     assert not _has_marker(gf.components.mzi())
@@ -446,7 +453,9 @@ def test_pdk_override_applies_inside_components(restore_pdk: None) -> None:
     assert _has_marker(gf.components.straight_array())
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_fallback_to_gf_components_warns(restore_pdk: None) -> None:
     _activate_pdk("missing_taper", {k: v for k, v in PDK.cells.items() if k != "taper"})
 
@@ -462,7 +471,9 @@ def test_fallback_to_gf_components_warns(restore_pdk: None) -> None:
     assert taper.info["width2"] == 2
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_get_component_takes_component_setting() -> None:
     """Containers can get their own ``component`` setting as a keyword."""
     c = cf.get_component("array", component="straight", columns=2)
@@ -471,7 +482,9 @@ def test_get_component_takes_component_setting() -> None:
 
 
 @pytest.mark.parametrize("fallback", [False, True])
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_get_component_settings_precedence(restore_pdk: None, fallback: bool) -> None:
     """Spec settings, then kwargs, then settings, with or without fallback."""
     if fallback:
@@ -493,13 +506,17 @@ def test_get_component_settings_precedence(restore_pdk: None, fallback: bool) ->
     assert taper.info["length"] == 9
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_unknown_component_raises() -> None:
     with pytest.raises(ValueError, match="not in PDK"):
         cf.get_component("does_not_exist")
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_mzis(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.mzi_lattice())
     assert not _has_marker(gf.components.mzi_lattice_mmi())
@@ -516,7 +533,9 @@ def test_pdk_override_applies_inside_mzis(restore_pdk: None) -> None:
     assert _has_marker(gf.components.mzit_lattice())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_mmis(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.mmi())
     assert not _has_marker(gf.components.mmi1x2_with_sbend())
@@ -533,7 +552,9 @@ def test_pdk_override_applies_inside_mmis(restore_pdk: None) -> None:
     assert _has_marker(gf.components.mmi_90degree_hybrid())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_bends(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.bend_s())
     assert not _has_marker(gf.components.bend_s(size=(10, 0)))
@@ -548,7 +569,9 @@ def test_pdk_override_applies_inside_bends(restore_pdk: None) -> None:
     assert _has_marker(gf.components.bend_s(size=(10, 0)))
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_tapers(restore_pdk: None) -> None:
     assert not _has_marker(
         gf.components.taper_cross_section(
@@ -566,7 +589,9 @@ def test_pdk_override_applies_inside_tapers(restore_pdk: None) -> None:
     )
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_waveguides(restore_pdk: None) -> None:
     names = [
         "straight_heater_doped_rib",
@@ -586,7 +611,9 @@ def test_pdk_override_applies_inside_waveguides(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_cached_component_sequence_is_not_modified(restore_pdk: None) -> None:
     """straight_heater_metal_undercut works when a PDK caches its sequence."""
     cached = gf.cell(
@@ -600,7 +627,9 @@ def test_cached_component_sequence_is_not_modified(restore_pdk: None) -> None:
     assert {"l_e1", "r_e1"} <= {p.name for p in c.ports}
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_detectors(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.ge_detector_straight_si_contacts())
 
@@ -611,7 +640,9 @@ def test_pdk_override_applies_inside_detectors(restore_pdk: None) -> None:
     assert _has_marker(gf.components.ge_detector_straight_si_contacts())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_edge_couplers(restore_pdk: None) -> None:
     names = [
         "edge_coupler_silicon",
@@ -640,7 +671,9 @@ def test_pdk_override_applies_inside_edge_couplers(restore_pdk: None) -> None:
     assert _has_marker(gf.components.edge_coupler_array_with_loopback())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_superconductors(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.snspd())
 
@@ -653,7 +686,9 @@ def test_pdk_override_applies_inside_superconductors(restore_pdk: None) -> None:
     assert _has_marker(gf.components.snspd())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_pads(restore_pdk: None) -> None:
     pad_names = ["pad_array", "pad_gsg_short", "pads_shorted"]
     straight_names = ["pad_gs", "pad_gsg"]
@@ -670,7 +705,9 @@ def test_pdk_override_applies_inside_pads(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_texts(restore_pdk: None) -> None:
     names = ["text_lines", "text_rectangular", "text_rectangular_multi_layer"]
     for name in names:
@@ -686,7 +723,9 @@ def test_pdk_override_applies_inside_texts(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_shapes(restore_pdk: None) -> None:
     components: dict[str, Callable[[], gf.Component]] = {
         "rectangle": gf.components.rectangle,
@@ -711,7 +750,9 @@ def test_pdk_override_applies_inside_shapes(restore_pdk: None) -> None:
         assert _has_marker(component()), name
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_vias(restore_pdk: None) -> None:
     names = [
         "via_chain",
@@ -731,7 +772,9 @@ def test_pdk_override_applies_inside_vias(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_cell_alias_matches_partial() -> None:
     """A CellAlias serializes, names its cells and shows its signature like a partial."""
     from gdsfactory.serialization import clean_value_json
@@ -744,14 +787,18 @@ def test_cell_alias_matches_partial() -> None:
     assert alias() is plain()
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_cell_alias_of_alias_is_flattened() -> None:
     alias = cf.CellAlias(gf.components.via1, size=(1, 1))
     assert alias.func is gf.components.via
     assert alias.keywords == {**gf.components.via1.keywords, "size": (1, 1)}
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_cell_alias_takes_keywords_only() -> None:
     with pytest.raises(TypeError):
         cf.CellAlias(gf.components.via, (1, 1))
@@ -759,7 +806,9 @@ def test_cell_alias_takes_keywords_only() -> None:
         gf.components.via1((1, 1))
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_cell_alias_resolves_base_cell_by_name(restore_pdk: None) -> None:
     assert not _has_marker(gf.components.via1())
 
@@ -770,7 +819,9 @@ def test_cell_alias_resolves_base_cell_by_name(restore_pdk: None) -> None:
     assert gf.components.via1().settings["layer"] == "VIA1"
 
 
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_partials_of_cells_are_cell_aliases() -> None:
     """Every partial of a cell in gf.components is a CellAlias."""
     cells = gf.get_active_pdk().cells
@@ -782,7 +833,9 @@ def test_partials_of_cells_are_cell_aliases() -> None:
     assert not plain
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_grating_couplers(restore_pdk: None) -> None:
     taper_names = [
         "grating_coupler_dual_pol",
@@ -835,7 +888,9 @@ def test_pdk_override_applies_inside_grating_couplers(restore_pdk: None) -> None
     assert _has_marker(gf.components.grating_coupler_tree())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_rings(restore_pdk: None) -> None:
     straight_components: dict[str, Callable[[], gf.Component]] = {
         name: getattr(gf.components, name)
@@ -883,7 +938,9 @@ def test_pdk_override_applies_inside_rings(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_containers(restore_pdk: None) -> None:
     straight_components: dict[str, Callable[[], gf.Component]] = {
         "array": lambda: gf.components.array(component="straight"),
@@ -935,7 +992,9 @@ def test_pdk_override_applies_inside_containers(restore_pdk: None) -> None:
 
 
 @pytest.mark.parametrize("name", ["pack_doe", "pack_doe_grid"])
-@pytest.mark.decided("gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry")
+@pytest.mark.decided(
+    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+)
 def test_doe_of_cell_with_settings_parameter(name: str) -> None:
     """A DOE can sweep the ``settings`` parameter of its cell, e.g. pack_doe."""
     lengths = [5.0, 7.0]
@@ -948,7 +1007,9 @@ def test_doe_of_cell_with_settings_parameter(name: str) -> None:
     ]
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_filters(restore_pdk: None) -> None:
     overrides: dict[str, tuple[Callable[..., Any], list[str]]] = {
         "straight": (
@@ -977,7 +1038,9 @@ def test_pdk_override_applies_inside_filters(restore_pdk: None) -> None:
             assert _has_marker(getattr(gf.components, name)()), (cell_name, name)
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_spirals(restore_pdk: None) -> None:
     overrides: dict[str, tuple[Callable[..., gf.Component], list[str]]] = {
         "straight": (
@@ -1023,7 +1086,9 @@ def test_pdk_override_applies_inside_spirals(restore_pdk: None) -> None:
             assert _has_marker(getattr(gf.components, name)()), (cell_name, name)
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_couplers(restore_pdk: None) -> None:
     straight_names = [
         "coupler90",
@@ -1078,7 +1143,9 @@ def test_pdk_override_applies_inside_couplers(restore_pdk: None) -> None:
     assert _has_marker(gf.components.coupler())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_pcms(restore_pdk: None) -> None:
     components: dict[str, Callable[[], gf.Component]] = {
         name: getattr(gf.components, name)
@@ -1225,7 +1292,9 @@ def test_pdk_override_applies_inside_pcms(restore_pdk: None) -> None:
             assert _has_marker(components[name]()), (cell_name, name)
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_analog(restore_pdk: None) -> None:
     analog = gf.components.analog
     # gf.components.spiral_inductor is the spirals cell, and symmetric_inductor
@@ -1286,7 +1355,9 @@ def test_pdk_override_applies_inside_analog(restore_pdk: None) -> None:
 
 
 @pytest.mark.filterwarnings("ignore:die_with_pads is deprecated")
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_dies(restore_pdk: None) -> None:
     rectangle_names = [
         "add_frame",
@@ -1367,7 +1438,9 @@ def test_pdk_override_applies_inside_dies(restore_pdk: None) -> None:
     assert _has_marker(gf.components.seal_ring_segmented())
 
 
-@pytest.mark.decided("uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10")
+@pytest.mark.decided(
+    "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
+)
 def test_pdk_override_applies_inside_quantum(restore_pdk: None) -> None:
     rectangle_names = [
         "coupler_capacitive",

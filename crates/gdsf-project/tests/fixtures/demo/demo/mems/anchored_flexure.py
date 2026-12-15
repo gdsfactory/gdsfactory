@@ -2,8 +2,16 @@ import gdsfactory as gf
 from gdsfactory.component_functions.mems._helpers import _beam_between_anchors
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def anchored_flexure(hinge_width=0.3, hinge_length=5.0, pad_width=10.0, pad_length=10.0, layer='WG', port_type='electrical'):
+def anchored_flexure(
+    hinge_width=0.3,
+    hinge_length=5.0,
+    pad_width=10.0,
+    pad_length=10.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a flexure hinge between two pads.
 
     Two rectangular pads connected by a thin hinge, all centered vertically.
@@ -19,4 +27,11 @@ def anchored_flexure(hinge_width=0.3, hinge_length=5.0, pad_width=10.0, pad_leng
     Notes:
         Two pads joined by a thin hinge, centred on the origin.
     """
-    return cf.anchored_flexure(hinge_width=hinge_width, hinge_length=hinge_length, pad_width=pad_width, pad_length=pad_length, layer=layer, port_type=port_type)
+    return cf.anchored_flexure(
+        hinge_width=hinge_width,
+        hinge_length=hinge_length,
+        pad_width=pad_width,
+        pad_length=pad_length,
+        layer=layer,
+        port_type=port_type,
+    )

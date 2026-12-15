@@ -4,10 +4,22 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from typing import Any, Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import BoundingBoxes, ComponentSpec, ComponentSpecOrList, Coordinates, CrossSectionSpec, LayerSpec, Port, PortsFactory, Step, Strs
+    from gdsfactory.typings import (
+        BoundingBoxes,
+        ComponentSpec,
+        ComponentSpecOrList,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        Port,
+        PortsFactory,
+        Step,
+        Strs,
+    )
 
 
 import gdsfactory as gf
@@ -75,9 +87,9 @@ __all__ = ["add_fiber_array"]
     ),
 )
 def add_fiber_array(
-    component: ComponentSpec = 'straight',
-    grating_coupler: ComponentSpecOrList = 'grating_coupler_te',
-    gc_port_name: str = 'o1',
+    component: ComponentSpec = "straight",
+    grating_coupler: ComponentSpecOrList = "grating_coupler_te",
+    gc_port_name: str = "o1",
     select_ports: PortsFactory = None,
     cross_section: CrossSectionSpec = None,
     start_straight_length: float = 0.0,
@@ -86,8 +98,8 @@ def add_fiber_array(
     pitch: Annotated[float, MirrorAdded] = 127.0,
     with_loopback: Annotated[bool, MirrorAdded] = True,
     fanout_length: Annotated[Any, MirrorAdded] = None,
-    bend: Annotated[str, MirrorAdded] = 'bend_euler',
-    straight: Annotated[str, MirrorAdded] = 'straight',
+    bend: Annotated[str, MirrorAdded] = "bend_euler",
+    straight: Annotated[str, MirrorAdded] = "straight",
     excluded_ports: Annotated[Sequence[Port] | None, MirrorAdded] = None,
     max_y0_optical: Annotated[Any, MirrorAdded] = None,
     with_loopback_inside: Annotated[bool, MirrorAdded] = True,
@@ -96,13 +108,13 @@ def add_fiber_array(
     nb_optical_ports_lines: Annotated[int, MirrorAdded] = 1,
     force_manhattan: Annotated[bool, MirrorAdded] = False,
     grating_indices: Annotated[list[int] | None, MirrorAdded] = None,
-    gc_port_name_fiber: Annotated[str, MirrorAdded] = 'o2',
+    gc_port_name_fiber: Annotated[str, MirrorAdded] = "o2",
     gc_rotation: Annotated[int, MirrorAdded] = -90,
     x_grating_offset: Annotated[float, MirrorAdded] = 0.0,
     port_names: Annotated[Strs | None, MirrorAdded] = None,
     radius: Annotated[float | None, MirrorAdded] = None,
     radius_loopback: Annotated[float | None, MirrorAdded] = None,
-    port_type: Annotated[str, MirrorAdded] = 'optical',
+    port_type: Annotated[str, MirrorAdded] = "optical",
     route_width: Annotated[float | None, MirrorAdded] = None,
     auto_taper: Annotated[bool, MirrorAdded] = True,
     waypoints: Annotated[Coordinates | None, MirrorAdded] = None,
@@ -195,11 +207,17 @@ def add_fiber_array(
         ```
     """
     component = _as_component(component)
-    gc = _as_component(grating_coupler if not isinstance(grating_coupler, (list, tuple)) else grating_coupler[0])
+    gc = _as_component(
+        grating_coupler
+        if not isinstance(grating_coupler, (list, tuple))
+        else grating_coupler[0]
+    )
     if mirror_grating_coupler:
         gc = gf.functions.mirror(gc)
     if gc_port_name not in [port.name for port in gc.ports]:
-        raise ValueError(f"gc_port_name = {gc_port_name!r} not in {[p.name for p in gc.ports]}")
+        raise ValueError(
+            f"gc_port_name = {gc_port_name!r} not in {[p.name for p in gc.ports]}"
+        )
     if int(gc.ports[gc_port_name].orientation) != 180:
         raise ValueError(
             "add_fiber_array requires a grating coupler port facing west (180); "

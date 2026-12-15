@@ -116,9 +116,7 @@ def route_bundle_sbend(
             allow_layer_mismatch=allow_layer_mismatch,
             allow_type_mismatch=allow_type_mismatch,
         )
-        far_port = next(
-            (port for port in sbend.ports if port.name != port_name), None
-        )
+        far_port = next((port for port in sbend.ports if port.name != port_name), None)
         if far_port is not None:
             component.record_route_connect(far_port, bend_port2)
         references.append(sbend)

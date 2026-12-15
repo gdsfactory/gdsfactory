@@ -18,6 +18,7 @@ any object, so a class statement yields a map.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -92,7 +93,7 @@ def lyp_to_dataclass(
     lyp_filepath: str | Path,
     overwrite: bool = True,
     sort_by_name: bool = True,
-    map_name: str = 'LayerMapFab',
+    map_name: str = "LayerMapFab",
     output_filepath: Path | str | None = None,
 ) -> str:
     """A Python `LayerMap` script from a KLayout `.lyp` file, as gdsfactory9's.
@@ -122,12 +123,18 @@ def lyp_to_dataclass(
     from gdsfactory.technology.layer_views import LayerViews
 
     filepathin = pathlib.Path(lyp_filepath)
-    filepathout = pathlib.Path(output_filepath) if output_filepath else filepathin.with_suffix(".py")
+    filepathout = (
+        pathlib.Path(output_filepath)
+        if output_filepath
+        else filepathin.with_suffix(".py")
+    )
     filepathout.parent.mkdir(parents=True, exist_ok=True)
     if filepathout.exists() and not overwrite:
         raise FileExistsError(f"You can delete {filepathout}")
     if not map_name.isidentifier():
-        raise ValueError(f"Argument 'map_name' must be a valid python identifier, but {map_name} is not.")
+        raise ValueError(
+            f"Argument 'map_name' must be a valid python identifier, but {map_name} is not."
+        )
 
     script = (
         "from gdsfactory.technology.layer_map import Layer, LayerMap\n\n\n"
@@ -135,9 +142,11 @@ def lyp_to_dataclass(
     )
     lys = LayerViews.from_lyp(filepathin)
     items = lys.get_layer_views().items()
-    for layer_name, layer in (sorted(items) if sort_by_name else items):
+    for layer_name, layer in sorted(items) if sort_by_name else items:
         if layer.layer is not None:
-            script += f"    {layer_name}: Layer = ({layer.layer[0]}, {layer.layer[1]})\n"
+            script += (
+                f"    {layer_name}: Layer = ({layer.layer[0]}, {layer.layer[1]})\n"
+            )
     script += f"\n\nLAYER = {map_name}\n"
     filepathout.write_text(script)
     return script

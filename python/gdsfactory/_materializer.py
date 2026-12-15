@@ -1,6 +1,4 @@
-"""`@materializer`: a routing materializer declared in the store.
-
-"""
+"""`@materializer`: a routing materializer declared in the store."""
 
 from __future__ import annotations
 
@@ -9,12 +7,24 @@ import functools
 import inspect
 import json
 import sys
-from gdsfactory._fingerprints import _declare_code, _next_generation, _refuse_if_stale, _source_file, _source_line
+from gdsfactory._fingerprints import (
+    _declare_code,
+    _next_generation,
+    _refuse_if_stale,
+    _source_file,
+    _source_line,
+)
 from gdsfactory._session import _build, _consume, _relative_source, _store
-from gdsfactory._params import _canonical_arguments, _param, _param_specs, _refuse_stale_arguments, _require_defaults
+from gdsfactory._params import (
+    _canonical_arguments,
+    _param,
+    _param_specs,
+    _refuse_stale_arguments,
+    _require_defaults,
+)
 
-def materializer(func=None, *, name=None, domain=None,
-                 handles_junctions=None):
+
+def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
     """Declare a routing materializer factory.
 
     The function **is** the implementation, shaped `(c, spines, **config)`: it
@@ -142,7 +152,9 @@ def materializer(func=None, *, name=None, domain=None,
                 config["domain"] = domain
 
             def lookup():
-                return session.lookup_materializer(qualified, code_hash, params, context)
+                return session.lookup_materializer(
+                    qualified, code_hash, params, context
+                )
 
             def run(consumed):
                 return config, session.stage_materializer(

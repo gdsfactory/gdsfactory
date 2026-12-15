@@ -34,7 +34,9 @@ def test_a_port_takes_its_cross_section_domain():
     # Explicitly opting into `domain="unspecified"` stays silent.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        explicit = gf.CrossSection("plain", [((1, 0), -0.25, 0.25)], domain="unspecified")
+        explicit = gf.CrossSection(
+            "plain", [((1, 0), -0.25, 0.25)], domain="unspecified"
+        )
         helper_explicit = gf.cross_section.cross_section(
             width=10.0, layer="M3", domain="unspecified"
         )

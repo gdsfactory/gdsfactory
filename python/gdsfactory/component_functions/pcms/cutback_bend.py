@@ -1,6 +1,5 @@
 """pcms.cutback_bend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.containers._helpers import _as_component
@@ -29,7 +28,14 @@ def _straight(straight, length, cross_section):
     return gf.get_component(straight, length=length, cross_section=cross_section)
 
 
-def staircase(component="bend_euler", straight="straight", length_v=5.0, length_h=5.0, rows=4, cross_section="strip"):
+def staircase(
+    component="bend_euler",
+    straight="straight",
+    length_v=5.0,
+    length_h=5.0,
+    rows=4,
+    cross_section="strip",
+):
     """Returns staircase.
 
     Args:
@@ -56,7 +62,14 @@ def staircase(component="bend_euler", straight="straight", length_v=5.0, length_
     return _sequence(c, "-A|B" * rows + "-", symbols)
 
 
-def cutback_bend(component="bend_euler", straight="straight", straight_length=5.0, rows=6, cols=5, cross_section="strip"):
+def cutback_bend(
+    component="bend_euler",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=5,
+    cross_section="strip",
+):
     """We recommend using cutback_bend90 instead for a smaller footprint.
 
     Args:
@@ -86,11 +99,21 @@ def cutback_bend(component="bend_euler", straight="straight", straight_length=5.
         "B": (bend, "o2", "o1"),
         "S": (_straight(straight, straight_length, cross_section), "o1", "o2"),
     }
-    sequence = "".join("ASBS" * rows + ("ASAS" if i % 2 == 0 else "BSBS") for i in range(cols))[:-4]
+    sequence = "".join(
+        "ASBS" * rows + ("ASAS" if i % 2 == 0 else "BSBS") for i in range(cols)
+    )[:-4]
     return _sequence(c, sequence, symbols, start_orientation=90)
 
 
-def cutback_bend90(component="bend_euler", straight="straight", straight_length=5.0, rows=6, cols=6, spacing=5, cross_section="strip"):
+def cutback_bend90(
+    component="bend_euler",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=5,
+    cross_section="strip",
+):
     """Returns bend90 cutback.
 
     Args:
@@ -110,19 +133,47 @@ def cutback_bend90(component="bend_euler", straight="straight", straight_length=
         `straight`s.
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _cutback_bend90("cutback_bend90", _bend(component, cross_section), straight, straight_length, rows, cols, spacing, cross_section)
+    return _cutback_bend90(
+        "cutback_bend90",
+        _bend(component, cross_section),
+        straight,
+        straight_length,
+        rows,
+        cols,
+        spacing,
+        cross_section,
+    )
 
 
-def _cutback_bend90(name, bend, straight, straight_length, rows, cols, spacing, cross_section):
+def _cutback_bend90(
+    name, bend, straight, straight_length, rows, cols, spacing, cross_section
+):
     c = gf.Component(name)
     across = _straight(straight, straight_length, cross_section)
-    up = _straight(straight, 2 * _bend_size(bend) + spacing + straight_length, cross_section)
-    symbols = {"A": (bend, "o1", "o2"), "B": (bend, "o2", "o1"), "-": (across, "o1", "o2"), "|": (up, "o1", "o2")}
-    sequence = "".join(("A-A-B-B-" if i % 2 == 0 else "B-B-A-A-") * rows + "|" for i in range(cols))[:-1]
+    up = _straight(
+        straight, 2 * _bend_size(bend) + spacing + straight_length, cross_section
+    )
+    symbols = {
+        "A": (bend, "o1", "o2"),
+        "B": (bend, "o2", "o1"),
+        "-": (across, "o1", "o2"),
+        "|": (up, "o1", "o2"),
+    }
+    sequence = "".join(
+        ("A-A-B-B-" if i % 2 == 0 else "B-B-A-A-") * rows + "|" for i in range(cols)
+    )[:-1]
     return _sequence(c, sequence, symbols)
 
 
-def cutback_bend180(component="bend_euler180", straight="straight", straight_length=5.0, rows=6, cols=6, spacing=3.0, cross_section="strip"):
+def cutback_bend180(
+    component="bend_euler180",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=3.0,
+    cross_section="strip",
+):
     """Returns cutback to measure u bend loss.
 
     Args:
@@ -144,19 +195,45 @@ def cutback_bend180(component="bend_euler180", straight="straight", straight_len
         `straight`s.
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _cutback_bend180("cutback_bend180", _bend(component, cross_section), straight, straight_length, rows, cols, spacing, cross_section)
+    return _cutback_bend180(
+        "cutback_bend180",
+        _bend(component, cross_section),
+        straight,
+        straight_length,
+        rows,
+        cols,
+        spacing,
+        cross_section,
+    )
 
 
-def _cutback_bend180(name, bend, straight, straight_length, rows, cols, spacing, cross_section):
+def _cutback_bend180(
+    name, bend, straight, straight_length, rows, cols, spacing, cross_section
+):
     c = gf.Component(name)
     across = _straight(straight, straight_length, cross_section)
     up = _straight(straight, 2 * bend.xsize + straight_length + spacing, cross_section)
-    symbols = {"D": (bend, "o1", "o2"), "C": (bend, "o2", "o1"), "-": (across, "o1", "o2"), "|": (up, "o1", "o2")}
-    sequence = "".join(("D-C-" if i % 2 == 0 else "C-D-") * rows + "|" for i in range(cols))[:-1]
+    symbols = {
+        "D": (bend, "o1", "o2"),
+        "C": (bend, "o2", "o1"),
+        "-": (across, "o1", "o2"),
+        "|": (up, "o1", "o2"),
+    }
+    sequence = "".join(
+        ("D-C-" if i % 2 == 0 else "C-D-") * rows + "|" for i in range(cols)
+    )[:-1]
     return _sequence(c, sequence, symbols)
 
 
-def cutback_bend90circular(straight_length=5.0, rows=6, cols=6, spacing=5, cross_section="strip", *, bend_circular):
+def cutback_bend90circular(
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=5,
+    cross_section="strip",
+    *,
+    bend_circular,
+):
     """`cutback_bend90` of circular bends.
 
     Args:
@@ -170,10 +247,27 @@ def cutback_bend90circular(straight_length=5.0, rows=6, cols=6, spacing=5, cross
         |_| |
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _cutback_bend90("cutback_bend90circular", gf.get_cell(bend_circular)(cross_section=cross_section), "straight", straight_length, rows, cols, spacing, cross_section)
+    return _cutback_bend90(
+        "cutback_bend90circular",
+        gf.get_cell(bend_circular)(cross_section=cross_section),
+        "straight",
+        straight_length,
+        rows,
+        cols,
+        spacing,
+        cross_section,
+    )
 
 
-def cutback_bend180circular(straight_length=5.0, rows=6, cols=6, spacing=3.0, cross_section="strip", *, bend_circular180):
+def cutback_bend180circular(
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=3.0,
+    cross_section="strip",
+    *,
+    bend_circular180,
+):
     """`cutback_bend180` of circular 180-degree bends.
 
     Args:
@@ -189,4 +283,13 @@ def cutback_bend180circular(straight_length=5.0, rows=6, cols=6, spacing=3.0, cr
         _ this is a column
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _cutback_bend180("cutback_bend180circular", gf.get_cell(bend_circular180)(cross_section=cross_section), "straight", straight_length, rows, cols, spacing, cross_section)
+    return _cutback_bend180(
+        "cutback_bend180circular",
+        gf.get_cell(bend_circular180)(cross_section=cross_section),
+        "straight",
+        straight_length,
+        rows,
+        cols,
+        spacing,
+        cross_section,
+    )

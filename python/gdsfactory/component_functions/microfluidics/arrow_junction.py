@@ -1,6 +1,5 @@
 """microfluidics.arrow_junction: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -8,7 +7,17 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.microfluidics._helpers import _ports, _reservoirs
 
 
-def arrow_junction(main_width=1.0, branch_width=1.0, main_length=20.0, branch_length=10.0, branch_angle=35.0, reservoir_radius=0.0, n_reservoir_points=64, layer="WG", port_type="optical"):
+def arrow_junction(
+    main_width=1.0,
+    branch_width=1.0,
+    main_length=20.0,
+    branch_length=10.0,
+    branch_angle=35.0,
+    reservoir_radius=0.0,
+    n_reservoir_points=64,
+    layer="WG",
+    port_type="optical",
+):
     """Returns a microfluidic arrow (Y) junction.
 
     A main horizontal channel on the right side with two angled branches
@@ -39,8 +48,34 @@ def arrow_junction(main_width=1.0, branch_width=1.0, main_length=20.0, branch_le
         dx, dy = -np.cos(sign * angle), np.sin(sign * angle)
         nx, ny = -dy, dx
         x1, y1 = branch_length * dx, branch_length * dy
-        c.add_polygon([(float(bhw * nx), float(bhw * ny)), (float(-bhw * nx), float(-bhw * ny)), (float(x1 - bhw * nx), float(y1 - bhw * ny)), (float(x1 + bhw * nx), float(y1 + bhw * ny))], lay)
-    end_x, end_y = float(-branch_length * np.cos(angle)), float(branch_length * np.sin(angle))
-    _reservoirs(c, lay, [(main_length, 0), (end_x, end_y), (end_x, -end_y)], reservoir_radius, n_reservoir_points)
-    _ports(c, lay, [(main_length, 0, 0, main_width), (end_x, end_y, 180 + branch_angle, branch_width), (end_x, -end_y, 180 - branch_angle, branch_width)], port_type)
+        c.add_polygon(
+            [
+                (float(bhw * nx), float(bhw * ny)),
+                (float(-bhw * nx), float(-bhw * ny)),
+                (float(x1 - bhw * nx), float(y1 - bhw * ny)),
+                (float(x1 + bhw * nx), float(y1 + bhw * ny)),
+            ],
+            lay,
+        )
+    end_x, end_y = (
+        float(-branch_length * np.cos(angle)),
+        float(branch_length * np.sin(angle)),
+    )
+    _reservoirs(
+        c,
+        lay,
+        [(main_length, 0), (end_x, end_y), (end_x, -end_y)],
+        reservoir_radius,
+        n_reservoir_points,
+    )
+    _ports(
+        c,
+        lay,
+        [
+            (main_length, 0, 0, main_width),
+            (end_x, end_y, 180 + branch_angle, branch_width),
+            (end_x, -end_y, 180 - branch_angle, branch_width),
+        ],
+        port_type,
+    )
     return c

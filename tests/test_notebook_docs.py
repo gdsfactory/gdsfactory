@@ -32,7 +32,9 @@ def _collect_nav_md_paths(nav: object) -> list[str]:
     return paths
 
 
-def test_generate_notebook_docs_rewrites_links_anchors_and_stages_assets(tmp_path: Path) -> None:
+def test_generate_notebook_docs_rewrites_links_anchors_and_stages_assets(
+    tmp_path: Path,
+) -> None:
     nb_dir = tmp_path / "notebooks"
     nb_dir.mkdir(parents=True)
     (nb_dir / "data.json").write_text('{"ok": true}\n', encoding="utf-8")
@@ -123,7 +125,9 @@ def test_zensical_nav_covers_every_docs_page() -> None:
     nav_pages = _collect_nav_md_paths(config["project"]["nav"])
 
     # Every nav target exists and is listed at most once.
-    assert len(nav_pages) == len(set(nav_pages)), "Duplicate nav entries in zensical.toml"
+    assert len(nav_pages) == len(set(nav_pages)), (
+        "Duplicate nav entries in zensical.toml"
+    )
     for rel in nav_pages:
         assert (ROOT / "docs" / rel).is_file(), f"Nav entry missing on disk: docs/{rel}"
 
@@ -152,5 +156,7 @@ def test_gdsf_exec_js_syntax_and_python_runtime() -> None:
 
     node = shutil.which("node")
     if node:
-        proc = subprocess.run([node, "--check", str(js_path)], capture_output=True, text=True)
+        proc = subprocess.run(
+            [node, "--check", str(js_path)], capture_output=True, text=True
+        )
         assert proc.returncode == 0, f"node --check failed:\n{proc.stderr}"

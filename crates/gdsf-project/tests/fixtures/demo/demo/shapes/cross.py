@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def cross(length=10.0, width=3.0, layer='WG', port_type=None):
+def cross(length=10.0, width=3.0, layer="WG", port_type=None):
     """Returns a cross from two rectangles of length and width.
 
     Args:

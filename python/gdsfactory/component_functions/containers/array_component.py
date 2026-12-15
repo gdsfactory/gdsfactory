@@ -1,12 +1,22 @@
 """containers.array_component: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.pads.pad import pad
 
 
-def array(component="pad", columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, add_ports=True, centered=False, size=None, auto_rename_ports=False, post_process=None):
+def array(
+    component="pad",
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    add_ports=True,
+    centered=False,
+    size=None,
+    auto_rename_ports=False,
+    post_process=None,
+):
     """Returns a Component containing a regular array of references.
 
     For an editable array, use `Component.add_ref()` and change the reference's

@@ -4,8 +4,18 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def folded_spring(beam_width=0.5, beam_length=20.0, n_folds=4, fold_gap=1.0, anchor_width=5.0, anchor_length=3.0, layer='WG', port_type='electrical'):
+def folded_spring(
+    beam_width=0.5,
+    beam_length=20.0,
+    n_folds=4,
+    fold_gap=1.0,
+    anchor_width=5.0,
+    anchor_length=3.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a folded flexure spring (serpentine meander).
 
     Alternating horizontal beams connected at their ends forming a
@@ -25,4 +35,13 @@ def folded_spring(beam_width=0.5, beam_length=20.0, n_folds=4, fold_gap=1.0, anc
         A serpentine of `n_folds` beams from an anchor below the origin (`e1`)
         to an anchor on top (`e2`).
     """
-    return cf.folded_spring(beam_width=beam_width, beam_length=beam_length, n_folds=n_folds, fold_gap=fold_gap, anchor_width=anchor_width, anchor_length=anchor_length, layer=layer, port_type=port_type)
+    return cf.folded_spring(
+        beam_width=beam_width,
+        beam_length=beam_length,
+        n_folds=n_folds,
+        fold_gap=fold_gap,
+        anchor_width=anchor_width,
+        anchor_length=anchor_length,
+        layer=layer,
+        port_type=port_type,
+    )

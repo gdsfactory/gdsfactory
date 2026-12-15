@@ -1,4 +1,3 @@
-
 import pytest as _pytest
 
 
@@ -42,7 +41,9 @@ def expanded_dbbox(
     )
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_obstacle_route() -> None:
     c = gf.Component()
     cross_section = gf.get_cross_section("strip")
@@ -89,7 +90,9 @@ def test_route_astar_obstacle_route() -> None:
     )
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_forwards_route_bundle_kwargs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -130,7 +133,9 @@ def test_route_astar_forwards_route_bundle_kwargs(
     assert captured_raise_on_error[-1] is False
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_does_not_copy_input_component(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -159,7 +164,9 @@ def test_route_astar_does_not_copy_input_component(
     assert route.length > 0
 
 
-@pytest.mark.skip(reason="decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.skip(
+    reason="decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_selects_fewest_actual_bends() -> None:
     c = gf.Component()
     cross_section = gf.get_cross_section("strip")
@@ -183,7 +190,9 @@ def test_route_astar_selects_fewest_actual_bends() -> None:
     assert route.n_bend90 == 3
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_single_preserves_kwargs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -249,7 +258,9 @@ def test_route_astar_single_preserves_kwargs(
     assert captured_kwargs["radius"] == 7
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_incompatible_bend() -> None:
     c = gf.Component()
     straight = gf.components.straight(cross_section="strip")
@@ -267,7 +278,9 @@ def test_route_astar_incompatible_bend() -> None:
         )
 
 
-@pytest.mark.decided("decided: gdsfactory10 has no A* router (its routing is spine-based)")
+@pytest.mark.decided(
+    "decided: gdsfactory10 has no A* router (its routing is spine-based)"
+)
 def test_route_astar_forwards_port_type() -> None:
     c = gf.Component()
     straight = gf.components.straight(cross_section="strip")

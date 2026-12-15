@@ -77,7 +77,15 @@ def wire_straight(length=10.0, npoints=2, cross_section="metal_routing", width=N
 
         cross_section = with_width(gf.get_cross_section(cross_section), width)
     c = gf.Component("wire_straight")
-    geometry.sweep(c, geometry.straight_points(length, npoints), cross_section, 0, 0, ports=("e1", "e2"), port_type="electrical")
+    geometry.sweep(
+        c,
+        geometry.straight_points(length, npoints),
+        cross_section,
+        0,
+        0,
+        ports=("e1", "e2"),
+        port_type="electrical",
+    )
     return c
 
 
@@ -99,7 +107,9 @@ def straight_array(n=4, spacing=4.0, length=10.0, cross_section="strip", *, stra
     c = gf.Component("straight_array")
     _, width = core(cross_section)
     wg = gf.get_cell(straight)(length=length, cross_section=cross_section)
-    ports = [port for i in range(n) for port in (c << wg).movey(i * (spacing + width)).ports]
+    ports = [
+        port for i in range(n) for port in (c << wg).movey(i * (spacing + width)).ports
+    ]
     # The clockwise order names the ports, but gdsfactory9 **adds** them in the
     # per-straight order the references produce (a straight's west then east
     # port, straight by straight): `Ports` iteration follows insertion, and
@@ -117,7 +127,9 @@ def straight_array(n=4, spacing=4.0, length=10.0, cross_section="strip", *, stra
     return c
 
 
-def straight_all_angle(length=10.0, npoints=2, cross_section="strip", width=0.0, *, straight):
+def straight_all_angle(
+    length=10.0, npoints=2, cross_section="strip", width=0.0, *, straight
+):
     """Returns a Straight waveguide with offgrid ports.
 
     Args:
@@ -143,7 +155,9 @@ def straight_all_angle(length=10.0, npoints=2, cross_section="strip", width=0.0,
         cross_section = strip(width=width)
     c = gf.ComponentAllAngle("straight_all_angle")
     if length:
-        geometry.sweep(c, geometry.straight_points(length, npoints), cross_section, 0, 0)
+        geometry.sweep(
+            c, geometry.straight_points(length, npoints), cross_section, 0, 0
+        )
     else:
         c.add_port("o1", 0, 0, 180, cross_section)
         c.add_port("o2", 0, 0, 0, cross_section)

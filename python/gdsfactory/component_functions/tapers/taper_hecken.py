@@ -1,6 +1,5 @@
 """tapers.taper_hecken: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -13,7 +12,11 @@ def _microstrip_Z(wire_width, dielectric_thickness, eps_r):
     gdsfactory9's Hammerstad–Jensen model."""
     u = wire_width / dielectric_thickness
     eta = 376.73
-    a = 1 + np.log((u**4 + (u / 52) ** 2) / (u**4 + 0.432)) / 49 + np.log(1 + (u / 18.1) ** 3) / 18.7
+    a = (
+        1
+        + np.log((u**4 + (u / 52) ** 2) / (u**4 + 0.432)) / 49
+        + np.log(1 + (u / 18.1) ** 3) / 18.7
+    )
     b = 0.564 * ((eps_r - 0.9) / (eps_r + 3)) ** 0.053
     F = 6 + (2 * np.pi - 6) * np.exp(-((30.666 / u) ** 0.7528))
     eps_eff = 0.5 * (eps_r + 1) + 0.5 * (eps_r - 1) * (1 + 10 / u) ** (-a * b)
@@ -42,9 +45,12 @@ def _microstrip_v_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq):
 def _find_microstrip_wire_width(Z_target, dielectric_thickness, eps_r, Lk_per_sq):
     """The wire width whose microstrip impedance is `Z_target`: gdsfactory9
     minimizes the squared error with scipy's Nelder–Mead."""
+
     def error(wire_width):
         w = float(np.asarray(wire_width).flat[0])
-        return (_microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target) ** 2
+        return (
+            _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target
+        ) ** 2
 
     width, _ = _numerics.nelder_mead(error, dielectric_thickness)
     return float(width[0])
@@ -57,7 +63,19 @@ def _G(xi, B):
     return float(B / np.sinh(B) * _numerics.quad(integrand, 0, xi))
 
 
-def taper_hecken(length=200, B=4.0091, dielectric_thickness=0.25, eps_r=2, Lk_per_sq=250e-12, Z1=50, Z2=100, width1=0.0, width2=0.0, num_pts=100, layer="WG"):
+def taper_hecken(
+    length=200,
+    B=4.0091,
+    dielectric_thickness=0.25,
+    eps_r=2,
+    Lk_per_sq=250e-12,
+    Z1=50,
+    Z2=100,
+    width1=0.0,
+    width2=0.0,
+    num_pts=100,
+    layer="WG",
+):
     """Creates a Hecken-tapered microstrip.
 
     Args:
@@ -83,22 +101,52 @@ def taper_hecken(length=200, B=4.0091, dielectric_thickness=0.25, eps_r=2, Lk_pe
         instead of their impedances.
     """
     if width1:
-        Z1 = _microstrip_Z_with_Lk(width1 * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq)
+        Z1 = _microstrip_Z_with_Lk(
+            width1 * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq
+        )
     if width2:
-        Z2 = _microstrip_Z_with_Lk(width2 * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq)
+        Z2 = _microstrip_Z_with_Lk(
+            width2 * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq
+        )
     if Z1 is None or Z2 is None:
         raise ValueError("Z1 and Z2 must be specified")
     xi_list = np.linspace(-1, 1, num_pts)
-    Z = [np.exp(0.5 * np.log(Z1 * Z2) + 0.5 * np.log(Z2 / Z1) * _G(xi, B)) for xi in xi_list]
-    widths = np.array([_find_microstrip_wire_width(z, dielectric_thickness * 1e-6, eps_r, Lk_per_sq) * 1e6 for z in Z])
+    Z = [
+        np.exp(0.5 * np.log(Z1 * Z2) + 0.5 * np.log(Z2 / Z1) * _G(xi, B))
+        for xi in xi_list
+    ]
+    widths = np.array(
+        [
+            _find_microstrip_wire_width(
+                z, dielectric_thickness * 1e-6, eps_r, Lk_per_sq
+            )
+            * 1e6
+            for z in Z
+        ]
+    )
     x = xi_list / 2 * length
-    v = np.array([_microstrip_v_with_Lk(w * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq) for w in widths])
+    v = np.array(
+        [
+            _microstrip_v_with_Lk(
+                w * 1e-6, dielectric_thickness * 1e-6, eps_r, Lk_per_sq
+            )
+            for w in widths
+        ]
+    )
     x_compensated = np.cumsum(np.diff(x) * v[:-1])
     x = np.hstack([0, x_compensated]) / max(x_compensated) * length
 
     lay = get_layer(layer)
     c = gf.Component("taper_hecken")
-    c.add_polygon(list(zip(np.concatenate([x, x[::-1]]).tolist(), np.concatenate([widths / 2, -widths[::-1] / 2]).tolist())), lay)
+    c.add_polygon(
+        list(
+            zip(
+                np.concatenate([x, x[::-1]]).tolist(),
+                np.concatenate([widths / 2, -widths[::-1] / 2]).tolist(),
+            )
+        ),
+        lay,
+    )
     c.add_port("o1", 0, 0, 180, gf.rect(lay, round(widths[0] / 0.002) * 0.002))
     c.add_port("o2", length, 0, 0, gf.rect(lay, round(widths[-1] / 0.002) * 0.002))
     c.info["num_squares"] = float(np.sum(np.diff(x) / widths[:-1]))

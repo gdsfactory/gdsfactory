@@ -1,13 +1,24 @@
 """mmis._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.tapers.taper import taper
 
 
-def _mmi(name, ins, outs, width, width_taper, length_taper, length_mmi, width_mmi, cross_section, taper="taper", straight="straight"):
+def _mmi(
+    name,
+    ins,
+    outs,
+    width,
+    width_taper,
+    length_taper,
+    length_mmi,
+    width_mmi,
+    cross_section,
+    taper="taper",
+    straight="straight",
+):
     """A section of `length_mmi` x `width_mmi` (the `straight` spec at
     `width_mmi`) with tapers at heights `ins` (west) and `outs` (east, turned
     half round), each taper's narrow end a port of the MMI, named `o1`... in
@@ -19,9 +30,17 @@ def _mmi(name, ins, outs, width, width_taper, length_taper, length_mmi, width_mm
     _, core_width = core(cross_section)
     xs_mmi = with_width(gf.get_cross_section(cross_section), width_mmi)
     c << gf.get_component(straight, length=length_mmi, cross_section=xs_mmi)
-    tip = gf.get_cell(taper)(length=length_taper, width1=width or core_width, width2=width_taper, cross_section=cross_section)
+    tip = gf.get_cell(taper)(
+        length=length_taper,
+        width1=width or core_width,
+        width2=width_taper,
+        cross_section=cross_section,
+    )
     west = [(c << tip).move((-length_taper, y)) for y in sorted(ins)]
-    east = [(c << tip).rotate(180).move((length_mmi + length_taper, y)) for y in sorted(outs, reverse=True)]
+    east = [
+        (c << tip).rotate(180).move((length_mmi + length_taper, y))
+        for y in sorted(outs, reverse=True)
+    ]
     for index, ref in enumerate(west + east):
         c.add_port(f"o{index + 1}", port=ref["o1"])
     # gdsfactory flattens here, so the netlist records no instances.

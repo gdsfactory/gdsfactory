@@ -134,8 +134,6 @@ def test_is_cross_section_basic() -> None:
     assert gf.cross_section.is_cross_section("basic_xs", basic_xs)
 
 
-
-
 def test_is_cross_section_partial() -> None:
     xs_partial = partial(gf.cross_section.cross_section, width=1.0, layer=(1, 0))
     assert gf.cross_section.is_cross_section("xs_partial", xs_partial)

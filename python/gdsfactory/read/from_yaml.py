@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from pathlib import Path
     from typing import Callable, IO
@@ -153,7 +154,9 @@ def from_yaml(
         import yaml
 
         yaml_str = yaml.safe_dump(yaml_str)
-    elif isinstance(yaml_str, str) and "\n" not in yaml_str and os.path.isfile(yaml_str):
+    elif (
+        isinstance(yaml_str, str) and "\n" not in yaml_str and os.path.isfile(yaml_str)
+    ):
         yaml_str = pathlib.Path(yaml_str).read_text()
 
     session = _store()
@@ -194,7 +197,9 @@ def from_yaml(
                 in (inspect.Parameter.VAR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)
             }
             accepted = set(declared) - bags
-            dropped = sorted(name for name in params if name not in accepted and name not in bags)
+            dropped = sorted(
+                name for name in params if name not in accepted and name not in bags
+            )
             params = {name: value for name, value in params.items() if name in accepted}
             if dropped:
                 # gdsfactory hands every setting to the factory and takes the
@@ -243,7 +248,9 @@ def from_yaml(
         routing_strategies,
     )
     if cells:
-        component = session.compose_circuit_with(root, circuit_name, cells, compose_context(root))
+        component = session.compose_circuit_with(
+            root, circuit_name, cells, compose_context(root)
+        )
         component.routes = routes
     _label_instances(
         component,
@@ -351,9 +358,7 @@ def _run_routes(component, instance_names, yaml_str, routing_strategies=None):
                 # the steps are kept either way (entry 8). A
                 # terminal it cannot build counts too, so the whole bundle is
                 # one attempt.
-                warnings.warn(
-                    f"Routing failed for {name!r}: {error}", stacklevel=2
-                )
+                warnings.warn(f"Routing failed for {name!r}: {error}", stacklevel=2)
                 continue
             results = result if isinstance(result, list) else [result] * len(first)
             # One route per **port pair**: a link whose port part is a range
@@ -367,10 +372,7 @@ def _run_routes(component, instance_names, yaml_str, routing_strategies=None):
                 # `left,o3-right,o1`, then `left,o2-right,o2`, then
                 # `left,o1-right,o3`.
                 for offset in range(count):
-                    key = (
-                        f"{name}-{first[at + offset].name}"
-                        f"-{second[at + offset].name}"
-                    )
+                    key = f"{name}-{first[at + offset].name}-{second[at + offset].name}"
                     # The bundle's cells are placed once, under its first net, as
                     # gdsfactory places them.
                     cells[key] = placed if at + offset == 0 else []
@@ -399,8 +401,7 @@ def _port_names(spec):
         raise ValueError(f"a port range needs digits, got {spec!r}")
     step = 1 if int(end) >= int(start) else -1
     return [
-        f"{prefix}{index}{suffix}"
-        for index in range(int(start), int(end) + step, step)
+        f"{prefix}{index}{suffix}" for index in range(int(start), int(end) + step, step)
     ]
 
 
@@ -450,7 +451,9 @@ def _terminal(by_name, terminal, staging, cross_section):
         x * math.sin(angle) + y * math.cos(angle) + transform.disp.y,
     )
     orientation = (
-        transform.angle - local.angle if transform.mirror else transform.angle + local.angle
+        transform.angle - local.angle
+        if transform.mirror
+        else transform.angle + local.angle
     )
     return staging.add_port(
         f"{instance},{port}",
@@ -521,9 +524,13 @@ def make_connection(
     src_names = [port.name for port in instance_src.ports]
     dst_names = [port.name for port in instance_dst.ports]
     if port_src_name not in src_names:
-        raise ValueError(f"{port_src_name!r} not in {src_names} for {instance_src_name!r}")
+        raise ValueError(
+            f"{port_src_name!r} not in {src_names} for {instance_src_name!r}"
+        )
     if port_dst_name not in dst_names:
-        raise ValueError(f"{port_dst_name!r} not in {dst_names} for {instance_dst_name!r}")
+        raise ValueError(
+            f"{port_dst_name!r} not in {dst_names} for {instance_dst_name!r}"
+        )
     if src_ia is None or src_ib is None:
         src_port = instance_src.ports[port_src_name]
     else:
@@ -535,12 +542,6 @@ def make_connection(
     instance_src.connect(src_port, dst_port)
 
 
-
-
-
-
-
-
 removed(
     "gdsfactory.read.from_yaml",
     "place",
@@ -549,62 +550,17 @@ removed(
 )
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 valid_anchor_point_keywords = [
-    "ce", "cw", "nc", "ne", "nw", "sc", "se", "sw", "center", "cc",
+    "ce",
+    "cw",
+    "nc",
+    "ne",
+    "nw",
+    "sc",
+    "se",
+    "sw",
+    "center",
+    "cc",
 ]
 """The anchor keywords that name an `(x, y)` point."""
 
@@ -615,7 +571,17 @@ valid_anchor_keywords = valid_anchor_point_keywords + valid_anchor_value_keyword
 """Every valid anchor keyword."""
 
 valid_placement_keys = [
-    "x", "y", "xmin", "xmax", "ymin", "ymax", "dx", "dy", "rotation", "mirror", "port",
+    "x",
+    "y",
+    "xmin",
+    "xmax",
+    "ymin",
+    "ymax",
+    "dx",
+    "dy",
+    "rotation",
+    "mirror",
+    "port",
 ]
 """The recognized keys within a YAML placement."""
 
@@ -623,8 +589,19 @@ valid_route_keys = ["links", "settings", "routing_strategy"]
 """The recognized keys within a YAML route."""
 
 valid_top_level_keys = [
-    "name", "instances", "placements", "connections", "nets", "ports", "routes",
-    "settings", "info", "pdk", "warnings", "schema", "schema_version",
+    "name",
+    "instances",
+    "placements",
+    "connections",
+    "nets",
+    "ports",
+    "routes",
+    "settings",
+    "info",
+    "pdk",
+    "warnings",
+    "schema",
+    "schema_version",
 ]
 """The recognized top-level keys."""
 
@@ -635,12 +612,16 @@ def _parse_maybe_arrayed_instance(inst_spec):
     if left == -1 or not inst_spec.endswith(">"):
         return inst_spec, None, None
     if inst_spec.find("<", left + 1) != -1:
-        raise ValueError(f"Too many angle brackets in instance specification {inst_spec!r}")
+        raise ValueError(
+            f"Too many angle brackets in instance specification {inst_spec!r}"
+        )
     inst_name = inst_spec[:left]
     array_spec = inst_spec[left + 1 : -1]
     dot = array_spec.find(".")
     if dot == -1:
-        raise ValueError(f"Array specifier needs a '.', as my_ref<ia.ib>. Got {inst_spec}")
+        raise ValueError(
+            f"Array specifier needs a '.', as my_ref<ia.ib>. Got {inst_spec}"
+        )
     if array_spec.find(".", dot + 1) != -1:
         raise ValueError(f"Too many periods in array specifier. Got {inst_spec}")
     return inst_name, int(array_spec[:dot]), int(array_spec[dot + 1 :])
@@ -671,8 +652,12 @@ def transform_connections_dict(
     for port_src_string, port_dst_string in connections_conf.items():
         instance_src_name, port_src_name = port_src_string.split(",")
         instance_dst_name, port_dst_name = port_dst_string.split(",")
-        instance_src_name, src_ia, src_ib = _parse_maybe_arrayed_instance(instance_src_name)
-        instance_dst_name, dst_ia, dst_ib = _parse_maybe_arrayed_instance(instance_dst_name)
+        instance_src_name, src_ia, src_ib = _parse_maybe_arrayed_instance(
+            instance_src_name
+        )
+        instance_dst_name, dst_ia, dst_ib = _parse_maybe_arrayed_instance(
+            instance_dst_name
+        )
         attrs_by_src_inst[instance_src_name] = {
             "instance_src_name": instance_src_name,
             "port_src_name": port_src_name,
@@ -687,7 +672,6 @@ def transform_connections_dict(
             src_dict["dst_ia"] = dst_ia
             src_dict["dst_ib"] = dst_ib
     return attrs_by_src_inst
-
 
 
 # The sample YAML strings and helper constants, copied verbatim from gdsfactory.

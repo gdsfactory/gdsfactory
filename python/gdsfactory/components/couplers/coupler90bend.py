@@ -4,8 +4,15 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='coupler90-bend')
-def coupler90bend(radius=10.0, gap=0.2, cross_section_inner: gf.cross_section.CrossSectionSpec="strip", cross_section_outer: gf.cross_section.CrossSectionSpec="strip", bend='bend_euler'):
+
+@gf.cell(symbol="coupler90-bend")
+def coupler90bend(
+    radius=10.0,
+    gap=0.2,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
+    bend="bend_euler",
+):
     """Returns 2 coupled bends.
 
     Args:
@@ -29,4 +36,10 @@ def coupler90bend(radius=10.0, gap=0.2, cross_section_inner: gf.cross_section.Cr
         bend's ends, `o2`/`o3` the inner's. gdsfactory9 takes the bend as a
         component; here it is the demo's `bend_euler`.
     """
-    return cf.coupler90bend(radius=radius, gap=gap, cross_section_inner=cross_section_inner, cross_section_outer=cross_section_outer, bend=bend)
+    return cf.coupler90bend(
+        radius=radius,
+        gap=gap,
+        cross_section_inner=cross_section_inner,
+        cross_section_outer=cross_section_outer,
+        bend=bend,
+    )

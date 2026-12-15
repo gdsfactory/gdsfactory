@@ -5,8 +5,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def cdsem_straight(widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0), length=LINE_LENGTH, cross_section: gf.cross_section.CrossSectionSpec="strip", text='text_rectangular', spacing=7.0, positions=None, text_size=1.0):
+def cdsem_straight(
+    widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0),
+    length=LINE_LENGTH,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    text="text_rectangular",
+    spacing=7.0,
+    positions=None,
+    text_size=1.0,
+):
     """Returns straight waveguide lines width sweep.
 
     Args:
@@ -22,4 +31,13 @@ def cdsem_straight(widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0), length=LINE_LENGTH, c
         Straights of each width in `widths`, `spacing` apart (`positions`
         overrides the y of each), each labelled with its width in nm, for CD-SEM.
     """
-    return cf.cdsem_straight(widths=widths, length=length, cross_section=cross_section, text=text, spacing=spacing, positions=positions, text_size=text_size, straight="straight")
+    return cf.cdsem_straight(
+        widths=widths,
+        length=length,
+        cross_section=cross_section,
+        text=text,
+        spacing=spacing,
+        positions=positions,
+        text_size=text_size,
+        straight="straight",
+    )

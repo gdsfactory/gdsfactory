@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Sequence
@@ -47,22 +48,37 @@ def _temp_port(name, x, y, width, cross_section):
 )
 def route_south(
     component: Component,
-    component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    component_to_route: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     optical_routing_type: int = 1,
     excluded_ports: Sequence[str] | None = None,
     straight_separation: float = 4.0,
-    io_gratings_lines: Annotated[list[list[Instance]] | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None,
-    gc_port_name: str = 'o1',
+    io_gratings_lines: Annotated[
+        list[list[Instance]] | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ] = None,
+    gc_port_name: str = "o1",
     bend: ComponentSpec = None,
-    straight: ComponentSpec = 'straight',
+    straight: ComponentSpec = "straight",
     select_ports: SelectPorts = None,
     port_names: Strs | None = None,
-    cross_section: CrossSectionSpec = 'strip',
+    cross_section: CrossSectionSpec = "strip",
     start_straight_length: float = 0.5,
     port_type: str | None = None,
     allow_width_mismatch: bool = False,
     auto_taper: bool = True,
-) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]:
+) -> Annotated[
+    list[Spine],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
+    ),
+]:
     """Route a component's ports to the south, as gdsfactory9's.
 
     Re-modeled: returns the route spines, and the ports are temporary views.
@@ -123,13 +139,17 @@ def route_south(
     routes = []
 
     if optical_routing_type not in {1, 2}:
-        raise ValueError(f"optical_routing_type = {optical_routing_type} not in supported [1, 2]")
+        raise ValueError(
+            f"optical_routing_type = {optical_routing_type} not in supported [1, 2]"
+        )
 
     if port_names:
         optical_ports = [component_to_route[name] for name in port_names]
     else:
         optical_ports = [
-            p for p in select_ports(list(component_to_route.ports)) if p.name not in excluded_ports
+            p
+            for p in select_ports(list(component_to_route.ports))
+            if p.name not in excluded_ports
         ]
     # gdsfactory renames a taper's far port to the port it tapers; a gdsfactory10 port
     # is an attached view, so the original names are kept alongside.

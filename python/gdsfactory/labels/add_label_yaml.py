@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Any
     from gdsfactory._gdsf import Component
@@ -35,14 +36,14 @@ def _anchor_point(component, anchor):
 @mirrors("gdsfactory.labels.add_label_yaml.add_label_yaml")
 def add_label_yaml(
     component: Component,
-    layer: LayerSpec = 'TEXT',
+    layer: LayerSpec = "TEXT",
     measurement: str | None = None,
     measurement_settings: dict[str, Any] | None = None,
     analysis: str | None = None,
     analysis_settings: dict[str, Any] | None = None,
     doe: str | None = None,
     with_yaml_format: bool = True,
-    anchor: str = 'sw',
+    anchor: str = "sw",
 ) -> Component:
     """Add a measurement label to a component, as gdsfactory9's.
 
@@ -77,7 +78,9 @@ def add_label_yaml(
     """
     info = component.info
     measurement = measurement or info.get("measurement", None)
-    measurement_settings = measurement_settings or info.get("measurement_settings", None)
+    measurement_settings = measurement_settings or info.get(
+        "measurement_settings", None
+    )
     analysis = analysis or info.get("analysis", None)
     analysis_settings = analysis_settings or info.get("analysis_settings", None)
     doe = doe or info.get("doe", None)

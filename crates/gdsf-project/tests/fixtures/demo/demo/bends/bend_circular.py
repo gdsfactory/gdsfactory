@@ -3,8 +3,19 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='bend')
-def bend_circular(radius=10.0, angle=90.0, npoints=0, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, width=None, angular_step=None, allow_min_radius_violation=False, port_type=None):
+
+@gf.cell(symbol="bend")
+def bend_circular(
+    radius=10.0,
+    angle=90.0,
+    npoints=0,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    width=None,
+    angular_step=None,
+    allow_min_radius_violation=False,
+    port_type=None,
+):
     """Returns a radial arc.
 
     Args:
@@ -22,10 +33,26 @@ def bend_circular(radius=10.0, angle=90.0, npoints=0, cross_section: gf.cross_se
         gdsfactory's default sampling (one point per 20 nm of arc). `layer`/`width`
         are gdsfactory9's deprecated profile spelling.
     """
-    return cf.bend_circular(radius=radius, angle=angle, npoints=npoints, cross_section=cross_section, layer=layer, width=width, angular_step=angular_step, allow_min_radius_violation=allow_min_radius_violation, port_type=port_type)
+    return cf.bend_circular(
+        radius=radius,
+        angle=angle,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        angular_step=angular_step,
+        allow_min_radius_violation=allow_min_radius_violation,
+        port_type=port_type,
+    )
 
-@gf.cell(symbol='bend180')
-def bend_circular180(radius=10.0, angle=180.0, npoints=0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="bend180")
+def bend_circular180(
+    radius=10.0,
+    angle=180.0,
+    npoints=0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`bend_circular` turned half round.
 
     Args:
@@ -34,10 +61,26 @@ def bend_circular180(radius=10.0, angle=180.0, npoints=0, cross_section: gf.cros
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).
     """
-    return cf.bend_circular180(radius=radius, angle=angle, npoints=npoints, cross_section=cross_section, bend_circular="bend_circular")
+    return cf.bend_circular180(
+        radius=radius,
+        angle=angle,
+        npoints=npoints,
+        cross_section=cross_section,
+        bend_circular="bend_circular",
+    )
 
-@gf.cell(symbol='bend')
-def bend_circular_all_angle(radius=10.0, angle=90.0, npoints=0, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, width=None, angular_step=None, allow_min_radius_violation=False):
+
+@gf.cell(symbol="bend")
+def bend_circular_all_angle(
+    radius=10.0,
+    angle=90.0,
+    npoints=0,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    width=None,
+    angular_step=None,
+    allow_min_radius_violation=False,
+):
     """Returns a radial arc.
 
     Args:
@@ -55,4 +98,14 @@ def bend_circular_all_angle(radius=10.0, angle=90.0, npoints=0, cross_section: g
         ports gdsfactory keeps off the grid. A stored gdsfactory10 cell is on the grid, so this is the demo's `bend_circular`; the angle may be
         arbitrary.
     """
-    return cf.bend_circular_all_angle(radius=radius, angle=angle, npoints=npoints, cross_section=cross_section, layer=layer, width=width, angular_step=angular_step, allow_min_radius_violation=allow_min_radius_violation, bend_circular="bend_circular")
+    return cf.bend_circular_all_angle(
+        radius=radius,
+        angle=angle,
+        npoints=npoints,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        angular_step=angular_step,
+        allow_min_radius_violation=allow_min_radius_violation,
+        bend_circular="bend_circular",
+    )

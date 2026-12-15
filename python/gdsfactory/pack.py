@@ -10,6 +10,7 @@ labels and the `csvpath` placement file follow gdsfactory9's.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Sequence
     from gdsfactory._gdsf import Component
@@ -120,11 +121,11 @@ def pack(
     density: float = 1.1,
     precision: float = 0.01,
     text: TextFunction | None = None,
-    text_prefix: str = '',
+    text_prefix: str = "",
     text_mirror: bool = False,
     text_rotation: int = 0,
     text_offsets: tuple[Float2, ...] = ((0, 0),),
-    text_anchors: tuple[Anchor, ...] = ('cc',),
+    text_anchors: tuple[Anchor, ...] = ("cc",),
     name_prefix: str | None = None,
     rotation: int = 0,
     h_mirror: bool = False,
@@ -296,7 +297,9 @@ def pack(
             packed.add_ports(reference.ports)
         index += 1
         if text:
-            for text_offset, text_anchor in zip(text_offsets, text_anchors, strict=False):
+            for text_offset, text_anchor in zip(
+                text_offsets, text_anchors, strict=False
+            ):
                 label = packed << text(f"{text_prefix}{index}")
                 if text_mirror:
                     label.mirror_x()

@@ -66,7 +66,9 @@ def get_layer(name) -> tuple[int, int]:
     try:
         return layers.get_layer(name)
     except (KeyError, ValueError):
-        raise ValueError(f"unknown layer {name!r}; known: {', '.join(layers.names())}") from None
+        raise ValueError(
+            f"unknown layer {name!r}; known: {', '.join(layers.names())}"
+        ) from None
 
 
 def layer_name(pair) -> str:

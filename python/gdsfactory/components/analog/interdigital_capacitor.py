@@ -5,8 +5,11 @@ from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def interdigital_capacitor(fingers=4, finger_length=20.0, finger_gap=2.0, thickness=5.0, layer='M1'):
+def interdigital_capacitor(
+    fingers=4, finger_length=20.0, finger_gap=2.0, thickness=5.0, layer="M1"
+):
     """Generate an interdigital capacitor component with ports on both ends.
 
     An interdigital capacitor consists of interleaved metal fingers that create
@@ -37,4 +40,10 @@ def interdigital_capacitor(fingers=4, finger_length=20.0, finger_gap=2.0, thickn
         Two combs of `fingers` interleaved fingers, ports `e1` west and `e2`
         east.
     """
-    return cf.interdigital_capacitor(fingers=fingers, finger_length=finger_length, finger_gap=finger_gap, thickness=thickness, layer=layer)
+    return cf.interdigital_capacitor(
+        fingers=fingers,
+        finger_length=finger_length,
+        finger_gap=finger_gap,
+        thickness=thickness,
+        layer=layer,
+    )

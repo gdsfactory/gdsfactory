@@ -14,6 +14,8 @@ A_NAME_COLLISION = (
     "parameters or extra bands collide (gdsfactory disambiguates with a "
     "hash) — deferred, see TODO"
 )
+
+
 @pytest.mark.skip(reason=A_NAME_COLLISION)
 def test_partial_cross_section() -> None:
     strip200 = partial(gf.cross_section.strip, width=0.2)

@@ -4,8 +4,17 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def rounded_rectangle(width=20.0, height=10.0, corner_radius_x=3.0, corner_radius_y=0.0, n_corner_points=20, layer='WG', port_type=None):
+def rounded_rectangle(
+    width=20.0,
+    height=10.0,
+    corner_radius_x=3.0,
+    corner_radius_y=0.0,
+    n_corner_points=20,
+    layer="WG",
+    port_type=None,
+):
     """Returns a rectangle with rounded corners, centered at origin.
 
     Args:
@@ -21,4 +30,12 @@ def rounded_rectangle(width=20.0, height=10.0, corner_radius_x=3.0, corner_radiu
         A rectangle centred on the origin with elliptical corners
         (`corner_radius_y` 0 means the same as `corner_radius_x`).
     """
-    return cf.rounded_rectangle(width=width, height=height, corner_radius_x=corner_radius_x, corner_radius_y=corner_radius_y, n_corner_points=n_corner_points, layer=layer, port_type=port_type)
+    return cf.rounded_rectangle(
+        width=width,
+        height=height,
+        corner_radius_x=corner_radius_x,
+        corner_radius_y=corner_radius_y,
+        n_corner_points=n_corner_points,
+        layer=layer,
+        port_type=port_type,
+    )

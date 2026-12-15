@@ -1,6 +1,5 @@
 """bends.bend_modified_hermite: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -45,7 +44,20 @@ def _min_bend_radius(points):
     return float(np.min(1 / np.abs(curvature)))
 
 
-def bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section=None, layer=None, port1="o1", port2="o2", allow_min_radius_violation=False):
+def bend_modified_hermite(
+    radius=15.0,
+    angle=90.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section=None,
+    layer=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+):
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -72,17 +84,46 @@ def bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5,
         (`width1`/`width2` None mean the cross-section's width; an explicit `0.0`
         is a zero width). `o1` faces south.
     """
-    return _bend_modified_hermite(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section, layer=layer, port1=port1, port2=port2, allow_min_radius_violation=allow_min_radius_violation)
+    return _bend_modified_hermite(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        layer=layer,
+        port1=port1,
+        port2=port2,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
 
 
-def _bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section=None, layer=None, port1="o1", port2="o2", allow_min_radius_violation=False, component=None):
+def _bend_modified_hermite(
+    radius=15.0,
+    angle=90.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section=None,
+    layer=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+    component=None,
+):
     """`bend_modified_hermite`, built into `component` (a `ComponentAllAngle` for the
     all-angle variant, issue #29) when one is given."""
     cross_section = resolve_profile(cross_section, layer=layer, default="strip")
     if radius <= 0:
         raise ValueError(f"Error: radius must be positive, but it is {radius}.")
     if not 0 < angle < 360:
-        raise ValueError(f"Error: angle must be between 0 and 360 exclusive, but angle is {angle}.")
+        raise ValueError(
+            f"Error: angle must be between 0 and 360 exclusive, but angle is {angle}."
+        )
     layer, width = core(cross_section)
     width1 = width if width1 is None else width1
     width2 = width if width2 is None else width2
@@ -90,21 +131,53 @@ def _bend_modified_hermite(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5
     end_point = np.array([np.cos(a), np.sin(a)])
     end_tangent = np.array([-np.sin(a), np.cos(a)])
     t = np.linspace(0, 1, npoints)
-    inner = _hermite(t, np.array([radius - width1 / 2, 0]), np.array([0, inner_tangent_magnitude]), (radius - width2 / 2) * end_point, inner_tangent_magnitude * end_tangent)
-    outer = _hermite(t, np.array([radius + width1 / 2, 0]), np.array([0, outer_tangent_magnitude]), (radius + width2 / 2) * end_point, outer_tangent_magnitude * end_tangent)
+    inner = _hermite(
+        t,
+        np.array([radius - width1 / 2, 0]),
+        np.array([0, inner_tangent_magnitude]),
+        (radius - width2 / 2) * end_point,
+        inner_tangent_magnitude * end_tangent,
+    )
+    outer = _hermite(
+        t,
+        np.array([radius + width1 / 2, 0]),
+        np.array([0, outer_tangent_magnitude]),
+        (radius + width2 / 2) * end_point,
+        outer_tangent_magnitude * end_tangent,
+    )
     middle = (inner + outer) / 2
     min_bend_radius = _min_bend_radius(middle)
     c = gf.Component("bend_modified_hermite") if component is None else component
-    c.add_polygon([tuple(p) for p in np.concatenate((inner, outer[::-1])).tolist()], layer)
+    c.add_polygon(
+        [tuple(p) for p in np.concatenate((inner, outer[::-1])).tolist()], layer
+    )
     c.add_port(port1, *middle[0].tolist(), 270, profile(cross_section, width1, layer))
-    c.add_port(port2, *middle[-1].tolist(), (90 + angle) % 360, profile(cross_section, width2, layer))
+    c.add_port(
+        port2,
+        *middle[-1].tolist(),
+        (90 + angle) % 360,
+        profile(cross_section, width2, layer),
+    )
     c.info["length"] = geometry.path_length([tuple(p) for p in middle.tolist()])
     if not allow_min_radius_violation:
         validate_radius(cross_section, min_bend_radius)
     return c
 
 
-def bend_modified_hermite_s(radius=15.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, cross_section=None, layer=None, width=None, port1="o1", port2="o2", allow_min_radius_violation=False, *, bend_modified_hermite):
+def bend_modified_hermite_s(
+    radius=15.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    cross_section=None,
+    layer=None,
+    width=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+    *,
+    bend_modified_hermite,
+):
     """Sbend made of 2 modified Hermite bends.
 
     Args:
@@ -127,7 +200,15 @@ def bend_modified_hermite_s(radius=15.0, inner_tangent_magnitude=26.5, outer_tan
         cross_section, layer=layer, width=width, default="strip"
     )
     c = gf.Component("bend_modified_hermite_s")
-    bend = gf.get_cell(bend_modified_hermite)(radius=radius, angle=90.0, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, cross_section=cross_section, allow_min_radius_violation=allow_min_radius_violation)
+    bend = gf.get_cell(bend_modified_hermite)(
+        radius=radius,
+        angle=90.0,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        cross_section=cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     first = c << bend
     second = (c << bend).connect("o1", first["o2"], mirror=True)
     c.add_port(port1, port=first["o1"])
@@ -135,7 +216,18 @@ def bend_modified_hermite_s(radius=15.0, inner_tangent_magnitude=26.5, outer_tan
     return c
 
 
-def bend_modified_hermite180(radius=15.0, angle=180.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section="strip", *, bend_modified_hermite):
+def bend_modified_hermite180(
+    radius=15.0,
+    angle=180.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section="strip",
+    *,
+    bend_modified_hermite,
+):
     """`bend_modified_hermite` through 180 degrees.
 
     Args:
@@ -150,14 +242,38 @@ def bend_modified_hermite180(radius=15.0, angle=180.0, inner_tangent_magnitude=2
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("bend_modified_hermite180")
-    bend = gf.get_cell(bend_modified_hermite)(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section)
+    bend = gf.get_cell(bend_modified_hermite)(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+    )
     c.add_ports((c << bend).ports)
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def bend_modified_hermite_all_angle(radius=15.0, angle=90.0, inner_tangent_magnitude=26.5, outer_tangent_magnitude=30.0, npoints=100, width1=None, width2=None, cross_section=None, layer=None, port1="o1", port2="o2", allow_min_radius_violation=False, *, bend_modified_hermite):
+def bend_modified_hermite_all_angle(
+    radius=15.0,
+    angle=90.0,
+    inner_tangent_magnitude=26.5,
+    outer_tangent_magnitude=30.0,
+    npoints=100,
+    width1=None,
+    width2=None,
+    cross_section=None,
+    layer=None,
+    port1="o1",
+    port2="o2",
+    allow_min_radius_violation=False,
+    *,
+    bend_modified_hermite,
+):
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -189,7 +305,20 @@ def bend_modified_hermite_all_angle(radius=15.0, angle=90.0, inner_tangent_magni
         grid rounds them once.
     """
     cross_section = resolve_profile(cross_section, layer=layer, default="strip")
-    c = _bend_modified_hermite(radius=radius, angle=angle, inner_tangent_magnitude=inner_tangent_magnitude, outer_tangent_magnitude=outer_tangent_magnitude, npoints=npoints, width1=width1, width2=width2, cross_section=cross_section, port1=port1, port2=port2, allow_min_radius_violation=allow_min_radius_violation, component=gf.ComponentAllAngle("bend_modified_hermite_all_angle"))
+    c = _bend_modified_hermite(
+        radius=radius,
+        angle=angle,
+        inner_tangent_magnitude=inner_tangent_magnitude,
+        outer_tangent_magnitude=outer_tangent_magnitude,
+        npoints=npoints,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        port1=port1,
+        port2=port2,
+        allow_min_radius_violation=allow_min_radius_violation,
+        component=gf.ComponentAllAngle("bend_modified_hermite_all_angle"),
+    )
     # gdsfactory's all-angle bends record no info.
     c.info.clear()
     return c

@@ -2,8 +2,16 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def rect_taper(rect_width=1.0, rect_length=10.0, taper_length=5.0, taper_width=4.0, layer='WG', port_type='optical'):
+def rect_taper(
+    rect_width=1.0,
+    rect_length=10.0,
+    taper_length=5.0,
+    taper_width=4.0,
+    layer="WG",
+    port_type="optical",
+):
     """Returns a rectangle connected to a linear taper.
 
     The rectangle of width rect_width and length rect_length is connected
@@ -22,4 +30,11 @@ def rect_taper(rect_width=1.0, rect_length=10.0, taper_length=5.0, taper_width=4
         A `rect_width` bar `rect_length` long that tapers to `taper_width` over
         `taper_length`; optical ports `o1` west and `o2` east.
     """
-    return cf.rect_taper(rect_width=rect_width, rect_length=rect_length, taper_length=taper_length, taper_width=taper_width, layer=layer, port_type=port_type)
+    return cf.rect_taper(
+        rect_width=rect_width,
+        rect_length=rect_length,
+        taper_length=taper_length,
+        taper_width=taper_width,
+        layer=layer,
+        port_type=port_type,
+    )

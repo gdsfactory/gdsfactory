@@ -81,7 +81,9 @@ def model(
             source=source,
         )
     if not callable(func):
-        raise TypeError(f"@gdsfactory.model expects a function, got {type(func).__name__}")
+        raise TypeError(
+            f"@gdsfactory.model expects a function, got {type(func).__name__}"
+        )
     if source not in (None, "voltage", "current", "optical_field"):
         raise ValueError("model source must be voltage, current or optical_field")
     qualified = name or f"{func.__module__}.{func.__qualname__}"

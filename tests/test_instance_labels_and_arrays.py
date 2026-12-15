@@ -142,7 +142,9 @@ def test_make_connection_honours_destination_indices() -> None:
         row_pitch=20,
         name="sa",
     )
-    bends = {f"b{i}": c.add_ref(gf.components.bend_euler(), name=f"b{i}") for i in range(3)}
+    bends = {
+        f"b{i}": c.add_ref(gf.components.bend_euler(), name=f"b{i}") for i in range(3)
+    }
     instances = {"sa": sa, **bends}
     for i in range(3):
         make_connection(f"b{i}", "o1", "sa", "o2", instances, dst_ia=0, dst_ib=i)

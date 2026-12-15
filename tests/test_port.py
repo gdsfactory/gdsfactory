@@ -5,6 +5,7 @@ from pytest_regressions.data_regression import DataRegressionFixture
 
 import gdsfactory as gf
 
+
 def test_get_ports_sort_clockwise() -> None:
     """Test that the ports are sorted clockwise.
 
@@ -127,9 +128,30 @@ def test_auto_rename_ports_separates_port_types() -> None:
     """
     c = gf.Component()
     c.add_port("a", center=(0, 0), orientation=180, width=1, layer=(1, 0))
-    c.add_port("b", center=(10, 0), orientation=0, width=1, layer=(2, 0), port_type="electrical")
-    c.add_port("c", center=(10, 10), orientation=90, width=1, layer=(2, 0), port_type="electrical")
-    c.add_port("v", center=(5, 5), orientation=90, width=1, layer=(3, 0), port_type="vertical_te")
+    c.add_port(
+        "b",
+        center=(10, 0),
+        orientation=0,
+        width=1,
+        layer=(2, 0),
+        port_type="electrical",
+    )
+    c.add_port(
+        "c",
+        center=(10, 10),
+        orientation=90,
+        width=1,
+        layer=(2, 0),
+        port_type="electrical",
+    )
+    c.add_port(
+        "v",
+        center=(5, 5),
+        orientation=90,
+        width=1,
+        layer=(3, 0),
+        port_type="vertical_te",
+    )
     renamed = gf.port.auto_rename_ports(c)
     assert sorted((p.name, p.port_type) for p in renamed.ports) == [
         ("e1", "electrical"),
@@ -138,4 +160,3 @@ def test_auto_rename_ports_separates_port_types() -> None:
         ("v", "vertical_te"),
     ]
     assert [p.name for p in c.ports] == ["a", "b", "c", "v"]
-

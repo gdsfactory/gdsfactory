@@ -257,9 +257,7 @@ def test_grid_with_text_labels():
 
 def test_material_overrides_and_range():
     assert si(1.55) == pytest.approx(3.4752099249999997)
-    assert si(1.55, wavelengths=[1, 2], refractive_index=[3, 4]) == pytest.approx(
-        3.55
-    )
+    assert si(1.55, wavelengths=[1, 2], refractive_index=[3, 4]) == pytest.approx(3.55)
     assert sio2(1.55) > 1.4
     assert sin(1.55) > 1.9
     with pytest.raises(ValueError, match="below the interpolation range"):
@@ -288,7 +286,11 @@ def test_electrical_pin_type_warns_removed():
     c = gf.Component()
     c.add_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], layer=(49, 0))
     c.add_port(
-        name="e1", center=(10, 5), width=10, orientation=0, layer=(49, 0),
+        name="e1",
+        center=(10, 5),
+        width=10,
+        orientation=0,
+        layer=(49, 0),
         port_type="electrical",
     )
     with pytest.warns(GdsfDivergenceWarning, match="pin_type"):

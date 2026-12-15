@@ -1,4 +1,3 @@
-
 import pytest
 import pytest as _pytest
 
@@ -9,6 +8,7 @@ import xml.etree.ElementTree as ET
 import aenum
 
 from gdsfactory.technology import LayerViews
+
 try:
     from gdsfactory.technology.klayout_tech import KLayoutTechnology
 except Exception:  # gdsfactory10 does not carry it

@@ -119,4 +119,3 @@ def polygon(c, spines, taper_slope=0.2):
     # swept pieces into one region per layer, as the built-in did.
     c.flatten(merge=True)
     return leftover
-

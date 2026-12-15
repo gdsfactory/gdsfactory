@@ -4,8 +4,15 @@ from gdsfactory.component_functions.filters.dbr import dbr
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def cavity(length=0.1, gap=0.2, cross_section: gf.cross_section.CrossSectionSpec="strip", component='dbr', coupler='coupler'):
+def cavity(
+    length=0.1,
+    gap=0.2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    component="dbr",
+    coupler="coupler",
+):
     r"""Returns  cavity from a coupler and a mirror.
 
     connects the W0 port of the mirror to E1 and W1 coupler ports
@@ -32,4 +39,10 @@ def cavity(length=0.1, gap=0.2, cross_section: gf.cross_section.CrossSectionSpec
         A Fabry-Perot cavity: a `coupler` whose two inner ends are closed by
         `component` mirrors; ports `o1` and `o2` the coupler's outer ends.
     """
-    return cf.cavity(length=length, gap=gap, cross_section=cross_section, component=component, coupler=coupler)
+    return cf.cavity(
+        length=length,
+        gap=gap,
+        cross_section=cross_section,
+        component=component,
+        coupler=coupler,
+    )

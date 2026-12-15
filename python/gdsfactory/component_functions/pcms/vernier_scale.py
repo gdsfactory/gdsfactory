@@ -1,12 +1,20 @@
 """pcms.vernier_scale: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
 
 
-def vernier_scale(n_divisions=10, pitch_main=10.0, pitch_vernier=9.8, mark_width=1.0, mark_height_main=20.0, mark_height_vernier=15.0, layer_main="WG", layer_vernier="SLAB150"):
+def vernier_scale(
+    n_divisions=10,
+    pitch_main=10.0,
+    pitch_vernier=9.8,
+    mark_width=1.0,
+    mark_height_main=20.0,
+    mark_height_vernier=15.0,
+    layer_main="WG",
+    layer_vernier="SLAB150",
+):
     """Vernier scale for overlay measurement.
 
     Creates two rows of rectangular marks: a main scale and a vernier scale.
@@ -30,9 +38,14 @@ def vernier_scale(n_divisions=10, pitch_main=10.0, pitch_vernier=9.8, mark_width
     """
     c = gf.Component("vernier_scale")
     hw = mark_width / 2
-    for layer, pitch, height in ((layer_main, pitch_main, -mark_height_main), (layer_vernier, pitch_vernier, mark_height_vernier)):
+    for layer, pitch, height in (
+        (layer_main, pitch_main, -mark_height_main),
+        (layer_vernier, pitch_vernier, mark_height_vernier),
+    ):
         lay = get_layer(layer)
         for i in range(-n_divisions, n_divisions + 1):
             x = i * pitch
-            c.add_polygon([(x - hw, 0), (x + hw, 0), (x + hw, height), (x - hw, height)], lay)
+            c.add_polygon(
+                [(x - hw, 0), (x + hw, 0), (x + hw, height), (x - hw, height)], lay
+            )
     return c

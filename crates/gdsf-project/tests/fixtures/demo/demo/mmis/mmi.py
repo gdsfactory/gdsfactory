@@ -4,8 +4,24 @@ from gdsfactory.component_functions.mmis._helpers import _mmi
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def mmi(inputs=1, outputs=4, width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_mmi=5.0, gap_input_tapers=0.25, gap_output_tapers=0.25, cross_section: gf.cross_section.CrossSectionSpec="strip", taper='taper', straight='straight', input_positions=None, output_positions=None):
+def mmi(
+    inputs=1,
+    outputs=4,
+    width=0.0,
+    width_taper=1.0,
+    length_taper=10.0,
+    length_mmi=5.5,
+    width_mmi=5.0,
+    gap_input_tapers=0.25,
+    gap_output_tapers=0.25,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper="taper",
+    straight="straight",
+    input_positions=None,
+    output_positions=None,
+):
     r"""Mxn MultiMode Interferometer (MMI).
 
     Args:
@@ -48,4 +64,19 @@ def mmi(inputs=1, outputs=4, width=0.0, width_taper=1.0, length_taper=10.0, leng
         top, then outputs top to bottom; the section is the `straight` spec at
         `width_mmi`.
     """
-    return cf.mmi(inputs=inputs, outputs=outputs, width=width, width_taper=width_taper, length_taper=length_taper, length_mmi=length_mmi, width_mmi=width_mmi, gap_input_tapers=gap_input_tapers, gap_output_tapers=gap_output_tapers, cross_section=cross_section, taper=taper, straight=straight, input_positions=input_positions, output_positions=output_positions)
+    return cf.mmi(
+        inputs=inputs,
+        outputs=outputs,
+        width=width,
+        width_taper=width_taper,
+        length_taper=length_taper,
+        length_mmi=length_mmi,
+        width_mmi=width_mmi,
+        gap_input_tapers=gap_input_tapers,
+        gap_output_tapers=gap_output_tapers,
+        cross_section=cross_section,
+        taper=taper,
+        straight=straight,
+        input_positions=input_positions,
+        output_positions=output_positions,
+    )

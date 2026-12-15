@@ -6,9 +6,23 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.couplers.coupler90 import _band_ports, _coupler90_extruded, _coupler90
-@gf.cell(symbol='coupler90')
-def coupler90(gap=0.2, radius=10.0, length_straight=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", cross_section_bend: gf.cross_section.CrossSectionSpec="strip", bend='bend_euler', straight='straight'):
+from gdsfactory.component_functions.couplers.coupler90 import (
+    _band_ports,
+    _coupler90_extruded,
+    _coupler90,
+)
+
+
+@gf.cell(symbol="coupler90")
+def coupler90(
+    gap=0.2,
+    radius=10.0,
+    length_straight=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    bend="bend_euler",
+    straight="straight",
+):
     """Straight coupled to a bend.
 
     Args:
@@ -40,10 +54,26 @@ def coupler90(gap=0.2, radius=10.0, length_straight=0.0, cross_section: gf.cross
         bend, and a caller may hand a resolved bend component (cspdk's `ring_single`
         passes a `p=0` one) so the coupler is drawn in that cell's geometry.
     """
-    return cf.coupler90(gap=gap, radius=radius, length_straight=length_straight, cross_section=cross_section, cross_section_bend=cross_section_bend, bend=bend, straight=straight, _bend_euler="_bend_euler")
+    return cf.coupler90(
+        gap=gap,
+        radius=radius,
+        length_straight=length_straight,
+        cross_section=cross_section,
+        cross_section_bend=cross_section_bend,
+        bend=bend,
+        straight=straight,
+        _bend_euler="_bend_euler",
+    )
 
-@gf.cell(symbol='coupler90')
-def coupler90circular(gap=0.2, radius=10.0, length_straight=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", cross_section_bend: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="coupler90")
+def coupler90circular(
+    gap=0.2,
+    radius=10.0,
+    length_straight=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`coupler90` with a circular bend.
 
     Args:
@@ -62,4 +92,12 @@ def coupler90circular(gap=0.2, radius=10.0, length_straight=0.0, cross_section: 
        o1___o4
     ```
     """
-    return cf.coupler90circular(gap=gap, radius=radius, length_straight=length_straight, cross_section=cross_section, cross_section_bend=cross_section_bend, bend_circular="bend_circular", straight="straight")
+    return cf.coupler90circular(
+        gap=gap,
+        radius=radius,
+        length_straight=length_straight,
+        cross_section=cross_section,
+        cross_section_bend=cross_section_bend,
+        bend_circular="bend_circular",
+        straight="straight",
+    )

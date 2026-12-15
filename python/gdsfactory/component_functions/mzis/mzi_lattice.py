@@ -1,6 +1,5 @@
 """mzis.mzi_lattice: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import add_clockwise
@@ -8,7 +7,13 @@ from gdsfactory.component_functions.couplers.coupler import coupler
 from gdsfactory.component_functions.mzis.mzi import mzi
 
 
-def mzi_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_lengths=(10.0,), mzi="mzi_coupler", splitter="coupler"):
+def mzi_lattice(
+    coupler_lengths=(10.0, 20.0),
+    coupler_gaps=(0.2, 0.3),
+    delta_lengths=(10.0,),
+    mzi="mzi_coupler",
+    splitter="coupler",
+):
     """Mzi lattice filter.
 
     Args:
@@ -54,12 +59,25 @@ def mzi_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_len
     c = gf.Component("mzi_lattice")
 
     def stage(splitter, combiner, with_splitter, delta_length):
-        return gf.get_component(mzi, splitter=splitter, combiner=combiner, with_splitter=with_splitter, delta_length=delta_length)
+        return gf.get_component(
+            mzi,
+            splitter=splitter,
+            combiner=combiner,
+            with_splitter=with_splitter,
+            delta_length=delta_length,
+        )
 
     cp1 = gf.get_cell(splitter)(gap=coupler_gaps[0], length=coupler_lengths[0])
-    sfirst = sprevious = c << stage(cp1, gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1]), True, delta_lengths[0])
+    sfirst = sprevious = c << stage(
+        cp1,
+        gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1]),
+        True,
+        delta_lengths[0],
+    )
     stages = []
-    for length, gap, delta_length in zip(coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]):
+    for length, gap, delta_length in zip(
+        coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
+    ):
         splitter = gf.get_cell(splitter)(gap=coupler_gaps[1], length=coupler_lengths[1])
         combiner = gf.get_cell(splitter)(length=length, gap=gap)
         stages.append(c << stage(splitter, combiner, False, delta_length))
@@ -68,14 +86,29 @@ def mzi_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_len
         sprevious = s
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
-    west = sorted((p for p in ports if abs(p.orientation - 180.0) < 1e-6), key=lambda p: p.y)
+    west = sorted(
+        (p for p in ports if abs(p.orientation - 180.0) < 1e-6), key=lambda p: p.y
+    )
     east = sorted((p for p in ports if abs(p.orientation) < 1e-6), key=lambda p: -p.y)
     for index, port in enumerate(west + east):
         c.add_port(f"o{index + 1}", port=port)
     return c
 
 
-def mzi_lattice_mmi(coupler_widths=(0.0, 0.0), coupler_widths_tapers=(1.0, 1.0), coupler_lengths_tapers=(10.0, 10.0), coupler_lengths_mmis=(5.5, 5.5), coupler_widths_mmis=(2.5, 2.5), coupler_gaps_mmis=(0.25, 0.25), taper_functions_mmis=("taper", "taper"), straight_functions_mmis=("straight", "straight"), cross_sections_mmis=("strip", "strip"), delta_lengths=(10.0,), mzi="mzi2x2_2x2", splitter="mmi2x2"):
+def mzi_lattice_mmi(
+    coupler_widths=(0.0, 0.0),
+    coupler_widths_tapers=(1.0, 1.0),
+    coupler_lengths_tapers=(10.0, 10.0),
+    coupler_lengths_mmis=(5.5, 5.5),
+    coupler_widths_mmis=(2.5, 2.5),
+    coupler_gaps_mmis=(0.25, 0.25),
+    taper_functions_mmis=("taper", "taper"),
+    straight_functions_mmis=("straight", "straight"),
+    cross_sections_mmis=("strip", "strip"),
+    delta_lengths=(10.0,),
+    mzi="mzi2x2_2x2",
+    splitter="mmi2x2",
+):
     """Mzi lattice filter, with MMI couplers.
 
     Args:
@@ -125,7 +158,16 @@ def mzi_lattice_mmi(coupler_widths=(0.0, 0.0), coupler_widths_tapers=(1.0, 1.0),
         cross-section's.
     """
     length = len(coupler_widths)
-    per_mmi = (coupler_widths_tapers, coupler_lengths_tapers, coupler_lengths_mmis, coupler_widths_mmis, coupler_gaps_mmis, taper_functions_mmis, straight_functions_mmis, cross_sections_mmis)
+    per_mmi = (
+        coupler_widths_tapers,
+        coupler_lengths_tapers,
+        coupler_lengths_mmis,
+        coupler_widths_mmis,
+        coupler_gaps_mmis,
+        taper_functions_mmis,
+        straight_functions_mmis,
+        cross_sections_mmis,
+    )
     if any(len(spec) != length for spec in per_mmi):
         raise ValueError("all MMI-related argument lists must be the same length")
     if len(coupler_widths) != len(delta_lengths) + 1:
@@ -133,14 +175,34 @@ def mzi_lattice_mmi(coupler_widths=(0.0, 0.0), coupler_widths_tapers=(1.0, 1.0),
     c = gf.Component("mzi_lattice_mmi")
 
     def mmi(index):
-        return gf.get_component(splitter, width=coupler_widths[index], width_taper=coupler_widths_tapers[index], length_taper=coupler_lengths_tapers[index], length_mmi=coupler_lengths_mmis[index], width_mmi=coupler_widths_mmis[index], gap_mmi=coupler_gaps_mmis[index], taper=taper_functions_mmis[index], straight=straight_functions_mmis[index], cross_section=cross_sections_mmis[index])
+        return gf.get_component(
+            splitter,
+            width=coupler_widths[index],
+            width_taper=coupler_widths_tapers[index],
+            length_taper=coupler_lengths_tapers[index],
+            length_mmi=coupler_lengths_mmis[index],
+            width_mmi=coupler_widths_mmis[index],
+            gap_mmi=coupler_gaps_mmis[index],
+            taper=taper_functions_mmis[index],
+            straight=straight_functions_mmis[index],
+            cross_section=cross_sections_mmis[index],
+        )
 
     def stage(splitter_component, combiner, with_splitter, delta_length):
-        return gf.get_component(mzi, splitter=splitter_component, combiner=combiner, with_splitter=with_splitter, delta_length=delta_length)
+        return gf.get_component(
+            mzi,
+            splitter=splitter_component,
+            combiner=combiner,
+            with_splitter=with_splitter,
+            delta_length=delta_length,
+        )
 
     cp1 = mmi(0)
     sfirst = sprevious = c << stage(cp1, mmi(1), True, delta_lengths[0])
-    stages = [c << stage(mmi(1), mmi(index), False, delta_lengths[index - 1]) for index in range(2, length)]
+    stages = [
+        c << stage(mmi(1), mmi(index), False, delta_lengths[index - 1])
+        for index in range(2, length)
+    ]
     for s in stages:
         s.connect("o1", sprevious["o4"])
         sprevious = s

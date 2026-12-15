@@ -72,7 +72,12 @@ def test_honored_arguments_do_not_warn(tmp_path):
         def bare(length=1.0):
             return None
 
-        @gf.cell(symbol="straight", schematic="circuits/x.json", tags=("bends",), basename="b")
+        @gf.cell(
+            symbol="straight",
+            schematic="circuits/x.json",
+            tags=("bends",),
+            basename="b",
+        )
         def full(length=1.0):
             return None
 

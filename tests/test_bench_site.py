@@ -19,10 +19,16 @@ def _make_record(rev: str, date: str, lib_disk: float) -> dict:
         "machine": "x86_64-linux",
         "python": "3.14.2",
         "gdsf_version": "0.1.0",
-        "storages": {"disk": {"path": "target/bench", "filesystem": "ext4"}, "ram": {"path": "/dev/shm", "filesystem": "tmpfs"}},
+        "storages": {
+            "disk": {"path": "target/bench", "filesystem": "ext4"},
+            "ram": {"path": "/dev/shm", "filesystem": "tmpfs"},
+        },
         "build": {
             "gdsfactory.components.straight": {"status": "ok"},
-            "gdsfactory.components.pack_doe": {"status": "error", "reason": "TypeError: missing doe"},
+            "gdsfactory.components.pack_doe": {
+                "status": "error",
+                "reason": "TypeError: missing doe",
+            },
         },
         "scenarios": {
             "import": {
@@ -73,7 +79,10 @@ def _make_older_record(rev: str, date: str) -> dict:
     s["rerun"]["gdsfactory"] = [{"ms": 2500.0}]
     s["compose"]["gdsfactory"] = [300.0]
     s["compose_rerun"]["gdsfactory"] = [{"ms": 1600.0}]
-    s["cells"]["gdsfactory.components.straight"]["gdsfactory"] = {"cold": [5.0], "hit": [0.5]}
+    s["cells"]["gdsfactory.components.straight"]["gdsfactory"] = {
+        "cold": [5.0],
+        "hit": [0.5],
+    }
     return record
 
 
@@ -102,7 +111,11 @@ def test_export_benchmarks_site(tmp_path: Path) -> None:
 
     assert (out_dir / "index.html").exists()
     assert (out_dir / "data/benchmarks.json").exists()
-    assert [r["short_rev"] for r in payload["records"]] == ["aaa1111", "bbb2222", "ccc3333"]
+    assert [r["short_rev"] for r in payload["records"]] == [
+        "aaa1111",
+        "bbb2222",
+        "ccc3333",
+    ]
 
     latest = payload["records"][-1]
     assert latest["gdsf_version"] == "0.1.0"
@@ -133,4 +146,6 @@ def test_export_benchmarks_site(tmp_path: Path) -> None:
             "gdsf_ram_hit_ms": 0.04,
         }
     ]
-    assert payload["latest_build_errors"] == [{"name": "pack_doe", "reason": "TypeError: missing doe"}]
+    assert payload["latest_build_errors"] == [
+        {"name": "pack_doe", "reason": "TypeError: missing doe"}
+    ]

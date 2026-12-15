@@ -4,8 +4,16 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def pie_arc(radius=10.0, radius_y=0.0, start_angle=0.0, end_angle=90.0, angle_resolution=2.5, layer='WG'):
+def pie_arc(
+    radius=10.0,
+    radius_y=0.0,
+    start_angle=0.0,
+    end_angle=90.0,
+    angle_resolution=2.5,
+    layer="WG",
+):
     """Returns a pie-shaped arc (sector/wedge), centered at origin.
 
     The shape is a closed polygon from the origin along two radial lines
@@ -22,4 +30,11 @@ def pie_arc(radius=10.0, radius_y=0.0, start_angle=0.0, end_angle=90.0, angle_re
     Notes:
         A pie slice from the origin; `radius_y` (when not 0) makes it elliptical.
     """
-    return cf.pie_arc(radius=radius, radius_y=radius_y, start_angle=start_angle, end_angle=end_angle, angle_resolution=angle_resolution, layer=layer)
+    return cf.pie_arc(
+        radius=radius,
+        radius_y=radius_y,
+        start_angle=start_angle,
+        end_angle=end_angle,
+        angle_resolution=angle_resolution,
+        layer=layer,
+    )

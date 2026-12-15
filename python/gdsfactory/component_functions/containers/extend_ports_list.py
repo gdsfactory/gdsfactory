@@ -1,6 +1,5 @@
 """containers.extend_ports_list: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import add_clockwise
@@ -9,7 +8,12 @@ from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 from gdsfactory.component_functions.waveguides.straight import straight
 
 
-def extend_ports_list(component_spec="mmi1x2", extension="straight", extension_port_name="", ignore_ports=()):
+def extend_ports_list(
+    component_spec="mmi1x2",
+    extension="straight",
+    extension_port_name="",
+    ignore_ports=(),
+):
     """Returns a component with an extension attached to a list of ports.
 
     Args:
@@ -27,7 +31,6 @@ def extend_ports_list(component_spec="mmi1x2", extension="straight", extension_p
     """
 
     extension = gf.get_component(extension)
-
 
     component_spec = gf.get_component(component_spec)
 

@@ -1,6 +1,5 @@
 """rings.ring_single: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_euler import bend_euler
@@ -9,8 +8,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_single(gap=0.2, radius=10.0, length_x=4.0, length_y=0.6, length_extension=0.0, cross_section="strip",
-                bend="bend_euler", straight="straight", coupler_ring="coupler_ring"):
+def ring_single(
+    gap=0.2,
+    radius=10.0,
+    length_x=4.0,
+    length_y=0.6,
+    length_extension=0.0,
+    cross_section="strip",
+    bend="bend_euler",
+    straight="straight",
+    coupler_ring="coupler_ring",
+):
     """Returns a single ring resonator with a directional coupler.
 
     This component creates a ring resonator that consists of:
@@ -80,7 +88,17 @@ def ring_single(gap=0.2, radius=10.0, length_x=4.0, length_y=0.6, length_extensi
         raise ValueError("length_x and length_y must be >= 0")
     length_extension = length_extension or 3.0 + radius
     c = gf.Component("ring_single")
-    cb = c << gf.get_component(coupler_ring, gap=gap, radius=radius, length_x=length_x, length_extension=length_extension, cross_section=cross_section, cross_section_bend=cross_section, bend=bend, straight=straight)
+    cb = c << gf.get_component(
+        coupler_ring,
+        gap=gap,
+        radius=radius,
+        length_x=length_x,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        cross_section_bend=cross_section,
+        bend=bend,
+        straight=straight,
+    )
     _bend = gf.get_component(bend, radius=radius, cross_section=cross_section)
     bl = c << _bend
     br = c << _bend
@@ -94,7 +112,10 @@ def ring_single(gap=0.2, radius=10.0, length_x=4.0, length_y=0.6, length_extensi
     bl.connect("o2", left)
     top = bl["o1"]
     if length_x > 0:
-        st = (c << gf.get_component(straight, length=length_x, cross_section=cross_section)).connect("o2", top)
+        st = (
+            c
+            << gf.get_component(straight, length=length_x, cross_section=cross_section)
+        ).connect("o2", top)
         top = st["o1"]
     br.connect("o2", top)
     if length_y > 0:

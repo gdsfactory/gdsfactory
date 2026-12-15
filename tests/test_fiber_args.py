@@ -54,8 +54,11 @@ def test_grating_indices_must_fill_a_line() -> None:
 
 def test_waypoints_reach_route_bundle() -> None:
     def columns(component):
-        return {round(i.x, 2) for i in component.insts
-                if i.cell.name.startswith("straight") and i.ysize > i.xsize}
+        return {
+            round(i.x, 2)
+            for i in component.insts
+            if i.cell.name.startswith("straight") and i.ysize > i.xsize
+        }
 
     routed = _routed(waypoints=[(40, 0), (40, -60)])
     # The bundle runs down the corridor: its middle lane on x = 40.

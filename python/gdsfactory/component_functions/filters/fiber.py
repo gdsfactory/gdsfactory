@@ -1,13 +1,19 @@
 """filters.fiber: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.circle import circle
 
 
-def fiber(core_diameter=10.0, cladding_diameter=125.0, layer_core="WG", layer_cladding="WGCLAD", *, circle):
+def fiber(
+    core_diameter=10.0,
+    cladding_diameter=125.0,
+    layer_core="WG",
+    layer_cladding="WGCLAD",
+    *,
+    circle,
+):
     """Returns a fiber.
 
     Args:

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Callable
     from gdsfactory.typings import ComponentFactory
@@ -38,7 +39,7 @@ def is_cell(
     ignore_non_decorated: bool = False,
     ignore_underscored: bool = True,
     ignore_partials: bool = False,
-    name: str = '',
+    name: str = "",
 ) -> bool:
     """Whether a function is a gdsfactory10 cell, as gdsfactory9's ``is_cell``.
 
@@ -99,7 +100,12 @@ def get_cells(
     ignore_non_decorated: bool = False,
     ignore_underscored: bool = True,
     ignore_partials: bool = False,
-) -> Annotated[dict[str, ComponentFactory], MirrorTypeDivergence("gdsfactory10 returns dict[str, ComponentFactory] (no separate ComponentAllAngleFactory)")]:
+) -> Annotated[
+    dict[str, ComponentFactory],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns dict[str, ComponentFactory] (no separate ComponentAllAngleFactory)"
+    ),
+]:
     """The cell functions in a module or modules, as gdsfactory9's.
 
     Args:
@@ -164,7 +170,8 @@ def get_cells_from_dict(
     valid_cells = {}
     for name, member in cells.items():
         if name.startswith("_") or not (
-            callable(member) and (isfunction(member) or isinstance(member, functools.partial))
+            callable(member)
+            and (isfunction(member) or isinstance(member, functools.partial))
         ):
             continue
         with contextlib.suppress(ValueError):

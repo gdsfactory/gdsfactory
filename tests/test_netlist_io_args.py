@@ -135,7 +135,9 @@ def test_an_abutted_pair_without_a_connect_has_no_net() -> None:
 def test_component_get_netlist_takes_the_checks() -> None:
     with pytest.raises(ValueError, match="Unconnected ports"):
         _chain().get_netlist(on_dangling_port="error")
-    netlists = gf.components.mzi().get_netlist(recursive=True, on_dangling_port="ignore")
+    netlists = gf.components.mzi().get_netlist(
+        recursive=True, on_dangling_port="ignore"
+    )
     assert len(netlists) == 1  # gdsfactory 9.51: 1
 
 
@@ -198,7 +200,12 @@ def test_clean_value_json_none_digits_cleans_float_noise_only() -> None:
     from gdsfactory.serialization import clean_value_json
 
     cleaned = clean_value_json(
-        {"noise": 2.0000000000000004, "exact": 1.23456, "tiny": 1e-15, "array": np.array([0.1 + 0.2])},
+        {
+            "noise": 2.0000000000000004,
+            "exact": 1.23456,
+            "tiny": 1e-15,
+            "array": np.array([0.1 + 0.2]),
+        },
         serialization_max_digits=None,
     )
     assert cleaned == {"noise": 2, "exact": 1.23456, "tiny": 1e-15, "array": [0.3]}

@@ -1,12 +1,22 @@
 """pcms.cdsem_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.xsections import strip
 
 
-def cdsem_coupler(length=420.0, gaps=(0.15, 0.2, 0.25), cross_section="strip", text="text_rectangular", spacing=7.0, positions=None, width=0.0, text_size=1.0, *, coupler_straight):
+def cdsem_coupler(
+    length=420.0,
+    gaps=(0.15, 0.2, 0.25),
+    cross_section="strip",
+    text="text_rectangular",
+    spacing=7.0,
+    positions=None,
+    width=0.0,
+    text_size=1.0,
+    *,
+    coupler_straight,
+):
     """Returns 2 coupled waveguides gap sweep.
 
     Args:
@@ -31,7 +41,9 @@ def cdsem_coupler(length=420.0, gaps=(0.15, 0.2, 0.25), cross_section="strip", t
         positions = [i * spacing for i in range(len(gaps))]
     p = 0.0
     for gap, position in zip(gaps, positions):
-        line = c << gf.get_cell(coupler_straight)(length=length, cross_section=xs, gap=gap)
+        line = c << gf.get_cell(coupler_straight)(
+            length=length, cross_section=xs, gap=gap
+        )
         p = position or p
         line.ymin = p
         if text:

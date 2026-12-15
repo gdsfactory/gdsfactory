@@ -9,6 +9,7 @@ merged polygons directly, without shapely.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
@@ -29,7 +30,7 @@ def to_svg(
     layer_views: LayerViews | None = None,
     layer_stack: LayerStack | None = None,
     exclude_layers: LayerSpecs | None = None,
-    filename: str = 'component.svg',
+    filename: str = "component.svg",
     scale: float = 1.0,
 ) -> None:
     """Write a 2D SVG file from a component, as gdsfactory9's.
@@ -71,7 +72,9 @@ def to_svg(
     derived = get_component_with_derived_layers(component, layer_stack)
     polygons_per_layer = {
         tuple(layer): polygons
-        for layer, polygons in derived.get_polygons_points(merge=True, by="tuple").items()
+        for layer, polygons in derived.get_polygons_points(
+            merge=True, by="tuple"
+        ).items()
     }
 
     (xmin, ymin), (xmax, ymax) = derived.bbox
@@ -112,18 +115,14 @@ def to_svg(
         written.add(layer)
         color = color_for(layer)
         # A layer group, as gdsfactory's SVG: `id="layer{layer:03d}_datatype{datatype:03d}"`.
-        lines.append(
-            f'<g id="layer{layer[0]:03d}_datatype{layer[1]:03d}">'
-        )
+        lines.append(f'<g id="layer{layer[0]:03d}_datatype{layer[1]:03d}">')
         for polygon in polygons:
             points = " ".join(
                 ("M " if i == 0 else "L ")
                 + f"{(x - xmin) * scale * 1000:.3f},{(ymax - y) * scale * 1000:.3f}"
                 for i, (x, y) in enumerate(polygon)
             )
-            lines.append(
-                f'<path d="{points} Z" fill="{color}" stroke="none"/>'
-            )
+            lines.append(f'<path d="{points} Z" fill="{color}" stroke="none"/>')
         lines.append("</g>")
     lines.append("</svg>")
     filename.write_text("\n".join(lines) + "\n")

@@ -78,7 +78,9 @@ class DocsArchiveTests(unittest.TestCase):
         self.assertEqual(parsed.links, [expected])
         self.assertEqual(parsed.refreshes, [f"0; url={expected}"])
         self.assertEqual(parsed.scripts, 1)
-        match = re.search(r"const target = new URL\((.+), window\.location\.href\);", text)
+        match = re.search(
+            r"const target = new URL\((.+), window\.location\.href\);", text
+        )
         self.assertIsNotNone(match)
         assert match is not None
         self.assertEqual(json.loads(match[1]), expected)
@@ -95,7 +97,9 @@ class DocsArchiveTests(unittest.TestCase):
         self.legacy.joinpath("index.html").unlink()
         for legacy in (self.legacy, self.root / "nonexistent"):
             with self.subTest(legacy=legacy):
-                with self.assertRaisesRegex(ValueError, "Legacy site is missing index.html"):
+                with self.assertRaisesRegex(
+                    ValueError, "Legacy site is missing index.html"
+                ):
                     assemble_docs.assemble_docs(self.site, legacy)
                 self.assertEqual(_snapshot(self.site), before)
                 self.assertFalse(legacy.joinpath("index.html").exists())
@@ -131,7 +135,9 @@ class DocsArchiveTests(unittest.TestCase):
             assemble_docs.assemble_docs(self.site, self.legacy)
         self.assertEqual(_snapshot(self.site), before)
 
-    def test_archive_copies_assets_replaces_stale_files_and_keeps_existing_aliases(self) -> None:
+    def test_archive_copies_assets_replaces_stale_files_and_keeps_existing_aliases(
+        self,
+    ) -> None:
         _write(self.legacy, "assets/site.css", "body { color: black; }")
         _write(self.legacy, "search/search_index.json", '{"docs": []}')
         _write(self.legacy, "guide/index.html", "v9 guide")
@@ -140,9 +146,18 @@ class DocsArchiveTests(unittest.TestCase):
         _write(self.site, "dashboard/index.html", "current dashboard")
         report = self.assemble()
         self.assertFalse(self.site.joinpath("9/stale.html").exists())
-        for name in ("assets/site.css", "search/search_index.json", "guide/index.html", "guide.html"):
-            self.assertEqual((self.site / "9" / name).read_bytes(), (self.legacy / name).read_bytes())
-        self.assertEqual(self.site.joinpath("dashboard/index.html").read_text(), "current dashboard")
+        for name in (
+            "assets/site.css",
+            "search/search_index.json",
+            "guide/index.html",
+            "guide.html",
+        ):
+            self.assertEqual(
+                (self.site / "9" / name).read_bytes(), (self.legacy / name).read_bytes()
+            )
+        self.assertEqual(
+            self.site.joinpath("dashboard/index.html").read_text(), "current dashboard"
+        )
         self.assertNotIn("9/guide.html", report["redirects"])
         self.assertIn("9/guide.html", report["collisions"])
         self.assert_redirect("guide.html", "9/guide/")
@@ -204,8 +219,14 @@ class DocsArchiveTests(unittest.TestCase):
         self.assemble()
         for index, (original, expected) in enumerate(cases.items()):
             with self.subTest(url=original):
-                self.assertEqual(self.site.joinpath(f"9/links/{index}.txt").read_text(), expected + "\n")
-                self.assertEqual(self.site.joinpath(f"9/links/{index}.md").read_text(), f"[docs]({expected})")
+                self.assertEqual(
+                    self.site.joinpath(f"9/links/{index}.txt").read_text(),
+                    expected + "\n",
+                )
+                self.assertEqual(
+                    self.site.joinpath(f"9/links/{index}.md").read_text(),
+                    f"[docs]({expected})",
+                )
 
     def test_rebase_text_formats_preserves_formatting_and_is_idempotent(self) -> None:
         root = "https://gdsfactory.github.io/gdsfactory/"
@@ -213,7 +234,8 @@ class DocsArchiveTests(unittest.TestCase):
             "links.HTML": f'<a href="{root}?q=1&amp;x=2#part">café</a>\r\n',
             "links.txt": root + "llms-full.txt\r\n",
             "links.md": f"[docs]({root})\r\n",
-            "links.json": json.dumps({"url": root + "api/?q=1#part"}, indent=2) + "\r\n",
+            "links.json": json.dumps({"url": root + "api/?q=1#part"}, indent=2)
+            + "\r\n",
             "sitemap.xml": f"<loc>{root}?q=1&amp;x=2#part</loc>\r\n",
             "assets/site.css": f"body {{ background: url({root}assets/bg.png); }}\r\n",
             "assets/site.js": f'const docs = "{root}";\r\n',
@@ -253,7 +275,9 @@ class DocsArchiveTests(unittest.TestCase):
         _write(self.legacy, "api.html", "legacy alias")
         _write(self.site, "api/index.html", "current API")
         report = self.assemble()
-        self.assertEqual(self.site.joinpath("api/index.html").read_text(), "current API")
+        self.assertEqual(
+            self.site.joinpath("api/index.html").read_text(), "current API"
+        )
         self.assert_redirect("api.html", "9/api/")
         self.assertIn("api/index.html", report["collisions"])
         self.assertNotIn("api/index.html", report["redirects"])
@@ -275,7 +299,10 @@ class DocsArchiveTests(unittest.TestCase):
         _write(self.site, "occupied.html/keep.txt", "current directory")
         report = self.assemble()
         self.assertEqual(self.site.joinpath("blocked").read_text(), "current file")
-        self.assertEqual(self.site.joinpath("occupied.html/keep.txt").read_text(), "current directory")
+        self.assertEqual(
+            self.site.joinpath("occupied.html/keep.txt").read_text(),
+            "current directory",
+        )
         for name in ("blocked/child.html", "blocked/child/index.html", "occupied.html"):
             self.assertIn(name, report["collisions"])
             self.assertNotIn(name, report["redirects"])
@@ -288,7 +315,9 @@ class DocsArchiveTests(unittest.TestCase):
         self.assertNotIn("index.html", report["redirects"])
         self.assertFalse(self.site.joinpath("index/index.html").exists())
         self.assertIn("9/index.html", report["collisions"])
-        self.assertEqual(self.site.joinpath("9/9/index.html").read_text(), "legacy nested nine")
+        self.assertEqual(
+            self.site.joinpath("9/9/index.html").read_text(), "legacy nested nine"
+        )
         self.assertFalse(self.site.joinpath("9/child.html").exists())
         self.assert_redirect("9.html", "9/9/")
         # Every generated redirect points to a real archived page, not itself.
@@ -333,13 +362,24 @@ class DocsArchiveTests(unittest.TestCase):
             # Check URL resolution for both served directory and explicit index
             # URLs. The JavaScript assignments themselves are asserted above;
             # these stdlib tests do not execute JavaScript in a browser.
-            names = [name, name.removesuffix("index.html")] if name.endswith("/index.html") else [name]
-            for origin in ("https://example.test/gdsfactory/", "http://localhost:8000/"):
+            names = (
+                [name, name.removesuffix("index.html")]
+                if name.endswith("/index.html")
+                else [name]
+            )
+            for origin in (
+                "https://example.test/gdsfactory/",
+                "http://localhost:8000/",
+            ):
                 for served_name in names:
                     incoming = origin + served_name + "?q=a%26b&lang=en#part%202"
                     parts = urlsplit(incoming)
-                    resolved = urlsplit(urljoin(incoming, target))._replace(query=parts.query, fragment=parts.fragment)
-                    self.assertEqual(resolved.geturl(), origin + "9/a/b/?q=a%26b&lang=en#part%202")
+                    resolved = urlsplit(urljoin(incoming, target))._replace(
+                        query=parts.query, fragment=parts.fragment
+                    )
+                    self.assertEqual(
+                        resolved.geturl(), origin + "9/a/b/?q=a%26b&lang=en#part%202"
+                    )
 
     def test_special_characters_are_url_encoded(self) -> None:
         slug = 'odd"&<tag>#? é.v1'
@@ -361,7 +401,9 @@ class DocsArchiveTests(unittest.TestCase):
         self.assertEqual(text.count("</script>"), 1)
         self.assertIn("&quot;&lt;&amp;", text)
         self.assertIn("\\u003c/script>", text)
-        match = re.search(r"const target = new URL\((.+), window\.location\.href\);", text)
+        match = re.search(
+            r"const target = new URL\((.+), window\.location\.href\);", text
+        )
         self.assertIsNotNone(match)
         assert match is not None
         self.assertEqual(json.loads(match[1]), url)
@@ -370,14 +412,19 @@ class DocsArchiveTests(unittest.TestCase):
         _write(self.legacy, "guide/index.html", "guide")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            result = assemble_docs.main(["--site", str(self.site), "--legacy-site", str(self.legacy)])
+            result = assemble_docs.main(
+                ["--site", str(self.site), "--legacy-site", str(self.legacy)]
+            )
         self.assertEqual(result, 0)
         report = json.loads(output.getvalue())
-        self.assertEqual(report["redirects"], {
-            "9/guide.html": "guide/",
-            "guide.html": "9/guide/",
-            "guide/index.html": "../9/guide/",
-        })
+        self.assertEqual(
+            report["redirects"],
+            {
+                "9/guide.html": "guide/",
+                "guide.html": "9/guide/",
+                "guide/index.html": "../9/guide/",
+            },
+        )
         self.assertEqual(report["collisions"], {"index.html": "v10 root is reserved"})
 
     def test_cli_missing_archive_is_nonzero_and_does_not_touch_site(self) -> None:
@@ -385,7 +432,14 @@ class DocsArchiveTests(unittest.TestCase):
         output, errors = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
             with self.assertRaises(SystemExit) as raised:
-                assemble_docs.main(["--site", str(self.site), "--legacy-site", str(self.root / "missing")])
+                assemble_docs.main(
+                    [
+                        "--site",
+                        str(self.site),
+                        "--legacy-site",
+                        str(self.root / "missing"),
+                    ]
+                )
         self.assertEqual(raised.exception.code, 1)
         self.assertIn("Legacy site is missing index.html", errors.getvalue())
         self.assertEqual(output.getvalue(), "")

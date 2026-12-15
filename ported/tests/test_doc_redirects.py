@@ -1,4 +1,3 @@
-
 import pytest
 import pytest as _pytest
 
@@ -11,7 +10,9 @@ except Exception:  # gdsfactory10 does not carry it
     write_legacy_redirects = None
 
 
-@pytest.mark.decided("needs the gdsfactory docs tree, which gdsfactory10 does not vendor")
+@pytest.mark.decided(
+    "needs the gdsfactory docs tree, which gdsfactory10 does not vendor"
+)
 def test_write_legacy_redirects(tmp_path: Path) -> None:
     page = tmp_path / "notebooks" / "03_layer_stack"
     page.mkdir(parents=True)

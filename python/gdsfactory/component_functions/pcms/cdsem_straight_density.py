@@ -1,6 +1,5 @@
 """pcms.cdsem_straight_density: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
@@ -8,7 +7,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def cdsem_straight_density(widths=(0.3,) * 10, gaps=(0.3,) * 10, length=420.0, label="", text_size=1.0, text="text_rectangular", cross_section="strip", *, straight):
+def cdsem_straight_density(
+    widths=(0.3,) * 10,
+    gaps=(0.3,) * 10,
+    length=420.0,
+    label="",
+    text_size=1.0,
+    text="text_rectangular",
+    cross_section="strip",
+    *,
+    straight,
+):
     """Returns sweep of dense straight lines.
 
     Args:
@@ -32,7 +41,10 @@ def cdsem_straight_density(widths=(0.3,) * 10, gaps=(0.3,) * 10, length=420.0, l
     ymin = 0.0
     ref = None
     for width, gap in zip(widths, gaps):
-        tooth = gf.get_cell(straight)(length=length, cross_section=with_width(gf.get_cross_section(cross_section), width))
+        tooth = gf.get_cell(straight)(
+            length=length,
+            cross_section=with_width(gf.get_cross_section(cross_section), width),
+        )
         ref = c << tooth
         ref.ymin = ymin
         ymin += width + gap

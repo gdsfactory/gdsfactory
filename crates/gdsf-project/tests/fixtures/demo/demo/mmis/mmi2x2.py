@@ -4,8 +4,19 @@ from gdsfactory.component_functions.mmis._helpers import _mmi
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='mmi2x2')
-def mmi2x2(width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_mmi=2.5, gap_mmi=0.25, cross_section: gf.cross_section.CrossSectionSpec="strip", taper='taper', straight='straight'):
+
+@gf.cell(symbol="mmi2x2")
+def mmi2x2(
+    width=0.0,
+    width_taper=1.0,
+    length_taper=10.0,
+    length_mmi=5.5,
+    width_mmi=2.5,
+    gap_mmi=0.25,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper="taper",
+    straight="straight",
+):
     r"""Mmi 2x2.
 
     Args:
@@ -40,4 +51,14 @@ def mmi2x2(width=0.0, width_taper=1.0, length_taper=10.0, length_mmi=5.5, width_
     Notes:
         A 2x2 MMI: `o1`/`o2` west (lower, upper), `o3`/`o4` east (upper, lower).
     """
-    return cf.mmi2x2(width=width, width_taper=width_taper, length_taper=length_taper, length_mmi=length_mmi, width_mmi=width_mmi, gap_mmi=gap_mmi, cross_section=cross_section, taper=taper, straight=straight)
+    return cf.mmi2x2(
+        width=width,
+        width_taper=width_taper,
+        length_taper=length_taper,
+        length_mmi=length_mmi,
+        width_mmi=width_mmi,
+        gap_mmi=gap_mmi,
+        cross_section=cross_section,
+        taper=taper,
+        straight=straight,
+    )

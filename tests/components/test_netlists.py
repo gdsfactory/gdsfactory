@@ -89,7 +89,9 @@ def _structure(netlist: dict) -> tuple:
     re-model.
     """
     instances = netlist.get("instances") or {}
-    leaves = collections.Counter(_leaf(instance.get("component", "")) for instance in instances.values())
+    leaves = collections.Counter(
+        _leaf(instance.get("component", "")) for instance in instances.values()
+    )
     return (
         tuple(sorted(leaves.items())),
         len(netlist.get("ports") or {}),
@@ -137,7 +139,9 @@ def test_netlists(component_type: str) -> None:
     """
     recorded = recorded_netlists / f"test_netlists_{component_type}_.yml"
     if not recorded.exists():
-        pytest.skip(f"gdsfactory's own test suite records no netlist for {component_type}")
+        pytest.skip(
+            f"gdsfactory's own test suite records no netlist for {component_type}"
+        )
     want = _structure(yaml.safe_load(recorded.read_text()) or {})
     got = _structure(
         cells[component_type]().get_netlist(

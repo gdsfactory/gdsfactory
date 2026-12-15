@@ -18,6 +18,7 @@ import os
 import tempfile
 from gdsfactory._fingerprints import _fingerprint, _local
 
+
 def _default_store_path() -> str:
     """The store used before `open_store`: the project's default library store
     `<root>/.gdsf/stores/<default_library>`.
@@ -41,7 +42,9 @@ def _default_store_path() -> str:
 #: the default reads the project's package, which importing gdsfactory10 must not pay
 #: for, and a script that calls `open_store` never needs it.
 _STORE_PATH: str | None = None
-_PROJECT_ROOT: str | None = _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
+_PROJECT_ROOT: str | None = _gdsf.pyproject_root(
+    os.path.join(os.getcwd(), "__init__.py")
+)
 # Canonicalize the root the way the scan does: the scanner
 # resolves a symlinked project root, so Python must too or the context (and the
 # cache key) differs between the scan and the SDK.
@@ -191,7 +194,10 @@ def _library_id_from_store_path(path: str) -> str | None:
     norm = os.path.abspath(path)
     parent = os.path.dirname(norm)
     grandparent = os.path.dirname(parent)
-    if os.path.basename(parent) == "stores" and os.path.basename(grandparent) == ".gdsf":
+    if (
+        os.path.basename(parent) == "stores"
+        and os.path.basename(grandparent) == ".gdsf"
+    ):
         return os.path.basename(norm) or None
     return None
 
@@ -208,8 +214,10 @@ def _activate_library_store(
     global _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY
     if _PINNED_STORE is not None and not force:
         return None
-    root = project_root or _PROJECT_ROOT or _gdsf.pyproject_root(
-        os.path.join(os.getcwd(), "__init__.py")
+    root = (
+        project_root
+        or _PROJECT_ROOT
+        or _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
     )
     if root is None:
         return None
@@ -372,6 +380,8 @@ def _store() -> Session:
     if session is None:
         session = _gdsf.open_pooled_session(_store_path(), _PROJECT_ROOT)
     return session
+
+
 # Revisions this process observed rather than declared: factory name ->
 # (source path, fingerprint), re-checked before each lookup.
 _observed: dict[str, tuple[str, int]] = {}

@@ -1,15 +1,27 @@
 """filters.mode_converter: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_s import bend_s_mode_converter
-from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import coupler_straight_asymmetric
+from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import (
+    coupler_straight_asymmetric,
+)
 from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def mode_converter(gap=0.3, length=10.0, coupler_straight_asymmetric="coupler_straight_asymmetric", bend="bend_s_mode_converter", taper="taper", mm_width=1.2, mc_mm_width=1.0, sm_width=0.5, taper_length=25.0, cross_section="strip"):
+def mode_converter(
+    gap=0.3,
+    length=10.0,
+    coupler_straight_asymmetric="coupler_straight_asymmetric",
+    bend="bend_s_mode_converter",
+    taper="taper",
+    mm_width=1.2,
+    mc_mm_width=1.0,
+    sm_width=0.5,
+    taper_length=25.0,
+    cross_section="strip",
+):
     r"""Returns Mode converter from TE0 to TE1.
 
     By matching the effective indices of two waveguides with different widths,
@@ -50,8 +62,20 @@ def mode_converter(gap=0.3, length=10.0, coupler_straight_asymmetric="coupler_st
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("mode_converter")
-    dc = c << gf.get_component(coupler_straight_asymmetric, length=length, gap=gap, width_bot=mc_mm_width, width_top=sm_width, cross_section=cross_section)
-    bot = gf.get_cell(taper)(width1=mc_mm_width, width2=mm_width, length=taper_length, cross_section=cross_section)
+    dc = c << gf.get_component(
+        coupler_straight_asymmetric,
+        length=length,
+        gap=gap,
+        width_bot=mc_mm_width,
+        width_top=sm_width,
+        cross_section=cross_section,
+    )
+    bot = gf.get_cell(taper)(
+        width1=mc_mm_width,
+        width2=mm_width,
+        length=taper_length,
+        cross_section=cross_section,
+    )
     left = (c << bot).connect("o1", dc["o1"])
     right = (c << bot).connect("o1", dc["o4"])
     bend = gf.get_component(bend, cross_section=cross_section)

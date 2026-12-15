@@ -5,8 +5,14 @@ from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 from gdsfactory.component_functions.waveguides.straight import straight
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def extend_ports_list(component_spec="mmi1x2", extension="straight", extension_port_name='', ignore_ports=()):
+def extend_ports_list(
+    component_spec="mmi1x2",
+    extension="straight",
+    extension_port_name="",
+    ignore_ports=(),
+):
     """Returns a component with an extension attached to a list of ports.
 
     Args:
@@ -22,4 +28,9 @@ def extend_ports_list(component_spec="mmi1x2", extension="straight", extension_p
         `auto_rename_ports` order. gdsfactory takes the two components as specs;
         here they are component-reference parameters.
     """
-    return cf.extend_ports_list(component_spec=component_spec, extension=extension, extension_port_name=extension_port_name, ignore_ports=ignore_ports)
+    return cf.extend_ports_list(
+        component_spec=component_spec,
+        extension=extension,
+        extension_port_name=extension_port_name,
+        ignore_ports=ignore_ports,
+    )

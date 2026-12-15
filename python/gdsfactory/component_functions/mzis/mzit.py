@@ -1,13 +1,30 @@
 """mzis.mzit: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import add_clockwise
 from gdsfactory.component_functions.xsections import strip
 
 
-def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, coupler_length1=5.0, coupler_length2=10.0, coupler_gap1=0.2, coupler_gap2=0.3, taper="taper", taper_length=5.0, bend90="bend_euler", straight="straight", coupler1="coupler", coupler2="coupler", cross_section="strip"):
+def mzit(
+    w0=0.5,
+    w1=0.45,
+    w2=0.55,
+    dy=2.0,
+    delta_length=10.0,
+    length=1.0,
+    coupler_length1=5.0,
+    coupler_length2=10.0,
+    coupler_gap1=0.2,
+    coupler_gap2=0.3,
+    taper="taper",
+    taper_length=5.0,
+    bend90="bend_euler",
+    straight="straight",
+    coupler1="coupler",
+    coupler2="coupler",
+    cross_section="strip",
+):
     r"""Mzi tolerant to fabrication variations.
 
     based on Yufei Xing thesis
@@ -69,12 +86,26 @@ def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, couple
     c = gf.Component("mzit")
 
     def tapered(width1, width2):
-        return c << gf.get_component(taper, width1=width1, width2=width2, length=taper_length, cross_section=cross_section)
+        return c << gf.get_component(
+            taper,
+            width1=width1,
+            width2=width2,
+            length=taper_length,
+            cross_section=cross_section,
+        )
 
     def run(width, run_length):
-        return c << gf.get_component(straight, length=run_length, cross_section=strip(width=width))
+        return c << gf.get_component(
+            straight, length=run_length, cross_section=strip(width=width)
+        )
 
-    cp2 = c << gf.get_component(coupler2, length=coupler_length2, gap=coupler_gap2, dy=dy, cross_section=cross_section)
+    cp2 = c << gf.get_component(
+        coupler2,
+        length=coupler_length2,
+        gap=coupler_gap2,
+        dy=dy,
+        cross_section=cross_section,
+    )
     # Inner arm, w1.
     t1 = tapered(w0, w1).connect("o1", cp2["o3"])
     b1 = gf.get_component(bend90, cross_section=strip(width=w1))
@@ -96,7 +127,13 @@ def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, couple
     wgs1 = run(w1, length).connect("o1", t3t["o2"])
     t20o = tapered(w1, w0).connect("o1", wgs1["o2"])
     if coupler1 is not None:
-        cp1 = c << gf.get_component(coupler1, length=coupler_length1, gap=coupler_gap1, dy=dy, cross_section=cross_section)
+        cp1 = c << gf.get_component(
+            coupler1,
+            length=coupler_length1,
+            gap=coupler_gap1,
+            dy=dy,
+            cross_section=cross_section,
+        )
         cp1.connect("o3", t20o["o2"])
         cp1.connect("o4", t20i["o2"])
         outer = [cp1["o2"], cp1["o1"]]
@@ -106,7 +143,12 @@ def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, couple
     return c
 
 
-def mzit_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_lengths=(10.0,), mzi="mzit"):
+def mzit_lattice(
+    coupler_lengths=(10.0, 20.0),
+    coupler_gaps=(0.2, 0.3),
+    delta_lengths=(10.0,),
+    mzi="mzit",
+):
     r"""Mzi fab tolerant lattice filter.
 
     Args:
@@ -148,10 +190,26 @@ def mzit_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_le
         raise ValueError("coupler_lengths must be one longer than delta_lengths")
     c = gf.Component("mzit_lattice")
 
-    cp1 = coupler0 = c << gf.get_component(mzi, coupler_gap1=coupler_gaps[0], coupler_gap2=coupler_gaps[1], coupler_length1=coupler_lengths[0], coupler_length2=coupler_lengths[1], delta_length=delta_lengths[0])
+    cp1 = coupler0 = c << gf.get_component(
+        mzi,
+        coupler_gap1=coupler_gaps[0],
+        coupler_gap2=coupler_gaps[1],
+        coupler_length1=coupler_lengths[0],
+        coupler_length2=coupler_lengths[1],
+        delta_length=delta_lengths[0],
+    )
     couplers = [
-        c << gf.get_component(mzi, coupler_gap2=gap, coupler_length2=length, coupler1=None, delta_length=delta_length)
-        for length, gap, delta_length in zip(coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:])
+        c
+        << gf.get_component(
+            mzi,
+            coupler_gap2=gap,
+            coupler_length2=length,
+            coupler1=None,
+            delta_length=delta_length,
+        )
+        for length, gap, delta_length in zip(
+            coupler_lengths[2:], coupler_gaps[2:], delta_lengths[1:]
+        )
     ]
     for i, coupler in enumerate(couplers):
         if i % 2 == 0:

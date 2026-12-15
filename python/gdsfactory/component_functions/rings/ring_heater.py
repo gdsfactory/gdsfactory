@@ -1,17 +1,38 @@
 """rings.ring_heater: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
-from gdsfactory.component_functions.xsections import heater_metal, strip, strip_heater_metal
+from gdsfactory.component_functions.xsections import (
+    heater_metal,
+    strip,
+    strip_heater_metal,
+)
 
 
-def _ring_double_heater(name, gap, gap_top, gap_bot, radius, length_x, length_y,
-                        coupler_ring, coupler_ring_top, straight, bend,
-                        cross_section_heater, cross_section_waveguide_heater,
-                        cross_section, via_stack, port_orientation,
-                        via_stack_offset, via_stack_size, with_drop,
-                        length_extension, length_extension_top, length_extension_bot):
+def _ring_double_heater(
+    name,
+    gap,
+    gap_top,
+    gap_bot,
+    radius,
+    length_x,
+    length_y,
+    coupler_ring,
+    coupler_ring_top,
+    straight,
+    bend,
+    cross_section_heater,
+    cross_section_waveguide_heater,
+    cross_section,
+    via_stack,
+    port_orientation,
+    via_stack_offset,
+    via_stack_size,
+    with_drop,
+    length_extension,
+    length_extension_top,
+    length_extension_bot,
+):
     """gdsfactory9's `ring_double_heater`, with each coupler's bends drawn with
     `cross_section_waveguide_heater` over a `cross_section` bus, a
     `cross_section_heater` straight over the top coupler, and a `via_stack` at
@@ -27,23 +48,53 @@ def _ring_double_heater(name, gap, gap_top, gap_bot, radius, length_x, length_y,
     heater = gf.get_cross_section(cross_section_heater)
     waveguide_heater = gf.get_cross_section(cross_section_waveguide_heater)
     c = gf.Component(name)
-    cb = c << gf.get_component(coupler_ring, gap=gap_bot, radius=radius, length_x=length_x, bend=bend, straight=straight, length_extension=length_extension_bot, cross_section=cross_section, cross_section_bend=waveguide_heater)
-    sl = c << gf.get_component(straight, length=length_y, cross_section=waveguide_heater)
-    sr = c << gf.get_component(straight, length=length_y, cross_section=waveguide_heater)
+    cb = c << gf.get_component(
+        coupler_ring,
+        gap=gap_bot,
+        radius=radius,
+        length_x=length_x,
+        bend=bend,
+        straight=straight,
+        length_extension=length_extension_bot,
+        cross_section=cross_section,
+        cross_section_bend=waveguide_heater,
+    )
+    sl = c << gf.get_component(
+        straight, length=length_y, cross_section=waveguide_heater
+    )
+    sr = c << gf.get_component(
+        straight, length=length_y, cross_section=waveguide_heater
+    )
     c.add_port("o1", port=cb["o1"])
     c.add_port("o2", port=cb["o4"])
     if with_drop:
-        ct = c << gf.get_component(coupler_ring_top, gap=gap_top, radius=radius, length_x=length_x, bend=bend, straight=straight, length_extension=length_extension_top, cross_section=cross_section, cross_section_bend=waveguide_heater)
+        ct = c << gf.get_component(
+            coupler_ring_top,
+            gap=gap_top,
+            radius=radius,
+            length_x=length_x,
+            bend=bend,
+            straight=straight,
+            length_extension=length_extension_top,
+            cross_section=cross_section,
+            cross_section_bend=waveguide_heater,
+        )
         sl.connect("o1", cb["o2"])
         ct.connect("o3", sl["o2"])
         sr.connect("o2", ct["o2"])
         c.add_port("o3", port=ct["o4"])
         c.add_port("o4", port=ct["o1"])
-        heater_top = c << gf.get_component(straight, length=length_x, cross_section=heater)
+        heater_top = c << gf.get_component(
+            straight, length=length_x, cross_section=heater
+        )
         heater_top.connect("o1", ct["e1"])
     else:
-        straight_top = c << gf.get_component(straight, length=length_x, cross_section=waveguide_heater)
-        bend_component = gf.get_component(bend, radius=radius, cross_section=waveguide_heater)
+        straight_top = c << gf.get_component(
+            straight, length=length_x, cross_section=waveguide_heater
+        )
+        bend_component = gf.get_component(
+            bend, radius=radius, cross_section=waveguide_heater
+        )
         bl = c << bend_component
         br = c << bend_component
         sl.connect("o1", cb["o2"])
@@ -72,18 +123,42 @@ def _ring_double_heater(name, gap, gap_top, gap_bot, radius, length_x, length_y,
     c.add_ports(p1, prefix="l_")
     c.add_ports(p2, prefix="r_")
     for prefix in ("l_", "r_"):
-        c.add_pin(prefix[0], [port_name for port_name in c.ports.names() if port_name.startswith(prefix)])
+        c.add_pin(
+            prefix[0],
+            [
+                port_name
+                for port_name in c.ports.names()
+                if port_name.startswith(prefix)
+            ],
+        )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def ring_double_heater(gap=0.2, gap_top=None, gap_bot=None, radius=10.0, length_x=1.0, length_y=0.01,
-                       coupler_ring="coupler_ring", coupler_ring_top=None, straight="straight", bend="bend_euler",
-                       cross_section_heater="heater_metal", cross_section_waveguide_heater="strip_heater_metal",
-                       cross_section="strip", via_stack="via_stack_heater_mtop_mini", port_orientation=None,
-                       via_stack_offset=(1, 0), via_stack_size=None, with_drop=True,
-                       length_extension=None, length_extension_top=None, length_extension_bot=None):
+def ring_double_heater(
+    gap=0.2,
+    gap_top=None,
+    gap_bot=None,
+    radius=10.0,
+    length_x=1.0,
+    length_y=0.01,
+    coupler_ring="coupler_ring",
+    coupler_ring_top=None,
+    straight="straight",
+    bend="bend_euler",
+    cross_section_heater="heater_metal",
+    cross_section_waveguide_heater="strip_heater_metal",
+    cross_section="strip",
+    via_stack="via_stack_heater_mtop_mini",
+    port_orientation=None,
+    via_stack_offset=(1, 0),
+    via_stack_size=None,
+    with_drop=True,
+    length_extension=None,
+    length_extension_top=None,
+    length_extension_bot=None,
+):
     """Returns a double bus ring with heater on top.
 
     two couplers (ct: top, cb: bottom)
@@ -141,22 +216,46 @@ def ring_double_heater(gap=0.2, gap_top=None, gap_bot=None, radius=10.0, length_
         stacks' ports (`port_orientation` selects which to promote).
     """
     cross_section_heater = gf.get_cross_section(cross_section_heater)
-    cross_section_waveguide_heater = gf.get_cross_section(cross_section_waveguide_heater)
+    cross_section_waveguide_heater = gf.get_cross_section(
+        cross_section_waveguide_heater
+    )
     cross_section = gf.get_cross_section(cross_section)
     return _ring_double_heater(
-        "ring_double_heater", gap=gap, gap_top=gap_top, gap_bot=gap_bot, radius=radius,
-        length_x=length_x, length_y=length_y, coupler_ring=coupler_ring,
-        coupler_ring_top=coupler_ring_top, straight=straight, bend=bend,
+        "ring_double_heater",
+        gap=gap,
+        gap_top=gap_top,
+        gap_bot=gap_bot,
+        radius=radius,
+        length_x=length_x,
+        length_y=length_y,
+        coupler_ring=coupler_ring,
+        coupler_ring_top=coupler_ring_top,
+        straight=straight,
+        bend=bend,
         cross_section_heater=cross_section_heater,
         cross_section_waveguide_heater=cross_section_waveguide_heater,
-        cross_section=cross_section, via_stack=via_stack, port_orientation=port_orientation,
-        via_stack_offset=via_stack_offset, via_stack_size=via_stack_size, with_drop=with_drop,
-        length_extension=length_extension, length_extension_top=length_extension_top,
+        cross_section=cross_section,
+        via_stack=via_stack,
+        port_orientation=port_orientation,
+        via_stack_offset=via_stack_offset,
+        via_stack_size=via_stack_size,
+        with_drop=with_drop,
+        length_extension=length_extension,
+        length_extension_top=length_extension_top,
         length_extension_bot=length_extension_bot,
     )
 
 
-def ring_single_heater(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=1.0, length_y=0.01, length_extension=0.0, cross_section="strip"):
+def ring_single_heater(
+    gap=0.2,
+    gap_top=0.0,
+    gap_bot=0.0,
+    radius=10.0,
+    length_x=1.0,
+    length_y=0.01,
+    length_extension=0.0,
+    cross_section="strip",
+):
     """`ring_double_heater` without the drop: the top coupler is replaced by two
     heater bends and a straight, so the ring is an all-pass one. Ports `o1`/`o2`
     are the bus, `l_e*`/`r_e*` the via stacks'.
@@ -194,11 +293,26 @@ def ring_single_heater(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=
     """
     cross_section = gf.get_cross_section(cross_section)
     return _ring_double_heater(
-        "ring_single_heater", gap=gap, gap_top=gap_top, gap_bot=gap_bot, radius=radius,
-        length_x=length_x, length_y=length_y, coupler_ring="coupler_ring", coupler_ring_top=None,
-        straight="straight", bend="bend_euler", cross_section_heater=heater_metal(),
-        cross_section_waveguide_heater=strip_heater_metal(), cross_section=cross_section,
-        via_stack="via_stack_heater_mtop_mini", port_orientation=None, via_stack_offset=(1, 0),
-        via_stack_size=None, with_drop=False, length_extension=length_extension,
-        length_extension_top=None, length_extension_bot=None,
+        "ring_single_heater",
+        gap=gap,
+        gap_top=gap_top,
+        gap_bot=gap_bot,
+        radius=radius,
+        length_x=length_x,
+        length_y=length_y,
+        coupler_ring="coupler_ring",
+        coupler_ring_top=None,
+        straight="straight",
+        bend="bend_euler",
+        cross_section_heater=heater_metal(),
+        cross_section_waveguide_heater=strip_heater_metal(),
+        cross_section=cross_section,
+        via_stack="via_stack_heater_mtop_mini",
+        port_orientation=None,
+        via_stack_offset=(1, 0),
+        via_stack_size=None,
+        with_drop=False,
+        length_extension=length_extension,
+        length_extension_top=None,
+        length_extension_bot=None,
     )

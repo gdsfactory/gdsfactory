@@ -100,7 +100,8 @@ DECIDED_RULES = [
         "the component-naming re-model",
     ),
     (
-        r"gdsfactory10 snaps the extruded polygon|gdsfactory10 keys `get_polygons|" "derives `Port\.info",
+        r"gdsfactory10 snaps the extruded polygon|gdsfactory10 keys `get_polygons|"
+        "derives `Port\.info",
         "a re-modelled port or polygon surface",
     ),
 ]
@@ -310,9 +311,7 @@ def main() -> int:
     # `pytest.mark.skip`. Grouped by reason, because the difference is what
     # matters, not which test is red for it.
     skip_reasons = [
-        reason
-        for status, reason in collector.results.values()
-        if status == "skipped"
+        reason for status, reason in collector.results.values() if status == "skipped"
     ]
     accepted = [reason for reason in skip_reasons if is_accepted(reason)]
     decided = [
@@ -330,7 +329,9 @@ def main() -> int:
         tally: dict[str, int] = {}
         for reason in reasons:
             tally[reason] = tally.get(reason, 0) + 1
-        return sorted(((count, reason) for reason, count in tally.items()), reverse=True)
+        return sorted(
+            ((count, reason) for reason, count in tally.items()), reverse=True
+        )
 
     reds = [
         (nodeid, status, reason)
@@ -395,7 +396,9 @@ def main() -> int:
         "| --- | --- | --- |",
         *[
             f"| {label} | {count} | {meanings.get(label, '')} |"
-            for label, count in sorted(by_disposition.items(), key=lambda kv: ORDER[kv[0]])
+            for label, count in sorted(
+                by_disposition.items(), key=lambda kv: ORDER[kv[0]]
+            )
         ],
         "",
         "## Skips",
@@ -417,19 +420,28 @@ def main() -> int:
         "",
         "| Count | Reason |",
         "| --- | --- |",
-        *[f"| {count} | {reason.replace('|', '/')} |" for count, reason in by_reason(open_skips)],
+        *[
+            f"| {count} | {reason.replace('|', '/')} |"
+            for count, reason in by_reason(open_skips)
+        ],
         "",
         "### Decided skips, by reason",
         "",
         "| Count | Reason |",
         "| --- | --- |",
-        *[f"| {count} | {reason.replace('|', '/')} |" for count, reason in by_reason(decided)],
+        *[
+            f"| {count} | {reason.replace('|', '/')} |"
+            for count, reason in by_reason(decided)
+        ],
         "",
         "### Accepted divergences, by reason",
         "",
         "| Count | Reason |",
         "| --- | --- |",
-        *[f"| {count} | {reason.replace('|', '/')} |" for count, reason in by_reason(accepted)],
+        *[
+            f"| {count} | {reason.replace('|', '/')} |"
+            for count, reason in by_reason(accepted)
+        ],
         "",
         "## Red tests",
         "",

@@ -46,7 +46,9 @@ PORT_LAYER_TO_TYPE = {
 }
 """gdsfactory's layer to port type, as gdsfactory's."""
 
-PORT_TYPE_TO_MARKER_LAYER = {value: key for key, value in PORT_MARKER_LAYER_TO_TYPE.items()}
+PORT_TYPE_TO_MARKER_LAYER = {
+    value: key for key, value in PORT_MARKER_LAYER_TO_TYPE.items()
+}
 """gdsfactory's port type to marker layer, as gdsfactory's."""
 
 LAYER_CONNECTIVITY = [

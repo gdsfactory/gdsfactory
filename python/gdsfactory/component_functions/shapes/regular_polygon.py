@@ -1,6 +1,5 @@
 """shapes.regular_polygon: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -8,7 +7,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 
 
-def regular_polygon(sides=6, side_length=10.0, port_width=0.0, layer="WG", port_type="placement"):
+def regular_polygon(
+    sides=6, side_length=10.0, port_width=0.0, layer="WG", port_type="placement"
+):
     """Returns a regular N-sided polygon, with ports on each edge.
 
     Args:
@@ -38,7 +39,10 @@ def regular_polygon(sides=6, side_length=10.0, port_width=0.0, layer="WG", port_
     profile = gf.rect(lay, port_width or side_length)
     for side in range(sides):
         angle = 270 + side * 360 / sides
-        x, y = apothem * math.cos(math.radians(angle)), apothem * math.sin(math.radians(angle))
+        x, y = (
+            apothem * math.cos(math.radians(angle)),
+            apothem * math.sin(math.radians(angle)),
+        )
         c.add_port(f"o{side + 1}", x, y, angle % 360, profile, port_type=port_type)
     return c
 
@@ -52,7 +56,14 @@ def hexagon(side_length=10.0, port_width=0.0, layer="WG", *, regular_polygon):
         layer: Specific layer to put polygon geometry on.
     """
     c = gf.Component("hexagon")
-    c.add_ports((c << gf.get_cell(regular_polygon)(sides=6, side_length=side_length, port_width=port_width, layer=layer)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(regular_polygon)(
+                sides=6, side_length=side_length, port_width=port_width, layer=layer
+            )
+        ).ports
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
@@ -67,7 +78,14 @@ def octagon(side_length=10.0, port_width=0.0, layer="WG", *, regular_polygon):
         layer: Specific layer to put polygon geometry on.
     """
     c = gf.Component("octagon")
-    c.add_ports((c << gf.get_cell(regular_polygon)(sides=8, side_length=side_length, port_width=port_width, layer=layer)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(regular_polygon)(
+                sides=8, side_length=side_length, port_width=port_width, layer=layer
+            )
+        ).ports
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c

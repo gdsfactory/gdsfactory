@@ -2,7 +2,6 @@ import gdsfactory
 from demo.xsections import strip
 
 
-
 import gdsfactory as gf
 import numpy as np
 from gdsfactory.component import Component
@@ -13,8 +12,8 @@ from gdsfactory.typings import Float2, Layer
 from gdsfactory.component_functions import rectangle
 
 
-layer = (1,0)
-layer1 = (1,0)
+layer = (1, 0)
+layer1 = (1, 0)
 
 
 @gf.cell

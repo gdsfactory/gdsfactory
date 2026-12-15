@@ -1,6 +1,5 @@
 """pcms.cdsem_bend180: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_circular import bend_circular
@@ -10,7 +9,16 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def cdsem_bend180(width=0.5, radius=10.0, wg_length=LINE_LENGTH, straight="straight", bend90="bend_circular", cross_section="strip", text="text_rectangular", text_size=1.0):
+def cdsem_bend180(
+    width=0.5,
+    radius=10.0,
+    wg_length=LINE_LENGTH,
+    straight="straight",
+    bend90="bend_circular",
+    cross_section="strip",
+    text="text_rectangular",
+    text_size=1.0,
+):
     """Returns CDSEM structures.
 
     Args:

@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import AngleInDegrees, ComponentSpec, LayerSpec, PortsFactory, Size, Strs
+    from gdsfactory.typings import (
+        AngleInDegrees,
+        ComponentSpec,
+        LayerSpec,
+        PortsFactory,
+        Size,
+        Strs,
+    )
 
 
 from gdsfactory._migration import mirrors
@@ -15,14 +23,14 @@ __all__ = ["add_electrical_pads_shortest"]
 
 @mirrors("gdsfactory.routing.add_electrical_pads_shortest.add_electrical_pads_shortest")
 def add_electrical_pads_shortest(
-    component: ComponentSpec = 'wire_straight',
-    pad: ComponentSpec = 'pad',
+    component: ComponentSpec = "wire_straight",
+    pad: ComponentSpec = "pad",
     pad_port_spacing: float = 50.0,
     pad_size: Size | None = None,
     select_ports: PortsFactory = None,
     port_names: Strs | None = None,
     port_orientation: AngleInDegrees = 90,
-    layer: LayerSpec = 'M3',
+    layer: LayerSpec = "M3",
 ) -> Component:
     """A component with a pad by each electrical port, as gdsfactory9's.
 
@@ -60,7 +68,11 @@ def add_electrical_pads_shortest(
     layer = get_layer_tuple(layer)
     c = Component()
     component = get_component(component)
-    pad = get_component(pad, size=pad_size) if pad_size is not None else get_component(pad)
+    pad = (
+        get_component(pad, size=pad_size)
+        if pad_size is not None
+        else get_component(pad)
+    )
     reference = c << component
     ports = (
         [reference[name] for name in port_names]

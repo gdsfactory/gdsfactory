@@ -2,8 +2,18 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def vernier_scale(n_divisions=10, pitch_main=10.0, pitch_vernier=9.8, mark_width=1.0, mark_height_main=20.0, mark_height_vernier=15.0, layer_main='WG', layer_vernier='SLAB150'):
+def vernier_scale(
+    n_divisions=10,
+    pitch_main=10.0,
+    pitch_vernier=9.8,
+    mark_width=1.0,
+    mark_height_main=20.0,
+    mark_height_vernier=15.0,
+    layer_main="WG",
+    layer_vernier="SLAB150",
+):
     """Vernier scale for overlay measurement.
 
     Creates two rows of rectangular marks: a main scale and a vernier scale.
@@ -25,4 +35,13 @@ def vernier_scale(n_divisions=10, pitch_main=10.0, pitch_vernier=9.8, mark_width
         A vernier: marks `pitch_main` apart below the x axis on `layer_main`,
         and marks `pitch_vernier` apart above it on `layer_vernier`.
     """
-    return cf.vernier_scale(n_divisions=n_divisions, pitch_main=pitch_main, pitch_vernier=pitch_vernier, mark_width=mark_width, mark_height_main=mark_height_main, mark_height_vernier=mark_height_vernier, layer_main=layer_main, layer_vernier=layer_vernier)
+    return cf.vernier_scale(
+        n_divisions=n_divisions,
+        pitch_main=pitch_main,
+        pitch_vernier=pitch_vernier,
+        mark_width=mark_width,
+        mark_height_main=mark_height_main,
+        mark_height_vernier=mark_height_vernier,
+        layer_main=layer_main,
+        layer_vernier=layer_vernier,
+    )

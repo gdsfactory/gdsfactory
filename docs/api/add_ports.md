@@ -10,7 +10,7 @@
 def add_ports_from_boxes(component: Component, pin_layer: LayerSpec, port_layer: LayerSpec | None = None, inside: bool = False, use_opposite_side: bool = False, tol: float = 0.1, pin_extra_width: float = 0.0, min_pin_area_um2: float | None = None, max_pin_area_um2: float | None = 150.0 * 150.0, skip_square_ports: bool = False, xcenter: float | None = None, ycenter: float | None = None, port_name_prefix: str | None = None, port_type: str = 'optical', ports_on_short_side: bool = False, auto_rename_ports: bool = True, debug: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:409`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L409)*
+*Source: [`python/gdsfactory/add_ports.py:435`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L435)*
 
 Add a port per marker box, as gdsfactory9's.
 
@@ -58,7 +58,7 @@ add_ports_from_boxes(c, pin_layer=(1, 10), port_layer=(1, 0))
 def add_ports_from_labels(component: Component, port_width: float, port_layer: LayerSpec, xcenter: float | None = None, port_name_prefix: str | None = None, port_type: str = 'optical', get_name_from_label: bool = False, layer_label: LayerSpec | None = None, fail_on_duplicates: bool = False, port_orientation: AngleInDegrees = 0, guess_port_orientation: bool = True, port_filter_prefix: str | None = None, skip_duplicates: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:820`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L820)*
+*Source: [`python/gdsfactory/add_ports.py:885`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L885)*
 
 Add a port at each label's position, as gdsfactory9's.
 
@@ -100,7 +100,7 @@ add_ports_from_labels(c, port_width=0.5, port_layer=(1, 0), layer_label=(66, 0))
 def add_ports_from_markers_center(component: Component, pin_layer: LayerSpec, port_layer: LayerSpec | None = None, inside: bool = False, tol: float = 0.1, pin_extra_width: float = 0.0, min_pin_area_um2: float | None = None, max_pin_area_um2: float | None = None, skip_square_ports: bool = False, xcenter: float | None = None, ycenter: float | None = None, port_name_prefix: str | None = None, port_type: str = 'optical', ports_on_short_side: bool = False, auto_rename_ports: bool = True, auto_detect_port_layer: bool = False, debug: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:527`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L527)*
+*Source: [`python/gdsfactory/add_ports.py:567`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L567)*
 
 Add a port at each marker's center, as gdsfactory9's.
 
@@ -152,7 +152,7 @@ add_ports_from_markers_center(c, pin_layer=(1, 10), port_layer=(1, 0))
 def add_ports_from_markers_inside(component: Component, pin_layer: LayerSpec, port_layer: LayerSpec | None = None, inside: bool = True, tol: float = 0.1, pin_extra_width: float = 0.0, min_pin_area_um2: float | None = None, max_pin_area_um2: float | None = None, skip_square_ports: bool = False, xcenter: float | None = None, ycenter: float | None = None, port_name_prefix: str | None = None, port_type: str = 'optical', ports_on_short_side: bool = False, auto_rename_ports: bool = True, auto_detect_port_layer: bool = False, debug: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:600`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L600)*
+*Source: [`python/gdsfactory/add_ports.py:653`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L653)*
 
 Add a port inside each marker, as gdsfactory9's.
 
@@ -198,7 +198,7 @@ add_ports_from_markers_inside(c, pin_layer=(1, 10), port_layer=(1, 0))
 def add_ports_from_markers_square(component: Component, pin_layer: LayerSpec = 'DEVREC', port_layer: LayerSpec | None = None, orientation: AngleInDegrees = 90, min_pin_area_um2: float = 0, max_pin_area_um2: float | None = 150 * 150, pin_extra_width: float = 0.0, port_names: Sequence[str] | None = None, port_name_prefix: str | None = None, port_type: str = 'optical') -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:667`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L667)*
+*Source: [`python/gdsfactory/add_ports.py:733`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L733)*
 
 Add a port at each square marker, as gdsfactory9's.
 
@@ -244,7 +244,7 @@ add_ports_from_markers_square(c, pin_layer=(1, 10), port_layer=(1, 0))
 def add_ports_from_siepic_pins(component: Component, pin_layer: LayerSpec = 'PORT', port_layer: LayerSpec | None = None, port_type: str = 'optical') -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:754`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L754)*
+*Source: [`python/gdsfactory/add_ports.py:819`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L819)*
 
 Add a port at each SiEPIC pin path's center, as gdsfactory9's.
 

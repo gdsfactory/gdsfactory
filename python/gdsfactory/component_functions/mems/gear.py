@@ -1,13 +1,19 @@
 """mems.gear: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions.layers import get_layer
 
 
-def gear(n_teeth=20, module_size=2.0, pressure_angle=20.0, hub_radius=0.0, hub_hole_radius=0.0, layer="WG"):
+def gear(
+    n_teeth=20,
+    module_size=2.0,
+    pressure_angle=20.0,
+    hub_radius=0.0,
+    hub_hole_radius=0.0,
+    layer="WG",
+):
     """Returns a gear with simplified trapezoidal teeth.
 
     Args:
@@ -35,11 +41,24 @@ def gear(n_teeth=20, module_size=2.0, pressure_angle=20.0, hub_radius=0.0, hub_h
     points = []
     for i in range(n_teeth):
         theta = i * angular_pitch
-        for r, a in ((root_radius, theta - root_half), (outer_radius, theta - tip_half), (outer_radius, theta + tip_half), (root_radius, theta + root_half)):
+        for r, a in (
+            (root_radius, theta - root_half),
+            (outer_radius, theta - tip_half),
+            (outer_radius, theta + tip_half),
+            (root_radius, theta + root_half),
+        ):
             points.append((float(r * np.cos(a)), float(r * np.sin(a))))
     c.add_polygon(points, lay)
     for radius in (hub_radius, hub_hole_radius):
         if radius > 0:
             angles = np.linspace(0, 2 * np.pi, 64, endpoint=False)
-            c.add_polygon(list(zip((radius * np.cos(angles)).tolist(), (radius * np.sin(angles)).tolist())), lay)
+            c.add_polygon(
+                list(
+                    zip(
+                        (radius * np.cos(angles)).tolist(),
+                        (radius * np.sin(angles)).tolist(),
+                    )
+                ),
+                lay,
+            )
     return c

@@ -3,8 +3,18 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.microfluidics._helpers import _ports
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def meander_channel(channel_width=1.0, n_turns=5, turn_spacing=5.0, straight_length=20.0, reservoir_length=5.0, reservoir_height=5.0, layer='WG', port_type='optical'):
+def meander_channel(
+    channel_width=1.0,
+    n_turns=5,
+    turn_spacing=5.0,
+    straight_length=20.0,
+    reservoir_length=5.0,
+    reservoir_height=5.0,
+    layer="WG",
+    port_type="optical",
+):
     """Returns a microfluidic meander (serpentine) channel.
 
     Builds a series of connected rectangles forming a serpentine path.
@@ -27,4 +37,13 @@ def meander_channel(channel_width=1.0, n_turns=5, turn_spacing=5.0, straight_len
         A channel meandering up in `n_turns` runs of `straight_length`, with a
         rectangular reservoir at each end.
     """
-    return cf.meander_channel(channel_width=channel_width, n_turns=n_turns, turn_spacing=turn_spacing, straight_length=straight_length, reservoir_length=reservoir_length, reservoir_height=reservoir_height, layer=layer, port_type=port_type)
+    return cf.meander_channel(
+        channel_width=channel_width,
+        n_turns=n_turns,
+        turn_spacing=turn_spacing,
+        straight_length=straight_length,
+        reservoir_length=reservoir_length,
+        reservoir_height=reservoir_height,
+        layer=layer,
+        port_type=port_type,
+    )

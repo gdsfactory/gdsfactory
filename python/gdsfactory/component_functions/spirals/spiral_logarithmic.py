@@ -1,13 +1,14 @@
 """spirals.spiral_logarithmic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions.spirals._helpers import _edges, _polygon, _theta
 
 
-def spiral_logarithmic(width=0.5, n_turns=4, a=1.0, b=0.1, angle_resolution=2.0, layer="WG"):
+def spiral_logarithmic(
+    width=0.5, n_turns=4, a=1.0, b=0.1, angle_resolution=2.0, layer="WG"
+):
     """Returns a logarithmic spiral: r = a * exp(b * theta).
 
     Args:

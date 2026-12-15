@@ -15,7 +15,6 @@ from gdsfactory.add_ports import (
 from gdsfactory.gpdk import LAYER
 
 
-
 def test_add_ports() -> None:
     c = gf.Component()
     s = c << gf.components.straight()
@@ -102,7 +101,6 @@ class TestAddPortWithKwargs:
         straight_ref = c << gf.components.straight()
         return c, straight_ref
 
-
     def test_port_type(
         self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
     ) -> None:
@@ -185,4 +183,3 @@ class TestAddPortWithKwargs:
         assert c.ports["new_port"].port_type == "electrical", (
             "Port type should be electrical"
         )
-

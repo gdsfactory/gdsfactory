@@ -25,7 +25,9 @@ def cutback_loss(*args: Any, **kwargs: Any) -> Any:
     """gdsfactory9's ``cutback_loss``."""
 
 
-cutback_loss_bend90 = stub_value("gdsfactory.components.pcms.cutback_loss.cutback_loss_bend90")
+cutback_loss_bend90 = stub_value(
+    "gdsfactory.components.pcms.cutback_loss.cutback_loss_bend90"
+)
 cutback_loss_bend180 = stub_value(
     "gdsfactory.components.pcms.cutback_loss.cutback_loss_bend180"
 )

@@ -3,9 +3,23 @@
 from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
-from gdsfactory._migration import MirrorAdded, MirrorAlternative, MirrorPending, MirrorRemoved
+from gdsfactory._migration import (
+    MirrorAdded,
+    MirrorAlternative,
+    MirrorPending,
+    MirrorRemoved,
+)
+
 if TYPE_CHECKING:
-    from gdsfactory.typings import Floats, IOPorts, LayerSpec, LayerSpecs, OffsetFunction, PathType, WidthFunction
+    from gdsfactory.typings import (
+        Floats,
+        IOPorts,
+        LayerSpec,
+        LayerSpecs,
+        OffsetFunction,
+        PathType,
+        WidthFunction,
+    )
 
 
 from gdsfactory import _gdsf
@@ -49,6 +63,7 @@ MAIN_SECTION_NAME_REMOVED = (
     "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a "
     "name to look it up by"
 )
+
 
 class _RegisteredCrossSections(Mapping):
     """The profile factories `@xsection` registered, as gdsfactory9's `cross_sections`.
@@ -134,12 +149,20 @@ class CrossSectionCallable(Protocol[P]):
         "radius": "radius is a materializer property",
         "main_section_name": MAIN_SECTION_NAME_REMOVED,
     },
-    adds=("components_along_path", "domain", "port_type", "port_types", "kcl", "name", "simplify"),
+    adds=(
+        "components_along_path",
+        "domain",
+        "port_type",
+        "port_types",
+        "kcl",
+        "name",
+        "simplify",
+    ),
 )
 def cross_section(
     width: float | WidthFunction = 0.5,
     offset: float | OffsetFunction = 0,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     sections: Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: Annotated[
@@ -152,7 +175,9 @@ def cross_section(
     cladding_offsets: float | Floats | None = None,
     cladding_centers: float | Floats | None = None,
     cladding_simplify: float | Floats | None = None,
-    radius: Annotated[float | None, MirrorRemoved("radius is a materializer property")] = None,
+    radius: Annotated[
+        float | None, MirrorRemoved("radius is a materializer property")
+    ] = None,
     radius_min: float | None = None,
     name: str | None = None,
     kcl: Annotated[Any, MirrorAdded] = None,
@@ -364,22 +389,19 @@ def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
         )
     if section.insets:
         warnings.warn(
-            "`Section.insets` belongs to `extrude(insets=)` in gdsfactory10 "
-            "",
+            "`Section.insets` belongs to `extrude(insets=)` in gdsfactory10 ",
             GdsfDeprecationWarning,
             stacklevel=4,
         )
     if section.simplify and not keeps_simplify:
         warnings.warn(
-            "`Section.simplify` belongs to `extrude(simplify=)` in gdsfactory10 "
-            "",
+            "`Section.simplify` belongs to `extrude(simplify=)` in gdsfactory10 ",
             GdsfDeprecationWarning,
             stacklevel=4,
         )
     if section.hidden:
         warnings.warn(
-            "`Section.hidden` has no gdsfactory10 equivalent and is ignored "
-            "",
+            "`Section.hidden` has no gdsfactory10 equivalent and is ignored ",
             GdsfDivergenceWarning,
             stacklevel=4,
         )
@@ -392,8 +414,7 @@ def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
         )
     if section.skip_transition:
         warnings.warn(
-            "`Section.skip_transition` has no gdsfactory10 equivalent and is ignored "
-            "",
+            "`Section.skip_transition` has no gdsfactory10 equivalent and is ignored ",
             GdsfDivergenceWarning,
             stacklevel=4,
         )
@@ -456,7 +477,13 @@ def _legacy_bands(
         and raw_sections[0].port_types is not None
         else None
     )
-    return (name or "", _reduce_sections(raw_sections), [0], radius_min, section_port_types)
+    return (
+        name or "",
+        _reduce_sections(raw_sections),
+        [0],
+        radius_min,
+        section_port_types,
+    )
 
 
 @mirrors("gdsfactory.cross_section.utils.get_port_cross_section")

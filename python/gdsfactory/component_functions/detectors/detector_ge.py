@@ -1,6 +1,5 @@
 """detectors.detector_ge: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.tapers._helpers import core
@@ -18,7 +17,10 @@ def ge_detector_straight_si_contacts(
     via_stack_offset=0.0,
     taper_length=20.0,
     taper_width=0.8,
-    taper_cros_section="strip", *, straight, taper
+    taper_cros_section="strip",
+    *,
+    straight,
+    taper,
 ):
     """Returns a straight Ge on Si detector with silicon contacts.
 
@@ -50,7 +52,12 @@ def ge_detector_straight_si_contacts(
     taper_cros_section = gf.get_cross_section(taper_cros_section)
     c = gf.Component("ge_detector_straight_si_contacts")
     _, width = core(taper_cros_section)
-    taper_component = gf.get_cell(taper)(length=taper_length, width1=width, width2=taper_width, cross_section=taper_cros_section)
+    taper_component = gf.get_cell(taper)(
+        length=taper_length,
+        width1=width,
+        width2=taper_width,
+        cross_section=taper_cros_section,
+    )
     via = gf.get_component(via_stack, size=(length, via_stack_width))
     wg = c << gf.get_cell(straight)(length=length, cross_section=cross_section)
     t1 = (c << taper_component).connect("o2", wg["o1"], allow_width_mismatch=True)

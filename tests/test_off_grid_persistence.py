@@ -33,7 +33,9 @@ LAYER = (1, 0)
 CRACK_DBU = 5
 
 
-def _seg_dist(points: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[float, np.ndarray]:
+def _seg_dist(
+    points: np.ndarray, a: np.ndarray, b: np.ndarray
+) -> tuple[float, np.ndarray]:
     ab = b - a
     t = ((points[:, None, :] - a[None]) * ab[None]).sum(-1)
     t = np.clip(t / np.maximum((ab * ab).sum(-1), 1e-30)[None], 0, 1)
@@ -49,11 +51,15 @@ def _gap(p: np.ndarray, q: np.ndarray) -> tuple[float, np.ndarray]:
     return (d1, w1) if d1 <= d2 else (d2, w2)
 
 
-def _measure_cracks(c: gf.Component, gds_path: Path) -> tuple[int, list[tuple[float, tuple[float, float]]]]:
+def _measure_cracks(
+    c: gf.Component, gds_path: Path
+) -> tuple[int, list[tuple[float, tuple[float, float]]]]:
     """Write `c` to GDS, read back, verify no off-grid refs, merge, and find cracks."""
     c.write_gds(gds_path)
     rb = gf.import_gds(gds_path)
-    assert not rb.has_off_grid_placements, f"{gds_path.name} leaked an off-grid Sref into GDS"
+    assert not rb.has_off_grid_placements, (
+        f"{gds_path.name} leaked an off-grid Sref into GDS"
+    )
     polys = rb.get_polygons_points(merge=True, layer=LAYER)
     polys = [np.round(np.asarray(p, dtype=float) * 1000) for p in polys]
 
@@ -71,13 +77,25 @@ def _measure_cracks(c: gf.Component, gds_path: Path) -> tuple[int, list[tuple[fl
             if d == 0:
                 parent[root(i)] = root(j)
             elif d < CRACK_DBU:
-                cracks.append((round(d, 3), (round(float(where[0]) / 1000, 3), round(float(where[1]) / 1000, 3))))
+                cracks.append(
+                    (
+                        round(d, 3),
+                        (
+                            round(float(where[0]) / 1000, 3),
+                            round(float(where[1]) / 1000, 3),
+                        ),
+                    )
+                )
     regions = len({root(i) for i in range(len(polys))})
     return regions, cracks
 
 
-@pytest.mark.parametrize("cell_name", ["coupler_bend", "via_stack_corner45_extended", "crossing45"])
-def test_exact_off_grid_library_cells_match_on_miss_and_hit(tmp_path: Path, cell_name: str) -> None:
+@pytest.mark.parametrize(
+    "cell_name", ["coupler_bend", "via_stack_corner45_extended", "crossing45"]
+)
+def test_exact_off_grid_library_cells_match_on_miss_and_hit(
+    tmp_path: Path, cell_name: str
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     factory = getattr(gf.components, cell_name)
     c_miss = factory()
@@ -90,7 +108,9 @@ def test_exact_off_grid_library_cells_match_on_miss_and_hit(tmp_path: Path, cell
     assert c_miss.get_netlist() == c_hit.get_netlist()
 
 
-def test_coupler_bend_parent_gds_export_has_no_off_grid_srefs_or_orphans(tmp_path: Path) -> None:
+def test_coupler_bend_parent_gds_export_has_no_off_grid_srefs_or_orphans(
+    tmp_path: Path,
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     # Warm cache, then place cached `coupler_bend` on-grid and off-grid.
     gf.components.coupler_bend()
@@ -151,13 +171,20 @@ def test_three_level_hierarchy_single_rounding_matrix(tmp_path: Path) -> None:
         return c
 
     def points(c: gf.Component) -> list[tuple[float, float]]:
-        return [pt for polys in c.get_polygons_points().values() for poly in polys for pt in poly]
+        return [
+            pt
+            for polys in c.get_polygons_points().values()
+            for poly in polys
+            for pt in poly
+        ]
 
     def max_gap_nm(a: gf.Component, b: gf.Component) -> float:
         pa, pb = points(a), points(b)
         return 1000.0 * max(min(math.dist(p, q) for q in pb) for p in pa)
 
-    for c_kind, p_mode, g_mode in itertools.product(["grid", "exact"], modes, ["exact", "rot30"]):
+    for c_kind, p_mode, g_mode in itertools.product(
+        ["grid", "exact"], modes, ["exact", "rot30"]
+    ):
         no_export = G(c_kind, p_mode, False, g_mode)
         with_export = G(c_kind, p_mode, True, g_mode)
         # Cache hit must match miss.
@@ -176,7 +203,9 @@ def test_three_level_hierarchy_single_rounding_matrix(tmp_path: Path) -> None:
     "bend",
     ["bend_euler_all_angle", "bend_circular_all_angle", "bend_topic_all_angle"],
 )
-def test_route_bundle_all_angle_crack_free_across_cache_and_parents(tmp_path: Path, bend: str) -> None:
+def test_route_bundle_all_angle_crack_free_across_cache_and_parents(
+    tmp_path: Path, bend: str
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
@@ -222,7 +251,9 @@ def test_route_bundle_all_angle_crack_free_across_cache_and_parents(tmp_path: Pa
     assert regions == 3 and not cracks, (bend, "parent_off", regions, cracks)
 
 
-@pytest.mark.parametrize("bend", [gf.components.bend_euler_all_angle, gf.components.bend_circular_all_angle])
+@pytest.mark.parametrize(
+    "bend", [gf.components.bend_euler_all_angle, gf.components.bend_circular_all_angle]
+)
 def test_all_angle_materializer_bundle_crack_free(tmp_path: Path, bend) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
@@ -238,13 +269,23 @@ def test_all_angle_materializer_bundle_crack_free(tmp_path: Path, bend) -> None:
 
     def spine(p1, p2, out=15.0, back=10.0) -> Spine:
         a0, b0 = np.array(p1.center), np.array(p2.center)
-        da = np.array([np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))])
-        db = np.array([np.cos(np.radians(p2.orientation)), np.sin(np.radians(p2.orientation))])
+        da = np.array(
+            [np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))]
+        )
+        db = np.array(
+            [np.cos(np.radians(p2.orientation)), np.sin(np.radians(p2.orientation))]
+        )
         return Spine(np.array([a0, a0 + out * da, b0 + back * db, b0]), p1, p2)
 
     materializer = chain(
-        partial(place_bends, bend=lambda turn: bend(angle=turn, cross_section="strip"), off_grid=True),
-        partial(place_straights, straight=gf.components.straight_all_angle, off_grid=True),
+        partial(
+            place_bends,
+            bend=lambda turn: bend(angle=turn, cross_section="strip"),
+            off_grid=True,
+        ),
+        partial(
+            place_straights, straight=gf.components.straight_all_angle, off_grid=True
+        ),
     )
     gf.route(c, [spine(p1, p2) for p1, p2 in pairs], materializer)
     regions, cracks = _measure_cracks(c, tmp_path / f"mat_{bend.__name__}.gds")

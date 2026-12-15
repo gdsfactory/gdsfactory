@@ -8,6 +8,7 @@ layer, so it stays within the numpy-only dependency set.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
@@ -50,10 +51,14 @@ def _write_stl(filepath, polygons, zmin, height, name):
             length = np.linalg.norm(normal)
             if length:
                 normal = normal / length
-            lines.append(f"facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}")
+            lines.append(
+                f"facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}"
+            )
             lines.append("  outer loop")
             for vertex in (a, b, c):
-                lines.append(f"    vertex {vertex[0]:.6e} {vertex[1]:.6e} {vertex[2]:.6e}")
+                lines.append(
+                    f"    vertex {vertex[0]:.6e} {vertex[1]:.6e} {vertex[2]:.6e}"
+                )
             lines.append("  endloop")
             lines.append("endfacet")
     lines.append(f"endsolid {name}")
@@ -123,7 +128,8 @@ def to_stl(
         # A referenced child's polygons count too, so read the flattened
         # geometry (as `to_np` does).
         polygons = [
-            np.asarray(p, dtype=float) for p in component.get_polygons(layer=layer_tuple)
+            np.asarray(p, dtype=float)
+            for p in component.get_polygons(layer=layer_tuple)
         ]
         if not polygons or level.zmin is None:
             continue

@@ -1,12 +1,21 @@
 """pads.rectangle_with_slits: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
 
 
-def rectangle_with_slits(size=(100.0, 200.0), layer="WG", layer_slit=None, centered=False, port_type=None, slit_size=(1.0, 1.0), slit_column_pitch=20.0, slit_row_pitch=20.0, slit_enclosure=10.0):
+def rectangle_with_slits(
+    size=(100.0, 200.0),
+    layer="WG",
+    layer_slit=None,
+    centered=False,
+    port_type=None,
+    slit_size=(1.0, 1.0),
+    slit_column_pitch=20.0,
+    slit_row_pitch=20.0,
+    slit_enclosure=10.0,
+):
     """Returns a rectangle with slits.
 
     Metal slits reduce stress.
@@ -53,7 +62,11 @@ def rectangle_with_slits(size=(100.0, 200.0), layer="WG", layer_slit=None, cente
     size_x, size_y = size
     slit_size_x, slit_size_y = slit_size
     layer_tuple = get_layer(layer)
-    layer2 = (layer_tuple[0], layer_tuple[1] + 1) if layer_slit is None else get_layer(layer_slit)
+    layer2 = (
+        (layer_tuple[0], layer_tuple[1] + 1)
+        if layer_slit is None
+        else get_layer(layer_slit)
+    )
     c = gf.Component("rectangle_with_slits")
     x0, y0 = (-size_x / 2, -size_y / 2) if centered else (0.0, 0.0)
 
@@ -70,7 +83,14 @@ def rectangle_with_slits(size=(100.0, 200.0), layer="WG", layer_slit=None, cente
             ),
             start=1,
         ):
-            component.add_port(f"{prefix}{index}", px, py, angle, gf.rect(layer_tuple, width), port_type=port_type)
+            component.add_port(
+                f"{prefix}{index}",
+                px,
+                py,
+                angle,
+                gf.rect(layer_tuple, width),
+                port_type=port_type,
+            )
 
     rect = gf.Component("rect")
     rect.add_rectangle(layer_tuple, x0, y0, x0 + size_x, y0 + size_y)
@@ -87,7 +107,14 @@ def rectangle_with_slits(size=(100.0, 200.0), layer="WG", layer_slit=None, cente
             sy = row * slit_row_pitch + dy
             slits.add_rectangle(layer2, sx, sy, sx + slit_size_x, sy + slit_size_y)
     if layer_slit is None:
-        result = gf.boolean(rect, slits, operation="not", layer1=layer_tuple, layer2=layer2, layer=layer_tuple)
+        result = gf.boolean(
+            rect,
+            slits,
+            operation="not",
+            layer1=layer_tuple,
+            layer2=layer2,
+            layer=layer_tuple,
+        )
         add_rectangle_ports(result)
         return result
     c << rect

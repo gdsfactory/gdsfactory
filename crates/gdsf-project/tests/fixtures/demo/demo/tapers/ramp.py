@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='taper')
-def ramp(length=10.0, width1=5.0, width2=8.0, layer='WG'):
+
+@gf.cell(symbol="taper")
+def ramp(length=10.0, width1=5.0, width2=8.0, layer="WG"):
     """Return a ramp component.
 
     Based on phidl.

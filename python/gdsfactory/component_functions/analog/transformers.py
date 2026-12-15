@@ -1,6 +1,5 @@
 """analog.transformers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -83,7 +82,13 @@ def _add_via_array(c, via_component, cx, cy, avail_x, avail_y):
     w, h, _enclosure, pitch_x, pitch_y = _via_component_info(via_component)
     columns = max(int(math.floor((avail_x - w) / pitch_x + 1)), 1)
     rows = max(int(math.floor((avail_y - h) / pitch_y + 1)), 1)
-    ref = c.add_ref(via_component, columns=columns, rows=rows, column_pitch=pitch_x, row_pitch=pitch_y)
+    ref = c.add_ref(
+        via_component,
+        columns=columns,
+        rows=rows,
+        column_pitch=pitch_x,
+        row_pitch=pitch_y,
+    )
     ref.move((cx - ref.xsize / 2 + w / 2, cy - ref.ysize / 2 + h / 2))
     return ref
 
@@ -101,7 +106,17 @@ def _via_array_at(c, via_component, cx, cy, extend, width, enclosure):
         _add_via_array(c, via_component, cx, cy + dy, avail_width, avail_extend)
 
 
-def transformer_concentric_secondary(width=3.0, space=3.1, diameter=50.0, layer_metal="M2", layer_jumper="M1", via_size=3.0, via="via1", *, rectangle):
+def transformer_concentric_secondary(
+    width=3.0,
+    space=3.1,
+    diameter=50.0,
+    layer_metal="M2",
+    layer_jumper="M1",
+    via_size=3.0,
+    via="via1",
+    *,
+    rectangle,
+):
     """Single-turn octagonal coil, the secondary of transformer_concentric.
 
     The two leads jump to a lower metal (layer_jumper) right where
@@ -138,9 +153,26 @@ def transformer_concentric_secondary(width=3.0, space=3.1, diameter=50.0, layer_
     points.append((-s / 2, centre_y - r * math.cos(eighth / 2)))
     gap_y = centre_y - r * math.cos(eighth / 2)
     c = gf.Component("transformer_concentric_secondary")
-    start = round(math.degrees(math.atan2(points[1][1] - points[0][1], points[1][0] - points[0][0])), 6)
-    end = round(math.degrees(math.atan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])), 6)
-    sweep(c, points, metal_routing(width=w, layer=layer_metal), start, end, ports=("e1", "e2"))
+    start = round(
+        math.degrees(
+            math.atan2(points[1][1] - points[0][1], points[1][0] - points[0][0])
+        ),
+        6,
+    )
+    end = round(
+        math.degrees(
+            math.atan2(points[-1][1] - points[-2][1], points[-1][0] - points[-2][0])
+        ),
+        6,
+    )
+    sweep(
+        c,
+        points,
+        metal_routing(width=w, layer=layer_metal),
+        start,
+        end,
+        ports=("e1", "e2"),
+    )
     length = 2 * r + s
     lead = gf.get_cell(rectangle)(size=(s, length), layer=layer_jumper)
     (c << lead).move((-s - s / 2, 0))
@@ -151,8 +183,16 @@ def transformer_concentric_secondary(width=3.0, space=3.1, diameter=50.0, layer_
     enclosure = one.info["enclosure"]
     for cx in (-s, s):
         for layer in (layer_jumper, layer_metal):
-            c.add_rectangle(get_layer(layer), cx - via_size / 2, gap_y - via_size / 2, cx + via_size / 2, gap_y + via_size / 2)
-        _add_via_array(c, one, cx, gap_y, via_size - 2 * enclosure, via_size - 2 * enclosure)
+            c.add_rectangle(
+                get_layer(layer),
+                cx - via_size / 2,
+                gap_y - via_size / 2,
+                cx + via_size / 2,
+                gap_y + via_size / 2,
+            )
+        _add_via_array(
+            c, one, cx, gap_y, via_size - 2 * enclosure, via_size - 2 * enclosure
+        )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
@@ -231,7 +271,9 @@ def symmetric_transformer(
     root2 = math.sqrt(2)
 
     via_component = gf.get_cell(via)()
-    _via_w, via_h, via_enclosure, _via_pitch_x, via_pitch_y = _via_component_info(via_component)
+    _via_w, via_h, via_enclosure, _via_pitch_x, via_pitch_y = _via_component_info(
+        via_component
+    )
     if via_extent:
         extend = via_extent
     else:
@@ -267,36 +309,54 @@ def symmetric_transformer(
         if N1 % 2 == 0:
             bot_bridge.append(n1_end)
             if N1 >= N2:
-                top_crossing += [w for w in rng(n) if w % 2 != 0 and 0 < w < n_min * 2 - 1]
-                top_crossing += [w for w in rng(n) if w % 2 == 0 and n > w > n_min * 2 - 1]
+                top_crossing += [
+                    w for w in rng(n) if w % 2 != 0 and 0 < w < n_min * 2 - 1
+                ]
+                top_crossing += [
+                    w for w in rng(n) if w % 2 == 0 and n > w > n_min * 2 - 1
+                ]
                 bot_crossing += [w for w in rng(n) if w % 2 != 0 and w < n - 1]
             else:
-                bot_crossing += [w for w in rng(n) if w % 2 != 0 and 0 < w < n_min * 2 - 1]
-                bot_crossing += [w for w in rng(n) if w % 2 == 0 and n > w > n_min * 2 - 1]
+                bot_crossing += [
+                    w for w in rng(n) if w % 2 != 0 and 0 < w < n_min * 2 - 1
+                ]
+                bot_crossing += [
+                    w for w in rng(n) if w % 2 == 0 and n > w > n_min * 2 - 1
+                ]
                 top_crossing += [w for w in rng(n) if w % 2 != 0 and w < n - 1]
         else:
             top_bridge.append(n1_end)
             top_crossing += [w for w in rng(n) if w % 2 != 0 and 0 < w < n_min * 2 - 1]
-            top_crossing += [w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1]
+            top_crossing += [
+                w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1
+            ]
             bot_crossing += [w for w in rng(n) if w % 2 != 0 and w < n]
     else:
         bot_bridge.append(n2_end)
         if N1 % 2 == 0:
             bot_bridge.append(n1_end)
             top_crossing += [w for w in rng(n) if w % 2 != 0 and 0 < w < n - 1]
-            bot_crossing += [w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1]
+            bot_crossing += [
+                w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1
+            ]
             bot_crossing += [w for w in rng(n) if w % 2 != 0 and w < n_min * 2 - 1]
         else:
             top_bridge.append(n1_end)
             if N1 >= N2:
                 top_crossing += [w for w in rng(n) if w % 2 != 0 and w < n - 1]
                 bot_crossing += [w for w in rng(n) if w % 2 != 0 and w < n_min * 2 - 1]
-                bot_crossing += [w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1]
+                bot_crossing += [
+                    w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1
+                ]
             else:
-                top_crossing += [w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1]
+                top_crossing += [
+                    w for w in rng(n) if w % 2 == 0 and n - 1 > w > n_min * 2 - 1
+                ]
                 top_crossing += [w for w in rng(n) if w % 2 != 0 and w < n_min * 2 - 1]
                 bot_crossing += [w for w in rng(n) if w % 2 != 0 and w < n_min * 2]
-                bot_crossing += [w for w in rng(n) if w % 2 != 0 and n - 1 > w > n_min * 2 - 1]
+                bot_crossing += [
+                    w for w in rng(n) if w % 2 != 0 and n - 1 > w > n_min * 2 - 1
+                ]
     lr_bridge = [w - 1 for w in rng(1, n + 1) if w > 2 * n_min]
     lr_crossing = [w - 1 for w in rng(1, n + 1) if w % 2 != 0 and w < 2 * n_min]
 
@@ -342,34 +402,66 @@ def symmetric_transformer(
 
         if winding in bot_bridge:
             h = -r2 * math.sin(math.pi * (0.5 - 1 / sides))
-            add_winding(_zip([-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2], [h, h, h - width, h - width]))
+            add_winding(
+                _zip(
+                    [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2],
+                    [h, h, h - width, h - width],
+                )
+            )
         if winding in top_bridge:
             h = (r2 + v) * math.sin(math.pi * (0.5 - 1 / sides))
-            add_winding(_zip([-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2], [h, h, h - width, h - width]))
+            add_winding(
+                _zip(
+                    [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2],
+                    [h, h, h - width, h - width],
+                )
+            )
         if winding in lr_bridge:
             h_r = (r2 + v) * math.sin(math.pi * (0.5 - 1 / sides))
-            add_winding(_zip([h_r, h_r, h_r - width, h_r - width], [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2]))
+            add_winding(
+                _zip(
+                    [h_r, h_r, h_r - width, h_r - width],
+                    [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2],
+                )
+            )
             h_l = -r2 * math.sin(math.pi * (0.5 - 1 / sides))
-            add_winding(_zip([h_l, h_l, h_l - width, h_l - width], [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2]))
+            add_winding(
+                _zip(
+                    [h_l, h_l, h_l - width, h_l - width],
+                    [-sep_total / 2, sep_total / 2, sep_total / 2, -sep_total / 2],
+                )
+            )
 
         if winding in top_crossing:
             h = r1 * math.sin(math.pi * (0.5 - 1 / sides))
-            add_crossing(_routing_geometric_45(width, spacing, 0, h - width - spacing / 2, extend))
+            add_crossing(
+                _routing_geometric_45(
+                    width, spacing, 0, h - width - spacing / 2, extend
+                )
+            )
             ct = _routing_geometric_45(width, spacing, 0, h - width - spacing / 2, 0)
             add_winding(_mirror_x(ct))
         if winding in bot_crossing:
             h = (-r2 + s) * math.sin(math.pi * (0.5 - 1 / sides))
-            add_crossing(_routing_geometric_45(width, spacing, 0, h - width - spacing / 2, extend))
+            add_crossing(
+                _routing_geometric_45(
+                    width, spacing, 0, h - width - spacing / 2, extend
+                )
+            )
             ct = _routing_geometric_45(width, spacing, 0, h - width - spacing / 2, 0)
             add_winding(_mirror_x(ct))
         if winding in lr_crossing:
             h_r = r1 * math.sin(math.pi * (0.5 - 1 / sides))
-            cr = _routing_geometric_45(width, spacing, 0, h_r - width - spacing / 2, extend)
+            cr = _routing_geometric_45(
+                width, spacing, 0, h_r - width - spacing / 2, extend
+            )
             add_crossing([(y, x) for (x, y) in cr])
             cr = _routing_geometric_45(width, spacing, 0, h_r - width - spacing / 2, 0)
             add_winding([(-y, x) for (x, y) in cr])
             h_l = (-r2 + s) * math.sin(math.pi * (0.5 - 1 / sides))
-            cr = _routing_geometric_45(width, spacing, 0, h_l - width - spacing / 2, extend)
+            cr = _routing_geometric_45(
+                width, spacing, 0, h_l - width - spacing / 2, extend
+            )
             add_crossing([(y, x) for (x, y) in cr])
             cr = _routing_geometric_45(width, spacing, 0, h_l - width - spacing / 2, 0)
             add_winding([(-y, x) for (x, y) in cr])
@@ -377,16 +469,80 @@ def symmetric_transformer(
         h_top = r1 * math.sin(math.pi * (0.5 - 1 / sides))
         h_bot = (-r2 + s) * math.sin(math.pi * (0.5 - 1 / sides))
         if winding in top_crossing:
-            _via_array_at(c, via_component, -sep_total / 2 - width / 2, h_top - 3 * width / 2 - spacing, extend, width, via_enclosure)
-            _via_array_at(c, via_component, sep_total / 2 + width / 2, h_top - width / 2, extend, width, via_enclosure)
+            _via_array_at(
+                c,
+                via_component,
+                -sep_total / 2 - width / 2,
+                h_top - 3 * width / 2 - spacing,
+                extend,
+                width,
+                via_enclosure,
+            )
+            _via_array_at(
+                c,
+                via_component,
+                sep_total / 2 + width / 2,
+                h_top - width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
         if winding in bot_crossing:
-            _via_array_at(c, via_component, -sep_total / 2 - width / 2, h_bot - 3 * width / 2 - spacing, extend, width, via_enclosure)
-            _via_array_at(c, via_component, sep_total / 2 + width / 2, h_bot - width / 2, extend, width, via_enclosure)
+            _via_array_at(
+                c,
+                via_component,
+                -sep_total / 2 - width / 2,
+                h_bot - 3 * width / 2 - spacing,
+                extend,
+                width,
+                via_enclosure,
+            )
+            _via_array_at(
+                c,
+                via_component,
+                sep_total / 2 + width / 2,
+                h_bot - width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
         if winding in lr_crossing:
-            _via_array_at(c, via_component, h_bot - 3 * width / 2 - spacing, -sep_total / 2 - width / 2, extend, width, via_enclosure)
-            _via_array_at(c, via_component, h_bot - width / 2, sep_total / 2 + width / 2, extend, width, via_enclosure)
-            _via_array_at(c, via_component, h_top - 3 * width / 2 - spacing, -sep_total / 2 - width / 2, extend, width, via_enclosure)
-            _via_array_at(c, via_component, h_top - width / 2, sep_total / 2 + width / 2, extend, width, via_enclosure)
+            _via_array_at(
+                c,
+                via_component,
+                h_bot - 3 * width / 2 - spacing,
+                -sep_total / 2 - width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
+            _via_array_at(
+                c,
+                via_component,
+                h_bot - width / 2,
+                sep_total / 2 + width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
+            _via_array_at(
+                c,
+                via_component,
+                h_top - 3 * width / 2 - spacing,
+                -sep_total / 2 - width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
+            _via_array_at(
+                c,
+                via_component,
+                h_top - width / 2,
+                sep_total / 2 + width / 2,
+                extend,
+                width,
+                via_enclosure,
+            )
 
         r1 -= s
         r2 -= s
@@ -395,21 +551,57 @@ def symmetric_transformer(
         _ext = min(width, extend)
         if ends_bottom:
             x_ct = [-width / 2, -width / 2, width / 2, width / 2]
-            y_ct = [-d_out / 2 + width - _ext, -d_out / 2 + (spacing + width) * n_end, -d_out / 2 + (spacing + width) * n_end, -d_out / 2 + width - _ext]
-            x_ct1, y_ct1 = 0, -d_out / 2 + spacing * n_end + width * (n_end + 1) - width + _ext / 2
+            y_ct = [
+                -d_out / 2 + width - _ext,
+                -d_out / 2 + (spacing + width) * n_end,
+                -d_out / 2 + (spacing + width) * n_end,
+                -d_out / 2 + width - _ext,
+            ]
+            x_ct1, y_ct1 = (
+                0,
+                -d_out / 2 + spacing * n_end + width * (n_end + 1) - width + _ext / 2,
+            )
             x_ct2, y_ct2 = 0, -d_out / 2 + width / 2 + (width - _ext) / 2
         else:
             x_ct = [width / 2, width / 2, -width / 2, -width / 2]
-            y_ct = [d_out / 2 - width + _ext, d_out / 2 - (spacing + width) * n_end, d_out / 2 - (spacing + width) * n_end, d_out / 2 - width + _ext]
-            x_ct1, y_ct1 = 0, d_out / 2 - spacing * n_end - width * (n_end + 1) + width - _ext / 2
+            y_ct = [
+                d_out / 2 - width + _ext,
+                d_out / 2 - (spacing + width) * n_end,
+                d_out / 2 - (spacing + width) * n_end,
+                d_out / 2 - width + _ext,
+            ]
+            x_ct1, y_ct1 = (
+                0,
+                d_out / 2 - spacing * n_end - width * (n_end + 1) + width - _ext / 2,
+            )
             x_ct2, y_ct2 = 0, d_out / 2 - width / 2 - (width - _ext) / 2
         if n_end > 1:
             via_centers_tct.append((x_ct1, y_ct1))
             via_centers_tct.append((x_ct2, y_ct2))
-            xvp1 = [x_ct1 - width / 2, x_ct1 - width / 2, x_ct1 + width / 2, x_ct1 + width / 2]
-            yvp1 = [y_ct1 - _ext / 2, y_ct1 + _ext / 2, y_ct1 + _ext / 2, y_ct1 - _ext / 2]
-            xvp2 = [x_ct2 - width / 2, x_ct2 - width / 2, x_ct2 + width / 2, x_ct2 + width / 2]
-            yvp2 = [y_ct2 - _ext / 2, y_ct2 + _ext / 2, y_ct2 + _ext / 2, y_ct2 - _ext / 2]
+            xvp1 = [
+                x_ct1 - width / 2,
+                x_ct1 - width / 2,
+                x_ct1 + width / 2,
+                x_ct1 + width / 2,
+            ]
+            yvp1 = [
+                y_ct1 - _ext / 2,
+                y_ct1 + _ext / 2,
+                y_ct1 + _ext / 2,
+                y_ct1 - _ext / 2,
+            ]
+            xvp2 = [
+                x_ct2 - width / 2,
+                x_ct2 - width / 2,
+                x_ct2 + width / 2,
+                x_ct2 + width / 2,
+            ]
+            yvp2 = [
+                y_ct2 - _ext / 2,
+                y_ct2 + _ext / 2,
+                y_ct2 + _ext / 2,
+                y_ct2 - _ext / 2,
+            ]
             add_winding(_zip(xvp1, yvp1))
             add_crossing(_zip(xvp1, yvp1))
             add_crossing(_zip(xvp2, yvp2))
@@ -427,28 +619,87 @@ def symmetric_transformer(
     if center_tap_secondary:
         add_ct(n2_end, N2 % 2 != 0)
 
-    has_bottom_ct = (center_tap_primary and N1 % 2 == 0) or (center_tap_secondary and N2 % 2 != 0)
-    has_top_ct = (center_tap_primary and N1 % 2 != 0) or (center_tap_secondary and N2 % 2 == 0)
+    has_bottom_ct = (center_tap_primary and N1 % 2 == 0) or (
+        center_tap_secondary and N2 % 2 != 0
+    )
+    has_top_ct = (center_tap_primary and N1 % 2 != 0) or (
+        center_tap_secondary and N2 % 2 == 0
+    )
     bpx = ps + width if has_bottom_ct else (ps + width) / 2
     tpx = ps + width if has_top_ct else (ps + width) / 2
 
-    x_port_b = [-sep_total / 2, -bpx + width / 2, -bpx + width / 2, -bpx - width / 2, -bpx - width / 2, -sep_total / 2]
-    y_port_b = [-d_out / 2 + width, -d_out / 2 + width, -d_out / 2 - width, -d_out / 2 - width, -d_out / 2, -d_out / 2]
+    x_port_b = [
+        -sep_total / 2,
+        -bpx + width / 2,
+        -bpx + width / 2,
+        -bpx - width / 2,
+        -bpx - width / 2,
+        -sep_total / 2,
+    ]
+    y_port_b = [
+        -d_out / 2 + width,
+        -d_out / 2 + width,
+        -d_out / 2 - width,
+        -d_out / 2 - width,
+        -d_out / 2,
+        -d_out / 2,
+    ]
     if has_bottom_ct:
-        add_winding(_zip([-width / 2, -width / 2, width / 2, width / 2], [-d_out / 2 - width, -d_out / 2 + width, -d_out / 2 + width, -d_out / 2 - width]))
+        add_winding(
+            _zip(
+                [-width / 2, -width / 2, width / 2, width / 2],
+                [
+                    -d_out / 2 - width,
+                    -d_out / 2 + width,
+                    -d_out / 2 + width,
+                    -d_out / 2 - width,
+                ],
+            )
+        )
     add_winding(_zip(x_port_b, y_port_b))
     add_winding(_zip([-x for x in x_port_b], y_port_b))
 
-    x_port_t = [-sep_total / 2, -tpx + width / 2, -tpx + width / 2, -tpx - width / 2, -tpx - width / 2, -sep_total / 2]
-    y_port_t = [-d_out / 2 + width, -d_out / 2 + width, -d_out / 2 - width, -d_out / 2 - width, -d_out / 2, -d_out / 2]
+    x_port_t = [
+        -sep_total / 2,
+        -tpx + width / 2,
+        -tpx + width / 2,
+        -tpx - width / 2,
+        -tpx - width / 2,
+        -sep_total / 2,
+    ]
+    y_port_t = [
+        -d_out / 2 + width,
+        -d_out / 2 + width,
+        -d_out / 2 - width,
+        -d_out / 2 - width,
+        -d_out / 2,
+        -d_out / 2,
+    ]
     if has_top_ct:
-        add_winding(_zip([-width / 2, -width / 2, width / 2, width / 2], [d_out / 2 + width, d_out / 2 - width, d_out / 2 - width, d_out / 2 + width]))
+        add_winding(
+            _zip(
+                [-width / 2, -width / 2, width / 2, width / 2],
+                [
+                    d_out / 2 + width,
+                    d_out / 2 - width,
+                    d_out / 2 - width,
+                    d_out / 2 + width,
+                ],
+            )
+        )
     add_winding(_zip(x_port_t, [-y for y in y_port_t]))
     add_winding(_zip([-x for x in x_port_t], [-y for y in y_port_t]))
 
     ext_ct = min(width, extend)
     for cx, cy in via_centers_tct:
-        _add_via_array(c, via_component, cx, cy, width - 2 * via_enclosure, ext_ct - 2 * via_enclosure)
+        _add_via_array(
+            c,
+            via_component,
+            cx,
+            cy,
+            width - 2 * via_enclosure,
+            ext_ct - 2 * via_enclosure,
+        )
 
     bot_y = -d_out / 2 - width
     top_y = d_out / 2 + width
@@ -480,7 +731,25 @@ def symmetric_transformer(
     return c
 
 
-def _stacked_half(c, *, N, center_tap, d_out, sides, width, spacing, R1_start, extend, ps, winding_layer, crossing_layer, via_component, via_enclosure, sign, port_prefix):
+def _stacked_half(
+    c,
+    *,
+    N,
+    center_tap,
+    d_out,
+    sides,
+    width,
+    spacing,
+    R1_start,
+    extend,
+    ps,
+    winding_layer,
+    crossing_layer,
+    via_component,
+    via_enclosure,
+    sign,
+    port_prefix,
+):
     """One winding half of a stacked transformer, drawn onto `c` (gdsfactory9's
     `_stacked_half`). `sign=+1` places it at the bottom, `-1` flips every y."""
     pi = math.pi
@@ -537,11 +806,29 @@ def _stacked_half(c, *, N, center_tap, d_out, sides, width, spacing, R1_start, e
                 h = r1 * math.sin(pi * (0.5 - 1 / sides))
             else:
                 h = (-r2 + s) * math.sin(pi * (0.5 - 1 / sides))
-            add_c(_routing_geometric_45(width, spacing, 0, h - width - spacing / 2, extend))
-            add_w(_mirror_x(_routing_geometric_45(width, spacing, 0, h - width - spacing / 2, 0)))
-            for cx, cy in [(-sep_total / 2 - width / 2, h - 3 * width / 2 - spacing), (sep_total / 2 + width / 2, h - width / 2)]:
+            add_c(
+                _routing_geometric_45(
+                    width, spacing, 0, h - width - spacing / 2, extend
+                )
+            )
+            add_w(
+                _mirror_x(
+                    _routing_geometric_45(width, spacing, 0, h - width - spacing / 2, 0)
+                )
+            )
+            for cx, cy in [
+                (-sep_total / 2 - width / 2, h - 3 * width / 2 - spacing),
+                (sep_total / 2 + width / 2, h - width / 2),
+            ]:
                 dx = math.copysign(1, cx) * (extend - width) / 2
-                _add_via_array(c, via_component, cx + dx, sign * cy, extend - 2 * via_enclosure, width - 2 * via_enclosure)
+                _add_via_array(
+                    c,
+                    via_component,
+                    cx + dx,
+                    sign * cy,
+                    extend - 2 * via_enclosure,
+                    width - 2 * via_enclosure,
+                )
         r1 -= s
         r2 -= s
 
@@ -553,12 +840,22 @@ def _stacked_half(c, *, N, center_tap, d_out, sides, width, spacing, R1_start, e
             if N <= 2:
                 y_ct = [-d_out / 2, top, top, -d_out / 2]
             else:
-                y_ct = [-d_out / 2 + width - extend, top - extend, top - extend, -d_out / 2 + width - extend]
+                y_ct = [
+                    -d_out / 2 + width - extend,
+                    top - extend,
+                    top - extend,
+                    -d_out / 2 + width - extend,
+                ]
         else:
             if N <= 2:
                 y_ct = [-d_out / 2, -top, -top, -d_out / 2]
             else:
-                y_ct = [-d_out / 2 + width - extend, -top, -top, -d_out / 2 + width - extend]
+                y_ct = [
+                    -d_out / 2 + width - extend,
+                    -top,
+                    -top,
+                    -d_out / 2 + width - extend,
+                ]
         if N <= 2:
             add_w(_zip(x_ct, y_ct))
         else:
@@ -568,29 +865,129 @@ def _stacked_half(c, *, N, center_tap, d_out, sides, width, spacing, R1_start, e
                 x_ct1, y_ct1 = 0, top - extend / 2
                 x_ct2, y_ct2 = 0, -d_out / 2 + width / 2 + (width - extend) / 2
             else:
-                x_ct1, y_ct1 = 0, -d_out / 2 + spacing * (N - 1) + width * N - width + extend / 2
+                x_ct1, y_ct1 = (
+                    0,
+                    -d_out / 2 + spacing * (N - 1) + width * N - width + extend / 2,
+                )
                 x_ct2, y_ct2 = 0, -d_out / 2 + width - extend / 2
             for xc, yc in [(x_ct1, y_ct1), (x_ct2, y_ct2)]:
-                add_w(_zip([xc - width / 2, xc - width / 2, xc + width / 2, xc + width / 2], [yc - extend / 2, yc + extend / 2, yc + extend / 2, yc - extend / 2]))
-                add_c(_zip([xc - width / 2, xc - width / 2, xc + width / 2, xc + width / 2], [yc - extend / 2, yc + extend / 2, yc + extend / 2, yc - extend / 2]))
-                _add_via_array(c, via_component, xc, sign * yc, width - 2 * via_enclosure, extend - 2 * via_enclosure)
+                add_w(
+                    _zip(
+                        [
+                            xc - width / 2,
+                            xc - width / 2,
+                            xc + width / 2,
+                            xc + width / 2,
+                        ],
+                        [
+                            yc - extend / 2,
+                            yc + extend / 2,
+                            yc + extend / 2,
+                            yc - extend / 2,
+                        ],
+                    )
+                )
+                add_c(
+                    _zip(
+                        [
+                            xc - width / 2,
+                            xc - width / 2,
+                            xc + width / 2,
+                            xc + width / 2,
+                        ],
+                        [
+                            yc - extend / 2,
+                            yc + extend / 2,
+                            yc + extend / 2,
+                            yc - extend / 2,
+                        ],
+                    )
+                )
+                _add_via_array(
+                    c,
+                    via_component,
+                    xc,
+                    sign * yc,
+                    width - 2 * via_enclosure,
+                    extend - 2 * via_enclosure,
+                )
 
     pxo = ps + width if center_tap else (ps + width) / 2
-    x_port = [-sep_total / 2, -pxo + width / 2, -pxo + width / 2, -pxo - width / 2, -pxo - width / 2, -sep_total / 2]
-    y_port = [-d_out / 2 + width, -d_out / 2 + width, -d_out / 2 - width, -d_out / 2 - width, -d_out / 2, -d_out / 2]
+    x_port = [
+        -sep_total / 2,
+        -pxo + width / 2,
+        -pxo + width / 2,
+        -pxo - width / 2,
+        -pxo - width / 2,
+        -sep_total / 2,
+    ]
+    y_port = [
+        -d_out / 2 + width,
+        -d_out / 2 + width,
+        -d_out / 2 - width,
+        -d_out / 2 - width,
+        -d_out / 2,
+        -d_out / 2,
+    ]
     if center_tap:
-        add_w(_zip([-width / 2, -width / 2, width / 2, width / 2], [-d_out / 2 - width, -d_out / 2 + width, -d_out / 2 + width, -d_out / 2 - width]))
+        add_w(
+            _zip(
+                [-width / 2, -width / 2, width / 2, width / 2],
+                [
+                    -d_out / 2 - width,
+                    -d_out / 2 + width,
+                    -d_out / 2 + width,
+                    -d_out / 2 - width,
+                ],
+            )
+        )
     add_w(_zip(x_port, y_port))
     add_w(_zip([-x for x in x_port], y_port))
     port_marker_y = sign * (-d_out / 2 - width)
     orientation = 270.0 if sign > 0 else 90.0
-    electrical_port(c, f"{port_prefix}+", -pxo, port_marker_y, orientation, width, winding)
-    electrical_port(c, f"{port_prefix}-", pxo, port_marker_y, orientation, width, winding)
+    electrical_port(
+        c, f"{port_prefix}+", -pxo, port_marker_y, orientation, width, winding
+    )
+    electrical_port(
+        c, f"{port_prefix}-", pxo, port_marker_y, orientation, width, winding
+    )
     if center_tap:
-        electrical_port(c, f"CT_{port_prefix}", 0, port_marker_y, orientation, width, get_layer(ct_port_layer))
+        electrical_port(
+            c,
+            f"CT_{port_prefix}",
+            0,
+            port_marker_y,
+            orientation,
+            width,
+            get_layer(ct_port_layer),
+        )
 
 
-def stacked_transformer(d_out=150.0, N1=3, N2=3, sides=8, width=10.0, spacing=2.0, center_tap_primary=False, center_tap_secondary=False, via_extent=0.0, port_spacing=0.0, via_primary="via3", via_secondary="via1", resistance=0.5777, inductance=33.303e-12, add_pgs=False, pgs_diameter=180.0, pgs_width=4.0, pgs_spacing=2.0, layer_winding_primary="M4", layer_crossing_primary="M3", layer_winding_secondary="M2", layer_crossing_secondary="M1", layers_pgs=()):
+def stacked_transformer(
+    d_out=150.0,
+    N1=3,
+    N2=3,
+    sides=8,
+    width=10.0,
+    spacing=2.0,
+    center_tap_primary=False,
+    center_tap_secondary=False,
+    via_extent=0.0,
+    port_spacing=0.0,
+    via_primary="via3",
+    via_secondary="via1",
+    resistance=0.5777,
+    inductance=33.303e-12,
+    add_pgs=False,
+    pgs_diameter=180.0,
+    pgs_width=4.0,
+    pgs_spacing=2.0,
+    layer_winding_primary="M4",
+    layer_crossing_primary="M3",
+    layer_winding_secondary="M2",
+    layer_crossing_secondary="M1",
+    layers_pgs=(),
+):
     """Stacked transformer.
 
     The primary winding sits on layer_winding_primary with
@@ -671,23 +1068,51 @@ def stacked_transformer(d_out=150.0, N1=3, N2=3, sides=8, width=10.0, spacing=2.
 
     via_primary = gf.get_component(via_primary)
     _, via_p_h, via_p_enclosure, _, via_p_pitch_y = _via_component_info(via_primary)
-    extend_primary = via_extent or 2 * (via_p_h + via_p_enclosure) + (via_p_pitch_y - via_p_h)
+    extend_primary = via_extent or 2 * (via_p_h + via_p_enclosure) + (
+        via_p_pitch_y - via_p_h
+    )
 
     via_secondary = gf.get_component(via_secondary)
     _, via_s_h, via_s_enclosure, _, via_s_pitch_y = _via_component_info(via_secondary)
-    extend_secondary = via_extent or 2 * (via_s_h + via_s_enclosure) + (via_s_pitch_y - via_s_h)
+    extend_secondary = via_extent or 2 * (via_s_h + via_s_enclosure) + (
+        via_s_pitch_y - via_s_h
+    )
 
     _stacked_half(
-        c, N=N1, center_tap=center_tap_primary, d_out=d_out, sides=sides, width=width, spacing=spacing,
-        R1_start=r1_init, extend=extend_primary, ps=ps, winding_layer=layer_winding_primary,
-        crossing_layer=layer_crossing_primary, via_component=via_primary, via_enclosure=via_p_enclosure,
-        sign=1, port_prefix="P",
+        c,
+        N=N1,
+        center_tap=center_tap_primary,
+        d_out=d_out,
+        sides=sides,
+        width=width,
+        spacing=spacing,
+        R1_start=r1_init,
+        extend=extend_primary,
+        ps=ps,
+        winding_layer=layer_winding_primary,
+        crossing_layer=layer_crossing_primary,
+        via_component=via_primary,
+        via_enclosure=via_p_enclosure,
+        sign=1,
+        port_prefix="P",
     )
     _stacked_half(
-        c, N=N2, center_tap=center_tap_secondary, d_out=d_out, sides=sides, width=width, spacing=spacing,
-        R1_start=r1_init, extend=extend_secondary, ps=ps, winding_layer=layer_winding_secondary,
-        crossing_layer=layer_crossing_secondary, via_component=via_secondary, via_enclosure=via_s_enclosure,
-        sign=-1, port_prefix="S",
+        c,
+        N=N2,
+        center_tap=center_tap_secondary,
+        d_out=d_out,
+        sides=sides,
+        width=width,
+        spacing=spacing,
+        R1_start=r1_init,
+        extend=extend_secondary,
+        ps=ps,
+        winding_layer=layer_winding_secondary,
+        crossing_layer=layer_crossing_secondary,
+        via_component=via_secondary,
+        via_enclosure=via_s_enclosure,
+        sign=-1,
+        port_prefix="S",
     )
 
     if add_pgs:

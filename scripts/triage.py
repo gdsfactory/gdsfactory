@@ -74,7 +74,9 @@ MAX_NETS_DISPLAY = 200
 UPSTREAM_GF9_REPO = "https://github.com/gdsfactory/gdsfactory"
 UPSTREAM_GF9_TAG = "v9.51.0"
 UPSTREAM_GF9_BLOB = f"{UPSTREAM_GF9_REPO}/blob/{UPSTREAM_GF9_TAG}"
-UPSTREAM_GF9_TARBALL = f"{UPSTREAM_GF9_REPO}/archive/refs/tags/{UPSTREAM_GF9_TAG}.tar.gz"
+UPSTREAM_GF9_TARBALL = (
+    f"{UPSTREAM_GF9_REPO}/archive/refs/tags/{UPSTREAM_GF9_TAG}.tar.gz"
+)
 _UPSTREAM_GF9_LOCK = threading.Lock()
 _UPSTREAM_GF9_RESOLVERS: dict[Path, "_UpstreamSourceResolver"] = {}
 
@@ -96,7 +98,9 @@ def _mkdir_p(path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def parse_ledger_failures(ledger_path: Path) -> tuple[dict[str, str], list[dict[str, str]]]:
+def parse_ledger_failures(
+    ledger_path: Path,
+) -> tuple[dict[str, str], list[dict[str, str]]]:
     """Parse the latest run metadata and red rows from `ported/tests/LEDGER.md`."""
     if not ledger_path.exists():
         return {}, []
@@ -108,7 +112,9 @@ def parse_ledger_failures(ledger_path: Path) -> tuple[dict[str, str], list[dict[
         re.MULTILINE,
     )
     if run_match:
-        date, commit, passed, failed, errors, import_errors, skipped = run_match.groups()
+        date, commit, passed, failed, errors, import_errors, skipped = (
+            run_match.groups()
+        )
         meta = {
             "date": date,
             "commit": commit,
@@ -166,7 +172,13 @@ def _extract_parity_dict(text: str) -> dict[str, str]:
 def parse_parity_log_details(log_path: Path) -> dict[str, Any]:
     """Parse `target/parity.log` for seed, divergences, slivers, and advisory rejections."""
     if not log_path.exists():
-        return {"exists": False, "seed": None, "divergences": {}, "slivers": set(), "advisory": {}}
+        return {
+            "exists": False,
+            "seed": None,
+            "divergences": {},
+            "slivers": set(),
+            "advisory": {},
+        }
     text = log_path.read_text(encoding="utf-8", errors="replace")
     seed_match = re.search(r"parity seed:\s*(\S+)", text) or re.search(
         r"--hypothesis-seed=(\S+)", text
@@ -382,9 +394,15 @@ def ensure_upstream_gf9_source(
             return cache_dir
         try:
             _mkdir_p(cache_dir.parent)
-            with urllib.request.urlopen(UPSTREAM_GF9_TARBALL, timeout=timeout_s) as resp:
+            with urllib.request.urlopen(
+                UPSTREAM_GF9_TARBALL, timeout=timeout_s
+            ) as resp:
                 data = resp.read()
-            tmp_dir = Path(tempfile.mkdtemp(prefix=f"upstream-{UPSTREAM_GF9_TAG}-", dir=cache_dir.parent))
+            tmp_dir = Path(
+                tempfile.mkdtemp(
+                    prefix=f"upstream-{UPSTREAM_GF9_TAG}-", dir=cache_dir.parent
+                )
+            )
             try:
                 with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
                     for member in tf.getmembers():
@@ -401,7 +419,9 @@ def ensure_upstream_gf9_source(
                         dest = tmp_dir.joinpath(*parts[1:])
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         dest.write_bytes(extracted.read())
-                (tmp_dir / ".ready").write_text(f"{UPSTREAM_GF9_TAG}\n", encoding="utf-8")
+                (tmp_dir / ".ready").write_text(
+                    f"{UPSTREAM_GF9_TAG}\n", encoding="utf-8"
+                )
                 if cache_dir.exists():
                     shutil.rmtree(cache_dir)
                 tmp_dir.rename(cache_dir)
@@ -462,7 +482,9 @@ class _UpstreamSourceResolver:
             defs = [
                 node
                 for node in tree.body
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                if isinstance(
+                    node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                )
                 and node.name == attr
             ]
             if defs:
@@ -478,9 +500,13 @@ class _UpstreamSourceResolver:
                         orig = alias.name
                         if node.level > 0:
                             is_pkg = f.name == "__init__.py"
-                            pkg_parts = list(mod_parts) if is_pkg else list(mod_parts[:-1])
+                            pkg_parts = (
+                                list(mod_parts) if is_pkg else list(mod_parts[:-1])
+                            )
                             up = node.level - 1
-                            target_mod = pkg_parts[: len(pkg_parts) - up] if up else pkg_parts
+                            target_mod = (
+                                pkg_parts[: len(pkg_parts) - up] if up else pkg_parts
+                            )
                             if node.module:
                                 target_mod += node.module.split(".")
                         else:
@@ -503,7 +529,8 @@ class _UpstreamSourceResolver:
                 methods = [
                     item
                     for item in cls_node.body
-                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == attr
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and item.name == attr
                 ]
                 if methods:
                     non_overloads = [n for n in methods if not _is_overload(n)]
@@ -531,7 +558,9 @@ class _UpstreamSourceResolver:
                                 and node.value.args
                                 and isinstance(node.value.args[0], ast.Name)
                             ):
-                                res = self._find(mod_parts, node.value.args[0].id, depth + 1)
+                                res = self._find(
+                                    mod_parts, node.value.args[0].id, depth + 1
+                                )
                                 if res is not None:
                                     return res
                             return (f, node, lines)
@@ -578,7 +607,9 @@ def _get_upstream_gf9_resolver(
     *,
     upstream_src: Path | None = None,
 ) -> _UpstreamSourceResolver | None:
-    src_root = upstream_src if upstream_src is not None else ensure_upstream_gf9_source(root)
+    src_root = (
+        upstream_src if upstream_src is not None else ensure_upstream_gf9_source(root)
+    )
     if src_root is None or not (src_root / "gdsfactory").is_dir():
         return None
     key = src_root.resolve()
@@ -611,7 +642,9 @@ def scan_mirrors(
         source_lines = text.splitlines(keepends=True)
         rel = str(path.relative_to(root))
         for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 continue
             for dec in node.decorator_list:
                 if not (
@@ -649,13 +682,17 @@ def scan_mirrors(
 
                 raw_doc = ast.get_docstring(node, clean=False)
                 doc_desc, doc_example = gen_api_docs.extract_docstring_example(raw_doc)
-                up_info = up_resolver.resolve(up_path) if up_resolver is not None else None
+                up_info = (
+                    up_resolver.resolve(up_path) if up_resolver is not None else None
+                )
                 found.append(
                     {
                         "id": f"{rel}:{node.name}:{dec.lineno}",
                         "path": up_path,
                         "name": node.name,
-                        "kind": "class" if isinstance(node, ast.ClassDef) else "function",
+                        "kind": "class"
+                        if isinstance(node, ast.ClassDef)
+                        else "function",
                         "file": rel,
                         "line": dec.lineno,
                         "end_line": dec.end_lineno or dec.lineno,
@@ -675,7 +712,14 @@ def scan_mirrors(
                 )
 
     rank = {"review": 0, "type_divergence": 1, "pending": 2, "diverged": 3, "clean": 4}
-    found.sort(key=lambda item: (rank[item["bucket"]], item["path"], item["file"], item["line"]))
+    found.sort(
+        key=lambda item: (
+            rank[item["bucket"]],
+            item["path"],
+            item["file"],
+            item["line"],
+        )
+    )
     return found
 
 
@@ -733,7 +777,11 @@ def _format_mirrors_decorator(
 
     if not parts:
         return f"{indent}@mirrors({json.dumps(up_path)})"
-    return f"{indent}@mirrors(\n{inner}{json.dumps(up_path)},\n" + "\n".join(parts) + f"\n{indent})"
+    return (
+        f"{indent}@mirrors(\n{inner}{json.dumps(up_path)},\n"
+        + "\n".join(parts)
+        + f"\n{indent})"
+    )
 
 
 def update_mirrors_decorator(
@@ -752,10 +800,18 @@ def update_mirrors_decorator(
     # identifies a scanned decorator, not an arbitrary filesystem path.
     pkg_dir = root / "python/gdsfactory"
     target = next(
-        (p.resolve() for p in pkg_dir.rglob("*.py") if str(p.relative_to(root)) == file_rel),
+        (
+            p.resolve()
+            for p in pkg_dir.rglob("*.py")
+            if str(p.relative_to(root)) == file_rel
+        ),
         None,
     )
-    if target is None or not target.is_relative_to(pkg_dir.resolve()) or not target.is_file():
+    if (
+        target is None
+        or not target.is_relative_to(pkg_dir.resolve())
+        or not target.is_file()
+    ):
         raise ValueError(f"invalid target file: {file_rel!r}")
 
     def clean_dict(val: Any, label: str) -> dict[str, str]:
@@ -840,7 +896,9 @@ def update_mirrors_decorator(
             break
 
     if match_node is None or match_dec is None or match_dec.end_lineno is None:
-        raise ValueError(f"@mirrors({up_path!r}) on {func_name} not found in {file_rel}")
+        raise ValueError(
+            f"@mirrors({up_path!r}) on {func_name} not found in {file_rel}"
+        )
 
     # Validate that each disposition makes sense for the local and gdsfactory9 signatures.
     seen: dict[str, str] = {}
@@ -854,7 +912,9 @@ def update_mirrors_decorator(
     ):
         for arg in keys:
             if arg in seen:
-                raise ValueError(f"argument {arg!r} listed in both {seen[arg]!r} and {kind!r}")
+                raise ValueError(
+                    f"argument {arg!r} listed in both {seen[arg]!r} and {kind!r}"
+                )
             seen[arg] = kind
 
     local_params = {p for p in _node_params(match_node) if not p.startswith("*")}
@@ -875,11 +935,15 @@ def update_mirrors_decorator(
         if arg not in local_params:
             raise ValueError(f"adds[{arg!r}] is not a parameter of {func_name}")
         if up_params is not None and arg in up_params and arg not in existing_adds:
-            raise ValueError(f"adds[{arg!r}] already exists in gdsfactory9 {UPSTREAM_GF9_TAG}")
+            raise ValueError(
+                f"adds[{arg!r}] already exists in gdsfactory9 {UPSTREAM_GF9_TAG}"
+            )
 
     for arg in type_divergence:
         if arg != "return" and arg not in local_params:
-            raise ValueError(f"type_divergence[{arg!r}] is not a parameter of {func_name}")
+            raise ValueError(
+                f"type_divergence[{arg!r}] is not a parameter of {func_name}"
+            )
         if (
             arg != "return"
             and up_params is not None
@@ -909,23 +973,28 @@ def update_mirrors_decorator(
                 f"alternative[{arg!r}] target {replacement!r} is not a parameter of {func_name}"
             )
         if replacement == arg:
-            raise ValueError(f"alternative[{arg!r}] target cannot match the argument name")
+            raise ValueError(
+                f"alternative[{arg!r}] target cannot match the argument name"
+            )
 
     lines = src.splitlines(keepends=True)
     start_idx = match_dec.lineno - 1
     end_idx = match_dec.end_lineno
     first_line = lines[start_idx]
     indent = first_line[: len(first_line) - len(first_line.lstrip(" \t"))]
-    replacement = _format_mirrors_decorator(
-        indent,
-        up_path,
-        alternative=alternative,
-        pending=pending,
-        removed=removed,
-        review=review,
-        type_divergence=type_divergence,
-        adds=adds,
-    ) + "\n"
+    replacement = (
+        _format_mirrors_decorator(
+            indent,
+            up_path,
+            alternative=alternative,
+            pending=pending,
+            removed=removed,
+            review=review,
+            type_divergence=type_divergence,
+            adds=adds,
+        )
+        + "\n"
+    )
 
     new_src = "".join(lines[:start_idx]) + replacement + "".join(lines[end_idx:])
     # Verify valid Python syntax before writing.
@@ -1114,7 +1183,9 @@ def run_example_code(source: str, *, timeout_s: int = 30) -> dict[str, Any]:
             "stdout": proc.stdout or "",
             "result": None,
             "images": [],
-            "error": (proc.stderr or f"subprocess exited with code {proc.returncode}").strip(),
+            "error": (
+                proc.stderr or f"subprocess exited with code {proc.returncode}"
+            ).strip(),
             "elapsed_s": elapsed,
         }
     try:
@@ -1241,7 +1312,9 @@ def _summarize_netlist_diff(
     if instances_match:
         parts.append(f"instances match ({ours_total_inst})")
     else:
-        parts.append(f"instances: gdsfactory10 {ours_total_inst} vs ref {ref_total_inst}")
+        parts.append(
+            f"instances: gdsfactory10 {ours_total_inst} vs ref {ref_total_inst}"
+        )
     if ports_match:
         parts.append(f"ports match ({ours_ports})")
     else:
@@ -1276,7 +1349,9 @@ def _compare_netlist_dicts(
             "component": comp_leaf,
             "ours": ours_counts.get(comp_leaf, 0),
             "ref": ref_counts.get(comp_leaf, 0),
-            "status": "same" if ours_counts.get(comp_leaf, 0) == ref_counts.get(comp_leaf, 0) else "differs",
+            "status": "same"
+            if ours_counts.get(comp_leaf, 0) == ref_counts.get(comp_leaf, 0)
+            else "differs",
         }
         for comp_leaf in sorted(set(ours_counts) | set(ref_counts))
     ]
@@ -1319,7 +1394,8 @@ def _compare_netlist_dicts(
             "ref": ref_nets[:MAX_NETS_DISPLAY],
             "ours_total": len(ours_nets),
             "ref_total": len(ref_nets),
-            "truncated": len(ours_nets) > MAX_NETS_DISPLAY or len(ref_nets) > MAX_NETS_DISPLAY,
+            "truncated": len(ours_nets) > MAX_NETS_DISPLAY
+            or len(ref_nets) > MAX_NETS_DISPLAY,
         },
     }
 
@@ -1335,7 +1411,9 @@ def compare_netlist(
     if not SAFE_NAME_RE.match(cell_name):
         raise ValueError(f"invalid cell name: {cell_name!r}")
 
-    netlist_dir = ref_dir if ref_dir is not None else root / "tests/test-data-regression"
+    netlist_dir = (
+        ref_dir if ref_dir is not None else root / "tests/test-data-regression"
+    )
     ref_path = netlist_dir / f"test_netlists_{cell_name}_.yml"
     if not ref_path.exists():
         return {
@@ -1368,7 +1446,10 @@ def compare_netlist(
 
         loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
         want_nl = yaml.load(ref_path.read_text(encoding="utf-8"), Loader=loader) or {}
-        got_nl = comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer) or {}
+        got_nl = (
+            comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer)
+            or {}
+        )
     except Exception as err:  # noqa: BLE001
         return {
             "status": "error",
@@ -1385,8 +1466,7 @@ def check_netlist_ref_live(
 ) -> dict[str, dict[str, Any]]:
     """Compare netlists for `cell_names` against recorded reference netlists."""
     return {
-        name: compare_netlist(name, root=root, ref_dir=ref_dir)
-        for name in cell_names
+        name: compare_netlist(name, root=root, ref_dir=ref_dir) for name in cell_names
     }
 
 
@@ -1465,7 +1545,8 @@ def _format_gds_diff_reason(
     if diff_res.layers:
         total_xor = sum(layer.xor_area for layer in diff_res.layers)
         layer_summary = ", ".join(
-            f"{l.layer[0]}/{l.layer[1]} ({l.xor_area:.4g} µm²)" for l in diff_res.layers[:4]
+            f"{l.layer[0]}/{l.layer[1]} ({l.xor_area:.4g} µm²)"
+            for l in diff_res.layers[:4]
         )
         if len(diff_res.layers) > 4:
             layer_summary += f", +{len(diff_res.layers) - 4} more"
@@ -1494,7 +1575,9 @@ def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
         label_diff = None
         if not res.layers:
             try:
-                label_diff = _compare_labels(read_top_cell(ref_path), read_top_cell(out_path))
+                label_diff = _compare_labels(
+                    read_top_cell(ref_path), read_top_cell(out_path)
+                )
             except Exception:  # noqa: BLE001
                 label_diff = None
         return name, {
@@ -1502,10 +1585,16 @@ def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
             "xor_area": total_xor,
             "reason": _format_gds_diff_reason(res, label_diff),
         }
-    return name, {"status": "same", "xor_area": 0.0, "reason": "identical to reference GDS"}
+    return name, {
+        "status": "same",
+        "xor_area": 0.0,
+        "reason": "identical to reference GDS",
+    }
 
 
-def check_gds_ref_live(cell_names: list[str], ref_dir: Path = REF_GDS_DIR) -> dict[str, dict[str, Any]]:
+def check_gds_ref_live(
+    cell_names: list[str], ref_dir: Path = REF_GDS_DIR
+) -> dict[str, dict[str, Any]]:
     """Run Rust `gf.difftest.diff` for `cell_names` against committed reference GDS."""
     import gdsfactory as gf
 
@@ -1517,7 +1606,10 @@ def check_gds_ref_live(cell_names: list[str], ref_dir: Path = REF_GDS_DIR) -> di
             for name in cell_names:
                 ref = ref_dir / f"{name}.gds"
                 if not ref.exists():
-                    results[name] = {"status": "no_ref", "reason": "no committed reference GDS"}
+                    results[name] = {
+                        "status": "no_ref",
+                        "reason": "no committed reference GDS",
+                    }
                     continue
                 try:
                     comp = build_cell(name)
@@ -1525,7 +1617,10 @@ def check_gds_ref_live(cell_names: list[str], ref_dir: Path = REF_GDS_DIR) -> di
                     gf.write_gds([comp], out)
                     jobs.append((name, str(ref), out))
                 except Exception as err:  # noqa: BLE001
-                    results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
+                    results[name] = {
+                        "status": "error",
+                        "reason": f"{type(err).__name__}: {err}",
+                    }
 
         if len(jobs) > 4:
             workers = min(os.cpu_count() or 4, 8)
@@ -1667,8 +1762,16 @@ def check_all_live(
     import gdsfactory as gf
     from gdsfactory.get_netlist import legacy_namer
 
-    gds_dir = ref_gds_dir if ref_gds_dir is not None else root / "vendor/gdsfactory-test-data/gds"
-    nl_dir = ref_netlist_dir if ref_netlist_dir is not None else root / "tests/test-data-regression"
+    gds_dir = (
+        ref_gds_dir
+        if ref_gds_dir is not None
+        else root / "vendor/gdsfactory-test-data/gds"
+    )
+    nl_dir = (
+        ref_netlist_dir
+        if ref_netlist_dir is not None
+        else root / "tests/test-data-regression"
+    )
 
     gds_results: dict[str, dict[str, Any]] = {}
     nl_results: dict[str, dict[str, Any]] = {}
@@ -1698,7 +1801,10 @@ def check_all_live(
                         gf.write_gds([comp], out)
                         gds_jobs.append((name, str(ref_gds), out))
                     except Exception as err:  # noqa: BLE001
-                        gds_results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
+                        gds_results[name] = {
+                            "status": "error",
+                            "reason": f"{type(err).__name__}: {err}",
+                        }
                 else:
                     try:
                         out = os.path.join(tmp, f"{name}.gds")
@@ -1706,19 +1812,29 @@ def check_all_live(
                         built_ours_gds[name] = out
                         need_up_gds.add(name)
                     except Exception as err:  # noqa: BLE001
-                        gds_results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
+                        gds_results[name] = {
+                            "status": "error",
+                            "reason": f"{type(err).__name__}: {err}",
+                        }
 
                 if ref_nl.exists():
-                    nl_results[name] = compare_netlist(name, root=root, ref_dir=nl_dir, comp=comp)
+                    nl_results[name] = compare_netlist(
+                        name, root=root, ref_dir=nl_dir, comp=comp
+                    )
                 else:
                     need_up_nl.add(name)
                     try:
                         built_ours_nl[name] = (
-                            comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer)
+                            comp.get_netlist(
+                                on_multi_connect="ignore", instance_namer=legacy_namer
+                            )
                             or {}
                         )
                     except Exception as err:  # noqa: BLE001
-                        nl_results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
+                        nl_results[name] = {
+                            "status": "error",
+                            "reason": f"{type(err).__name__}: {err}",
+                        }
                         need_up_nl.discard(name)
 
         # Single batched gdsfactory9 fallback for any cells lacking committed refs.
@@ -1732,9 +1848,15 @@ def check_all_live(
         for name in sorted(need_up_gds):
             up_entry = up_batch.get(name)
             if up_entry is None:
-                gds_results[name] = {"status": "no_ref", "reason": "no committed reference GDS"}
+                gds_results[name] = {
+                    "status": "no_ref",
+                    "reason": "no committed reference GDS",
+                }
             elif up_entry.get("status") != "ok":
-                gds_results[name] = {"status": "no_ref", "reason": up_entry.get("reason", "no gdsfactory9 GDS")}
+                gds_results[name] = {
+                    "status": "no_ref",
+                    "reason": up_entry.get("reason", "no gdsfactory9 GDS"),
+                }
             elif up_entry.get("gds"):
                 gds_jobs.append((name, str(up_entry["gds"]), built_ours_gds[name]))
             else:
@@ -1770,7 +1892,9 @@ def check_all_live(
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("netlist_error", "gdsfactory9 component.get_netlist() failed"),
+                    "reason": up_entry.get(
+                        "netlist_error", "gdsfactory9 component.get_netlist() failed"
+                    ),
                 }
 
         if len(gds_jobs) > 4:
@@ -1943,8 +2067,10 @@ def run_cell_parity(
         )
     except subprocess.TimeoutExpired as err:
         elapsed = time.perf_counter() - t0
-        out = ((err.stdout or "") if isinstance(err.stdout, str) else "") + "\n" + (
-            (err.stderr or "") if isinstance(err.stderr, str) else ""
+        out = (
+            ((err.stdout or "") if isinstance(err.stdout, str) else "")
+            + "\n"
+            + ((err.stderr or "") if isinstance(err.stderr, str) else "")
         )
         return {
             "cell": cell_name,
@@ -1982,12 +2108,15 @@ def collect(
     live_netlist: bool | None = None,
     include_all_cells: bool | None = None,
     include_recorded: bool | None = None,
-    cached_live: tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None = None,
+    cached_live: tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]
+    | None = None,
     cached_parity: dict[str, dict[str, Any]] | None = None,
     only_cells: set[str] | None = None,
 ) -> dict[str, Any]:
     """Gather all divergences, errors, stale entries, skips and API review items."""
-    resolved_parity_log = parity_log if parity_log is not None else root / "target/parity.log"
+    resolved_parity_log = (
+        parity_log if parity_log is not None else root / "target/parity.log"
+    )
     div_path = root / "divergences.toml"
     docs_div_dir = root / "docs/migration/divergences"
     ledger_path = root / "ported/tests/LEDGER.md"
@@ -2008,7 +2137,9 @@ def collect(
     # the default (`target/parity.log`), so a local scan shows the same checks
     # as the CI export when the same input is on disk; `sources` names what
     # was read.
-    ledger_meta, ledger_failures = parse_ledger_failures(ledger_path) if use_recorded else ({}, [])
+    ledger_meta, ledger_failures = (
+        parse_ledger_failures(ledger_path) if use_recorded else ({}, [])
+    )
     parity_details = parse_parity_log_details(resolved_parity_log)
     parity_seed = parity_details["seed"]
     parity_log_cells = parity_details["divergences"]
@@ -2129,14 +2260,28 @@ def collect(
         st = res.get("status", "")
         if st == "same":
             if name in accepted and "parity" in accepted[name]["checks"]:
-                put_obs(name, "parity", "stale", res.get("reason") or "now passes randomized parity")
+                put_obs(
+                    name,
+                    "parity",
+                    "stale",
+                    res.get("reason") or "now passes randomized parity",
+                )
             else:
-                put_obs(name, "parity", "ok", res.get("reason") or "passed randomized parity")
+                put_obs(
+                    name,
+                    "parity",
+                    "ok",
+                    res.get("reason") or "passed randomized parity",
+                )
         elif st in {"differs", "error", "no_ref"}:
             put_obs(name, "parity", st, res.get("reason", ""))
 
     # Join observed findings with `divergences.toml`.
-    all_cells = sorted(only_cells) if only_cells is not None else sorted(set(all_cells) | set(observed))
+    all_cells = (
+        sorted(only_cells)
+        if only_cells is not None
+        else sorted(set(all_cells) | set(observed))
+    )
     up_ok = upstream_available()
     items: list[dict[str, Any]] = []
 
@@ -2158,7 +2303,11 @@ def collect(
             ob = obs.get(check)
             if ob is None:
                 if in_toml:
-                    checks[check] = {"status": "accepted", "accepted": True, "reason": ""}
+                    checks[check] = {
+                        "status": "accepted",
+                        "accepted": True,
+                        "reason": "",
+                    }
                 elif include_all and check == "gds" and not has_ref_gds:
                     has_no_ref = True
                     checks[check] = {
@@ -2179,13 +2328,25 @@ def collect(
                         if parity_seed is not None
                         else "passed parity sweep"
                     )
-                    checks[check] = {"status": "ok", "accepted": False, "reason": pass_msg}
+                    checks[check] = {
+                        "status": "ok",
+                        "accepted": False,
+                        "reason": pass_msg,
+                    }
                 elif include_all and (
                     (check == "parity" and not use_recorded and not parity_checked)
                     or (check == "gds" and not live_checked and not use_recorded)
-                    or (check == "netlist" and not live_netlist_checked and not use_recorded)
+                    or (
+                        check == "netlist"
+                        and not live_netlist_checked
+                        and not use_recorded
+                    )
                 ):
-                    checks[check] = {"status": "not_run", "accepted": False, "reason": ""}
+                    checks[check] = {
+                        "status": "not_run",
+                        "accepted": False,
+                        "reason": "",
+                    }
                 else:
                     checks[check] = {"status": "ok", "accepted": False, "reason": ""}
                 continue
@@ -2329,7 +2490,9 @@ def collect(
     }
 
     return {
-        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec="seconds"
+        ),
         "summary": summary,
         "sources": {
             "total_cells": len(items),
@@ -2338,7 +2501,9 @@ def collect(
             "divergences_toml": len(accepted),
             "ledger": ledger_meta or None,
             "parity_log": resolved_parity_log.name if parity_checked else None,
-            "parity_log_path": _display_path(resolved_parity_log, root) if parity_checked else None,
+            "parity_log_path": _display_path(resolved_parity_log, root)
+            if parity_checked
+            else None,
             "parity_seed": parity_seed,
             "parity_checked": parity_checked,
             "live_gds_checked": live_checked,
@@ -2383,15 +2548,21 @@ def _serialize_ports(ports: list[Any], *, is_ours: bool) -> dict[str, dict[str, 
     return out
 
 
-def _compare_ports(ours: dict[str, dict[str, Any]], theirs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+def _compare_ports(
+    ours: dict[str, dict[str, Any]], theirs: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     rows = []
     for name in sorted(set(ours) | set(theirs)):
         a = ours.get(name)
         b = theirs.get(name)
         if a is None:
-            rows.append({"name": name, "status": "missing_in_gdsf", "ours": None, "theirs": b})
+            rows.append(
+                {"name": name, "status": "missing_in_gdsf", "ours": None, "theirs": b}
+            )
         elif b is None:
-            rows.append({"name": name, "status": "extra_in_gdsf", "ours": a, "theirs": None})
+            rows.append(
+                {"name": name, "status": "extra_in_gdsf", "ours": a, "theirs": None}
+            )
         else:
             dx = abs(a["x"] - b["x"])
             dy = abs(a["y"] - b["y"])
@@ -2404,7 +2575,12 @@ def _compare_ports(ours: dict[str, dict[str, Any]], theirs: dict[str, dict[str, 
                     "status": "same" if same else "differs",
                     "ours": a,
                     "theirs": b,
-                    "delta": {"dx": round(dx, 4), "dy": round(dy, 4), "dw": round(dw, 4), "da": round(da, 2)},
+                    "delta": {
+                        "dx": round(dx, 4),
+                        "dy": round(dy, 4),
+                        "dw": round(dw, 4),
+                        "da": round(da, 2),
+                    },
                 }
             )
     return rows
@@ -2437,16 +2613,15 @@ def inspect_cell(
     meta_path = cell_cache / "meta.json"
     if not refresh and meta_path.exists():
         cached = json.loads(meta_path.read_text(encoding="utf-8"))
-        needs_label_upgrade = bool(cached.get("has_differences")) and "labels" not in cached
+        needs_label_upgrade = (
+            bool(cached.get("has_differences")) and "labels" not in cached
+        )
         if not needs_label_upgrade:
             nl_cached = cached.get("netlist")
-            needs_nl_upgrade = (
-                nl_cached is None
-                or (
-                    nl_cached.get("status") == "no_ref"
-                    and has_up
-                    and "upstream" not in str(nl_cached.get("reason", ""))
-                )
+            needs_nl_upgrade = nl_cached is None or (
+                nl_cached.get("status") == "no_ref"
+                and has_up
+                and "upstream" not in str(nl_cached.get("reason", ""))
             )
             if needs_nl_upgrade:
                 nl = compare_netlist(cell_name, root=root)
@@ -2462,9 +2637,13 @@ def inspect_cell(
                             out_dir=str(cell_cache),
                         )
                         if isinstance(up.get("netlist"), dict):
-                            got_nl = build_cell(cell_name).get_netlist(
-                                on_multi_connect="ignore", instance_namer=legacy_namer
-                            ) or {}
+                            got_nl = (
+                                build_cell(cell_name).get_netlist(
+                                    on_multi_connect="ignore",
+                                    instance_namer=legacy_namer,
+                                )
+                                or {}
+                            )
                             nl = _compare_netlist_dicts(
                                 up["netlist"],
                                 got_nl,
@@ -2485,7 +2664,9 @@ def inspect_cell(
                             "reason": f"gdsfactory9 fallback failed: {type(err).__name__}: {err}",
                         }
                 cached["netlist"] = nl
-                meta_path.write_text(json.dumps(cached, indent=2) + "\n", encoding="utf-8")
+                meta_path.write_text(
+                    json.dumps(cached, indent=2) + "\n", encoding="utf-8"
+                )
             cached["cached"] = True
             return cached
 
@@ -2504,12 +2685,21 @@ def inspect_cell(
     try:
         ours_comp = build_cell(cell_name)
         gf.write_gds([ours_comp], str(ours_gds))
-        gf.plot(str(ours_gds), out=str(ours_png), width=640, height=480, theme="dark", show=False)
+        gf.plot(
+            str(ours_gds),
+            out=str(ours_png),
+            width=640,
+            height=480,
+            theme="dark",
+            show=False,
+        )
     except Exception as err:  # noqa: BLE001
         return {
             "cell": cell_name,
             "source": chosen,
-            "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
+            "available_sources": [
+                s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok
+            ],
             "error": f"gdsfactory10 build failed: {type(err).__name__}: {err}",
         }
 
@@ -2524,7 +2714,9 @@ def inspect_cell(
             return {
                 "cell": cell_name,
                 "source": chosen,
-                "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
+                "available_sources": [
+                    s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok
+                ],
                 "error": f"No committed reference GDS at {ref_path.relative_to(root)}",
                 "images": {"ours": f"/api/cache/{chosen}/{cell_name}/ours.png"},
                 "netlist": netlist_diff,
@@ -2542,9 +2734,12 @@ def inspect_cell(
                     out_dir=str(cell_cache),
                 )
                 if isinstance(up.get("netlist"), dict):
-                    got_nl = ours_comp.get_netlist(
-                        on_multi_connect="ignore", instance_namer=legacy_namer
-                    ) or {}
+                    got_nl = (
+                        ours_comp.get_netlist(
+                            on_multi_connect="ignore", instance_namer=legacy_namer
+                        )
+                        or {}
+                    )
                     netlist_diff = _compare_netlist_dicts(
                         up["netlist"],
                         got_nl,
@@ -2571,8 +2766,12 @@ def inspect_cell(
                 return {
                     "cell": cell_name,
                     "source": chosen,
-                    "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", False)) if ok],
-                    "error": f"Failed to provision upstream/.venv: {up_err[-400:]}" if up_err else "gdsfactory9 oracle could not be provisioned",
+                    "available_sources": [
+                        s for s, ok in (("ref", has_ref), ("upstream", False)) if ok
+                    ],
+                    "error": f"Failed to provision upstream/.venv: {up_err[-400:]}"
+                    if up_err
+                    else "gdsfactory9 oracle could not be provisioned",
                     "images": {"ours": f"/api/cache/{chosen}/{cell_name}/ours.png"},
                     "netlist": netlist_diff,
                 }
@@ -2596,9 +2795,12 @@ def inspect_cell(
             if isinstance(up_nl, dict):
                 from gdsfactory.get_netlist import legacy_namer
 
-                got_nl = ours_comp.get_netlist(
-                    on_multi_connect="ignore", instance_namer=legacy_namer
-                ) or {}
+                got_nl = (
+                    ours_comp.get_netlist(
+                        on_multi_connect="ignore", instance_namer=legacy_namer
+                    )
+                    or {}
+                )
                 netlist_diff = _compare_netlist_dicts(
                     up_nl,
                     got_nl,
@@ -2615,13 +2817,22 @@ def inspect_cell(
             return {
                 "cell": cell_name,
                 "source": chosen,
-                "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
+                "available_sources": [
+                    s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok
+                ],
                 "error": f"gdsfactory9 oracle failed: {type(err).__name__}: {err}",
                 "images": {"ours": f"/api/cache/{chosen}/{cell_name}/ours.png"},
                 "netlist": netlist_diff,
             }
 
-    gf.plot(str(actual_ref_gds), out=str(ref_png), width=640, height=480, theme="dark", show=False)
+    gf.plot(
+        str(actual_ref_gds),
+        out=str(ref_png),
+        width=640,
+        height=480,
+        theme="dark",
+        show=False,
+    )
 
     diff_res = diff(str(actual_ref_gds), str(ours_gds))
     old_comp = read_top_cell(str(actual_ref_gds))
@@ -2637,7 +2848,14 @@ def inspect_cell(
     if diff_res.has_differences and diff_res.layers:
         xor_comp = _xor_region(old_comp, new_comp, cell_name)
         gf.write_gds([xor_comp], str(xor_gds))
-        gf.plot(str(xor_gds), out=str(xor_png), width=640, height=480, theme="dark", show=False)
+        gf.plot(
+            str(xor_gds),
+            out=str(xor_png),
+            width=640,
+            height=480,
+            theme="dark",
+            show=False,
+        )
         images["xor"] = f"/api/cache/{chosen}/{cell_name}/xor.png"
 
     layers = [
@@ -2658,7 +2876,9 @@ def inspect_cell(
         "cell": cell_name,
         "source": chosen,
         "ref_label": ref_label,
-        "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
+        "available_sources": [
+            s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok
+        ],
         "has_differences": bool(diff_res.has_differences),
         "metrics": {
             "xor_area": round(float(metrics.get("xor_area", 0.0)), 6) + 0.0,
@@ -2688,7 +2908,9 @@ def _display_path(path: Path, root: Path = ROOT) -> str:
 def _status_url(root: Path = ROOT) -> str | None:
     """The public `/status/` page, from `site_url` in `zensical.toml`."""
     try:
-        site = tomllib.loads((root / "zensical.toml").read_text(encoding="utf-8"))["project"]["site_url"]
+        site = tomllib.loads((root / "zensical.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["site_url"]
     except (OSError, KeyError, tomllib.TOMLDecodeError):
         return None
     return site.rstrip("/") + "/status/"
@@ -2733,7 +2955,14 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
         warnings.simplefilter("ignore")
         try:
-            gf.plot(ours_gds, out=str(ours_png), width=640, height=480, theme="dark", show=False)
+            gf.plot(
+                ours_gds,
+                out=str(ours_png),
+                width=640,
+                height=480,
+                theme="dark",
+                show=False,
+            )
         except Exception as err:  # noqa: BLE001
             err_msg = f"plot failed: {type(err).__name__}: {err}"
             payload = {
@@ -2756,7 +2985,11 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
                 "ref_label": ref_label,
                 "available_sources": available_sources,
                 "error": reason,
-                "images": {"ours": f"data/img/{name}/ours.png", "ref": None, "xor": None},
+                "images": {
+                    "ours": f"data/img/{name}/ours.png",
+                    "ref": None,
+                    "xor": None,
+                },
                 "netlist": netlist_diff,
                 "ports": port_diff,
                 "cached": False,
@@ -2778,7 +3011,11 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
                 "ref_label": ref_label,
                 "available_sources": available_sources,
                 "error": err_msg,
-                "images": {"ours": f"data/img/{name}/ours.png", "ref": None, "xor": None},
+                "images": {
+                    "ours": f"data/img/{name}/ours.png",
+                    "ref": None,
+                    "xor": None,
+                },
                 "netlist": netlist_diff,
                 "ports": port_diff,
                 "cached": False,
@@ -2794,13 +3031,27 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
             "xor": None,
         }
         if diff_res.has_differences:
-            gf.plot(ref_gds, out=str(ref_png), width=640, height=480, theme="dark", show=False)
+            gf.plot(
+                ref_gds,
+                out=str(ref_png),
+                width=640,
+                height=480,
+                theme="dark",
+                show=False,
+            )
             images["ref"] = f"data/img/{name}/ref.png"
             if diff_res.layers:
                 xor_comp = _xor_region(old_comp, new_comp, name)
                 xor_gds = str(Path(ours_gds).with_suffix(".xor.gds"))
                 gf.write_gds([xor_comp], xor_gds)
-                gf.plot(xor_gds, out=str(xor_png), width=640, height=480, theme="dark", show=False)
+                gf.plot(
+                    xor_gds,
+                    out=str(xor_png),
+                    width=640,
+                    height=480,
+                    theme="dark",
+                    show=False,
+                )
                 images["xor"] = f"data/img/{name}/xor.png"
 
         layers = [
@@ -2845,7 +3096,11 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
                 "xor_area": total_xor,
                 "reason": _format_gds_diff_reason(diff_res, label_diff),
             }
-        return name, {"status": "same", "xor_area": 0.0, "reason": "identical to reference GDS"}
+        return name, {
+            "status": "same",
+            "xor_area": 0.0,
+            "reason": "identical to reference GDS",
+        }
 
 
 def export_static(
@@ -2908,7 +3163,11 @@ def export_static(
                                 "cell": name,
                                 "source": "ref",
                                 "error": f"gdsfactory10 build failed: {err_msg}",
-                                "netlist": {"status": "error", "has_ref": False, "reason": err_msg},
+                                "netlist": {
+                                    "status": "error",
+                                    "has_ref": False,
+                                    "reason": err_msg,
+                                },
                             }
                         ),
                         encoding="utf-8",
@@ -2918,21 +3177,30 @@ def export_static(
                 out_gds = os.path.join(tmp, f"{name}.gds")
                 gf.write_gds([comp], out_gds)
                 built_ours_gds[name] = out_gds
-                built_ours_ports[name] = _serialize_ports(list(comp.ports), is_ours=True)
+                built_ours_ports[name] = _serialize_ports(
+                    list(comp.ports), is_ours=True
+                )
                 if not ref_gds.exists():
                     need_up_gds.add(name)
 
                 if ref_nl.exists():
-                    nl_results[name] = compare_netlist(name, root=root, ref_dir=nl_dir, comp=comp)
+                    nl_results[name] = compare_netlist(
+                        name, root=root, ref_dir=nl_dir, comp=comp
+                    )
                 else:
                     need_up_nl.add(name)
                     try:
                         built_ours_nl[name] = (
-                            comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer)
+                            comp.get_netlist(
+                                on_multi_connect="ignore", instance_namer=legacy_namer
+                            )
                             or {}
                         )
                     except Exception as err:  # noqa: BLE001
-                        nl_results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
+                        nl_results[name] = {
+                            "status": "error",
+                            "reason": f"{type(err).__name__}: {err}",
+                        }
                         need_up_nl.discard(name)
 
         up_batch = fetch_upstream_fallback(
@@ -2969,7 +3237,9 @@ def export_static(
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("netlist_error", "gdsfactory9 component.get_netlist() failed"),
+                    "reason": up_entry.get(
+                        "netlist_error", "gdsfactory9 component.get_netlist() failed"
+                    ),
                 }
 
         jobs: list[dict[str, Any]] = []
@@ -3000,7 +3270,9 @@ def export_static(
                     "ref_gds": chosen_ref,
                     "ref_label": ref_label,
                     "source": source,
-                    "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
+                    "available_sources": [
+                        s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok
+                    ],
                     "netlist": nl_results.get(name),
                     "ports": None,
                     "img_dir": str(imgs_dir / name),
@@ -3086,13 +3358,25 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
     slug = str(payload.get("slug", "")).strip().lower()
     title = str(payload.get("title", "")).strip()
     summary = str(payload.get("summary", "")).strip()
-    gdsfactory_text = str(payload.get("gdsfactory", "")).strip() or "Describe gdsfactory9's behaviour."
-    gdsf_text = str(payload.get("gdsf", "")).strip() or "Describe gdsfactory10's behaviour."
-    why_text = str(payload.get("why", "")).strip() or "Explain why gdsfactory10 differs by design."
-    impact_text = str(payload.get("impact", "")).strip() or "Explain what a port should do."
+    gdsfactory_text = (
+        str(payload.get("gdsfactory", "")).strip()
+        or "Describe gdsfactory9's behaviour."
+    )
+    gdsf_text = (
+        str(payload.get("gdsf", "")).strip() or "Describe gdsfactory10's behaviour."
+    )
+    why_text = (
+        str(payload.get("why", "")).strip()
+        or "Explain why gdsfactory10 differs by design."
+    )
+    impact_text = (
+        str(payload.get("impact", "")).strip() or "Explain what a port should do."
+    )
 
     if not SAFE_SLUG_RE.fullmatch(slug) or slug in {"index", "cells"}:
-        raise ValueError(f"invalid slug {slug!r} (use lowercase letters, digits, hyphens)")
+        raise ValueError(
+            f"invalid slug {slug!r} (use lowercase letters, digits, hyphens)"
+        )
     if not title or not summary:
         raise ValueError("title and summary are required")
 
@@ -3195,7 +3479,7 @@ class TriageApp:
         self,
         *,
         root: Path = ROOT,
-            parity_log: Path | None = None,
+        parity_log: Path | None = None,
         cache_dir: Path | None = None,
         out_path: Path | None = None,
         live_gds: bool = False,
@@ -3204,8 +3488,12 @@ class TriageApp:
     ) -> None:
         self.root = root
         self.parity_log = parity_log
-        self.cache_dir = cache_dir if cache_dir is not None else root / "target/triage/cache"
-        self.out_path = out_path if out_path is not None else root / "target/triage.json"
+        self.cache_dir = (
+            cache_dir if cache_dir is not None else root / "target/triage/cache"
+        )
+        self.out_path = (
+            out_path if out_path is not None else root / "target/triage.json"
+        )
         self.include_all_cells = (
             root.resolve() == ROOT.resolve()
             if include_all_cells is None
@@ -3217,7 +3505,9 @@ class TriageApp:
             else include_recorded
         )
         self.lock = threading.Lock()
-        self._cached_live: tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None = None
+        self._cached_live: (
+            tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None
+        ) = None
         self._cached_parity: dict[str, dict[str, Any]] = {}
         self.state = self.rescan(live_gds=live_gds)
 
@@ -3226,13 +3516,19 @@ class TriageApp:
             self._cached_parity[cell_name] = result
         return self.rescan(live_gds=False, reuse_live=True)
 
-    def rescan(self, *, live_gds: bool = False, reuse_live: bool = False) -> dict[str, Any]:
+    def rescan(
+        self, *, live_gds: bool = False, reuse_live: bool = False
+    ) -> dict[str, Any]:
         with self.lock:
             if live_gds:
                 if self.include_all_cells:
                     all_cells = sorted(
                         set(list_library_cells())
-                        | set(divmod.load(self.root / "divergences.toml") if (self.root / "divergences.toml").exists() else {})
+                        | set(
+                            divmod.load(self.root / "divergences.toml")
+                            if (self.root / "divergences.toml").exists()
+                            else {}
+                        )
                     )
                     self._cached_live = check_all_live(
                         all_cells,
@@ -3263,7 +3559,9 @@ class TriageApp:
                 cached_parity=dict(self._cached_parity),
             )
             _mkdir_p(self.out_path.parent)
-            self.out_path.write_text(json.dumps(self.state, indent=2) + "\n", encoding="utf-8")
+            self.out_path.write_text(
+                json.dumps(self.state, indent=2) + "\n", encoding="utf-8"
+            )
             return self.state
 
 
@@ -3335,12 +3633,18 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                         root=app.root,
                         cache_dir=app.cache_dir,
                     )
-                    if source == "upstream" and upstream_available() and not app.state["sources"].get("upstream_available"):
+                    if (
+                        source == "upstream"
+                        and upstream_available()
+                        and not app.state["sources"].get("upstream_available")
+                    ):
                         with app.lock:
                             app.state["sources"]["upstream_available"] = True
                             for item in app.state["cells"]:
                                 item["upstream_available"] = True
-                    result["upstream_available"] = bool(app.state["sources"].get("upstream_available"))
+                    result["upstream_available"] = bool(
+                        app.state["sources"].get("upstream_available")
+                    )
                     self._send_json(200, result)
                 except Exception as err:  # noqa: BLE001
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
@@ -3359,7 +3663,9 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
-            m_cache = re.fullmatch(r"/api/cache/(ref|upstream)/([A-Za-z0-9_]+)/(ours|ref|xor)\.png", path)
+            m_cache = re.fullmatch(
+                r"/api/cache/(ref|upstream)/([A-Za-z0-9_]+)/(ours|ref|xor)\.png", path
+            )
             if m_cache:
                 src, name, kind = m_cache.groups()
                 cell = library_cells.get(name)
@@ -3494,10 +3800,14 @@ def start_server(
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Parity triage collector and local web UI.")
+    parser = argparse.ArgumentParser(
+        description="Parity triage collector and local web UI."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_scan = sub.add_parser("scan", help="Collect divergences, errors and review items into JSON.")
+    p_scan = sub.add_parser(
+        "scan", help="Collect divergences, errors and review items into JSON."
+    )
     p_scan.add_argument(
         "--live",
         action=argparse.BooleanOptionalAction,
@@ -3517,10 +3827,16 @@ def main(argv: list[str]) -> int:
         help="Parity sweep log that fills the parity check (default: target/parity.log, if present).",
     )
     p_scan.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    p_scan.add_argument("--json", action="store_true", dest="to_stdout", help="Print JSON to stdout.")
+    p_scan.add_argument(
+        "--json", action="store_true", dest="to_stdout", help="Print JSON to stdout."
+    )
 
-    p_serve = sub.add_parser("serve", help="Run the interactive local parity triage web app.")
-    p_serve.add_argument("port_pos", nargs="?", type=int, help="Optional port (default: 8787).")
+    p_serve = sub.add_parser(
+        "serve", help="Run the interactive local parity triage web app."
+    )
+    p_serve.add_argument(
+        "port_pos", nargs="?", type=int, help="Optional port (default: 8787)."
+    )
     p_serve.add_argument("--port", type=int, default=None)
     p_serve.add_argument(
         "--live",
@@ -3540,7 +3856,11 @@ def main(argv: list[str]) -> int:
         default=None,
         help="Parity sweep log that fills the parity check (default: target/parity.log, if present).",
     )
-    p_serve.add_argument("--no-open", action="store_true", help="Do not open a browser tab automatically.")
+    p_serve.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Do not open a browser tab automatically.",
+    )
 
     p_export = sub.add_parser(
         "export",
@@ -3593,7 +3913,11 @@ def main(argv: list[str]) -> int:
             _mkdir_p(args.out.parent)
             args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             s = report["summary"]
-            rel = args.out.relative_to(ROOT) if args.out.is_relative_to(ROOT) else args.out
+            rel = (
+                args.out.relative_to(ROOT)
+                if args.out.is_relative_to(ROOT)
+                else args.out
+            )
             print(
                 f"triage: wrote {rel} — {s['total_cells']} cells "
                 f"({s['needs_decision']} needs decision, {s['stale']} stale, "
@@ -3603,7 +3927,11 @@ def main(argv: list[str]) -> int:
             )
         return 0
 
-    port = args.port if args.port is not None else (args.port_pos if args.port_pos is not None else 8787)
+    port = (
+        args.port
+        if args.port is not None
+        else (args.port_pos if args.port_pos is not None else 8787)
+    )
     if args.live:
         print("Scanning all cells (GDS + netlist)...", flush=True)
     app = TriageApp(

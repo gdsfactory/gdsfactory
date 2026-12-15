@@ -1,6 +1,5 @@
 """shapes.L: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port

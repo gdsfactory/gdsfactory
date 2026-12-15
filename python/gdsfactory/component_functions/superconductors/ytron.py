@@ -1,13 +1,20 @@
 """superconductors.ytron: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions.layers import get_layer
 
 
-def ytron_round(rho=1.0, arm_lengths=(500.0, 300.0), source_length=500.0, arm_widths=(200.0, 200.0), theta=2.5, theta_resolution=10.0, layer="WG"):
+def ytron_round(
+    rho=1.0,
+    arm_lengths=(500.0, 300.0),
+    source_length=500.0,
+    arm_widths=(200.0, 200.0),
+    theta=2.5,
+    theta_resolution=10.0,
+    layer="WG",
+):
     """Ytron structure for superconducting nanowires.
 
     McCaughan, A. N., Abebe, N. S., Zhao, Q.-Y. & Berggren, K. K.
@@ -35,17 +42,45 @@ def ytron_round(rho=1.0, arm_lengths=(500.0, 300.0), source_length=500.0, arm_wi
     arm_width_left, arm_width_right = arm_widths
     theta = np.radians(theta)
     resolution = np.radians(theta_resolution)
-    angles = np.linspace(-(np.pi - theta), -theta, int((np.pi - 2 * theta) / resolution) + 2)
+    angles = np.linspace(
+        -(np.pi - theta), -theta, int((np.pi - 2 * theta) / resolution) + 2
+    )
     xc, yc = rho * np.cos(theta), rho * np.sin(theta)
     lx, ly = arm_length_left * np.sin(theta), arm_length_left * np.cos(theta)
     rx, ry = arm_length_right * np.sin(theta), arm_length_right * np.cos(theta)
     wl, wr = arm_width_left, arm_width_right
-    xpts = (rho * np.cos(angles)).tolist() + [xc + rx, xc + rx + wr, xc + wr, xc + wr, 0, -(xc + wl), -(xc + wl), -(xc + lx + wl), -(xc + lx)]
-    ypts = (rho * np.sin(angles) + rho).tolist() + [yc + ry, yc + ry, yc, yc - source_length, yc - source_length, yc - source_length, yc, yc + ly, yc + ly]
+    xpts = (rho * np.cos(angles)).tolist() + [
+        xc + rx,
+        xc + rx + wr,
+        xc + wr,
+        xc + wr,
+        0,
+        -(xc + wl),
+        -(xc + wl),
+        -(xc + lx + wl),
+        -(xc + lx),
+    ]
+    ypts = (rho * np.sin(angles) + rho).tolist() + [
+        yc + ry,
+        yc + ry,
+        yc,
+        yc - source_length,
+        yc - source_length,
+        yc - source_length,
+        yc,
+        yc + ly,
+        yc + ly,
+    ]
     c = gf.Component("ytron_round")
     lay = get_layer(layer)
     c.add_polygon([(float(x), float(y)) for x, y in zip(xpts, ypts)], lay)
     c.add_port("left", float(-(xc + lx + wl / 2)), float(yc + ly), 90, gf.rect(lay, wl))
     c.add_port("right", float(xc + rx + wr / 2), float(yc + ry), 90, gf.rect(lay, wr))
-    c.add_port("source", float((wr - wl) / 2), float(-source_length + yc), 270, gf.rect(lay, float(wl + wr + 2 * xc)))
+    c.add_port(
+        "source",
+        float((wr - wl) / 2),
+        float(-source_length + yc),
+        270,
+        gf.rect(lay, float(wl + wr + 2 * xc)),
+    )
     return c

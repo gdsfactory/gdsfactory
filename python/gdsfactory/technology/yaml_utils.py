@@ -15,12 +15,13 @@ __all__ = []
 
 _MESSAGE = (
     "gdsfactory10 does not carry Python YAML; the Rust layer-stack crate owns the YAML "
-    ""
 )
 
 removed("gdsfactory.technology.yaml_utils", "TechnologyDumper", _MESSAGE)
 removed("gdsfactory.technology.yaml_utils", "add_color_yaml_representer", _MESSAGE)
-removed("gdsfactory.technology.yaml_utils", "add_multiline_str_yaml_representer", _MESSAGE)
+removed(
+    "gdsfactory.technology.yaml_utils", "add_multiline_str_yaml_representer", _MESSAGE
+)
 removed("gdsfactory.technology.yaml_utils", "add_tuple_yaml_representer", _MESSAGE)
 
 

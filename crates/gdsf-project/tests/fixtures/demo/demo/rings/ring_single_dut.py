@@ -5,8 +5,21 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-single')
-def ring_single_dut(component='straight', gap=0.2, length_x=4.0, length_y=0.0, radius=10.0, coupler='coupler_ring', bend='bend_euler', with_component=True, port_name='o1', length_extension=None, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="ring-single")
+def ring_single_dut(
+    component="straight",
+    gap=0.2,
+    length_x=4.0,
+    length_y=0.0,
+    radius=10.0,
+    coupler="coupler_ring",
+    bend="bend_euler",
+    with_component=True,
+    port_name="o1",
+    length_extension=None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Single bus ring made of two couplers (ct: top, cb: bottom) connected.
 
     with two vertical straights (wyl: left, wyr: right) (Component Under Test) in
@@ -40,4 +53,17 @@ def ring_single_dut(component='straight', gap=0.2, length_x=4.0, length_y=0.0, r
         A `ring_single` with a device in its right side: `component` by default a
         10 um straight (with `with_component` False, a second side straight).
     """
-    return cf.ring_single_dut(component=component, gap=gap, length_x=length_x, length_y=length_y, radius=radius, coupler=coupler, bend=bend, with_component=with_component, port_name=port_name, length_extension=length_extension, cross_section=cross_section, straight="straight")
+    return cf.ring_single_dut(
+        component=component,
+        gap=gap,
+        length_x=length_x,
+        length_y=length_y,
+        radius=radius,
+        coupler=coupler,
+        bend=bend,
+        with_component=with_component,
+        port_name=port_name,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        straight="straight",
+    )

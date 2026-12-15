@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def pixel(size=1, layer='WG'):
+def pixel(size=1, layer="WG"):
     """Returns a square pixel, the building block of the QR code.
 
     Args:
@@ -15,8 +16,9 @@ def pixel(size=1, layer='WG'):
     """
     return cf.pixel(size=size, layer=layer)
 
+
 @gf.cell
-def qrcode(data='mask01', psize=1, layer='WG'):
+def qrcode(data="mask01", psize=1, layer="WG"):
     """Returns QRCode.
 
     Args:
@@ -32,8 +34,16 @@ def qrcode(data='mask01', psize=1, layer='WG'):
     """
     return cf.qrcode(data=data, psize=psize, layer=layer)
 
+
 @gf.cell
-def version_stamp(labels=('demo_label',), with_qr_code=False, layer='WG', pixel_size=1, version='', text_size=10):
+def version_stamp(
+    labels=("demo_label",),
+    with_qr_code=False,
+    layer="WG",
+    pixel_size=1,
+    version="",
+    text_size=10,
+):
     """Component with module version and date.
 
     Args:
@@ -49,4 +59,13 @@ def version_stamp(labels=('demo_label',), with_qr_code=False, layer='WG', pixel_
         `version_stamp`. The date is the live clock, so the geometry is not
         reproducible.
     """
-    return cf.version_stamp(labels=labels, with_qr_code=with_qr_code, layer=layer, pixel_size=pixel_size, version=version, text_size=text_size, qrcode="qrcode", text="text")
+    return cf.version_stamp(
+        labels=labels,
+        with_qr_code=with_qr_code,
+        layer=layer,
+        pixel_size=pixel_size,
+        version=version,
+        text_size=text_size,
+        qrcode="qrcode",
+        text="text",
+    )

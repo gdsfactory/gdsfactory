@@ -93,7 +93,9 @@ def smoke_wheel(
     """Install/check/smoke in a fresh venv, with all subprocesses time-bounded."""
     wheel = select_wheel(wheel_dir)
     if not expected_version or expected_version != expected_version.strip():
-        raise ValueError("Expected version must be a nonempty version without whitespace")
+        raise ValueError(
+            "Expected version must be a nonempty version without whitespace"
+        )
     root = (ROOT if root is None else Path(root)).resolve()
     env = isolated_environment()
     with tempfile.TemporaryDirectory(prefix="gdsfactory-wheel-smoke-") as directory:
@@ -109,9 +111,16 @@ def smoke_wheel(
             ([sys.executable, "-I", "-m", "venv", str(venv)], VENV_TIMEOUT),
             (
                 [
-                    python, "-I", "-m", "pip", "--isolated",
-                    "--disable-pip-version-check", "--no-input", "install",
-                    "--only-binary=:all:", str(wheel),
+                    python,
+                    "-I",
+                    "-m",
+                    "pip",
+                    "--isolated",
+                    "--disable-pip-version-check",
+                    "--no-input",
+                    "install",
+                    "--only-binary=:all:",
+                    str(wheel),
                 ],
                 INSTALL_TIMEOUT,
             ),

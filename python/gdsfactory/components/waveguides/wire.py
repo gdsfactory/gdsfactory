@@ -5,8 +5,15 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import metal_routing
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def wire_corner(cross_section: gf.cross_section.CrossSectionSpec=None, width=None, port_names=('e1', 'e2'), port_types=('electrical', 'electrical'), radius=None):
+def wire_corner(
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    width=None,
+    port_names=("e1", "e2"),
+    port_types=("electrical", "electrical"),
+    radius=None,
+):
     """Returns 45 degrees electrical corner wire.
 
     Args:
@@ -20,10 +27,23 @@ def wire_corner(cross_section: gf.cross_section.CrossSectionSpec=None, width=Non
         A square metal corner: in from the west (`e1`), out to the north (`e2`).
         `radius` is accepted and ignored, as gdsfactory9's.
     """
-    return cf.wire_corner(cross_section=cross_section, width=width, port_names=port_names, port_types=port_types, radius=radius)
+    return cf.wire_corner(
+        cross_section=cross_section,
+        width=width,
+        port_names=port_names,
+        port_types=port_types,
+        radius=radius,
+    )
+
 
 @gf.cell
-def wire_corner45(radius=10.0, cross_section: gf.cross_section.CrossSectionSpec=None, layer=None, width=None, with_corner90_ports=True):
+def wire_corner45(
+    radius=10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    layer=None,
+    width=None,
+    with_corner90_ports=True,
+):
     """Returns 90 degrees electrical corner wire.
 
     Args:
@@ -37,10 +57,19 @@ def wire_corner45(radius=10.0, cross_section: gf.cross_section.CrossSectionSpec=
         A 45-degree chamfered metal corner of `radius`: in from the west at the
         origin (`e1`), out to the north at `(radius, radius)` (`e2`).
     """
-    return cf.wire_corner45(radius=radius, cross_section=cross_section, layer=layer, width=width, with_corner90_ports=with_corner90_ports)
+    return cf.wire_corner45(
+        radius=radius,
+        cross_section=cross_section,
+        layer=layer,
+        width=width,
+        with_corner90_ports=with_corner90_ports,
+    )
+
 
 @gf.cell
-def wire_corner_sections(cross_section: gf.cross_section.CrossSectionSpec="metal_routing", port_type=None):
+def wire_corner_sections(
+    cross_section: gf.cross_section.CrossSectionSpec = "metal_routing", port_type=None
+):
     """Returns 90 degrees electrical corner wire, where all cross_section sections properly represented.
 
     Works well with symmetric cross_sections, not quite ready for asymmetric.
@@ -55,8 +84,11 @@ def wire_corner_sections(cross_section: gf.cross_section.CrossSectionSpec="metal
     """
     return cf.wire_corner_sections(cross_section=cross_section, port_type=port_type)
 
-@gf.cell(symbol='wire_corner')
-def wire_corner45_straight(radius=0.0, cross_section: gf.cross_section.CrossSectionSpec=None, width=None):
+
+@gf.cell(symbol="wire_corner")
+def wire_corner45_straight(
+    radius=0.0, cross_section: gf.cross_section.CrossSectionSpec = None, width=None
+):
     """Returns 45 degrees wire straight ends.
 
     Args:
@@ -70,4 +102,6 @@ def wire_corner45_straight(radius=0.0, cross_section: gf.cross_section.CrossSect
         radius)` (`e2`). `radius` 0 uses the cross-section's (gdsfactory9's
         `wire_corner45_straight`).
     """
-    return cf.wire_corner45_straight(radius=radius, cross_section=cross_section, width=width)
+    return cf.wire_corner45_straight(
+        radius=radius, cross_section=cross_section, width=width
+    )

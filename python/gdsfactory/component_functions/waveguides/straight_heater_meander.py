@@ -1,6 +1,5 @@
 """waveguides.straight_heater_meander: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -9,11 +8,27 @@ from gdsfactory import routing
 from gdsfactory.component_functions.xsections import heater_metal, strip
 
 
-def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", heater_width=2.5,
-                            extension_length=15.0, layer_heater="HEATER", radius=0.0,
-                            via_stack="via_stack_heater_mtop", port_orientation1=-1.0,
-                            port_orientation2=-1.0, heater_taper_length=10.0,
-                            straight_widths=(), taper_length=10.0, n=3, *, straight, taper, taper_cross_section_linear, extend_ports):
+def straight_heater_meander(
+    length=300.0,
+    spacing=2.0,
+    cross_section="strip",
+    heater_width=2.5,
+    extension_length=15.0,
+    layer_heater="HEATER",
+    radius=0.0,
+    via_stack="via_stack_heater_mtop",
+    port_orientation1=-1.0,
+    port_orientation2=-1.0,
+    heater_taper_length=10.0,
+    straight_widths=(),
+    taper_length=10.0,
+    n=3,
+    *,
+    straight,
+    taper,
+    taper_cross_section_linear,
+    extend_ports,
+):
     """Returns a meander based heater.
 
     based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,
@@ -71,7 +86,8 @@ def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", he
                 cross_section2=cross_section,
                 length=taper_length,
             )
-            straight_with_tapers = gf.get_cell(extend_ports)( _straight, extension=taper_linear
+            straight_with_tapers = gf.get_cell(extend_ports)(
+                _straight, extension=taper_linear
             )
             straight_ref = c << straight_with_tapers
             straight_ref.y = row * spacing
@@ -79,7 +95,8 @@ def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", he
             ports[f"o2_{row + 1}"] = straight_ref.ports["o2"]
     else:
         for row in range(rows):
-            straight_ref = c << gf.get_cell(straight)( length=straight_length, cross_section=cross_section
+            straight_ref = c << gf.get_cell(straight)(
+                length=straight_length, cross_section=cross_section
             )
             straight_ref.y = row * spacing
             ports[f"o1_{row + 1}"] = straight_ref["o1"]
@@ -87,21 +104,37 @@ def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", he
 
     for row in range(1, rows, 2):
         extra_length = 3 * (rows - row - 1) / 2 * radius
-        es1 = c << gf.get_cell(straight)( length=extra_length, cross_section=cross_section)
+        es1 = c << gf.get_cell(straight)(
+            length=extra_length, cross_section=cross_section
+        )
         es1.connect("o1", ports[f"o1_{row + 1}"])
-        es2 = c << gf.get_cell(straight)( length=extra_length, cross_section=cross_section)
+        es2 = c << gf.get_cell(straight)(
+            length=extra_length, cross_section=cross_section
+        )
         es2.connect("o1", ports[f"o1_{row + 2}"])
-        routing.route_single(c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section)
+        routing.route_single(
+            c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section
+        )
 
         extra_length = 3 * (row - 1) / 2 * radius
-        es1 = c << gf.get_cell(straight)( length=extra_length, cross_section=cross_section)
+        es1 = c << gf.get_cell(straight)(
+            length=extra_length, cross_section=cross_section
+        )
         es1.connect("o1", ports[f"o2_{row + 1}"])
-        es2 = c << gf.get_cell(straight)( length=extra_length, cross_section=cross_section)
+        es2 = c << gf.get_cell(straight)(
+            length=extra_length, cross_section=cross_section
+        )
         es2.connect("o1", ports[f"o2_{row}"])
-        routing.route_single(c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section)
+        routing.route_single(
+            c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section
+        )
 
-    straight1 = c << gf.get_cell(straight)( length=extension_length, cross_section=cross_section)
-    straight2 = c << gf.get_cell(straight)( length=extension_length, cross_section=cross_section)
+    straight1 = c << gf.get_cell(straight)(
+        length=extension_length, cross_section=cross_section
+    )
+    straight2 = c << gf.get_cell(straight)(
+        length=extension_length, cross_section=cross_section
+    )
     straight1.connect("o2", ports["o1_1"])
     straight2.connect("o1", ports[f"o2_{rows}"])
     c.add_port("o1", port=straight1["o1"])
@@ -111,7 +144,9 @@ def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", he
     heater_cross_section = None
     if layer_heater:
         heater_cross_section = heater_metal(width=heater_width, layer=layer_heater)
-        heater = c << gf.get_cell(straight)( length=straight_length, cross_section=heater_cross_section)
+        heater = c << gf.get_cell(straight)(
+            length=straight_length, cross_section=heater_cross_section
+        )
         heater.movey(spacing * (rows // 2))
 
     if layer_heater and via_stack and heater is not None:
@@ -122,27 +157,46 @@ def straight_heater_meander(length=300.0, spacing=2.0, cross_section="strip", he
         via_stack_west.move((heater.xmin - dx, 0.0))
         via_stack_east.move((heater.xmax + dx, 0.0))
         if heater_taper_length and heater_cross_section is not None:
-            tp = gf.get_cell(taper)( cross_section=heater_cross_section,
-                                    width1=via.ports["e1"].width, width2=heater_width,
-                                    length=heater_taper_length)
+            tp = gf.get_cell(taper)(
+                cross_section=heater_cross_section,
+                width1=via.ports["e1"].width,
+                width2=heater_width,
+                length=heater_taper_length,
+            )
             taper1 = c << tp
             taper2 = c << tp
             taper1.connect("o2", heater["o1"])
             taper2.connect("o2", heater["o2"])
-            via_stack_west.connect("e3", taper1["o1"], allow_width_mismatch=True,
-                                   allow_layer_mismatch=True, allow_type_mismatch=True)
-            via_stack_east.connect("e1", taper2["o1"], allow_width_mismatch=True,
-                                   allow_layer_mismatch=True, allow_type_mismatch=True)
+            via_stack_west.connect(
+                "e3",
+                taper1["o1"],
+                allow_width_mismatch=True,
+                allow_layer_mismatch=True,
+                allow_type_mismatch=True,
+            )
+            via_stack_east.connect(
+                "e1",
+                taper2["o1"],
+                allow_width_mismatch=True,
+                allow_layer_mismatch=True,
+                allow_type_mismatch=True,
+            )
 
         def oriented(ref, orientation):
             if orientation < 0:
                 return list(ref.ports)
-            return [port for port in ref.ports if round(port.angle) % 360 == round(orientation) % 360]
+            return [
+                port
+                for port in ref.ports
+                if round(port.angle) % 360 == round(orientation) % 360
+            ]
 
         c.add_ports(oriented(via_stack_west, port_orientation1), prefix="l_")
         c.add_ports(oriented(via_stack_east, port_orientation2), prefix="r_")
 
     for prefix in ("l_", "r_"):
-        c.add_pin(prefix[0], [name for name in c.ports.names() if name.startswith(prefix)])
+        c.add_pin(
+            prefix[0], [name for name in c.ports.names() if name.startswith(prefix)]
+        )
     c.flatten()
     return c

@@ -46,7 +46,9 @@ def Box(x0: float, y0: float, x1: float, y1: float) -> tuple[int, int, int, int]
     return (int(x0), int(y0), int(x1), int(y1))
 
 
-def DBox(x0: float, y0: float, x1: float, y1: float) -> tuple[float, float, float, float]:  # noqa: N802
+def DBox(
+    x0: float, y0: float, x1: float, y1: float
+) -> tuple[float, float, float, float]:  # noqa: N802
     """klayout's double box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
     return (float(x0), float(y0), float(x1), float(y1))
 

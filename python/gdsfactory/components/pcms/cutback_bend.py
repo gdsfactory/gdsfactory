@@ -1,15 +1,30 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_circular import bend_circular, bend_circular180
+from gdsfactory.component_functions.bends.bend_circular import (
+    bend_circular,
+    bend_circular180,
+)
 from gdsfactory.component_functions.bends.bend_euler import bend_euler, bend_euler180
 from gdsfactory.component_functions.pcms._helpers import _sequence
 from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.pcms.cutback_bend import _bend_size, _cutback_bend90, _cutback_bend180
+from gdsfactory.component_functions.pcms.cutback_bend import (
+    _bend_size,
+    _cutback_bend90,
+    _cutback_bend180,
+)
+
 
 @gf.cell
-def staircase(component='bend_euler', straight='straight', length_v=5.0, length_h=5.0, rows=4, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def staircase(
+    component="bend_euler",
+    straight="straight",
+    length_v=5.0,
+    length_h=5.0,
+    rows=4,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns staircase.
 
     Args:
@@ -24,10 +39,25 @@ def staircase(component='bend_euler', straight='straight', length_v=5.0, length_
         A staircase of `rows` steps: straight across, bend up, straight up,
         bend back, ending across, from `component` and `straight` specs.
     """
-    return cf.staircase(component=component, straight=straight, length_v=length_v, length_h=length_h, rows=rows, cross_section=cross_section)
+    return cf.staircase(
+        component=component,
+        straight=straight,
+        length_v=length_v,
+        length_h=length_h,
+        rows=rows,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def cutback_bend(component='bend_euler', straight='straight', straight_length=5.0, rows=6, cols=5, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_bend(
+    component="bend_euler",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=5,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """We recommend using cutback_bend90 instead for a smaller footprint.
 
     Args:
@@ -49,10 +79,26 @@ def cutback_bend(component='bend_euler', straight='straight', straight_length=5.
         A cutback of `component` bends and `straight`s in a meandering column,
         for measuring bend loss.
     """
-    return cf.cutback_bend(component=component, straight=straight, straight_length=straight_length, rows=rows, cols=cols, cross_section=cross_section)
+    return cf.cutback_bend(
+        component=component,
+        straight=straight,
+        straight_length=straight_length,
+        rows=rows,
+        cols=cols,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def cutback_bend90(component='bend_euler', straight='straight', straight_length=5.0, rows=6, cols=6, spacing=5, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_bend90(
+    component="bend_euler",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=5,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns bend90 cutback.
 
     Args:
@@ -71,10 +117,27 @@ def cutback_bend90(component='bend_euler', straight='straight', straight_length=
         A cutback of 90-degree `component` bends: staircases joined by
         `straight`s.
     """
-    return cf.cutback_bend90(component=component, straight=straight, straight_length=straight_length, rows=rows, cols=cols, spacing=spacing, cross_section=cross_section)
+    return cf.cutback_bend90(
+        component=component,
+        straight=straight,
+        straight_length=straight_length,
+        rows=rows,
+        cols=cols,
+        spacing=spacing,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def cutback_bend180(component='bend_euler180', straight='straight', straight_length=5.0, rows=6, cols=6, spacing=3.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_bend180(
+    component="bend_euler180",
+    straight="straight",
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=3.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns cutback to measure u bend loss.
 
     Args:
@@ -95,10 +158,25 @@ def cutback_bend180(component='bend_euler180', straight='straight', straight_len
         A cutback of 180-degree `component` bends: rows of U-turns joined by
         `straight`s.
     """
-    return cf.cutback_bend180(component=component, straight=straight, straight_length=straight_length, rows=rows, cols=cols, spacing=spacing, cross_section=cross_section)
+    return cf.cutback_bend180(
+        component=component,
+        straight=straight,
+        straight_length=straight_length,
+        rows=rows,
+        cols=cols,
+        spacing=spacing,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def cutback_bend90circular(straight_length=5.0, rows=6, cols=6, spacing=5, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_bend90circular(
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=5,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`cutback_bend90` of circular bends.
 
     Args:
@@ -111,10 +189,24 @@ def cutback_bend90circular(straight_length=5.0, rows=6, cols=6, spacing=5, cross
            _
         |_| |
     """
-    return cf.cutback_bend90circular(straight_length=straight_length, rows=rows, cols=cols, spacing=spacing, cross_section=cross_section, bend_circular="bend_circular")
+    return cf.cutback_bend90circular(
+        straight_length=straight_length,
+        rows=rows,
+        cols=cols,
+        spacing=spacing,
+        cross_section=cross_section,
+        bend_circular="bend_circular",
+    )
+
 
 @gf.cell
-def cutback_bend180circular(straight_length=5.0, rows=6, cols=6, spacing=3.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_bend180circular(
+    straight_length=5.0,
+    rows=6,
+    cols=6,
+    spacing=3.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`cutback_bend180` of circular 180-degree bends.
 
     Args:
@@ -129,4 +221,11 @@ def cutback_bend180circular(straight_length=5.0, rows=6, cols=6, spacing=3.0, cr
 
         _ this is a column
     """
-    return cf.cutback_bend180circular(straight_length=straight_length, rows=rows, cols=cols, spacing=spacing, cross_section=cross_section, bend_circular180="bend_circular180")
+    return cf.cutback_bend180circular(
+        straight_length=straight_length,
+        rows=rows,
+        cols=cols,
+        spacing=spacing,
+        cross_section=cross_section,
+        bend_circular180="bend_circular180",
+    )

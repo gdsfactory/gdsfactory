@@ -1,10 +1,23 @@
 import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.texts.text_rectangular_font import CHARACTERS, _pixels, rectangular_font
+from gdsfactory.component_functions.texts.text_rectangular_font import (
+    CHARACTERS,
+    _pixels,
+    rectangular_font,
+)
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def text_rectangular(text='abcd', size=10.0, position=(0.0, 0.0), justify='left', layer='WG', layers=None, font=None):
+def text_rectangular(
+    text="abcd",
+    size=10.0,
+    position=(0.0, 0.0),
+    justify="left",
+    layer="WG",
+    layers=None,
+    font=None,
+):
     """Pixel based font, guaranteed to be manhattan, without acute angles.
 
     Args:
@@ -23,10 +36,25 @@ def text_rectangular(text='abcd', size=10.0, position=(0.0, 0.0), justify='left'
         text's left edge, middle or right edge with `position`'s x. `layers` draws
         it on extra layers too.
     """
-    return cf.text_rectangular(text=text, size=size, position=position, justify=justify, layer=layer, layers=layers, font=font)
+    return cf.text_rectangular(
+        text=text,
+        size=size,
+        position=position,
+        justify=justify,
+        layer=layer,
+        layers=layers,
+        font=font,
+    )
+
 
 @gf.cell
-def text_rectangular_multi_layer(text='abcd', layers=('WG', 'M1', 'M2', 'MTOP'), text_factory='text_rectangular', size=10.0, justify='left'):
+def text_rectangular_multi_layer(
+    text="abcd",
+    layers=("WG", "M1", "M2", "MTOP"),
+    text_factory="text_rectangular",
+    size=10.0,
+    justify="left",
+):
     """Returns rectangular text in different layers.
 
     Args:
@@ -46,4 +74,6 @@ def text_rectangular_multi_layer(text='abcd', layers=('WG', 'M1', 'M2', 'MTOP'),
         `text_factory` drawn on each of `layers` (WG, M1, M2 and MTOP by
         default).
     """
-    return cf.text_rectangular_multi_layer(text=text, layers=layers, text_factory=text_factory, size=size, justify=justify)
+    return cf.text_rectangular_multi_layer(
+        text=text, layers=layers, text_factory=text_factory, size=size, justify=justify
+    )

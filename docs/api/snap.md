@@ -10,7 +10,7 @@
 def assert_on_2x_grid(x: float) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:125`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L125)*
+*Source: [`python/gdsfactory/snap.py:128`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L128)*
 
 Raise unless a length is on the 2x grid, as gdsfactory9's.
 
@@ -32,7 +32,7 @@ gf.snap.assert_on_2x_grid(1.002)
 def assert_on_grid(x: Value, nm: int | None = None, grid_factor: int = 1) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:93`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L93)*
+*Source: [`python/gdsfactory/snap.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L96)*
 
 Raise unless a length is on the grid, as `gf.snap.assert_on_grid`.
 
@@ -56,7 +56,7 @@ gf.snap.assert_on_grid(1.005)
 def is_on_grid(x: Value, nm: int | None = None, grid_factor: int = 1) -> bool
 ```
 
-*Source: [`python/gdsfactory/snap.py:65`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L65)*
+*Source: [`python/gdsfactory/snap.py:68`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L68)*
 
 Whether a length is on the grid, as `gf.snap.is_on_grid`.
 
@@ -80,7 +80,7 @@ import gdsfactory as gf
 def snap_to_grid2x(x: Value, nm: int | None = None) -> NDArray[np.floating[Any]] | float
 ```
 
-*Source: [`python/gdsfactory/snap.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L44)*
+*Source: [`python/gdsfactory/snap.py:45`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L45)*
 
 Snap a length to the 2x grid, as gdsfactory9's.
 
@@ -103,7 +103,7 @@ gf.snap.snap_to_grid2x(1.0014)
 def warn_if_not_on_grid(x: Value) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:147`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L147)*
+*Source: [`python/gdsfactory/snap.py:150`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L150)*
 
 Warn if a length is off the grid, as gdsfactory9's.
 

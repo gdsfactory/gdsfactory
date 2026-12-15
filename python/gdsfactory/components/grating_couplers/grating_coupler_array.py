@@ -3,8 +3,22 @@ from gdsfactory import routing
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='grating-coupler-array')
-def grating_coupler_array(grating_coupler='grating_coupler_elliptical', pitch=127.0, n=6, port_name='o1', rotation=-90, with_loopback=False, cross_section: gf.cross_section.CrossSectionSpec="strip", straight_to_grating_spacing=10.0, centered=True, radius=0.0, bend='bend_euler', mirror_grating_coupler=False):
+
+@gf.cell(symbol="grating-coupler-array")
+def grating_coupler_array(
+    grating_coupler="grating_coupler_elliptical",
+    pitch=127.0,
+    n=6,
+    port_name="o1",
+    rotation=-90,
+    with_loopback=False,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    straight_to_grating_spacing=10.0,
+    centered=True,
+    radius=0.0,
+    bend="bend_euler",
+    mirror_grating_coupler=False,
+):
     """Array of grating couplers.
 
     Args:
@@ -25,4 +39,17 @@ def grating_coupler_array(grating_coupler='grating_coupler_elliptical', pitch=12
         A row of grating couplers, `pitch` apart, each rotated `rotation`; with
         `with_loopback`, the two edge couplers are joined by a loopback route.
     """
-    return cf.grating_coupler_array(grating_coupler=grating_coupler, pitch=pitch, n=n, port_name=port_name, rotation=rotation, with_loopback=with_loopback, cross_section=cross_section, straight_to_grating_spacing=straight_to_grating_spacing, centered=centered, radius=radius, bend=bend, mirror_grating_coupler=mirror_grating_coupler)
+    return cf.grating_coupler_array(
+        grating_coupler=grating_coupler,
+        pitch=pitch,
+        n=n,
+        port_name=port_name,
+        rotation=rotation,
+        with_loopback=with_loopback,
+        cross_section=cross_section,
+        straight_to_grating_spacing=straight_to_grating_spacing,
+        centered=centered,
+        radius=radius,
+        bend=bend,
+        mirror_grating_coupler=mirror_grating_coupler,
+    )

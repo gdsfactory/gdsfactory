@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Any
@@ -236,7 +237,12 @@ def place_dubins_path(
     xs: CrossSectionSpec,
     port1: Port,
     solution: list[tuple[str, float, float]],
-) -> Annotated[list[Instance], MirrorTypeDivergence("gdsfactory10 returns list[Instance] instead of gdsfactory9's list[kf.VInstance]")]:
+) -> Annotated[
+    list[Instance],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Instance] instead of gdsfactory9's list[kf.VInstance]"
+    ),
+]:
     """Place the Dubins path's bends and straights, as gdsfactory9's.
 
     Re-modeled: the bend/straight cells come from the project's store, and the
@@ -306,7 +312,12 @@ def route_dubins(
     port2: Port,
     cross_section: CrossSectionSpec,
     radius: float | None = None,
-) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute")]:
+) -> Annotated[
+    Spine,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute"
+    ),
+]:
     """Route between two ports using Dubins paths, as gdsfactory9's.
 
     Re-modeled: returns the placed references (gdsfactory10 has no kfactory all-angle
@@ -362,7 +373,9 @@ def route_dubins(
         points.append(tuple(ref.ports[-1].center))
     points.append((x2, y2))
     return _route(
-        port1, port2, points,
+        port1,
+        port2,
+        points,
         instances=tuple(refs),
         _length=float(
             sum(ref.cell.info["length"] for ref in refs if "length" in ref.cell.info)

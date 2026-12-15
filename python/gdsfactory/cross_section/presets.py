@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from gdsfactory.typings import Floats, IOPorts, LayerSpec, LayerSpecs, PathType
 
@@ -26,7 +27,8 @@ from gdsfactory.cross_section.base import (
 from gdsfactory.cross_section.utils import (
     MAIN_SECTION_NAME_REMOVED,
     XS_ALTERNATIVE,
-    cross_section, xsection,
+    cross_section,
+    xsection,
 )
 
 radius_nitride = 20
@@ -42,7 +44,7 @@ radius_rib = 20
 )
 def strip(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     radius: float = 10.0,
     radius_min: float = 3.5,
     offset: int = 0,
@@ -58,7 +60,7 @@ def strip(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Strip cross_section.
 
@@ -114,10 +116,10 @@ def strip(
 )
 def rib(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     radius: float = radius_rib,
     radius_min: float | None = 7,
-    cladding_layers: LayerSpecs = ('SLAB90',),
+    cladding_layers: LayerSpecs = ("SLAB90",),
     cladding_offsets: Floats = (3,),
     offset: int = 0,
     sections: Any = None,
@@ -130,7 +132,7 @@ def rib(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
 
@@ -186,10 +188,10 @@ def rib(
 )
 def rib_bbox(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
+    layer: LayerSpec = "WG",
     radius: float = radius_rib,
     radius_min: float | None = None,
-    bbox_layers: LayerSpecs = ('SLAB90',),
+    bbox_layers: LayerSpecs = ("SLAB90",),
     bbox_offsets: Floats = (3,),
     offset: int = 0,
     sections: Any = None,
@@ -202,7 +204,7 @@ def rib_bbox(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
 
@@ -258,8 +260,8 @@ def rib_bbox(
 )
 def rib2(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_slab: LayerSpec = 'SLAB90',
+    layer: LayerSpec = "WG",
+    layer_slab: LayerSpec = "SLAB90",
     radius: float = radius_rib,
     radius_min: float | None = None,
     width_slab: float = 6,
@@ -275,7 +277,7 @@ def rib2(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
 
@@ -334,7 +336,7 @@ def rib2(
 )
 def nitride(
     width: float = 1.0,
-    layer: LayerSpec = 'WGN',
+    layer: LayerSpec = "WGN",
     radius: float = radius_nitride,
     radius_min: float | None = None,
     offset: int = 0,
@@ -350,7 +352,7 @@ def nitride(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Strip cross_section.
 
@@ -407,8 +409,8 @@ def nitride(
 def strip_rib_tip(
     width: float = 0.5,
     width_tip: float = 0.2,
-    layer: LayerSpec = 'WG',
-    layer_slab: LayerSpec = 'SLAB90',
+    layer: LayerSpec = "WG",
+    layer_slab: LayerSpec = "SLAB90",
     radius: float = 10.0,
     radius_min: float | None = 5,
     offset: int = 0,
@@ -423,7 +425,7 @@ def strip_rib_tip(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib tip cross_section.
 
@@ -481,8 +483,8 @@ def strip_rib_tip(
 )
 def strip_nitride_tip(
     width: float = 1.0,
-    layer: LayerSpec = 'WGN',
-    layer_silicon: LayerSpec = 'WG',
+    layer: LayerSpec = "WGN",
+    layer_silicon: LayerSpec = "WG",
     width_tip_nitride: float = 0.2,
     width_tip_silicon: float = 0.1,
     radius: float = radius_nitride,
@@ -499,7 +501,7 @@ def strip_nitride_tip(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return the end of the nitride tip.
 
@@ -561,9 +563,9 @@ def strip_nitride_tip(
 )
 def slot(
     width: float = 0.5,
-    layer: LayerSpec = 'WG_ABSTRACT',
+    layer: LayerSpec = "WG_ABSTRACT",
     slot_width: float = 0.04,
-    rail_layer: LayerSpec = 'WG',
+    rail_layer: LayerSpec = "WG",
     sections: Sections | None = None,
     radius: float = 10.0,
     radius_min: float = 3.5,
@@ -579,7 +581,7 @@ def slot(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection Slot (with an etched region in the center).
 
@@ -672,9 +674,9 @@ def rib_with_trenches(
     width_trench: float = 2.0,
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
-    layer: LayerSpec = 'WG',
-    layer_trench: LayerSpec = 'DEEP_ETCH',
-    wg_marking_layer: LayerSpec = 'WG_ABSTRACT',
+    layer: LayerSpec = "WG",
+    layer_trench: LayerSpec = "DEEP_ETCH",
+    wg_marking_layer: LayerSpec = "WG_ABSTRACT",
     sections: Sections | None = None,
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
@@ -691,7 +693,7 @@ def rib_with_trenches(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection of rib waveguide defined by trenches.
 
@@ -786,9 +788,9 @@ def l_with_trenches(
     width: float = 0.5,
     width_trench: float = 2.0,
     width_slab: float = 7.0,
-    layer: LayerSpec = 'WG',
-    layer_slab: LayerSpec = 'WG',
-    layer_trench: LayerSpec = 'DEEP_ETCH',
+    layer: LayerSpec = "WG",
+    layer_slab: LayerSpec = "WG",
+    layer_trench: LayerSpec = "DEEP_ETCH",
     mirror: bool = False,
     sections: Sections | None = None,
     offset: int = 0,
@@ -805,7 +807,7 @@ def l_with_trenches(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection of l waveguide defined by trenches.
 
@@ -894,7 +896,7 @@ def l_with_trenches(
 )
 def metal1(
     width: float = 10,
-    layer: LayerSpec = 'M1',
+    layer: LayerSpec = "M1",
     radius: float | None = None,
     offset: int = 0,
     sections: Any = None,
@@ -910,7 +912,7 @@ def metal1(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'electrical',
+    domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
 
@@ -967,7 +969,7 @@ def metal1(
 )
 def metal2(
     width: float = 10,
-    layer: LayerSpec = 'M2',
+    layer: LayerSpec = "M2",
     radius: float | None = None,
     offset: int = 0,
     sections: Any = None,
@@ -983,7 +985,7 @@ def metal2(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'electrical',
+    domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
 
@@ -1040,7 +1042,7 @@ def metal2(
 )
 def metal3(
     width: float = 10,
-    layer: LayerSpec = 'M3',
+    layer: LayerSpec = "M3",
     radius: float | None = None,
     offset: int = 0,
     sections: Any = None,
@@ -1056,7 +1058,7 @@ def metal3(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'electrical',
+    domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
 
@@ -1190,7 +1192,7 @@ metal_routing = metal3
 )
 def heater_metal(
     width: float = 2.5,
-    layer: LayerSpec = 'HEATER',
+    layer: LayerSpec = "HEATER",
     radius: float | None = None,
     offset: int = 0,
     sections: Any = None,
@@ -1206,7 +1208,7 @@ def heater_metal(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'electrical',
+    domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
 
@@ -1263,7 +1265,7 @@ def heater_metal(
 )
 def npp(
     width: float = 0.5,
-    layer: LayerSpec = 'NPP',
+    layer: LayerSpec = "NPP",
     radius: float | None = None,
     offset: int = 0,
     sections: Any = None,
@@ -1279,7 +1281,7 @@ def npp(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Doped NPP cross_section.
 

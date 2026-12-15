@@ -1,6 +1,5 @@
 """waveguides.crossing_waveguide: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -13,7 +12,12 @@ from gdsfactory.component_functions.xsections import strip
 def _crossing_ports(component, half, cross_section):
     """The four ports of a crossing `half` from the centre, named clockwise:
     `o1` west, `o2` north, `o3` east, `o4` south."""
-    for name, x, y, angle in (("o1", -half, 0, 180), ("o2", 0, half, 90), ("o3", half, 0, 0), ("o4", 0, -half, 270)):
+    for name, x, y, angle in (
+        ("o1", -half, 0, 180),
+        ("o2", 0, half, 90),
+        ("o3", half, 0, 0),
+        ("o4", 0, -half, 270),
+    ):
         component.add_port(name, x, y, angle, cross_section)
 
 
@@ -25,7 +29,16 @@ def _arms(component, arm):
         component.add_port(name, port=arms[angle]["o2"])
 
 
-def crossing_arm(r1=3.0, r2=1.1, w=1.2, L=3.4, layer_slab="SLAB150", cross_section="strip", *, ellipse):
+def crossing_arm(
+    r1=3.0,
+    r2=1.1,
+    w=1.2,
+    L=3.4,
+    layer_slab="SLAB150",
+    cross_section="strip",
+    *,
+    ellipse,
+):
     """Returns crossing arm.
 
     Args:
@@ -46,7 +59,19 @@ def crossing_arm(r1=3.0, r2=1.1, w=1.2, L=3.4, layer_slab="SLAB150", cross_secti
     layer, width = core(cross_section)
     a = round(L + w / 2, 3)
     h = width / 2
-    c.add_polygon([(-a, h), (-w / 2, w / 2), (w / 2, w / 2), (a, h), (a, -h), (w / 2, -w / 2), (-w / 2, -w / 2), (-a, -h)], layer)
+    c.add_polygon(
+        [
+            (-a, h),
+            (-w / 2, w / 2),
+            (w / 2, w / 2),
+            (a, h),
+            (a, -h),
+            (w / 2, -w / 2),
+            (-w / 2, -w / 2),
+            (-a, -h),
+        ],
+        layer,
+    )
     c.add_port("o1", -a, 0, 180, cross_section)
     c.add_port("o2", a, 0, 0, cross_section)
     return c
@@ -68,7 +93,17 @@ def crossing(arm="crossing_arm"):
     return c
 
 
-def crossing_etched(width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg="WG", layer_slab="SLAB150", *, ellipse):
+def crossing_etched(
+    width=0.5,
+    r1=3.0,
+    r2=1.1,
+    w=1.2,
+    L=3.4,
+    layer_wg="WG",
+    layer_slab="SLAB150",
+    *,
+    ellipse,
+):
     """Waveguide crossing.
 
     Full crossing has to be on WG layer (to start with a 220nm slab).
@@ -94,14 +129,32 @@ def crossing_etched(width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg="WG", laye
     a = L + w / 2
     h = width / 2
     layer = get_layer(layer_wg)
-    c.add_polygon([(-a, h), (-w / 2, w / 2), (-h, a), (h, a), (w / 2, w / 2), (a, h), (a, -h), (w / 2, -w / 2), (h, -a), (-h, -a), (-w / 2, -w / 2), (-a, -h)], layer)
+    c.add_polygon(
+        [
+            (-a, h),
+            (-w / 2, w / 2),
+            (-h, a),
+            (h, a),
+            (w / 2, w / 2),
+            (a, h),
+            (a, -h),
+            (w / 2, -w / 2),
+            (h, -a),
+            (-h, -a),
+            (-w / 2, -w / 2),
+            (-a, -h),
+        ],
+        layer,
+    )
     _crossing_ports(c, a, gf.rect(layer, width))
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def crossing_linear_taper(width1=2.5, width2=0.5, length=3.0, cross_section="strip", taper="taper"):
+def crossing_linear_taper(
+    width1=2.5, width2=0.5, length=3.0, cross_section="strip", taper="taper"
+):
     """Returns Crossing based on a taper.
 
     The default is a dummy taper.
@@ -119,14 +172,28 @@ def crossing_linear_taper(width1=2.5, width2=0.5, length=3.0, cross_section="str
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("crossing_linear_taper")
-    _arms(c, gf.get_cell(taper)(length=length, width1=width1, width2=width2, cross_section=cross_section))
+    _arms(
+        c,
+        gf.get_cell(taper)(
+            length=length, width1=width1, width2=width2, cross_section=cross_section
+        ),
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def crossing45(crossing="crossing", port_spacing=40.0, dx=0.0, alpha=0.08, npoints=101,
-               cross_section="strip", cross_section_bends="strip", *, bezier):
+def crossing45(
+    crossing="crossing",
+    port_spacing=40.0,
+    dx=0.0,
+    alpha=0.08,
+    npoints=101,
+    cross_section="strip",
+    cross_section_bends="strip",
+    *,
+    bezier,
+):
     r"""Returns 45deg crossing with bends.
 
     Args:
@@ -161,7 +228,9 @@ def crossing45(crossing="crossing", port_spacing=40.0, dx=0.0, alpha=0.08, npoin
     """
     cross_section = gf.get_cross_section(cross_section)
     cross_section_bends = gf.get_cross_section(cross_section_bends)
-    from gdsfactory.component_functions.bends._helpers import find_min_curv_bezier_control_points
+    from gdsfactory.component_functions.bends._helpers import (
+        find_min_curv_bezier_control_points,
+    )
 
     crossing_component = gf.get_component(crossing)
     c = gf.Component("crossing45")
@@ -171,10 +240,16 @@ def crossing45(crossing="crossing", port_spacing=40.0, dx=0.0, alpha=0.08, npoin
     dx = dx or port_spacing
     dy = port_spacing / 2
     control_points = find_min_curv_bezier_control_points(
-        x.ports["o3"].center, (dx, dy), 45.0, 0.0, npoints=npoints, alpha=alpha)
+        x.ports["o3"].center, (dx, dy), 45.0, 0.0, npoints=npoints, alpha=alpha
+    )
 
-    bend = gf.get_cell(bezier)(control_points=control_points, start_angle=45.0,
-                              end_angle=0.0, npoints=npoints, cross_section=cross_section_bends)
+    bend = gf.get_cell(bezier)(
+        control_points=control_points,
+        start_angle=45.0,
+        end_angle=0.0,
+        npoints=npoints,
+        cross_section=cross_section_bends,
+    )
     b_tr = c.add_ref(bend)
     b_tl = c.add_ref(bend)
     b_bl = c.add_ref(bend)

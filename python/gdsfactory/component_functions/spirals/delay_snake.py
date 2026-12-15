@@ -1,6 +1,5 @@
 """spirals.delay_snake: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -10,7 +9,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def delay_snake(length=1600.0, length0=0.0, length2=0.0, n=2, cross_section=None, width=None, bend180="bend_euler180", *, straight):
+def delay_snake(
+    length=1600.0,
+    length0=0.0,
+    length2=0.0,
+    n=2,
+    cross_section=None,
+    width=None,
+    bend180="bend_euler180",
+    *,
+    straight,
+):
     r"""Returns Snake with a starting bend and 180 bends.
 
     Args:
@@ -44,15 +53,31 @@ def delay_snake(length=1600.0, length0=0.0, length2=0.0, n=2, cross_section=None
     if n % 2:
         n = n // 2 * 2
     bend180_component = gf.get_component(bend180, cross_section=cross_section)
-    delta_length = (length - length0 - length2 - n * bend180_component.info["length"]) / n
+    delta_length = (
+        length - length0 - length2 - n * bend180_component.info["length"]
+    ) / n
     if delta_length < 0:
-        raise ValueError("Snake is too short: reduce length0, increase the total length, or decrease n")
+        raise ValueError(
+            "Snake is too short: reduce length0, increase the total length, or decrease n"
+        )
     symbols = {
-        "_": (gf.get_cell(straight)(length=length0, cross_section=cross_section), "o1", "o2"),
-        "-": (gf.get_cell(straight)(length=delta_length, cross_section=cross_section), "o1", "o2"),
+        "_": (
+            gf.get_cell(straight)(length=length0, cross_section=cross_section),
+            "o1",
+            "o2",
+        ),
+        "-": (
+            gf.get_cell(straight)(length=delta_length, cross_section=cross_section),
+            "o1",
+            "o2",
+        ),
         ")": (bend180_component, "o2", "o1"),
         "(": (bend180_component, "o1", "o2"),
-        ".": (gf.get_cell(straight)(length=length2, cross_section=cross_section), "o1", "o2"),
+        ".": (
+            gf.get_cell(straight)(length=length2, cross_section=cross_section),
+            "o1",
+            "o2",
+        ),
     }
     sequence = "_)" + n // 2 * "-(-)"
     sequence = f"{sequence[:-1]}."

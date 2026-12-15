@@ -9,6 +9,7 @@ from gdsfactory.components.spirals.spiral_inductor import spiral_inductor
 
 __all__ = ["spiral_inductor"]
 
+
 @gf.cell
 def inductor(
     width=2.0,
@@ -17,10 +18,10 @@ def inductor(
     resistance=0.5777,
     inductance=33.303e-12,
     turns=1,
-    layer_metal='M3',
-    layer_inductor='M1',
-    layer_metal_pin='WG_PIN',
-    layers_no_fill=('DEVREC', 'NO_TILE_SI'),
+    layer_metal="M3",
+    layer_inductor="M1",
+    layer_metal_pin="WG_PIN",
+    layers_no_fill=("DEVREC", "NO_TILE_SI"),
 ):
     """Create a 2-turn inductor.
 
@@ -47,4 +48,16 @@ def inductor(
         feet. `resistance`, `inductance` and `turns` are recorded as metadata.
         The winding's ends are ports `e1` and `e2`.
     """
-    return cf.inductor(width=width, space=space, diameter=diameter, resistance=resistance, inductance=inductance, turns=turns, layer_metal=layer_metal, layer_inductor=layer_inductor, layer_metal_pin=layer_metal_pin, layers_no_fill=layers_no_fill, rectangle="rectangle")
+    return cf.inductor(
+        width=width,
+        space=space,
+        diameter=diameter,
+        resistance=resistance,
+        inductance=inductance,
+        turns=turns,
+        layer_metal=layer_metal,
+        layer_inductor=layer_inductor,
+        layer_metal_pin=layer_metal_pin,
+        layers_no_fill=layers_no_fill,
+        rectangle="rectangle",
+    )

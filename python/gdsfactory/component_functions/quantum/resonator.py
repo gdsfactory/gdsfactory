@@ -1,11 +1,12 @@
 """quantum.resonator: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.analog.interdigital_capacitor import interdigital_capacitor
+from gdsfactory.component_functions.analog.interdigital_capacitor import (
+    interdigital_capacitor,
+)
 from gdsfactory.component_functions.bends.bend_circular import bend_circular
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.quantum._helpers import _place
@@ -14,13 +15,20 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import cpw
 
 
-def _add_meander(c, run, radius, turns, cross_section, port=None, *, bend_circular, straight):
+def _add_meander(
+    c, run, radius, turns, cross_section, port=None, *, bend_circular, straight
+):
     """A serpentine of straights and 180-degree bends added to `c`: `turns + 1`
     straight runs stacked with a pitch of `2 * radius`. The first run connects
     its `o1` to `port` when given; the serpentine's `o1` and last `o2` are
     returned."""
     straight_component = gf.get_cell(straight)(length=run, cross_section=cross_section)
-    bends = [gf.get_cell(bend_circular)(angle=angle, radius=radius, cross_section=cross_section) for angle in (-180.0, 180.0)]
+    bends = [
+        gf.get_cell(bend_circular)(
+            angle=angle, radius=radius, cross_section=cross_section
+        )
+        for angle in (-180.0, 180.0)
+    ]
     previous = c << straight_component
     if port is not None:
         previous.connect("o1", port)
@@ -36,7 +44,21 @@ def _meander_length(run, radius, turns):
     return (turns + 1) * run + turns * np.pi * radius
 
 
-def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meander_width=200.0, coupling_gap=5.0, coupling_length=100.0, layer_metal="WG", layer_gap="SLAB150", port_type="electrical", *, bend_circular, straight):
+def resonator_cpw(
+    length=1000.0,
+    width=10.0,
+    gap=6.0,
+    meander_pitch=50.0,
+    meander_width=200.0,
+    coupling_gap=5.0,
+    coupling_length=100.0,
+    layer_metal="WG",
+    layer_gap="SLAB150",
+    port_type="electrical",
+    *,
+    bend_circular,
+    straight,
+):
     """Creates a half-wave coplanar waveguide (CPW) resonator.
 
     The resonator is a meandered coplanar waveguide: a center conductor on
@@ -75,7 +97,10 @@ def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meande
     turns = max(0, round((length - run) / (run + np.pi * radius)))
     xs = cpw(width=width, gap=gap, layer_metal=layer_metal, layer_gap=layer_gap)
     run_straight = gf.get_cell(straight)(length=run, cross_section=xs)
-    bends = [gf.get_cell(bend_circular)(radius=radius, angle=angle, cross_section=xs) for angle in (-180.0, 180.0)]
+    bends = [
+        gf.get_cell(bend_circular)(radius=radius, angle=angle, cross_section=xs)
+        for angle in (-180.0, 180.0)
+    ]
     previous = c << run_straight
     port_in = previous["o1"]
     for i in range(turns):
@@ -83,7 +108,15 @@ def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meande
         previous = (c << run_straight).connect("o1", bend["o2"])
     port_out = previous["o2"]
     if coupling_length > 0:
-        arm = gf.get_cell(straight)(length=coupling_length, cross_section=cpw(width=width, gap=coupling_gap, layer_metal=layer_metal, layer_gap=layer_gap))
+        arm = gf.get_cell(straight)(
+            length=coupling_length,
+            cross_section=cpw(
+                width=width,
+                gap=coupling_gap,
+                layer_metal=layer_metal,
+                layer_gap=layer_gap,
+            ),
+        )
         arm_in = (c << arm).connect("o1", port_in)
         arm_out = (c << arm).connect("o1", port_out)
         port_in, port_out = arm_in["o2"], arm_out["o2"]
@@ -96,7 +129,19 @@ def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meande
     return c
 
 
-def resonator_quarter_wave(length=2500.0, width=10.0, gap=6.0, short_stub_length=50.0, coupling_gap=5.0, coupling_length=100.0, layer_metal="WG", layer_gap="SLAB150", port_type="electrical", *, rectangle):
+def resonator_quarter_wave(
+    length=2500.0,
+    width=10.0,
+    gap=6.0,
+    short_stub_length=50.0,
+    coupling_gap=5.0,
+    coupling_length=100.0,
+    layer_metal="WG",
+    layer_gap="SLAB150",
+    port_type="electrical",
+    *,
+    rectangle,
+):
     """Creates a quarter-wave coplanar waveguide resonator.
 
     A quarter-wave resonator is shorted at one end and has maximum electric field
@@ -123,17 +168,58 @@ def resonator_quarter_wave(length=2500.0, width=10.0, gap=6.0, short_stub_length
     """
     c = gf.Component("resonator_quarter_wave")
     c << gf.get_cell(rectangle)(size=(length, width), layer=layer_metal)
-    _place(c, short_stub_length, width + 2 * gap, layer_metal, length, -gap, rectangle=rectangle)
+    _place(
+        c,
+        short_stub_length,
+        width + 2 * gap,
+        layer_metal,
+        length,
+        -gap,
+        rectangle=rectangle,
+    )
     ground = length + short_stub_length + 2 * gap
     _place(c, ground, gap, layer_metal, -gap, width, rectangle=rectangle)
     _place(c, ground, gap, layer_metal, -gap, -gap, rectangle=rectangle)
-    _place(c, coupling_length, coupling_gap, layer_gap, -coupling_length, width / 2 - coupling_gap / 2, rectangle=rectangle)
-    electrical_port(c, "coupling", -coupling_length / 2, width / 2, 180, coupling_gap, get_layer(layer_metal), port_type)
+    _place(
+        c,
+        coupling_length,
+        coupling_gap,
+        layer_gap,
+        -coupling_length,
+        width / 2 - coupling_gap / 2,
+        rectangle=rectangle,
+    )
+    electrical_port(
+        c,
+        "coupling",
+        -coupling_length / 2,
+        width / 2,
+        180,
+        coupling_gap,
+        get_layer(layer_metal),
+        port_type,
+    )
     c.add_pin("coupling", ["coupling"])
     return c
 
 
-def resonator_lumped(capacitor_fingers=4, capacitor_finger_length=20.0, capacitor_finger_gap=2.0, capacitor_thickness=5.0, inductor_width=2.0, inductor_turns=3, inductor_radius=20.0, inductor_run=60.0, coupling_gap=5.0, layer_metal=(1, 0), port_type="electrical", *, bend_circular, interdigital_capacitor, straight):
+def resonator_lumped(
+    capacitor_fingers=4,
+    capacitor_finger_length=20.0,
+    capacitor_finger_gap=2.0,
+    capacitor_thickness=5.0,
+    inductor_width=2.0,
+    inductor_turns=3,
+    inductor_radius=20.0,
+    inductor_run=60.0,
+    coupling_gap=5.0,
+    layer_metal=(1, 0),
+    port_type="electrical",
+    *,
+    bend_circular,
+    interdigital_capacitor,
+    straight,
+):
     """Creates a lumped element resonator: an interdigital capacitor in series with a meander inductor.
 
     The interdigital capacitor and the meander inductor are galvanically
@@ -182,7 +268,9 @@ def resonator_lumped(capacitor_fingers=4, capacitor_finger_length=20.0, capacito
         radius=inductor_radius,
         turns=inductor_turns,
         cross_section=xs,
-        port=link["o2"], bend_circular=bend_circular, straight=straight
+        port=link["o2"],
+        bend_circular=bend_circular,
+        straight=straight,
     )
     c.add_port("input", port=cap_ref["e1"])
     c.add_port("output", port=ind_out)
@@ -190,7 +278,9 @@ def resonator_lumped(capacitor_fingers=4, capacitor_finger_length=20.0, capacito
     c.info["capacitor_fingers"] = capacitor_fingers
     c.info["inductor_turns"] = inductor_turns
     c.info["inductor_radius"] = inductor_radius
-    c.info["inductor_length"] = _meander_length(inductor_run, inductor_radius, inductor_turns)
+    c.info["inductor_length"] = _meander_length(
+        inductor_run, inductor_radius, inductor_turns
+    )
     c.add_pin("input", ["input"])
     c.add_pin("output", ["output"])
     return c

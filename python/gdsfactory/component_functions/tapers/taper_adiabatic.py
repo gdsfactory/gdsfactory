@@ -1,6 +1,5 @@
 """tapers.taper_adiabatic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -8,12 +7,26 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core, profile
 from gdsfactory.component_functions.xsections import strip
 
-_NEFF_TE1550SOI_220NM = np.array([
-    1.02478963e-09, -8.65556534e-08, 3.32415694e-06, -7.68408985e-05,
-    1.19282177e-03, -1.31366332e-02, 1.05721429e-01, -6.31057637e-01,
-    2.80689677e00, -9.26867694e00, 2.24535191e01, -3.90664800e01,
-    4.71899278e01, -3.74726005e01, 1.77381560e01, -1.12666286e00,
-])
+_NEFF_TE1550SOI_220NM = np.array(
+    [
+        1.02478963e-09,
+        -8.65556534e-08,
+        3.32415694e-06,
+        -7.68408985e-05,
+        1.19282177e-03,
+        -1.31366332e-02,
+        1.05721429e-01,
+        -6.31057637e-01,
+        2.80689677e00,
+        -9.26867694e00,
+        2.24535191e01,
+        -3.90664800e01,
+        4.71899278e01,
+        -3.74726005e01,
+        1.77381560e01,
+        -1.12666286e00,
+    ]
+)
 
 
 def neff_TE1550SOI_220nm(w):
@@ -32,7 +45,17 @@ def neff_TE1550SOI_220nm(w):
     return np.polyval(_NEFF_TE1550SOI_220NM, w)
 
 
-def taper_adiabatic(width1=0.5, width2=5.0, length=0, neff_w=None, alpha=1, wavelength=1.55, npoints=200, cross_section="strip", max_length=200):
+def taper_adiabatic(
+    width1=0.5,
+    width2=5.0,
+    length=0,
+    neff_w=None,
+    alpha=1,
+    wavelength=1.55,
+    npoints=200,
+    cross_section="strip",
+    max_length=200,
+):
     """Returns a straight adiabatic_taper from an effective index callable.
 
     Args:
@@ -60,7 +83,14 @@ def taper_adiabatic(width1=0.5, width2=5.0, length=0, neff_w=None, alpha=1, wave
     cross_section = gf.get_cross_section(cross_section)
     neff_w = neff_w or neff_TE1550SOI_220nm
     layer, _ = core(cross_section)
-    x_opt, w_opt = geometry.transition_adiabatic(width1, width2, neff_w, wavelength=wavelength, alpha=alpha, max_length=max_length)
+    x_opt, w_opt = geometry.transition_adiabatic(
+        width1,
+        width2,
+        neff_w,
+        wavelength=wavelength,
+        alpha=alpha,
+        max_length=max_length,
+    )
     if not length:
         length = float(x_opt[-1])
     x = np.linspace(0, length, npoints)

@@ -59,8 +59,22 @@ def _should_skip_marker(
 
 
 def _infer_port_direction(
-    x, y, dx, dy, pxmin, pymin, pxmax, pymax, xc, yc,
-    dxmin, dymin, dxmax, dymax, tol, ports_on_short_side=False,
+    x,
+    y,
+    dx,
+    dy,
+    pxmin,
+    pymin,
+    pxmax,
+    pymax,
+    xc,
+    yc,
+    dxmin,
+    dymin,
+    dxmax,
+    dymax,
+    tol,
+    ports_on_short_side=False,
 ):
     """`(orientation, width, x, y)` of a marker, as gdsfactory9's.
 
@@ -268,9 +282,9 @@ def _register_ports(component, ports, auto_rename_ports, allow_none_names=False)
         if allow_none_names and port.name is None:
             continue
         existing = list(component.ports)
-        if (
-            port.name is not None and port.name in [p.name for p in existing]
-        ) or any(_same_port(p, port, dbu) for p in existing):
+        if (port.name is not None and port.name in [p.name for p in existing]) or any(
+            _same_port(p, port, dbu) for p in existing
+        ):
             component_ports = [p.name for p in existing]
             raise ValueError(
                 f"port {port.name!r} already in {component_ports}. "
@@ -344,9 +358,7 @@ def _markers_center(
     # The flattened markers, as gdsfactory's `get_polygons` reads the hierarchy.
     port_markers = component.get_polygons(by="tuple", layers=[pin]).get(pin, [])
     if not len(port_markers):
-        warnings.warn(
-            f"no pin layer {pin} found in {component.layers}", stacklevel=4
-        )
+        warnings.warn(f"no pin layer {pin} found in {component.layers}", stacklevel=4)
         return component
 
     ports = []
@@ -380,8 +392,22 @@ def _markers_center(
             continue
 
         orientation, width, x, y = _infer_port_direction(
-            x, y, dx, dy, pxmin, pymin, pxmax, pymax, xc, yc,
-            dxmin, dymin, dxmax, dymax, tol, ports_on_short_side,
+            x,
+            y,
+            dx,
+            dy,
+            pxmin,
+            pymin,
+            pxmax,
+            pymax,
+            xc,
+            yc,
+            dxmin,
+            dymin,
+            dxmax,
+            dymax,
+            tol,
+            ports_on_short_side,
         )
         x, y = _apply_inside_position(
             orientation, x, y, pxmin, pymin, pxmax, pymax, inside
@@ -507,8 +533,22 @@ def add_ports_from_boxes(
             continue
 
         orientation, width, x, y = _infer_port_direction(
-            x, y, dx, dy, pxmin, pymin, pxmax, pymax, xc, yc,
-            dxmin, dymin, dxmax, dymax, tol, ports_on_short_side,
+            x,
+            y,
+            dx,
+            dy,
+            pxmin,
+            pymin,
+            pxmax,
+            pymax,
+            xc,
+            yc,
+            dxmin,
+            dymin,
+            dxmax,
+            dymax,
+            tol,
+            ports_on_short_side,
         )
         x, y = _apply_inside_position(
             orientation, x, y, pxmin, pymin, pxmax, pymax, inside, use_opposite_side
@@ -590,10 +630,23 @@ def add_ports_from_markers_center(
         ```
     """
     return _markers_center(
-        component, pin_layer, port_layer, inside, tol, pin_extra_width,
-        min_pin_area_um2, max_pin_area_um2, skip_square_ports, xcenter, ycenter,
-        port_name_prefix, port_type, ports_on_short_side, auto_rename_ports,
-        auto_detect_port_layer, debug,
+        component,
+        pin_layer,
+        port_layer,
+        inside,
+        tol,
+        pin_extra_width,
+        min_pin_area_um2,
+        max_pin_area_um2,
+        skip_square_ports,
+        xcenter,
+        ycenter,
+        port_name_prefix,
+        port_type,
+        ports_on_short_side,
+        auto_rename_ports,
+        auto_detect_port_layer,
+        debug,
     )
 
 
@@ -657,10 +710,23 @@ def add_ports_from_markers_inside(
         ```
     """
     return _markers_center(
-        component, pin_layer, port_layer, inside, tol, pin_extra_width,
-        min_pin_area_um2, max_pin_area_um2, skip_square_ports, xcenter, ycenter,
-        port_name_prefix, port_type, ports_on_short_side, auto_rename_ports,
-        auto_detect_port_layer, debug,
+        component,
+        pin_layer,
+        port_layer,
+        inside,
+        tol,
+        pin_extra_width,
+        min_pin_area_um2,
+        max_pin_area_um2,
+        skip_square_ports,
+        xcenter,
+        ycenter,
+        port_name_prefix,
+        port_type,
+        ports_on_short_side,
+        auto_rename_ports,
+        auto_detect_port_layer,
+        debug,
     )
 
 
@@ -723,8 +789,7 @@ def add_ports_from_markers_square(
     pin = get_layer_tuple(pin_layer)
     port_markers = component.get_polygons(by="tuple", layers=[pin]).get(pin, [])
     port_names = list(
-        port_names
-        or [f"{port_name_prefix}{i + 1}" for i in range(len(port_markers))]
+        port_names or [f"{port_name_prefix}{i + 1}" for i in range(len(port_markers))]
     )
     layer = get_layer_tuple(port_layer or pin_layer)
 

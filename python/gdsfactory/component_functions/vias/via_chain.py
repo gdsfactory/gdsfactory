@@ -1,6 +1,5 @@
 """vias.via_chain: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.rectangle import rectangle
@@ -8,10 +7,22 @@ from gdsfactory.component_functions.vias.via import via1
 from gdsfactory.component_functions.vias.via_stack import via_stack_m2_m3
 
 
-def via_chain(num_vias=100, cols=10, via="via1", contact="via_stack_m2_m3",
-              layers_bot=("M1",), layers_top=("M2",),
-              offsets_top=(0,), offsets_bot=(0,),
-              via_min_enclosure=1.0, min_metal_spacing=1.0, contact_offset=0.0, *, rectangle, rectangles):
+def via_chain(
+    num_vias=100,
+    cols=10,
+    via="via1",
+    contact="via_stack_m2_m3",
+    layers_bot=("M1",),
+    layers_top=("M2",),
+    offsets_top=(0,),
+    offsets_bot=(0,),
+    via_min_enclosure=1.0,
+    min_metal_spacing=1.0,
+    contact_offset=0.0,
+    *,
+    rectangle,
+    rectangles,
+):
     """Via chain to extract via resistance.
 
     Args:
@@ -75,22 +86,70 @@ def via_chain(num_vias=100, cols=10, via="via1", contact="via_stack_m2_m3",
     column_pitch = 2 * via_min_enclosure + min_metal_spacing + via_width
     row_pitch = wire_width + min_metal_spacing
     c = gf.Component("via_chain")
-    vias = c.add_ref(via, 0.0, 0.0, columns=cols, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch)
-    top_wire = gf.get_cell(rectangles)(size=wire_size, layers=layers_top, offsets=offsets_top)
-    top_wires = c.add_ref(top_wire, 0.0, 0.0, columns=cols // 2, rows=rows, column_pitch=wire_length + min_metal_spacing, row_pitch=wire_width + min_metal_spacing)
-    bot_wire = gf.get_cell(rectangles)(size=wire_size, layers=layers_bot, offsets=offsets_bot)
-    bot_wires = c.add_ref(bot_wire, 0.0, 0.0, columns=cols // 2, rows=rows, column_pitch=wire_length + min_metal_spacing, row_pitch=wire_width + min_metal_spacing)
+    vias = c.add_ref(
+        via,
+        0.0,
+        0.0,
+        columns=cols,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+    )
+    top_wire = gf.get_cell(rectangles)(
+        size=wire_size, layers=layers_top, offsets=offsets_top
+    )
+    top_wires = c.add_ref(
+        top_wire,
+        0.0,
+        0.0,
+        columns=cols // 2,
+        rows=rows,
+        column_pitch=wire_length + min_metal_spacing,
+        row_pitch=wire_width + min_metal_spacing,
+    )
+    bot_wire = gf.get_cell(rectangles)(
+        size=wire_size, layers=layers_bot, offsets=offsets_bot
+    )
+    bot_wires = c.add_ref(
+        bot_wire,
+        0.0,
+        0.0,
+        columns=cols // 2,
+        rows=rows,
+        column_pitch=wire_length + min_metal_spacing,
+        row_pitch=wire_width + min_metal_spacing,
+    )
     top_wires.xmin = -via_min_enclosure
     bot_wires.xmin = top_wires.xmin + wire_length / 2 + min_metal_spacing / 2
     bot_wires.ymin = -via_min_enclosure
     top_wires.ymin = -via_min_enclosure
     vias.xmin = top_wires.xmin + via_min_enclosure + column_pitch
     vias.ymin = top_wires.ymin + via_min_enclosure
-    vertical = gf.get_cell(rectangle)(size=(2 * via_min_enclosure + via_width, 2 * wire_width + min_metal_spacing), layer=layers_top[0], centered=True)
-    right_wires = c.add_ref(vertical, 0.0, 0.0, columns=1, rows=rows // 2, column_pitch=wire_length + min_metal_spacing, row_pitch=2 * (wire_width + min_metal_spacing))
+    vertical = gf.get_cell(rectangle)(
+        size=(2 * via_min_enclosure + via_width, 2 * wire_width + min_metal_spacing),
+        layer=layers_top[0],
+        centered=True,
+    )
+    right_wires = c.add_ref(
+        vertical,
+        0.0,
+        0.0,
+        columns=1,
+        rows=rows // 2,
+        column_pitch=wire_length + min_metal_spacing,
+        row_pitch=2 * (wire_width + min_metal_spacing),
+    )
     right_wires.xmax = bot_wires.xmax
     right_wires.ymin = bot_wires.ymin
-    left_wires = c.add_ref(vertical, 0.0, 0.0, columns=1, rows=rows // 2 - 1, column_pitch=wire_length + min_metal_spacing, row_pitch=2 * (wire_width + min_metal_spacing))
+    left_wires = c.add_ref(
+        vertical,
+        0.0,
+        0.0,
+        columns=1,
+        rows=rows // 2 - 1,
+        column_pitch=wire_length + min_metal_spacing,
+        row_pitch=2 * (wire_width + min_metal_spacing),
+    )
     left_wires.xmin = top_wires.xmin
     left_wires.ymin = bot_wires.ymin + wire_width + min_metal_spacing
     contact1 = c << contact

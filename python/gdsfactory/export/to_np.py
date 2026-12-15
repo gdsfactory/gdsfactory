@@ -8,6 +8,7 @@ component (gdsfactory10 keeps its dependencies to numpy).
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from numpy.typing import NDArray
     from gdsfactory._gdsf import Component

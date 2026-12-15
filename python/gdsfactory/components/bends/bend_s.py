@@ -7,9 +7,21 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.bends.bend_s import _euler_displacement, _sbend_angle_middle_length, _quarter
-@gf.cell(symbol='sbend')
-def bend_s(size=(11.0, 1.8), npoints=99, cross_section: gf.cross_section.CrossSectionSpec="strip", width=None, allow_min_radius_violation=False):
+from gdsfactory.component_functions.bends.bend_s import (
+    _euler_displacement,
+    _sbend_angle_middle_length,
+    _quarter,
+)
+
+
+@gf.cell(symbol="sbend")
+def bend_s(
+    size=(11.0, 1.8),
+    npoints=99,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width=None,
+    allow_min_radius_violation=False,
+):
     """Return S bend with bezier curve.
 
     stores min_bend_radius property in self.info['min_bend_radius']
@@ -27,10 +39,22 @@ def bend_s(size=(11.0, 1.8), npoints=99, cross_section: gf.cross_section.CrossSe
         arriving horizontally; a straight when `size[1]` is 0. `width` overrides the
         cross-section's.
     """
-    return cf.bend_s(size=size, npoints=npoints, cross_section=cross_section, width=width, allow_min_radius_violation=allow_min_radius_violation, straight="straight")
+    return cf.bend_s(
+        size=size,
+        npoints=npoints,
+        cross_section=cross_section,
+        width=width,
+        allow_min_radius_violation=allow_min_radius_violation,
+        straight="straight",
+    )
 
-@gf.cell(symbol='sbend')
-def bend_s_mode_converter(size=(25.0, 3.0), npoints=99, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="sbend")
+def bend_s_mode_converter(
+    size=(25.0, 3.0),
+    npoints=99,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """A `bend_s` 25 um long, offset by 3 um.
 
     Args:
@@ -38,10 +62,23 @@ def bend_s_mode_converter(size=(25.0, 3.0), npoints=99, cross_section: gf.cross_
         npoints: number of points.
         cross_section: spec.
     """
-    return cf.bend_s_mode_converter(size=size, npoints=npoints, cross_section=cross_section, bend_s="bend_s")
+    return cf.bend_s_mode_converter(
+        size=size, npoints=npoints, cross_section=cross_section, bend_s="bend_s"
+    )
 
-@gf.cell(symbol='sbend')
-def bend_s_offset(offset=40.0, radius=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", width=0.0, p=1, with_arc_floorplan=False, npoints=0, angular_step=None, with_euler=None):
+
+@gf.cell(symbol="sbend")
+def bend_s_offset(
+    offset=40.0,
+    radius=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width=0.0,
+    p=1,
+    with_arc_floorplan=False,
+    npoints=0,
+    angular_step=None,
+    with_euler=None,
+):
     """Return S bend made of two bends with a straight section.
 
     Args:
@@ -60,10 +97,32 @@ def bend_s_offset(offset=40.0, radius=0.0, cross_section: gf.cross_section.Cross
         `offset`: `with_arc_floorplan` sizes the bend like an arc, `p` 1 is an
         Euler bend and `p` 0 a circular one. `angular_step` samples the bends.
     """
-    return cf.bend_s_offset(offset=offset, radius=radius, cross_section=cross_section, width=width, p=p, with_arc_floorplan=with_arc_floorplan, npoints=npoints, angular_step=angular_step, with_euler=with_euler)
+    return cf.bend_s_offset(
+        offset=offset,
+        radius=radius,
+        cross_section=cross_section,
+        width=width,
+        p=p,
+        with_arc_floorplan=with_arc_floorplan,
+        npoints=npoints,
+        angular_step=angular_step,
+        with_euler=with_euler,
+    )
 
-@gf.cell(symbol='sbend')
-def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npoints=201, with_manhattan_facing_angles=True, start_angle=None, end_angle=None, cross_section: gf.cross_section.CrossSectionSpec=None, bend_radius_error_type=None, allow_min_radius_violation=False, width=None, width_function=None):
+
+@gf.cell(symbol="sbend")
+def bezier(
+    control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)),
+    npoints=201,
+    with_manhattan_facing_angles=True,
+    start_angle=None,
+    end_angle=None,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    bend_radius_error_type=None,
+    allow_min_radius_violation=False,
+    width=None,
+    width_function=None,
+):
     """Returns Bezier bend.
 
     Args:
@@ -85,4 +144,15 @@ def bezier(control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)), npo
         varies the core band's width along the path (gdsfactory9's
         `Path.extrude(width_function=...)`).
     """
-    return cf.bezier(control_points=control_points, npoints=npoints, with_manhattan_facing_angles=with_manhattan_facing_angles, start_angle=start_angle, end_angle=end_angle, cross_section=cross_section, bend_radius_error_type=bend_radius_error_type, allow_min_radius_violation=allow_min_radius_violation, width=width, width_function=width_function)
+    return cf.bezier(
+        control_points=control_points,
+        npoints=npoints,
+        with_manhattan_facing_angles=with_manhattan_facing_angles,
+        start_angle=start_angle,
+        end_angle=end_angle,
+        cross_section=cross_section,
+        bend_radius_error_type=bend_radius_error_type,
+        allow_min_radius_violation=allow_min_radius_violation,
+        width=width,
+        width_function=width_function,
+    )

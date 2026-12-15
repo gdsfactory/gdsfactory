@@ -35,6 +35,7 @@ The cells allowed to differ are listed in `divergences.toml`; the model-level
 divergences are the pages under `docs/migration/divergences/`, and the ported
 suite's dispositions are in `ported/tests/LEDGER.md`.
 """
+
 import inspect
 import os
 import pathlib
@@ -51,7 +52,10 @@ sys.path.insert(0, str(ROOT / "upstream"))
 import upstream  # noqa: E402
 
 if not upstream.available():
-    pytest.skip("the gdsfactory9 oracle is not installed; run `just upstream-venv`", allow_module_level=True)
+    pytest.skip(
+        "the gdsfactory9 oracle is not installed; run `just upstream-venv`",
+        allow_module_level=True,
+    )
 
 import gdsfactory as gf
 import hypothesis.strategies as st
@@ -139,9 +143,9 @@ DIVERGENCES: dict[str, str] = {}
 
 
 def _floats(lo, hi, places=3):
-    return st.floats(min_value=lo, max_value=hi, allow_nan=False, allow_infinity=False).map(
-        lambda v: round(v, places)
-    )
+    return st.floats(
+        min_value=lo, max_value=hi, allow_nan=False, allow_infinity=False
+    ).map(lambda v: round(v, places))
 
 
 def _specs(*names):
@@ -159,8 +163,12 @@ _CASES = {
     "compass": dict(port_inclusion=_floats(0.0, 1.0)),
     "pad": dict(port_inclusion=_floats(0.0, 20.0)),
     "wire_straight": dict(length=_floats(5.0, 100.0), width=_floats(1.0, 20.0)),
-    "litho_ruler": dict(height=_floats(1.0, 5.0), width=_floats(0.2, 2.0), spacing=_floats(1.0, 8.0)),
-    "ring": dict(radius=_floats(5.0, 40.0), width=_floats(0.3, 3.0), angle=_floats(20.0, 360.0)),
+    "litho_ruler": dict(
+        height=_floats(1.0, 5.0), width=_floats(0.2, 2.0), spacing=_floats(1.0, 8.0)
+    ),
+    "ring": dict(
+        radius=_floats(5.0, 40.0), width=_floats(0.3, 3.0), angle=_floats(20.0, 360.0)
+    ),
     "mmi1x2": dict(
         width_taper=_floats(0.5, 2.0),
         length_taper=_floats(2.0, 20.0),
@@ -238,7 +246,12 @@ def _draw_kwargs(name, data):
     if count == 0:
         return {}
     picked = data.draw(
-        st.lists(st.sampled_from(params), min_size=count, max_size=count, unique_by=lambda p: p[0])
+        st.lists(
+            st.sampled_from(params),
+            min_size=count,
+            max_size=count,
+            unique_by=lambda p: p[0],
+        )
     )
     kwargs = {}
     for param_name, default, kind in picked:
@@ -248,7 +261,8 @@ def _draw_kwargs(name, data):
         else:
             low, high = sorted((default * 0.6, default * 1.5))
             kwargs[param_name] = round(
-                data.draw(st.floats(low, high, allow_nan=False, allow_infinity=False)), 3
+                data.draw(st.floats(low, high, allow_nan=False, allow_infinity=False)),
+                3,
             )
     return kwargs
 
@@ -271,7 +285,8 @@ def _ports_up(ports):
 
 def _ports_local(component):
     return sorted(
-        (p.name, p.x, p.y, float(p.orientation), float(p.width)) for p in component.ports
+        (p.name, p.x, p.y, float(p.orientation), float(p.width))
+        for p in component.ports
     )
 
 
@@ -314,7 +329,9 @@ def _translate(name, up_kwargs):
 def _compare(name, up_kwargs):
     local_kwargs = _translate(name, up_kwargs)
     try:
-        up = upstream.build(f"gdsfactory.components.{name}", up_kwargs, name=name, out_dir=TMP)
+        up = upstream.build(
+            f"gdsfactory.components.{name}", up_kwargs, name=name, out_dir=TMP
+        )
     except RuntimeError:
         try:
             getattr(gf.components, name)(**local_kwargs)
@@ -334,7 +351,9 @@ def _compare(name, up_kwargs):
     return bucket
 
 
-@settings(max_examples=SWEEP_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck))
+@settings(
+    max_examples=SWEEP_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
+)
 @given(data=st.data())
 def test_upstream_parity(data):
     """A random cell from the whole library, a few arguments nudged."""
@@ -350,13 +369,17 @@ _SPEC_CELLS = tuple(name for name in _CASES if name not in _TIME_DEPENDENT)
 
 
 @pytest.mark.parametrize("name", _SPEC_CELLS)
-@settings(max_examples=TABLE_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck))
+@settings(
+    max_examples=TABLE_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
+)
 @given(data=st.data())
 def test_upstream_parity_specs(name, data):
     """The spec swaps (`bend`, `bend180`, `s_bend`) a numeric draw cannot reach."""
     if SELECTED:
         pytest.skip("GDSF_PARITY_CELLS: only the selected cells are swept")
-    up_kwargs = {key: data.draw(strategy, label=key) for key, strategy in _CASES[name].items()}
+    up_kwargs = {
+        key: data.draw(strategy, label=key) for key, strategy in _CASES[name].items()
+    }
     _record(name, up_kwargs, _compare(name, up_kwargs))
 
 

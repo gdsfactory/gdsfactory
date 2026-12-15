@@ -1,15 +1,31 @@
 """dies._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import auto_rename_ports
 
 
-def _die_with_pads(name, floorplan, size_x, size_y, ngratings, npads, grating_pitch, pad_pitch,
-                   grating_coupler, cross_section, pad_component, edge_to_pad_distance,
-                   edge_to_grating_distance, with_loopback, loopback_radius,
-                   pad_port_name_top, pad_port_name_bot, *, grating_coupler_array):
+def _die_with_pads(
+    name,
+    floorplan,
+    size_x,
+    size_y,
+    ngratings,
+    npads,
+    grating_pitch,
+    pad_pitch,
+    grating_coupler,
+    cross_section,
+    pad_component,
+    edge_to_pad_distance,
+    edge_to_grating_distance,
+    with_loopback,
+    loopback_radius,
+    pad_port_name_top,
+    pad_port_name_bot,
+    *,
+    grating_coupler_array,
+):
     """A floorplan with a `grating_coupler_array` on each side and pads north and
     south, the ports renamed as gdsfactory9's `auto_rename_ports`."""
     c = gf.Component(name)
@@ -19,9 +35,14 @@ def _die_with_pads(name, floorplan, size_x, size_y, ngratings, npads, grating_pi
 
     optical = []
     if grating_coupler:
-        gca = gf.get_cell(grating_coupler_array)(n=ngratings, pitch=grating_pitch,
-                                 with_loopback=with_loopback, grating_coupler=grating_coupler,
-                                 cross_section=cross_section, radius=loopback_radius)
+        gca = gf.get_cell(grating_coupler_array)(
+            n=ngratings,
+            pitch=grating_pitch,
+            with_loopback=with_loopback,
+            grating_coupler=grating_coupler,
+            cross_section=cross_section,
+            radius=loopback_radius,
+        )
         left = c << gca
         left.rotate(-90.0)
         left.xmin = -size_x / 2 + edge_to_grating_distance
@@ -35,7 +56,11 @@ def _die_with_pads(name, floorplan, size_x, size_y, ngratings, npads, grating_pi
         c.add_ports(right.ports, prefix="E")
         optical += [f"E{port.name}" for port in right.ports]
 
-    pad_component = pad_component if isinstance(pad_component, gf.Component) else gf.get_component(pad_component)
+    pad_component = (
+        pad_component
+        if isinstance(pad_component, gf.Component)
+        else gf.get_component(pad_component)
+    )
     electrical = []
     x0 = -npads * pad_pitch / 2 + edge_to_pad_distance
     for i in range(npads):

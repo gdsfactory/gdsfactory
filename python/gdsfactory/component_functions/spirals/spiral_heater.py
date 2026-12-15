@@ -1,6 +1,5 @@
 """spirals.spiral_heater: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -9,9 +8,18 @@ from gdsfactory.component_functions.bends.bend_euler import bend_euler
 from gdsfactory.component_functions.xsections import heater_metal, npp, strip
 
 
-def spiral_racetrack(straight_length=20.0, min_radius=10.0, spacings=(2, 2, 3, 3, 2, 2),
-                     straight="straight", bend="bend_euler", bend_s="bend_s",
-                     cross_section="strip", cross_section_s=None, extra_90_deg_bend=False, allow_min_radius_violation=False):
+def spiral_racetrack(
+    straight_length=20.0,
+    min_radius=10.0,
+    spacings=(2, 2, 3, 3, 2, 2),
+    straight="straight",
+    bend="bend_euler",
+    bend_s="bend_s",
+    cross_section="strip",
+    cross_section_s=None,
+    extra_90_deg_bend=False,
+    allow_min_radius_violation=False,
+):
     """Returns Racetrack-Spiral.
 
     Args:
@@ -33,31 +41,41 @@ def spiral_racetrack(straight_length=20.0, min_radius=10.0, spacings=(2, 2, 3, 3
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("spiral_racetrack")
-    _bend_s = gf.get_component(bend_s, size=(straight_length, -min_radius * 2 + spacings[0]),
-                                 cross_section=cross_section_s or cross_section,
-                                 allow_min_radius_violation=allow_min_radius_violation)
+    _bend_s = gf.get_component(
+        bend_s,
+        size=(straight_length, -min_radius * 2 + spacings[0]),
+        cross_section=cross_section_s or cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     bend_s_ref = c << _bend_s
     c.info["length"] = _bend_s.info["length"]
     ports = []
     for port in bend_s_ref.ports:
         for i in range(len(spacings)):
-            _bend = gf.get_component(bend, angle=180.0,
-                                       radius=min_radius + sum(spacings[:i]),
-                                       cross_section=cross_section,
-                                       allow_min_radius_violation=allow_min_radius_violation)
+            _bend = gf.get_component(
+                bend,
+                angle=180.0,
+                radius=min_radius + sum(spacings[:i]),
+                cross_section=cross_section,
+                allow_min_radius_violation=allow_min_radius_violation,
+            )
             bend_ref = (c << _bend).connect("o1", port)
-            _straight = gf.get_component(straight, length=straight_length,
-                                           cross_section=cross_section)
+            _straight = gf.get_component(
+                straight, length=straight_length, cross_section=cross_section
+            )
             straight_ref = (c << _straight).connect("o1", bend_ref["o2"])
             port = straight_ref["o2"]
             c.info["length"] += _bend.info["length"] + _straight.info["length"]
         ports.append(port)
     c.add_port("o1", port=ports[0])
     if extra_90_deg_bend:
-        _extra_bend = gf.get_component(bend, angle=90.0,
-                                       radius=min_radius + sum(spacings),
-                                       cross_section=cross_section,
-                                       allow_min_radius_violation=allow_min_radius_violation)
+        _extra_bend = gf.get_component(
+            bend,
+            angle=90.0,
+            radius=min_radius + sum(spacings),
+            cross_section=cross_section,
+            allow_min_radius_violation=allow_min_radius_violation,
+        )
         bend_ref = c << _extra_bend
         bend_ref.connect("o1", ports[1])
         c.info["length"] += _extra_bend.info["length"]
@@ -72,15 +90,28 @@ def _electrical_straight(length=10.0, cross_section="npp"):
     gdsfactory9's `straight` names its ports on a non-optical cross-section."""
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("_electrical_straight")
-    geometry.sweep(c, [(0.0, 0.0), (length, 0.0)], cross_section, 0, 0, ports=("e1", "e2"))
+    geometry.sweep(
+        c, [(0.0, 0.0), (length, 0.0)], cross_section, 0, 0, ports=("e1", "e2")
+    )
     return c
 
 
-def spiral_racetrack_heater_metal(min_radius=10.0, straight_length=30.0, spacing=2.0, num=8,
-                                  straight="straight", bend="bend_euler", bend_s="bend_s",
-                                  waveguide_cross_section="strip",
-                                  heater_cross_section="heater_metal",
-                                  via_stack="via_stack_heater_mtop", *, _electrical_straight, bend_euler, spiral_racetrack):
+def spiral_racetrack_heater_metal(
+    min_radius=10.0,
+    straight_length=30.0,
+    spacing=2.0,
+    num=8,
+    straight="straight",
+    bend="bend_euler",
+    bend_s="bend_s",
+    waveguide_cross_section="strip",
+    heater_cross_section="heater_metal",
+    via_stack="via_stack_heater_mtop",
+    *,
+    _electrical_straight,
+    bend_euler,
+    spiral_racetrack,
+):
     """Returns spiral racetrack with a heater above.
 
     based on <https://doi.org/10.1364/OL.400230> .
@@ -110,30 +141,83 @@ def spiral_racetrack_heater_metal(min_radius=10.0, straight_length=30.0, spacing
     waveguide_cross_section = gf.get_cross_section(waveguide_cross_section)
     heater_cross_section = gf.get_cross_section(heater_cross_section)
     c = gf.Component("spiral_racetrack_heater_metal")
-    spiral = c << gf.get_cell(spiral_racetrack)(straight_length=straight_length, min_radius=min_radius, spacings=(spacing,) * num, straight=straight, bend=bend, bend_s=bend_s, cross_section=waveguide_cross_section)
-    heater_top = c << gf.get_cell(_electrical_straight)(straight_length, heater_cross_section)
-    heater_bot = c << gf.get_cell(_electrical_straight)(straight_length, heater_cross_section)
-    heater_bend = c << gf.get_cell(bend_euler)(angle=180.0, radius=min_radius + spacing * (num // 2 + 1), cross_section=heater_cross_section)
+    spiral = c << gf.get_cell(spiral_racetrack)(
+        straight_length=straight_length,
+        min_radius=min_radius,
+        spacings=(spacing,) * num,
+        straight=straight,
+        bend=bend,
+        bend_s=bend_s,
+        cross_section=waveguide_cross_section,
+    )
+    heater_top = c << gf.get_cell(_electrical_straight)(
+        straight_length, heater_cross_section
+    )
+    heater_bot = c << gf.get_cell(_electrical_straight)(
+        straight_length, heater_cross_section
+    )
+    heater_bend = c << gf.get_cell(bend_euler)(
+        angle=180.0,
+        radius=min_radius + spacing * (num // 2 + 1),
+        cross_section=heater_cross_section,
+    )
     heater_bend.y = spiral.y
     heater_bend.x = spiral.x + min_radius + spacing * (num // 2 + 1)
-    heater_top.connect("e1", heater_bend["o1"], allow_width_mismatch=True, allow_layer_mismatch=True, allow_type_mismatch=True)
-    heater_bot.connect("e1", heater_bend["o2"], allow_width_mismatch=True, allow_layer_mismatch=True, allow_type_mismatch=True)
+    heater_top.connect(
+        "e1",
+        heater_bend["o1"],
+        allow_width_mismatch=True,
+        allow_layer_mismatch=True,
+        allow_type_mismatch=True,
+    )
+    heater_bot.connect(
+        "e1",
+        heater_bend["o2"],
+        allow_width_mismatch=True,
+        allow_layer_mismatch=True,
+        allow_type_mismatch=True,
+    )
     c.add_ports(spiral.ports)
     via = gf.get_component(via_stack)
     via_stack_top = c << via
     via_stack_bot = c << via
-    via_stack_top.connect("e3", heater_bot["e2"], allow_layer_mismatch=True, allow_width_mismatch=True, allow_type_mismatch=True)
-    via_stack_bot.connect("e3", heater_top["e2"], allow_layer_mismatch=True, allow_width_mismatch=True, allow_type_mismatch=True)
+    via_stack_top.connect(
+        "e3",
+        heater_bot["e2"],
+        allow_layer_mismatch=True,
+        allow_width_mismatch=True,
+        allow_type_mismatch=True,
+    )
+    via_stack_bot.connect(
+        "e3",
+        heater_top["e2"],
+        allow_layer_mismatch=True,
+        allow_width_mismatch=True,
+        allow_type_mismatch=True,
+    )
     c.add_ports(via_stack_top.ports, prefix="top_")
     c.add_ports(via_stack_bot.ports, prefix="bot_")
     for prefix in ("top_", "bot_"):
-        c.add_pin(prefix[:-1], [name for name in c.ports.names() if name.startswith(prefix)])
+        c.add_pin(
+            prefix[:-1], [name for name in c.ports.names() if name.startswith(prefix)]
+        )
     return c
 
 
-def spiral_racetrack_heater_doped(min_radius=10.0, straight_length=30.0, spacing=2.0, num=8,
-                                    straight="straight", bend="bend_euler", bend_s="bend_s",
-                                    waveguide_cross_section="strip", heater_cross_section="npp", *, _electrical_straight, spiral_racetrack):
+def spiral_racetrack_heater_doped(
+    min_radius=10.0,
+    straight_length=30.0,
+    spacing=2.0,
+    num=8,
+    straight="straight",
+    bend="bend_euler",
+    bend_s="bend_s",
+    waveguide_cross_section="strip",
+    heater_cross_section="npp",
+    *,
+    _electrical_straight,
+    spiral_racetrack,
+):
     """Returns spiral racetrack with a heater between the loops.
 
     based on <https://doi.org/10.1364/OL.400230> but with the heater between the loops.
@@ -160,11 +244,23 @@ def spiral_racetrack_heater_doped(min_radius=10.0, straight_length=30.0, spacing
         gdsfactory9's.
     """
     c = gf.Component("spiral_racetrack_heater_doped")
-    spacings = (spacing,) * (num // 2) + (spacing + 1,) * 2 + (spacing,) * (num // 2 - 2)
+    spacings = (
+        (spacing,) * (num // 2) + (spacing + 1,) * 2 + (spacing,) * (num // 2 - 2)
+    )
     waveguide_cross_section = gf.get_cross_section(waveguide_cross_section)
-    spiral = c << gf.get_cell(spiral_racetrack)(straight_length=straight_length, min_radius=min_radius, spacings=spacings, straight=straight, bend=bend, bend_s=bend_s, cross_section=waveguide_cross_section)
+    spiral = c << gf.get_cell(spiral_racetrack)(
+        straight_length=straight_length,
+        min_radius=min_radius,
+        spacings=spacings,
+        straight=straight,
+        bend=bend,
+        bend_s=bend_s,
+        cross_section=waveguide_cross_section,
+    )
     heater_cross_section = gf.get_cross_section(heater_cross_section)
-    heater_straight = gf.get_cell(_electrical_straight)(straight_length, heater_cross_section)
+    heater_straight = gf.get_cell(_electrical_straight)(
+        straight_length, heater_cross_section
+    )
     heater_top = c << heater_straight
     heater_bot = c << heater_straight
     for ref, target, dy in (
@@ -178,7 +274,9 @@ def spiral_racetrack_heater_doped(min_radius=10.0, straight_length=30.0, spacing
     c.add_ports(heater_top.ports, prefix="top_")
     c.add_ports(heater_bot.ports, prefix="bot_")
     for prefix in ("top_", "bot_"):
-        c.add_pin(prefix[:-1], [name for name in c.ports.names() if name.startswith(prefix)])
+        c.add_pin(
+            prefix[:-1], [name for name in c.ports.names() if name.startswith(prefix)]
+        )
     return c
 
 
@@ -238,18 +336,33 @@ def _get_min_sbend_size(size, cross_section, num_points=100):
     return float("inf")
 
 
-def _req_straight_len(length=1000.0, in_out_port_spacing=100.0, min_radius=10.0,
-                      spacings=(1.0, 1.0), bend="bend_euler", bend_s="bend_s",
-                      cross_section="strip", cross_section_s_bend=None, *,
-                      spiral_racetrack, straight="straight"):
+def _req_straight_len(
+    length=1000.0,
+    in_out_port_spacing=100.0,
+    min_radius=10.0,
+    spacings=(1.0, 1.0),
+    bend="bend_euler",
+    bend_s="bend_s",
+    cross_section="strip",
+    cross_section_s_bend=None,
+    *,
+    spiral_racetrack,
+    straight="straight",
+):
     """The straight length whose `spiral_racetrack` has the target total length."""
     cross_section = gf.get_cross_section(cross_section)
     cross_section_s_bend = cross_section_s_bend or cross_section
-    min_straight = _get_min_sbend_size((None, -min_radius * 2 + spacings[0]), cross_section_s_bend)
+    min_straight = _get_min_sbend_size(
+        (None, -min_radius * 2 + spacings[0]), cross_section_s_bend
+    )
     if not np.isfinite(min_straight):
-        raise ValueError("the inner S-bend is too tight; increase the in-out port spacing")
+        raise ValueError(
+            "the inner S-bend is too tight; increase the in-out port spacing"
+        )
 
-    _bend = gf.get_component(bend, angle=90.0, radius=min_radius, cross_section=cross_section_s_bend)
+    _bend = gf.get_component(
+        bend, angle=90.0, radius=min_radius, cross_section=cross_section_s_bend
+    )
     ports = list(_bend.ports)
     tx = abs(ports[0].x - ports[1].x)
     ty = abs(ports[0].y - ports[1].y)
@@ -335,10 +448,20 @@ def _req_straight_len(length=1000.0, in_out_port_spacing=100.0, min_radius=10.0,
     return float(0.5 * (lo + hi))
 
 
-def spiral_racetrack_fixed_length(length=1000.0, in_out_port_spacing=150.0,
-                                  n_straight_sections=8, min_radius=10.0, min_spacing=5.0,
-                                  straight="straight", bend="bend_circular", bend_s="bend_s",
-                                  cross_section="strip", cross_section_s="", *, spiral_racetrack):
+def spiral_racetrack_fixed_length(
+    length=1000.0,
+    in_out_port_spacing=150.0,
+    n_straight_sections=8,
+    min_radius=10.0,
+    min_spacing=5.0,
+    straight="straight",
+    bend="bend_circular",
+    bend_s="bend_s",
+    cross_section="strip",
+    cross_section_s="",
+    *,
+    spiral_racetrack,
+):
     """Returns Racetrack-Spiral with a specified total length.
 
     The input and output ports are aligned in y. This class is meant to
@@ -365,18 +488,33 @@ def spiral_racetrack_fixed_length(length=1000.0, in_out_port_spacing=150.0,
     from gdsfactory import routing
 
     if n_straight_sections < 2 or n_straight_sections % 2 != 0:
-        raise ValueError("the number of straight sections has to be a positive even integer")
+        raise ValueError(
+            "the number of straight sections has to be a positive even integer"
+        )
     xs_s_bend = cross_section_s or cross_section
     spacings = (min_spacing,) * (n_straight_sections // 2)
     straight_length = _req_straight_len(
-        length=length, in_out_port_spacing=in_out_port_spacing, min_radius=min_radius,
-        spacings=spacings, bend=bend, bend_s=bend_s, cross_section=cross_section,
-        cross_section_s_bend=xs_s_bend, spiral_racetrack=spiral_racetrack, straight=straight,
+        length=length,
+        in_out_port_spacing=in_out_port_spacing,
+        min_radius=min_radius,
+        spacings=spacings,
+        bend=bend,
+        bend_s=bend_s,
+        cross_section=cross_section,
+        cross_section_s_bend=xs_s_bend,
+        spiral_racetrack=spiral_racetrack,
+        straight=straight,
     )
     c = gf.Component("spiral_racetrack_fixed_length")
-    _spiral = gf.get_cell(spiral_racetrack)(min_radius=min_radius, straight_length=straight_length,
-        spacings=spacings, straight=straight, bend=bend, bend_s=bend_s,
-        cross_section=cross_section, extra_90_deg_bend=True,
+    _spiral = gf.get_cell(spiral_racetrack)(
+        min_radius=min_radius,
+        straight_length=straight_length,
+        spacings=spacings,
+        straight=straight,
+        bend=bend,
+        bend_s=bend_s,
+        cross_section=cross_section,
+        extra_90_deg_bend=True,
         # gdsfactory10's `_req_straight_len` picks a straight length whose S-bend lands
         # just under the profile minimum; permit the radius rather than fail.
         allow_min_radius_violation=True,
@@ -396,19 +534,35 @@ def spiral_racetrack_fixed_length(length=1000.0, in_out_port_spacing=150.0,
 
     o2_x = spiral.ports["o1"].x + in_out_port_spacing
     o2_y = spiral.ports["o1"].y
-    routes = routing.route_bundle(c, spiral.ports["o2"], (o2_x, o2_y, 180.0), straight=straight,
-                                  bend=bend, cross_section=xs_s_bend, radius=min_radius)
+    routes = routing.route_bundle(
+        c,
+        spiral.ports["o2"],
+        (o2_x, o2_y, 180.0),
+        straight=straight,
+        bend=bend,
+        cross_section=xs_s_bend,
+        radius=min_radius,
+    )
     if routes:
         route_insts = routes[0].instances
         if route_insts and all("length" in inst.cell.info for inst in route_insts):
-            c.info["length"] += sum(float(inst.cell.info["length"]) for inst in route_insts)
+            c.info["length"] += sum(
+                float(inst.cell.info["length"]) for inst in route_insts
+            )
         else:
             c.info["length"] += routes[0].route_length * 0.001
     # Expose the route's last instance port so the netlist links o2, as
     # gdsfactory's positional netlist extraction does.
     target = geometry._dbu(o2_x), geometry._dbu(o2_y)
-    end = next((p for inst in c.insts for p in inst.ports
-                if (geometry._dbu(p.x), geometry._dbu(p.y)) == target and p.name == "o2"), None)
+    end = next(
+        (
+            p
+            for inst in c.insts
+            for p in inst.ports
+            if (geometry._dbu(p.x), geometry._dbu(p.y)) == target and p.name == "o2"
+        ),
+        None,
+    )
     if end is not None:
         c.add_port("o2", port=end)
     else:

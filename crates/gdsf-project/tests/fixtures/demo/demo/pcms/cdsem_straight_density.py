@@ -4,8 +4,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def cdsem_straight_density(widths=(0.3,) * 10, gaps=(0.3,) * 10, length=420.0, label='', text_size=1.0, text='text_rectangular', cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cdsem_straight_density(
+    widths=(0.3,) * 10,
+    gaps=(0.3,) * 10,
+    length=420.0,
+    label="",
+    text_size=1.0,
+    text="text_rectangular",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns sweep of dense straight lines.
 
     Args:
@@ -21,4 +30,13 @@ def cdsem_straight_density(widths=(0.3,) * 10, gaps=(0.3,) * 10, length=420.0, l
         A strip straight per `(width, gap)` in `widths`/`gaps`, stacked, labelled
         (by default with the first width and gap in nm).
     """
-    return cf.cdsem_straight_density(widths=widths, gaps=gaps, length=length, label=label, text_size=text_size, text=text, cross_section=cross_section, straight="straight")
+    return cf.cdsem_straight_density(
+        widths=widths,
+        gaps=gaps,
+        length=length,
+        label=label,
+        text_size=text_size,
+        text=text,
+        cross_section=cross_section,
+        straight="straight",
+    )

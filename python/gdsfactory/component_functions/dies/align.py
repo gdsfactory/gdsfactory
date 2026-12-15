@@ -1,13 +1,14 @@
 """dies.align: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.cross import cross
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 
 
-def add_frame(component="rectangle", width=10.0, spacing=10.0, layer="WG", *, rectangle):
+def add_frame(
+    component="rectangle", width=10.0, spacing=10.0, layer="WG", *, rectangle
+):
     """Returns component with a frame around it.
 
     Args:
@@ -26,7 +27,9 @@ def add_frame(component="rectangle", width=10.0, spacing=10.0, layer="WG", *, re
     cref.y = 0.0
     (xmin, ymin), (xmax, ymax) = component.bbox
     y = max(xmax - xmin, ymax - ymin) / 2 + spacing + width / 2
-    horizontal = gf.get_cell(rectangle)(size=(2 * y + width, width), layer=layer, centered=True)
+    horizontal = gf.get_cell(rectangle)(
+        size=(2 * y + width, width), layer=layer, centered=True
+    )
     (c << horizontal).movey(+y)
     (c << horizontal).movey(-y)
     vertical = gf.get_cell(rectangle)(size=(width, 2 * y), layer=layer, centered=True)
@@ -36,7 +39,17 @@ def add_frame(component="rectangle", width=10.0, spacing=10.0, layer="WG", *, re
     return c
 
 
-def align_wafer(width=10.0, spacing=10.0, cross_length=80.0, layer="WG", layer_cladding="", square_corner="bottom_left", *, cross, rectangle):
+def align_wafer(
+    width=10.0,
+    spacing=10.0,
+    cross_length=80.0,
+    layer="WG",
+    layer_cladding="",
+    square_corner="bottom_left",
+    *,
+    cross,
+    rectangle,
+):
     """Returns cross inside a frame to align wafer.
 
     Args:
@@ -63,9 +76,18 @@ def align_wafer(width=10.0, spacing=10.0, cross_length=80.0, layer="WG", layer_c
     (c << vertical).movex(b)
     wsq = (cross_length + 2 * spacing) / 4
     a = width / 2 + wsq / 2 + spacing
-    corners = {"bottom_left": (-a, -a), "bottom_right": (a, -a), "top_right": (a, a), "top_left": (-a, a)}
-    (c << gf.get_cell(rectangle)(size=(wsq, wsq), layer=layer, centered=True)).move(corners[square_corner])
+    corners = {
+        "bottom_left": (-a, -a),
+        "bottom_right": (a, -a),
+        "top_right": (a, a),
+        "top_left": (-a, a),
+    }
+    (c << gf.get_cell(rectangle)(size=(wsq, wsq), layer=layer, centered=True)).move(
+        corners[square_corner]
+    )
     if layer_cladding:
         size = 2 * (b + spacing)
-        c << gf.get_cell(rectangle)(size=(size, size), layer=layer_cladding, centered=True)
+        c << gf.get_cell(rectangle)(
+            size=(size, size), layer=layer_cladding, centered=True
+        )
     return c

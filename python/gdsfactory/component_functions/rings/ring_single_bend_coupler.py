@@ -1,6 +1,5 @@
 """rings.ring_single_bend_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -8,7 +7,15 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=120.0, cross_section_inner="strip", cross_section_outer="strip", bend="bend_circular_all_angle", bend_output="bend_euler"):
+def coupler_bend(
+    radius=0.0,
+    coupler_gap=0.2,
+    coupling_angle_coverage=120.0,
+    cross_section_inner="strip",
+    cross_section_outer="strip",
+    bend="bend_circular_all_angle",
+    bend_output="bend_euler",
+):
     """Compact curved coupler with bezier escape.
 
     TODO: fix for euler bends.
@@ -46,8 +53,12 @@ def coupler_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=120.0, cro
     spacing = coupler_gap + core(xo)[1] / 2 + core(xi)[1] / 2
     radius = radius or 10.0
 
-    bend_inner_right = gf.get_component(bend, radius=radius, cross_section=xi, angle=angle_inner)
-    bend_output_right = gf.get_component(bend, radius=radius + spacing, cross_section=xo, angle=angle_outer)
+    bend_inner_right = gf.get_component(
+        bend, radius=radius, cross_section=xi, angle=angle_inner
+    )
+    bend_output_right = gf.get_component(
+        bend, radius=radius + spacing, cross_section=xo, angle=angle_outer
+    )
     bend_inner_ref = c.add_ref(bend_inner_right)
     bend_output_ref = c.add_ref(bend_output_right)
 
@@ -56,7 +67,9 @@ def coupler_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=120.0, cro
     # endpoint, so the joint keeps its double-precision position;
     # `connect` would use the stored bend's rounded port.
     origin = geometry.arc(radius + spacing, angle_outer)[-1]
-    output_ref = c.add_ref_off_grid(output, origin[0], origin[1], angle=angle_outer, reflection=True)
+    output_ref = c.add_ref_off_grid(
+        output, origin[0], origin[1], angle=angle_outer, reflection=True
+    )
     # gdsfactory `connect`s the output bend, which records the net; record it
     # here without moving the off-grid reference.
     c.record_route_connect(output_ref["o1"], bend_output_ref["o2"])
@@ -70,7 +83,19 @@ def coupler_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=120.0, cro
     return c
 
 
-def coupler_ring_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=90.0, length_x=0.0, cross_section_inner="strip", cross_section_outer="strip", bend="bend_circular_all_angle", bend_output="bend_euler", straight="straight", *, coupler_bend):
+def coupler_ring_bend(
+    radius=0.0,
+    coupler_gap=0.2,
+    coupling_angle_coverage=90.0,
+    length_x=0.0,
+    cross_section_inner="strip",
+    cross_section_outer="strip",
+    bend="bend_circular_all_angle",
+    bend_output="bend_euler",
+    straight="straight",
+    *,
+    coupler_bend,
+):
     """Two back-to-back coupler_bend.
 
     Args:
@@ -100,8 +125,12 @@ def coupler_ring_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=90.0,
         bend=bend,
         bend_output=bend_output,
     )
-    inner = gf.get_component(straight, length=length_x, cross_section=cross_section_inner)
-    outer = gf.get_component(straight, length=length_x, cross_section=cross_section_outer)
+    inner = gf.get_component(
+        straight, length=length_x, cross_section=cross_section_inner
+    )
+    outer = gf.get_component(
+        straight, length=length_x, cross_section=cross_section_outer
+    )
 
     coupler_right = c << cp
     coupler_left = c << cp
@@ -120,7 +149,21 @@ def coupler_ring_bend(radius=0.0, coupler_gap=0.2, coupling_angle_coverage=90.0,
     return c
 
 
-def ring_single_bend_coupler(radius=5.0, gap=0.2, coupling_angle_coverage=180.0, bend_all_angle="bend_circular_all_angle", bend="bend_circular", bend_output="bend_euler", length_x=0.6, length_y=0.6, cross_section_inner="strip", cross_section_outer="strip", *, coupler_ring_bend, straight):
+def ring_single_bend_coupler(
+    radius=5.0,
+    gap=0.2,
+    coupling_angle_coverage=180.0,
+    bend_all_angle="bend_circular_all_angle",
+    bend="bend_circular",
+    bend_output="bend_euler",
+    length_x=0.6,
+    length_y=0.6,
+    cross_section_inner="strip",
+    cross_section_outer="strip",
+    *,
+    coupler_ring_bend,
+    straight,
+):
     """Returns ring with curved coupler.
 
     TODO: enable euler bends.

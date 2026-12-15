@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Literal
     from gdsfactory._gdsf import Component
@@ -17,12 +18,12 @@ __all__ = ["add_electrical_pads_top"]
 @mirrors("gdsfactory.routing.add_electrical_pads_top.add_electrical_pads_top")
 def add_electrical_pads_top(
     component: ComponentSpec,
-    direction: Literal['top', 'right'] = 'top',
+    direction: Literal["top", "right"] = "top",
     spacing: Float2 = (0.0, 100.0),
-    pad_array: ComponentSpec = 'pad_array',
+    pad_array: ComponentSpec = "pad_array",
     select_ports: SelectPorts = None,
     port_names: Strs | None = None,
-    layer: LayerSpec = 'MTOP',
+    layer: LayerSpec = "MTOP",
 ) -> Component:
     """A component with its electrical ports routed to a pad array, as gdsfactory9's.
 

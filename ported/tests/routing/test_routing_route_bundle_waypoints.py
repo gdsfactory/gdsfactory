@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest as _pytest
 
 
-
 from collections.abc import Iterator
 
 import kfactory as kf

@@ -108,6 +108,12 @@ def pn_with_contacts(
     offset = width_doping - width_via / 2
     bands = list(base.bands())
     for contact in (layer_via, layer_metal):
-        bands.append((get_layer(contact), offset - width_via / 2, offset + width_via / 2))
-        bands.append((get_layer(contact), -offset - width_via / 2, -offset + width_via / 2))
-    return gf.CrossSection("pn_with_contacts", bands, radius_min=radius_min, domain="optical")
+        bands.append(
+            (get_layer(contact), offset - width_via / 2, offset + width_via / 2)
+        )
+        bands.append(
+            (get_layer(contact), -offset - width_via / 2, -offset + width_via / 2)
+        )
+    return gf.CrossSection(
+        "pn_with_contacts", bands, radius_min=radius_min, domain="optical"
+    )

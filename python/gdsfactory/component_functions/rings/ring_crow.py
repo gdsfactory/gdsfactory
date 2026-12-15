@@ -1,6 +1,5 @@
 """rings.ring_crow: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import _coincide
@@ -10,7 +9,14 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_asymmetric(radius=10.0, length_x=2.0, length_y=4.0, straight="straight", bend="bend_circular", cross_section="strip"):
+def ring_asymmetric(
+    radius=10.0,
+    length_x=2.0,
+    length_y=4.0,
+    straight="straight",
+    bend="bend_circular",
+    cross_section="strip",
+):
     """An asymmetric ring with straight waveguides between the bends.
 
     Args:
@@ -46,7 +52,20 @@ def ring_asymmetric(radius=10.0, length_x=2.0, length_y=4.0, straight="straight"
     return c
 
 
-def ring_crow(gaps=(0.2, 0.2, 0.2, 0.2), radius=(10.0, 10.0, 10.0), bends=None, ring_cross_sections=None, length_x=0.0, lengths_y=(0.0, 0.0, 0.0), input_straight_cross_section=None, output_straight_cross_section=None, cross_section="strip", *, ring_asymmetric, straight):
+def ring_crow(
+    gaps=(0.2, 0.2, 0.2, 0.2),
+    radius=(10.0, 10.0, 10.0),
+    bends=None,
+    ring_cross_sections=None,
+    length_x=0.0,
+    lengths_y=(0.0, 0.0, 0.0),
+    input_straight_cross_section=None,
+    output_straight_cross_section=None,
+    cross_section="strip",
+    *,
+    ring_asymmetric,
+    straight,
+):
     """Coupled ring resonators.
 
     Args:
@@ -103,17 +122,32 @@ def ring_crow(gaps=(0.2, 0.2, 0.2, 0.2), radius=(10.0, 10.0, 10.0), bends=None, 
     _, input_width = core(input_straight_cross_section)
     _, output_width = core(output_straight_cross_section)
     width = input_width
-    bus = (c << gf.get_cell(straight)(length=2 * radii[0] + length_x, cross_section=input_straight_cross_section)).movex(-radii[0])
+    bus = (
+        c
+        << gf.get_cell(straight)(
+            length=2 * radii[0] + length_x, cross_section=input_straight_cross_section
+        )
+    ).movex(-radii[0])
     c.add_port("o1", port=bus["o1"])
     c.add_port("o2", port=bus["o2"])
     y = width / 2
-    for gap, radius, bend, ring_xs, length_y in zip(gaps, radii, bends, ring_cross_sections, lengths_y):
+    for gap, radius, bend, ring_xs, length_y in zip(
+        gaps, radii, bends, ring_cross_sections, lengths_y
+    ):
         gap = gf.snap.snap_to_grid(gap / 2) * 2
-        ring = gf.get_cell(ring_asymmetric)(radius=radius, length_x=length_x, length_y=length_y, bend=bend, cross_section=ring_xs)
+        ring = gf.get_cell(ring_asymmetric)(
+            radius=radius,
+            length_x=length_x,
+            length_y=length_y,
+            bend=bend,
+            cross_section=ring_xs,
+        )
         ring_width = gf.get_cross_section(ring_xs).width
         (c << ring).movey(y + gap + ring_width / 2)
         y += gap + ring_width + 2 * radius + length_y
-    out = c << gf.get_cell(straight)(length=2 * radii[-1] + length_x, cross_section=output_straight_cross_section)
+    out = c << gf.get_cell(straight)(
+        length=2 * radii[-1] + length_x, cross_section=output_straight_cross_section
+    )
     out.movey(y + gaps[-1] + output_width / 2).movex(-radii[-1])
     c.add_port("o3", port=out["o1"])
     c.add_port("o4", port=out["o2"])

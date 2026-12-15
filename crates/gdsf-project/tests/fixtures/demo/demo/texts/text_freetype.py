@@ -2,8 +2,11 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='text')
-def text_freetype(text='a', size=10.0, justify='left', font=None, layer='WG', layers=None):
+
+@gf.cell(symbol="text")
+def text_freetype(
+    text="a", size=10.0, justify="left", font=None, layer="WG", layers=None
+):
     """Returns text Component.
 
     Args:
@@ -21,4 +24,6 @@ def text_freetype(text='a', size=10.0, justify='left', font=None, layer='WG', la
         proprietary default (`PATH.font_ocr`). `layers` draws it
         on each of those layers.
     """
-    return cf.text_freetype(text=text, size=size, justify=justify, font=font, layer=layer, layers=layers)
+    return cf.text_freetype(
+        text=text, size=size, justify=justify, font=font, layer=layer, layers=layers
+    )

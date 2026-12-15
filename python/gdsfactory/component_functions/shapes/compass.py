@@ -1,6 +1,5 @@
 """shapes.compass: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
@@ -8,7 +7,14 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.snap import snap_to_grid2x
 
 
-def compass(size=(4.0, 2.0), layer="WG", port_type="electrical", port_inclusion=0.0, port_orientations=(180, 90, 0, -90), auto_rename_ports=True):
+def compass(
+    size=(4.0, 2.0),
+    layer="WG",
+    port_type="electrical",
+    port_inclusion=0.0,
+    port_orientations=(180, 90, 0, -90),
+    auto_rename_ports=True,
+):
     """Rectangle with ports on each edge (north, south, east, and west).
 
     Args:
@@ -55,7 +61,11 @@ def compass(size=(4.0, 2.0), layer="WG", port_type="electrical", port_inclusion=
         if auto_rename_ports:
             from gdsfactory.component_functions._geometry import auto_rename_ports
 
-            auto_rename_ports(c, names if port_type == "optical" else [], names if port_type != "optical" else [])
+            auto_rename_ports(
+                c,
+                names if port_type == "optical" else [],
+                names if port_type != "optical" else [],
+            )
         electrical = [port.name for port in c.ports if port.port_type == "electrical"]
         if port_type == "electrical" and electrical:
             c.add_pin("pad", electrical)

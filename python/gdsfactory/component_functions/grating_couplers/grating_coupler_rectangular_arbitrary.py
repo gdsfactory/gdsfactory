@@ -1,6 +1,5 @@
 """grating_couplers.grating_coupler_rectangular_arbitrary: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -9,7 +8,22 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_rectangular_arbitrary(gaps=(0.2,) * 10, widths=(0.5,) * 10, width_grating=11.0, length_taper=150.0, polarization="te", wavelength=1.55, layer_grating=None, layer_slab=None, slab_xmin=-1.0, slab_offset=1.0, fiber_angle=15, cross_section="strip", *, taper):
+def grating_coupler_rectangular_arbitrary(
+    gaps=(0.2,) * 10,
+    widths=(0.5,) * 10,
+    width_grating=11.0,
+    length_taper=150.0,
+    polarization="te",
+    wavelength=1.55,
+    layer_grating=None,
+    layer_slab=None,
+    slab_xmin=-1.0,
+    slab_offset=1.0,
+    fiber_angle=15,
+    cross_section="strip",
+    *,
+    taper,
+):
     r"""Grating coupler uniform with rectangular shape (not elliptical).
 
     Therefore it needs a longer taper.
@@ -71,7 +85,12 @@ def grating_coupler_rectangular_arbitrary(gaps=(0.2,) * 10, widths=(0.5,) * 10, 
     layer, wg_width = core(cross_section)
     layer = layer_grating or layer
     c = gf.Component("grating_coupler_rectangular_arbitrary")
-    taper_ref = c << gf.get_cell(taper)(length=length_taper, width1=wg_width, width2=width_grating, cross_section=cross_section)
+    taper_ref = c << gf.get_cell(taper)(
+        length=length_taper,
+        width1=wg_width,
+        width2=width_grating,
+        cross_section=cross_section,
+    )
     c.add_port("o1", port=taper_ref["o1"])
     xi = length_taper
     y0 = width_grating / 2
@@ -83,9 +102,24 @@ def grating_coupler_rectangular_arbitrary(gaps=(0.2,) * 10, widths=(0.5,) * 10, 
         slab_xmin = length_taper - slab_offset
         slab_xmax = length_taper + sum(widths) + sum(gaps) + slab_offset
         yslab = (width_grating + 2 * slab_offset) / 2
-        c.add_polygon([(slab_xmin, yslab), (slab_xmax, yslab), (slab_xmax, -yslab), (slab_xmin, -yslab)], get_layer(layer_slab))
+        c.add_polygon(
+            [
+                (slab_xmin, yslab),
+                (slab_xmax, yslab),
+                (slab_xmax, -yslab),
+                (slab_xmin, -yslab),
+            ],
+            get_layer(layer_slab),
+        )
     c.info["polarization"] = polarization
     c.info["wavelength"] = wavelength
     c.info["fiber_angle"] = fiber_angle
-    c.add_port("o2", round((xi + length_taper) / 2, 3), 0, 0, gf.rect(layer, width_grating), port_type=f"vertical_{polarization}")
+    c.add_port(
+        "o2",
+        round((xi + length_taper) / 2, 3),
+        0,
+        0,
+        gf.rect(layer, width_grating),
+        port_type=f"vertical_{polarization}",
+    )
     return c

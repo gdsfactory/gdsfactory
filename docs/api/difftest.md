@@ -10,7 +10,7 @@
 def diff(ref_file: PathType, run_file: PathType, xor: bool = True, test_name: str = '', ignore_sliver_differences: bool | None = None, ignore_cell_name_differences: bool | None = None, ignore_label_differences: bool | None = None, show: bool = False, stagger: bool = True, out_file: PathType | None = None, sliver_tolerance: int = 1) -> DiffResult
 ```
 
-*Source: [`python/gdsfactory/difftest.py:302`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L302)*
+*Source: [`python/gdsfactory/difftest.py:317`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L317)*
 
 Compare two GDS files, as gdsfactory9's `diff`.
 
@@ -59,7 +59,7 @@ res = diff("a.gds", "b.gds")
 def difftest(component: Component, test_name: str | None = None, dirpath: Path = None, xor: bool = True, dirpath_run: Path = None, ignore_sliver_differences: bool | None = None, sliver_tolerance: int = 1) -> None
 ```
 
-*Source: [`python/gdsfactory/difftest.py:528`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L528)*
+*Source: [`python/gdsfactory/difftest.py:549`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L549)*
 
 GDS regression test for a component, as gdsfactory9's.
 
@@ -107,7 +107,7 @@ difftest(c, test_name="straight_demo", dirpath=ref_dir)
 def overwrite(ref_file: Path, run_file: Path) -> None
 ```
 
-*Source: [`python/gdsfactory/difftest.py:483`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L483)*
+*Source: [`python/gdsfactory/difftest.py:504`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L504)*
 
 Ask to overwrite a reference GDS, raising `GeometryDifference`, as gdsfactory9's.
 
@@ -140,7 +140,7 @@ except GeometryDifference as err:
 def read_top_cell(path: Path) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell")]
 ```
 
-*Source: [`python/gdsfactory/difftest.py:163`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L163)*
+*Source: [`python/gdsfactory/difftest.py:164`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L164)*
 
 The top cell of a GDS file, as a `Component`.
 
@@ -175,7 +175,7 @@ read_top_cell("wg.gds").plot()
 def xor(old: Annotated[Any, MirrorTypeDivergence('gdsfactory10 has no kfactory KCLayout')], new: Annotated[Any, MirrorTypeDivergence('gdsfactory10 has no kfactory KCLayout')], test_name: str = '', ignore_sliver_differences: bool | None = None, ignore_cell_name_differences: bool | None = None, ignore_label_differences: bool | None = None, stagger: bool = True, sliver_tolerance: int = 1) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell")]
 ```
 
-*Source: [`python/gdsfactory/difftest.py:200`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L200)*
+*Source: [`python/gdsfactory/difftest.py:208`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/difftest.py#L208)*
 
 The XOR of two components, as gdsfactory9's.
 

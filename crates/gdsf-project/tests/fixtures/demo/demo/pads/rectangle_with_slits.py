@@ -2,8 +2,19 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def rectangle_with_slits(size=(100.0, 200.0), layer='WG', layer_slit=None, centered=False, port_type=None, slit_size=(1.0, 1.0), slit_column_pitch=20.0, slit_row_pitch=20.0, slit_enclosure=10.0):
+def rectangle_with_slits(
+    size=(100.0, 200.0),
+    layer="WG",
+    layer_slit=None,
+    centered=False,
+    port_type=None,
+    slit_size=(1.0, 1.0),
+    slit_column_pitch=20.0,
+    slit_row_pitch=20.0,
+    slit_enclosure=10.0,
+):
     """Returns a rectangle with slits.
 
     Metal slits reduce stress.
@@ -47,4 +58,14 @@ def rectangle_with_slits(size=(100.0, 200.0), layer='WG', layer_slit=None, cente
         instead. `port_type` is the type of the `rectangle` child's ports, which are
         added when given (`o1`…/`e1`…, as gdsfactory).
     """
-    return cf.rectangle_with_slits(size=size, layer=layer, layer_slit=layer_slit, centered=centered, port_type=port_type, slit_size=slit_size, slit_column_pitch=slit_column_pitch, slit_row_pitch=slit_row_pitch, slit_enclosure=slit_enclosure)
+    return cf.rectangle_with_slits(
+        size=size,
+        layer=layer,
+        layer_slit=layer_slit,
+        centered=centered,
+        port_type=port_type,
+        slit_size=slit_size,
+        slit_column_pitch=slit_column_pitch,
+        slit_row_pitch=slit_row_pitch,
+        slit_enclosure=slit_enclosure,
+    )

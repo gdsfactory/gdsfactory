@@ -1,6 +1,5 @@
 """bends.bend_euler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -9,7 +8,17 @@ from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
 
 
-def _bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_section="strip", angular_step=None, bands=False, component=None):
+def _bend_euler(
+    radius=10.0,
+    angle=90.0,
+    p=0.5,
+    with_arc_floorplan=True,
+    npoints=0,
+    cross_section="strip",
+    angular_step=None,
+    bands=False,
+    component=None,
+):
     """An Euler bend through `angle` degrees: a fraction `p` of the turn has
     linearly varying curvature, the rest is circular. With `with_arc_floorplan`
     it ends where a circular bend of `radius` would; otherwise `radius` is its
@@ -23,7 +32,10 @@ def _bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints
     c = gf.Component("bend_euler") if component is None else component
     if angular_step is not None:
         points = gf.path.euler(
-            radius=radius, angle=angle, p=p, use_eff=with_arc_floorplan,
+            radius=radius,
+            angle=angle,
+            p=p,
+            use_eff=with_arc_floorplan,
             angular_step=angular_step,
         ).points
     else:
@@ -38,13 +50,30 @@ def _bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints
             for index in range(len(cross_section.bands()))
             if index not in cross_section.core_bands
         ]
-        extra = {index: (f"e{2 * j + 1}", f"e{2 * j + 2}") for j, index in enumerate(non_core)}
+        extra = {
+            index: (f"e{2 * j + 1}", f"e{2 * j + 2}")
+            for j, index in enumerate(non_core)
+        }
     geometry.sweep(c, points, cross_section, 0, angle, extra_ports=extra)
     c.info["length"] = geometry.path_length(points)
     return c
 
 
-def bend_euler_s(radius=10.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_section=None, layer=None, width=None, port1="o1", port2="o2", angular_step=None, allow_min_radius_violation=False, *, bend_euler):
+def bend_euler_s(
+    radius=10.0,
+    p=0.5,
+    with_arc_floorplan=True,
+    npoints=0,
+    cross_section=None,
+    layer=None,
+    width=None,
+    port1="o1",
+    port2="o2",
+    angular_step=None,
+    allow_min_radius_violation=False,
+    *,
+    bend_euler,
+):
     """Sbend made of 2 euler bends.
 
     Args:
@@ -81,7 +110,16 @@ def bend_euler_s(radius=10.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_s
         cross_section, layer=layer, width=width, default="strip"
     )
     c = gf.Component("bend_euler_s")
-    bend = gf.get_cell(bend_euler)(radius=radius, angle=90.0, p=p, with_arc_floorplan=with_arc_floorplan, npoints=npoints, cross_section=cross_section, angular_step=angular_step, allow_min_radius_violation=allow_min_radius_violation)
+    bend = gf.get_cell(bend_euler)(
+        radius=radius,
+        angle=90.0,
+        p=p,
+        with_arc_floorplan=with_arc_floorplan,
+        npoints=npoints,
+        cross_section=cross_section,
+        angular_step=angular_step,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     first = c << bend
     # The second bend, connected mirrored, turns back the other way.
     second = (c << bend).connect("o1", first["o2"], mirror=True)
@@ -90,7 +128,16 @@ def bend_euler_s(radius=10.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_s
     return c
 
 
-def bend_euler180(radius=10.0, angle=180.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_section="strip", *, bend_euler):
+def bend_euler180(
+    radius=10.0,
+    angle=180.0,
+    p=0.5,
+    with_arc_floorplan=True,
+    npoints=0,
+    cross_section="strip",
+    *,
+    bend_euler,
+):
     """`bend_euler` turned half round.
 
     Args:
@@ -103,7 +150,14 @@ def bend_euler180(radius=10.0, angle=180.0, p=0.5, with_arc_floorplan=True, npoi
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("bend_euler180")
-    bend = gf.get_cell(bend_euler)(radius=radius, angle=angle, p=p, with_arc_floorplan=with_arc_floorplan, npoints=npoints, cross_section=cross_section)
+    bend = gf.get_cell(bend_euler)(
+        radius=radius,
+        angle=angle,
+        p=p,
+        with_arc_floorplan=with_arc_floorplan,
+        npoints=npoints,
+        cross_section=cross_section,
+    )
     c.add_ports((c << bend).ports)
     c.copy_child_info(bend)
     # gdsfactory flattens here, so the netlist records no instances.
@@ -111,7 +165,20 @@ def bend_euler180(radius=10.0, angle=180.0, p=0.5, with_arc_floorplan=True, npoi
     return c
 
 
-def bend_euler_all_angle(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_section=None, layer=None, width=None, angular_step=None, allow_min_radius_violation=False, *, bend_euler):
+def bend_euler_all_angle(
+    radius=10.0,
+    angle=90.0,
+    p=0.5,
+    with_arc_floorplan=True,
+    npoints=0,
+    cross_section=None,
+    layer=None,
+    width=None,
+    angular_step=None,
+    allow_min_radius_violation=False,
+    *,
+    bend_euler,
+):
     """Regular degree euler bend.
 
     Args:
@@ -137,13 +204,33 @@ def bend_euler_all_angle(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True
     )
     if not allow_min_radius_violation:
         validate_radius(cross_section, radius)
-    c = _bend_euler(radius, angle, p, with_arc_floorplan, npoints, cross_section, angular_step, component=gf.ComponentAllAngle("bend_euler_all_angle"))
+    c = _bend_euler(
+        radius,
+        angle,
+        p,
+        with_arc_floorplan,
+        npoints,
+        cross_section,
+        angular_step,
+        component=gf.ComponentAllAngle("bend_euler_all_angle"),
+    )
     # gdsfactory's all-angle bends record no info.
     c.info.clear()
     return c
 
 
-def bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=0, cross_section=None, angular_step=None, layer=None, width=None, allow_min_radius_violation=False):
+def bend_euler(
+    radius=10.0,
+    angle=90.0,
+    p=0.5,
+    with_arc_floorplan=True,
+    npoints=0,
+    cross_section=None,
+    angular_step=None,
+    layer=None,
+    width=None,
+    allow_min_radius_violation=False,
+):
     """Regular degree euler bend.
 
     Args:
@@ -169,4 +256,6 @@ def bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=
     )
     if not allow_min_radius_violation:
         validate_radius(cross_section, radius)
-    return _bend_euler(radius, angle, p, with_arc_floorplan, npoints, cross_section, angular_step)
+    return _bend_euler(
+        radius, angle, p, with_arc_floorplan, npoints, cross_section, angular_step
+    )

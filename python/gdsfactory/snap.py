@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Any
     from numpy.typing import NDArray
@@ -42,7 +43,9 @@ def snap_to_grid(x, nm=None, grid_factor=1):
 
 
 @mirrors("gdsfactory.snap.snap_to_grid2x")
-def snap_to_grid2x(x: Value, nm: int | None = None) -> NDArray[np.floating[Any]] | float:
+def snap_to_grid2x(
+    x: Value, nm: int | None = None
+) -> NDArray[np.floating[Any]] | float:
     """Snap a length to the 2x grid, as gdsfactory9's.
 
     Args:

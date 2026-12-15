@@ -6,8 +6,18 @@ from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.filters.awg import _free_propagation_region
+
+
 @gf.cell
-def free_propagation_region(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, inputs=1, outputs=10, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def free_propagation_region(
+    width1=2.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=1,
+    outputs=10,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Free propagation region.
 
     Args:
@@ -32,10 +42,27 @@ def free_propagation_region(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, 
         `inputs` ports `W<i>` (one: `o1`) on its narrow side and `outputs`
         ports `E<i>` spread over its wide side.
     """
-    return cf.free_propagation_region(width1=width1, width2=width2, length=length, wg_width=wg_width, inputs=inputs, outputs=outputs, cross_section=cross_section)
+    return cf.free_propagation_region(
+        width1=width1,
+        width2=width2,
+        length=length,
+        wg_width=wg_width,
+        inputs=inputs,
+        outputs=outputs,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def free_propagation_region_input(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, inputs=1, outputs=10, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def free_propagation_region_input(
+    width1=2.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=1,
+    outputs=10,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""A `free_propagation_region` with one input.
 
     Args:
@@ -55,10 +82,27 @@ def free_propagation_region_input(width1=2.0, width2=20.0, length=20.0, wg_width
                   \ |
                    \|
     """
-    return cf.free_propagation_region_input(width1=width1, width2=width2, length=length, wg_width=wg_width, inputs=inputs, outputs=outputs, cross_section=cross_section)
+    return cf.free_propagation_region_input(
+        width1=width1,
+        width2=width2,
+        length=length,
+        wg_width=wg_width,
+        inputs=inputs,
+        outputs=outputs,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def free_propagation_region_output(width1=10.0, width2=20.0, length=20.0, wg_width=0.5, inputs=10, outputs=10, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def free_propagation_region_output(
+    width1=10.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=10,
+    outputs=10,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""A `free_propagation_region` with ten inputs over a 10 um side.
 
     Args:
@@ -78,10 +122,28 @@ def free_propagation_region_output(width1=10.0, width2=20.0, length=20.0, wg_wid
                   \ |
                    \|
     """
-    return cf.free_propagation_region_output(width1=width1, width2=width2, length=length, wg_width=wg_width, inputs=inputs, outputs=outputs, cross_section=cross_section)
+    return cf.free_propagation_region_output(
+        width1=width1,
+        width2=width2,
+        length=length,
+        wg_width=wg_width,
+        inputs=inputs,
+        outputs=outputs,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
-def awg(arms=10, outputs=3, free_propagation_region_input_function='free_propagation_region_input', free_propagation_region_output_function='free_propagation_region_output', fpr_spacing=50.0, arm_spacing=1.0, length_increment=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def awg(
+    arms=10,
+    outputs=3,
+    free_propagation_region_input_function="free_propagation_region_input",
+    free_propagation_region_output_function="free_propagation_region_output",
+    fpr_spacing=50.0,
+    arm_spacing=1.0,
+    length_increment=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns an Arrayed Waveguide grating.
 
     To simulate you can use
@@ -101,4 +163,13 @@ def awg(arms=10, outputs=3, free_propagation_region_input_function='free_propaga
         An arrayed waveguide grating: two free-propagation regions, their arms
         joined by a `route_bundle`, as gdsfactory's `awg` with `length_increment=0`.
     """
-    return cf.awg(arms=arms, outputs=outputs, free_propagation_region_input_function=free_propagation_region_input_function, free_propagation_region_output_function=free_propagation_region_output_function, fpr_spacing=fpr_spacing, arm_spacing=arm_spacing, length_increment=length_increment, cross_section=cross_section)
+    return cf.awg(
+        arms=arms,
+        outputs=outputs,
+        free_propagation_region_input_function=free_propagation_region_input_function,
+        free_propagation_region_output_function=free_propagation_region_output_function,
+        fpr_spacing=fpr_spacing,
+        arm_spacing=arm_spacing,
+        length_increment=length_increment,
+        cross_section=cross_section,
+    )

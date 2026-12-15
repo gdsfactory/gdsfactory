@@ -1,6 +1,5 @@
 """filters.dbr_tapered: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.couplers._helpers import snap2
@@ -12,7 +11,21 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def dbr_tapered(length=10.0, period=0.85, dc=0.5, w1=0.4, w2=1.0, taper_length=20.0, fins=False, fin_size=(0.2, 0.05), cross_section="strip", *, rectangle, straight, taper):
+def dbr_tapered(
+    length=10.0,
+    period=0.85,
+    dc=0.5,
+    w1=0.4,
+    w2=1.0,
+    taper_length=20.0,
+    fins=False,
+    fin_size=(0.2, 0.05),
+    cross_section="strip",
+    *,
+    rectangle,
+    straight,
+    taper,
+):
     """Distributed Bragg Reflector Cell class.
 
     Tapers the input straight to a
@@ -61,11 +74,15 @@ def dbr_tapered(length=10.0, period=0.85, dc=0.5, w1=0.4, w2=1.0, taper_length=2
     fin_size_x, fin_size_y = fin_size
     c = gf.Component("dbr_tapered")
     layer, _ = core(cross_section)
-    taper_in = c << gf.get_cell(taper)(length=taper_length, width1=w2, width2=w1, cross_section=cross_section)
+    taper_in = c << gf.get_cell(taper)(
+        length=taper_length, width1=w2, width2=w1, cross_section=cross_section
+    )
     middle = c << gf.get_cell(straight)(length=length, cross_section=strip(width=w1))
     middle.x = 0
     middle.y = 0
-    taper_out = c << gf.get_cell(taper)(length=taper_length, width1=w1, width2=w2, cross_section=cross_section)
+    taper_out = c << gf.get_cell(taper)(
+        length=taper_length, width1=w1, width2=w2, cross_section=cross_section
+    )
     taper_in.connect("o2", middle["o1"], allow_width_mismatch=True)
     taper_out.connect("o1", middle["o2"], allow_width_mismatch=True)
     num = int((2 * taper_length + length) // period)
@@ -78,14 +95,18 @@ def dbr_tapered(length=10.0, period=0.85, dc=0.5, w1=0.4, w2=1.0, taper_length=2
     for i in range(num):
         (c << tooth).move((dx + i * period, dy))
     if fins:
-        fin = gf.get_cell(rectangle)(size=(fin_size_x, fin_size_y), layer=layer_name(layer), centered=True)
+        fin = gf.get_cell(rectangle)(
+            size=(fin_size_x, fin_size_y), layer=layer_name(layer), centered=True
+        )
         num_fins = int(w2 // (2 * fin_size_y))
         y0 = -num_fins * (2 * fin_size_y) / 2.0 + fin_size_y / 2.0
         xend = 2 * taper_length + length
         for i in range(num_fins):
             y = y0 + i * 2 * fin_size_y
             (c << fin).move((fin_size_x / 2.0 - taper_length, y + fin_size_y / 2.0))
-            (c << fin).move((xend - fin_size_x / 2.0 - taper_length, y + fin_size_y / 2.0))
+            (c << fin).move(
+                (xend - fin_size_x / 2.0 - taper_length, y + fin_size_y / 2.0)
+            )
     c.add_port("o1", port=taper_in["o1"])
     c.add_port("o2", port=taper_out["o2"])
     return c

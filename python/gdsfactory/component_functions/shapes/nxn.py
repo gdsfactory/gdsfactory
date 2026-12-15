@@ -1,13 +1,24 @@
 """shapes.nxn: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import clockwise, linspace
 from gdsfactory.component_functions.layers import get_layer
 
 
-def nxn(west=1, east=4, north=0, south=0, xsize=8.0, ysize=8.0, wg_width=0.5, layer="WG", wg_margin=1.0, cross_section=None, port_type=None):
+def nxn(
+    west=1,
+    east=4,
+    north=0,
+    south=0,
+    xsize=8.0,
+    ysize=8.0,
+    wg_width=0.5,
+    layer="WG",
+    wg_margin=1.0,
+    cross_section=None,
+    port_type=None,
+):
     """Returns a nxn component with nxn ports (west, east, north, south).
 
     Args:
@@ -61,7 +72,9 @@ def nxn(west=1, east=4, north=0, south=0, xsize=8.0, ysize=8.0, wg_width=0.5, la
         positions = (
             [along / 2]
             if count == 1
-            else linspace(wg_margin + wg_width / 2, along - wg_margin - wg_width / 2, count)
+            else linspace(
+                wg_margin + wg_width / 2, along - wg_margin - wg_width / 2, count
+            )
         )
         for position in positions:
             x, y = (fixed, position) if angle in (0, 180) else (position, fixed)

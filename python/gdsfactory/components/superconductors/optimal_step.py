@@ -4,8 +4,17 @@ from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=0.001, anticrowding_factor=1.2, symmetric=False, layer=(1, 0)):
+def optimal_step(
+    start_width=10,
+    end_width=22,
+    num_pts=50,
+    width_tol=0.001,
+    anticrowding_factor=1.2,
+    symmetric=False,
+    layer=(1, 0),
+):
     """Returns an optimally-rounded step geometry.
 
     Args:
@@ -27,4 +36,12 @@ def optimal_step(start_width=10, end_width=22, num_pts=50, width_tol=0.001, anti
         Berggren): the parametric curve of the current-crowding-free transition,
         with its endpoints found by inverting the curve.
     """
-    return cf.optimal_step(start_width=start_width, end_width=end_width, num_pts=num_pts, width_tol=width_tol, anticrowding_factor=anticrowding_factor, symmetric=symmetric, layer=layer)
+    return cf.optimal_step(
+        start_width=start_width,
+        end_width=end_width,
+        num_pts=num_pts,
+        width_tol=width_tol,
+        anticrowding_factor=anticrowding_factor,
+        symmetric=symmetric,
+        layer=layer,
+    )

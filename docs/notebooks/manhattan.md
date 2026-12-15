@@ -9,13 +9,32 @@ import json
 import numpy as np
 import gdsfactory as gf
 from functools import cache, partial
-from gdsfactory._materializers import Spine, UnplacedError, chain, place, place_all, plot_spines, place_crossings, place_sbends, place_bends_at_corners, place_straights, place_tapers
+from gdsfactory._materializers import (
+    Spine,
+    UnplacedError,
+    chain,
+    place,
+    place_all,
+    plot_spines,
+    place_crossings,
+    place_sbends,
+    place_bends_at_corners,
+    place_straights,
+    place_tapers,
+)
 from hashlib import md5
 import tempfile
 from pathlib import Path
 
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 import gdsfactory.component_functions.xsections  # noqa: F401
 ```
@@ -28,11 +47,11 @@ def get_spine_catalogue() -> dict:
 
 ```gdsf
 def get_spine_families() -> list[str]:
-    return list(SPINES['families'])
+    return list(SPINES["families"])
 ```
 
 ```gdsf
-def iter_spines(*,min_length = 0, max_length=100, return_condition=None):
+def iter_spines(*, min_length=0, max_length=100, return_condition=None):
     def _return_condition(spine):
         if len(spine) < min_length:
             return False
@@ -41,14 +60,22 @@ def iter_spines(*,min_length = 0, max_length=100, return_condition=None):
         if return_condition is None:
             return True
         return return_condition(spine)
+
     catalogue = get_spine_catalogue()
-    for spine in catalogue['spines']:
-        if _return_condition(spine['points']):
-            yield np.asarray(spine['points'])
+    for spine in catalogue["spines"]:
+        if _return_condition(spine["points"]):
+            yield np.asarray(spine["points"])
+
 
 @cache
-def get_spines(*,min_length = 0, max_length=100, return_condition=None):
-    return list(iter_spines(min_length=min_length, max_length=max_length, return_condition=return_condition))
+def get_spines(*, min_length=0, max_length=100, return_condition=None):
+    return list(
+        iter_spines(
+            min_length=min_length,
+            max_length=max_length,
+            return_condition=return_condition,
+        )
+    )
 ```
 
 ```gdsf
@@ -57,7 +84,14 @@ xs = gf.get_cross_section("strip")
 
 ```gdsf
 @cache
-def get_spine(index: int, xs1: gf.CrossSection, xs2: gf.CrossSection, *, min_length=0, max_length=100) -> np.ndarray:
+def get_spine(
+    index: int,
+    xs1: gf.CrossSection,
+    xs2: gf.CrossSection,
+    *,
+    min_length=0,
+    max_length=100,
+) -> np.ndarray:
     xs1 = gf.get_cross_section(xs1)
     xs2 = gf.get_cross_section(xs2)
     points = get_spines(min_length=min_length, max_length=max_length)[index]
@@ -135,8 +169,19 @@ def s_bend(offset, aspect):
 prefer_narrower = lambda xs: -xs.width
 
 
-def place_manhattan(c, spine, crossing, sbend, bend, bend_reflected, transition, straight, *,
-                    max_offset, prefer=prefer_narrower):
+def place_manhattan(
+    c,
+    spine,
+    crossing,
+    sbend,
+    bend,
+    bend_reflected,
+    transition,
+    straight,
+    *,
+    max_offset,
+    prefer=prefer_narrower,
+):
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.
     leftover = place_crossings(c, spine, crossing)
@@ -167,7 +212,9 @@ def bend_and_straight(c, spines, radius: float = 10.0):
         xs = spine.start.cross_section
         bends = (
             gf.get_component("bend_euler", radius=radius, angle=90.0, cross_section=xs),
-            gf.get_component("bend_euler", radius=radius, angle=-90.0, cross_section=xs),
+            gf.get_component(
+                "bend_euler", radius=radius, angle=-90.0, cross_section=xs
+            ),
         )
         straight = partial(gf.get_component, "straight", cross_section=xs)
         runs = place_bends_at_corners(c, spine, *bends)
@@ -201,7 +248,7 @@ materializer = partial(
     bend_reflected=gf.c.bend_euler(radius=5.0, angle=-90.0),
     transition=partial(strip_taper, slope=0.1),
     straight=gf.c.straight,
-    max_offset=10.0,        # 2 * bend radius
+    max_offset=10.0,  # 2 * bend radius
 )
 
 # `place_all` is the strict terminal: it runs the materializer and raises if
@@ -238,7 +285,7 @@ try:
         materializer,
         get_spine(0, "strip", "strip", min_length=4, max_length=4),
     )
-except ValueError as e:      # UnplacedError is a ValueError, so this catches both
+except ValueError as e:  # UnplacedError is a ValueError, so this catches both
     print(e)
 ```
 
@@ -310,7 +357,7 @@ cross_v1 = Spine(np.array([[-6.0, -8.0], [-6.0, 8.0]]), xs, xs)
 cross_v2 = Spine(np.array([[6.0, -8.0], [6.0, 8.0]]), xs, xs)
 
 c = gf.Component("crossing_route")
-place_all(c, materializer, [cross_h, cross_v1, cross_v2])   # the whole work-list
+place_all(c, materializer, [cross_h, cross_v1, cross_v2])  # the whole work-list
 print("crossings:", [i.cell.function_name for i in c.insts])
 
 plot_spines([cross_h, cross_v1, cross_v2], c)

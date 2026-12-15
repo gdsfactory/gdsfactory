@@ -4,11 +4,23 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorReview, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Callable, Sequence
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
-    from gdsfactory.typings import AngleInDegrees, ComponentFactory, CrossSectionSpec, LayerSpec, LayerSpecs, PathType, PortDict, Ports, SelectPorts, TPort
+    from gdsfactory.typings import (
+        AngleInDegrees,
+        ComponentFactory,
+        CrossSectionSpec,
+        LayerSpec,
+        LayerSpecs,
+        PathType,
+        PortDict,
+        Ports,
+        SelectPorts,
+        TPort,
+    )
 
 
 import csv
@@ -51,7 +63,12 @@ class PortTypeError(ValueError):
     },
 )
 def select_ports(
-    ports: Annotated[Ports | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    ports: Annotated[
+        Ports | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     prefix: str | None = None,
     suffix: str | None = None,
     orientation: AngleInDegrees | None = None,
@@ -94,11 +111,17 @@ def select_ports(
     """
     selected = list(ports)
     if prefix:
-        selected = [port for port in selected if port.name and port.name.startswith(prefix)]
+        selected = [
+            port for port in selected if port.name and port.name.startswith(prefix)
+        ]
     if suffix:
-        selected = [port for port in selected if port.name and port.name.endswith(suffix)]
+        selected = [
+            port for port in selected if port.name and port.name.endswith(suffix)
+        ]
     if orientation is not None:
-        selected = [port for port in selected if np.isclose(port.orientation, orientation)]
+        selected = [
+            port for port in selected if np.isclose(port.orientation, orientation)
+        ]
     if width:
         selected = [port for port in selected if port.width == width]
     if names:
@@ -116,7 +139,11 @@ def select_ports(
             stacklevel=2,
         )
         wanted = tuple(get_layer(layer))
-        selected = [port for port in selected if port.layer is not None and tuple(port.layer) == wanted]
+        selected = [
+            port
+            for port in selected
+            if port.layer is not None and tuple(port.layer) == wanted
+        ]
     if layers_excluded:
         import warnings
         from gdsfactory import get_layer
@@ -141,6 +168,7 @@ def select_ports(
         )
     return selected
 
+
 def _select_by_cross_section(ports, cross_section=None, **kwargs):
     """`select_ports` then filter by cross-section name, if given.
 
@@ -149,7 +177,9 @@ def _select_by_cross_section(ports, cross_section=None, **kwargs):
     """
     selected = select_ports(ports, **kwargs)
     if cross_section is not None:
-        names = {cross_section} if isinstance(cross_section, str) else set(cross_section)
+        names = (
+            {cross_section} if isinstance(cross_section, str) else set(cross_section)
+        )
         selected = [port for port in selected if port.cross_section_name in names]
     return selected
 
@@ -353,7 +383,7 @@ def rename_ports_by_orientation(
     layers_excluded: LayerSpecs | None = None,
     select_ports: SelectPorts = None,
     function: Callable[..., None] = _rename_ports_facing_side,
-    prefix: str = 'o',
+    prefix: str = "o",
     layer: Annotated[LayerSpec | None, MirrorAdded] = None,
     suffix: Annotated[str | None, MirrorAdded] = None,
     orientation: Annotated[AngleInDegrees | None, MirrorAdded] = None,
@@ -399,9 +429,17 @@ def rename_ports_by_orientation(
         ```
     """
     renames = _selected_renames(
-        component, select_ports, function, prefix, layers_excluded,
-        layer=layer, suffix=suffix, orientation=orientation, width=width,
-        port_type=port_type, names=names,
+        component,
+        select_ports,
+        function,
+        prefix,
+        layers_excluded,
+        layer=layer,
+        suffix=suffix,
+        orientation=orientation,
+        width=width,
+        port_type=port_type,
+        names=names,
     )
     return _renamed_copy(component, renames)
 
@@ -422,13 +460,14 @@ def _select_ports_optical_or_unspecified(ports, **kwargs):
 def auto_rename_ports(
     component: Component,
     function: Callable[..., None] = _rename_ports_clockwise,
-    select_ports_optical: Callable[..., list[Port]] | None = _select_ports_optical_or_unspecified,
+    select_ports_optical: Callable[..., list[Port]]
+    | None = _select_ports_optical_or_unspecified,
     select_ports_electrical: Callable[..., list[Port]] | None = select_ports_electrical,
     select_ports_placement: Callable[..., list[Port]] | None = select_ports_placement,
-    prefix: str = '',
-    prefix_optical: str = 'o',
-    prefix_electrical: str = 'e',
-    prefix_placement: str = 'p',
+    prefix: str = "",
+    prefix_optical: str = "o",
+    prefix_electrical: str = "e",
+    prefix_placement: str = "p",
     port_type: str | None = None,
     layers_excluded: LayerSpecs | None = None,
     layer: Annotated[LayerSpec | None, MirrorAdded] = None,
@@ -488,8 +527,12 @@ def auto_rename_ports(
         ```
     """
     criteria = dict(
-        layers_excluded=layers_excluded, layer=layer, suffix=suffix,
-        orientation=orientation, width=width, names=names,
+        layers_excluded=layers_excluded,
+        layer=layer,
+        suffix=suffix,
+        orientation=orientation,
+        width=width,
+        names=names,
     )
     if port_type is None:
         groups = [
@@ -719,7 +762,7 @@ def get_port_definitions(ports: Ports) -> str:
 
 
 @mirrors("gdsfactory.port.get_ports_facing")
-def get_ports_facing(ports: Sequence[Port], direction: str = 'W') -> list[Port]:
+def get_ports_facing(ports: Sequence[Port], direction: str = "W") -> list[Port]:
     """The ports facing a direction (E/N/W/S), as `gf.port.get_ports_facing`.
 
     `ports` is a `Ports`, a dict, or a `Component`/`Instance`. An
@@ -832,9 +875,17 @@ def map_ports_layer_to_orientation(
         ```
     """
     selected = select_ports(
-        _port_values(ports), layer=layer, prefix=prefix, suffix=suffix,
-        orientation=orientation, width=width, layers_excluded=layers_excluded,
-        port_type=port_type, names=names, clockwise=clockwise, sort_ports=sort_ports,
+        _port_values(ports),
+        layer=layer,
+        prefix=prefix,
+        suffix=suffix,
+        orientation=orientation,
+        width=width,
+        layers_excluded=layers_excluded,
+        port_type=port_type,
+        names=names,
+        clockwise=clockwise,
+        sort_ports=sort_ports,
     )
     return {new: old for old, new in _renames_by_layer(selected, function).items()}
 
@@ -886,9 +937,17 @@ def map_ports_to_orientation_cw(
         ```
     """
     selected = select_ports(
-        _port_values(ports), layer=layer, prefix=prefix, suffix=suffix,
-        orientation=orientation, width=width, layers_excluded=layers_excluded,
-        port_type=port_type, names=names, clockwise=clockwise, sort_ports=sort_ports,
+        _port_values(ports),
+        layer=layer,
+        prefix=prefix,
+        suffix=suffix,
+        orientation=orientation,
+        width=width,
+        layers_excluded=layers_excluded,
+        port_type=port_type,
+        names=names,
+        clockwise=clockwise,
+        sort_ports=sort_ports,
     )
     return {new: old for old, new in _rename_mapping(selected, function).items()}
 
@@ -994,8 +1053,13 @@ def port_array(
     for i in range(n):
         position = np.array(center) + i * pitch_array - (n - 1) / 2 * pitch_array
         c.add_port(
-            str(i), x=float(position[0]), y=float(position[1]), angle=orientation,
-            cross_section=profile, port_type=port_type, info=info,
+            str(i),
+            x=float(position[0]),
+            y=float(position[1]),
+            angle=orientation,
+            cross_section=profile,
+            port_type=port_type,
+            info=info,
         )
     return list(c.ports)
 
@@ -1032,7 +1096,9 @@ def pprint_ports(ports: Ports) -> None:
         ]
         for port in ports
     ]
-    widths = [max(len(key), *(len(row[i]) for row in rows)) for i, key in enumerate(keys)]
+    widths = [
+        max(len(key), *(len(row[i]) for row in rows)) for i, key in enumerate(keys)
+    ]
     print("  ".join(key.ljust(w) for key, w in zip(keys, widths)))
     print("  ".join("-" * w for w in widths))
     for row in rows:
@@ -1040,7 +1106,9 @@ def pprint_ports(ports: Ports) -> None:
 
 
 @mirrors("gdsfactory.port.read_port_markers")
-def read_port_markers(component: Component, layers: LayerSpecs = ('PORT',)) -> Component:
+def read_port_markers(
+    component: Component, layers: LayerSpecs = ("PORT",)
+) -> Component:
     """A component of the port marker polygons, as gdsfactory9's.
 
     Re-modeled: `layers` are names or `(layer, datatype)` pairs (no PDK).
@@ -1075,10 +1143,23 @@ def read_port_markers(component: Component, layers: LayerSpecs = ('PORT',)) -> C
     type_divergence={
         "ports": "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference",
     },
-    adds=("clockwise", "names", "orientation", "prefix", "sort_ports", "suffix", "width"),
+    adds=(
+        "clockwise",
+        "names",
+        "orientation",
+        "prefix",
+        "sort_ports",
+        "suffix",
+        "width",
+    ),
 )
 def select_ports_list(
-    ports: Annotated[Ports | Ports | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    ports: Annotated[
+        Ports | Ports | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     layer: LayerSpec | None = None,
     prefix: Annotated[str | None, MirrorAdded] = None,
     suffix: Annotated[str | None, MirrorAdded] = None,
@@ -1120,9 +1201,17 @@ def select_ports_list(
         ```
     """
     return select_ports(
-        ports, layer=layer, prefix=prefix, suffix=suffix, orientation=orientation,
-        width=width, layers_excluded=layers_excluded, port_type=port_type,
-        names=names, clockwise=clockwise, sort_ports=sort_ports,
+        ports,
+        layer=layer,
+        prefix=prefix,
+        suffix=suffix,
+        orientation=orientation,
+        width=width,
+        layers_excluded=layers_excluded,
+        port_type=port_type,
+        names=names,
+        clockwise=clockwise,
+        sort_ports=sort_ports,
     )
 
 
@@ -1165,7 +1254,12 @@ def sort_ports_clockwise(ports: Sequence[TPort]) -> list[TPort]:
     direction_ports["N"].sort(key=lambda port: +port.x)
     direction_ports["W"].sort(key=lambda port: +port.y)
     direction_ports["S"].sort(key=lambda port: -port.x)
-    return direction_ports["W"] + direction_ports["N"] + direction_ports["E"] + direction_ports["S"]
+    return (
+        direction_ports["W"]
+        + direction_ports["N"]
+        + direction_ports["E"]
+        + direction_ports["S"]
+    )
 
 
 @mirrors("gdsfactory.port.sort_ports_counter_clockwise")
@@ -1201,15 +1295,27 @@ def sort_ports_counter_clockwise(ports: Sequence[TPort]) -> list[TPort]:
     direction_ports["N"].sort(key=lambda port: -port.x)
     direction_ports["W"].sort(key=lambda port: -port.y)
     direction_ports["S"].sort(key=lambda port: +port.x)
-    return direction_ports["E"] + direction_ports["N"] + direction_ports["W"] + direction_ports["S"]
+    return (
+        direction_ports["E"]
+        + direction_ports["N"]
+        + direction_ports["W"]
+        + direction_ports["S"]
+    )
 
 
 @mirrors(
     "gdsfactory.port.to_dict",
-    type_divergence={"port": "gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])"},
+    type_divergence={
+        "port": "gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])"
+    },
 )
 def to_dict(
-    port: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])")],
+    port: Annotated[
+        Any,
+        MirrorTypeDivergence(
+            "gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])"
+        ),
+    ],
 ) -> dict[str, Any]:
     """A port as a dict, as `gf.port.to_dict`.
 

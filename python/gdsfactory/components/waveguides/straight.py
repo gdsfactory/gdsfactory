@@ -5,8 +5,15 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import metal_routing, strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='straight')
-def straight(length: Annotated[float, gf.Range(1.0, 1000.0)]=10.0, npoints=2, cross_section: gf.cross_section.CrossSectionSpec="strip", width=None, port_type=None):
+
+@gf.cell(symbol="straight")
+def straight(
+    length: Annotated[float, gf.Range(1.0, 1000.0)] = 10.0,
+    npoints=2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width=None,
+    port_type=None,
+):
     """Returns a Straight waveguide.
 
     Args:
@@ -26,10 +33,22 @@ def straight(length: Annotated[float, gf.Range(1.0, 1000.0)]=10.0, npoints=2, cr
         gdsfactory9's does. `npoints` is the path's point count. A `width` overrides
         the cross-section's core width.
     """
-    return cf.straight(length=length, npoints=npoints, cross_section=cross_section, width=width, port_type=port_type)
+    return cf.straight(
+        length=length,
+        npoints=npoints,
+        cross_section=cross_section,
+        width=width,
+        port_type=port_type,
+    )
 
-@gf.cell(symbol='wire-straight')
-def wire_straight(length=10.0, npoints=2, cross_section: gf.cross_section.CrossSectionSpec="metal_routing", width=None):
+
+@gf.cell(symbol="wire-straight")
+def wire_straight(
+    length=10.0,
+    npoints=2,
+    cross_section: gf.cross_section.CrossSectionSpec = "metal_routing",
+    width=None,
+):
     """Returns a Straight waveguide.
 
     Args:
@@ -47,10 +66,18 @@ def wire_straight(length=10.0, npoints=2, cross_section: gf.cross_section.CrossS
         A straight metal wire of `length`, ports `e1` (west) and `e2`. `npoints`
         is the path's point count. A `width` overrides the cross-section's.
     """
-    return cf.wire_straight(length=length, npoints=npoints, cross_section=cross_section, width=width)
+    return cf.wire_straight(
+        length=length, npoints=npoints, cross_section=cross_section, width=width
+    )
 
-@gf.cell(symbol='straight-array')
-def straight_array(n=4, spacing=4.0, length=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="straight-array")
+def straight_array(
+    n=4,
+    spacing=4.0,
+    length=10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Array of straights connected with grating couplers.
 
     useful to align the 4 corners of the chip
@@ -64,10 +91,22 @@ def straight_array(n=4, spacing=4.0, length=10.0, cross_section: gf.cross_sectio
     Notes:
         `n` parallel straights, `spacing` apart, ports named clockwise.
     """
-    return cf.straight_array(n=n, spacing=spacing, length=length, cross_section=cross_section, straight="straight")
+    return cf.straight_array(
+        n=n,
+        spacing=spacing,
+        length=length,
+        cross_section=cross_section,
+        straight="straight",
+    )
 
-@gf.cell(symbol='straight')
-def straight_all_angle(length=10.0, npoints=2, cross_section: gf.cross_section.CrossSectionSpec="strip", width=0.0):
+
+@gf.cell(symbol="straight")
+def straight_all_angle(
+    length=10.0,
+    npoints=2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width=0.0,
+):
     """Returns a Straight waveguide with offgrid ports.
 
     Args:
@@ -88,4 +127,10 @@ def straight_all_angle(length=10.0, npoints=2, cross_section: gf.cross_section.C
         them once. `npoints` is the path's point count and `width` overrides
         the cross-section's.
     """
-    return cf.straight_all_angle(length=length, npoints=npoints, cross_section=cross_section, width=width, straight="straight")
+    return cf.straight_all_angle(
+        length=length,
+        npoints=npoints,
+        cross_section=cross_section,
+        width=width,
+        straight="straight",
+    )

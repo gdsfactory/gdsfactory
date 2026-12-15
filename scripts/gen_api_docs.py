@@ -29,7 +29,9 @@ ROOT = Path(__file__).resolve().parent.parent
 API_DIR = ROOT / "docs/api"
 
 _EXAMPLE_HEADING_RE = re.compile(r"^Examples?:\s*$", re.MULTILINE)
-_FENCE_RE = re.compile(r"^```(?:gdsf|python)[^\n]*\n(.*?)^```\s*$", re.DOTALL | re.MULTILINE)
+_FENCE_RE = re.compile(
+    r"^```(?:gdsf|python)[^\n]*\n(.*?)^```\s*$", re.DOTALL | re.MULTILINE
+)
 _NEXT_SECTION_RE = re.compile(
     r"^(?:Args|Arguments|Parameters|Returns|Yields|Raises|Notes?|See Also|References|Attributes|Warnings?):\s*$",
     re.MULTILINE,
@@ -81,7 +83,15 @@ PAGE_TITLES: dict[str, str] = {
 API_GROUPS: list[tuple[str, list[str]]] = [
     (
         "Core & Components",
-        ["core", "component", "component_layout", "port", "path", "cross_section", "name"],
+        [
+            "core",
+            "component",
+            "component_layout",
+            "port",
+            "path",
+            "cross_section",
+            "name",
+        ],
     ),
     (
         "Routing",
@@ -89,7 +99,17 @@ API_GROUPS: list[tuple[str, list[str]]] = [
     ),
     (
         "Geometry & Layout Utilities",
-        ["boolean", "functions", "grid", "pack", "snap", "add_padding", "add_pins", "add_ports", "labels"],
+        [
+            "boolean",
+            "functions",
+            "grid",
+            "pack",
+            "snap",
+            "add_padding",
+            "add_pins",
+            "add_ports",
+            "labels",
+        ],
     ),
     (
         "PDK, Technology & Schematics",
@@ -254,7 +274,9 @@ def collect_api_items(root: Path = ROOT) -> list[dict[str, Any]]:
         rel = str(path.relative_to(root))
         page = _page_key(rel)
         for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
                 continue
             for dec in node.decorator_list:
                 if not (
@@ -278,7 +300,9 @@ def collect_api_items(root: Path = ROOT) -> list[dict[str, Any]]:
                         "page": page,
                         "path": up_path,
                         "name": node.name,
-                        "kind": "class" if isinstance(node, ast.ClassDef) else "function",
+                        "kind": "class"
+                        if isinstance(node, ast.ClassDef)
+                        else "function",
                         "file": rel,
                         "line": dec.lineno,
                         "signature": _format_signature(node),
@@ -323,7 +347,9 @@ def _render_page(page_key: str, items: list[dict[str, Any]]) -> str:
 
         notes: list[str] = []
         if it["alternative"]:
-            pairs = ", ".join(f"`{k}` → `{v}`" for k, v in sorted(it["alternative"].items()))
+            pairs = ", ".join(
+                f"`{k}` → `{v}`" for k, v in sorted(it["alternative"].items())
+            )
             notes.append(f"- **Alternative:** {pairs}")
         if it["removed"]:
             pairs = "; ".join(f"`{k}` ({v})" for k, v in sorted(it["removed"].items()))
@@ -419,7 +445,11 @@ def generate(
 
     for filename, content in sorted(expected.items()):
         target = api_dir / filename
-        rel = str(target.relative_to(root)) if target.is_relative_to(root) else str(target)
+        rel = (
+            str(target.relative_to(root))
+            if target.is_relative_to(root)
+            else str(target)
+        )
         if not target.exists() or target.read_text(encoding="utf-8") != content:
             changed.append(rel)
             if not check:
@@ -429,7 +459,11 @@ def generate(
     if api_dir.is_dir():
         for existing in sorted(api_dir.glob("*.md")):
             if existing.name not in expected:
-                rel = str(existing.relative_to(root)) if existing.is_relative_to(root) else str(existing)
+                rel = (
+                    str(existing.relative_to(root))
+                    if existing.is_relative_to(root)
+                    else str(existing)
+                )
                 changed.append(rel)
                 if not check:
                     existing.unlink()
@@ -439,7 +473,9 @@ def generate(
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Exit 1 if docs/api/ is out of date.")
+    parser.add_argument(
+        "--check", action="store_true", help="Exit 1 if docs/api/ is out of date."
+    )
     parser.add_argument(
         "--missing",
         action="store_true",
@@ -463,12 +499,17 @@ def main(argv: list[str]) -> int:
     with_ex = sum(1 for it in items if it["example"])
     if args.check:
         if changed:
-            print(f"gen_api_docs: {len(changed)} file(s) out of date: {', '.join(changed)}", file=sys.stderr)
+            print(
+                f"gen_api_docs: {len(changed)} file(s) out of date: {', '.join(changed)}",
+                file=sys.stderr,
+            )
             return 1
         print(f"gen_api_docs: ok ({len(items)} callables, {with_ex} with examples)")
         return 0
 
-    print(f"gen_api_docs: {len(items)} callables ({with_ex} with examples), {len(changed)} file(s) updated")
+    print(
+        f"gen_api_docs: {len(items)} callables ({with_ex} with examples), {len(changed)} file(s) updated"
+    )
     return 0
 
 

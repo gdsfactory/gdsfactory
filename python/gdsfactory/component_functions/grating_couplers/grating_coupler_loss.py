@@ -1,15 +1,20 @@
 """grating_couplers.grating_coupler_loss: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 from gdsfactory import routing
 
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_loss(pitch=127.0, grating_coupler="grating_coupler_elliptical_trenches",
-                        cross_section="strip", port_name="o1", rotation=-90,
-                        nfibers=10, grating_coupler_spacing=5.0):
+def grating_coupler_loss(
+    pitch=127.0,
+    grating_coupler="grating_coupler_elliptical_trenches",
+    cross_section="strip",
+    port_name="o1",
+    rotation=-90,
+    nfibers=10,
+    grating_coupler_spacing=5.0,
+):
     """Grating coupler test structure for de-embeding fiber array.
 
     Connects channel 1->3, 1->5 ... 1->nfibers with grating couplers.
@@ -42,8 +47,13 @@ def grating_coupler_loss(pitch=127.0, grating_coupler="grating_coupler_elliptica
         g2.rotate(rotation)
         g2.x = xmin + i * pitch
 
-        routing.route_bundle(c, g1[port_name], g2[port_name],
-                            start_straight_length=40.0, cross_section=cross_section)
+        routing.route_bundle(
+            c,
+            g1[port_name],
+            g2[port_name],
+            start_straight_length=40.0,
+            cross_section=cross_section,
+        )
 
         xmin = g2.xmax + grating_coupler_spacing + gc.xsize / 2
     return c

@@ -1,6 +1,5 @@
 """pads.bump_pad: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
@@ -9,7 +8,17 @@ from gdsfactory.component_functions.shapes.regular_polygon import octagon
 from gdsfactory.component_functions.vias.via_stack import via_stack
 
 
-def bump_pad(size=36.244, layer="MTOP", port_width=10.0, port_layer="M2", add_via=True, port_type="pad", *, octagon, via_stack):
+def bump_pad(
+    size=36.244,
+    layer="MTOP",
+    port_width=10.0,
+    port_layer="M2",
+    add_via=True,
+    port_type="pad",
+    *,
+    octagon,
+    via_stack,
+):
     """Returns rectangular pad with ports.
 
     Args:
@@ -27,30 +36,92 @@ def bump_pad(size=36.244, layer="MTOP", port_width=10.0, port_layer="M2", add_vi
         `e1`..`e4`.
     """
     c = gf.Component("bump_pad")
-    rect = c << gf.get_cell(octagon)(side_length=size, port_width=port_width, layer=layer)
+    rect = c << gf.get_cell(octagon)(
+        side_length=size, port_width=port_width, layer=layer
+    )
     if add_via:
         via_n = c << gf.get_cell(via_stack)()
         via_n.y = rect["o5"].y - via_n["e1"].width / 2
-        electrical_port(c, "e2", *via_n["e2"].center, via_n["e2"].angle, via_n["e2"].width, get_layer(port_layer), port_type, link=via_n["e2"])
+        electrical_port(
+            c,
+            "e2",
+            *via_n["e2"].center,
+            via_n["e2"].angle,
+            via_n["e2"].width,
+            get_layer(port_layer),
+            port_type,
+            link=via_n["e2"],
+        )
         via_e = c << gf.get_cell(via_stack)()
         via_e.x = rect["o3"].x - via_e["e1"].width / 2
-        electrical_port(c, "e3", *via_e["e3"].center, via_e["e3"].angle, via_e["e3"].width, get_layer(port_layer), port_type, link=via_e["e3"])
+        electrical_port(
+            c,
+            "e3",
+            *via_e["e3"].center,
+            via_e["e3"].angle,
+            via_e["e3"].width,
+            get_layer(port_layer),
+            port_type,
+            link=via_e["e3"],
+        )
         via_s = c << gf.get_cell(via_stack)()
         via_s.y = rect["o1"].y + via_s["e1"].width / 2
-        electrical_port(c, "e4", *via_s["e4"].center, via_s["e4"].angle, via_s["e4"].width, get_layer(port_layer), port_type, link=via_s["e4"])
+        electrical_port(
+            c,
+            "e4",
+            *via_s["e4"].center,
+            via_s["e4"].angle,
+            via_s["e4"].width,
+            get_layer(port_layer),
+            port_type,
+            link=via_s["e4"],
+        )
         via_w = c << gf.get_cell(via_stack)()
         via_w.x = rect["o7"].x + via_w["e1"].width / 2
-        electrical_port(c, "e1", *via_w["e1"].center, via_w["e1"].angle, via_w["e1"].width, get_layer(port_layer), port_type, link=via_w["e1"])
+        electrical_port(
+            c,
+            "e1",
+            *via_w["e1"].center,
+            via_w["e1"].angle,
+            via_w["e1"].width,
+            get_layer(port_layer),
+            port_type,
+            link=via_w["e1"],
+        )
     else:
         for index, corner in enumerate((1, 3, 5, 7)):
             port = rect[f"o{corner}"]
-            electrical_port(c, f"e{index + 1}", *port.center, port.angle, port_width, get_layer(layer), port_type, link=port)
+            electrical_port(
+                c,
+                f"e{index + 1}",
+                *port.center,
+                port.angle,
+                port_width,
+                get_layer(layer),
+                port_type,
+                link=port,
+            )
     c.info["size"] = size
     c.add_pin("pad", list(c.ports.names()))
     return c
 
 
-def bump_pad_grid(columns=6, rows=6, column_pitch=121.89, row_pitch=132.66, offset=66.33, port_width=10.0, port_layer="M2", size=36.244, layer="MTOP", add_via=True, auto_rename_ports=False, skip_pads=None, *, bump_pad):
+def bump_pad_grid(
+    columns=6,
+    rows=6,
+    column_pitch=121.89,
+    row_pitch=132.66,
+    offset=66.33,
+    port_width=10.0,
+    port_layer="M2",
+    size=36.244,
+    layer="MTOP",
+    add_via=True,
+    auto_rename_ports=False,
+    skip_pads=None,
+    *,
+    bump_pad,
+):
     """Returns 2D array of bump pads.
 
     Args:
@@ -74,7 +145,13 @@ def bump_pad_grid(columns=6, rows=6, column_pitch=121.89, row_pitch=132.66, offs
         clockwise as `e1`... as gdsfactory9's `Component.auto_rename_ports` does.
     """
     c = gf.Component("bump_pad_grid")
-    one = gf.get_cell(bump_pad)(size=size, layer=layer, port_width=port_width, port_layer=port_layer, add_via=add_via)
+    one = gf.get_cell(bump_pad)(
+        size=size,
+        layer=layer,
+        port_width=port_width,
+        port_layer=port_layer,
+        add_via=add_via,
+    )
     for col in range(columns):
         for row in range(rows):
             if skip_pads is not None and (col, row) in skip_pads:

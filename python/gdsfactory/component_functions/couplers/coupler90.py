@@ -1,6 +1,5 @@
 """couplers.coupler90: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -12,7 +11,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler90(gap=0.2, radius=10.0, length_straight=0.0, cross_section="strip", cross_section_bend="strip", bend="bend_euler", straight="straight", *, _bend_euler):
+def coupler90(
+    gap=0.2,
+    radius=10.0,
+    length_straight=0.0,
+    cross_section="strip",
+    cross_section_bend="strip",
+    bend="bend_euler",
+    straight="straight",
+    *,
+    _bend_euler,
+):
     """Straight coupled to a bend.
 
     Args:
@@ -48,7 +57,9 @@ def coupler90(gap=0.2, radius=10.0, length_straight=0.0, cross_section="strip", 
     cross_section_bend = gf.get_cross_section(cross_section_bend)
 
     if isinstance(bend, str) and bend == "bend_euler":
-        bend = gf.get_cell(_bend_euler)(radius=radius, cross_section=cross_section_bend, bands=True)
+        bend = gf.get_cell(_bend_euler)(
+            radius=radius, cross_section=cross_section_bend, bands=True
+        )
     else:
         bend = gf.get_component(bend, radius=radius, cross_section=cross_section_bend)
     # The bend is a referenced child, as gdsfactory's is.
@@ -63,7 +74,16 @@ def coupler90(gap=0.2, radius=10.0, length_straight=0.0, cross_section="strip", 
     )
 
 
-def coupler90circular(gap=0.2, radius=10.0, length_straight=0.0, cross_section="strip", cross_section_bend="strip", *, bend_circular, straight):
+def coupler90circular(
+    gap=0.2,
+    radius=10.0,
+    length_straight=0.0,
+    cross_section="strip",
+    cross_section_bend="strip",
+    *,
+    bend_circular,
+    straight,
+):
     """`coupler90` with a circular bend.
 
     Args:
@@ -98,18 +118,32 @@ def coupler90circular(gap=0.2, radius=10.0, length_straight=0.0, cross_section="
 def _band_ports(cross_section):
     """The `extra_ports` for every band outside a profile's core group, named
     `e1`/`e2`, `e3`/`e4`, … — given explicitly, as `extrude` requires."""
-    non_core = (index for index in range(len(cross_section.bands())) if index not in cross_section.core_bands)
-    return {index: (f"e{2 * j + 1}", f"e{2 * j + 2}") for j, index in enumerate(non_core)}
+    non_core = (
+        index
+        for index in range(len(cross_section.bands()))
+        if index not in cross_section.core_bands
+    )
+    return {
+        index: (f"e{2 * j + 1}", f"e{2 * j + 2}") for j, index in enumerate(non_core)
+    }
 
 
-def _coupler90_extruded(name, points, gap, length_straight, cross_section, cross_section_bend, *, straight):
+def _coupler90_extruded(
+    name, points, gap, length_straight, cross_section, cross_section_bend, *, straight
+):
     """A straight along y=0 with the Euler `points` above it, `gap` apart,
     extruded with `cross_section_bend` (a band beyond its core becomes a port).
     `gdsfactory.extrude` reproduces the Euler bend exactly, so the bend is not a
     referenced child."""
     c = gf.Component(name)
     _, width = core(cross_section)
-    gf.extrude(c, cross_section_bend, [(x, y + gap + width) for x, y in points], ports=("o2", "o3"), extra_ports=_band_ports(cross_section_bend))
+    gf.extrude(
+        c,
+        cross_section_bend,
+        [(x, y + gap + width) for x, y in points],
+        ports=("o2", "o3"),
+        extra_ports=_band_ports(cross_section_bend),
+    )
     length_straight = length_straight or c.ports["o3"].x - c.ports["o2"].x
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
     c.add_port("o1", port=wg["o1"])
@@ -151,7 +185,16 @@ def _add_band_ports(component, start_port, end_port, cross_section):
         )
 
 
-def _coupler90(name, bend, gap, length_straight, cross_section, cross_section_bend=None, *, straight):
+def _coupler90(
+    name,
+    bend,
+    gap,
+    length_straight,
+    cross_section,
+    cross_section_bend=None,
+    *,
+    straight,
+):
     """A straight along y=0 with `bend` above it, `gap` apart, the bend a
     referenced child (for one `gdsfactory.extrude` does not reproduce point for
     point)."""

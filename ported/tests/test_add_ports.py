@@ -15,7 +15,6 @@ from gdsfactory.add_ports import (
 from gdsfactory.gpdk import LAYER
 
 
-
 @pytest.mark.skip(
     reason="gdsfactory10's `write_gds` does not honour `with_metadata=False` yet: the "
     "imported cell keeps o1/o2, and add_ports_from_markers_inside refuses "
@@ -45,13 +44,12 @@ class TestAddPortWithKwargs:
         straight_ref = c << gf.components.straight()
         return c, straight_ref
 
-
     @pytest.mark.accepted_divergence(
-    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
-    "profile reference, not from a stored spec string (a re-model, "
-    "); an anonymous/named profile records the built-in "
-    "layer+width reference"
-)
+        "gdsfactory10 derives `Port.info['cross_section']` from the port's "
+        "profile reference, not from a stored spec string (a re-model, "
+        "); an anonymous/named profile records the built-in "
+        "layer+width reference"
+    )
     def test_cross_section(
         self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
     ) -> None:
@@ -66,11 +64,11 @@ class TestAddPortWithKwargs:
         )
 
     @pytest.mark.accepted_divergence(
-    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
-    "profile reference, not from a stored spec string (a re-model, "
-    "); an anonymous/named profile records the built-in "
-    "layer+width reference"
-)
+        "gdsfactory10 derives `Port.info['cross_section']` from the port's "
+        "profile reference, not from a stored spec string (a re-model, "
+        "); an anonymous/named profile records the built-in "
+        "layer+width reference"
+    )
     def test_port_type_and_cross_section(
         self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
     ) -> None:
@@ -90,11 +88,11 @@ class TestAddPortWithKwargs:
         )
 
     @pytest.mark.accepted_divergence(
-    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
-    "profile reference, not from a stored spec string (a re-model, "
-    "); an anonymous/named profile records the built-in "
-    "layer+width reference"
-)
+        "gdsfactory10 derives `Port.info['cross_section']` from the port's "
+        "profile reference, not from a stored spec string (a re-model, "
+        "); an anonymous/named profile records the built-in "
+        "layer+width reference"
+    )
     def test_preserves_cross_section_spec_string(
         self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
     ) -> None:
@@ -110,4 +108,3 @@ class TestAddPortWithKwargs:
         assert c.ports["o1"].info["cross_section"] == "strip", (
             f"Expected 'strip', got '{c.ports['o1'].info['cross_section']}'"
         )
-

@@ -1,6 +1,5 @@
 """pcms.cutback_component: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.containers._helpers import _as_component
@@ -71,14 +70,18 @@ def cutback_component(
         "_": (wg, "o2", "o1"),
     }
     if straight_length_pair:
-        straight_pair = gf.get_component(straight, length=straight_length_pair, cross_section=xs)
+        straight_pair = gf.get_component(
+            straight, length=straight_length_pair, cross_section=xs
+        )
         symbols["."] = (straight_pair, "o2", "o1")
     a = "!A" if mirror1 else "A"
     b = "!B" if mirror2 else "B"
     sequence = ""
     for i in range(rows):
         sequence += f"{a}.{b}" * cols if straight_length_pair else (a + b) * cols
-        sequence += ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        sequence += (
+            ("C" if i % 2 == 0 else "D") if mirror else ("D" if i % 2 == 0 else "C")
+        )
     sequence = sequence[:-1] + "-_"
     for i in range(rows):
         sequence += f"{a}.{b}" * cols if straight_length_pair else (a + b) * cols
@@ -89,7 +92,9 @@ def cutback_component(
     return c
 
 
-def cutback_component_mirror(cols=4, rows=5, cross_section="strip", *, cutback_component):
+def cutback_component_mirror(
+    cols=4, rows=5, cross_section="strip", *, cutback_component
+):
     """`cutback_component` with `mirror=True` (gdsfactory9's alias).
 
     Args:
@@ -98,4 +103,6 @@ def cutback_component_mirror(cols=4, rows=5, cross_section="strip", *, cutback_c
         cross_section: specification (CrossSection, string or dict).
     """
     cross_section = gf.get_cross_section(cross_section)
-    return gf.get_cell(cutback_component)(mirror=True, cols=cols, rows=rows, cross_section=cross_section)
+    return gf.get_cell(cutback_component)(
+        mirror=True, cols=cols, rows=rows, cross_section=cross_section
+    )

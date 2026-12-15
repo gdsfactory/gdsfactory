@@ -1,6 +1,5 @@
 """containers.pack_doe: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import itertools
 
 import gdsfactory as gf
@@ -14,31 +13,55 @@ def _generate_doe(doe, settings, do_permutations=False, function=None):
     its product when `do_permutations`. `function`, when given, wraps each
     component."""
     if do_permutations:
-        settings_list = [dict(zip(settings, values)) for values in itertools.product(*settings.values())]
+        settings_list = [
+            dict(zip(settings, values))
+            for values in itertools.product(*settings.values())
+        ]
     else:
-        settings_list = [dict(zip(settings, values)) for values in zip(*settings.values())]
+        settings_list = [
+            dict(zip(settings, values)) for values in zip(*settings.values())
+        ]
     if function is None:
         component_list = [gf.get_component(doe, **values) for values in settings_list]
     else:
-        component_list = [gf.get_component(function, gf.get_component(doe, **values)) for values in settings_list]
+        component_list = [
+            gf.get_component(function, gf.get_component(doe, **values))
+            for values in settings_list
+        ]
     return component_list, settings_list
 
 
-def _grid_refs(components, spacing=(5.0, 5.0), shape=None, align_x="center", align_y="center", rotation=0, mirror=False):
+def _grid_refs(
+    components,
+    spacing=(5.0, 5.0),
+    shape=None,
+    align_x="center",
+    align_y="center",
+    rotation=0,
+    mirror=False,
+):
     """Place `components` on a grid in a new component (gdsfactory9's `grid`,
     reimplemented without kfactory): every cell is as wide as the widest
     component plus `spacing` and as tall as the tallest plus `spacing`, and
     each component is aligned in its cell. Returns the component and its placed
     references, in order."""
     c = gf.Component("grid")
-    space_x, space_y = spacing if isinstance(spacing, (tuple, list)) else (spacing, spacing)
-    rows = components if components and isinstance(components[0], (list, tuple)) else [list(components)]
+    space_x, space_y = (
+        spacing if isinstance(spacing, (tuple, list)) else (spacing, spacing)
+    )
+    rows = (
+        components
+        if components and isinstance(components[0], (list, tuple))
+        else [list(components)]
+    )
     if shape is not None:
         flat = [component for row in rows for component in row]
         if len(flat) > shape[0] * shape[1]:
             raise ValueError(f"shape {shape} is smaller than {len(flat)} components")
         flat += [None] * (shape[0] * shape[1] - len(flat))
-        rows = [flat[index * shape[1] : (index + 1) * shape[1]] for index in range(shape[0])]
+        rows = [
+            flat[index * shape[1] : (index + 1) * shape[1]] for index in range(shape[0])
+        ]
 
     placed, boxes = [], []
     for row in rows:
@@ -59,8 +82,12 @@ def _grid_refs(components, spacing=(5.0, 5.0), shape=None, align_x="center", ali
         placed.append(row_refs)
         boxes.append(row_boxes)
 
-    w = max((box[2] - box[0] + space_x for row in boxes for box in row if box), default=0.0)
-    h = max((box[3] - box[1] + space_y for row in boxes for box in row if box), default=0.0)
+    w = max(
+        (box[2] - box[0] + space_x for row in boxes for box in row if box), default=0.0
+    )
+    h = max(
+        (box[3] - box[1] + space_y for row in boxes for box in row if box), default=0.0
+    )
     x0 = y0 = 0.0
     for row_refs, row_boxes in zip(placed, boxes):
         y0 += h / 2
@@ -127,7 +154,17 @@ def _anchor(box, anchor):
     return left + (right - left) * fx, bottom + (top - bottom) * fy
 
 
-def _grid_with_text(components, text="text_rectangular", text_prefix="", text_offsets=None, text_anchors=None, text_mirror=False, text_rotation=0, labels=None, **kwargs):
+def _grid_with_text(
+    components,
+    text="text_rectangular",
+    text_prefix="",
+    text_offsets=None,
+    text_anchors=None,
+    text_mirror=False,
+    text_rotation=0,
+    labels=None,
+    **kwargs,
+):
     """`_grid` with a text label placed on each component (gdsfactory9's
     `grid_with_text`)."""
     c, refs = _grid_refs(components, **kwargs)
@@ -137,10 +174,14 @@ def _grid_with_text(components, text="text_rectangular", text_prefix="", text_of
     text_anchors = text_anchors or ("center",)
     labels = list(labels) if labels else [None] * len(refs)
     if len(labels) != len(refs):
-        raise ValueError(f"Number of labels {len(labels)} must match number of components {len(refs)}")
+        raise ValueError(
+            f"Number of labels {len(labels)} must match number of components {len(refs)}"
+        )
     for index, ref in enumerate(refs):
         label = labels[index] or f"{text_prefix}_{index}"
-        for text_offset, text_anchor in itertools.zip_longest(text_offsets, text_anchors):
+        for text_offset, text_anchor in itertools.zip_longest(
+            text_offsets, text_anchors
+        ):
             if text is None:
                 continue
             placed = c << gf.get_component(text, text=label)
@@ -154,7 +195,26 @@ def _grid_with_text(components, text="text_rectangular", text_prefix="", text_of
     return c
 
 
-def pack_doe_grid(doe="straight", settings={"length": (5.0,)}, do_permutations=False, function="", with_text=False, spacing=(5.0, 5.0), shape=(), align_x="center", align_y="center", rotation=0, mirror=False, text="text_rectangular", text_prefix="", text_offsets=(), text_anchors=(), text_mirror=False, text_rotation=0, labels=()):
+def pack_doe_grid(
+    doe="straight",
+    settings={"length": (5.0,)},
+    do_permutations=False,
+    function="",
+    with_text=False,
+    spacing=(5.0, 5.0),
+    shape=(),
+    align_x="center",
+    align_y="center",
+    rotation=0,
+    mirror=False,
+    text="text_rectangular",
+    text_prefix="",
+    text_offsets=(),
+    text_anchors=(),
+    text_mirror=False,
+    text_rotation=0,
+    labels=(),
+):
     """Packs a component DOE (Design of Experiment) using grid.
 
     Args:
@@ -200,7 +260,9 @@ def pack_doe_grid(doe="straight", settings={"length": (5.0,)}, do_permutations=F
         settings in `info`.
     """
     settings = dict(settings) or {"length": (5.0,)}
-    component_list, settings_list = _generate_doe(doe, settings, do_permutations, function or None)
+    component_list, settings_list = _generate_doe(
+        doe, settings, do_permutations, function or None
+    )
     if with_text:
         c = _grid_with_text(
             component_list,
@@ -219,7 +281,15 @@ def pack_doe_grid(doe="straight", settings={"length": (5.0,)}, do_permutations=F
             mirror=mirror,
         )
     else:
-        c = _grid(component_list, spacing=spacing, shape=shape or None, align_x=align_x, align_y=align_y, rotation=rotation, mirror=mirror)
+        c = _grid(
+            component_list,
+            spacing=spacing,
+            shape=shape or None,
+            align_x=align_x,
+            align_y=align_y,
+            rotation=rotation,
+            mirror=mirror,
+        )
     c.info["doe_names"] = [component.name for component in component_list]
     c.info["doe_settings"] = settings_list
     return c

@@ -1,13 +1,14 @@
 """tapers.taper_parabolic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 
 
-def taper_parabolic(length=20.0, width1=0.5, width2=5.0, exp=0.5, npoints=100, layer="WG"):
+def taper_parabolic(
+    length=20.0, width1=0.5, width2=5.0, exp=0.5, npoints=100, layer="WG"
+):
     """Returns a parabolic_taper.
 
     Args:

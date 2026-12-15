@@ -8,7 +8,12 @@ The electrical polygon materializer reuses the same work-list spine passes, with
 import numpy as np
 import gdsfactory as gf
 
-from gdsfactory._materializers import Spine, place_extrude, place_taper_polygon, plot_spines
+from gdsfactory._materializers import (
+    Spine,
+    place_extrude,
+    place_taper_polygon,
+    plot_spines,
+)
 
 # The two profiles an electrical route might join.
 x05 = gf.get_cross_section("strip", width=0.5)
@@ -80,8 +85,7 @@ place_electrical(c, sig, metal_taper)
 print("multi-band polygons:", c.element_count())
 
 ang = np.radians(37.0)
-diag = Spine(np.array([[0.0, 0.0], [20.0 * np.cos(ang), 20.0 * np.sin(ang)]]),
-             x05, x05)
+diag = Spine(np.array([[0.0, 0.0], [20.0 * np.cos(ang), 20.0 * np.sin(ang)]]), x05, x05)
 d = gf.Component("diag")
 place_electrical(d, diag, metal_taper)
 print("diagonal: instances", len(list(d.insts)), "| polygons", d.element_count())

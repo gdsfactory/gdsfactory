@@ -29,7 +29,9 @@ def test_resonator_lumped_port_types(
     assert len(netlist["nets"]) == 7
 
 
-@pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_cpw_cross_section`")
+@pytest.mark.skip(
+    reason="decided: gdsfactory10 does not expose the private `_cpw_cross_section`"
+)
 def test_cpw_sections() -> None:
     """The CPW consists of a center conductor and two disjoint gap strips."""
     xs = _cpw_cross_section(width=10, gap=6, layer_metal=(1, 0), layer_gap=(2, 0))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorRemoved, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
 
@@ -300,7 +301,12 @@ class FlexiblePortMatcher:
     },
 )
 def factory_namer(
-    cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")],
+    cell: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell"
+        ),
+    ],
 ) -> str:
     """A component's factory name, as gdsfactory9's.
 
@@ -331,7 +337,12 @@ def factory_namer(
     },
 )
 def function_namer(
-    cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")],
+    cell: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell"
+        ),
+    ],
 ) -> str:
     """A component's function name, falling back to its cell name.
 
@@ -362,7 +373,12 @@ def function_namer(
     },
 )
 def cell_namer(
-    cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")],
+    cell: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell"
+        ),
+    ],
 ) -> str:
     """A component's cell name, as gdsfactory9's.
 
@@ -462,22 +478,33 @@ def _shape_netlist(
             all_ports.append(ref)
 
     nets = [
-        {**net, "p1": _rename_port(net["p1"], names), "p2": _rename_port(net["p2"], names)}
+        {
+            **net,
+            "p1": _rename_port(net["p1"], names),
+            "p2": _rename_port(net["p2"], names),
+        }
         for net in netlist["nets"]
     ]
-    ports = {key: _rename_port(value, names) for key, value in (netlist.get("ports") or {}).items()}
+    ports = {
+        key: _rename_port(value, names)
+        for key, value in (netlist.get("ports") or {}).items()
+    }
     _handle_dangling_ports(all_ports, nets, ports, on_dangling_port)
 
     if component_namer is not None:
         by_name = {inst.name: inst for inst in placed}
         for name, instance in instances.items():
             if name in by_name and isinstance(instance, dict):
-                instances[name] = {**instance, "component": component_namer(by_name[name].cell)}
+                instances[name] = {
+                    **instance,
+                    "component": component_namer(by_name[name].cell),
+                }
     if names:
         instances = {names.get(key, key): value for key, value in instances.items()}
         if "placements" in netlist:
             netlist["placements"] = {
-                names.get(key, key): value for key, value in netlist["placements"].items()
+                names.get(key, key): value
+                for key, value in netlist["placements"].items()
             }
         if "connections" in netlist:
             netlist["connections"] = {
@@ -507,7 +534,9 @@ _INSTANCE_NAMER_DIVERGENCE = (
     "default None keeps gdsfactory10's instance names; pass SmartNamer(function_namer) "
     "for gdsfactory's"
 )
-_NETLIST_NAMER_DIVERGENCE = "default None keys each netlist by the cell's gdsfactory10 name"
+_NETLIST_NAMER_DIVERGENCE = (
+    "default None keys each netlist by the cell's gdsfactory10 name"
+)
 _MAX_DIGITS_DIVERGENCE = (
     "default None keeps every float's digits and only cleans float noise "
     "(2.0000000000000004 is 2); pass an int to round as gdsfactory's default 3"
@@ -516,7 +545,10 @@ _MAX_DIGITS_DIVERGENCE = (
 
 @mirrors(
     "gdsfactory.get_netlist.get_netlist",
-    removed={"on_multi_connect": _MULTI_CONNECT_REMOVED, "port_matcher": _PORT_MATCHER_REMOVED},
+    removed={
+        "on_multi_connect": _MULTI_CONNECT_REMOVED,
+        "port_matcher": _PORT_MATCHER_REMOVED,
+    },
     type_divergence={
         "cell": "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell",
         "component_namer": _COMPONENT_NAMER_DIVERGENCE,
@@ -526,14 +558,29 @@ _MAX_DIGITS_DIVERGENCE = (
     adds=("component_names",),
 )
 def get_netlist(
-    cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")],
+    cell: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell"
+        ),
+    ],
     *,
-    on_multi_connect: Annotated[ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)] = "error",
+    on_multi_connect: Annotated[
+        ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)
+    ] = "error",
     on_dangling_port: ErrorBehavior = "warn",
-    instance_namer: Annotated[InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)] = None,
-    component_namer: Annotated[ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)] = None,
-    port_matcher: Annotated[PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)] = None,
-    serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)] = None,
+    instance_namer: Annotated[
+        InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)
+    ] = None,
+    component_namer: Annotated[
+        ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)
+    ] = None,
+    port_matcher: Annotated[
+        PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)
+    ] = None,
+    serialization_max_digits: Annotated[
+        int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)
+    ] = None,
     component_names: Annotated[str, MirrorAdded] = "fqn",
 ) -> dict[str, Any]:
     """A component's netlist, from the recorded circuit, as gdsfactory9's.
@@ -598,7 +645,10 @@ def _rust_netlist(cell: Any, component_names: str = "fqn") -> dict[str, Any]:
 
 @mirrors(
     "gdsfactory.get_netlist.get_netlist_recursive",
-    removed={"on_multi_connect": _MULTI_CONNECT_REMOVED, "port_matcher": _PORT_MATCHER_REMOVED},
+    removed={
+        "on_multi_connect": _MULTI_CONNECT_REMOVED,
+        "port_matcher": _PORT_MATCHER_REMOVED,
+    },
     type_divergence={
         "cell": "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell",
         "component_namer": _COMPONENT_NAMER_DIVERGENCE,
@@ -608,15 +658,32 @@ def _rust_netlist(cell: Any, component_names: str = "fqn") -> dict[str, Any]:
     },
 )
 def get_netlist_recursive(
-    cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")],
+    cell: Annotated[
+        Component,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell"
+        ),
+    ],
     *,
-    on_multi_connect: Annotated[ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)] = "error",
+    on_multi_connect: Annotated[
+        ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)
+    ] = "error",
     on_dangling_port: ErrorBehavior = "warn",
-    instance_namer: Annotated[InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)] = None,
-    component_namer: Annotated[ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)] = None,
-    netlist_namer: Annotated[NetlistNamer | None, MirrorTypeDivergence(_NETLIST_NAMER_DIVERGENCE)] = None,
-    port_matcher: Annotated[PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)] = None,
-    serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)] = None,
+    instance_namer: Annotated[
+        InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)
+    ] = None,
+    component_namer: Annotated[
+        ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)
+    ] = None,
+    netlist_namer: Annotated[
+        NetlistNamer | None, MirrorTypeDivergence(_NETLIST_NAMER_DIVERGENCE)
+    ] = None,
+    port_matcher: Annotated[
+        PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)
+    ] = None,
+    serialization_max_digits: Annotated[
+        int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)
+    ] = None,
 ) -> dict[str, Any]:
     """The netlists of a cell and its subcells, as gdsfactory9's.
 

@@ -1,6 +1,5 @@
 """mzis.mzi_pads_center: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 from typing import TypedDict, Unpack
 
 import gdsfactory as gf
@@ -26,16 +25,30 @@ class MziPadsCenterOptions(TypedDict, total=False):
     taper: object
 
 
-def mzi_pads_center(ps_top="straight_heater_metal", ps_bot="straight_heater_metal",
-                    pad="pad_small", length_x=500.0, length_y=40.0,
-                    mzi_sig_top="top_r_e2", mzi_gnd_top="top_l_e2",
-                    mzi_sig_bot="bot_l_e2", mzi_gnd_bot="bot_r_e2",
-                    pad_sig_bot="e1_1_1", pad_sig_top="e3_1_3",
-                    pad_gnd_bot="e4_1_2", pad_gnd_top="e2_1_2",
-                    delta_length=40.0, cross_section="strip",
-                    cross_section_metal="metal_routing", pad_pitch=100.0,
-                    auto_taper=False, *, mzi, array,
-                    **kwargs: Unpack[MziPadsCenterOptions]):
+def mzi_pads_center(
+    ps_top="straight_heater_metal",
+    ps_bot="straight_heater_metal",
+    pad="pad_small",
+    length_x=500.0,
+    length_y=40.0,
+    mzi_sig_top="top_r_e2",
+    mzi_gnd_top="top_l_e2",
+    mzi_sig_bot="bot_l_e2",
+    mzi_gnd_bot="bot_r_e2",
+    pad_sig_bot="e1_1_1",
+    pad_sig_top="e3_1_3",
+    pad_gnd_bot="e4_1_2",
+    pad_gnd_top="e2_1_2",
+    delta_length=40.0,
+    cross_section="strip",
+    cross_section_metal="metal_routing",
+    pad_pitch=100.0,
+    auto_taper=False,
+    *,
+    mzi,
+    array,
+    **kwargs: Unpack[MziPadsCenterOptions],
+):
     """Return Mzi phase shifter with pads in the middle.
 
     GND is the middle pad and is shared between top and bottom phase shifters.
@@ -70,10 +83,15 @@ def mzi_pads_center(ps_top="straight_heater_metal", ps_bot="straight_heater_meta
     from gdsfactory import routing
 
     c = gf.Component("mzi_pads_center")
-    mzi_ps = gf.get_cell(mzi)(length_x=length_x, straight_x_top=ps_top,
-                              straight_x_bot=ps_bot, length_y=length_y,
-                              delta_length=delta_length, cross_section=cross_section,
-                              auto_rename_ports=False)
+    mzi_ps = gf.get_cell(mzi)(
+        length_x=length_x,
+        straight_x_top=ps_top,
+        straight_x_bot=ps_bot,
+        length_y=length_y,
+        delta_length=delta_length,
+        cross_section=cross_section,
+        auto_rename_ports=False,
+    )
     m = c << mzi_ps
     pad_component = gf.get_component(pad) if isinstance(pad, str) else pad
     pads = c << gf.get_cell(array)(
@@ -83,13 +101,19 @@ def mzi_pads_center(ps_top="straight_heater_metal", ps_bot="straight_heater_meta
     pads.y = m.y
 
     for start_name, end_name in (
-        (mzi_sig_bot, pad_sig_bot), (mzi_gnd_bot, pad_gnd_bot),
-        (mzi_gnd_top, pad_gnd_top), (mzi_sig_top, pad_sig_top),
+        (mzi_sig_bot, pad_sig_bot),
+        (mzi_gnd_bot, pad_gnd_bot),
+        (mzi_gnd_top, pad_gnd_top),
+        (mzi_sig_top, pad_sig_top),
     ):
         if start_name:
             routing.route_bundle_electrical(
-                c, m[start_name], pads[end_name],
-                cross_section=cross_section_metal, auto_taper=auto_taper, **kwargs,
+                c,
+                m[start_name],
+                pads[end_name],
+                cross_section=cross_section_metal,
+                auto_taper=auto_taper,
+                **kwargs,
             )
 
     c.add_ports(m.ports)

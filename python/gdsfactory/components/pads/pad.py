@@ -4,8 +4,18 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.compass import compass
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='pad')
-def pad(size=(100.0, 100.0), layer='MTOP', port_orientation=0, port_type='pad', port_orientations=(180, 90, 0, -90), bbox_layers=None, bbox_offsets=None, port_inclusion=0.0):
+
+@gf.cell(symbol="pad")
+def pad(
+    size=(100.0, 100.0),
+    layer="MTOP",
+    port_orientation=0,
+    port_type="pad",
+    port_orientations=(180, 90, 0, -90),
+    bbox_layers=None,
+    bbox_offsets=None,
+    port_inclusion=0.0,
+):
     """Returns rectangular pad with ports.
 
     Args:
@@ -23,10 +33,32 @@ def pad(size=(100.0, 100.0), layer='MTOP', port_orientation=0, port_type='pad', 
         in from its edge) and a `pad` port at the centre facing
         `port_orientation`.
     """
-    return cf.pad(size=size, layer=layer, port_orientation=port_orientation, port_type=port_type, port_orientations=port_orientations, bbox_layers=bbox_layers, bbox_offsets=bbox_offsets, port_inclusion=port_inclusion, compass="compass")
+    return cf.pad(
+        size=size,
+        layer=layer,
+        port_orientation=port_orientation,
+        port_type=port_type,
+        port_orientations=port_orientations,
+        bbox_layers=bbox_layers,
+        bbox_offsets=bbox_offsets,
+        port_inclusion=port_inclusion,
+        compass="compass",
+    )
+
 
 @gf.cell
-def pad_array(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, port_orientation=0, size=None, layer='MTOP', pad=None, centered_ports=False, auto_rename_ports=False):
+def pad_array(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    port_orientation=0,
+    size=None,
+    layer="MTOP",
+    pad=None,
+    centered_ports=False,
+    auto_rename_ports=False,
+):
     """Returns 2D array of pads.
 
     Args:
@@ -47,10 +79,29 @@ def pad_array(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, port_orien
         (gdsfactory9's). `centered_ports` puts each port at its element's centre;
         `auto_rename_ports` renumbers them `e1`....
     """
-    return cf.pad_array(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, port_orientation=port_orientation, size=size, layer=layer, pad=pad, centered_ports=centered_ports, auto_rename_ports=auto_rename_ports)
+    return cf.pad_array(
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        port_orientation=port_orientation,
+        size=size,
+        layer=layer,
+        pad=pad,
+        centered_ports=centered_ports,
+        auto_rename_ports=auto_rename_ports,
+    )
+
 
 @gf.cell
-def pad_array90(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer='MTOP'):
+def pad_array90(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face north.
 
     Args:
@@ -61,10 +112,25 @@ def pad_array90(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(10
         size: size in x and y.
         layer: pad layer.
     """
-    return cf.pad_array90(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=size, layer=layer)
+    return cf.pad_array90(
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        size=size,
+        layer=layer,
+    )
+
 
 @gf.cell
-def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer='MTOP'):
+def pad_array180(
+    columns=1,
+    rows=3,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face west.
 
     Args:
@@ -75,10 +141,25 @@ def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(1
         size: size in x and y.
         layer: pad layer.
     """
-    return cf.pad_array180(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=size, layer=layer)
+    return cf.pad_array180(
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        size=size,
+        layer=layer,
+    )
+
 
 @gf.cell
-def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer='MTOP'):
+def pad_array270(
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A `pad_array` whose pads face south.
 
     Args:
@@ -89,10 +170,25 @@ def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size=(1
         size: size in x and y.
         layer: pad layer.
     """
-    return cf.pad_array270(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=size, layer=layer)
+    return cf.pad_array270(
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        size=size,
+        layer=layer,
+    )
+
 
 @gf.cell
-def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100.0, 100.0), layer='MTOP'):
+def pad_array0(
+    columns=1,
+    rows=3,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    size=(100.0, 100.0),
+    layer="MTOP",
+):
     """A one-column `pad_array` whose pads face east.
 
     Args:
@@ -103,10 +199,18 @@ def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size=(100
         size: size in x and y.
         layer: pad layer.
     """
-    return cf.pad_array0(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=size, layer=layer)
+    return cf.pad_array0(
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        size=size,
+        layer=layer,
+    )
+
 
 @gf.cell
-def pad_small(size=(80.0, 80.0), layer='MTOP', port_orientation=0):
+def pad_small(size=(80.0, 80.0), layer="MTOP", port_orientation=0):
     """An 80 um `pad`.
 
     Args:
@@ -114,7 +218,10 @@ def pad_small(size=(80.0, 80.0), layer='MTOP', port_orientation=0):
         layer: pad layer.
         port_orientation: in degrees for the center port.
     """
-    return cf.pad_small(size=size, layer=layer, port_orientation=port_orientation, pad="pad")
+    return cf.pad_small(
+        size=size, layer=layer, port_orientation=port_orientation, pad="pad"
+    )
+
 
 @gf.cell
 def pad_rectangular():

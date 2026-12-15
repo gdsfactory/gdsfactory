@@ -39,15 +39,19 @@ class VerifyReleaseTests(unittest.TestCase):
     def fixture(self, version: str = "10.0.0rc2", cargo: str = "10.0.0-rc.2") -> None:
         write(self.root, "pyproject.toml", f'[project]\nversion = "{version}"\n')
         write(
-            self.root, "Cargo.toml",
+            self.root,
+            "Cargo.toml",
             f'[package]\nname = "gdsf-python"\nversion = "{cargo}"\n',
         )
         write(
-            self.root, "Cargo.lock",
+            self.root,
+            "Cargo.lock",
             'version = 4\n[[package]]\nname = "unrelated"\nversion = "0.1.0"\n'
             f'[[package]]\nname = "gdsf-python"\nversion = "{cargo}"\n',
         )
-        write(self.root, "python/gdsfactory/_version.py", f'__version__ = "{version}"\n')
+        write(
+            self.root, "python/gdsfactory/_version.py", f'__version__ = "{version}"\n'
+        )
 
     def test_supported_versions(self) -> None:
         for version, cargo in (
@@ -69,10 +73,24 @@ class VerifyReleaseTests(unittest.TestCase):
 
     def test_unsupported_versions(self) -> None:
         for version in (
-            "10.0", "10.0.0.1", "v10.0.0", "10.0.0-rc.2", "10.0.0RC2",
-            "10.0.0rc", "10.0.0dev1", "10.0.0.dev1", "10.0.0.post1",
-            "10.0.0+local", "1!10.0.0", "10.00.0", "10.0.0rc02",
-            " 10.0.0", "10.0.0\n", "", None, 10,
+            "10.0",
+            "10.0.0.1",
+            "v10.0.0",
+            "10.0.0-rc.2",
+            "10.0.0RC2",
+            "10.0.0rc",
+            "10.0.0dev1",
+            "10.0.0.dev1",
+            "10.0.0.post1",
+            "10.0.0+local",
+            "1!10.0.0",
+            "10.00.0",
+            "10.0.0rc02",
+            " 10.0.0",
+            "10.0.0\n",
+            "",
+            None,
+            10,
         ):
             with self.subTest(version=version):
                 with self.assertRaisesRegex(ValueError, "Unsupported release version"):
@@ -91,19 +109,30 @@ class VerifyReleaseTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.fixture()
                 path = self.root / name
-                path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+                path.write_text(
+                    path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+                )
                 with self.assertRaisesRegex(ValueError, "expected .*found"):
                     verify_release.verify_release(root=self.root)
 
     def test_tag_is_exact(self) -> None:
-        for tag in ("", "10.0.0rc2", "v10.0.0-rc.2", "v10.0.0rc1", "refs/tags/v10.0.0rc2"):
+        for tag in (
+            "",
+            "10.0.0rc2",
+            "v10.0.0-rc.2",
+            "v10.0.0rc1",
+            "refs/tags/v10.0.0rc2",
+        ):
             with self.subTest(tag=tag):
                 with self.assertRaisesRegex(ValueError, "Release tag"):
                     verify_release.verify_release(tag=tag, root=self.root)
 
     def test_missing_sources_fail_closed(self) -> None:
         for name in (
-            "pyproject.toml", "Cargo.toml", "Cargo.lock", "python/gdsfactory/_version.py",
+            "pyproject.toml",
+            "Cargo.toml",
+            "Cargo.lock",
+            "python/gdsfactory/_version.py",
         ):
             with self.subTest(name=name):
                 self.fixture()
@@ -113,7 +142,11 @@ class VerifyReleaseTests(unittest.TestCase):
 
     def test_lock_requires_one_local_root_package(self) -> None:
         entry = '[[package]]\nname = "gdsf-python"\nversion = "10.0.0-rc.2"\n'
-        for text in ("version = 4\n", entry * 2, entry + 'source = "registry+example"\n'):
+        for text in (
+            "version = 4\n",
+            entry * 2,
+            entry + 'source = "registry+example"\n',
+        ):
             with self.subTest(text=text):
                 write(self.root, "Cargo.lock", text)
                 with self.assertRaisesRegex(ValueError, "exactly one local"):
@@ -121,14 +154,19 @@ class VerifyReleaseTests(unittest.TestCase):
 
     def test_version_file_is_parsed_not_executed(self) -> None:
         write(
-            self.root, "python/gdsfactory/_version.py",
+            self.root,
+            "python/gdsfactory/_version.py",
             'raise RuntimeError("must never execute")\n__version__: str = "10.0.0rc2"\n',
         )
         self.assertEqual(verify_release.verify_release(root=self.root), "10.0.0rc2")
         for text in (
-            "", '__version__ = str("10.0.0rc2")', '__version__ = "10.0.0" + "rc2"',
-            "__version__ = 10", '__version__ = "10.0.0rc2"\n__version__ = "10.0.0rc2"',
-            'if True:\n    __version__ = "10.0.0rc2"', "__version__: str",
+            "",
+            '__version__ = str("10.0.0rc2")',
+            '__version__ = "10.0.0" + "rc2"',
+            "__version__ = 10",
+            '__version__ = "10.0.0rc2"\n__version__ = "10.0.0rc2"',
+            'if True:\n    __version__ = "10.0.0rc2"',
+            "__version__: str",
         ):
             with self.subTest(text=text):
                 write(self.root, "python/gdsfactory/_version.py", text)
@@ -140,7 +178,10 @@ class VerifyReleaseTests(unittest.TestCase):
         for args in ([], ["--tag", "v10.0.0rc2"]):
             stdout, stderr = io.StringIO(), io.StringIO()
             with mock.patch.object(verify_release, "ROOT", self.root):
-                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                with (
+                    contextlib.redirect_stdout(stdout),
+                    contextlib.redirect_stderr(stderr),
+                ):
                     result = verify_release.main(args)
             self.assertEqual(result, 0)
             self.assertEqual(stdout.getvalue(), "10.0.0rc2\n")
@@ -157,7 +198,10 @@ class VerifyReleaseTests(unittest.TestCase):
                 write(self.root, name, text)
                 stdout, stderr = io.StringIO(), io.StringIO()
                 with mock.patch.object(verify_release, "ROOT", self.root):
-                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    with (
+                        contextlib.redirect_stdout(stdout),
+                        contextlib.redirect_stderr(stderr),
+                    ):
                         result = verify_release.main([])
                 self.assertEqual(result, 1)
                 self.assertEqual(stdout.getvalue(), "")
@@ -193,19 +237,37 @@ class SmokeWheelTests(unittest.TestCase):
 
     def test_cross_platform_interpreter_path(self) -> None:
         venv = self.root / "venv"
-        self.assertEqual(smoke_wheel.venv_python(venv, "nt"), venv / "Scripts/python.exe")
+        self.assertEqual(
+            smoke_wheel.venv_python(venv, "nt"), venv / "Scripts/python.exe"
+        )
         self.assertEqual(smoke_wheel.venv_python(venv, "posix"), venv / "bin/python")
 
     def test_environment_discards_host_python_and_pip_overrides(self) -> None:
-        with mock.patch.dict(os.environ, {
-            "PATH": "keep", "SYSTEMROOT": "keep-windows", "PYTHONPATH": "checkout",
-            "PYTHONHOME": "host", "PYTHONOPTIMIZE": "2", "VIRTUAL_ENV": "host",
-            "PIP_TARGET": "checkout", "PIP_PREFIX": "host", "PIP_REQUIREMENT": "dev.txt",
-            "PIP_CONFIG_FILE": "host-config", "PIP_NO_DEPS": "1",
-        }, clear=True):
-            self.assertEqual(smoke_wheel.isolated_environment(), {
-                "PATH": "keep", "SYSTEMROOT": "keep-windows", "PIP_CONFIG_FILE": os.devnull,
-            })
+        with mock.patch.dict(
+            os.environ,
+            {
+                "PATH": "keep",
+                "SYSTEMROOT": "keep-windows",
+                "PYTHONPATH": "checkout",
+                "PYTHONHOME": "host",
+                "PYTHONOPTIMIZE": "2",
+                "VIRTUAL_ENV": "host",
+                "PIP_TARGET": "checkout",
+                "PIP_PREFIX": "host",
+                "PIP_REQUIREMENT": "dev.txt",
+                "PIP_CONFIG_FILE": "host-config",
+                "PIP_NO_DEPS": "1",
+            },
+            clear=True,
+        ):
+            self.assertEqual(
+                smoke_wheel.isolated_environment(),
+                {
+                    "PATH": "keep",
+                    "SYSTEMROOT": "keep-windows",
+                    "PIP_CONFIG_FILE": os.devnull,
+                },
+            )
 
     def test_commands_use_current_python_exact_wheel_and_isolated_cwd(self) -> None:
         with mock.patch.object(smoke_wheel.subprocess, "run") as run:
@@ -218,15 +280,38 @@ class SmokeWheelTests(unittest.TestCase):
         self.assertFalse(work.is_relative_to(ROOT))
         venv = work / "venv"
         python = str(smoke_wheel.venv_python(venv))
-        self.assertEqual(calls[0].args[0], [sys.executable, "-I", "-m", "venv", str(venv)])
-        self.assertEqual(calls[1].args[0], [
-            python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
-            "--no-input", "install", "--only-binary=:all:", str(self.wheel),
-        ])
-        self.assertEqual(calls[2].args[0], [python, "-I", "-m", "pip", "--isolated", "check"])
-        self.assertEqual(calls[3].args[0], [
-            python, "-I", "-c", smoke_wheel.SMOKE_CODE, "10.0.0rc2", str(venv),
-        ])
+        self.assertEqual(
+            calls[0].args[0], [sys.executable, "-I", "-m", "venv", str(venv)]
+        )
+        self.assertEqual(
+            calls[1].args[0],
+            [
+                python,
+                "-I",
+                "-m",
+                "pip",
+                "--isolated",
+                "--disable-pip-version-check",
+                "--no-input",
+                "install",
+                "--only-binary=:all:",
+                str(self.wheel),
+            ],
+        )
+        self.assertEqual(
+            calls[2].args[0], [python, "-I", "-m", "pip", "--isolated", "check"]
+        )
+        self.assertEqual(
+            calls[3].args[0],
+            [
+                python,
+                "-I",
+                "-c",
+                smoke_wheel.SMOKE_CODE,
+                "10.0.0rc2",
+                str(venv),
+            ],
+        )
         for call in calls:
             self.assertEqual(call.kwargs["cwd"], work)
             self.assertIs(call.kwargs["check"], True)
@@ -235,7 +320,9 @@ class SmokeWheelTests(unittest.TestCase):
             self.assertFalse(call.kwargs.get("shell", False))
             self.assertEqual(call.kwargs["env"]["PIP_CONFIG_FILE"], os.devnull)
         self.assertFalse(work.exists(), "temporary environment must be cleaned up")
-        self.assertEqual(self.wheel.read_bytes(), b"synthetic wheel: subprocesses must be mocked")
+        self.assertEqual(
+            self.wheel.read_bytes(), b"synthetic wheel: subprocesses must be mocked"
+        )
 
     def test_missing_wheel_and_empty_version_do_not_start_subprocesses(self) -> None:
         with mock.patch.object(smoke_wheel.subprocess, "run") as run:
@@ -262,10 +349,14 @@ class SmokeWheelTests(unittest.TestCase):
             for step in range(4):
                 with self.subTest(error=type(error), step=step):
                     with mock.patch.object(
-                        smoke_wheel.subprocess, "run", side_effect=[None] * step + [error]
+                        smoke_wheel.subprocess,
+                        "run",
+                        side_effect=[None] * step + [error],
                     ) as run:
                         with self.assertRaises(type(error)):
-                            smoke_wheel.smoke_wheel(self.dist, "10.0.0rc2", root=self.root)
+                            smoke_wheel.smoke_wheel(
+                                self.dist, "10.0.0rc2", root=self.root
+                            )
                     self.assertEqual(run.call_count, step + 1)
                     self.assertFalse(run.call_args.kwargs["cwd"].exists())
 
@@ -274,11 +365,18 @@ class SmokeWheelTests(unittest.TestCase):
             self.assertEqual(smoke_wheel.main(["--expected-version", "10.0.0rc2"]), 0)
         smoke.assert_called_once_with(Path("dist"), "10.0.0rc2")
         stderr = io.StringIO()
-        with mock.patch.object(smoke_wheel, "smoke_wheel", side_effect=ValueError("missing wheel")):
+        with mock.patch.object(
+            smoke_wheel, "smoke_wheel", side_effect=ValueError("missing wheel")
+        ):
             with contextlib.redirect_stderr(stderr):
-                result = smoke_wheel.main([
-                    "--wheel-dir", str(self.dist), "--expected-version", "10.0.0rc2",
-                ])
+                result = smoke_wheel.main(
+                    [
+                        "--wheel-dir",
+                        str(self.dist),
+                        "--expected-version",
+                        "10.0.0rc2",
+                    ]
+                )
         self.assertEqual(result, 1)
         self.assertIn("Wheel smoke failed: missing wheel", stderr.getvalue())
 

@@ -5,8 +5,16 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='ring-closed')
-def ring_asymmetric(radius=10.0, length_x=2.0, length_y=4.0, straight='straight', bend='bend_circular', cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="ring-closed")
+def ring_asymmetric(
+    radius=10.0,
+    length_x=2.0,
+    length_y=4.0,
+    straight="straight",
+    bend="bend_circular",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """An asymmetric ring with straight waveguides between the bends.
 
     Args:
@@ -22,10 +30,28 @@ def ring_asymmetric(radius=10.0, length_x=2.0, length_y=4.0, straight='straight'
         (horizontal) and `length_y` (vertical), connected round from the bottom
         straight, which sits on the origin. No ports.
     """
-    return cf.ring_asymmetric(radius=radius, length_x=length_x, length_y=length_y, straight=straight, bend=bend, cross_section=cross_section)
+    return cf.ring_asymmetric(
+        radius=radius,
+        length_x=length_x,
+        length_y=length_y,
+        straight=straight,
+        bend=bend,
+        cross_section=cross_section,
+    )
 
-@gf.cell(symbol='ring-double')
-def ring_crow(gaps=(0.2, 0.2, 0.2, 0.2), radius=(10.0, 10.0, 10.0), bends=None, ring_cross_sections=None, length_x=0.0, lengths_y=(0.0, 0.0, 0.0), input_straight_cross_section=None, output_straight_cross_section=None, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="ring-double")
+def ring_crow(
+    gaps=(0.2, 0.2, 0.2, 0.2),
+    radius=(10.0, 10.0, 10.0),
+    bends=None,
+    ring_cross_sections=None,
+    length_x=0.0,
+    lengths_y=(0.0, 0.0, 0.0),
+    input_straight_cross_section=None,
+    output_straight_cross_section=None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Coupled ring resonators.
 
     Args:
@@ -70,4 +96,16 @@ def ring_crow(gaps=(0.2, 0.2, 0.2, 0.2), radius=(10.0, 10.0, 10.0), bends=None, 
         their vertical straights; the rings are on circular bends and
         `cross_section`.
     """
-    return cf.ring_crow(gaps=gaps, radius=radius, bends=bends, ring_cross_sections=ring_cross_sections, length_x=length_x, lengths_y=lengths_y, input_straight_cross_section=input_straight_cross_section, output_straight_cross_section=output_straight_cross_section, cross_section=cross_section, ring_asymmetric="ring_asymmetric", straight="straight")
+    return cf.ring_crow(
+        gaps=gaps,
+        radius=radius,
+        bends=bends,
+        ring_cross_sections=ring_cross_sections,
+        length_x=length_x,
+        lengths_y=lengths_y,
+        input_straight_cross_section=input_straight_cross_section,
+        output_straight_cross_section=output_straight_cross_section,
+        cross_section=cross_section,
+        ring_asymmetric="ring_asymmetric",
+        straight="straight",
+    )

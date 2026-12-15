@@ -1,6 +1,5 @@
 """rings.ring_double: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import _coincide
@@ -9,7 +8,20 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_double(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=0.01, length_y=0.01, bend="bend_euler", length_extension=0.0, cross_section="strip", straight="straight", coupler_ring="coupler_ring", coupler_ring_top=None):
+def ring_double(
+    gap=0.2,
+    gap_top=0.0,
+    gap_bot=0.0,
+    radius=10.0,
+    length_x=0.01,
+    length_y=0.01,
+    bend="bend_euler",
+    length_extension=0.0,
+    cross_section="strip",
+    straight="straight",
+    coupler_ring="coupler_ring",
+    coupler_ring_top=None,
+):
     """Returns a double bus ring.
 
     two couplers (ct: top, cb: bottom)
@@ -61,8 +73,24 @@ def ring_double(gap=0.2, gap_top=0.0, gap_bot=0.0, radius=10.0, length_x=0.01, l
     gap_bot = gap_bot or gap
     length_extension = length_extension or 3.0 + radius
     c = gf.Component("ring_double")
-    cb = c << gf.get_cell(coupler_ring)(gap=gap_bot, radius=radius, length_x=length_x, length_extension=length_extension, cross_section=cross_section, cross_section_bend=cross_section, bend=bend)
-    ct = c << gf.get_cell(coupler_ring_top or coupler_ring)(gap=gap_top, radius=radius, length_x=length_x, length_extension=length_extension, cross_section=cross_section, cross_section_bend=cross_section, bend=bend)
+    cb = c << gf.get_cell(coupler_ring)(
+        gap=gap_bot,
+        radius=radius,
+        length_x=length_x,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        cross_section_bend=cross_section,
+        bend=bend,
+    )
+    ct = c << gf.get_cell(coupler_ring_top or coupler_ring)(
+        gap=gap_top,
+        radius=radius,
+        length_x=length_x,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        cross_section_bend=cross_section,
+        bend=bend,
+    )
     if length_y > 0:
         riser = gf.get_cell(straight)(length=length_y, cross_section=cross_section)
         sl = (c << riser).connect("o1", cb["o2"])

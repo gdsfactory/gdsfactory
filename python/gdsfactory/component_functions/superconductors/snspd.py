@@ -1,14 +1,27 @@
 """superconductors.snspd: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions.shapes.compass import compass
-from gdsfactory.component_functions.superconductors.optimal_hairpin import optimal_hairpin
+from gdsfactory.component_functions.superconductors.optimal_hairpin import (
+    optimal_hairpin,
+)
 
 
-def snspd(wire_width=0.2, wire_pitch=0.6, size=(10.0, 8.0), num_squares=0, turn_ratio=4.0, terminals_same_side=False, layer="WG", port_type="electrical", *, compass, optimal_hairpin):
+def snspd(
+    wire_width=0.2,
+    wire_pitch=0.6,
+    size=(10.0, 8.0),
+    num_squares=0,
+    turn_ratio=4.0,
+    terminals_same_side=False,
+    layer="WG",
+    port_type="electrical",
+    *,
+    compass,
+    optimal_hairpin,
+):
     """Creates an optimally-rounded SNSPD.
 
     Args:
@@ -30,8 +43,17 @@ def snspd(wire_width=0.2, wire_pitch=0.6, size=(10.0, 8.0), num_squares=0, turn_
     xsize, ysize = size
     num_meanders = int(np.ceil(ysize / wire_pitch))
     c = gf.Component("snspd")
-    hairpin = gf.get_cell(optimal_hairpin)(width=wire_width, pitch=wire_pitch, turn_ratio=turn_ratio, length=xsize / 2, num_pts=20, layer=layer)
-    if (not terminals_same_side and num_meanders % 2 == 0) or (terminals_same_side and num_meanders % 2 == 1):
+    hairpin = gf.get_cell(optimal_hairpin)(
+        width=wire_width,
+        pitch=wire_pitch,
+        turn_ratio=turn_ratio,
+        length=xsize / 2,
+        num_pts=20,
+        layer=layer,
+    )
+    if (not terminals_same_side and num_meanders % 2 == 0) or (
+        terminals_same_side and num_meanders % 2 == 1
+    ):
         num_meanders += 1
     lead = gf.get_cell(compass)(size=(xsize / 2, wire_width), layer=layer)
     start = c << lead

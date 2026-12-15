@@ -17,6 +17,7 @@ import functools
 import inspect
 from gdsfactory._session import _store
 
+
 def _canonical_arguments(bound, param_specs) -> None:
     """Give the body the values its call key names:
     `10.0` for a float parameter given `10`, `10` for an int one given
@@ -24,8 +25,14 @@ def _canonical_arguments(bound, param_specs) -> None:
     types = {spec[0]: spec[1] for spec in param_specs}
     defaults = {spec[0]: spec[3] for spec in param_specs}
     for name, value in list(bound.arguments.items()):
-        if isinstance(value, int) and not isinstance(value, bool) and not -(2**63) <= value < 2**63:
-            raise OverflowError(f"{name}={value} does not fit a 64-bit integer parameter")
+        if (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and not -(2**63) <= value < 2**63
+        ):
+            raise OverflowError(
+                f"{name}={value} does not fit a 64-bit integer parameter"
+            )
         kind = types.get(name)
         if kind == "sequence":
             if isinstance(value, list):
@@ -40,16 +47,27 @@ def _canonical_arguments(bound, param_specs) -> None:
             default = defaults.get(name)
             if isinstance(default, tuple) and len(default) == len(value):
                 value = tuple(
-                    float(item) if isinstance(want, float) and isinstance(item, int) and not isinstance(item, bool) else item
+                    float(item)
+                    if isinstance(want, float)
+                    and isinstance(item, int)
+                    and not isinstance(item, bool)
+                    else item
                     for item, want in zip(value, default)
                 )
             bound.arguments[name] = value
         elif kind == "map":
             if value is not None and not isinstance(value, dict):
-                raise TypeError(f"{name} is a mapping parameter; got {type(value).__name__}")
+                raise TypeError(
+                    f"{name} is a mapping parameter; got {type(value).__name__}"
+                )
         elif kind == "float" and isinstance(value, int) and not isinstance(value, bool):
             bound.arguments[name] = float(value)
-        elif kind == "int" and isinstance(value, float) and value.is_integer() and abs(value) < 9.0e15:
+        elif (
+            kind == "int"
+            and isinstance(value, float)
+            and value.is_integer()
+            and abs(value) < 9.0e15
+        ):
             bound.arguments[name] = int(value)
 
 
@@ -63,7 +81,9 @@ def _refuse_stale_arguments(bound, name: str) -> None:
         if reference is None or not revision:
             continue
         definition = reference["definition"]
-        current = _gdsf.factory(definition, "cell") or _gdsf.factory(definition, "xsection")
+        current = _gdsf.factory(definition, "cell") or _gdsf.factory(
+            definition, "xsection"
+        )
         if current is not None and current.code_hash != revision:
             raise RuntimeError(
                 f"{name}: argument {parameter!r} was made by another revision of {definition} than "
@@ -141,18 +161,29 @@ def _param(value):
             func = func.func
         if any(arg is not None for arg in getattr(value, "args", ())):
             return value
-        name = getattr(func, "cross_section_name", None) or getattr(func, "cell_name", None)
+        name = getattr(func, "cross_section_name", None) or getattr(
+            func, "cell_name", None
+        )
         if name is None:
-            name = f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
+            name = (
+                f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
+            )
         # The `@gdsfactory.xsection` decorator marks the factory; the module name is
         # not the tell (a project's cross-sections live in any module).
-        kind = "cross_section" if getattr(func, "cross_section_name", None) is not None else "cell"
+        kind = (
+            "cross_section"
+            if getattr(func, "cross_section_name", None) is not None
+            else "cell"
+        )
         # A generated wrapper defaults a cell dependency to the implementation
         # function under `component_functions`, which carries no factory
         # reference; name (and build through) the umbrella wrapper it mirrors.
         builder = func
         if kind == "cell" and name.startswith("gdsfactory.component_functions."):
-            name = "gdsfactory.components." + name[len("gdsfactory.component_functions.") :]
+            name = (
+                "gdsfactory.components."
+                + name[len("gdsfactory.component_functions.") :]
+            )
             builder = _gdsf.factory(name, "cell")
             if builder is None:
                 import importlib
@@ -255,9 +286,7 @@ class Range:
 
     def __eq__(self, other):
         return (
-            isinstance(other, Range)
-            and self.min == other.min
-            and self.max == other.max
+            isinstance(other, Range) and self.min == other.min and self.max == other.max
         )
 
     # Hashable so an `Annotated[float, Range(...)]` annotation (which hashes its
@@ -324,7 +353,11 @@ def _param_specs(signature) -> list:
                         # type is what the spec records and the body keeps the
                         # value. Only a primitive default is also a value.
                         if name not in ("cell", "cross_section"):
-                            default = _param(parameter.default) if name == "map" else parameter.default
+                            default = (
+                                _param(parameter.default)
+                                if name == "map"
+                                else parameter.default
+                            )
                         break
         if ty is None and parameter.default is None:
             # No annotation and a `None` default: the parameter is

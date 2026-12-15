@@ -5,8 +5,15 @@ from gdsfactory.component_functions.mzis.mzi import mzi
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='mzi2x2')
-def mzi_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_lengths=(10.0,), mzi='mzi_coupler', splitter='coupler'):
+
+@gf.cell(symbol="mzi2x2")
+def mzi_lattice(
+    coupler_lengths=(10.0, 20.0),
+    coupler_gaps=(0.2, 0.3),
+    delta_lengths=(10.0,),
+    mzi="mzi_coupler",
+    splitter="coupler",
+):
     """Mzi lattice filter.
 
     Args:
@@ -45,10 +52,30 @@ def mzi_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_len
         its own arguments (gdsfactory's alias names, e.g. `mzi_coupler`, are the
         default).
     """
-    return cf.mzi_lattice(coupler_lengths=coupler_lengths, coupler_gaps=coupler_gaps, delta_lengths=delta_lengths, mzi=mzi, splitter=splitter)
+    return cf.mzi_lattice(
+        coupler_lengths=coupler_lengths,
+        coupler_gaps=coupler_gaps,
+        delta_lengths=delta_lengths,
+        mzi=mzi,
+        splitter=splitter,
+    )
 
-@gf.cell(symbol='mzi2x2')
-def mzi_lattice_mmi(coupler_widths=(0.0, 0.0), coupler_widths_tapers=(1.0, 1.0), coupler_lengths_tapers=(10.0, 10.0), coupler_lengths_mmis=(5.5, 5.5), coupler_widths_mmis=(2.5, 2.5), coupler_gaps_mmis=(0.25, 0.25), taper_functions_mmis=('taper', 'taper'), straight_functions_mmis=('straight', 'straight'), cross_sections_mmis=('strip', 'strip'), delta_lengths=(10.0,), mzi='mzi2x2_2x2', splitter='mmi2x2'):
+
+@gf.cell(symbol="mzi2x2")
+def mzi_lattice_mmi(
+    coupler_widths=(0.0, 0.0),
+    coupler_widths_tapers=(1.0, 1.0),
+    coupler_lengths_tapers=(10.0, 10.0),
+    coupler_lengths_mmis=(5.5, 5.5),
+    coupler_widths_mmis=(2.5, 2.5),
+    coupler_gaps_mmis=(0.25, 0.25),
+    taper_functions_mmis=("taper", "taper"),
+    straight_functions_mmis=("straight", "straight"),
+    cross_sections_mmis=("strip", "strip"),
+    delta_lengths=(10.0,),
+    mzi="mzi2x2_2x2",
+    splitter="mmi2x2",
+):
     """Mzi lattice filter, with MMI couplers.
 
     Args:
@@ -97,4 +124,17 @@ def mzi_lattice_mmi(coupler_widths=(0.0, 0.0), coupler_widths_tapers=(1.0, 1.0),
         (`mzi2x2_2x2`) is the default. A coupler width of 0 means the
         cross-section's.
     """
-    return cf.mzi_lattice_mmi(coupler_widths=coupler_widths, coupler_widths_tapers=coupler_widths_tapers, coupler_lengths_tapers=coupler_lengths_tapers, coupler_lengths_mmis=coupler_lengths_mmis, coupler_widths_mmis=coupler_widths_mmis, coupler_gaps_mmis=coupler_gaps_mmis, taper_functions_mmis=taper_functions_mmis, straight_functions_mmis=straight_functions_mmis, cross_sections_mmis=cross_sections_mmis, delta_lengths=delta_lengths, mzi=mzi, splitter=splitter)
+    return cf.mzi_lattice_mmi(
+        coupler_widths=coupler_widths,
+        coupler_widths_tapers=coupler_widths_tapers,
+        coupler_lengths_tapers=coupler_lengths_tapers,
+        coupler_lengths_mmis=coupler_lengths_mmis,
+        coupler_widths_mmis=coupler_widths_mmis,
+        coupler_gaps_mmis=coupler_gaps_mmis,
+        taper_functions_mmis=taper_functions_mmis,
+        straight_functions_mmis=straight_functions_mmis,
+        cross_sections_mmis=cross_sections_mmis,
+        delta_lengths=delta_lengths,
+        mzi=mzi,
+        splitter=splitter,
+    )

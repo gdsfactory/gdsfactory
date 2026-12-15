@@ -121,7 +121,9 @@ def test_add_electrical_pads_top_dc_start_straight_length_lifts_the_corner() -> 
     # The first corner sits at y = 8 by default (as gdsfactory's), and 30 µm
     # higher with `start_straight_length=30` (gdsfactory's corner is at 38).
     assert {_first_corner_y(r) for r in _routes(_dc())} == {8.0}
-    assert {_first_corner_y(r) for r in _routes(_dc(start_straight_length=30))} == {38.0}
+    assert {_first_corner_y(r) for r in _routes(_dc(start_straight_length=30))} == {
+        38.0
+    }
 
 
 def test_add_electrical_pads_top_dc_layer_label_labels_every_route() -> None:
@@ -162,10 +164,17 @@ def test_route_bundle_electrical_route_width_overrides_the_cross_section() -> No
         p2 = c << gf.components.pad_array(columns=1, port_orientation=270)
         p2.move((0, 300))
         gf.routing.route_bundle_electrical(
-            c, [p1.ports["e11"]], [p2.ports["e11"]], cross_section="metal_routing", **kwargs
+            c,
+            [p1.ports["e11"]],
+            [p2.ports["e11"]],
+            cross_section="metal_routing",
+            **kwargs,
         )
-        (route,) = [np.asarray(p) for p in c.get_polygons()[(49, 0)]
-                    if np.ptp(np.asarray(p)[:, 1]) > 100]
+        (route,) = [
+            np.asarray(p)
+            for p in c.get_polygons()[(49, 0)]
+            if np.ptp(np.asarray(p)[:, 1]) > 100
+        ]
         return round(float(np.ptp(route[:, 0])), 3)
 
     assert width() == 10.0
@@ -202,7 +211,6 @@ def test_add_pads_bot_layer_label_labels_every_route() -> None:
     labels = gf.routing.add_pads_bot(layer_label=(201, 0)).labels()
     assert len(labels) == 4
     assert {label[3:] for label in labels} == {(201, 0)}
-
 
 
 @pytest.mark.parametrize("function", ["add_pads_bot", "add_pads_top"])

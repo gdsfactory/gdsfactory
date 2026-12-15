@@ -7,8 +7,17 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='taper')
-def edge_coupler_silicon(length=100.0, width1=0.5, width2=0.2, cross_section: gf.cross_section.CrossSectionSpec="strip", port_names=('o1', 'o2'), port_types=('optical', 'edge_coupler'), with_two_ports=True):
+
+@gf.cell(symbol="taper")
+def edge_coupler_silicon(
+    length=100.0,
+    width1=0.5,
+    width2=0.2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    port_names=("o1", "o2"),
+    port_types=("optical", "edge_coupler"),
+    with_two_ports=True,
+):
     """Edge coupler for silicon photonics.
 
     Args:
@@ -24,10 +33,28 @@ def edge_coupler_silicon(length=100.0, width1=0.5, width2=0.2, cross_section: gf
         An inverse taper to the chip edge: `width1` at `o1` down to a `width2`
         tip at `o2`.
     """
-    return cf.edge_coupler_silicon(length=length, width1=width1, width2=width2, cross_section=cross_section, port_names=port_names, port_types=port_types, with_two_ports=with_two_ports, taper="taper")
+    return cf.edge_coupler_silicon(
+        length=length,
+        width1=width1,
+        width2=width2,
+        cross_section=cross_section,
+        port_names=port_names,
+        port_types=port_types,
+        with_two_ports=with_two_ports,
+        taper="taper",
+    )
+
 
 @gf.cell
-def edge_coupler_array(n=5, pitch=127.0, x_reflection=False, edge_coupler='edge_coupler_silicon', text='text_rectangular', text_offset=(10.0, 20.0), text_rotation=0.0):
+def edge_coupler_array(
+    n=5,
+    pitch=127.0,
+    x_reflection=False,
+    edge_coupler="edge_coupler_silicon",
+    text="text_rectangular",
+    text_offset=(10.0, 20.0),
+    text_rotation=0.0,
+):
     """Fiber array edge coupler based on an inverse taper.
 
     Each edge coupler adds a ruler for polishing.
@@ -46,10 +73,29 @@ def edge_coupler_array(n=5, pitch=127.0, x_reflection=False, edge_coupler='edge_
         `text_rectangular` label when `text` is given; their optical ports named
         clockwise.
     """
-    return cf.edge_coupler_array(n=n, pitch=pitch, x_reflection=x_reflection, edge_coupler=edge_coupler, text=text, text_offset=text_offset, text_rotation=text_rotation)
+    return cf.edge_coupler_array(
+        n=n,
+        pitch=pitch,
+        x_reflection=x_reflection,
+        edge_coupler=edge_coupler,
+        text=text,
+        text_offset=text_offset,
+        text_rotation=text_rotation,
+    )
+
 
 @gf.cell
-def edge_coupler_array_with_loopback(cross_section: gf.cross_section.CrossSectionSpec="strip", n=8, pitch=127.0, x_reflection=False, radius=10.0, edge_coupler='edge_coupler_silicon', text='text_rectangular', text_offset=(0.0, 10.0), text_rotation=0.0):
+def edge_coupler_array_with_loopback(
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    n=8,
+    pitch=127.0,
+    x_reflection=False,
+    radius=10.0,
+    edge_coupler="edge_coupler_silicon",
+    text="text_rectangular",
+    text_offset=(0.0, 10.0),
+    text_rotation=0.0,
+):
     """Fiber array edge coupler.
 
     Args:
@@ -67,4 +113,15 @@ def edge_coupler_array_with_loopback(cross_section: gf.cross_section.CrossSectio
         An `edge_coupler_array` with the outermost pair of its facing ports
         joined by a route at each end; the middle ports are exposed.
     """
-    return cf.edge_coupler_array_with_loopback(cross_section=cross_section, n=n, pitch=pitch, x_reflection=x_reflection, radius=radius, edge_coupler=edge_coupler, text=text, text_offset=text_offset, text_rotation=text_rotation, edge_coupler_array="edge_coupler_array")
+    return cf.edge_coupler_array_with_loopback(
+        cross_section=cross_section,
+        n=n,
+        pitch=pitch,
+        x_reflection=x_reflection,
+        radius=radius,
+        edge_coupler=edge_coupler,
+        text=text,
+        text_offset=text_offset,
+        text_rotation=text_rotation,
+        edge_coupler_array="edge_coupler_array",
+    )

@@ -50,9 +50,9 @@ def test_auto_taper_reads_the_pdk_layer_taper() -> None:
         port_type="electrical",
     )
     add_auto_tapers(component, list(component.ports), route)
-    assert any("taper_electrical" in inst.cell.name for inst in component.insts), (
-        [inst.cell.name for inst in component.insts]
-    )
+    assert any("taper_electrical" in inst.cell.name for inst in component.insts), [
+        inst.cell.name for inst in component.insts
+    ]
 
 
 def test_a_degenerate_path_sweeps_to_nothing() -> None:

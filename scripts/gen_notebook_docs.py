@@ -164,7 +164,9 @@ def _extract_title(nb: dict[str, Any], stem: str) -> tuple[str, bool]:
         if match:
             return match.group(1).strip(), idx == 0
         break
-    fallback = NOTEBOOK_TITLES.get(stem, stem.replace("-", " ").replace("_", " ").title())
+    fallback = NOTEBOOK_TITLES.get(
+        stem, stem.replace("-", " ").replace("_", " ").title()
+    )
     return fallback, False
 
 
@@ -277,9 +279,15 @@ def render_index(meta: dict[str, dict[str, Any]]) -> str:
 
     placed: set[str] = set()
     groups: list[tuple[str, str, list[str]]] = list(NOTEBOOK_GROUPS)
-    remaining = sorted(stem for stem in meta if stem not in {s for _, _, stems in groups for s in stems})
+    remaining = sorted(
+        stem
+        for stem in meta
+        if stem not in {s for _, _, stems in groups for s in stems}
+    )
     if remaining:
-        groups.append(("More notebooks", "Additional standalone SDK notebooks.", remaining))
+        groups.append(
+            ("More notebooks", "Additional standalone SDK notebooks.", remaining)
+        )
 
     for group_title, group_desc, stems in groups:
         present = [s for s in stems if s in meta]
@@ -295,7 +303,9 @@ def render_index(meta: dict[str, dict[str, Any]]) -> str:
             placed.add(stem)
             info = meta[stem]
             title = NOTEBOOK_TITLES.get(stem, info["title"])
-            summary = NOTEBOOK_SUMMARIES.get(stem, f"{info['code_cells']} runnable cells.")
+            summary = NOTEBOOK_SUMMARIES.get(
+                stem, f"{info['code_cells']} runnable cells."
+            )
             lines.append(f"-   **[{title}]({stem}.md)**")
             lines.append("")
             lines.append("    ---")
@@ -325,8 +335,11 @@ def generate(
     stage_dir = assets_dir if assets_dir is not None else root / "docs/assets/notebooks"
 
     sidecars = sorted(
-        p for p in nb_dir.iterdir()
-        if p.is_file() and p.suffix not in {".ipynb", ".md"} and not p.name.startswith(".")
+        p
+        for p in nb_dir.iterdir()
+        if p.is_file()
+        and p.suffix not in {".ipynb", ".md"}
+        and not p.name.startswith(".")
     )
     available_assets = [p.name for p in sidecars]
 
@@ -358,7 +371,11 @@ def generate(
 
     for filename, content in sorted(expected_md.items()):
         target = md_dir / filename
-        rel = str(target.relative_to(root)) if target.is_relative_to(root) else str(target)
+        rel = (
+            str(target.relative_to(root))
+            if target.is_relative_to(root)
+            else str(target)
+        )
         if not target.exists() or target.read_text(encoding="utf-8") != content:
             changed.append(rel)
             if not check:
@@ -367,7 +384,11 @@ def generate(
     if md_dir.is_dir():
         for existing in sorted(md_dir.glob("*.md")):
             if existing.name not in expected_md:
-                rel = str(existing.relative_to(root)) if existing.is_relative_to(root) else str(existing)
+                rel = (
+                    str(existing.relative_to(root))
+                    if existing.is_relative_to(root)
+                    else str(existing)
+                )
                 changed.append(rel)
                 if not check:
                     existing.unlink()
@@ -377,7 +398,11 @@ def generate(
         if asset.name not in used_assets:
             continue
         target = stage_dir / asset.name
-        rel = str(target.relative_to(root)) if target.is_relative_to(root) else str(target)
+        rel = (
+            str(target.relative_to(root))
+            if target.is_relative_to(root)
+            else str(target)
+        )
         data = asset.read_bytes()
         if not target.exists() or target.read_bytes() != data:
             changed.append(rel)
@@ -387,7 +412,11 @@ def generate(
     if stage_dir.is_dir():
         for existing in sorted(stage_dir.iterdir()):
             if existing.is_file() and existing.name not in used_assets:
-                rel = str(existing.relative_to(root)) if existing.is_relative_to(root) else str(existing)
+                rel = (
+                    str(existing.relative_to(root))
+                    if existing.is_relative_to(root)
+                    else str(existing)
+                )
                 changed.append(rel)
                 if not check:
                     existing.unlink()

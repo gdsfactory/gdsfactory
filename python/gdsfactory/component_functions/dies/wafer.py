@@ -1,10 +1,15 @@
 """dies.wafer: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 
-def wafer(reticle="die", cols=(2, 6, 6, 8, 8, 6, 6, 2), xspacing=0.0, yspacing=0.0, die_name_col_row=False):
+def wafer(
+    reticle="die",
+    cols=(2, 6, 6, 8, 8, 6, 6, 2),
+    xspacing=0.0,
+    yspacing=0.0,
+    die_name_col_row=False,
+):
     """Returns complete wafer. Useful for mask aligner steps.
 
     Args:

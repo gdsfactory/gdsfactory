@@ -1,6 +1,5 @@
 """couplers.coupler90bend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_euler import bend_euler
@@ -8,7 +7,13 @@ from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler90bend(radius=10.0, gap=0.2, cross_section_inner="strip", cross_section_outer="strip", bend="bend_euler"):
+def coupler90bend(
+    radius=10.0,
+    gap=0.2,
+    cross_section_inner="strip",
+    cross_section_outer="strip",
+    bend="bend_euler",
+):
     """Returns 2 coupled bends.
 
     Args:
@@ -39,7 +44,9 @@ def coupler90bend(radius=10.0, gap=0.2, cross_section_inner="strip", cross_secti
     _, outer_width = core(cross_section_outer)
     spacing = gap + outer_width / 2 + inner_width / 2
     inner = c << gf.get_cell(bend)(radius=radius, cross_section=cross_section_inner)
-    outer = c << gf.get_cell(bend)(radius=radius + spacing, cross_section=cross_section_outer)
+    outer = c << gf.get_cell(bend)(
+        radius=radius + spacing, cross_section=cross_section_outer
+    )
     inner.movey(inner["o1"].y + spacing)
     c.add_port("o1", port=outer["o1"])
     c.add_port("o2", port=inner["o1"])

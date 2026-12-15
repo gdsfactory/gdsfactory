@@ -51,8 +51,13 @@ def test_select_ports_placement_keeps_only_placement_ports() -> None:
 @pytest.mark.parametrize("function", ["select_ports_list", "get_ports_list"])
 def test_select_ports_list_forwards_port_type_and_layer(function) -> None:
     select = getattr(P, function)
-    assert [p.name for p in select(_heater().ports, port_type="optical")] == ["o1", "o2"]
-    assert [p.name for p in select(_heater().ports, port_type="electrical", orientation=90)] == [
+    assert [p.name for p in select(_heater().ports, port_type="optical")] == [
+        "o1",
+        "o2",
+    ]
+    assert [
+        p.name for p in select(_heater().ports, port_type="electrical", orientation=90)
+    ] == [
         "l_e2",
         "r_e2",
     ]
@@ -76,53 +81,126 @@ def test_auto_rename_ports_matches_gdsfactory_and_keeps_port_order() -> None:
 def test_auto_rename_ports_counter_clockwise_renames_counter_clockwise() -> None:
     # The partial carried `function="ccw"`, which was ignored: it renamed clockwise.
     assert _names(P.auto_rename_ports_counter_clockwise(_heater())) == [
-        "o2", "o1", "e5", "e4", "e1", "e7", "e6", "e3", "e2", "e8",
+        "o2",
+        "o1",
+        "e5",
+        "e4",
+        "e1",
+        "e7",
+        "e6",
+        "e3",
+        "e2",
+        "e8",
     ]
 
 
 def test_auto_rename_ports_orientation_names_by_side() -> None:
     assert _names(P.auto_rename_ports_orientation(_heater())) == [
-        "oW0", "oE0", "eW0", "eN0", "eE0", "eS0", "eW1", "eN1", "eE1", "eS1",
+        "oW0",
+        "oE0",
+        "eW0",
+        "eN0",
+        "eE0",
+        "eS0",
+        "eW1",
+        "eN1",
+        "eE1",
+        "eS1",
     ]
 
 
 def test_auto_rename_ports_function() -> None:
-    assert _names(P.auto_rename_ports(_heater(), function=P._rename_ports_clockwise_top_right)) == [
-        "o2", "o1", "e5", "e7", "e1", "e4", "e6", "e8", "e2", "e3",
+    assert _names(
+        P.auto_rename_ports(_heater(), function=P._rename_ports_clockwise_top_right)
+    ) == [
+        "o2",
+        "o1",
+        "e5",
+        "e7",
+        "e1",
+        "e4",
+        "e6",
+        "e8",
+        "e2",
+        "e3",
     ]
 
 
 def test_auto_rename_ports_selectors() -> None:
     # `None` skips a group; a selector picks it.
     names = _names(P.auto_rename_ports(_heater(), select_ports_electrical=None))
-    assert names == ["o1", "o2", "l_e1", "l_e2", "l_e3", "l_e4", "r_e1", "r_e2", "r_e3", "r_e4"]
+    assert names == [
+        "o1",
+        "o2",
+        "l_e1",
+        "l_e2",
+        "l_e3",
+        "l_e4",
+        "r_e1",
+        "r_e2",
+        "r_e3",
+        "r_e4",
+    ]
     assert _names(P.auto_rename_ports_electrical(_heater())) == UPSTREAM_CLOCKWISE
     names = _names(
         P.auto_rename_ports(
             _heater(),
             select_ports_optical=None,
-            select_ports_electrical=lambda ports, **kw: P.select_ports(ports, prefix="l_", **kw),
+            select_ports_electrical=lambda ports, **kw: P.select_ports(
+                ports, prefix="l_", **kw
+            ),
         )
     )
     assert names == ["o1", "o2", "e1", "e2", "e3", "e4", "r_e1", "r_e2", "r_e3", "r_e4"]
 
 
 def test_auto_rename_ports_port_type_uses_prefix() -> None:
-    assert _names(P.auto_rename_ports(_heater(), port_type="electrical", prefix="m")) == [
-        "o1", "o2", "m1", "m3", "m5", "m8", "m2", "m4", "m6", "m7",
+    assert _names(
+        P.auto_rename_ports(_heater(), port_type="electrical", prefix="m")
+    ) == [
+        "o1",
+        "o2",
+        "m1",
+        "m3",
+        "m5",
+        "m8",
+        "m2",
+        "m4",
+        "m6",
+        "m7",
     ]
 
 
 def test_auto_rename_ports_layers_excluded() -> None:
     names = _names(P.auto_rename_ports(_heater(), layers_excluded=[(49, 0)]))
-    assert names == ["o1", "o2", "l_e1", "l_e2", "l_e3", "l_e4", "r_e1", "r_e2", "r_e3", "r_e4"]
+    assert names == [
+        "o1",
+        "o2",
+        "l_e1",
+        "l_e2",
+        "l_e3",
+        "l_e4",
+        "r_e1",
+        "r_e2",
+        "r_e3",
+        "r_e4",
+    ]
 
 
 def test_auto_rename_ports_forwards_select_ports_criteria() -> None:
     # gdsfactory hands `orientation=0` to every selector: only the
     # east-facing o2/l_e3/r_e3 are renamed (o2 becomes a second `o1`).
     assert _names(P.auto_rename_ports(_heater(), orientation=0)) == [
-        "o1", "o1", "l_e1", "l_e2", "e1", "l_e4", "r_e1", "r_e2", "e2", "r_e4",
+        "o1",
+        "o1",
+        "l_e1",
+        "l_e2",
+        "e1",
+        "l_e4",
+        "r_e1",
+        "r_e2",
+        "e2",
+        "r_e4",
     ]
 
 
@@ -142,8 +220,13 @@ def test_auto_rename_ports_keeps_unspecified_as_optical() -> None:
     c = _unspecified()
     assert {p.port_type for p in c.ports} == {"unspecified"}
     assert _names(P.auto_rename_ports(c)) == ["o1", "o2", "o3", "o4"]
-    assert _names(P.auto_rename_ports(c, select_ports_optical=P.select_ports_optical)) == [
-        "e1", "e2", "e3", "e4",
+    assert _names(
+        P.auto_rename_ports(c, select_ports_optical=P.select_ports_optical)
+    ) == [
+        "e1",
+        "e2",
+        "e3",
+        "e4",
     ]
 
 
@@ -152,33 +235,92 @@ def test_auto_rename_ports_keeps_unspecified_as_optical() -> None:
 
 def test_rename_ports_by_orientation_matches_gdsfactory() -> None:
     assert _names(P.rename_ports_by_orientation(_heater())) == [
-        "oW1", "oE1", "oW0", "oN0", "oE0", "oS0", "oW2", "oN1", "oE2", "oS1",
+        "oW1",
+        "oE1",
+        "oW0",
+        "oN0",
+        "oE0",
+        "oS0",
+        "oW2",
+        "oN1",
+        "oE2",
+        "oS1",
     ]
 
 
 def test_rename_ports_by_orientation_honours_select_ports() -> None:
     # gdsfactory10 ignored `select_ports` and renamed every port.
-    c = P.rename_ports_by_orientation(_heater(), select_ports=P.select_ports_electrical, prefix="e")
-    assert _names(c) == ["o1", "o2", "eW0", "eN0", "eE0", "eS0", "eW1", "eN1", "eE1", "eS1"]
+    c = P.rename_ports_by_orientation(
+        _heater(), select_ports=P.select_ports_electrical, prefix="e"
+    )
+    assert _names(c) == [
+        "o1",
+        "o2",
+        "eW0",
+        "eN0",
+        "eE0",
+        "eS0",
+        "eW1",
+        "eN1",
+        "eE1",
+        "eS1",
+    ]
 
 
 def test_rename_ports_by_orientation_function() -> None:
-    c = P.rename_ports_by_orientation(_heater(), function=P._rename_ports_facing_side_ccw)
-    assert _names(c) == ["oW1", "oE1", "oW2", "oN1", "oE2", "oS1", "oW0", "oN0", "oE0", "oS0"]
+    c = P.rename_ports_by_orientation(
+        _heater(), function=P._rename_ports_facing_side_ccw
+    )
+    assert _names(c) == [
+        "oW1",
+        "oE1",
+        "oW2",
+        "oN1",
+        "oE2",
+        "oS1",
+        "oW0",
+        "oN0",
+        "oE0",
+        "oS0",
+    ]
 
 
 def test_rename_ports_by_orientation_layers_excluded_and_port_type() -> None:
-    expected = ["oW0", "oE0", "l_e1", "l_e2", "l_e3", "l_e4", "r_e1", "r_e2", "r_e3", "r_e4"]
-    assert _names(P.rename_ports_by_orientation(_heater(), layers_excluded=[(49, 0)])) == expected
-    assert _names(P.rename_ports_by_orientation(_heater(), port_type="optical")) == expected
+    expected = [
+        "oW0",
+        "oE0",
+        "l_e1",
+        "l_e2",
+        "l_e3",
+        "l_e4",
+        "r_e1",
+        "r_e2",
+        "r_e3",
+        "r_e4",
+    ]
+    assert (
+        _names(P.rename_ports_by_orientation(_heater(), layers_excluded=[(49, 0)]))
+        == expected
+    )
+    assert (
+        _names(P.rename_ports_by_orientation(_heater(), port_type="optical"))
+        == expected
+    )
 
 
 # -- layer/orientation names ---------------------------------------------------
 
 UPSTREAM_LAYER_MAP = {
-    "49_0_W0": "l_e1", "49_0_N0": "l_e2", "49_0_E0": "l_e3", "49_0_S0": "l_e4",
-    "49_0_W1": "r_e1", "49_0_N1": "r_e2", "49_0_E1": "r_e3", "49_0_S1": "r_e4",
-    "1_0_W0": "o1", "1_0_E0": "o2",
+    "49_0_W0": "l_e1",
+    "49_0_N0": "l_e2",
+    "49_0_E0": "l_e3",
+    "49_0_S0": "l_e4",
+    "49_0_W1": "r_e1",
+    "49_0_N1": "r_e2",
+    "49_0_E1": "r_e3",
+    "49_0_S1": "r_e4",
+    "1_0_W0": "o1",
+    "1_0_E0": "o2",
 }
 
 
@@ -189,8 +331,13 @@ def test_map_ports_layer_to_orientation_numbers_each_layer() -> None:
 
 def test_map_ports_layer_to_orientation_forwards_select_ports_criteria() -> None:
     electrical = {k: v for k, v in UPSTREAM_LAYER_MAP.items() if k.startswith("49")}
-    assert P.map_ports_layer_to_orientation(_ports(), port_type="electrical") == electrical
-    assert P.map_ports_layer_to_orientation(_ports(), prefix="o") == {"1_0_W0": "o1", "1_0_E0": "o2"}
+    assert (
+        P.map_ports_layer_to_orientation(_ports(), port_type="electrical") == electrical
+    )
+    assert P.map_ports_layer_to_orientation(_ports(), prefix="o") == {
+        "1_0_W0": "o1",
+        "1_0_E0": "o2",
+    }
 
 
 def test_auto_rename_ports_layer_orientation_names_by_layer() -> None:
@@ -202,30 +349,77 @@ def test_auto_rename_ports_layer_orientation_names_by_layer() -> None:
 
 
 def test_auto_rename_ports_layer_orientation_function() -> None:
-    c = P.auto_rename_ports_layer_orientation(_heater(), function=P._rename_ports_clockwise)
-    assert _names(c) == ["1_0_1", "1_0_2", "49_0_1", "49_0_3", "49_0_5", "49_0_8", "49_0_2", "49_0_4", "49_0_6", "49_0_7"]
+    c = P.auto_rename_ports_layer_orientation(
+        _heater(), function=P._rename_ports_clockwise
+    )
+    assert _names(c) == [
+        "1_0_1",
+        "1_0_2",
+        "49_0_1",
+        "49_0_3",
+        "49_0_5",
+        "49_0_8",
+        "49_0_2",
+        "49_0_4",
+        "49_0_6",
+        "49_0_7",
+    ]
 
 
 def test_map_ports_to_orientation_cw_and_ccw() -> None:
     assert P.map_ports_to_orientation_cw(_ports()) == {
-        "W1": "o1", "E1": "o2", "W0": "l_e1", "N0": "l_e2", "E0": "l_e3",
-        "S0": "l_e4", "W2": "r_e1", "N1": "r_e2", "E2": "r_e3", "S1": "r_e4",
+        "W1": "o1",
+        "E1": "o2",
+        "W0": "l_e1",
+        "N0": "l_e2",
+        "E0": "l_e3",
+        "S0": "l_e4",
+        "W2": "r_e1",
+        "N1": "r_e2",
+        "E2": "r_e3",
+        "S1": "r_e4",
     }
     assert P.map_ports_to_orientation_ccw(_ports()) == {
-        "W1": "o1", "E1": "o2", "W2": "l_e1", "N1": "l_e2", "E2": "l_e3",
-        "S1": "l_e4", "W0": "r_e1", "N0": "r_e2", "E0": "r_e3", "S0": "r_e4",
+        "W1": "o1",
+        "E1": "o2",
+        "W2": "l_e1",
+        "N1": "l_e2",
+        "E2": "l_e3",
+        "S1": "l_e4",
+        "W0": "r_e1",
+        "N0": "r_e2",
+        "E0": "r_e3",
+        "S0": "r_e4",
     }
 
 
 def test_map_ports_to_orientation_function_and_criteria() -> None:
-    assert P.map_ports_to_orientation_cw(_ports(), orientation=90) == {"N0": "l_e2", "N1": "r_e2"}
-    assert P.map_ports_to_orientation_cw(_ports(), function=P._rename_ports_clockwise) == {
-        "1": "o1", "6": "o2", "2": "l_e1", "4": "l_e2", "7": "l_e3",
-        "10": "l_e4", "3": "r_e1", "5": "r_e2", "8": "r_e3", "9": "r_e4",
+    assert P.map_ports_to_orientation_cw(_ports(), orientation=90) == {
+        "N0": "l_e2",
+        "N1": "r_e2",
     }
-    assert P.map_ports_to_orientation_ccw(_ports(), port_type="optical") == {"W0": "o1", "E0": "o2"}
+    assert P.map_ports_to_orientation_cw(
+        _ports(), function=P._rename_ports_clockwise
+    ) == {
+        "1": "o1",
+        "6": "o2",
+        "2": "l_e1",
+        "4": "l_e2",
+        "7": "l_e3",
+        "10": "l_e4",
+        "3": "r_e1",
+        "5": "r_e2",
+        "8": "r_e3",
+        "9": "r_e4",
+    }
+    assert P.map_ports_to_orientation_ccw(_ports(), port_type="optical") == {
+        "W0": "o1",
+        "E0": "o2",
+    }
 
 
 def test_map_ports_to_orientation_ccw_is_the_cw_partial() -> None:
     assert P.map_ports_to_orientation_ccw.func is P.map_ports_to_orientation_cw
-    assert P.map_ports_to_orientation_ccw.keywords == {"function": P._rename_ports_facing_side_ccw}
+    assert P.map_ports_to_orientation_ccw.keywords == {
+        "function": P._rename_ports_facing_side_ccw
+    }

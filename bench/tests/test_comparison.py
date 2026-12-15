@@ -22,7 +22,10 @@ import bench
 
 class ComparisonLabelTests(unittest.TestCase):
     def test_unique_short_names_match_across_moves(self):
-        old = ["gdsfactory.components.waveguides.straight", "gdsfactory.components.bends.bend_euler"]
+        old = [
+            "gdsfactory.components.waveguides.straight",
+            "gdsfactory.components.bends.bend_euler",
+        ]
         new = [
             "gdsfactory.components.waveguides.straight.straight",
             "gdsfactory.components.bends.bend_euler.bend_euler",
@@ -54,12 +57,26 @@ class ComparisonLabelTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             a, b = Path(directory) / "a.json", Path(directory) / "b.json"
-            a.write_text(json.dumps(record("gdsfactory.components.waveguides.straight", "before", 1.0)))
-            b.write_text(json.dumps(record("gdsfactory.components.waveguides.straight.straight", "after", 2.0)))
+            a.write_text(
+                json.dumps(
+                    record("gdsfactory.components.waveguides.straight", "before", 1.0)
+                )
+            )
+            b.write_text(
+                json.dumps(
+                    record(
+                        "gdsfactory.components.waveguides.straight.straight",
+                        "after",
+                        2.0,
+                    )
+                )
+            )
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 bench.compare(a, b)
-        self.assertIn("| straight cold gdsf/disk | 1.00 | 2.00 | 2.00x |", output.getvalue())
+        self.assertIn(
+            "| straight cold gdsf/disk | 1.00 | 2.00 | 2.00x |", output.getvalue()
+        )
         self.assertNotIn("different cells", output.getvalue())
 
     def test_comparison_ignores_upstream_timings_in_older_records(self):
@@ -74,8 +91,17 @@ class ComparisonLabelTests(unittest.TestCase):
                 "import": {"gdsf/disk/warm": [40.0], "gdsfactory": [900.0]},
                 "library": {"gdsf/disk": [200.0], "gdsfactory": [2000.0]},
                 "rerun": {"gdsf/disk": [{"ms": 120.0}], "gdsfactory": [{"ms": 2500.0}]},
-                "compose": {"references": 10, "gdsf/disk": [30.0], "gdsfactory": [300.0]},
-                "cells": {name: {"gdsf/disk": {"cold": [1.0], "hit": [0.1]}, "gdsfactory": {"cold": [5.0], "hit": [0.5]}}},
+                "compose": {
+                    "references": 10,
+                    "gdsf/disk": [30.0],
+                    "gdsfactory": [300.0],
+                },
+                "cells": {
+                    name: {
+                        "gdsf/disk": {"cold": [1.0], "hit": [0.1]},
+                        "gdsfactory": {"cold": [5.0], "hit": [0.5]},
+                    }
+                },
             },
         }
         new = {
@@ -106,4 +132,3 @@ class ComparisonLabelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

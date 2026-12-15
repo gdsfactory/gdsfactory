@@ -34,8 +34,7 @@ __all__ = ["LAYER", "LAYER_STACK", "LAYER_VIEWS", "get_generic_pdk"]
 removed(
     "gdsfactory.gpdk",
     "PATH",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 
 

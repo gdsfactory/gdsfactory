@@ -6,8 +6,18 @@ from gdsfactory.component_functions.couplers.coupler90 import coupler90
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='coupler-ring')
-def coupler_ring(gap=0.2, radius=10.0, length_x=4.0, length_extension=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", cross_section_bend: gf.cross_section.CrossSectionSpec=None, bend='bend_euler', straight='straight'):
+
+@gf.cell(symbol="coupler-ring")
+def coupler_ring(
+    gap=0.2,
+    radius=10.0,
+    length_x=4.0,
+    length_extension=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec = None,
+    bend="bend_euler",
+    straight="straight",
+):
     """Coupler for ring.
 
     Args:
@@ -41,4 +51,15 @@ def coupler_ring(gap=0.2, radius=10.0, length_x=4.0, length_extension=0.0, cross
         `cross_section_bend` is the bends' profile — `None` is the coupling
         section's, as gdsfactory9's — its bands surface as `e1`….
     """
-    return cf.coupler_ring(gap=gap, radius=radius, length_x=length_x, length_extension=length_extension, cross_section=cross_section, cross_section_bend=cross_section_bend, bend=bend, straight=straight, coupler90="coupler90", coupler_straight="coupler_straight")
+    return cf.coupler_ring(
+        gap=gap,
+        radius=radius,
+        length_x=length_x,
+        length_extension=length_extension,
+        cross_section=cross_section,
+        cross_section_bend=cross_section_bend,
+        bend=bend,
+        straight=straight,
+        coupler90="coupler90",
+        coupler_straight="coupler_straight",
+    )

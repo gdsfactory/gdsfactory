@@ -4,9 +4,37 @@ from gdsfactory._stub import stub
 from gdsfactory.component_functions.containers._helpers import _as_component
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.containers.pack_doe import _generate_doe, _grid_refs, _grid, ANCHORS, _anchor, _grid_with_text
+from gdsfactory.component_functions.containers.pack_doe import (
+    _generate_doe,
+    _grid_refs,
+    _grid,
+    ANCHORS,
+    _anchor,
+    _grid_with_text,
+)
+
+
 @gf.cell
-def pack_doe_grid(doe='straight', settings={'length': (5.0,)}, do_permutations=False, function='', with_text=False, spacing=(5.0, 5.0), shape=(), align_x='center', align_y='center', rotation=0, mirror=False, text='text_rectangular', text_prefix='', text_offsets=(), text_anchors=(), text_mirror=False, text_rotation=0, labels=()):
+def pack_doe_grid(
+    doe="straight",
+    settings={"length": (5.0,)},
+    do_permutations=False,
+    function="",
+    with_text=False,
+    spacing=(5.0, 5.0),
+    shape=(),
+    align_x="center",
+    align_y="center",
+    rotation=0,
+    mirror=False,
+    text="text_rectangular",
+    text_prefix="",
+    text_offsets=(),
+    text_anchors=(),
+    text_mirror=False,
+    text_rotation=0,
+    labels=(),
+):
     """Packs a component DOE (Design of Experiment) using grid.
 
     Args:
@@ -51,7 +79,26 @@ def pack_doe_grid(doe='straight', settings={'length': (5.0,)}, do_permutations=F
         optionally labelled (`with_text`). Records the component names and
         settings in `info`.
     """
-    return cf.pack_doe_grid(doe=doe, settings=settings, do_permutations=do_permutations, function=function, with_text=with_text, spacing=spacing, shape=shape, align_x=align_x, align_y=align_y, rotation=rotation, mirror=mirror, text=text, text_prefix=text_prefix, text_offsets=text_offsets, text_anchors=text_anchors, text_mirror=text_mirror, text_rotation=text_rotation, labels=labels)
+    return cf.pack_doe_grid(
+        doe=doe,
+        settings=settings,
+        do_permutations=do_permutations,
+        function=function,
+        with_text=with_text,
+        spacing=spacing,
+        shape=shape,
+        align_x=align_x,
+        align_y=align_y,
+        rotation=rotation,
+        mirror=mirror,
+        text=text,
+        text_prefix=text_prefix,
+        text_offsets=text_offsets,
+        text_anchors=text_anchors,
+        text_mirror=text_mirror,
+        text_rotation=text_rotation,
+        labels=labels,
+    )
 
 
 @stub(reason="needs: port")

@@ -5,9 +5,24 @@ from gdsfactory.component_functions.tapers._helpers import core, profile
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.tapers.taper_adiabatic import _NEFF_TE1550SOI_220NM, neff_TE1550SOI_220nm
-@gf.cell(symbol='taper')
-def taper_adiabatic(width1=0.5, width2=5.0, length=0, neff_w=None, alpha=1, wavelength=1.55, npoints=200, cross_section: gf.cross_section.CrossSectionSpec="strip", max_length=200):
+from gdsfactory.component_functions.tapers.taper_adiabatic import (
+    _NEFF_TE1550SOI_220NM,
+    neff_TE1550SOI_220nm,
+)
+
+
+@gf.cell(symbol="taper")
+def taper_adiabatic(
+    width1=0.5,
+    width2=5.0,
+    length=0,
+    neff_w=None,
+    alpha=1,
+    wavelength=1.55,
+    npoints=200,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    max_length=200,
+):
     """Returns a straight adiabatic_taper from an effective index callable.
 
     Args:
@@ -32,4 +47,14 @@ def taper_adiabatic(width1=0.5, width2=5.0, length=0, neff_w=None, alpha=1, wave
         `length` 0 uses the curve's own length; otherwise the shape is stretched
         to it.
     """
-    return cf.taper_adiabatic(width1=width1, width2=width2, length=length, neff_w=neff_w, alpha=alpha, wavelength=wavelength, npoints=npoints, cross_section=cross_section, max_length=max_length)
+    return cf.taper_adiabatic(
+        width1=width1,
+        width2=width2,
+        length=length,
+        neff_w=neff_w,
+        alpha=alpha,
+        wavelength=wavelength,
+        npoints=npoints,
+        cross_section=cross_section,
+        max_length=max_length,
+    )

@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def alignment_mark_cross(arm_width=2.0, arm_length=20.0, layer='WG', port_type=''):
+def alignment_mark_cross(arm_width=2.0, arm_length=20.0, layer="WG", port_type=""):
     """Custom alignment cross mark for lithography alignment.
 
     Creates a cross shape centered at the origin composed of two
@@ -20,4 +21,6 @@ def alignment_mark_cross(arm_width=2.0, arm_length=20.0, layer='WG', port_type='
         with a `port_type`, a port at each arm's end (`o1` west, `o2` east, `o3`
         south, `o4` north).
     """
-    return cf.alignment_mark_cross(arm_width=arm_width, arm_length=arm_length, layer=layer, port_type=port_type)
+    return cf.alignment_mark_cross(
+        arm_width=arm_width, arm_length=arm_length, layer=layer, port_type=port_type
+    )

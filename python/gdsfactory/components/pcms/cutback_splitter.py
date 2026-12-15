@@ -6,8 +6,21 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def cutback_splitter(component='mmi1x2', cols=4, rows=5, port1='o1', port2='o2', port3='o3', bend180='bend_euler180', mirror=False, straight='straight', straight_length=None, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_splitter(
+    component="mmi1x2",
+    cols=4,
+    rows=5,
+    port1="o1",
+    port2="o2",
+    port3="o3",
+    bend180="bend_euler180",
+    mirror=False,
+    straight="straight",
+    straight_length=None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns a daisy chain of splitters for measuring their loss.
 
     Args:
@@ -29,4 +42,16 @@ def cutback_splitter(component='mmi1x2', cols=4, rows=5, port1='o1', port2='o2',
         U-turns, two halves joined by `straight`s (`straight_length` unset means
         twice the profile's radius).
     """
-    return cf.cutback_splitter(component=component, cols=cols, rows=rows, port1=port1, port2=port2, port3=port3, bend180=bend180, mirror=mirror, straight=straight, straight_length=straight_length, cross_section=cross_section)
+    return cf.cutback_splitter(
+        component=component,
+        cols=cols,
+        rows=rows,
+        port1=port1,
+        port2=port2,
+        port3=port3,
+        bend180=bend180,
+        mirror=mirror,
+        straight=straight,
+        straight_length=straight_length,
+        cross_section=cross_section,
+    )

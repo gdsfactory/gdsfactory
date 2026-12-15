@@ -8,8 +8,16 @@ from gdsfactory.components.mzis.mzi import mzi1x2_2x2_heater
 
 __all__ = ["mzi1x2_2x2_heater"]
 
+
 @gf.cell
-def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s='bend_s', bend_s_xsize=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def splitter_tree(
+    coupler="mmi1x2",
+    noutputs=4,
+    spacing=(90.0, 50.0),
+    bend_s="bend_s",
+    bend_s_xsize=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Tree of power splitters.
 
     Args:
@@ -32,7 +40,15 @@ def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s='be
         joined from the one before by a `route_bundle`; the last column ends in
         `bend_s` S-bends.
     """
-    return cf.splitter_tree(coupler=coupler, noutputs=noutputs, spacing=spacing, bend_s=bend_s, bend_s_xsize=bend_s_xsize, cross_section=cross_section)
+    return cf.splitter_tree(
+        coupler=coupler,
+        noutputs=noutputs,
+        spacing=spacing,
+        bend_s=bend_s,
+        bend_s_xsize=bend_s_xsize,
+        cross_section=cross_section,
+    )
+
 
 @gf.cell
 def switch_tree():
@@ -48,4 +64,6 @@ def switch_tree():
 
           dx
     """
-    return cf.switch_tree(mzi1x2_2x2_heater="mzi1x2_2x2_heater", splitter_tree="splitter_tree")
+    return cf.switch_tree(
+        mzi1x2_2x2_heater="mzi1x2_2x2_heater", splitter_tree="splitter_tree"
+    )

@@ -2,8 +2,17 @@ import gdsfactory as gf
 from gdsfactory.component_functions.shapes.C import C
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def array_polar(component="C", n_items=6, radius=50.0, start_angle=0.0, end_angle=360.0, rotate_items=True, add_ports=True):
+def array_polar(
+    component="C",
+    n_items=6,
+    radius=50.0,
+    start_angle=0.0,
+    end_angle=360.0,
+    rotate_items=True,
+    add_ports=True,
+):
     """Returns a polar/circular array of components.
 
     Places component refs at equal angular intervals around a circle.
@@ -23,4 +32,12 @@ def array_polar(component="C", n_items=6, radius=50.0, start_angle=0.0, end_angl
         (`add_ports`). gdsfactory9's default component is `C`; here it is a
         component-reference parameter.
     """
-    return cf.array_polar(component=component, n_items=n_items, radius=radius, start_angle=start_angle, end_angle=end_angle, rotate_items=rotate_items, add_ports=add_ports)
+    return cf.array_polar(
+        component=component,
+        n_items=n_items,
+        radius=radius,
+        start_angle=start_angle,
+        end_angle=end_angle,
+        rotate_items=rotate_items,
+        add_ports=add_ports,
+    )

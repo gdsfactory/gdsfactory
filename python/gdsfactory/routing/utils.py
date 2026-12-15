@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from typing import Sequence
     from gdsfactory._gdsf import CrossSection
@@ -62,7 +63,9 @@ def check_ports_have_equal_spacing(list_ports: Sequence[Port]) -> float:
 
 
 @mirrors("gdsfactory.routing.utils.direction_ports_from_list_ports")
-def direction_ports_from_list_ports(optical_ports: Sequence[Port]) -> dict[str, list[Port]]:
+def direction_ports_from_list_ports(
+    optical_ports: Sequence[Port],
+) -> dict[str, list[Port]]:
     """Ports grouped E/N/W/S, each sorted like gdsfactory9's.
 
     Args:
@@ -203,6 +206,5 @@ def validate_bend90(
     if len(ports) == 2:
         return
     raise BendPortTypeError(
-        f"Bend {bend90.name!r} has {len(ports)} ports, but needs 2 to route."
-        f"{hint}"
+        f"Bend {bend90.name!r} has {len(ports)} ports, but needs 2 to route.{hint}"
     )

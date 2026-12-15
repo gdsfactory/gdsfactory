@@ -1,8 +1,21 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def flux_qubit(loop_width=50.0, loop_height=50.0, junction_width=0.15, junction_height=0.3, alpha_junction_width=0.12, alpha_junction_height=0.25, wire_width=2.0, layer_metal=(1, 0), layer_junction=(2, 0), layer_alpha_junction=(3, 0), port_type='electrical'):
+def flux_qubit(
+    loop_width=50.0,
+    loop_height=50.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    alpha_junction_width=0.12,
+    alpha_junction_height=0.25,
+    wire_width=2.0,
+    layer_metal=(1, 0),
+    layer_junction=(2, 0),
+    layer_alpha_junction=(3, 0),
+    port_type="electrical",
+):
     """Creates a flux qubit (persistent current qubit).
 
     A flux qubit consists of a superconducting loop interrupted by three Josephson junctions.
@@ -30,10 +43,37 @@ def flux_qubit(loop_width=50.0, loop_height=50.0, junction_width=0.15, junction_
         Josephson junctions and two flux-control lines. gdsfactory9 flattens the
         ring; here `gdsfactory.boolean` builds it directly.
     """
-    return cf.flux_qubit(loop_width=loop_width, loop_height=loop_height, junction_width=junction_width, junction_height=junction_height, alpha_junction_width=alpha_junction_width, alpha_junction_height=alpha_junction_height, wire_width=wire_width, layer_metal=layer_metal, layer_junction=layer_junction, layer_alpha_junction=layer_alpha_junction, port_type=port_type, _flux_rect="_flux_rect")
+    return cf.flux_qubit(
+        loop_width=loop_width,
+        loop_height=loop_height,
+        junction_width=junction_width,
+        junction_height=junction_height,
+        alpha_junction_width=alpha_junction_width,
+        alpha_junction_height=alpha_junction_height,
+        wire_width=wire_width,
+        layer_metal=layer_metal,
+        layer_junction=layer_junction,
+        layer_alpha_junction=layer_alpha_junction,
+        port_type=port_type,
+        _flux_rect="_flux_rect",
+    )
+
 
 @gf.cell
-def flux_qubit_asymmetric(loop_width=60.0, loop_height=40.0, junction_width=0.15, junction_height=0.3, alpha_junction_width=0.12, alpha_junction_height=0.25, wire_width=2.0, asymmetry_angle=15.0, layer_metal=(1, 0), layer_junction=(2, 0), layer_alpha_junction=(3, 0), port_type='electrical'):
+def flux_qubit_asymmetric(
+    loop_width=60.0,
+    loop_height=40.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    alpha_junction_width=0.12,
+    alpha_junction_height=0.25,
+    wire_width=2.0,
+    asymmetry_angle=15.0,
+    layer_metal=(1, 0),
+    layer_junction=(2, 0),
+    layer_alpha_junction=(3, 0),
+    port_type="electrical",
+):
     """Creates an asymmetric flux qubit for reduced flux noise sensitivity.
 
     An asymmetric flux qubit has a loop geometry that is not perfectly symmetric,
@@ -61,4 +101,18 @@ def flux_qubit_asymmetric(loop_width=60.0, loop_height=40.0, junction_width=0.15
         Josephson junctions and two leads. gdsfactory9 flattens it; here
         `gdsfactory.boolean` builds the loop and its junction gaps directly.
     """
-    return cf.flux_qubit_asymmetric(loop_width=loop_width, loop_height=loop_height, junction_width=junction_width, junction_height=junction_height, alpha_junction_width=alpha_junction_width, alpha_junction_height=alpha_junction_height, wire_width=wire_width, asymmetry_angle=asymmetry_angle, layer_metal=layer_metal, layer_junction=layer_junction, layer_alpha_junction=layer_alpha_junction, port_type=port_type, _flux_rect="_flux_rect")
+    return cf.flux_qubit_asymmetric(
+        loop_width=loop_width,
+        loop_height=loop_height,
+        junction_width=junction_width,
+        junction_height=junction_height,
+        alpha_junction_width=alpha_junction_width,
+        alpha_junction_height=alpha_junction_height,
+        wire_width=wire_width,
+        asymmetry_angle=asymmetry_angle,
+        layer_metal=layer_metal,
+        layer_junction=layer_junction,
+        layer_alpha_junction=layer_alpha_junction,
+        port_type=port_type,
+        _flux_rect="_flux_rect",
+    )

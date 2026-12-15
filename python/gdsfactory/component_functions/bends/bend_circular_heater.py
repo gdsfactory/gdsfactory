@@ -1,6 +1,5 @@
 """bends.bend_circular_heater: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
@@ -10,7 +9,16 @@ from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
 
 
-def bend_circular_heater(radius=10.0, angle=90.0, npoints=0, heater_to_wg_distance=1.2, heater_width=0.5, layer_heater="HEATER", cross_section="strip", allow_min_radius_violation=False):
+def bend_circular_heater(
+    radius=10.0,
+    angle=90.0,
+    npoints=0,
+    heater_to_wg_distance=1.2,
+    heater_width=0.5,
+    layer_heater="HEATER",
+    cross_section="strip",
+    allow_min_radius_violation=False,
+):
     """Creates an arc of arclength `theta` starting at angle `start_angle`.
 
     Args:
@@ -35,7 +43,10 @@ def bend_circular_heater(radius=10.0, angle=90.0, npoints=0, heater_to_wg_distan
     heater = get_layer(layer_heater)
     sides = gf.CrossSection(
         "bend_circular_heater",
-        [(heater, offset - heater_width / 2, offset + heater_width / 2), (heater, -offset - heater_width / 2, -offset + heater_width / 2)],
+        [
+            (heater, offset - heater_width / 2, offset + heater_width / 2),
+            (heater, -offset - heater_width / 2, -offset + heater_width / 2),
+        ],
         domain="unspecified",
     )
     c = gf.Component("bend_circular_heater")

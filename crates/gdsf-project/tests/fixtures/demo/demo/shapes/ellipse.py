@@ -4,8 +4,9 @@ from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def ellipse(radii=(10.0, 5.0), angle_resolution=2.5, layer='WG'):
+def ellipse(radii=(10.0, 5.0), angle_resolution=2.5, layer="WG"):
     """Returns ellipse component.
 
     Args:

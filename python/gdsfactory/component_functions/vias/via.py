@@ -1,13 +1,22 @@
 """vias.via: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
 from gdsfactory.component_functions.layers import get_layer
 
 
-def via(size=(0.7, 0.7), layer="VIAC", enclosure=1.0, pitch=2.0, column_pitch=0.0, row_pitch=0.0, bbox_layers=None, bbox_offset=0.0, bbox_offsets=None):
+def via(
+    size=(0.7, 0.7),
+    layer="VIAC",
+    enclosure=1.0,
+    pitch=2.0,
+    column_pitch=0.0,
+    row_pitch=0.0,
+    bbox_layers=None,
+    bbox_offset=0.0,
+    bbox_offsets=None,
+):
     """Rectangular via.
 
     Args:
@@ -45,8 +54,16 @@ def via(size=(0.7, 0.7), layer="VIAC", enclosure=1.0, pitch=2.0, column_pitch=0.
     size_x, size_y = size
     c = gf.Component("via")
     c.add_rectangle(get_layer(layer), -size_x / 2, -size_y / 2, size_x / 2, size_y / 2)
-    for bbox_layer, bbox in zip(bbox_layers or (), bbox_offsets or (bbox_offset,) * len(bbox_layers or ())):
-        c.add_rectangle(get_layer(bbox_layer), -size_x / 2 - bbox, -size_y / 2 - bbox, size_x / 2 + bbox, size_y / 2 + bbox)
+    for bbox_layer, bbox in zip(
+        bbox_layers or (), bbox_offsets or (bbox_offset,) * len(bbox_layers or ())
+    ):
+        c.add_rectangle(
+            get_layer(bbox_layer),
+            -size_x / 2 - bbox,
+            -size_y / 2 - bbox,
+            size_x / 2 + bbox,
+            size_y / 2 + bbox,
+        )
     c.info["row_pitch"] = row_pitch or pitch
     c.info["column_pitch"] = column_pitch or pitch
     c.info["enclosure"] = enclosure
@@ -55,7 +72,15 @@ def via(size=(0.7, 0.7), layer="VIAC", enclosure=1.0, pitch=2.0, column_pitch=0.
     return c
 
 
-def via_circular(radius=0.35, layer="VIAC", enclosure=1.0, pitch=2.0, column_pitch=0.0, row_pitch=0.0, angle_resolution=2.5):
+def via_circular(
+    radius=0.35,
+    layer="VIAC",
+    enclosure=1.0,
+    pitch=2.0,
+    column_pitch=0.0,
+    row_pitch=0.0,
+    angle_resolution=2.5,
+):
     """Circular via.
 
     Args:
@@ -75,7 +100,10 @@ def via_circular(radius=0.35, layer="VIAC", enclosure=1.0, pitch=2.0, column_pit
         raise ValueError(f"radius={radius} must be > 0")
     c = gf.Component("via_circular")
     t = np.linspace(0, 360, int(360 / angle_resolution) + 1) * np.pi / 180
-    c.add_polygon(list(zip((radius * np.cos(t)).tolist(), (radius * np.sin(t)).tolist())), get_layer(layer))
+    c.add_polygon(
+        list(zip((radius * np.cos(t)).tolist(), (radius * np.sin(t)).tolist())),
+        get_layer(layer),
+    )
     c.info["row_pitch"] = row_pitch or pitch
     c.info["column_pitch"] = column_pitch or pitch
     c.info["enclosure"] = enclosure

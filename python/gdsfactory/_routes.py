@@ -1,6 +1,4 @@
-"""Materializing a route's spine into geometry.
-
-"""
+"""Materializing a route's spine into geometry."""
 
 from __future__ import annotations
 
@@ -18,6 +16,7 @@ import numpy.typing as npt
 from gdsfactory._session import build
 from gdsfactory._resolve import _as_cross_section, _rehydrate, extrude
 from gdsfactory._materializer import _resolve_materializer
+
 
 def _unit(vector) -> tuple:
     return (
@@ -187,7 +186,8 @@ def _materialize_bends(
     # wire corner), which a 90 degree route whose middle segment is shorter than
     # two bend radii needs.
     if radius <= 0 and (
-        _accepts_radius(bend) or (bend_right is not None and _accepts_radius(bend_right))
+        _accepts_radius(bend)
+        or (bend_right is not None and _accepts_radius(bend_right))
     ):
         raise ValueError(
             "the bend/straight materializer needs a positive radius for a bend that has one"
@@ -195,9 +195,13 @@ def _materialize_bends(
 
     if not _same_profile(from_, to):
         if transition is None:
-            raise ValueError("the route changes cross-section but the config has no transition")
+            raise ValueError(
+                "the route changes cross-section but the config has no transition"
+            )
         if len(spine) != 2:
-            raise ValueError("a transition needs a straight spine (corners are deferred)")
+            raise ValueError(
+                "a transition needs a straight spine (corners are deferred)"
+            )
         start, end = spine
         heading = _unit((end[0] - start[0], end[1] - start[1]))
         angle = _heading_angle(heading)
@@ -205,10 +209,14 @@ def _materialize_bends(
         first = _snap(abs(middle[0] - start[0]) + abs(middle[1] - start[1]))
         second = _snap(abs(end[0] - middle[0]) + abs(end[1] - middle[1]))
         if first > 0:
-            component.add_ref(straight(length=first), start[0], start[1], angle, mirror_route)
+            component.add_ref(
+                straight(length=first), start[0], start[1], angle, mirror_route
+            )
         component.add_ref(transition(), middle[0], middle[1], angle, mirror_route)
         if second > 0:
-            component.add_ref(straight(length=second), middle[0], middle[1], angle, mirror_route)
+            component.add_ref(
+                straight(length=second), middle[0], middle[1], angle, mirror_route
+            )
         return
 
     def heading(index):
@@ -300,7 +308,9 @@ def _materialize_config_spines(component, config, spines) -> None:
         place = getattr(wrapper, "place", wrapper)
         params = {
             name: _rehydrate(value)
-            for name, value in (json.loads(spec["params"]) if spec.get("params") else {}).items()
+            for name, value in (
+                json.loads(spec["params"]) if spec.get("params") else {}
+            ).items()
         }
         # The driver is the terminal caller: the materializer is a pass and
         # returns its leftovers, and a route that is materialized must be
@@ -310,7 +320,9 @@ def _materialize_config_spines(component, config, spines) -> None:
         return
     if "polygons" in kind:
         for spine in spines:
-            extrude(component, spine.start.cross_section, [(x, y) for x, y in spine.points])
+            extrude(
+                component, spine.start.cross_section, [(x, y) for x, y in spine.points]
+            )
             link(component, spine.start, spine.end)
         return
     raise ValueError(f"unknown materializer kind {kind!r}")
@@ -334,7 +346,9 @@ def _route_modules(routes) -> set:
             if "." in name and not name.startswith("gdsf.builtin."):
                 modules.add(module_of(name))
         for reference in (route.get("from"), route.get("to")):
-            definition = reference.get("definition", "") if isinstance(reference, dict) else ""
+            definition = (
+                reference.get("definition", "") if isinstance(reference, dict) else ""
+            )
             if "." in definition and not definition.startswith("gdsf.builtin."):
                 modules.add(module_of(definition))
     return modules
@@ -447,7 +461,11 @@ def _anchor(point):
     if hasattr(point, "x") and hasattr(point, "y"):
         return (_snap(point.x), _snap(point.y), float(getattr(point, "angle", 0.0)))
     if len(point) >= 3:
-        return (_snap(point[0]), _snap(point[1]), None if point[2] is None else float(point[2]))
+        return (
+            _snap(point[0]),
+            _snap(point[1]),
+            None if point[2] is None else float(point[2]),
+        )
     return (_snap(point[0]), _snap(point[1]), 0.0)
 
 
@@ -481,8 +499,15 @@ def _simplify_spine(points):
     return out
 
 
-def route_spine(from_, to, waypoints: npt.ArrayLike = (), *, free: bool | None = None,
-                from_direction: str | None = None, to_direction: str | None = None) -> npt.NDArray[np.float64]:
+def route_spine(
+    from_,
+    to,
+    waypoints: npt.ArrayLike = (),
+    *,
+    free: bool | None = None,
+    from_direction: str | None = None,
+    to_direction: str | None = None,
+) -> npt.NDArray[np.float64]:
     """The shared Rust spine between two endpoints, in microns.
 
     Ports and `(x, y, angle)` tuples constrain the endpoint direction.
@@ -500,8 +525,14 @@ def route_spine(from_, to, waypoints: npt.ArrayLike = (), *, free: bool | None =
     if waypoints.ndim != 2 or waypoints.shape[1] != 2:
         raise ValueError(f"waypoints must have shape (N, 2), got {waypoints.shape}")
     return np.asarray(
-        _gdsf._endpoint_spine(_anchor(from_), _anchor(to), [tuple(point) for point in waypoints.tolist()],
-                             free, from_direction, to_direction),
+        _gdsf._endpoint_spine(
+            _anchor(from_),
+            _anchor(to),
+            [tuple(point) for point in waypoints.tolist()],
+            free,
+            from_direction,
+            to_direction,
+        ),
         dtype=np.float64,
     )
 
@@ -529,8 +560,16 @@ def _connect(component, a, b) -> None:
     link(component, a, b)
 
 
-def _record_route(component, port1, port2, placed, *, points=None, ordered: bool = False,
-                  ports_of=None) -> None:
+def _record_route(
+    component,
+    port1,
+    port2,
+    placed,
+    *,
+    points=None,
+    ordered: bool = False,
+    ports_of=None,
+) -> None:
     """Record connectivity for a route between `port1` and `port2`.
 
     - When the route placed no instances (polygon sweep or zero-length route),
@@ -553,6 +592,7 @@ def _record_route(component, port1, port2, placed, *, points=None, ordered: bool
 
     domain = getattr(port1, "domain", None) or getattr(port2, "domain", None)
     if ports_of is None:
+
         def ports_of(inst):
             return _route_ports(inst, domain)
 
@@ -592,16 +632,22 @@ def _record_route(component, port1, port2, placed, *, points=None, ordered: bool
     stop_idx: int | None = None
     if hasattr(port1, "center"):
         start_idx = len(nodes)
-        nodes.append((("end", 0), port1, (float(port1.center[0]), float(port1.center[1]))))
+        nodes.append(
+            (("end", 0), port1, (float(port1.center[0]), float(port1.center[1])))
+        )
     if hasattr(port2, "center"):
         stop_idx = len(nodes)
-        nodes.append((("end", 1), port2, (float(port2.center[0]), float(port2.center[1]))))
+        nodes.append(
+            (("end", 1), port2, (float(port2.center[0]), float(port2.center[1])))
+        )
     inst_nodes: dict[int, list[int]] = {}
     for idx, inst in enumerate(placed):
         bucket = []
         for port in ports_of(inst):
             node_idx = len(nodes)
-            nodes.append((("inst", idx), port, (float(port.center[0]), float(port.center[1]))))
+            nodes.append(
+                (("inst", idx), port, (float(port.center[0]), float(port.center[1])))
+            )
             bucket.append(node_idx)
         inst_nodes[idx] = bucket
 
@@ -641,6 +687,7 @@ def _record_route(component, port1, port2, placed, *, points=None, ordered: bool
     # polygon cell), bridge their open ends so the route still records
     # connectivity.
     if start_idx is not None and stop_idx is not None:
+
         def reachable(root: int) -> set[int]:
             seen = {root}
             stack = [root]
@@ -656,7 +703,11 @@ def _record_route(component, port1, port2, placed, *, points=None, ordered: bool
         if stop_idx not in from_start:
             from_stop = reachable(stop_idx)
             open_start = next(
-                (nodes[k][1] for k in from_start if k != start_idx and k not in matched),
+                (
+                    nodes[k][1]
+                    for k in from_start
+                    if k != start_idx and k not in matched
+                ),
                 port1,
             )
             open_stop = next(
@@ -711,7 +762,8 @@ def _on_spine(placed, points, tol=1e-2) -> list:
     found = []
     for inst in placed:
         ports = [
-            port for port in inst.ports
+            port
+            for port in inst.ports
             if _distance_to_polyline(port.center, points) <= tol
         ]
         if ports:
@@ -738,7 +790,9 @@ def route(component, spines, materializer=None):
     from gdsfactory._materializers import Spine, _links_on, link
 
     batch = [spines] if isinstance(spines, Spine) else spines
-    if not isinstance(batch, (list, tuple)) or not all(isinstance(one, Spine) for one in batch):
+    if not isinstance(batch, (list, tuple)) or not all(
+        isinstance(one, Spine) for one in batch
+    ):
         raise TypeError(
             "gf.route takes a gf.Spine or a list of them; build one with "
             "gf.Spine(points, from_, to)"
@@ -765,6 +819,12 @@ def route(component, spines, materializer=None):
     for one in batch:
         on = _on_spine(placed, one.points)
         ports = {id(inst): inst_ports for inst, inst_ports in on}
-        _record_route(component, one.start, one.end, [inst for inst, _ in on],
-                      points=one.points, ports_of=lambda inst, ports=ports: ports[id(inst)])
+        _record_route(
+            component,
+            one.start,
+            one.end,
+            [inst for inst, _ in on],
+            points=one.points,
+            ports_of=lambda inst, ports=ports: ports[id(inst)],
+        )
     return component

@@ -1,6 +1,5 @@
 """tapers.taper: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -11,15 +10,29 @@ from gdsfactory.snap import snap_to_grid2x
 
 def _trapezoid(component, layer, length, width1, width2, offset1=0.0, offset2=0.0):
     """A trapezoid from x=0 (`width1` wide about `offset1`) to x=`length`."""
-    component.add_polygon([
+    component.add_polygon(
+        [
             (0, offset1 + width1 / 2),
             (length, offset2 + width2 / 2),
             (length, offset2 - width2 / 2),
             (0, offset1 - width1 / 2),
-        ], layer)
+        ],
+        layer,
+    )
 
 
-def taper(length=10.0, width1=0.5, width2=0.0, layer="", port=None, with_two_ports=True, cross_section="strip", port_names=("o1", "o2"), port_types=("optical", "optical"), with_bbox=True):
+def taper(
+    length=10.0,
+    width1=0.5,
+    width2=0.0,
+    layer="",
+    port=None,
+    with_two_ports=True,
+    cross_section="strip",
+    port_names=("o1", "o2"),
+    port_types=("optical", "optical"),
+    with_bbox=True,
+):
     """Linear taper, which tapers only the main cross section section.
 
     Args:
@@ -57,14 +70,49 @@ def taper(length=10.0, width1=0.5, width2=0.0, layer="", port=None, with_two_por
             centre = (low + high) / 2
             grow1 = width1 - core_width if low < 0 < high else 0.0
             grow2 = width2 - core_width if low < 0 < high else 0.0
-            _trapezoid(c, band_layer, length, high - low + grow1, high - low + grow2, centre, centre)
-    c.add_port(port_names[0], 0, 0, 180, profile(cross_section, width1, lay), port_type=port_types[0])
+            _trapezoid(
+                c,
+                band_layer,
+                length,
+                high - low + grow1,
+                high - low + grow2,
+                centre,
+                centre,
+            )
+    c.add_port(
+        port_names[0],
+        0,
+        0,
+        180,
+        profile(cross_section, width1, lay),
+        port_type=port_types[0],
+    )
     if with_two_ports:
-        c.add_port(port_names[1], length, 0, 0, profile(cross_section, width2, lay), port_type=port_types[1])
+        c.add_port(
+            port_names[1],
+            length,
+            0,
+            0,
+            profile(cross_section, width2, lay),
+            port_type=port_types[1],
+        )
     return c
 
 
-def taper_strip_to_ridge(length=10.0, width1=0.5, width2=0.5, w_slab1=0.15, w_slab2=6.0, layer_wg="WG", layer_slab="SLAB90", cross_section="strip", use_slab_port=False, slab_port_layer=None, *, taper):
+def taper_strip_to_ridge(
+    length=10.0,
+    width1=0.5,
+    width2=0.5,
+    w_slab1=0.15,
+    w_slab2=6.0,
+    layer_wg="WG",
+    layer_slab="SLAB90",
+    cross_section="strip",
+    use_slab_port=False,
+    slab_port_layer=None,
+    *,
+    taper,
+):
     r"""Linear taper from strip to rib.
 
     Ports carry both waveguide and slab sections for geometry-matched extensions.
@@ -100,8 +148,20 @@ def taper_strip_to_ridge(length=10.0, width1=0.5, width2=0.5, w_slab1=0.15, w_sl
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("taper_strip_to_ridge")
-    core_taper = c << gf.get_cell(taper)(length=length, width1=width1, width2=width2, layer=layer_wg, cross_section=cross_section)
-    slab_taper = c << gf.get_cell(taper)(length=length, width1=w_slab1, width2=w_slab2, layer=layer_slab, cross_section=cross_section)
+    core_taper = c << gf.get_cell(taper)(
+        length=length,
+        width1=width1,
+        width2=width2,
+        layer=layer_wg,
+        cross_section=cross_section,
+    )
+    slab_taper = c << gf.get_cell(taper)(
+        length=length,
+        width1=w_slab1,
+        width2=w_slab2,
+        layer=layer_slab,
+        cross_section=cross_section,
+    )
     if slab_port_layer is not None:
         o2 = gf.rect(get_layer(slab_port_layer), width2)
     elif use_slab_port:
@@ -115,7 +175,18 @@ def taper_strip_to_ridge(length=10.0, width1=0.5, width2=0.5, w_slab1=0.15, w_sl
     return c
 
 
-def taper_sc_nc(width1=0.5, width2=1.0, length=20.0, layer_wg="WG", layer_nitride="WGN", width_tip_nitride=0.15, width_tip_silicon=0.15, cross_section="strip", *, taper_strip_to_ridge):
+def taper_sc_nc(
+    width1=0.5,
+    width2=1.0,
+    length=20.0,
+    layer_wg="WG",
+    layer_nitride="WGN",
+    width_tip_nitride=0.15,
+    width_tip_silicon=0.15,
+    cross_section="strip",
+    *,
+    taper_strip_to_ridge,
+):
     """Taper from strip to nitride.
 
     Args:
@@ -147,13 +218,26 @@ def taper_sc_nc(width1=0.5, width2=1.0, length=20.0, layer_wg="WG", layer_nitrid
     )
     c.add_port("o1", port=ref["o1"])
     # The far end is on the nitride, not the silicon tip.
-    c.add_port("o2", port=ref["o2"], cross_section=gf.rect(get_layer(layer_nitride), width2))
+    c.add_port(
+        "o2", port=ref["o2"], cross_section=gf.rect(get_layer(layer_nitride), width2)
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def taper_nc_sc(width1=1.0, width2=0.5, length=20.0, layer_wg="WG", layer_nitride="WGN", width_tip_nitride=0.15, width_tip_silicon=0.15, cross_section="strip", *, taper_sc_nc):
+def taper_nc_sc(
+    width1=1.0,
+    width2=0.5,
+    length=20.0,
+    layer_wg="WG",
+    layer_nitride="WGN",
+    width_tip_nitride=0.15,
+    width_tip_silicon=0.15,
+    cross_section="strip",
+    *,
+    taper_sc_nc,
+):
     """Taper from nitride to strip.
 
     Args:
@@ -190,7 +274,9 @@ def taper_nc_sc(width1=1.0, width2=0.5, length=20.0, layer_wg="WG", layer_nitrid
     return c
 
 
-def taper_terminator(length=10.0, width1=0.5, width2=0.1, cross_section="strip", *, taper):
+def taper_terminator(
+    length=10.0, width1=0.5, width2=0.1, cross_section="strip", *, taper
+):
     """A `taper` ending at `0.1`, as gdsfactory9's `taper_terminator`.
 
     Args:
@@ -200,11 +286,22 @@ def taper_terminator(length=10.0, width1=0.5, width2=0.1, cross_section="strip",
         cross_section: specification (CrossSection, string, CrossSectionFactory dict).
     """
     cross_section = gf.get_cross_section(cross_section)
-    return gf.get_cell(taper)(length=length, width1=width1, width2=width2, cross_section=cross_section)
+    return gf.get_cell(taper)(
+        length=length, width1=width1, width2=width2, cross_section=cross_section
+    )
 
 
-def taper_strip_to_slab150(length=10.0, width1=0.5, width2=0.5, w_slab1=0.15, w_slab2=6.0,
-                           layer_wg="WG", cross_section="strip", *, taper_strip_to_ridge):
+def taper_strip_to_slab150(
+    length=10.0,
+    width1=0.5,
+    width2=0.5,
+    w_slab1=0.15,
+    w_slab2=6.0,
+    layer_wg="WG",
+    cross_section="strip",
+    *,
+    taper_strip_to_ridge,
+):
     r"""A `taper_strip_to_ridge` on `SLAB150`, as gdsfactory9's alias.
 
     Args:
@@ -228,12 +325,21 @@ def taper_strip_to_slab150(length=10.0, width1=0.5, width2=0.5, w_slab1=0.15, w_
     ```
     """
     cross_section = gf.get_cross_section(cross_section)
-    return gf.get_cell(taper_strip_to_ridge)(length=length, width1=width1, width2=width2,
-                                w_slab1=w_slab1, w_slab2=w_slab2, layer_wg=layer_wg,
-                                layer_slab="SLAB150", cross_section=cross_section)
+    return gf.get_cell(taper_strip_to_ridge)(
+        length=length,
+        width1=width1,
+        width2=width2,
+        w_slab1=w_slab1,
+        w_slab2=w_slab2,
+        layer_wg=layer_wg,
+        layer_slab="SLAB150",
+        cross_section=cross_section,
+    )
 
 
-def taper_electrical(length=10.0, width1=0.5, width2=None, cross_section="metal_routing", *, taper):
+def taper_electrical(
+    length=10.0, width1=0.5, width2=None, cross_section="metal_routing", *, taper
+):
     """A `taper` on the metal profile with `e1`/`e2` ports, as gdsfactory9's
     `taper_electrical`; `width2=None` means the same width as `width1`.
 
@@ -261,8 +367,15 @@ def taper_electrical(length=10.0, width1=0.5, width2=None, cross_section="metal_
     return c
 
 
-def taper_strip_to_ridge_trenches(length=10.0, width=0.5, slab_offset=3.0, trench_width=2.0,
-                                  trench_layer="DEEP_ETCH", layer_wg="WG", trench_offset=0.1):
+def taper_strip_to_ridge_trenches(
+    length=10.0,
+    width=0.5,
+    slab_offset=3.0,
+    trench_width=2.0,
+    trench_layer="DEEP_ETCH",
+    layer_wg="WG",
+    trench_offset=0.1,
+):
     """Defines taper using trenches to define the etch.
 
     Ports carry the core, surrounding waveguide, and both trench sections.
@@ -289,10 +402,17 @@ def taper_strip_to_ridge_trenches(length=10.0, width=0.5, slab_offset=3.0, trenc
     ymax0 = width / 2 + trench_width
     ymaxL = width / 2 + trench_width + slab_offset
     trench = get_layer(trench_layer)
-    c.add_polygon([(0.0, width / 2), (length, width / 2), (length, ymaxL), (0.0, ymax0)], trench)
-    c.add_polygon([(0.0, -width / 2), (length, -width / 2), (length, -ymaxL), (0.0, -ymax0)], trench)
+    c.add_polygon(
+        [(0.0, width / 2), (length, width / 2), (length, ymaxL), (0.0, ymax0)], trench
+    )
+    c.add_polygon(
+        [(0.0, -width / 2), (length, -width / 2), (length, -ymaxL), (0.0, -ymax0)],
+        trench,
+    )
 
-    core = gf.CrossSection("trench_core", [(wg, -width / 2, width / 2)], domain="optical")
+    core = gf.CrossSection(
+        "trench_core", [(wg, -width / 2, width / 2)], domain="optical"
+    )
     c.add_port("o1", 0.0, 0.0, 180.0, core)
     c.add_port("o2", length, 0.0, 0.0, core)
     return c

@@ -4,8 +4,21 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.texts.text import text
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def die(size=(10000.0, 10000.0), street_width=100.0, street_length=1000.0, die_name='chip99', text_size=100.0, text_location='SW', layer='FLOORPLAN', bbox_layer='FLOORPLAN', text_layer='WG', text='text', draw_corners=False):
+def die(
+    size=(10000.0, 10000.0),
+    street_width=100.0,
+    street_length=1000.0,
+    die_name="chip99",
+    text_size=100.0,
+    text_location="SW",
+    layer="FLOORPLAN",
+    bbox_layer="FLOORPLAN",
+    text_layer="WG",
+    text="text",
+    draw_corners=False,
+):
     """Returns die with optional markers marking the boundary of the die.
 
     Args:
@@ -26,4 +39,16 @@ def die(size=(10000.0, 10000.0), street_width=100.0, street_length=1000.0, die_n
         `FLOORPLAN`, with `die_name` set by the `text` factory at `text_location`
         (a compass point or an (x, y) pair).
     """
-    return cf.die(size=size, street_width=street_width, street_length=street_length, die_name=die_name, text_size=text_size, text_location=text_location, layer=layer, bbox_layer=bbox_layer, text_layer=text_layer, text=text, draw_corners=draw_corners)
+    return cf.die(
+        size=size,
+        street_width=street_width,
+        street_length=street_length,
+        die_name=die_name,
+        text_size=text_size,
+        text_location=text_location,
+        layer=layer,
+        bbox_layer=bbox_layer,
+        text_layer=text_layer,
+        text=text,
+        draw_corners=draw_corners,
+    )

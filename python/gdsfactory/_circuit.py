@@ -8,7 +8,9 @@ from __future__ import annotations
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component
 from gdsfactory._gdsf import module_of
-from gdsfactory._gdsf import validate_layout_vs_symbol_port_order as _validate_layout_vs_symbol_port_order
+from gdsfactory._gdsf import (
+    validate_layout_vs_symbol_port_order as _validate_layout_vs_symbol_port_order,
+)
 import importlib
 import importlib.machinery
 import importlib.util
@@ -16,6 +18,7 @@ import os
 import sys
 from gdsfactory import _session
 from gdsfactory._session import _store
+
 
 def validate_layout_vs_symbol_port_order(component, symbol=None):
     """Raise if a layout's ports are not in its declared symbol's order.
@@ -115,7 +118,9 @@ def realize_circuit(name: str):
             importlib.import_module(module)
     from gdsfactory._context import compose_context
 
-    return session.compose_circuit(_session._PROJECT_ROOT, name, compose_context(_session._PROJECT_ROOT))
+    return session.compose_circuit(
+        _session._PROJECT_ROOT, name, compose_context(_session._PROJECT_ROOT)
+    )
 
 
 _rust_circuit_get_netlist = _gdsf.Circuit.get_netlist

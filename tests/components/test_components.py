@@ -197,10 +197,13 @@ def test_settings(component_name: str, data_regression: DataRegressionFixture) -
     """
     component = get_component_with_defaults(component_name)
     settings = clean_value_json(component.to_dict())
-    recorded = pathlib.Path(__file__).parent.parent / "test-data-regression" / f"test_settings_{component_name}_.yml"
+    recorded = (
+        pathlib.Path(__file__).parent.parent
+        / "test-data-regression"
+        / f"test_settings_{component_name}_.yml"
+    )
     if recorded.exists():
         expected = yaml.safe_load(recorded.read_text()) or {}
         if _canonical_settings(expected) == _canonical_settings(settings):
             return
     data_regression.check(settings)
-

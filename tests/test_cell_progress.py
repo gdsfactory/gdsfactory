@@ -41,10 +41,15 @@ def test_fill_reports_a_balanced_phase_even_on_error(tmp_path, monkeypatch, capf
     tile.add_rectangle((2, 0), 0, 0, 1, 1)
     monkeypatch.setattr(_progress, "enabled", True)
     parent.fill(tile, fill_layers=[((1, 0), 0)])
-    assert capfd.readouterr().err == "\x1egdsf-cell:fill:start\n\x1egdsf-cell:fill:end\n"
+    assert (
+        capfd.readouterr().err == "\x1egdsf-cell:fill:start\n\x1egdsf-cell:fill:end\n"
+    )
     with pytest.raises(ValueError, match="positive"):
         parent.fill(tile, fill_layers=[], row_step=(-1, 0))
-    assert capfd.readouterr().err == "\x1egdsf-cell:fill:start\n\x1egdsf-cell:fill:failed\n"
+    assert (
+        capfd.readouterr().err
+        == "\x1egdsf-cell:fill:start\n\x1egdsf-cell:fill:failed\n"
+    )
     monkeypatch.setattr(_progress, "enabled", False)
     parent.fill(tile, fill_layers=[])
     assert not capfd.readouterr().err

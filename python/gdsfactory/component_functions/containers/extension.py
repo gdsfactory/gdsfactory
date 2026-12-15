@@ -1,6 +1,5 @@
 """containers.extension: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 from typing import TypedDict, Unpack
 
@@ -67,13 +66,29 @@ def move_polar_rad_copy(pos, angle, length):
         `pos` stepped `length` along `angle` (radians), as a numpy array
         (gdsfactory9's `move_polar_rad_copy`).
     """
-    return np.array([pos[0] + length * math.cos(angle), pos[1] + length * math.sin(angle)], dtype=float)
+    return np.array(
+        [pos[0] + length * math.cos(angle), pos[1] + length * math.sin(angle)],
+        dtype=float,
+    )
 
 
-def extend_ports(component="mmi1x2", length=5.0, cross_section=None, extension=None,
-                 port_names=None, extension_port_names=None, auto_taper=True,
-                 centered=False, allow_width_mismatch=False, port1=None, port2=None,
-                 port_type="optical", *, straight, **kwargs: Unpack[ExtendPortsOptions]):
+def extend_ports(
+    component="mmi1x2",
+    length=5.0,
+    cross_section=None,
+    extension=None,
+    port_names=None,
+    extension_port_names=None,
+    auto_taper=True,
+    centered=False,
+    allow_width_mismatch=False,
+    port1=None,
+    port2=None,
+    port_type="optical",
+    *,
+    straight,
+    **kwargs: Unpack[ExtendPortsOptions],
+):
     """Returns a new component with some ports extended.
 
     You can define extension Spec

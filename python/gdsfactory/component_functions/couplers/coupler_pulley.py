@@ -1,6 +1,5 @@
 """couplers.coupler_pulley: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -12,10 +11,25 @@ from gdsfactory.component_functions.xsections import strip
 
 def _cubic_bezier(p0, p1, p2, p3, n):
     t = np.linspace(0, 1, n)[:, None]
-    return (1 - t) ** 3 * np.array(p0) + 3 * (1 - t) ** 2 * t * np.array(p1) + 3 * (1 - t) * t**2 * np.array(p2) + t**3 * np.array(p3)
+    return (
+        (1 - t) ** 3 * np.array(p0)
+        + 3 * (1 - t) ** 2 * t * np.array(p1)
+        + 3 * (1 - t) * t**2 * np.array(p2)
+        + t**3 * np.array(p3)
+    )
 
 
-def coupler_pulley(radius=10.0, ring_width=0.0, gap=0.2, coupling_angle=60.0, wg_length=40.0, wg_height=10.0, n_segments=128, layer="WG", cross_section="strip"):
+def coupler_pulley(
+    radius=10.0,
+    ring_width=0.0,
+    gap=0.2,
+    coupling_angle=60.0,
+    wg_length=40.0,
+    wg_height=10.0,
+    n_segments=128,
+    layer="WG",
+    cross_section="strip",
+):
     """Returns a disc or ring with a pulley-coupled waveguide.
 
     A waveguide wraps symmetrically around the top of a disc/ring
@@ -50,7 +64,14 @@ def coupler_pulley(radius=10.0, ring_width=0.0, gap=0.2, coupling_angle=60.0, wg
     disc = np.column_stack([radius * np.cos(theta), radius * np.sin(theta)])
     if ring_width:
         inner = radius - ring_width
-        disc = np.vstack([disc, np.column_stack([inner * np.cos(theta[::-1]), inner * np.sin(theta[::-1])])])
+        disc = np.vstack(
+            [
+                disc,
+                np.column_stack(
+                    [inner * np.cos(theta[::-1]), inner * np.sin(theta[::-1])]
+                ),
+            ]
+        )
     c.add_polygon([tuple(p) for p in disc.tolist()], lay)
     theta_arc = np.linspace(np.pi / 2 + half, np.pi / 2 - half, n_segments)
     arc_centre = np.column_stack([wg_r * np.cos(theta_arc), wg_r * np.sin(theta_arc)])
@@ -58,11 +79,20 @@ def coupler_pulley(radius=10.0, ring_width=0.0, gap=0.2, coupling_angle=60.0, wg
     drop = wg_height + wg_r * np.sin(half)
     reach = np.sqrt(drop**2 + L**2)
     curves = {}
-    for name, angle, sign in (("left", np.pi / 2 + half, -1), ("right", np.pi / 2 - half, 1)):
+    for name, angle, sign in (
+        ("left", np.pi / 2 + half, -1),
+        ("right", np.pi / 2 - half, 1),
+    ):
         p1 = np.array([wg_r * np.cos(angle), wg_r * np.sin(angle)])
         p2 = np.array([sign * L, -wg_height])
         tangent = np.array([sign * np.sin(angle), -sign * np.cos(angle)])
-        curves[name] = _cubic_bezier(tuple(p1), tuple(p1 + reach / 4 * tangent), (p2[0] - sign * L / 2, p2[1]), tuple(p2), n_segments)
+        curves[name] = _cubic_bezier(
+            tuple(p1),
+            tuple(p1 + reach / 4 * tangent),
+            (p2[0] - sign * L / 2, p2[1]),
+            tuple(p2),
+            n_segments,
+        )
     centre_line = np.vstack(
         [
             np.array([[-L - 5, -wg_height], [-L, -wg_height]]),

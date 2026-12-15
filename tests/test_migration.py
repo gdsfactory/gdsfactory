@@ -139,7 +139,9 @@ def test_removed_argument_still_in_signature_warns_when_passed():
     assert len(caught) == 1
     assert issubclass(caught[0].category, GdsfDivergenceWarning)
     assert "`sliver_tolerance`" in str(caught[0].message)
-    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(caught[0].message)
+    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(
+        caught[0].message
+    )
 
     # Passing it positionally also emits GdsfDivergenceWarning.
     with warnings.catch_warnings(record=True) as caught:
@@ -149,7 +151,9 @@ def test_removed_argument_still_in_signature_warns_when_passed():
     assert len(caught) == 1
     assert issubclass(caught[0].category, GdsfDivergenceWarning)
     assert "`sliver_tolerance`" in str(caught[0].message)
-    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(caught[0].message)
+    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(
+        caught[0].message
+    )
 
 
 def test_review_dict_type_divergence_and_annotated_markers():

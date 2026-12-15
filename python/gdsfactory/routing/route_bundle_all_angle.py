@@ -19,10 +19,17 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Any
-    from gdsfactory.typings import CellAllAngleSpec, ComponentSpec, Coordinates, CrossSectionSpec, Port
+    from gdsfactory.typings import (
+        CellAllAngleSpec,
+        ComponentSpec,
+        Coordinates,
+        CrossSectionSpec,
+        Port,
+    )
 
 
 import math
@@ -151,7 +158,12 @@ def _connect(cells, start, start_angle, end, end_angle):
     for alpha in np.arange(-180.0, 180.0, 0.05):
         turn1 = _wrap(alpha - start_angle)
         turn2 = _wrap(travel_in - alpha)
-        if abs(turn1) < 1e-9 or abs(turn2) < 1e-9 or abs(turn1) >= 179.9 or abs(turn2) >= 179.9:
+        if (
+            abs(turn1) < 1e-9
+            or abs(turn2) < 1e-9
+            or abs(turn1) >= 179.9
+            or abs(turn2) >= 179.9
+        ):
             continue
         eff1 = cells.estimate(turn1)
         eff2 = cells.estimate(turn2)
@@ -228,7 +240,10 @@ def _dedupe(points):
     # Drop collinear interior points: a zero-angle corner is not a bend.
     result = [kept[0]]
     for index in range(1, len(kept) - 1):
-        turn = _wrap(_angle_of(kept[index + 1] - kept[index]) - _angle_of(kept[index] - result[-1]))
+        turn = _wrap(
+            _angle_of(kept[index + 1] - kept[index])
+            - _angle_of(kept[index] - result[-1])
+        )
         if abs(turn) > _ANGLE_TOLERANCE:
             result.append(kept[index])
     result.append(kept[-1])
@@ -262,7 +277,9 @@ def _place(component, cells, points, straight_ports, bend_ports):
         r = math.radians(rotation)
         rot = np.array([[math.cos(r), -math.sin(r)], [math.sin(r), math.cos(r)]])
         origin = position - rot @ np.asarray(port_in.center, dtype=float)
-        ref = component.add_ref_off_grid(cell, float(origin[0]), float(origin[1]), angle=rotation)
+        ref = component.add_ref_off_grid(
+            cell, float(origin[0]), float(origin[1]), angle=rotation
+        )
         position = origin + rot @ np.asarray(port_out.center, dtype=float)
         heading = float(port_out.orientation) + rotation
         instances.append((ref, entry, exit_))
@@ -274,7 +291,9 @@ def _place(component, cells, points, straight_ports, bend_ports):
         turn = 0.0
         radius = 0.0
         if index < len(points) - 1:
-            turn = _wrap(_angle_of(points[index + 1] - point) - _angle_of(point - previous))
+            turn = _wrap(
+                _angle_of(points[index + 1] - point) - _angle_of(point - previous)
+            )
             radius = cells.bend_cell(turn)[1]
         run = float(np.hypot(*(point - previous))) - offset - radius
         if run < -_TOLERANCE:
@@ -323,11 +342,15 @@ def _auto_backbone(cells, poses1, poses2, offsets):
         radius = cells.radius90
         limit = math.degrees(math.acos(max(-1.0, 1.0 - lateral / (2 * radius))))
         angle = min(45.0, limit)
-        return 2 * radius * math.tan(math.radians(angle) / 2) + lateral / math.tan(math.radians(angle))
+        return 2 * radius * math.tan(math.radians(angle) / 2) + lateral / math.tan(
+            math.radians(angle)
+        )
 
     def reach(poses, centre, d, n, lane_offsets):
         front = max(float((p - centre) @ d) for p, _ in poses)
-        need = max(jog(float((p - centre) @ n) - o) for (p, _), o in zip(poses, lane_offsets))
+        need = max(
+            jog(float((p - centre) @ n) - o) for (p, _), o in zip(poses, lane_offsets)
+        )
         return front + need
 
     hit = _cut(c1, d1, c2, d2)
@@ -361,12 +384,17 @@ def route_bundle_all_angle(
     ports2: list[Port],
     backbone: Coordinates | None = None,
     separation: list[float] | float = 3.0,
-    straight: CellAllAngleSpec = 'straight_all_angle',
-    bend: CellAllAngleSpec = 'bend_euler_all_angle',
-    bend_ports: tuple[str, str] = ('o1', 'o2'),
-    straight_ports: tuple[str, str] = ('o1', 'o2'),
+    straight: CellAllAngleSpec = "straight_all_angle",
+    bend: CellAllAngleSpec = "bend_euler_all_angle",
+    bend_ports: tuple[str, str] = ("o1", "o2"),
+    straight_ports: tuple[str, str] = ("o1", "o2"),
     cross_section: CrossSectionSpec | None = None,
-) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]")]:
+) -> Annotated[
+    list[Spine],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]"
+    ),
+]:
     """Route a bundle of ports to another with non-manhattan ports, as gdsfactory9's.
 
     A `backbone` is offset into one lane per route, the first leftmost, at a
@@ -415,9 +443,7 @@ def route_bundle_all_angle(
     ports1 = list(ports1)
     ports2 = list(ports2)
     if len(ports1) != len(ports2):
-        raise ValueError(
-            f"ports1={len(ports1)} and ports2={len(ports2)} must be equal"
-        )
+        raise ValueError(f"ports1={len(ports1)} and ports2={len(ports2)} must be equal")
     if not ports1:
         return []
     if cross_section is not None:
@@ -447,7 +473,12 @@ def route_bundle_all_angle(
             )
         offsets = _lane_offsets(widths, spacings)
         plans = [
-            _join(cells_for(w), poses1[i], poses2[i], _offset_polyline(backbone, offsets[i]))
+            _join(
+                cells_for(w),
+                poses1[i],
+                poses2[i],
+                _offset_polyline(backbone, offsets[i]),
+            )
             for i, w in enumerate(widths)
         ]
     else:
@@ -462,7 +493,12 @@ def route_bundle_all_angle(
         if trunk is not None:
             try:
                 plans = [
-                    _join(cells_for(w), poses1[i], poses2[i], _offset_polyline(trunk, offsets[i]))
+                    _join(
+                        cells_for(w),
+                        poses1[i],
+                        poses2[i],
+                        _offset_polyline(trunk, offsets[i]),
+                    )
                     for i, w in enumerate(widths)
                 ]
             except ValueError:
@@ -479,17 +515,27 @@ def route_bundle_all_angle(
 
     routes = []
     for i, plan in enumerate(plans):
-        placed = _place(component, cells_for(widths[i]), plan, straight_ports, bend_ports)
+        placed = _place(
+            component, cells_for(widths[i]), plan, straight_ports, bend_ports
+        )
         instances = [ref for ref, _, _ in placed]
         if placed:
             component.record_route_connect(ports1[i], placed[0][0].ports[placed[0][1]])
-            for (prev_ref, _, prev_exit), (next_ref, next_entry, _) in zip(placed, placed[1:]):
-                component.record_route_connect(prev_ref.ports[prev_exit], next_ref.ports[next_entry])
-            component.record_route_connect(placed[-1][0].ports[placed[-1][2]], ports2[i])
+            for (prev_ref, _, prev_exit), (next_ref, next_entry, _) in zip(
+                placed, placed[1:]
+            ):
+                component.record_route_connect(
+                    prev_ref.ports[prev_exit], next_ref.ports[next_entry]
+                )
+            component.record_route_connect(
+                placed[-1][0].ports[placed[-1][2]], ports2[i]
+            )
         else:
             component.record_route_connect(ports1[i], ports2[i])
         route = _route(
-            ports1[i], ports2[i], np.asarray(plan, dtype=np.float64),
+            ports1[i],
+            ports2[i],
+            np.asarray(plan, dtype=np.float64),
             instances=tuple(instances),
             n_bend90=sum(1 for ref in instances if "bend" in ref.cell.name),
         )

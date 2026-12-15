@@ -1,6 +1,5 @@
 """pcms.ruler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -8,7 +7,44 @@ from gdsfactory.component_functions.shapes.rectangle import rectangle
 from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
 
 
-def ruler(height_long=55.0, height_short=5.0, height_numbered=10.0, width=2.0, spacing=5.0, layer="WG", text_size=3.5, marks=(-100, None, -90, None, -80, None, -70, None, -60, None, -50, None, -40, None, -30, None, -20, None, -10, None, 0), long_marks=(-50, 0), bbox_layers=None, bbox_offset=3.0, *, rectangle, text_rectangular):
+def ruler(
+    height_long=55.0,
+    height_short=5.0,
+    height_numbered=10.0,
+    width=2.0,
+    spacing=5.0,
+    layer="WG",
+    text_size=3.5,
+    marks=(
+        -100,
+        None,
+        -90,
+        None,
+        -80,
+        None,
+        -70,
+        None,
+        -60,
+        None,
+        -50,
+        None,
+        -40,
+        None,
+        -30,
+        None,
+        -20,
+        None,
+        -10,
+        None,
+        0,
+    ),
+    long_marks=(-50, 0),
+    bbox_layers=None,
+    bbox_offset=3.0,
+    *,
+    rectangle,
+    text_rectangular,
+):
     """Ruler structure for lithographic measurement.
 
     Includes marks of varying scales to allow for easy reading by eye.
@@ -44,10 +80,18 @@ def ruler(height_long=55.0, height_short=5.0, height_numbered=10.0, width=2.0, s
         ref.xmin = i * spacing
         ref.ymin = ymin
         if mark is not None:
-            label = c << gf.get_cell(text_rectangular)(text=str(mark), size=text_size / 5, layer=layer)
+            label = c << gf.get_cell(text_rectangular)(
+                text=str(mark), size=text_size / 5, layer=layer
+            )
             label.rotate(90)
             label.ymin = ref.ymin + 1
             label.xmax = ref.xmin - 1
     for bbox_layer in bbox_layers or ():
-        c.add_rectangle(get_layer(bbox_layer), c.xmin - bbox_offset, c.ymin - bbox_offset, c.xmax + bbox_offset, c.ymax + bbox_offset)
+        c.add_rectangle(
+            get_layer(bbox_layer),
+            c.xmin - bbox_offset,
+            c.ymin - bbox_offset,
+            c.xmax + bbox_offset,
+            c.ymax + bbox_offset,
+        )
     return c

@@ -5,8 +5,12 @@ from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.superconductors.optimal_hairpin import _snap
+
+
 @gf.cell
-def optimal_hairpin(width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=50, layer='WG'):
+def optimal_hairpin(
+    width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=50, layer="WG"
+):
     """Returns an optimally-rounded hairpin geometry, with a 180 degree turn.
 
     based on phidl.geometry
@@ -30,4 +34,11 @@ def optimal_hairpin(width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=5
         A hairpin of two `width` wires `pitch` apart, `length` long, whose turn
         follows the optimal curve; ports `e1` and `e2` at the open ends.
     """
-    return cf.optimal_hairpin(width=width, pitch=pitch, length=length, turn_ratio=turn_ratio, num_pts=num_pts, layer=layer)
+    return cf.optimal_hairpin(
+        width=width,
+        pitch=pitch,
+        length=length,
+        turn_ratio=turn_ratio,
+        num_pts=num_pts,
+        layer=layer,
+    )

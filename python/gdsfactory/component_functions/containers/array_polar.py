@@ -1,12 +1,19 @@
 """containers.array_polar: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.C import C
 
 
-def array_polar(component="C", n_items=6, radius=50.0, start_angle=0.0, end_angle=360.0, rotate_items=True, add_ports=True):
+def array_polar(
+    component="C",
+    n_items=6,
+    radius=50.0,
+    start_angle=0.0,
+    end_angle=360.0,
+    rotate_items=True,
+    add_ports=True,
+):
     """Returns a polar/circular array of components.
 
     Places component refs at equal angular intervals around a circle.
@@ -34,7 +41,9 @@ def array_polar(component="C", n_items=6, radius=50.0, start_angle=0.0, end_angl
     import numpy as np
 
     c = gf.Component("array_polar")
-    angles = np.linspace(start_angle, end_angle, n_items, endpoint=abs(end_angle - start_angle) < 360.0)
+    angles = np.linspace(
+        start_angle, end_angle, n_items, endpoint=abs(end_angle - start_angle) < 360.0
+    )
     for i, angle_deg in enumerate(angles.tolist()):
         radians = math.radians(angle_deg)
         ref = c << component

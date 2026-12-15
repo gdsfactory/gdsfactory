@@ -1,8 +1,15 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def wafer(reticle='die', cols=(2, 6, 6, 8, 8, 6, 6, 2), xspacing=0.0, yspacing=0.0, die_name_col_row=False):
+def wafer(
+    reticle="die",
+    cols=(2, 6, 6, 8, 8, 6, 6, 2),
+    xspacing=0.0,
+    yspacing=0.0,
+    die_name_col_row=False,
+):
     """Returns complete wafer. Useful for mask aligner steps.
 
     Args:
@@ -18,4 +25,10 @@ def wafer(reticle='die', cols=(2, 6, 6, 8, 8, 6, 6, 2), xspacing=0.0, yspacing=0
         reticle as a spec and builds it once per die so each carries its number as
         `die_name`; here it is resolved through the demo's `get_component`.
     """
-    return cf.wafer(reticle=reticle, cols=cols, xspacing=xspacing, yspacing=yspacing, die_name_col_row=die_name_col_row)
+    return cf.wafer(
+        reticle=reticle,
+        cols=cols,
+        xspacing=xspacing,
+        yspacing=yspacing,
+        die_name_col_row=die_name_col_row,
+    )

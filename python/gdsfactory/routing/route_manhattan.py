@@ -147,8 +147,14 @@ class _Router:
         return self.start.pts
 
 
-def _route_manhattan_dbu(t1: _Trans, t2: _Trans, radius: int, start: int = 0,
-                         end: int = 0, invert: bool = False) -> list[tuple[int, int]]:
+def _route_manhattan_dbu(
+    t1: _Trans,
+    t2: _Trans,
+    radius: int,
+    start: int = 0,
+    end: int = 0,
+    invert: bool = False,
+) -> list[tuple[int, int]]:
     """The backbone at the dbu level, the form the routers compose internally."""
     if invert:
         t1, t2 = t2.dup(), t1.dup()
@@ -162,8 +168,14 @@ def _route_manhattan_dbu(t1: _Trans, t2: _Trans, radius: int, start: int = 0,
     return pts
 
 
-def route_manhattan(port1, port2, radius: float, start_straight: float = 0.0,
-                    end_straight: float = 0.0, invert: bool = False) -> NDArray[np.float64]:
+def route_manhattan(
+    port1,
+    port2,
+    radius: float,
+    start_straight: float = 0.0,
+    end_straight: float = 0.0,
+    invert: bool = False,
+) -> NDArray[np.float64]:
     """kfactory's `place_manhattan` backbone: the sharp-corner polyline, in microns.
 
     `port1`/`port2` are ports (a `Port` or `(x, y, angle)`) and `radius`,
@@ -171,5 +183,7 @@ def route_manhattan(port1, port2, radius: float, start_straight: float = 0.0,
     a route with 90-degree bends, exactly as kfactory computes it.
     """
     t1, t2 = _trans_of(port1), _trans_of(port2)
-    pts = _route_manhattan_dbu(t1, t2, _dbu(radius), _dbu(start_straight), _dbu(end_straight), invert)
+    pts = _route_manhattan_dbu(
+        t1, t2, _dbu(radius), _dbu(start_straight), _dbu(end_straight), invert
+    )
     return np.asarray([(_um(x), _um(y)) for x, y in pts], dtype=np.float64)

@@ -70,7 +70,13 @@ def _code_index(module_code) -> dict:
         code = stack.pop()
         for const in code.co_consts:
             if isinstance(const, type(module_code)):
-                index.setdefault((getattr(const, "co_qualname", const.co_name), const.co_firstlineno), []).append(const)
+                index.setdefault(
+                    (
+                        getattr(const, "co_qualname", const.co_name),
+                        const.co_firstlineno,
+                    ),
+                    [],
+                ).append(const)
                 stack.append(const)
     return index
 
@@ -92,7 +98,11 @@ def _environment_paths() -> tuple:
     import sysconfig
 
     paths = sysconfig.get_paths()
-    found = {os.path.abspath(paths[key]) + os.sep for key in ("stdlib", "platstdlib", "purelib", "platlib") if key in paths}
+    found = {
+        os.path.abspath(paths[key]) + os.sep
+        for key in ("stdlib", "platstdlib", "purelib", "platlib")
+        if key in paths
+    }
     return tuple(sorted(found))
 
 
@@ -106,7 +116,11 @@ def _project_file(path: str) -> bool:
     if not path.endswith(".py"):
         return False
     parts = path.split(os.sep)
-    return "site-packages" not in parts and "dist-packages" not in parts and not path.startswith(_ENVIRONMENT)
+    return (
+        "site-packages" not in parts
+        and "dist-packages" not in parts
+        and not path.startswith(_ENVIRONMENT)
+    )
 
 
 _source_get_code = importlib.machinery.SourceFileLoader.get_code
@@ -191,11 +205,21 @@ def _verify_frames() -> None:
             name = frame.f_globals.get("__name__")
             filename = code.co_filename
             if isinstance(name, str) and filename and not filename.startswith("<"):
-                path = filename if os.path.isabs(filename) else os.path.abspath(filename)
-                if _project_file(path) and name not in _executed.get(path, {}) and os.path.isfile(path):
+                path = (
+                    filename if os.path.isabs(filename) else os.path.abspath(filename)
+                )
+                if (
+                    _project_file(path)
+                    and name not in _executed.get(path, {})
+                    and os.path.isfile(path)
+                ):
                     compiled = _compiled(path)
-                    same = compiled is not None and (compiled[1] == code or _pytest_loaded(name))
-                    _executed.setdefault(path, {})[name] = _digest(compiled[0]) if same else _FOREIGN
+                    same = compiled is not None and (
+                        compiled[1] == code or _pytest_loaded(name)
+                    )
+                    _executed.setdefault(path, {})[name] = (
+                        _digest(compiled[0]) if same else _FOREIGN
+                    )
                     if same:
                         _loaded_code[(path, name)] = _code_index(code)
         frame = frame.f_back
@@ -210,14 +234,19 @@ def _same_definitions(module, name: str, path: str, compiled) -> bool:
         code = stack.pop()
         for const in code.co_consts:
             if isinstance(const, type(compiled)):
-                index[(getattr(const, "co_qualname", const.co_name), const.co_firstlineno)] = const
+                index[
+                    (getattr(const, "co_qualname", const.co_name), const.co_firstlineno)
+                ] = const
                 stack.append(const)
 
     def same(function) -> bool:
         code = getattr(inspect.unwrap(function), "__code__", None)
         if code is None or os.path.abspath(code.co_filename) != path:
             return True
-        return index.get((getattr(code, "co_qualname", code.co_name), code.co_firstlineno)) == code
+        return (
+            index.get((getattr(code, "co_qualname", code.co_name), code.co_firstlineno))
+            == code
+        )
 
     for value in list(vars(module).values()):
         if getattr(value, "__module__", None) != name:
@@ -239,7 +268,9 @@ def _forked_child() -> bool:
     if process is None or process.parent_process() is None:
         return False
     context = sys.modules.get("multiprocessing.context")
-    method = context._default_context.get_start_method(allow_none=True) if context else None
+    method = (
+        context._default_context.get_start_method(allow_none=True) if context else None
+    )
     return method != "spawn"
 
 
@@ -262,9 +293,15 @@ def _process_started_ns() -> int | None:
         import subprocess
 
         started = subprocess.run(
-            ["ps", "-o", "lstart=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=5
+            ["ps", "-o", "lstart=", "-p", str(os.getpid())],
+            capture_output=True,
+            text=True,
+            timeout=5,
         ).stdout.strip()
-        return int(time.mktime(time.strptime(started, "%a %b %d %H:%M:%S %Y"))) * 1_000_000_000
+        return (
+            int(time.mktime(time.strptime(started, "%a %b %d %H:%M:%S %Y")))
+            * 1_000_000_000
+        )
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
@@ -335,7 +372,9 @@ def _record_loaded() -> None:
             and not forked
             and _same_definitions(module, name, path, compiled[1])
         )
-        _executed.setdefault(path, {})[name] = _digest(compiled[0]) if known else _FOREIGN
+        _executed.setdefault(path, {})[name] = (
+            _digest(compiled[0]) if known else _FOREIGN
+        )
         if known:
             _loaded_code[(path, name)] = _code_index(compiled[1])
 
@@ -361,7 +400,10 @@ def _snapshot(absolute: str, fingerprint=_FOREIGN):
         fingerprint = _fingerprint(absolute) if os.path.isfile(absolute) else None
     if fingerprint is None:
         return None
-    return fingerprint, tuple((path, digest, _live_runs(path)) for path, digest in _gdsf.closure_digests(absolute) or ())
+    return fingerprint, tuple(
+        (path, digest, _live_runs(path))
+        for path, digest in _gdsf.closure_digests(absolute) or ()
+    )
 
 
 def _ran_the_files(absolute: str, fingerprint=_FOREIGN) -> bool:
@@ -370,7 +412,10 @@ def _ran_the_files(absolute: str, fingerprint=_FOREIGN) -> bool:
     computed."""
     if (_fingerprint(absolute) if fingerprint is _FOREIGN else fingerprint) is None:
         return False
-    return all(all(ran == digest for ran in _live_runs(path)) for path, digest in _gdsf.closure_digests(absolute) or ())
+    return all(
+        all(ran == digest for ran in _live_runs(path))
+        for path, digest in _gdsf.closure_digests(absolute) or ()
+    )
 
 
 def _code_changes(state, func) -> str | None:
@@ -421,7 +466,11 @@ def _refuse_if_reloaded(wrapper, func, name: str) -> None:
     describes."""
     module = sys.modules.get(func.__module__)
     spec = getattr(wrapper, "_gdsf_spec", None)
-    if module is not None and spec is not None and getattr(module, "__spec__", None) is not spec:
+    if (
+        module is not None
+        and spec is not None
+        and getattr(module, "__spec__", None) is not spec
+    ):
         raise RuntimeError(
             f"{name} was declared before its module was reloaded; call the reloaded "
             f"function ({func.__module__}.{func.__name__}) instead of a reference kept from before"
@@ -441,8 +490,13 @@ def _refuse_if_reloaded(wrapper, func, name: str) -> None:
         seen.add(id(current))
         if current is wrapper:
             return
-        same = getattr(current, "cell_name", None) == name or getattr(current, "cross_section_name", None) == name
-        if same and getattr(current, "_gdsf_generation", 0) > getattr(wrapper, "_gdsf_generation", 0):
+        same = (
+            getattr(current, "cell_name", None) == name
+            or getattr(current, "cross_section_name", None) == name
+        )
+        if same and getattr(current, "_gdsf_generation", 0) > getattr(
+            wrapper, "_gdsf_generation", 0
+        ):
             raise RuntimeError(
                 f"{name} was declared before its module was reloaded; call the reloaded "
                 f"function ({func.__module__}.{func.__name__}) instead of a reference kept from before"
@@ -464,7 +518,8 @@ def _refresh_project(root: str) -> bool:
     stale = [
         file
         for file, fingerprint in list(_declared_files.items())
-        if file.startswith(prefix) and (not os.path.isfile(file) or _fingerprint(file) != fingerprint)
+        if file.startswith(prefix)
+        and (not os.path.isfile(file) or _fingerprint(file) != fingerprint)
     ]
     if not stale:
         return False
@@ -476,15 +531,21 @@ def _refresh_project(root: str) -> bool:
         if file:
             file = os.path.abspath(file)
             inside = (
-                file.startswith(prefix) and _in_project(root, file) and not _is_environment(file, root)
+                file.startswith(prefix)
+                and _in_project(root, file)
+                and not _is_environment(file, root)
             )
         else:
             # A namespace package (no `__init__.py`) has no file: it is the
             # project's when all its directories are, and it must go too, or
             # it would hand back its old submodules as attributes.
-            paths = [os.path.abspath(path) for path in getattr(module, "__path__", None) or []]
+            paths = [
+                os.path.abspath(path)
+                for path in getattr(module, "__path__", None) or []
+            ]
             inside = bool(paths) and all(
-                (path + os.sep).startswith(prefix) and _in_project(root, path) for path in paths
+                (path + os.sep).startswith(prefix) and _in_project(root, path)
+                for path in paths
             )
         if not inside:
             continue
@@ -533,7 +594,9 @@ def _source_line(func) -> int:
 def _source_file(func) -> str:
     """The decorated function's own file, through `functools.wraps` layers."""
     unwrapped = inspect.unwrap(func)
-    return inspect.getsourcefile(unwrapped) or getattr(unwrapped.__code__, "co_filename", "")
+    return inspect.getsourcefile(unwrapped) or getattr(
+        unwrapped.__code__, "co_filename", ""
+    )
 
 
 def _declare_code(func, source_file):
@@ -614,7 +677,9 @@ def _declare_code(func, source_file):
             and _ran_the_files(absolute, module_fingerprint)
             and _loaded_by_module(absolute, unwrapped.__module__, unwrapped.__code__)
         )
-        if verified and all(not _project_file(file) or _ran_the_files(file) for file in files[1:]):
+        if verified and all(
+            not _project_file(file) or _ran_the_files(file) for file in files[1:]
+        ):
             fingerprint = module_fingerprint
             _declared_files[absolute] = fingerprint
     if fingerprint is None:
@@ -629,7 +694,12 @@ def _declare_code(func, source_file):
         (file, snapshot)
         for file in files
         if _project_file(file)
-        and (snapshot := _snapshot(file, module_fingerprint) if own and file == absolute else _snapshot(file)) is not None
+        and (
+            snapshot := _snapshot(file, module_fingerprint)
+            if own and file == absolute
+            else _snapshot(file)
+        )
+        is not None
     )
     state = (unwrapped.__code__, snapshots)
     if not texts:
@@ -652,7 +722,11 @@ def _module_file(value) -> str | None:
     else:
         return None
     file = getattr(module, "__file__", None)
-    return os.path.abspath(file) if file and file.endswith(".py") and os.path.isfile(file) else None
+    return (
+        os.path.abspath(file)
+        if file and file.endswith(".py") and os.path.isfile(file)
+        else None
+    )
 
 
 def _global_values(function) -> list:
@@ -699,7 +773,9 @@ def _closure_text(value):
     else is `_UNFINGERPRINTABLE` — its `repr` may carry an address or a
     hash-seeded order, or omit what matters."""
     code_hash = getattr(value, "code_hash", None)
-    name = getattr(value, "cell_name", None) or getattr(value, "cross_section_name", None)
+    name = getattr(value, "cell_name", None) or getattr(
+        value, "cross_section_name", None
+    )
     if isinstance(name, str) and isinstance(code_hash, int):
         return f"factory {name} {code_hash}"
     if value is None or isinstance(value, (bool, int, float, str, bytes)):
@@ -714,9 +790,9 @@ def _closure_text(value):
     if inspect.ismodule(value):
         return f"module {value.__name__} {_file_fingerprint(getattr(value, '__file__', None))}"
     qualname = getattr(value, "__qualname__", None)
-    if (inspect.isfunction(value) or inspect.isclass(value) or inspect.isbuiltin(value)) and (
-        isinstance(qualname, str) and "<locals>" not in qualname
-    ):
+    if (
+        inspect.isfunction(value) or inspect.isclass(value) or inspect.isbuiltin(value)
+    ) and (isinstance(qualname, str) and "<locals>" not in qualname):
         module = sys.modules.get(getattr(value, "__module__", None) or "")
         file = getattr(module, "__file__", None)
         return f"callable {getattr(value, '__module__', '')}.{qualname} {_file_fingerprint(file)}"
@@ -743,7 +819,8 @@ def _in_project(root: str, absolute: str) -> bool:
     if relative.startswith(".."):
         return False
     return all(
-        not part.startswith(".") and part not in _IGNORED_DIRS for part in relative.split(os.sep)
+        not part.startswith(".") and part not in _IGNORED_DIRS
+        for part in relative.split(os.sep)
     )
 
 
@@ -805,8 +882,16 @@ def _import_root(absolute: str, module_name: str | None = None) -> str:
         if root is not None:
             _import_roots[absolute] = root
             return root
-    entries = [os.path.abspath(entry or os.getcwd()) for entry in sys.path if isinstance(entry, str)]
-    above = [entry for entry in entries if (os.path.dirname(absolute) + os.sep).startswith(entry + os.sep)]
+    entries = [
+        os.path.abspath(entry or os.getcwd())
+        for entry in sys.path
+        if isinstance(entry, str)
+    ]
+    above = [
+        entry
+        for entry in entries
+        if (os.path.dirname(absolute) + os.sep).startswith(entry + os.sep)
+    ]
     if above:
         return max(above, key=len)
     return os.path.dirname(absolute)
@@ -828,7 +913,9 @@ def _fingerprint(absolute: str, module_name: str | None = None) -> int | None:
         return value
     needs_root, value = _gdsf.module_fingerprint(absolute)
     if needs_root:
-        _, value = _gdsf.module_fingerprint(absolute, _import_root(absolute, module_name))
+        _, value = _gdsf.module_fingerprint(
+            absolute, _import_root(absolute, module_name)
+        )
     return value
 
 

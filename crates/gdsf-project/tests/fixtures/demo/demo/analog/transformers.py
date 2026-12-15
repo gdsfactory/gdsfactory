@@ -7,9 +7,29 @@ from gdsfactory.component_functions.vias.via import via1, via2
 from gdsfactory.component_functions.xsections import metal_routing
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.analog.transformers import _zip, _mirror_x, _map_y, _via_component_info, _routing_geometric_45, _pgs, _add_via_array, _via_array_at, _stacked_half
+from gdsfactory.component_functions.analog.transformers import (
+    _zip,
+    _mirror_x,
+    _map_y,
+    _via_component_info,
+    _routing_geometric_45,
+    _pgs,
+    _add_via_array,
+    _via_array_at,
+    _stacked_half,
+)
+
+
 @gf.cell
-def transformer_concentric_secondary(width=3.0, space=3.1, diameter=50.0, layer_metal='M2', layer_jumper='M1', via_size=3.0, via='via1'):
+def transformer_concentric_secondary(
+    width=3.0,
+    space=3.1,
+    diameter=50.0,
+    layer_metal="M2",
+    layer_jumper="M1",
+    via_size=3.0,
+    via="via1",
+):
     """Single-turn octagonal coil, the secondary of transformer_concentric.
 
     The two leads jump to a lower metal (layer_jumper) right where
@@ -35,10 +55,41 @@ def transformer_concentric_secondary(width=3.0, space=3.1, diameter=50.0, layer_
         Ports `e1`/`e2` are the coil's ends on `layer_metal`, `P1`/`P2` the leads'
         feet on `layer_jumper`.
     """
-    return cf.transformer_concentric_secondary(width=width, space=space, diameter=diameter, layer_metal=layer_metal, layer_jumper=layer_jumper, via_size=via_size, via=via, rectangle="rectangle")
+    return cf.transformer_concentric_secondary(
+        width=width,
+        space=space,
+        diameter=diameter,
+        layer_metal=layer_metal,
+        layer_jumper=layer_jumper,
+        via_size=via_size,
+        via=via,
+        rectangle="rectangle",
+    )
+
 
 @gf.cell
-def symmetric_transformer(d_out=150.0, N1=2, N2=3, sides=8, width=7.0, spacing=2.0, center_tap_primary=False, center_tap_secondary=False, via_extent=0.0, port_spacing=0.0, resistance=0.5777, inductance=3.3303e-11, add_pgs=False, pgs_diameter=180.0, pgs_width=4.0, pgs_spacing=2.0, layer_winding='M3', layer_underpass='M2', layers_pgs=('M1',), via='via2'):
+def symmetric_transformer(
+    d_out=150.0,
+    N1=2,
+    N2=3,
+    sides=8,
+    width=7.0,
+    spacing=2.0,
+    center_tap_primary=False,
+    center_tap_secondary=False,
+    via_extent=0.0,
+    port_spacing=0.0,
+    resistance=0.5777,
+    inductance=3.3303e-11,
+    add_pgs=False,
+    pgs_diameter=180.0,
+    pgs_width=4.0,
+    pgs_spacing=2.0,
+    layer_winding="M3",
+    layer_underpass="M2",
+    layers_pgs=("M1",),
+    via="via2",
+):
     """Symmetric (interleaved) transformer.
 
     Two interleaved windings (primary: N1 turns, secondary: N2 turns) share
@@ -86,10 +137,56 @@ def symmetric_transformer(d_out=150.0, N1=2, N2=3, sides=8, width=7.0, spacing=2
         the bottom or top side; vias connect the winding to the crossings (the
         `via` is gdsfactory's `via2`).
     """
-    return cf.symmetric_transformer(d_out=d_out, N1=N1, N2=N2, sides=sides, width=width, spacing=spacing, center_tap_primary=center_tap_primary, center_tap_secondary=center_tap_secondary, via_extent=via_extent, port_spacing=port_spacing, resistance=resistance, inductance=inductance, add_pgs=add_pgs, pgs_diameter=pgs_diameter, pgs_width=pgs_width, pgs_spacing=pgs_spacing, layer_winding=layer_winding, layer_underpass=layer_underpass, layers_pgs=layers_pgs, via=via)
+    return cf.symmetric_transformer(
+        d_out=d_out,
+        N1=N1,
+        N2=N2,
+        sides=sides,
+        width=width,
+        spacing=spacing,
+        center_tap_primary=center_tap_primary,
+        center_tap_secondary=center_tap_secondary,
+        via_extent=via_extent,
+        port_spacing=port_spacing,
+        resistance=resistance,
+        inductance=inductance,
+        add_pgs=add_pgs,
+        pgs_diameter=pgs_diameter,
+        pgs_width=pgs_width,
+        pgs_spacing=pgs_spacing,
+        layer_winding=layer_winding,
+        layer_underpass=layer_underpass,
+        layers_pgs=layers_pgs,
+        via=via,
+    )
+
 
 @gf.cell
-def stacked_transformer(d_out=150.0, N1=3, N2=3, sides=8, width=10.0, spacing=2.0, center_tap_primary=False, center_tap_secondary=False, via_extent=0.0, port_spacing=0.0, via_primary='via3', via_secondary='via1', resistance=0.5777, inductance=3.3303e-11, add_pgs=False, pgs_diameter=180.0, pgs_width=4.0, pgs_spacing=2.0, layer_winding_primary='M4', layer_crossing_primary='M3', layer_winding_secondary='M2', layer_crossing_secondary='M1', layers_pgs=()):
+def stacked_transformer(
+    d_out=150.0,
+    N1=3,
+    N2=3,
+    sides=8,
+    width=10.0,
+    spacing=2.0,
+    center_tap_primary=False,
+    center_tap_secondary=False,
+    via_extent=0.0,
+    port_spacing=0.0,
+    via_primary="via3",
+    via_secondary="via1",
+    resistance=0.5777,
+    inductance=3.3303e-11,
+    add_pgs=False,
+    pgs_diameter=180.0,
+    pgs_width=4.0,
+    pgs_spacing=2.0,
+    layer_winding_primary="M4",
+    layer_crossing_primary="M3",
+    layer_winding_secondary="M2",
+    layer_crossing_secondary="M1",
+    layers_pgs=(),
+):
     """Stacked transformer.
 
     The primary winding sits on layer_winding_primary with
@@ -164,7 +261,32 @@ def stacked_transformer(d_out=150.0, N1=3, N2=3, sides=8, width=10.0, spacing=2.
         and a via array at every crossing. Ports `P+`/`P-` and `S+`/`S-`, plus
         `CT_P`/`CT_S` when a centre tap is asked for.
     """
-    return cf.stacked_transformer(d_out=d_out, N1=N1, N2=N2, sides=sides, width=width, spacing=spacing, center_tap_primary=center_tap_primary, center_tap_secondary=center_tap_secondary, via_extent=via_extent, port_spacing=port_spacing, via_primary=via_primary, via_secondary=via_secondary, resistance=resistance, inductance=inductance, add_pgs=add_pgs, pgs_diameter=pgs_diameter, pgs_width=pgs_width, pgs_spacing=pgs_spacing, layer_winding_primary=layer_winding_primary, layer_crossing_primary=layer_crossing_primary, layer_winding_secondary=layer_winding_secondary, layer_crossing_secondary=layer_crossing_secondary, layers_pgs=layers_pgs)
+    return cf.stacked_transformer(
+        d_out=d_out,
+        N1=N1,
+        N2=N2,
+        sides=sides,
+        width=width,
+        spacing=spacing,
+        center_tap_primary=center_tap_primary,
+        center_tap_secondary=center_tap_secondary,
+        via_extent=via_extent,
+        port_spacing=port_spacing,
+        via_primary=via_primary,
+        via_secondary=via_secondary,
+        resistance=resistance,
+        inductance=inductance,
+        add_pgs=add_pgs,
+        pgs_diameter=pgs_diameter,
+        pgs_width=pgs_width,
+        pgs_spacing=pgs_spacing,
+        layer_winding_primary=layer_winding_primary,
+        layer_crossing_primary=layer_crossing_primary,
+        layer_winding_secondary=layer_winding_secondary,
+        layer_crossing_secondary=layer_crossing_secondary,
+        layers_pgs=layers_pgs,
+    )
+
 
 @gf.cell
 def via3(size=(0.7, 0.7), enclosure=1.0, pitch=2.0):

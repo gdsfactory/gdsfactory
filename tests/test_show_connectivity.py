@@ -94,7 +94,9 @@ def test_show_empty_connectivity_overrides_pdk_and_environment(
 
 
 @pytest.mark.parametrize("connectivity", [[("metal1",)], {"unexpected": []}])
-def test_show_rejects_malformed_connectivity_before_launch(viewer_capture, connectivity):
+def test_show_rejects_malformed_connectivity_before_launch(
+    viewer_capture, connectivity
+):
     with pytest.raises((TypeError, ValueError), match="connectivity"):
         gf.show("layout.gds", wait=True, connectivity=connectivity)
     assert not viewer_capture.exists()
@@ -125,7 +127,9 @@ def test_show_explicit_config_does_not_require_a_pdk(
 
 
 @pytest.mark.parametrize("layer", [(32768, 0), (1, -32769), (1.5, 0), (True, 0)])
-def test_show_rejects_numeric_sources_that_cannot_cross_the_viewer_boundary(viewer_capture, layer):
+def test_show_rejects_numeric_sources_that_cannot_cross_the_viewer_boundary(
+    viewer_capture, layer
+):
     with pytest.raises((TypeError, ValueError), match="connectivity"):
         gf.show("layout.gds", wait=True, connectivity={"symbols": {"custom": layer}})
     assert not viewer_capture.exists()

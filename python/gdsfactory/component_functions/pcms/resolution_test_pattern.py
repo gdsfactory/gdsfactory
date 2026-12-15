@@ -1,6 +1,5 @@
 """pcms.resolution_test_pattern: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -29,6 +28,8 @@ def resolution_test_pattern(radius=50.0, n_spokes=36, width=1.0, layer="WG"):
     step = 2 * np.pi / n_spokes
     for i in range(0, n_spokes, 2):
         angles = np.linspace(i * step, (i + 1) * step, 64)
-        arc = list(zip((radius * np.cos(angles)).tolist(), (radius * np.sin(angles)).tolist()))
+        arc = list(
+            zip((radius * np.cos(angles)).tolist(), (radius * np.sin(angles)).tolist())
+        )
         c.add_polygon([(0.0, 0.0), *arc, (0.0, 0.0)], lay)
     return c

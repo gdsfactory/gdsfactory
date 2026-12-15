@@ -4,10 +4,21 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from typing import Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import BoundingBoxes, ComponentSpec, Coordinates, CrossSectionSpec, Float2, LayerSpec, SelectPorts, Step, Strs
+    from gdsfactory.typings import (
+        BoundingBoxes,
+        ComponentSpec,
+        Coordinates,
+        CrossSectionSpec,
+        Float2,
+        LayerSpec,
+        SelectPorts,
+        Step,
+        Strs,
+    )
 
 
 from gdsfactory._migration import mirrors
@@ -79,10 +90,10 @@ def _port_facing(port, orientation):
 def add_electrical_pads_top_dc(
     component: ComponentSpec,
     spacing: Float2 = (0.0, 100.0),
-    pad_array: ComponentSpec = 'pad_array270',
+    pad_array: ComponentSpec = "pad_array270",
     select_ports: SelectPorts = None,
     port_names: Strs | None = None,
-    cross_section: CrossSectionSpec = 'metal_routing',
+    cross_section: CrossSectionSpec = "metal_routing",
     route_width: Annotated[float | None, MirrorAdded] = None,
     start_straight_length: Annotated[float, MirrorAdded] = 0.0,
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,

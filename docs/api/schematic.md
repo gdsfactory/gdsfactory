@@ -10,7 +10,7 @@
 def plot_graphviz(graph: Annotated[str, MirrorTypeDivergence("gdsfactory10 takes DOT source str instead of gdsfactory9's graphviz.Digraph")], interactive: bool = False, splines: str = 'ortho') -> Annotated[Path, MirrorTypeDivergence("gdsfactory10 returns Path to the written .dot file instead of gdsfactory9's None")]
 ```
 
-*Source: [`python/gdsfactory/schematic.py:401`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L401)*
+*Source: [`python/gdsfactory/schematic.py:440`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L440)*
 
 Write the DOT source to a file, as gdsfactory9's `plot_graphviz`.
 
@@ -43,7 +43,7 @@ str(plot_graphviz(dot)).endswith(".dot")
 def to_graphviz(instances: dict[str, Instance], placements: dict[str, Placement], nets: list[Net], show_ports: bool = True) -> Annotated[str, MirrorTypeDivergence("gdsfactory10 returns DOT source str instead of gdsfactory9's graphviz.Digraph")]
 ```
 
-*Source: [`python/gdsfactory/schematic.py:240`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L240)*
+*Source: [`python/gdsfactory/schematic.py:251`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L251)*
 
 A Graphviz DOT source for the netlist graph, as gdsfactory9's `to_graphviz`.
 
@@ -78,7 +78,7 @@ dot.splitlines()[0]
 def to_yaml_graph_networkx(netlist: Netlist, nets: list[Net]) -> Annotated[tuple[list[tuple[str, str]], dict[str, str], dict[str, tuple[float, float]]], MirrorTypeDivergence("gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph")]
 ```
 
-*Source: [`python/gdsfactory/schematic.py:347`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L347)*
+*Source: [`python/gdsfactory/schematic.py:379`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L379)*
 
 The netlist graph as `(edges, labels, positions)`, as gdsfactory9's.
 
@@ -112,7 +112,7 @@ edges, labels, positions = to_yaml_graph_networkx(nl, [Net(p1="a,o2", p2="b,o1")
 def write_schema(model: Annotated[type[Any], MirrorTypeDivergence("gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel")] = Netlist, schema_path_json: Path | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/schematic.py:305`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L305)*
+*Source: [`python/gdsfactory/schematic.py:328`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L328)*
 
 Write the model's JSON schema, as gdsfactory9's `write_schema`.
 

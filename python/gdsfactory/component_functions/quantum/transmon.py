@@ -1,6 +1,5 @@
 """quantum.transmon: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
@@ -9,17 +8,65 @@ from gdsfactory.component_functions.quantum._helpers import _place
 from gdsfactory.component_functions.shapes.circle import circle
 
 
-def _junction_and_links(c, junction_width, junction_height, pad_gap, island_half, layer_junction, layer_metal, *, rectangle):
+def _junction_and_links(
+    c,
+    junction_width,
+    junction_height,
+    pad_gap,
+    island_half,
+    layer_junction,
+    layer_metal,
+    *,
+    rectangle,
+):
     """The junction at the origin and, when the pads are further out than the
     island, a metal link from each pad to the island."""
-    _place(c, junction_width, junction_height, layer_junction, -junction_width / 2, -junction_height / 2, rectangle=rectangle)
+    _place(
+        c,
+        junction_width,
+        junction_height,
+        layer_junction,
+        -junction_width / 2,
+        -junction_height / 2,
+        rectangle=rectangle,
+    )
     if pad_gap / 2 > island_half:
         link = abs(pad_gap / 2 - island_half)
-        _place(c, link, junction_height / 2, layer_metal, -pad_gap / 2, -junction_height / 4, rectangle=rectangle)
-        _place(c, link, junction_height / 2, layer_metal, island_half, -junction_height / 4, rectangle=rectangle)
+        _place(
+            c,
+            link,
+            junction_height / 2,
+            layer_metal,
+            -pad_gap / 2,
+            -junction_height / 4,
+            rectangle=rectangle,
+        )
+        _place(
+            c,
+            link,
+            junction_height / 2,
+            layer_metal,
+            island_half,
+            -junction_height / 4,
+            rectangle=rectangle,
+        )
 
 
-def transmon(pad_width=200.0, pad_height=100.0, pad_gap=6.0, junction_width=0.15, junction_height=0.3, island_width=10.0, island_height=4.0, layer_metal="WG", layer_junction="SLAB150", layer_island="WG", port_type="electrical", *, rectangle):
+def transmon(
+    pad_width=200.0,
+    pad_height=100.0,
+    pad_gap=6.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    island_width=10.0,
+    island_height=4.0,
+    layer_metal="WG",
+    layer_junction="SLAB150",
+    layer_island="WG",
+    port_type="electrical",
+    *,
+    rectangle,
+):
     """Creates a transmon qubit with Josephson junction.
 
     A transmon qubit consists of two capacitor pads connected by a Josephson junction.
@@ -46,17 +93,67 @@ def transmon(pad_width=200.0, pad_height=100.0, pad_gap=6.0, junction_width=0.15
         junction; ports `left_pad` and `right_pad` at the pads' outer edges.
     """
     c = gf.Component("transmon")
-    _place(c, pad_width, pad_height, layer_metal, -pad_width - pad_gap / 2, -pad_height / 2, rectangle=rectangle)
-    _place(c, pad_width, pad_height, layer_metal, pad_gap / 2, -pad_height / 2, rectangle=rectangle)
-    _place(c, island_width, island_height, layer_island, -island_width / 2, -island_height / 2, rectangle=rectangle)
-    _junction_and_links(c, junction_width, junction_height, pad_gap, island_width / 2, layer_junction, layer_metal, rectangle=rectangle)
+    _place(
+        c,
+        pad_width,
+        pad_height,
+        layer_metal,
+        -pad_width - pad_gap / 2,
+        -pad_height / 2,
+        rectangle=rectangle,
+    )
+    _place(
+        c,
+        pad_width,
+        pad_height,
+        layer_metal,
+        pad_gap / 2,
+        -pad_height / 2,
+        rectangle=rectangle,
+    )
+    _place(
+        c,
+        island_width,
+        island_height,
+        layer_island,
+        -island_width / 2,
+        -island_height / 2,
+        rectangle=rectangle,
+    )
+    _junction_and_links(
+        c,
+        junction_width,
+        junction_height,
+        pad_gap,
+        island_width / 2,
+        layer_junction,
+        layer_metal,
+        rectangle=rectangle,
+    )
     lay = get_layer(layer_metal)
-    electrical_port(c, "left_pad", -pad_width - pad_gap / 2, 0, 180, pad_height, lay, port_type)
-    electrical_port(c, "right_pad", pad_width + pad_gap / 2, 0, 0, pad_height, lay, port_type)
+    electrical_port(
+        c, "left_pad", -pad_width - pad_gap / 2, 0, 180, pad_height, lay, port_type
+    )
+    electrical_port(
+        c, "right_pad", pad_width + pad_gap / 2, 0, 0, pad_height, lay, port_type
+    )
     return c
 
 
-def transmon_circular(pad_radius=100.0, pad_gap=6.0, junction_width=0.15, junction_height=0.3, island_radius=5.0, layer_metal="WG", layer_junction="SLAB150", layer_island="WG", port_type="electrical", *, circle, rectangle):
+def transmon_circular(
+    pad_radius=100.0,
+    pad_gap=6.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    island_radius=5.0,
+    layer_metal="WG",
+    layer_junction="SLAB150",
+    layer_island="WG",
+    port_type="electrical",
+    *,
+    circle,
+    rectangle,
+):
     """Creates a circular transmon qubit with Josephson junction.
 
     A circular variant of the transmon qubit with circular capacitor pads.
@@ -83,8 +180,35 @@ def transmon_circular(pad_radius=100.0, pad_gap=6.0, junction_width=0.15, juncti
     (c << pad).move((-pad_radius - pad_gap / 2, 0))
     (c << pad).move((pad_radius + pad_gap / 2, 0))
     c << gf.get_cell(circle)(radius=island_radius, layer=layer_island)
-    _junction_and_links(c, junction_width, junction_height, pad_gap, island_radius, layer_junction, layer_metal, rectangle=rectangle)
+    _junction_and_links(
+        c,
+        junction_width,
+        junction_height,
+        pad_gap,
+        island_radius,
+        layer_junction,
+        layer_metal,
+        rectangle=rectangle,
+    )
     lay = get_layer(layer_metal)
-    electrical_port(c, "left_pad", -2 * pad_radius - pad_gap / 2, 0, 180, 2 * pad_radius, lay, port_type)
-    electrical_port(c, "right_pad", 2 * pad_radius + pad_gap / 2, 0, 0, 2 * pad_radius, lay, port_type)
+    electrical_port(
+        c,
+        "left_pad",
+        -2 * pad_radius - pad_gap / 2,
+        0,
+        180,
+        2 * pad_radius,
+        lay,
+        port_type,
+    )
+    electrical_port(
+        c,
+        "right_pad",
+        2 * pad_radius + pad_gap / 2,
+        0,
+        0,
+        2 * pad_radius,
+        lay,
+        port_type,
+    )
     return c

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
 
@@ -24,7 +25,8 @@ from gdsfactory.cross_section.utils import (
     MAIN_SECTION_NAME_REMOVED,
     PORT_NAMES_ALTERNATIVE,
     XS_ALTERNATIVE,
-    cross_section, xsection,
+    cross_section,
+    xsection,
 )
 
 
@@ -37,10 +39,10 @@ from gdsfactory.cross_section.utils import (
 )
 def pin(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_slab: LayerSpec = 'SLAB90',
-    layers_via_stack1: LayerSpecs = ('PPP',),
-    layers_via_stack2: LayerSpecs = ('NPP',),
+    layer: LayerSpec = "WG",
+    layer_slab: LayerSpec = "SLAB90",
+    layers_via_stack1: LayerSpecs = ("PPP",),
+    layers_via_stack2: LayerSpecs = ("NPP",),
     bbox_offsets_via_stack1: tuple[float, ...] = (0, -0.2),
     bbox_offsets_via_stack2: tuple[float, ...] = (0, -0.2),
     via_stack_width: float = 9.0,
@@ -64,7 +66,7 @@ def pin(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PIN doped cross_section.
 
@@ -172,20 +174,20 @@ def pin(
 )
 def pn(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_slab: LayerSpec = 'SLAB90',
+    layer: LayerSpec = "WG",
+    layer_slab: LayerSpec = "SLAB90",
     gap_low_doping: float = 0.0,
     gap_medium_doping: float = 0.5,
     gap_high_doping: float = 1.0,
     offset_low_doping: float = 0.0,
     width_doping: float = 8.0,
     width_slab: float = 7.0,
-    layer_p: Any | None = 'P',
-    layer_pp: Any | None = 'PP',
-    layer_ppp: Any | None = 'PPP',
-    layer_n: Any | None = 'N',
-    layer_np: Any | None = 'NP',
-    layer_npp: Any | None = 'NPP',
+    layer_p: Any | None = "P",
+    layer_pp: Any | None = "PP",
+    layer_ppp: Any | None = "PPP",
+    layer_n: Any | None = "N",
+    layer_np: Any | None = "NP",
+    layer_npp: Any | None = "NPP",
     layer_via: Any | None = None,
     width_via: float = 1.0,
     layer_metal: Any | None = None,
@@ -204,7 +206,7 @@ def pn(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section.
 
@@ -373,8 +375,8 @@ def pn(
 )
 def pn_with_trenches(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_trench: LayerSpec = 'DEEP_ETCH',
+    layer: LayerSpec = "WG",
+    layer_trench: LayerSpec = "DEEP_ETCH",
     gap_low_doping: float = 0.0,
     gap_medium_doping: float | None = 0.5,
     gap_high_doping: float | None = 1.0,
@@ -383,12 +385,12 @@ def pn_with_trenches(
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
     width_trench: float = 2.0,
-    layer_p: Any | None = 'P',
-    layer_pp: Any | None = 'PP',
-    layer_ppp: Any | None = 'PPP',
-    layer_n: Any | None = 'N',
-    layer_np: Any | None = 'NP',
-    layer_npp: Any | None = 'NPP',
+    layer_p: Any | None = "P",
+    layer_pp: Any | None = "PP",
+    layer_ppp: Any | None = "PPP",
+    layer_n: Any | None = "N",
+    layer_np: Any | None = "NP",
+    layer_npp: Any | None = "NPP",
     layer_via: Any | None = None,
     width_via: float = 1.0,
     layer_metal: Any | None = None,
@@ -408,7 +410,7 @@ def pn_with_trenches(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section.
 
@@ -608,8 +610,8 @@ def pn_with_trenches(
 )
 def pn_with_trenches_asymmetric(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_trench: LayerSpec = 'DEEP_ETCH',
+    layer: LayerSpec = "WG",
+    layer_trench: LayerSpec = "DEEP_ETCH",
     gap_low_doping: float | tuple[float, float] = (0.0, 0.0),
     gap_medium_doping: float | tuple[float, float] | None = (0.5, 0.2),
     gap_high_doping: float | tuple[float, float] | None = (1.0, 0.8),
@@ -617,12 +619,12 @@ def pn_with_trenches_asymmetric(
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
     width_trench: float = 2.0,
-    layer_p: Any | None = 'P',
-    layer_pp: Any | None = 'PP',
-    layer_ppp: Any | None = 'PPP',
-    layer_n: Any | None = 'N',
-    layer_np: Any | None = 'NP',
-    layer_npp: Any | None = 'NPP',
+    layer_p: Any | None = "P",
+    layer_pp: Any | None = "PP",
+    layer_ppp: Any | None = "PPP",
+    layer_n: Any | None = "N",
+    layer_np: Any | None = "NP",
+    layer_npp: Any | None = "NPP",
     layer_via: Any | None = None,
     width_via: float = 1.0,
     layer_metal: Any | None = None,
@@ -642,7 +644,7 @@ def pn_with_trenches_asymmetric(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section with asymmetric dimensions left and right.
 
@@ -862,8 +864,8 @@ def pn_with_trenches_asymmetric(
 )
 def l_wg_doped_with_trenches(
     width: float = 0.5,
-    layer: LayerSpec = 'WG',
-    layer_trench: LayerSpec = 'DEEP_ETCH',
+    layer: LayerSpec = "WG",
+    layer_trench: LayerSpec = "DEEP_ETCH",
     gap_low_doping: float = 0.0,
     gap_medium_doping: float | None = 0.5,
     gap_high_doping: float | None = 1.0,
@@ -871,9 +873,9 @@ def l_wg_doped_with_trenches(
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
     width_trench: float = 2.0,
-    layer_low: LayerSpec = 'P',
-    layer_mid: LayerSpec = 'PP',
-    layer_high: LayerSpec = 'PPP',
+    layer_low: LayerSpec = "P",
+    layer_mid: LayerSpec = "PP",
+    layer_high: LayerSpec = "PPP",
     layer_via: Any | None = None,
     width_via: float = 1.0,
     layer_metal: Any | None = None,
@@ -893,7 +895,7 @@ def l_wg_doped_with_trenches(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """L waveguide PN doped cross_section.
 
@@ -1053,30 +1055,44 @@ def l_wg_doped_with_trenches(
 @mirrors(
     "gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts",
     alternative=PORT_NAMES_ALTERNATIVE,
-    adds=("components_along_path", "domain", "port_type", "port_types", "bbox_layers", "bbox_offsets", "cladding_centers", "kcl", "layer", "name", "offset", "radius", "radius_min"),
+    adds=(
+        "components_along_path",
+        "domain",
+        "port_type",
+        "port_types",
+        "bbox_layers",
+        "bbox_offsets",
+        "cladding_centers",
+        "kcl",
+        "layer",
+        "name",
+        "offset",
+        "radius",
+        "radius_min",
+    ),
 )
 def pn_ge_detector_si_contacts(
     width_si: float = 6.0,
-    layer_si: LayerSpec = 'WG',
+    layer_si: LayerSpec = "WG",
     width_ge: float = 3.0,
-    layer_ge: LayerSpec = 'GE',
+    layer_ge: LayerSpec = "GE",
     gap_low_doping: float = 0.6,
     gap_medium_doping: float = 0.9,
     gap_high_doping: float = 1.1,
     width_doping: float = 8.0,
-    layer_p: LayerSpec = 'P',
-    layer_pp: LayerSpec = 'PP',
-    layer_ppp: LayerSpec = 'PPP',
-    layer_n: LayerSpec = 'N',
-    layer_np: LayerSpec = 'NP',
-    layer_npp: LayerSpec = 'NPP',
+    layer_p: LayerSpec = "P",
+    layer_pp: LayerSpec = "PP",
+    layer_ppp: LayerSpec = "PPP",
+    layer_n: LayerSpec = "N",
+    layer_np: LayerSpec = "NP",
+    layer_npp: LayerSpec = "NPP",
     layer_via: Any | None = None,
     width_via: float = 1.0,
     layer_metal: Any | None = None,
     cladding_layers: Any | None = cladding_layers_optical,
     cladding_offsets: Any | None = cladding_offsets_optical,
     offset: int = 0,
-    layer: str = 'WG',
+    layer: str = "WG",
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
     bbox_offsets: Any = None,
@@ -1088,7 +1104,7 @@ def pn_ge_detector_si_contacts(
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[Any, MirrorAdded] = None,
-    domain: Annotated[str, MirrorAdded] = 'optical',
+    domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Linear Ge detector cross section based on a lateral p(i)n junction.
 

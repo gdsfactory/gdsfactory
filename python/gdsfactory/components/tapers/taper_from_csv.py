@@ -5,8 +5,14 @@ from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.tapers.taper_from_csv import _csv_taper
-@gf.cell(symbol='taper')
-def taper_from_csv(name='taper_strip_0p5_3_36', cross_section: gf.cross_section.CrossSectionSpec="strip", filepath=None):
+
+
+@gf.cell(symbol="taper")
+def taper_from_csv(
+    name="taper_strip_0p5_3_36",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    filepath=None,
+):
     """Returns taper from CSV file.
 
     Args:
@@ -21,7 +27,8 @@ def taper_from_csv(name='taper_strip_0p5_3_36', cross_section: gf.cross_section.
     """
     return cf.taper_from_csv(name=name, cross_section=cross_section, filepath=filepath)
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_0p5_to_3_l36():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_3_36`.
 
@@ -29,7 +36,8 @@ def taper_0p5_to_3_l36():
     """
     return cf.taper_0p5_to_3_l36(taper_from_csv="taper_from_csv")
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_w10_l100():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_100`.
 
@@ -37,7 +45,8 @@ def taper_w10_l100():
     """
     return cf.taper_w10_l100(taper_from_csv="taper_from_csv")
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_w10_l150():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_150`.
 
@@ -45,7 +54,8 @@ def taper_w10_l150():
     """
     return cf.taper_w10_l150(taper_from_csv="taper_from_csv")
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_w10_l200():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_200`.
 
@@ -53,7 +63,8 @@ def taper_w10_l200():
     """
     return cf.taper_w10_l200(taper_from_csv="taper_from_csv")
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_w11_l200():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_11_200`.
 
@@ -61,7 +72,8 @@ def taper_w11_l200():
     """
     return cf.taper_w11_l200(taper_from_csv="taper_from_csv")
 
-@gf.cell(symbol='taper')
+
+@gf.cell(symbol="taper")
 def taper_w12_l200():
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_12_200`.
 

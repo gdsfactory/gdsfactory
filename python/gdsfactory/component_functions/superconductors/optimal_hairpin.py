@@ -1,6 +1,5 @@
 """superconductors.optimal_hairpin: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -22,10 +21,14 @@ def _snap_port(value):
     ties away from zero, where `snap_to_grid` rounds them up, so a negative
     half-dbu port lands one dbu below its `snap_to_grid` result."""
     scaled = value * 1000.0
-    return (math.floor(scaled + 0.5) if scaled >= 0 else math.ceil(scaled - 0.5)) / 1000.0
+    return (
+        math.floor(scaled + 0.5) if scaled >= 0 else math.ceil(scaled - 0.5)
+    ) / 1000.0
 
 
-def optimal_hairpin(width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=50, layer="WG"):
+def optimal_hairpin(
+    width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=50, layer="WG"
+):
     """Returns an optimally-rounded hairpin geometry, with a 180 degree turn.
 
     based on phidl.geometry

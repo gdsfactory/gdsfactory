@@ -135,8 +135,14 @@ Customization means changing keyword arguments. Here are the same ports with a w
 ```gdsf
 c = gf.Component("old_bundle_knobs")
 gf.routing.route_bundle(
-    c, left, right, cross_section="strip", sort_ports=True,
-    separation=8.0, start_straight_length=40.0, radius=5.0,
+    c,
+    left,
+    right,
+    cross_section="strip",
+    sort_ports=True,
+    separation=8.0,
+    start_straight_length=40.0,
+    radius=5.0,
 )
 c.plot()
 ```
@@ -148,7 +154,9 @@ c = gf.Component("old_bundle_waypoints")
 starts = [port(f"a{i}", 0, 10 * i, 0) for i in range(4)]
 ends = [port(f"b{i}", 300, 10 * i + 20, 180) for i in range(4)]
 corridor = [(60, 15), (60, 150), (220, 150), (220, 35)]
-routes = gf.routing.route_bundle(c, starts, ends, waypoints=corridor, cross_section="strip", radius=5)
+routes = gf.routing.route_bundle(
+    c, starts, ends, waypoints=corridor, cross_section="strip", radius=5
+)
 overlay(c, [corridor], width=0.6).plot()
 ```
 
@@ -175,7 +183,10 @@ c1 = c << gf.components.nxn(east=3, ysize=20)
 c2 = c << gf.components.nxn(west=3)
 c2.move((80, 0))
 gf.routing.route_bundle_sbend(
-    c, list(c1.ports.filter(orientation=0)), list(c2.ports.filter(orientation=180)), cross_section="strip"
+    c,
+    list(c1.ports.filter(orientation=0)),
+    list(c2.ports.filter(orientation=180)),
+    cross_section="strip",
 )
 c.plot()
 ```
@@ -200,7 +211,9 @@ Three common requests fail with the old routers. Section 5 fixes each one with a
 **(a) A route that changes width around a corner.** The built-in bends-and-straights materializer handles a profile change only on a straight spine, and `route_single` cannot give it a transition cell:
 
 ```gdsf
-c, p1, p2 = stubs("limit_width", 80, 40, cross_section2=gf.cross_section.strip(width=2.0))
+c, p1, p2 = stubs(
+    "limit_width", 80, 40, cross_section2=gf.cross_section.strip(width=2.0)
+)
 try:
     gf.routing.route_single(c, p1, p2, cross_section="strip")
 except ValueError as error:
@@ -244,7 +257,9 @@ a, b = port("a", 0, 0, 0), port("b", 100, 50, 180)
 plans = {
     "route_manhattan": gf.routing.route_manhattan(a, b, radius=10),
     "route_spine": gf.route_spine(a, b),
-    "route_spine + waypoints": gf.route_spine(a, b, [(30, 0), (30, 80), (70, 80), (70, 50)]),
+    "route_spine + waypoints": gf.route_spine(
+        a, b, [(30, 0), (30, 80), (70, 80), (70, 50)]
+    ),
     "route_spine, free": gf.route_spine(a, b, [(40, 30)], free=True),
 }
 for name, spine in plans.items():
@@ -254,7 +269,11 @@ for name, spine in plans.items():
 Here are the four spines side by side, each shifted 130 µm. These are only polylines; nothing is materialized yet.
 
 ```gdsf
-overlay(gf.Component("planners"), [np.asarray(s) + (130 * i, 0) for i, s in enumerate(plans.values())], width=0.8).plot()
+overlay(
+    gf.Component("planners"),
+    [np.asarray(s) + (130 * i, 0) for i, s in enumerate(plans.values())],
+    width=0.8,
+).plot()
 ```
 
 A `gf.Spine(points, start, end)` is the planner's output: a polyline plus the two **ports** it joins. `gf.route(c, spines, materializer=None)` materializes one spine or a list of them. With **no materializer** it uses the built-in fallback: it sweeps the start port's profile along the spine as a polygon. This places no cells and draws sharp corners.
@@ -271,9 +290,15 @@ c.plot()
 ```gdsf
 c, p1, p2 = stubs("route_builtin", 60, 40)
 spine = gf.route_spine(p1, p2)
-route = gf.routing.route_single(c, p1, p2, cross_section="strip", radius=10, waypoints=spine)
+route = gf.routing.route_single(
+    c, p1, p2, cross_section="strip", radius=10, waypoints=spine
+)
 print("cells:", [inst.cell.function_name for inst in route.instances])
-print("mirrored references:", mirrored(c), "(right turns reuse the left-turn bend, reflected)")
+print(
+    "mirrored references:",
+    mirrored(c),
+    "(right turns reuse the left-turn bend, reflected)",
+)
 overlay(c, [spine]).plot()
 ```
 
@@ -282,7 +307,11 @@ overlay(c, [spine]).plot()
 A materializer is just a function `(c, spines) -> leftover spines`. A `Spine`'s two ends are **ports**. A span's profile is `spine.start.cross_section`. If you pass a cross-section as an end, as here, you get a free `gf.Port` at that endpoint: a port with no cell behind it.
 
 ```gdsf
-spine = Spine(np.array([[0, 0], [50, 0], [50, 40], [100, 40], [100, -30], [150, -30]], float), XS, XS)
+spine = Spine(
+    np.array([[0, 0], [50, 0], [50, 40], [100, 40], [100, -30], [150, -30]], float),
+    XS,
+    XS,
+)
 print("points:", spine.points.tolist())
 print("start: ", spine.start)
 print("end:   ", spine.end)
@@ -298,7 +327,13 @@ bend_r = gf.components.bend_euler(radius=10, angle=-90)  # the right-turn cell
 c = gf.Component("pass_bends")
 leftover = place_bends_at_corners(c, spine, bend, bend_r)
 for one in leftover:
-    print(one.points.round(3).tolist(), "  ends:", one.start.name or "virtual", "->", one.end.name or "virtual")
+    print(
+        one.points.round(3).tolist(),
+        "  ends:",
+        one.start.name or "virtual",
+        "->",
+        one.end.name or "virtual",
+    )
 overlay(c, [spine], leftover, width=0.1).plot()
 ```
 
@@ -316,12 +351,18 @@ Note `mirrored references: 0`. A right turn uses the cell built for a right turn
 @gf.xsection
 def asymmetric(width=0.5, band=1.0):
     return gf.CrossSection(
-        "asymmetric", [((1, 0), -width / 2, width / 2), ((3, 0), width / 2, width / 2 + band)], domain="optical"
+        "asymmetric",
+        [((1, 0), -width / 2, width / 2), ((3, 0), width / 2, width / 2 + band)],
+        domain="optical",
     )
 
 
 ASYM = asymmetric()
-asym_spine = Spine(np.array([[0, 0], [40, 0], [40, 40], [80, 40], [80, 0], [120, 0]], float), ASYM, ASYM)
+asym_spine = Spine(
+    np.array([[0, 0], [40, 0], [40, 40], [80, 40], [80, 0], [120, 0]], float),
+    ASYM,
+    ASYM,
+)
 asym_bend = partial(gf.components.bend_euler, radius=10, cross_section=ASYM)
 
 c = gf.Component("handed")
@@ -353,7 +394,11 @@ A pass **declines** work it cannot do. It does not raise. A 20 µm bend does not
 ```gdsf
 tight = Spine(np.array([[0, 0], [30, 0], [30, 15], [60, 15]], float), XS, XS)
 big = chain(
-    partial(place_bends_at_corners, bend=gf.components.bend_euler(radius=20), bend_reflected=gf.components.bend_euler(radius=20, angle=-90)),
+    partial(
+        place_bends_at_corners,
+        bend=gf.components.bend_euler(radius=20),
+        bend_reflected=gf.components.bend_euler(radius=20, angle=-90),
+    ),
     partial(place_straights, straight=gf.components.straight),
 )
 c = gf.Component("declined")
@@ -390,7 +435,14 @@ c.plot()
 The same chain on a spine with a jog *and* ordinary corners. Each pass takes only what it recognises:
 
 ```gdsf
-mixed = Spine(np.array([[0, 0], [30, 0], [30, 6], [80, 6], [80, 60], [120, 60], [120, 52], [170, 52]], float), XS, XS)
+mixed = Spine(
+    np.array(
+        [[0, 0], [30, 0], [30, 6], [80, 6], [80, 60], [120, 60], [120, 52], [170, 52]],
+        float,
+    ),
+    XS,
+    XS,
+)
 c = gf.Component("fix_jog_mixed")
 place_all(c, smooth, mixed)
 overlay(c, [mixed], width=0.1).plot()
@@ -421,7 +473,12 @@ The passes also recorded the route's **netlist** as they placed it. Each join be
 
 ```gdsf
 for net in c.get_circuit()["nets"]:
-    print(" <-> ".join(f"{t['Port']['instance'][:24]}.{t['Port']['port']}" for t in net["terminals"]))
+    print(
+        " <-> ".join(
+            f"{t['Port']['instance'][:24]}.{t['Port']['port']}"
+            for t in net["terminals"]
+        )
+    )
 ```
 
 ### (c) Crossing routes → `place_crossings`
@@ -431,15 +488,25 @@ This is the only pass that reads *across* spines. It finds where two spines inte
 ```gdsf
 crossed = chain(
     partial(place_crossings, crossing=lambda angle: gf.components.crossing()),
-    partial(place_bends_at_corners, bend=gf.components.bend_euler(radius=5), bend_reflected=gf.components.bend_euler(radius=5, angle=-90)),
+    partial(
+        place_bends_at_corners,
+        bend=gf.components.bend_euler(radius=5),
+        bend_reflected=gf.components.bend_euler(radius=5, angle=-90),
+    ),
     partial(place_straights, straight=gf.components.straight),
 )
 # the swapped pair from (c): a goes up, b dips under and comes back
 a = Spine(np.array([[0, 0], [60, 0], [60, 20], [100, 20]], float), XS, XS)
-b = Spine(np.array([[0, 20], [30, 20], [30, -20], [75, -20], [75, 0], [100, 0]], float), XS, XS)
+b = Spine(
+    np.array([[0, 20], [30, 20], [30, -20], [75, -20], [75, 0], [100, 0]], float),
+    XS,
+    XS,
+)
 c = gf.Component("fix_cross")
 place_all(c, crossed, [a, b])
-print("crossings placed:", sum(inst.cell.function_name == "crossing" for inst in c.insts))
+print(
+    "crossings placed:", sum(inst.cell.function_name == "crossing" for inst in c.insts)
+)
 overlay(c, [a, b], width=0.1).plot()
 ```
 
@@ -449,7 +516,11 @@ overlay(c, [a, b], width=0.1).plot()
 c = gf.Component("fix_cross_route")
 starts = [port("a", 0, 0, 0), port("b", 0, 20, 0)]
 ends = [port("c", 100, 20, 180), port("d", 100, 0, 180)]
-gf.route(c, [Spine(a.points, starts[0], ends[0]), Spine(b.points, starts[1], ends[1])], crossed)
+gf.route(
+    c,
+    [Spine(a.points, starts[0], ends[0]), Spine(b.points, starts[1], ends[1])],
+    crossed,
+)
 c.plot()
 ```
 
@@ -461,10 +532,14 @@ lanes = []
 for i, j in enumerate([3, 2, 1, 0]):  # reverse the order
     x_turn = 40 + 25 * i
     y0, y1 = i * pitch, j * pitch + 15
-    lanes.append(Spine(np.array([[0, y0], [x_turn, y0], [x_turn, y1], [200, y1]], float), XS, XS))
+    lanes.append(
+        Spine(np.array([[0, y0], [x_turn, y0], [x_turn, y1], [200, y1]], float), XS, XS)
+    )
 c = gf.Component("fix_cross_many")
 place_all(c, crossed, lanes)
-print("crossings placed:", sum(inst.cell.function_name == "crossing" for inst in c.insts))
+print(
+    "crossings placed:", sum(inst.cell.function_name == "crossing" for inst in c.insts)
+)
 c.plot()
 ```
 
@@ -504,7 +579,9 @@ low_loss = chain(
     partial(place_tapers, transition=taper),
     partial(place_straights, straight=gf.components.straight),
 )
-long_route = Spine(np.array([[0, 0], [150, 0], [150, 40], [180, 40], [180, 150]], float), XS, XS)
+long_route = Spine(
+    np.array([[0, 0], [150, 0], [150, 40], [180, 40], [180, 150]], float), XS, XS
+)
 c = gf.Component("widened")
 place_all(c, low_loss, long_route)
 c.plot()
@@ -522,7 +599,17 @@ for name, step in [
     ("straights", partial(place_straights, straight=gf.components.straight)),
 ]:
     work = place(scratch, step, work)
-    print(f"after {name:<9}", [(round(float(np.hypot(*(s.points[-1] - s.points[0]))), 1), s.start.width, s.end.width) for s in work])
+    print(
+        f"after {name:<9}",
+        [
+            (
+                round(float(np.hypot(*(s.points[-1] - s.points[0]))), 1),
+                s.start.width,
+                s.end.width,
+            )
+            for s in work
+        ],
+    )
 ```
 
 ### All-angle
@@ -531,10 +618,18 @@ for name, step in [
 
 ```gdsf
 any_angle = chain(
-    partial(place_bends, bend=lambda turn: gf.components.bend_euler(radius=10, angle=turn), off_grid=True),
+    partial(
+        place_bends,
+        bend=lambda turn: gf.components.bend_euler(radius=10, angle=turn),
+        off_grid=True,
+    ),
     partial(place_straights, straight=gf.components.straight, off_grid=True),
 )
-zigzag = Spine(np.array([[0, 0], [40, 0], [80, 30], [140, 30], [170, -20], [230, -20]], float), XS, XS)
+zigzag = Spine(
+    np.array([[0, 0], [40, 0], [80, 30], [140, 30], [170, -20], [230, -20]], float),
+    XS,
+    XS,
+)
 c = gf.Component("all_angle")
 place_all(c, any_angle, zigzag)
 overlay(c, [zigzag], width=0.1).plot()
@@ -549,13 +644,20 @@ M10 = gf.get_cross_section("metal_routing")  # 10 µm
 M30 = gf.get_cross_section("metal_routing", width=30.0)
 
 metal = chain(
-    partial(place_taper_polygon, taper=lambda a, b: abs(a.width - b.width) / 0.5, at="start"),  # slope 0.5
+    partial(
+        place_taper_polygon, taper=lambda a, b: abs(a.width - b.width) / 0.5, at="start"
+    ),  # slope 0.5
     place_extrude,
 )
 wire = Spine(np.array([[0, 0], [150, 0], [150, 120], [300, 120]], float), M30, M10)
 c = gf.Component("metal")
 place_all(c, metal, wire)
-print("references:", len(list(c.insts)), "  polygons on (49, 0):", len(c.polygons((49, 0))))
+print(
+    "references:",
+    len(list(c.insts)),
+    "  polygons on (49, 0):",
+    len(c.polygons((49, 0))),
+)
 c.plot()
 ```
 
@@ -567,29 +669,59 @@ This one combines everything above and exposes each behaviour as a parameter. It
 
 ```gdsf
 @gf.materializer(domain="optical")
-def waveguide(c, spines, radius=10.0, sbend_max_offset=0.0, widen_to=0.0, widen_min_length=60.0, taper_length=10.0):
+def waveguide(
+    c,
+    spines,
+    radius=10.0,
+    sbend_max_offset=0.0,
+    widen_to=0.0,
+    widen_min_length=60.0,
+    taper_length=10.0,
+):
     """Bends and straights, with optional S-bends, width tapers and widening."""
     leftover = []
     for s in spines:
         xs = s.start.cross_section
 
         def taper(a, b):
-            return gf.components.taper(length=taper_length, width1=a.width, width2=b.width)
+            return gf.components.taper(
+                length=taper_length, width1=a.width, width2=b.width
+            )
 
         passes = []
         if sbend_max_offset:
-            passes.append(partial(
-                place_sbends, max_offset=sbend_max_offset,
-                sbend=lambda dy: gf.components.bend_s(size=(max(4 * abs(dy), 10.0), dy), cross_section=xs),
-            ))
-        passes.append(partial(
-            place_bends_at_corners,
-            bend=gf.components.bend_euler(radius=radius, cross_section=xs),
-            bend_reflected=gf.components.bend_euler(radius=radius, angle=-90, cross_section=xs),
-        ))
+            passes.append(
+                partial(
+                    place_sbends,
+                    max_offset=sbend_max_offset,
+                    sbend=lambda dy: gf.components.bend_s(
+                        size=(max(4 * abs(dy), 10.0), dy), cross_section=xs
+                    ),
+                )
+            )
+        passes.append(
+            partial(
+                place_bends_at_corners,
+                bend=gf.components.bend_euler(radius=radius, cross_section=xs),
+                bend_reflected=gf.components.bend_euler(
+                    radius=radius, angle=-90, cross_section=xs
+                ),
+            )
+        )
         if widen_to:
-            wide = gf.components.taper(width1=xs.width, width2=widen_to).ports["o2"].cross_section
-            passes.append(partial(widen_long_straights, wide=wide, min_length=widen_min_length, taper_length=taper_length))
+            wide = (
+                gf.components.taper(width1=xs.width, width2=widen_to)
+                .ports["o2"]
+                .cross_section
+            )
+            passes.append(
+                partial(
+                    widen_long_straights,
+                    wide=wide,
+                    min_length=widen_min_length,
+                    taper_length=taper_length,
+                )
+            )
         passes += [
             partial(place_tapers, transition=taper, prefer=lambda x: -x.width),
             partial(place_straights, straight=gf.components.straight),
@@ -635,7 +767,9 @@ c = gf.Component("new_style_route")
 a = c << gf.components.straight(length=10)
 b = c << gf.components.straight(length=10)
 b.move((250, 6))  # a 6 µm jog over 240 µm
-corner = c << gf.components.straight(length=10, cross_section=gf.cross_section.strip(width=2.0))
+corner = c << gf.components.straight(
+    length=10, cross_section=gf.cross_section.strip(width=2.0)
+)
 corner.rotate(90)
 corner.move((330, 120))  # a 2 µm port, facing down
 
@@ -653,10 +787,18 @@ An electrical materializer is declared the same way. `domain="electrical"` means
 @gf.materializer(domain="electrical")
 def metal_wire(c, spines, slope=1.0):
     """Metal sweep; a width change is a bounded taper at the wide end."""
-    return place(c, chain(
-        partial(place_taper_polygon, taper=lambda a, b: abs(a.width - b.width) / slope, prefer=lambda x: -x.width),
-        place_extrude,
-    ), spines)
+    return place(
+        c,
+        chain(
+            partial(
+                place_taper_polygon,
+                taper=lambda a, b: abs(a.width - b.width) / slope,
+                prefer=lambda x: -x.width,
+            ),
+            place_extrude,
+        ),
+        spines,
+    )
 
 
 c = gf.Component("declared_metal")
@@ -679,7 +821,9 @@ c = gf.Component("bundle_two_materializers")
 for dy, config in ((0, None), (-250, low_loss_wg)):
     starts = [port(f"s{i}", 0, dy + 10 * i, 0) for i in range(5)]
     ends = [port(f"e{i}", 300, dy + 120 + 10 * i, 180) for i in range(5)]
-    gf.routing.route_bundle(c, starts, ends, config=config, cross_section="strip", radius=10, separation=10)
+    gf.routing.route_bundle(
+        c, starts, ends, config=config, cross_section="strip", radius=10, separation=10
+    )
 c.plot()
 ```
 
@@ -695,13 +839,24 @@ for row, plan in enumerate(["manhattan", "spine", "waypoints"]):
         spine = {
             "manhattan": lambda: gf.routing.route_manhattan(a, b, radius=10),
             "spine": lambda: gf.route_spine(a, b),
-            "waypoints": lambda: gf.route_spine(a, b, [(ox + 40, oy), (ox + 40, oy + 15), (ox + 90, oy + 15), (ox + 90, oy + 50)]),
+            "waypoints": lambda: gf.route_spine(
+                a,
+                b,
+                [
+                    (ox + 40, oy),
+                    (ox + 40, oy + 15),
+                    (ox + 90, oy + 15),
+                    (ox + 90, oy + 50),
+                ],
+            ),
         }[plan]()
         try:
             if mat == "polygons":
                 gf.route(c, Spine(spine, a, b))
             elif mat == "builtin":
-                gf.routing.route_single(c, a, b, cross_section="strip", radius=10, waypoints=spine)
+                gf.routing.route_single(
+                    c, a, b, cross_section="strip", radius=10, waypoints=spine
+                )
             else:
                 gf.route(c, Spine(spine, a, b), jog_wg)
         except ValueError as error:
@@ -717,19 +872,31 @@ def plain(c, spines, radius=10.0):
     """The old built-in, re-expressed as two passes."""
     out = []
     for s in spines:
-        out += place(c, chain(
-            partial(place_bends_at_corners,
-                    bend=gf.components.bend_euler(radius=radius, cross_section=s.start.cross_section),
-                    bend_reflected=gf.components.bend_euler(radius=radius, angle=-90, cross_section=s.start.cross_section)),
-            partial(place_straights, straight=gf.components.straight),
-        ), [s])
+        out += place(
+            c,
+            chain(
+                partial(
+                    place_bends_at_corners,
+                    bend=gf.components.bend_euler(
+                        radius=radius, cross_section=s.start.cross_section
+                    ),
+                    bend_reflected=gf.components.bend_euler(
+                        radius=radius, angle=-90, cross_section=s.start.cross_section
+                    ),
+                ),
+                partial(place_straights, straight=gf.components.straight),
+            ),
+            [s],
+        )
     return out
 
 
 layouts = {}
 for name, config in (("old", None), ("new", plain.configure())):
     c = gf.Component(f"equivalence_{name}")
-    gf.routing.route_bundle(c, left, right, config=config, cross_section="strip", sort_ports=True)
+    gf.routing.route_bundle(
+        c, left, right, config=config, cross_section="strip", sort_ports=True
+    )
     print(f"{name}: {len(list(c.insts))} references, {mirrored(c)} mirrored")
     c.flatten()
     layouts[name] = c

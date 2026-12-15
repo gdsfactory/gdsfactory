@@ -69,8 +69,12 @@ class _Box:
         return self.x0 <= point[0] <= self.x1 and self.y0 <= point[1] <= self.y1
 
     def enlarged(self, distance: int) -> "_Box":
-        box = _Box.from_dbu(self.x0 - distance, self.y0 - distance,
-                            self.x1 + distance, self.y1 + distance)
+        box = _Box.from_dbu(
+            self.x0 - distance,
+            self.y0 - distance,
+            self.x1 + distance,
+            self.y1 + distance,
+        )
         return box
 
     def transformed(self, trans: _Trans) -> "_Box":
@@ -80,15 +84,24 @@ class _Box:
     def __and__(self, other: "_Box") -> "_Box":
         if self.empty() or other.empty():
             return _Box()
-        return _Box.from_dbu(max(self.x0, other.x0), max(self.y0, other.y0),
-                             min(self.x1, other.x1), min(self.y1, other.y1))
+        return _Box.from_dbu(
+            max(self.x0, other.x0),
+            max(self.y0, other.y0),
+            min(self.x1, other.x1),
+            min(self.y1, other.y1),
+        )
 
     def __iadd__(self, other):
         if isinstance(other, _Box):
             if other.empty():
                 return self
             if self.empty():
-                self.x0, self.y0, self.x1, self.y1 = other.x0, other.y0, other.x1, other.y1
+                self.x0, self.y0, self.x1, self.y1 = (
+                    other.x0,
+                    other.y0,
+                    other.x1,
+                    other.y1,
+                )
                 return self
             self.x0 = min(self.x0, other.x0)
             self.y0 = min(self.y0, other.y0)
@@ -169,9 +182,18 @@ class _Side:
 class _Router:
     """kfactory's `ManhattanRouter`: the router state `route_smart` builds."""
 
-    def __init__(self, r: int, separation: int, start: _Trans, end: _Trans,
-                 start_steps=(), end_steps=(), width: int = 0,
-                 start_index: int = 0, end_index: int = 0):
+    def __init__(
+        self,
+        r: int,
+        separation: int,
+        start: _Trans,
+        end: _Trans,
+        start_steps=(),
+        end_steps=(),
+        width: int = 0,
+        start_index: int = 0,
+        end_index: int = 0,
+    ):
         self.r = int(r)
         self.separation = int(separation)
         self.width = int(width)
@@ -322,7 +344,9 @@ def _route_p(sorted_routers, start_bbox: _Box, separation: int) -> None:
     _route_p_side(sorted_routers, start_bbox, separation, reverse_order=True)
 
 
-def _route_p_side(sorted_routers, start_bbox: _Box, separation: int, reverse_order: bool) -> None:
+def _route_p_side(
+    sorted_routers, start_bbox: _Box, separation: int, reverse_order: bool
+) -> None:
     box = _Box()
     extend = 0
     ordered = list(reversed(sorted_routers)) if reverse_order else list(sorted_routers)
@@ -348,7 +372,9 @@ def _route_p_side(sorted_routers, start_bbox: _Box, separation: int, reverse_ord
                 d_p = (br, br + ws)
             if contains_p or (abs(v[1]) < 2 * br and comparison):
                 route_to_bbox([router.start], start_bbox, separation, "full")
-                box += _Box(p1, router.start.t * d_p).enlarged(router.width // 2 + separation)
+                box += _Box(p1, router.start.t * d_p).enlarged(
+                    router.width // 2 + separation
+                )
                 extend += 1
             else:
                 _box = start_bbox.dup()
@@ -394,7 +420,9 @@ def _route_p_side(sorted_routers, start_bbox: _Box, separation: int, reverse_ord
             other.start.left()
 
 
-def _route_group(router_groups, separation: int, bbox: _Box, reverse: bool = False) -> None:
+def _route_group(
+    router_groups, separation: int, bbox: _Box, reverse: bool = False
+) -> None:
     for router_group in router_groups:
         delta = 0
         routers = reversed(router_group) if reverse else iter(router_group)
@@ -405,8 +433,14 @@ def _route_group(router_groups, separation: int, bbox: _Box, reverse: bool = Fal
                 router.auto_route()
 
 
-def _route_to_side(routers, clockwise: bool, bbox: _Box, separation: int,
-                   bbox_routing: str = "minimal", allow_sbends: bool = False) -> _Box:
+def _route_to_side(
+    routers,
+    clockwise: bool,
+    bbox: _Box,
+    separation: int,
+    bbox_routing: str = "minimal",
+    allow_sbends: bool = False,
+) -> _Box:
     bbox = bbox.dup()
 
     def sort_route(side) -> int:
@@ -452,9 +486,14 @@ def _route_to_side(routers, clockwise: bool, bbox: _Box, separation: int,
     return bbox
 
 
-def route_loosely(routers, separation: int, bbox_routing: str,
-                  start_bbox: _Box | None = None, end_bbox: _Box | None = None,
-                  allow_sbend: bool = False) -> None:
+def route_loosely(
+    routers,
+    separation: int,
+    bbox_routing: str,
+    start_bbox: _Box | None = None,
+    end_bbox: _Box | None = None,
+    allow_sbend: bool = False,
+) -> None:
     if start_bbox is None:
         start_bbox = _Box()
     if end_bbox is None:
@@ -465,13 +504,19 @@ def route_loosely(routers, separation: int, bbox_routing: str,
     angle = (routers[0].end.t.angle - 2) % 4
     sorted_routers = _sort_routers(routers)
     routers_per_angle = {0: [], 1: [], 2: [], 3: []}
-    route_to_bbox((r.start for r in sorted_routers), start_bbox, separation, bbox_routing)
+    route_to_bbox(
+        (r.start for r in sorted_routers), start_bbox, separation, bbox_routing
+    )
     for router in sorted_routers:
         routers_per_angle[(router.start.t.angle - angle + 2) % 4].append(router)
 
     def route_one_angle(key, clockwise, reverse):
         nonlocal router_start_box
-        group = list(reversed(routers_per_angle[key])) if reverse else list(routers_per_angle[key])
+        group = (
+            list(reversed(routers_per_angle[key]))
+            if reverse
+            else list(routers_per_angle[key])
+        )
         if not group:
             return
         delta = -group[0].width // 2
@@ -487,7 +532,10 @@ def route_loosely(routers, separation: int, bbox_routing: str,
             router_start_box += router.start.t * (router.width + separation, 0)
             router.start.left() if clockwise else router.start.right()
             route_to_bbox([router.start], router_start_box, separation, bbox_routing)
-            router_start_box += router.start.t * (router.r + router.width + separation, 0)
+            router_start_box += router.start.t * (
+                router.r + router.width + separation,
+                0,
+            )
             delta += router.width - router.width // 2 + separation
 
     route_one_angle(1, clockwise=True, reverse=True)
@@ -508,8 +556,9 @@ def route_loosely(routers, separation: int, bbox_routing: str,
             router.auto_route()
             s = 0
         elif y > 0:
-            r_bbox = _Box((router.start.t.x, router.start.t.y),
-                          (router.end.t.x, router.end.t.y)).enlarged(router.width)
+            r_bbox = _Box(
+                (router.start.t.x, router.start.t.y), (router.end.t.x, router.end.t.y)
+            ).enlarged(router.width)
             if s == -1:
                 if group:
                     reverse_groups.append(group)
@@ -529,8 +578,9 @@ def route_loosely(routers, separation: int, bbox_routing: str,
                 group_bbox = r_bbox
             s = 1
         else:
-            r_bbox = _Box((router.start.t.x, router.start.t.y),
-                          (router.end.t.x, router.end.t.y)).enlarged(router.width)
+            r_bbox = _Box(
+                (router.start.t.x, router.start.t.y), (router.end.t.x, router.end.t.y)
+            ).enlarged(router.width)
             if s in (1, 0):
                 if group:
                     forward_groups.append(group)
@@ -580,23 +630,35 @@ def _sort_transformations(transformations, target_side, box, split, clockwise):
             start_transformations = _sort_trans_bank(back)
         elif split == 0:
             if back_angle in (0, 2):
-                start_transformations = _sort_trans_bank([t for t in back if t.y < center[1]])
-                end_transformations = _sort_trans_bank([t for t in back if t.y >= center[1]])
+                start_transformations = _sort_trans_bank(
+                    [t for t in back if t.y < center[1]]
+                )
+                end_transformations = _sort_trans_bank(
+                    [t for t in back if t.y >= center[1]]
+                )
             else:
-                start_transformations = _sort_trans_bank([t for t in back if t.x < center[0]])
-                end_transformations = _sort_trans_bank([t for t in back if t.x >= center[0]])
+                start_transformations = _sort_trans_bank(
+                    [t for t in back if t.x < center[0]]
+                )
+                end_transformations = _sort_trans_bank(
+                    [t for t in back if t.x >= center[0]]
+                )
             end_transformations.reverse()
         else:
             end_transformations = _sort_trans_bank(back)
     for delta in (-1, 0, 1):
-        start_transformations.extend(_sort_trans_bank(by_dir[(target_side + delta) % 4]))
+        start_transformations.extend(
+            _sort_trans_bank(by_dir[(target_side + delta) % 4])
+        )
     transformations = start_transformations + end_transformations
     if not clockwise:
         transformations.reverse()
     return transformations
 
 
-def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, bboxes=()):
+def _bundle_block(
+    all_routers, widths, separation, bend90_radius, bbox_routing, bboxes=()
+):
     """The bundle grouping and routing shared by both `route_smart` paths."""
     router_bboxes = [
         _Box((r.start.t.x, r.start.t.y), (r.end.t.x, r.end.t.y)).enlarged(r.width // 2)
@@ -661,14 +723,18 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
         end_bbox += re.end.t * (-1, 0)
         _route_p(sorted_routers, start_bbox, separation)
         for r in router_bundle:
-            start_bbox += _Box(r.start.pts[0], (r.start.t.x, r.start.t.y)) + _Box.from_dbu(
-                0, -r.width // 2, 0, r.width // 2).transformed(r.start.t)
+            start_bbox += _Box(
+                r.start.pts[0], (r.start.t.x, r.start.t.y)
+            ) + _Box.from_dbu(0, -r.width // 2, 0, r.width // 2).transformed(r.start.t)
             end_bbox += _Box(r.end.pts[0], (r.end.t.x, r.end.t.y)) + _Box.from_dbu(
-                0, -r.width // 2, 0, r.width // 2).transformed(r.end.t)
+                0, -r.width // 2, 0, r.width // 2
+            ).transformed(r.end.t)
             if r.end.t.angle != end_angle:
                 raise ValueError("all end ports must have the same angle")
         if bbox_routing == "minimal":
-            route_to_bbox((r.start for r in sorted_routers), start_bbox, separation, "full")
+            route_to_bbox(
+                (r.start for r in sorted_routers), start_bbox, separation, "full"
+            )
             route_to_bbox((r.end for r in sorted_routers), end_bbox, separation, "full")
         if bboxes:
             for box in bboxes:
@@ -676,8 +742,12 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
                     start_bbox += box
                 if not (box & end_bbox).empty():
                     end_bbox += box
-        route_to_bbox((r.start for r in sorted_routers), start_bbox, separation, bbox_routing)
-        route_to_bbox((r.end for r in sorted_routers), end_bbox, separation, bbox_routing)
+        route_to_bbox(
+            (r.start for r in sorted_routers), start_bbox, separation, bbox_routing
+        )
+        route_to_bbox(
+            (r.end for r in sorted_routers), end_bbox, separation, bbox_routing
+        )
         bb_start2end = start_bbox.transformed(_Trans(0, 0, -angle))
         bb_end2start = end_bbox.transformed(_Trans(0, 0, -angle))
         if bb_start2end.left - bb_end2start.right > bend90_radius + sum(widths):
@@ -689,10 +759,20 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
             for side in end_routers:
                 average = (average[0] + side.tv[0], average[1] + side.tv[1])
             route_to_bbox(end_routers, end_bbox, separation, bbox_routing)
-            _route_to_side(end_routers, clockwise=average[1] > 0, bbox=end_bbox,
-                           separation=separation, bbox_routing=bbox_routing)
-            _route_to_side(end_routers, clockwise=average[1] > 0, bbox=end_bbox,
-                           separation=separation, bbox_routing=bbox_routing)
+            _route_to_side(
+                end_routers,
+                clockwise=average[1] > 0,
+                bbox=end_bbox,
+                separation=separation,
+                bbox_routing=bbox_routing,
+            )
+            _route_to_side(
+                end_routers,
+                clockwise=average[1] > 0,
+                bbox=end_bbox,
+                separation=separation,
+                bbox_routing=bbox_routing,
+            )
 
         router_groups = []
         group_angle = None
@@ -701,7 +781,9 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
             ang = router.start.t.angle
             if ang != group_angle:
                 if group_angle is not None:
-                    router_groups.append(((group_angle - target_angle) % 4, current_group))
+                    router_groups.append(
+                        ((group_angle - target_angle) % 4, current_group)
+                    )
                 group_angle = ang
                 current_group = []
             current_group.append(router)
@@ -727,11 +809,18 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
                     new_angle, new_routers = router_groups[i]
                     a = angle
                     if clockwise_routers:
-                        while (a not in (new_angle, 0)) if traverses0 else (a != new_angle):
+                        while (
+                            (a not in (new_angle, 0))
+                            if traverses0
+                            else (a != new_angle)
+                        ):
                             a = (a + 1) % 4
                             total_bbox += _route_to_side(
                                 [router.start for router in clockwise_routers],
-                                clockwise=True, bbox=start_bbox, separation=separation)
+                                clockwise=True,
+                                bbox=start_bbox,
+                                separation=separation,
+                            )
                     if new_angle <= angle:
                         if new_angle != 0:
                             i -= 1
@@ -744,7 +833,10 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
                         a = (a + 1) % 4
                         total_bbox += _route_to_side(
                             [router.start for router in clockwise_routers],
-                            clockwise=True, bbox=start_bbox, separation=separation)
+                            clockwise=True,
+                            bbox=start_bbox,
+                            separation=separation,
+                        )
             if i < len(router_groups) - 1:
                 angle = rg_angles[-1]
                 anticlockwise_routers = router_groups[-1][1].copy()
@@ -757,7 +849,10 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
                             a = (a - 1) % 4
                             total_bbox += _route_to_side(
                                 [router.start for router in anticlockwise_routers],
-                                clockwise=False, bbox=start_bbox, separation=separation)
+                                clockwise=False,
+                                bbox=start_bbox,
+                                separation=separation,
+                            )
                     if new_angle == 0:
                         anticlockwise_routers.extend(new_routers)
                         break
@@ -771,30 +866,67 @@ def _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, 
                         a = (a - 1) % 4
                         total_bbox += _route_to_side(
                             [router.start for router in anticlockwise_routers],
-                            clockwise=False, bbox=start_bbox, separation=separation)
-            route_to_bbox([router.start for router in sorted_routers], total_bbox,
-                          separation, bbox_routing)
-            route_loosely(sorted_routers, separation=separation, start_bbox=total_bbox,
-                          end_bbox=end_bbox, bbox_routing=bbox_routing)
+                            clockwise=False,
+                            bbox=start_bbox,
+                            separation=separation,
+                        )
+            route_to_bbox(
+                [router.start for router in sorted_routers],
+                total_bbox,
+                separation,
+                bbox_routing,
+            )
+            route_loosely(
+                sorted_routers,
+                separation=separation,
+                start_bbox=total_bbox,
+                end_bbox=end_bbox,
+                bbox_routing=bbox_routing,
+            )
         else:
             routers = router_groups[0][1]
             r = routers[0]
             if (target_angle - r.start.t.angle) % 4 == 2:
                 total_bbox = _route_to_side(
-                    [r.start for r in routers], clockwise=routers[0].start.tv[1] > 0,
-                    bbox=total_bbox, separation=separation)
+                    [r.start for r in routers],
+                    clockwise=routers[0].start.tv[1] > 0,
+                    bbox=total_bbox,
+                    separation=separation,
+                )
                 total_bbox = _route_to_side(
-                    [r.start for r in routers], clockwise=routers[0].start.tv[1] > 0,
-                    bbox=total_bbox, separation=separation)
-            route_to_bbox([router.start for router in router_bundle], total_bbox,
-                          separation, bbox_routing)
-            route_loosely(routers, separation=separation, start_bbox=total_bbox,
-                          end_bbox=end_bbox, bbox_routing=bbox_routing)
+                    [r.start for r in routers],
+                    clockwise=routers[0].start.tv[1] > 0,
+                    bbox=total_bbox,
+                    separation=separation,
+                )
+            route_to_bbox(
+                [router.start for router in router_bundle],
+                total_bbox,
+                separation,
+                bbox_routing,
+            )
+            route_loosely(
+                routers,
+                separation=separation,
+                start_bbox=total_bbox,
+                end_bbox=end_bbox,
+                bbox_routing=bbox_routing,
+            )
     return all_routers
 
 
-def route_smart(start_ports, end_ports, widths=None, bend90_radius=None, separation=None,
-                starts=(), ends=(), bboxes=None, sort_ports=False, bbox_routing="minimal"):
+def route_smart(
+    start_ports,
+    end_ports,
+    widths=None,
+    bend90_radius=None,
+    separation=None,
+    starts=(),
+    ends=(),
+    bboxes=None,
+    sort_ports=False,
+    bbox_routing="minimal",
+):
     """kfactory's `route_smart`, as the spine a router materializes.
 
     `start_ports`/`end_ports` are `(x, y, angle)` tuples or gdsfactory10 ports;
@@ -815,8 +947,17 @@ def route_smart(start_ports, end_ports, widths=None, bend90_radius=None, separat
     if sort_ports:
         w0 = widths[0]
         routers = [
-            _Router(bend90_radius, separation, s_t, e_t, start_steps=s, end_steps=e, width=w0,
-                    start_index=idx, end_index=idx)
+            _Router(
+                bend90_radius,
+                separation,
+                s_t,
+                e_t,
+                start_steps=s,
+                end_steps=e,
+                width=w0,
+                start_index=idx,
+                end_index=idx,
+            )
             for idx, (s, s_t, e, e_t) in enumerate(zip(starts, start_ts, ends, end_ts))
         ]
         start_ts = [router.start.t for router in routers]
@@ -868,23 +1009,35 @@ def route_smart(start_ports, end_ports, widths=None, bend90_radius=None, separat
 
         allowed = [(box, len(bundle)) for box, bundle in end_bundles]
         matches = []
-        for box, s_bundle in sorted(start_bundles, key=lambda item: (item[0].left, item[0].bottom)):
+        for box, s_bundle in sorted(
+            start_bundles, key=lambda item: (item[0].left, item[0].bottom)
+        ):
             block = len(s_bundle)
             center = box.center()
             potential = [item for item in allowed if item[1] == block]
             if not potential:
                 raise ValueError("the sorting algorithm cannot match the bundles")
-            match = min(potential, key=lambda item: (
-                abs(center[0] - item[0].center()[0]) + abs(center[1] - item[0].center()[1])))
+            match = min(
+                potential,
+                key=lambda item: (
+                    abs(center[0] - item[0].center()[0])
+                    + abs(center[1] - item[0].center()[1])
+                ),
+            )
             matches.append((box, match[0], block))
             allowed.remove(match)
 
         ordered_start = []
         ordered_end = []
         for start_box, end_box, _block in matches:
-            start_bundle = next(bundle for box, bundle in start_bundles if box is start_box)
+            start_bundle = next(
+                bundle for box, bundle in start_bundles if box is start_box
+            )
             end_bundle = next(bundle for box, bundle in end_bundles if box is end_box)
-            v = (start_box.center()[0] - end_box.center()[0], start_box.center()[1] - end_box.center()[1])
+            v = (
+                start_box.center()[0] - end_box.center()[0],
+                start_box.center()[1] - end_box.center()[1],
+            )
             end_angle = end_bundle[0].angle
             if end_angle == 0:
                 start_side = 0 if v[0] < 0 else 2
@@ -898,25 +1051,48 @@ def route_smart(start_ports, end_ports, widths=None, bend90_radius=None, separat
             else:
                 start_side = 3 if v[1] > 0 else 1
                 end_side = 3
-            ordered_end.extend(_sort_transformations(end_bundle, end_side, end_box, 1, False))
-            ordered_start.extend(_sort_transformations(start_bundle, start_side, start_box, 1, True))
+            ordered_end.extend(
+                _sort_transformations(end_bundle, end_side, end_box, 1, False)
+            )
+            ordered_start.extend(
+                _sort_transformations(start_bundle, start_side, start_box, 1, True)
+            )
 
         all_routers = []
         for ts, te, w, ss, es in zip(ordered_start, ordered_end, widths, starts, ends):
             s_router = start_mapping[id(ts)]
             e_router = end_mapping[id(te)]
-            all_routers.append(_Router(
-                bend90_radius, separation,
-                s_router.start_transformation,
-                e_router.end_transformation,
-                start_steps=ss, end_steps=es, width=w,
-                start_index=s_router.start_index, end_index=e_router.end_index))
+            all_routers.append(
+                _Router(
+                    bend90_radius,
+                    separation,
+                    s_router.start_transformation,
+                    e_router.end_transformation,
+                    start_steps=ss,
+                    end_steps=es,
+                    width=w,
+                    start_index=s_router.start_index,
+                    end_index=e_router.end_index,
+                )
+            )
     else:
         all_routers = []
-        for idx, (ts, te, w, ss, es) in enumerate(zip(start_ts, end_ts, widths, starts, ends)):
-            all_routers.append(_Router(bend90_radius, separation, ts, te,
-                                       start_steps=ss, end_steps=es, width=w,
-                                       start_index=idx, end_index=idx))
+        for idx, (ts, te, w, ss, es) in enumerate(
+            zip(start_ts, end_ts, widths, starts, ends)
+        ):
+            all_routers.append(
+                _Router(
+                    bend90_radius,
+                    separation,
+                    ts,
+                    te,
+                    start_steps=ss,
+                    end_steps=es,
+                    width=w,
+                    start_index=idx,
+                    end_index=idx,
+                )
+            )
 
     _bundle_block(all_routers, widths, separation, bend90_radius, bbox_routing, bboxes)
     return all_routers

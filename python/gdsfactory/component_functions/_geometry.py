@@ -80,7 +80,9 @@ def straight_points(length, npoints=2):
 
 def path_length(points):
     """The length along `points`: the sum of its segment lengths."""
-    return sum(math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:]))
+    return sum(
+        math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:])
+    )
 
 
 def join(*segments):
@@ -213,7 +215,10 @@ def _offset(points, cos_mid, sin_mid, sin_half, offset, start_angle, end_angle):
     for index, angle in ((0, start_angle), (-1, end_angle)):
         radians = math.radians(angle)
         x, y = points[index]
-        curve[index] = (x + math.sin(radians) * offsets[index], y - math.cos(radians) * offsets[index])
+        curve[index] = (
+            x + math.sin(radians) * offsets[index],
+            y - math.cos(radians) * offsets[index],
+        )
     return curve
 
 
@@ -239,7 +244,10 @@ def _distinct(points, tolerance=1e-9):
     """
     out = list(points[:1])
     for point in points[1:]:
-        if abs(point[0] - out[-1][0]) > tolerance or abs(point[1] - out[-1][1]) > tolerance:
+        if (
+            abs(point[0] - out[-1][0]) > tolerance
+            or abs(point[1] - out[-1][1]) > tolerance
+        ):
             out.append(point)
     return out
 
@@ -252,7 +260,17 @@ def _as_cross_section(value):
     return get_cross_section(_rehydrate(value))
 
 
-def sweep(component, points, cross_section, start_angle, end_angle, ports=("o1", "o2"), extra_ports=None, simplify=None, port_type=None):
+def sweep(
+    component,
+    points,
+    cross_section,
+    start_angle,
+    end_angle,
+    ports=("o1", "o2"),
+    extra_ports=None,
+    simplify=None,
+    port_type=None,
+):
     """Draw `cross_section` along `points`, one polygon per band, and add a port
     at each end facing out of the path: `Path.extrude` for a curve.
 
@@ -289,7 +307,9 @@ def sweep(component, points, cross_section, start_angle, end_angle, ports=("o1",
     # The caller's tolerance for a band wins over the profile's own
     # (gdsfactory's `cladding_simplify`).
     tolerances = {**dict(cross_section.simplify), **(simplify or {})}
-    for index, (layer, low, high) in (enumerate(cross_section.bands()) if len(curve) >= 2 else []):
+    for index, (layer, low, high) in (
+        enumerate(cross_section.bands()) if len(curve) >= 2 else []
+    ):
         if high <= low:
             continue
         right = _offset(curve, cos_mid, sin_mid, sin_half, high, start_angle, end_angle)
@@ -312,16 +332,41 @@ def sweep(component, points, cross_section, start_angle, end_angle, ports=("o1",
     if ports:
         first, last = ports
         # Without a `port_type` the ports carry the cross-section's domain.
-        component.add_port(first, *points[0], port_orientation(start_angle + 180), cross_section, port_type=port_type)
-        component.add_port(last, *points[-1], port_orientation(end_angle), cross_section, port_type=port_type)
-    for index, (first, last) in ((extra_ports or {}) if len(curve) >= 2 else {}).items():
+        component.add_port(
+            first,
+            *points[0],
+            port_orientation(start_angle + 180),
+            cross_section,
+            port_type=port_type,
+        )
+        component.add_port(
+            last,
+            *points[-1],
+            port_orientation(end_angle),
+            cross_section,
+            port_type=port_type,
+        )
+    for index, (first, last) in (
+        (extra_ports or {}) if len(curve) >= 2 else {}
+    ).items():
         layer, low, high = cross_section.bands()[index]
-        band = _offset(curve, cos_mid, sin_mid, sin_half, (low + high) / 2, start_angle, end_angle)
-        component.add_port(first, *band[0], port_orientation(start_angle + 180), gf.rect(layer, high - low))
-        component.add_port(last, *band[-1], port_orientation(end_angle), gf.rect(layer, high - low))
+        band = _offset(
+            curve, cos_mid, sin_mid, sin_half, (low + high) / 2, start_angle, end_angle
+        )
+        component.add_port(
+            first,
+            *band[0],
+            port_orientation(start_angle + 180),
+            gf.rect(layer, high - low),
+        )
+        component.add_port(
+            last, *band[-1], port_orientation(end_angle), gf.rect(layer, high - low)
+        )
 
 
-def sweep_varying(component, points, widths, cross_section, start_angle, end_angle, ports=("o1", "o2")):
+def sweep_varying(
+    component, points, widths, cross_section, start_angle, end_angle, ports=("o1", "o2")
+):
     """Draw a straight of a per-point `widths` along `points` (gdsfactory9's
     `Path.extrude(width_function=...)`): the core band's edges are offset from
     its centre by half the width at each point, and each other band at its
@@ -346,21 +391,46 @@ def sweep_varying(component, points, widths, cross_section, start_angle, end_ang
     bands = cross_section.bands()
     layer, low, high = bands[0]
     centre = (low + high) / 2
-    right = _offset(points, cos_mid, sin_mid, sin_half,
-                    [centre + width / 2 for width in widths], start_angle, end_angle)
-    left = _offset(points, cos_mid, sin_mid, sin_half,
-                   [centre - width / 2 for width in widths], start_angle, end_angle)
+    right = _offset(
+        points,
+        cos_mid,
+        sin_mid,
+        sin_half,
+        [centre + width / 2 for width in widths],
+        start_angle,
+        end_angle,
+    )
+    left = _offset(
+        points,
+        cos_mid,
+        sin_mid,
+        sin_half,
+        [centre - width / 2 for width in widths],
+        start_angle,
+        end_angle,
+    )
     component.add_polygon(right + left[::-1], layer)
     for band_layer, band_low, band_high in bands[1:]:
         if band_high <= band_low:
             continue
-        right = _offset(points, cos_mid, sin_mid, sin_half, band_high, start_angle, end_angle)
-        left = _offset(points, cos_mid, sin_mid, sin_half, band_low, start_angle, end_angle)
+        right = _offset(
+            points, cos_mid, sin_mid, sin_half, band_high, start_angle, end_angle
+        )
+        left = _offset(
+            points, cos_mid, sin_mid, sin_half, band_low, start_angle, end_angle
+        )
         component.add_polygon(right + left[::-1], band_layer)
     if ports:
         first, last = ports
-        component.add_port(first, *points[0], port_orientation(start_angle + 180), gf.rect(layer, widths[0]))
-        component.add_port(last, *points[-1], port_orientation(end_angle), gf.rect(layer, widths[-1]))
+        component.add_port(
+            first,
+            *points[0],
+            port_orientation(start_angle + 180),
+            gf.rect(layer, widths[0]),
+        )
+        component.add_port(
+            last, *points[-1], port_orientation(end_angle), gf.rect(layer, widths[-1])
+        )
 
 
 def _transition(kind, a, b, t):
@@ -374,7 +444,17 @@ def _transition(kind, a, b, t):
     raise ValueError(f"unknown transition {kind!r}")
 
 
-def transition_sweep(component, points, cross_section1, cross_section2, width_type, offset_type, start_angle, end_angle, ports=("o1", "o2")):
+def transition_sweep(
+    component,
+    points,
+    cross_section1,
+    cross_section2,
+    width_type,
+    offset_type,
+    start_angle,
+    end_angle,
+    ports=("o1", "o2"),
+):
     """Draw the transition from `cross_section1` to `cross_section2` along
     `points` (`gf.path.extrude_transition`): each band's width and centre
     move from the first profile's to the second's by `width_type` and
@@ -387,7 +467,12 @@ def transition_sweep(component, points, cross_section1, cross_section2, width_ty
     bands1, bands2 = cross_section1.bands(), cross_section2.bands()
     pairs = [(0, 0)]
     for layer in dict.fromkeys(band[0] for band in bands1[1:]):
-        pairs += list(zip([i for i, b in enumerate(bands1) if i and b[0] == layer], [i for i, b in enumerate(bands2) if i and b[0] == layer]))
+        pairs += list(
+            zip(
+                [i for i, b in enumerate(bands1) if i and b[0] == layer],
+                [i for i, b in enumerate(bands2) if i and b[0] == layer],
+            )
+        )
     lengths = [0.0]
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         lengths.append(lengths[-1] + math.hypot(x1 - x0, y1 - y0))
@@ -412,8 +497,24 @@ def transition_sweep(component, points, cross_section1, cross_section2, width_ty
         (layer1, low1, high1), (layer2, low2, high2) = bands1[i], bands2[j]
         offsets = _transition(offset_type, (low1 + high1) / 2, (low2 + high2) / 2, t)
         widths = _transition(width_type, high1 - low1, high2 - low2, t)
-        upper = _offset(points, cos_mid, sin_mid, sin_half, [o + w / 2 for o, w in zip(offsets, widths)], start_angle, end_angle)
-        lower = _offset(points, cos_mid, sin_mid, sin_half, [o - w / 2 for o, w in zip(offsets, widths)], start_angle, end_angle)
+        upper = _offset(
+            points,
+            cos_mid,
+            sin_mid,
+            sin_half,
+            [o + w / 2 for o, w in zip(offsets, widths)],
+            start_angle,
+            end_angle,
+        )
+        lower = _offset(
+            points,
+            cos_mid,
+            sin_mid,
+            sin_half,
+            [o - w / 2 for o, w in zip(offsets, widths)],
+            start_angle,
+            end_angle,
+        )
         if layer1 == layer2 and lengths[-1] > 1e-3:
             component.add_polygon(upper + lower[::-1], layer1)
     first, last = ports or (None, None)
@@ -441,14 +542,18 @@ def clockwise(ports):
     }
     result = []
     for direction in "WNES":
-        result += sorted((p for p in ports if side(p) == direction), key=order[direction])
+        result += sorted(
+            (p for p in ports if side(p) == direction), key=order[direction]
+        )
     return result
 
 
 def add_clockwise(component, ports, prefix="o"):
     """Adds copies of `ports` named `o1`, `o2`, ... in gdsfactory9's
     `auto_rename_ports` order (`clockwise`)."""
-    for index, (*_, port) in enumerate(clockwise([(p.x, p.y, p.angle, p) for p in ports])):
+    for index, (*_, port) in enumerate(
+        clockwise([(p.x, p.y, p.angle, p) for p in ports])
+    ):
         component.add_port(f"{prefix}{index + 1}", port=port)
 
 
@@ -473,8 +578,12 @@ def auto_rename_ports(component, optical, electrical):
     ports = list(component.ports)
     renamed = {}
     for names, prefix in ((optical, "o"), (electrical, "e")):
-        subset = [(index, port) for index, port in enumerate(ports) if port.name in names]
-        for order, (index, _) in enumerate(sorted(subset, key=lambda item: rename_clockwise_key(item[1])), start=1):
+        subset = [
+            (index, port) for index, port in enumerate(ports) if port.name in names
+        ]
+        for order, (index, _) in enumerate(
+            sorted(subset, key=lambda item: rename_clockwise_key(item[1])), start=1
+        ):
             renamed[index] = f"{prefix}{order}"
     component.clear_ports()
     by_name = {}
@@ -503,7 +612,9 @@ def _coincide(p, q):
     return _dbu(p.x) == _dbu(q.x) and _dbu(p.y) == _dbu(q.y)
 
 
-def electrical_port(component, name, x, y, angle, width, layer, port_type="electrical", link=None):
+def electrical_port(
+    component, name, x, y, angle, width, layer, port_type="electrical", link=None
+):
     """An electrical port: a `width`-wide built-in profile on `layer`.
 
     The band is built from the width's half-extents, as a named cross-section
@@ -608,7 +719,9 @@ def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
 
     def theta_of_s(s, Rc):
         """Accumulated angle along the TOP section."""
-        return (4 * Rc * theta_p * np.asarray(s) ** 3 - np.asarray(s) ** 4) / (16 * Rc**4 * theta_p**3)
+        return (4 * Rc * theta_p * np.asarray(s) ** 3 - np.asarray(s) ** 4) / (
+            16 * Rc**4 * theta_p**3
+        )
 
     def x0_y0(Rc):
         """Numerically integrate the Fresnel-like integrals for `Rc`."""
@@ -631,7 +744,9 @@ def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
         sign_changes = np.where(np.diff(np.sign(residuals)))[0]
         if len(sign_changes) == 0:
             raise RuntimeError("no root found for the TOPIC constraint")
-        Rc = _numerics.brentq(constraint, scanned[sign_changes[0]], scanned[sign_changes[0] + 1])
+        Rc = _numerics.brentq(
+            constraint, scanned[sign_changes[0]], scanned[sign_changes[0] + 1]
+        )
 
     x0, y0 = x0_y0(Rc)
 
@@ -654,14 +769,25 @@ def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
     x_top_prime = (dist * np.sin(theta_t - thetas))[::-1]
     y_top_prime = (radius - dist * np.cos(theta_t - thetas))[::-1]
 
-    points = list(zip(
-        np.concatenate([x_top, x_arc, x_top_prime]).tolist(),
-        np.concatenate([y_top, y_arc, y_top_prime]).tolist(),
-    ))
+    points = list(
+        zip(
+            np.concatenate([x_top, x_arc, x_top_prime]).tolist(),
+            np.concatenate([y_top, y_arc, y_top_prime]).tolist(),
+        )
+    )
     return points, Rc
 
 
-def transition_adiabatic(w1, w2, neff_w, wavelength=1.55, alpha=1.0, max_length=200, num_points_ODE=2000, substeps=20):
+def transition_adiabatic(
+    w1,
+    w2,
+    neff_w,
+    wavelength=1.55,
+    alpha=1.0,
+    max_length=200,
+    num_points_ODE=2000,
+    substeps=20,
+):
     """The optimal adiabatic transition from `w1` to `w2`: `gf.path.
     transition_adiabatic`, whose first-order ODE `dW/dx = alpha ·
     wavelength / (neff(W) · W)` scipy integrates with `odeint`. It is
@@ -677,7 +803,9 @@ def transition_adiabatic(w1, w2, neff_w, wavelength=1.55, alpha=1.0, max_length=
 
     widths = np.linspace(wmin, wmax, num_points_ODE * substeps + 1)
     integrand = neff_w(widths) * widths / (alpha * wavelength)
-    positions = np.concatenate([[0.0], np.cumsum(0.5 * (integrand[1:] + integrand[:-1]) * np.diff(widths))])
+    positions = np.concatenate(
+        [[0.0], np.cumsum(0.5 * (integrand[1:] + integrand[:-1]) * np.diff(widths))]
+    )
     x = np.linspace(0, max_length, num_points_ODE)
     solution = np.interp(x, positions, widths)
 

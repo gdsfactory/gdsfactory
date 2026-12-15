@@ -2,8 +2,20 @@ import gdsfactory as gf
 from gdsfactory.component_functions.pads.pad import pad
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def array(component="pad", columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, add_ports=True, centered=False, size=None, auto_rename_ports=False, post_process=None):
+def array(
+    component="pad",
+    columns=6,
+    rows=1,
+    column_pitch=150.0,
+    row_pitch=150.0,
+    add_ports=True,
+    centered=False,
+    size=None,
+    auto_rename_ports=False,
+    post_process=None,
+):
     """Returns a Component containing a regular array of references.
 
     For an editable array, use `Component.add_ref()` and change the reference's
@@ -47,4 +59,15 @@ def array(component="pad", columns=6, rows=1, column_pitch=150.0, row_pitch=150.
         promoted `{name}_{row}_{col}` (gdsfactory's `array`). gdsfactory's `size=(x,
         y)` picks `columns`/`rows` from the pitches.
     """
-    return cf.array(component=component, columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, add_ports=add_ports, centered=centered, size=size, auto_rename_ports=auto_rename_ports, post_process=post_process)
+    return cf.array(
+        component=component,
+        columns=columns,
+        rows=rows,
+        column_pitch=column_pitch,
+        row_pitch=row_pitch,
+        add_ports=add_ports,
+        centered=centered,
+        size=size,
+        auto_rename_ports=auto_rename_ports,
+        post_process=post_process,
+    )

@@ -4,8 +4,22 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_rectangular_arbitrary(gaps=(0.2,) * 10, widths=(0.5,) * 10, width_grating=11.0, length_taper=150.0, polarization='te', wavelength=1.55, layer_grating=None, layer_slab=None, slab_xmin=-1.0, slab_offset=1.0, fiber_angle=15, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_rectangular_arbitrary(
+    gaps=(0.2,) * 10,
+    widths=(0.5,) * 10,
+    width_grating=11.0,
+    length_taper=150.0,
+    polarization="te",
+    wavelength=1.55,
+    layer_grating=None,
+    layer_slab=None,
+    slab_xmin=-1.0,
+    slab_offset=1.0,
+    fiber_angle=15,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Grating coupler uniform with rectangular shape (not elliptical).
 
     Therefore it needs a longer taper.
@@ -63,4 +77,18 @@ def grating_coupler_rectangular_arbitrary(gaps=(0.2,) * 10, widths=(0.5,) * 10, 
         `slab_xmin` is accepted for compatibility but, as in gdsfactory9, the slab
         starts at `length_taper - slab_offset` when `layer_slab` is given.
     """
-    return cf.grating_coupler_rectangular_arbitrary(gaps=gaps, widths=widths, width_grating=width_grating, length_taper=length_taper, polarization=polarization, wavelength=wavelength, layer_grating=layer_grating, layer_slab=layer_slab, slab_xmin=slab_xmin, slab_offset=slab_offset, fiber_angle=fiber_angle, cross_section=cross_section, taper="taper")
+    return cf.grating_coupler_rectangular_arbitrary(
+        gaps=gaps,
+        widths=widths,
+        width_grating=width_grating,
+        length_taper=length_taper,
+        polarization=polarization,
+        wavelength=wavelength,
+        layer_grating=layer_grating,
+        layer_slab=layer_slab,
+        slab_xmin=slab_xmin,
+        slab_offset=slab_offset,
+        fiber_angle=fiber_angle,
+        cross_section=cross_section,
+        taper="taper",
+    )

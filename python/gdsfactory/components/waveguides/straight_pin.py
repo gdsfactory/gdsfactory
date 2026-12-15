@@ -3,8 +3,16 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import pin, pn
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='straight-pin')
-def straight_pin(length=500.0, cross_section: gf.cross_section.CrossSectionSpec="pin", via_stack='via_stack_slab_m3', via_stack_width=10.0, via_stack_spacing=2.0, taper='taper_strip_to_ridge'):
+
+@gf.cell(symbol="straight-pin")
+def straight_pin(
+    length=500.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "pin",
+    via_stack="via_stack_slab_m3",
+    via_stack_width=10.0,
+    via_stack_spacing=2.0,
+    taper="taper_strip_to_ridge",
+):
     """Returns rib waveguide with doping and via_stacks used for PN and PIN modulators.
 
     For PIN:
@@ -35,10 +43,25 @@ def straight_pin(length=500.0, cross_section: gf.cross_section.CrossSectionSpec=
         stack above and below (`top_`/`bot_` ports). gdsfactory9 takes the
         cross-section, via stack and taper as specs.
     """
-    return cf.straight_pin(length=length, cross_section=cross_section, via_stack=via_stack, via_stack_width=via_stack_width, via_stack_spacing=via_stack_spacing, taper=taper, straight="straight")
+    return cf.straight_pin(
+        length=length,
+        cross_section=cross_section,
+        via_stack=via_stack,
+        via_stack_width=via_stack_width,
+        via_stack_spacing=via_stack_spacing,
+        taper=taper,
+        straight="straight",
+    )
 
-@gf.cell(symbol='straight-pin')
-def straight_pn(length=2000.0, via_stack='via_stack_slab_m3', via_stack_width=10.0, via_stack_spacing=2.0, taper='taper_strip_to_ridge'):
+
+@gf.cell(symbol="straight-pin")
+def straight_pn(
+    length=2000.0,
+    via_stack="via_stack_slab_m3",
+    via_stack_width=10.0,
+    via_stack_spacing=2.0,
+    taper="taper_strip_to_ridge",
+):
     """`straight_pin` on the `pn` profile (gdsfactory9's alias).
 
     Args:
@@ -48,4 +71,11 @@ def straight_pn(length=2000.0, via_stack='via_stack_slab_m3', via_stack_width=10
         via_stack_spacing: spacing between via_stacks.
         taper: optional taper.
     """
-    return cf.straight_pn(length=length, via_stack=via_stack, via_stack_width=via_stack_width, via_stack_spacing=via_stack_spacing, taper=taper, straight_pin="straight_pin")
+    return cf.straight_pn(
+        length=length,
+        via_stack=via_stack,
+        via_stack_width=via_stack_width,
+        via_stack_spacing=via_stack_spacing,
+        taper=taper,
+        straight_pin="straight_pin",
+    )

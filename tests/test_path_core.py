@@ -16,6 +16,7 @@ from gdsfactory.difftest import difftest
 from gdsfactory.gpdk import LAYER
 from gdsfactory.path import Path, _parabolic_transition
 
+
 @pytest.mark.parametrize("insets", [(2, 0), (0, 1)])
 def test_curved_path_insets_preserve_endpoint_tangents(
     insets: tuple[float, float],
@@ -633,7 +634,6 @@ def test_bend_explicit_npoints_is_honored() -> None:
     assert len(gf.path.arc(radius=0.5, angle=90, npoints=4).points) == 4
 
 
-
 def looploop(num_pts: int = 1000) -> npt.NDArray[np.signedinteger[Any]]:
     """Simple limacon looping curve."""
     t = np.linspace(-np.pi, 0, num_pts)
@@ -748,4 +748,3 @@ def test_dynamic_taper_can_end_at_zero_without_a_port() -> None:
     )
     assert c.area((831, 0)) == 5
     assert len(c.ports) == 0
-

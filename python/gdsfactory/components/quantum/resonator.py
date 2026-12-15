@@ -1,7 +1,9 @@
 import gdsfactory as gf
 import numpy as np
 from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.analog.interdigital_capacitor import interdigital_capacitor
+from gdsfactory.component_functions.analog.interdigital_capacitor import (
+    interdigital_capacitor,
+)
 from gdsfactory.component_functions.bends.bend_circular import bend_circular
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.quantum._helpers import _place
@@ -10,9 +12,25 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import cpw
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.quantum.resonator import _add_meander, _meander_length
+from gdsfactory.component_functions.quantum.resonator import (
+    _add_meander,
+    _meander_length,
+)
+
+
 @gf.cell
-def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meander_width=200.0, coupling_gap=5.0, coupling_length=100.0, layer_metal='WG', layer_gap='SLAB150', port_type='electrical'):
+def resonator_cpw(
+    length=1000.0,
+    width=10.0,
+    gap=6.0,
+    meander_pitch=50.0,
+    meander_width=200.0,
+    coupling_gap=5.0,
+    coupling_length=100.0,
+    layer_metal="WG",
+    layer_gap="SLAB150",
+    port_type="electrical",
+):
     """Creates a half-wave coplanar waveguide (CPW) resonator.
 
     The resonator is a meandered coplanar waveguide: a center conductor on
@@ -41,10 +59,34 @@ def resonator_cpw(length=1000.0, width=10.0, gap=6.0, meander_pitch=50.0, meande
         straights and half turns, with a coupling arm of `coupling_gap` at each
         end; ports `input` and `output`.
     """
-    return cf.resonator_cpw(length=length, width=width, gap=gap, meander_pitch=meander_pitch, meander_width=meander_width, coupling_gap=coupling_gap, coupling_length=coupling_length, layer_metal=layer_metal, layer_gap=layer_gap, port_type=port_type, bend_circular="bend_circular", straight="straight")
+    return cf.resonator_cpw(
+        length=length,
+        width=width,
+        gap=gap,
+        meander_pitch=meander_pitch,
+        meander_width=meander_width,
+        coupling_gap=coupling_gap,
+        coupling_length=coupling_length,
+        layer_metal=layer_metal,
+        layer_gap=layer_gap,
+        port_type=port_type,
+        bend_circular="bend_circular",
+        straight="straight",
+    )
+
 
 @gf.cell
-def resonator_quarter_wave(length=2500.0, width=10.0, gap=6.0, short_stub_length=50.0, coupling_gap=5.0, coupling_length=100.0, layer_metal='WG', layer_gap='SLAB150', port_type='electrical'):
+def resonator_quarter_wave(
+    length=2500.0,
+    width=10.0,
+    gap=6.0,
+    short_stub_length=50.0,
+    coupling_gap=5.0,
+    coupling_length=100.0,
+    layer_metal="WG",
+    layer_gap="SLAB150",
+    port_type="electrical",
+):
     """Creates a quarter-wave coplanar waveguide resonator.
 
     A quarter-wave resonator is shorted at one end and has maximum electric field
@@ -69,10 +111,34 @@ def resonator_quarter_wave(length=2500.0, width=10.0, gap=6.0, short_stub_length
         between ground strips, with a coupling region and port `coupling` at its
         west end.
     """
-    return cf.resonator_quarter_wave(length=length, width=width, gap=gap, short_stub_length=short_stub_length, coupling_gap=coupling_gap, coupling_length=coupling_length, layer_metal=layer_metal, layer_gap=layer_gap, port_type=port_type, rectangle="rectangle")
+    return cf.resonator_quarter_wave(
+        length=length,
+        width=width,
+        gap=gap,
+        short_stub_length=short_stub_length,
+        coupling_gap=coupling_gap,
+        coupling_length=coupling_length,
+        layer_metal=layer_metal,
+        layer_gap=layer_gap,
+        port_type=port_type,
+        rectangle="rectangle",
+    )
+
 
 @gf.cell
-def resonator_lumped(capacitor_fingers=4, capacitor_finger_length=20.0, capacitor_finger_gap=2.0, capacitor_thickness=5.0, inductor_width=2.0, inductor_turns=3, inductor_radius=20.0, inductor_run=60.0, coupling_gap=5.0, layer_metal=(1, 0), port_type='electrical'):
+def resonator_lumped(
+    capacitor_fingers=4,
+    capacitor_finger_length=20.0,
+    capacitor_finger_gap=2.0,
+    capacitor_thickness=5.0,
+    inductor_width=2.0,
+    inductor_turns=3,
+    inductor_radius=20.0,
+    inductor_run=60.0,
+    coupling_gap=5.0,
+    layer_metal=(1, 0),
+    port_type="electrical",
+):
     """Creates a lumped element resonator: an interdigital capacitor in series with a meander inductor.
 
     The interdigital capacitor and the meander inductor are galvanically
@@ -100,4 +166,19 @@ def resonator_lumped(capacitor_fingers=4, capacitor_finger_length=20.0, capacito
         meander inductor, galvanically connected. Ports `input` (the capacitor's
         outer terminal) and `output` (the inductor's).
     """
-    return cf.resonator_lumped(capacitor_fingers=capacitor_fingers, capacitor_finger_length=capacitor_finger_length, capacitor_finger_gap=capacitor_finger_gap, capacitor_thickness=capacitor_thickness, inductor_width=inductor_width, inductor_turns=inductor_turns, inductor_radius=inductor_radius, inductor_run=inductor_run, coupling_gap=coupling_gap, layer_metal=layer_metal, port_type=port_type, bend_circular="bend_circular", interdigital_capacitor="interdigital_capacitor", straight="straight")
+    return cf.resonator_lumped(
+        capacitor_fingers=capacitor_fingers,
+        capacitor_finger_length=capacitor_finger_length,
+        capacitor_finger_gap=capacitor_finger_gap,
+        capacitor_thickness=capacitor_thickness,
+        inductor_width=inductor_width,
+        inductor_turns=inductor_turns,
+        inductor_radius=inductor_radius,
+        inductor_run=inductor_run,
+        coupling_gap=coupling_gap,
+        layer_metal=layer_metal,
+        port_type=port_type,
+        bend_circular="bend_circular",
+        interdigital_capacitor="interdigital_capacitor",
+        straight="straight",
+    )

@@ -3,9 +3,15 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.shapes.fractal import _sierpinski_triangle, _square_fractal, _FRACTALS
+from gdsfactory.component_functions.shapes.fractal import (
+    _sierpinski_triangle,
+    _square_fractal,
+    _FRACTALS,
+)
+
+
 @gf.cell
-def fractal(fractal_type='sierpinski_triangle', depth=4, size=100.0, layer='WG'):
+def fractal(fractal_type="sierpinski_triangle", depth=4, size=100.0, layer="WG"):
     """Returns a fractal pattern.
 
     Args:

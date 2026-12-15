@@ -1,6 +1,5 @@
 """waveguides.straight_pin: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.waveguides.straight import straight
@@ -13,7 +12,9 @@ def straight_pin(
     via_stack="via_stack_slab_m3",
     via_stack_width=10.0,
     via_stack_spacing=2.0,
-    taper="taper_strip_to_ridge", *, straight
+    taper="taper_strip_to_ridge",
+    *,
+    straight,
 ):
     """Returns rib waveguide with doping and via_stacks used for PN and PIN modulators.
 
@@ -69,7 +70,15 @@ def straight_pin(
     return c
 
 
-def straight_pn(length=2000.0, via_stack="via_stack_slab_m3", via_stack_width=10.0, via_stack_spacing=2.0, taper="taper_strip_to_ridge", *, straight_pin):
+def straight_pn(
+    length=2000.0,
+    via_stack="via_stack_slab_m3",
+    via_stack_width=10.0,
+    via_stack_spacing=2.0,
+    taper="taper_strip_to_ridge",
+    *,
+    straight_pin,
+):
     """`straight_pin` on the `pn` profile (gdsfactory9's alias).
 
     Args:
@@ -80,7 +89,19 @@ def straight_pn(length=2000.0, via_stack="via_stack_slab_m3", via_stack_width=10
         taper: optional taper.
     """
     c = gf.Component("straight_pn")
-    c.add_ports((c << gf.get_cell(straight_pin)(length=length, cross_section=pn(), via_stack=via_stack, via_stack_width=via_stack_width, via_stack_spacing=via_stack_spacing, taper=taper)).ports)
+    c.add_ports(
+        (
+            c
+            << gf.get_cell(straight_pin)(
+                length=length,
+                cross_section=pn(),
+                via_stack=via_stack,
+                via_stack_width=via_stack_width,
+                via_stack_spacing=via_stack_spacing,
+                taper=taper,
+            )
+        ).ports
+    )
     c.add_pin("bot", ["bot_e1", "bot_e2", "bot_e3", "bot_e4"])
     c.add_pin("top", ["top_e1", "top_e2", "top_e3", "top_e4"])
     return c

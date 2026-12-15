@@ -1,6 +1,5 @@
 """texts.text: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory._stub import stub
@@ -24,7 +23,9 @@ def text_lines(text="Chip\n01", size=0.4, layer="WG", *, text_rectangular):
     """
     c = gf.Component("text_lines")
     for i, line in enumerate(text.split("\n")):
-        (c << gf.get_cell(text_rectangular)(text=line, size=size, layer=layer)).movey(-6 * size * (i + 1))
+        (c << gf.get_cell(text_rectangular)(text=line, size=size, layer=layer)).movey(
+            -6 * size * (i + 1)
+        )
     return c
 
 
@@ -56,7 +57,12 @@ def text(text="abcd", size=10.0, position=(0.0, 0.0), justify="left", layer="WG"
                 xoffset += 500 * scaling
             elif 33 <= ascii_val <= 126:
                 for poly in GLYPH[ascii_val]:
-                    line_polys.append([(x * scaling + xoffset, y * scaling + yoffset) for x, y in poly])
+                    line_polys.append(
+                        [
+                            (x * scaling + xoffset, y * scaling + yoffset)
+                            for x, y in poly
+                        ]
+                    )
                 xoffset += (WIDTH[ascii_val] + INDENT[ascii_val]) * scaling
             else:
                 raise ValueError(f"No character with ascii value {ascii_val!r}")
@@ -69,7 +75,9 @@ def text(text="abcd", size=10.0, position=(0.0, 0.0), justify="left", layer="WG"
             elif justify == "center":
                 shift = position_x - (min(xs) + max(xs)) / 2
             else:
-                raise ValueError(f"justify = {justify!r} not in ('center', 'right', 'left')")
+                raise ValueError(
+                    f"justify = {justify!r} not in ('center', 'right', 'left')"
+                )
             for poly in line_polys:
                 points = [(x + shift, y) for x, y in poly]
                 # `GLYPH` stores each contour closed (its last point repeats the

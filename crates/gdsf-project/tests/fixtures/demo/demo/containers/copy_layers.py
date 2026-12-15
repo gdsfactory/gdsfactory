@@ -2,8 +2,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.shapes.cross import cross
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def copy_layers(factory='cross', layers=((1, 0), (2, 0)), flatten=False):
+def copy_layers(factory="cross", layers=((1, 0), (2, 0)), flatten=False):
     """Returns a component with the geometry copied in different layers.
 
     Args:

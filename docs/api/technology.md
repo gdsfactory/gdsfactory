@@ -35,7 +35,7 @@ ensure_six_digit_hex_color("#f0a")
 def lyp_to_dataclass(lyp_filepath: str | Path, overwrite: bool = True, sort_by_name: bool = True, map_name: str = 'LayerMapFab', output_filepath: Path | str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/technology/layer_map.py:90`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_map.py#L90)*
+*Source: [`python/gdsfactory/technology/layer_map.py:91`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_map.py#L91)*
 
 A Python `LayerMap` script from a KLayout `.lyp` file, as gdsfactory9's.
 

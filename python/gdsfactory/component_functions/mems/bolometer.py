@@ -1,6 +1,5 @@
 """mems.bolometer: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -9,7 +8,17 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
 
-def bolometer(absorber_width=20.0, absorber_length=20.0, leg_width=0.5, leg_length=15.0, n_legs=4, pad_width=5.0, pad_length=5.0, layer="WG", port_type="electrical"):
+def bolometer(
+    absorber_width=20.0,
+    absorber_length=20.0,
+    leg_width=0.5,
+    leg_length=15.0,
+    n_legs=4,
+    pad_width=5.0,
+    pad_length=5.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a bolometer thermal detector.
 
     A central absorber rectangle with thin L-shaped support legs extending
@@ -53,15 +62,47 @@ def bolometer(absorber_width=20.0, absorber_length=20.0, leg_width=0.5, leg_leng
             end_x = attach_x + sign * leg_length
             _box(c, lay, attach_x, attach_y - lhw, end_x, attach_y + lhw)
             pad_cx = end_x + sign * pad_length / 2
-            _box(c, lay, pad_cx - pad_length / 2, attach_y - pad_width / 2, pad_cx + pad_length / 2, attach_y + pad_width / 2)
-            electrical_port(c, f"e{i + 1}", pad_cx + sign * pad_length / 2, attach_y, 0 if sign > 0 else 180, pad_width, lay, port_type)
+            _box(
+                c,
+                lay,
+                pad_cx - pad_length / 2,
+                attach_y - pad_width / 2,
+                pad_cx + pad_length / 2,
+                attach_y + pad_width / 2,
+            )
+            electrical_port(
+                c,
+                f"e{i + 1}",
+                pad_cx + sign * pad_length / 2,
+                attach_y,
+                0 if sign > 0 else 180,
+                pad_width,
+                lay,
+                port_type,
+            )
         else:
             sign = np.sign(sin_a)
             end_y = attach_y + sign * leg_length
             _box(c, lay, attach_x - lhw, attach_y, attach_x + lhw, end_y)
             pad_cy = end_y + sign * pad_width / 2
-            _box(c, lay, attach_x - pad_length / 2, pad_cy - pad_width / 2, attach_x + pad_length / 2, pad_cy + pad_width / 2)
-            electrical_port(c, f"e{i + 1}", attach_x, pad_cy + sign * pad_width / 2, 90 if sign > 0 else 270, pad_length, lay, port_type)
+            _box(
+                c,
+                lay,
+                attach_x - pad_length / 2,
+                pad_cy - pad_width / 2,
+                attach_x + pad_length / 2,
+                pad_cy + pad_width / 2,
+            )
+            electrical_port(
+                c,
+                f"e{i + 1}",
+                attach_x,
+                pad_cy + sign * pad_width / 2,
+                90 if sign > 0 else 270,
+                pad_length,
+                lay,
+                port_type,
+            )
     for name in c.ports.names():
         c.add_pin(name, [name])
     return c

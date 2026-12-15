@@ -3,9 +3,23 @@ from gdsfactory.component_functions.grating_couplers.functions import _arbitrary
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.grating_couplers.grating_coupler_elliptical_lumerical import LUMERICAL, _lumerical
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_elliptical_lumerical(parameters=LUMERICAL, layer_slab='SLAB150', taper_angle=55.0, taper_length=12.24 + 0.36, fiber_angle=5.0, info=None, bias_gap=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+from gdsfactory.component_functions.grating_couplers.grating_coupler_elliptical_lumerical import (
+    LUMERICAL,
+    _lumerical,
+)
+
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_elliptical_lumerical(
+    parameters=LUMERICAL,
+    layer_slab="SLAB150",
+    taper_angle=55.0,
+    taper_length=12.24 + 0.36,
+    fiber_angle=5.0,
+    info=None,
+    bias_gap=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """Returns a grating coupler from lumerical inverse design 3D optimization.
 
     this is a wrapper of components.grating_coupler_elliptical_arbitrary
@@ -52,10 +66,27 @@ def grating_coupler_elliptical_lumerical(parameters=LUMERICAL, layer_slab='SLAB1
         widths. `parameters` is the input offset then gap/width pairs; the
         offset is recorded in `info["xinput"]`.
     """
-    return cf.grating_coupler_elliptical_lumerical(parameters=parameters, layer_slab=layer_slab, taper_angle=taper_angle, taper_length=taper_length, fiber_angle=fiber_angle, info=info, bias_gap=bias_gap, cross_section=cross_section)
+    return cf.grating_coupler_elliptical_lumerical(
+        parameters=parameters,
+        layer_slab=layer_slab,
+        taper_angle=taper_angle,
+        taper_length=taper_length,
+        fiber_angle=fiber_angle,
+        info=info,
+        bias_gap=bias_gap,
+        cross_section=cross_section,
+    )
 
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_elliptical_lumerical_etch70(layer_slab='SLAB150', taper_angle=55.0, taper_length=12.24 + 0.36, fiber_angle=5.0, bias_gap=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_elliptical_lumerical_etch70(
+    layer_slab="SLAB150",
+    taper_angle=55.0,
+    taper_length=12.24 + 0.36,
+    fiber_angle=5.0,
+    bias_gap=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     """`grating_coupler_elliptical_lumerical` for a 70 nm etch: the same
     geometry; gdsfactory9's differs only in its `info`.
 
@@ -78,4 +109,11 @@ def grating_coupler_elliptical_lumerical_etch70(layer_slab='SLAB150', taper_angl
         spiked: grating teeth include sharp spikes to avoid non-manhattan drc errors.
         cross_section: cross_section spec for waveguide port.
     """
-    return cf.grating_coupler_elliptical_lumerical_etch70(layer_slab=layer_slab, taper_angle=taper_angle, taper_length=taper_length, fiber_angle=fiber_angle, bias_gap=bias_gap, cross_section=cross_section)
+    return cf.grating_coupler_elliptical_lumerical_etch70(
+        layer_slab=layer_slab,
+        taper_angle=taper_angle,
+        taper_length=taper_length,
+        fiber_angle=fiber_angle,
+        bias_gap=bias_gap,
+        cross_section=cross_section,
+    )

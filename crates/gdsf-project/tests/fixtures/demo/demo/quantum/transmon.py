@@ -6,8 +6,22 @@ from gdsfactory.component_functions.shapes.circle import circle
 import gdsfactory.component_functions as cf
 
 from gdsfactory.component_functions.quantum.transmon import _junction_and_links
+
+
 @gf.cell
-def transmon(pad_width=200.0, pad_height=100.0, pad_gap=6.0, junction_width=0.15, junction_height=0.3, island_width=10.0, island_height=4.0, layer_metal='WG', layer_junction='SLAB150', layer_island='WG', port_type='electrical'):
+def transmon(
+    pad_width=200.0,
+    pad_height=100.0,
+    pad_gap=6.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    island_width=10.0,
+    island_height=4.0,
+    layer_metal="WG",
+    layer_junction="SLAB150",
+    layer_island="WG",
+    port_type="electrical",
+):
     """Creates a transmon qubit with Josephson junction.
 
     A transmon qubit consists of two capacitor pads connected by a Josephson junction.
@@ -33,10 +47,34 @@ def transmon(pad_width=200.0, pad_height=100.0, pad_gap=6.0, junction_width=0.15
         A transmon: two pads `pad_gap` apart about an island and a Josephson
         junction; ports `left_pad` and `right_pad` at the pads' outer edges.
     """
-    return cf.transmon(pad_width=pad_width, pad_height=pad_height, pad_gap=pad_gap, junction_width=junction_width, junction_height=junction_height, island_width=island_width, island_height=island_height, layer_metal=layer_metal, layer_junction=layer_junction, layer_island=layer_island, port_type=port_type, rectangle="rectangle")
+    return cf.transmon(
+        pad_width=pad_width,
+        pad_height=pad_height,
+        pad_gap=pad_gap,
+        junction_width=junction_width,
+        junction_height=junction_height,
+        island_width=island_width,
+        island_height=island_height,
+        layer_metal=layer_metal,
+        layer_junction=layer_junction,
+        layer_island=layer_island,
+        port_type=port_type,
+        rectangle="rectangle",
+    )
+
 
 @gf.cell
-def transmon_circular(pad_radius=100.0, pad_gap=6.0, junction_width=0.15, junction_height=0.3, island_radius=5.0, layer_metal='WG', layer_junction='SLAB150', layer_island='WG', port_type='electrical'):
+def transmon_circular(
+    pad_radius=100.0,
+    pad_gap=6.0,
+    junction_width=0.15,
+    junction_height=0.3,
+    island_radius=5.0,
+    layer_metal="WG",
+    layer_junction="SLAB150",
+    layer_island="WG",
+    port_type="electrical",
+):
     """Creates a circular transmon qubit with Josephson junction.
 
     A circular variant of the transmon qubit with circular capacitor pads.
@@ -58,4 +96,16 @@ def transmon_circular(pad_radius=100.0, pad_gap=6.0, junction_width=0.15, juncti
     Notes:
         A `transmon` with round pads and island.
     """
-    return cf.transmon_circular(pad_radius=pad_radius, pad_gap=pad_gap, junction_width=junction_width, junction_height=junction_height, island_radius=island_radius, layer_metal=layer_metal, layer_junction=layer_junction, layer_island=layer_island, port_type=port_type, circle="circle", rectangle="rectangle")
+    return cf.transmon_circular(
+        pad_radius=pad_radius,
+        pad_gap=pad_gap,
+        junction_width=junction_width,
+        junction_height=junction_height,
+        island_radius=island_radius,
+        layer_metal=layer_metal,
+        layer_junction=layer_junction,
+        layer_island=layer_island,
+        port_type=port_type,
+        circle="circle",
+        rectangle="rectangle",
+    )

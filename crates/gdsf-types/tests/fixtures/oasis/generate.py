@@ -114,12 +114,24 @@ def shapes():
         data += rep
         data += b"\x14" + bytes([0b0111_1111]) + u(60) + u(i) + u(2) + u(2)
         data += s(1000 * i) + s(6000) + rep
-    data += b"\x11" + bytes([0b0011_1000]) + s(0) + s(7000) + u(0)  # modal cell, repetition
-    data += b"\x12" + bytes([0b1011_0111]) + string("CHILD") + u(7) + bytes(
-        [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40]
-    ) + u(0) + u(45) + s(0) + s(8000)
+    data += (
+        b"\x11" + bytes([0b0011_1000]) + s(0) + s(7000) + u(0)
+    )  # modal cell, repetition
+    data += (
+        b"\x12"
+        + bytes([0b1011_0111])
+        + string("CHILD")
+        + u(7)
+        + bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40])
+        + u(0)
+        + u(45)
+        + s(0)
+        + s(8000)
+    )
     data += b"\x13" + bytes([0b0111_1011]) + u(0) + u(70) + u(1) + s(5) + s(9000)
-    data += b"\x13" + bytes([0b0101_1111]) + string("hi") + u(70) + u(2) + s(5) + s(9100)
+    data += (
+        b"\x13" + bytes([0b0101_1111]) + string("hi") + u(70) + u(2) + s(5) + s(9100)
+    )
     data += u(9) + u(0) + g(0, 50)  # repetition type 9 on the text
     data += b"\x02" + u(252) + b"\x00" * 252 + u(0)
     return data
@@ -139,7 +151,9 @@ def dump(path):
                     text = shape.to_s()
                 rows.append([cell.name, info.layer, info.datatype, text])
         for inst in cell.each_inst():
-            rows.append([cell.name, -1, -1, f"{inst.cell.name} {inst.cell_inst.to_s()}"])
+            rows.append(
+                [cell.name, -1, -1, f"{inst.cell.name} {inst.cell_inst.to_s()}"]
+            )
     return sorted(rows)
 
 

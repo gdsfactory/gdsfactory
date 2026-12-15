@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import CrossSectionSpec, LayerSpec, Port
@@ -15,10 +16,14 @@ from typing import Any
 import numpy as np
 
 from gdsfactory.path import Path, transition
+
+
 def _get_rotated_basis(theta):
     """Basis vectors rotated CCW by `theta` degrees, as gdsfactory9's."""
     theta = np.radians(theta)
-    return np.array([np.cos(theta), np.sin(theta)]), np.array([-np.sin(theta), np.cos(theta)])
+    return np.array([np.cos(theta), np.sin(theta)]), np.array(
+        [-np.sin(theta), np.cos(theta)]
+    )
 
 
 def path_straight(port1: Any, port2: Any) -> Path:
@@ -100,9 +105,7 @@ def path_U(port1: Any, port2: Any, length1: float = 200) -> Path:
     return Path(np.array([pt1, pt2, pt3, pt4]))
 
 
-def path_J(
-    port1: Any, port2: Any, length1: float = 200, length2: float = 200
-) -> Path:
+def path_J(port1: Any, port2: Any, length1: float = 200, length2: float = 200) -> Path:
     """Return waypoint path between port1 and port2 in a J shape.
 
     Useful when  orthogonal ports cannot be connected directly with an L shape.
@@ -240,9 +243,7 @@ def path_manhattan(port1: Any, port2: Any, radius: float) -> Path:
     return pts
 
 
-def path_Z(
-    port1: Any, port2: Any, length1: float = 100, length2: float = 100
-) -> Path:
+def path_Z(port1: Any, port2: Any, length1: float = 100, length2: float = 100) -> Path:
     """Return waypoint path between port1 and port2 in a Z shape.
 
     Ports can have any relative orientation.
@@ -295,11 +296,11 @@ def route_sharp(
     port1: Port,
     port2: Port,
     width: float | None = None,
-    path_type: str = 'manhattan',
+    path_type: str = "manhattan",
     manual_path: Path | None = None,
     layer: LayerSpec | None = None,
     cross_section: CrossSectionSpec | None = None,
-    port_names: tuple[str, str] = ('o1', 'o2'),
+    port_names: tuple[str, str] = ("o1", "o2"),
     length1: float | None = None,
     left1: float | None = None,
     length2: float | None = None,

@@ -7,6 +7,7 @@ elements through the Rust `Component.labels()`.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from pathlib import Path
     from typing import Iterable, Iterator
@@ -39,7 +40,7 @@ def _collect(gdspath, layer_label, prefixes):
 def find_labels(
     gdspath: PathType,
     layer_label: LayerSpec = (66, 0),
-    prefixes: Iterable[str] = ('opt-', 'elec-'),
+    prefixes: Iterable[str] = ("opt-", "elec-"),
 ) -> Iterator[tuple[str, float, float, float]]:
     """An iterator of `(text, x, y, angle)` labels, as gdsfactory9's.
 
@@ -74,7 +75,7 @@ def write_labels(
     gdspath: PathType,
     layer_label: LayerSpec = (66, 0),
     filepath: PathType | None = None,
-    prefixes: Iterable[str] = ('opt-', 'elec-'),
+    prefixes: Iterable[str] = ("opt-", "elec-"),
 ) -> Path:
     """Write a GDS's labels to a CSV, as gdsfactory9's.
 

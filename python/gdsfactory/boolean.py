@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
@@ -26,9 +27,19 @@ from gdsfactory._gdsf import boolean
     },
 )
 def get_ref_shapes(
-    ref: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference")],
+    ref: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference"
+        ),
+    ],
     layer_index: int,
-) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kf.kdb.Region")]:
+) -> Annotated[
+    list[NDArray[np.float64]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kf.kdb.Region"
+    ),
+]:
     """A component's shapes on a layer as a list of polygons, as gdsfactory9's.
 
     Re-modeled: gdsfactory10 has no klayout `Region` (so the result is the boundary

@@ -2,8 +2,16 @@ import gdsfactory as gf
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def litho_ruler(height=2.0, width=0.5, spacing=2.0, scale=(3, 1, 1, 1, 1, 2, 1, 1, 1, 1), num_marks=21, layer='WG'):
+def litho_ruler(
+    height=2.0,
+    width=0.5,
+    spacing=2.0,
+    scale=(3, 1, 1, 1, 1, 2, 1, 1, 1, 1),
+    num_marks=21,
+    layer="WG",
+):
     """Ruler structure for lithographic measurement.
 
     Includes marks of varying scales to allow for easy reading by eye.
@@ -22,4 +30,12 @@ def litho_ruler(height=2.0, width=0.5, spacing=2.0, scale=(3, 1, 1, 1, 1, 2, 1, 
         A ruler of `num_marks` marks, `spacing` apart, their heights cycling
         through `scale`.
     """
-    return cf.litho_ruler(height=height, width=width, spacing=spacing, scale=scale, num_marks=num_marks, layer=layer, rectangle="rectangle")
+    return cf.litho_ruler(
+        height=height,
+        width=width,
+        spacing=spacing,
+        scale=scale,
+        num_marks=num_marks,
+        layer=layer,
+        rectangle="rectangle",
+    )

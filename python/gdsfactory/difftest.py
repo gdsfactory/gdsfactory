@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from pathlib import Path
     from gdsfactory._gdsf import Component
@@ -163,11 +164,18 @@ def _comparison(old, new, test_name, *, region, stagger):
 @mirrors(
     "gdsfactory.difftest.read_top_cell",
     alternative={"arg0": "path"},
-    type_divergence={"return": "gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell"},
+    type_divergence={
+        "return": "gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell"
+    },
 )
 def read_top_cell(
     path: Path,
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell")]:
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell"
+    ),
+]:
     """The top cell of a GDS file, as a `Component`.
 
     Re-modeled: gdsfactory9 reads into a dedicated KCLayout; gdsfactory10 finds the cell
@@ -208,13 +216,18 @@ def read_top_cell(
 def xor(
     old: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")],
     new: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")],
-    test_name: str = '',
+    test_name: str = "",
     ignore_sliver_differences: bool | None = None,
     ignore_cell_name_differences: bool | None = None,
     ignore_label_differences: bool | None = None,
     stagger: bool = True,
     sliver_tolerance: int = 1,
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell")]:
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Component instead of gdsfactory9's kf.DKCell"
+    ),
+]:
     """The XOR of two components, as gdsfactory9's.
 
     Re-modeled: `old` and `new` are `Component`s (not KCLayouts). An empty
@@ -257,7 +270,9 @@ def xor(
     if ignore_cell_name_differences is None:
         ignore_cell_name_differences = True
     region = _xor_region(old, new, test_name)
-    same_names = ignore_cell_name_differences or _hierarchy_names(old) == _hierarchy_names(new)
+    same_names = ignore_cell_name_differences or _hierarchy_names(
+        old
+    ) == _hierarchy_names(new)
     if same_names and not region.layers() and float(region.area()) == 0.0:
         return gf.Component(name="xor_empty")
     return _comparison(old, new, test_name, region=region, stagger=stagger)
@@ -304,7 +319,7 @@ def diff(
     ref_file: PathType,
     run_file: PathType,
     xor: bool = True,
-    test_name: str = '',
+    test_name: str = "",
     ignore_sliver_differences: bool | None = None,
     ignore_cell_name_differences: bool | None = None,
     ignore_label_differences: bool | None = None,
@@ -355,12 +370,14 @@ def diff(
         (res.has_differences, round(res.layers[0].xor_area, 3))
         ```
     """
-    ignore_sliver_differences, ignore_cell_name_differences, ignore_label_differences = (
-        _resolve_ignores(
-            ignore_sliver_differences,
-            ignore_cell_name_differences,
-            ignore_label_differences,
-        )
+    (
+        ignore_sliver_differences,
+        ignore_cell_name_differences,
+        ignore_label_differences,
+    ) = _resolve_ignores(
+        ignore_sliver_differences,
+        ignore_cell_name_differences,
+        ignore_label_differences,
     )
     if sliver_tolerance < 0:
         raise ValueError(f"{sliver_tolerance=} must be positive")
@@ -432,7 +449,11 @@ def diff(
                 iou = intersection / union if union > 0 else 1.0
             else:
                 equivalent = False
-                where = "only exists in updated cell" if present_in == "run_only" else "missing from updated cell"
+                where = (
+                    "only exists in updated cell"
+                    if present_in == "run_only"
+                    else "missing from updated cell"
+                )
                 print(f"{test_name}: layer {layer[0]}/{layer[1]} {where}")
                 iou = 0.0
             (xmin, ymin), (xmax, ymax) = xor_component.dbbox()._bf()

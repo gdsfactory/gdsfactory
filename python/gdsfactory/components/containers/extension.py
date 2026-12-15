@@ -7,13 +7,30 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-from gdsfactory.component_functions.containers.extension import ExtendPortsOptions, line, move_polar_rad_copy
+from gdsfactory.component_functions.containers.extension import (
+    ExtendPortsOptions,
+    line,
+    move_polar_rad_copy,
+)
 from typing import Unpack
+
+
 @gf.cell
-def extend_ports(component="mmi1x2", length=5.0, cross_section: gf.cross_section.CrossSectionSpec=None, extension=None,
-                 port_names=None, extension_port_names=None, auto_taper=True,
-                 centered=False, allow_width_mismatch=False, port1=None, port2=None,
-                 port_type='optical', **kwargs: Unpack[ExtendPortsOptions]):
+def extend_ports(
+    component="mmi1x2",
+    length=5.0,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    extension=None,
+    port_names=None,
+    extension_port_names=None,
+    auto_taper=True,
+    centered=False,
+    allow_width_mismatch=False,
+    port1=None,
+    port2=None,
+    port_type="optical",
+    **kwargs: Unpack[ExtendPortsOptions],
+):
     """Returns a new component with some ports extended.
 
     You can define extension Spec
@@ -48,7 +65,19 @@ def extend_ports(component="mmi1x2", length=5.0, cross_section: gf.cross_section
         end is the new port). `auto_taper` plants a taper when the extension's
         width mismatches a port's; `centered` centres the copy on the origin.
     """
-    return cf.extend_ports(component=component, length=length, cross_section=cross_section, extension=extension,
-                              port_names=port_names, extension_port_names=extension_port_names, auto_taper=auto_taper,
-                              centered=centered, allow_width_mismatch=allow_width_mismatch, port1=port1, port2=port2,
-                              port_type=port_type, straight="straight", **kwargs)
+    return cf.extend_ports(
+        component=component,
+        length=length,
+        cross_section=cross_section,
+        extension=extension,
+        port_names=port_names,
+        extension_port_names=extension_port_names,
+        auto_taper=auto_taper,
+        centered=centered,
+        allow_width_mismatch=allow_width_mismatch,
+        port1=port1,
+        port2=port2,
+        port_type=port_type,
+        straight="straight",
+        **kwargs,
+    )

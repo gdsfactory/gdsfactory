@@ -1,6 +1,5 @@
 """couplers.coupler_asymmetric: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_s import bend_s
@@ -9,7 +8,9 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler_asymmetric(gap=0.234, dy=2.5, dx=10.0, cross_section="strip", *, bend_s, straight):
+def coupler_asymmetric(
+    gap=0.234, dy=2.5, dx=10.0, cross_section="strip", *, bend_s, straight
+):
     """Bend coupled to straight waveguide.
 
     Args:
@@ -37,7 +38,9 @@ def coupler_asymmetric(gap=0.234, dy=2.5, dx=10.0, cross_section="strip", *, ben
     c = gf.Component("coupler_asymmetric")
     layer, width = core(cross_section)
     wg = c << gf.get_cell(straight)(cross_section=cross_section)
-    bend = c << gf.get_cell(bend_s)(size=(dx, dy - gap - width), cross_section=cross_section)
+    bend = c << gf.get_cell(bend_s)(
+        size=(dx, dy - gap - width), cross_section=cross_section
+    )
     y = (width + gap) / 2
     bend.mirror_y()
     bend.xmin = 0

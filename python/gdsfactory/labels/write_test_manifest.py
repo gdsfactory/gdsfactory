@@ -8,6 +8,7 @@ and the parent's references, so `info`/`ports` columns are empty.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from pathlib import Path
     from typing import Iterable, Sequence
@@ -27,7 +28,15 @@ def write_test_manifest(
     component: Component,
     csvpath: str | Path,
     search_strings: Iterable[str] | None = None,
-    parameters: Sequence[str] = ('doe', 'analysis', 'analysis_parameters', 'measurement', 'measurement_parameters', 'ports_optical', 'ports_electrical'),
+    parameters: Sequence[str] = (
+        "doe",
+        "analysis",
+        "analysis_parameters",
+        "measurement",
+        "measurement_parameters",
+        "ports_optical",
+        "ports_electrical",
+    ),
     warn_if_missing: bool = True,
 ) -> None:
     """Write a CSV test manifest for a component, as gdsfactory9's.
@@ -70,7 +79,9 @@ def write_test_manifest(
             reference = references.get(name)
             x = reference.x if reference is not None else ""
             y = reference.y if reference is not None else ""
-            settings = instance.get("settings", {}) if isinstance(instance, dict) else {}
+            settings = (
+                instance.get("settings", {}) if isinstance(instance, dict) else {}
+            )
             values = [settings.get(key, "") for key in parameters]
             if warn_if_missing:
                 for key in parameters:

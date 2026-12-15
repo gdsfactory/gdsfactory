@@ -1,6 +1,5 @@
 """grating_couplers.grating_coupler_elliptical_trenches: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -11,7 +10,24 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def _trenches(name, polarization, taper_length, taper_angle, trenches_extra_angle, wavelength, fiber_angle, grating_line_width, neff, ncladding, layer_trench, p_start, n_periods, end_straight_length, taper, cross_section):
+def _trenches(
+    name,
+    polarization,
+    taper_length,
+    taper_angle,
+    trenches_extra_angle,
+    wavelength,
+    fiber_angle,
+    grating_line_width,
+    neff,
+    ncladding,
+    layer_trench,
+    p_start,
+    n_periods,
+    end_straight_length,
+    taper,
+    cross_section,
+):
     layer, wg_width = core(cross_section)
     sthc = np.sin(fiber_angle * np.pi / 180)
     d = neff**2 - ncladding**2 * sthc**2
@@ -22,21 +38,59 @@ def _trenches(name, polarization, taper_length, taper_angle, trenches_extra_angl
     c = gf.Component(name)
     trench = get_layer(layer_trench)
     for p in range(p_start, p_start + n_periods + 1):
-        _polygon(c, trench, _tooth(p * a1, p * b1, p * x1, period - grating_line_width, taper_angle + trenches_extra_angle))
+        _polygon(
+            c,
+            trench,
+            _tooth(
+                p * a1,
+                p * b1,
+                p * x1,
+                period - grating_line_width,
+                taper_angle + trenches_extra_angle,
+            ),
+        )
     p_taper = p_start - 1
     x_output = a1 * p_taper + x1 * p_taper - taper_length + grating_line_width / 2
     xmax = x_output + taper_length + n_periods * period + 3
     y = wg_width / 2 + np.tan(taper_angle / 2 * np.pi / 180) * xmax
-    flare = c << gf.get_component(taper, width1=wg_width, width2=float(2 * y), length=float(xmax + end_straight_length - x_output), cross_section=cross_section)
+    flare = c << gf.get_component(
+        taper,
+        width1=wg_width,
+        width2=float(2 * y),
+        length=float(xmax + end_straight_length - x_output),
+        cross_section=cross_section,
+    )
     flare.xmin = x_output
     c.add_port("o1", port=flare["o1"])
-    c.add_port("o2", float(np.round(taper_length + period * n_periods / 2, 3)), 0, 0, gf.rect(layer, 10.0))
+    c.add_port(
+        "o2",
+        float(np.round(taper_length + period * n_periods / 2, 3)),
+        0,
+        0,
+        gf.rect(layer, 10.0),
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
 
 
-def grating_coupler_elliptical_trenches(polarization="te", taper_length=16.6, taper_angle=30.0, trenches_extra_angle=9.0, wavelength=1.53, fiber_angle=15.0, grating_line_width=0.343, neff=2.638, ncladding=1.443, layer_trench="SHALLOW_ETCH", p_start=26, n_periods=30, end_straight_length=0.2, taper="taper", cross_section="strip"):
+def grating_coupler_elliptical_trenches(
+    polarization="te",
+    taper_length=16.6,
+    taper_angle=30.0,
+    trenches_extra_angle=9.0,
+    wavelength=1.53,
+    fiber_angle=15.0,
+    grating_line_width=0.343,
+    neff=2.638,
+    ncladding=1.443,
+    layer_trench="SHALLOW_ETCH",
+    p_start=26,
+    n_periods=30,
+    end_straight_length=0.2,
+    taper="taper",
+    cross_section="strip",
+):
     """Returns Grating coupler with defined trenches.
 
     Some foundries define the grating coupler by a shallow etch step (trenches)
@@ -75,10 +129,43 @@ def grating_coupler_elliptical_trenches(polarization="te", taper_length=16.6, ta
         the waveguide.
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _trenches("grating_coupler_elliptical_trenches", polarization, taper_length, taper_angle, trenches_extra_angle, wavelength, fiber_angle, grating_line_width, neff, ncladding, layer_trench, p_start, n_periods, end_straight_length, taper, cross_section)
+    return _trenches(
+        "grating_coupler_elliptical_trenches",
+        polarization,
+        taper_length,
+        taper_angle,
+        trenches_extra_angle,
+        wavelength,
+        fiber_angle,
+        grating_line_width,
+        neff,
+        ncladding,
+        layer_trench,
+        p_start,
+        n_periods,
+        end_straight_length,
+        taper,
+        cross_section,
+    )
 
 
-def grating_coupler_te(polarization="te", taper_length=16.6, taper_angle=35.0, trenches_extra_angle=9.0, wavelength=1.53, fiber_angle=15.0, grating_line_width=0.343, neff=2.638, ncladding=1.443, layer_trench="SHALLOW_ETCH", p_start=26, n_periods=30, end_straight_length=0.2, taper="taper", cross_section="strip"):
+def grating_coupler_te(
+    polarization="te",
+    taper_length=16.6,
+    taper_angle=35.0,
+    trenches_extra_angle=9.0,
+    wavelength=1.53,
+    fiber_angle=15.0,
+    grating_line_width=0.343,
+    neff=2.638,
+    ncladding=1.443,
+    layer_trench="SHALLOW_ETCH",
+    p_start=26,
+    n_periods=30,
+    end_straight_length=0.2,
+    taper="taper",
+    cross_section="strip",
+):
     """`grating_coupler_elliptical_trenches` for TE, fanning out at 35
     degrees.
 
@@ -109,10 +196,43 @@ def grating_coupler_te(polarization="te", taper_length=16.6, taper_angle=35.0, t
     ```
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _trenches("grating_coupler_te", polarization, taper_length, taper_angle, trenches_extra_angle, wavelength, fiber_angle, grating_line_width, neff, ncladding, layer_trench, p_start, n_periods, end_straight_length, taper, cross_section)
+    return _trenches(
+        "grating_coupler_te",
+        polarization,
+        taper_length,
+        taper_angle,
+        trenches_extra_angle,
+        wavelength,
+        fiber_angle,
+        grating_line_width,
+        neff,
+        ncladding,
+        layer_trench,
+        p_start,
+        n_periods,
+        end_straight_length,
+        taper,
+        cross_section,
+    )
 
 
-def grating_coupler_tm(polarization="tm", taper_length=16.6, taper_angle=30.0, trenches_extra_angle=9.0, wavelength=1.53, fiber_angle=15.0, grating_line_width=0.6, neff=1.8, ncladding=1.443, layer_trench="SHALLOW_ETCH", p_start=26, n_periods=30, end_straight_length=0.2, taper="taper", cross_section="strip"):
+def grating_coupler_tm(
+    polarization="tm",
+    taper_length=16.6,
+    taper_angle=30.0,
+    trenches_extra_angle=9.0,
+    wavelength=1.53,
+    fiber_angle=15.0,
+    grating_line_width=0.6,
+    neff=1.8,
+    ncladding=1.443,
+    layer_trench="SHALLOW_ETCH",
+    p_start=26,
+    n_periods=30,
+    end_straight_length=0.2,
+    taper="taper",
+    cross_section="strip",
+):
     """`grating_coupler_elliptical_trenches` for TM: wider lines and a lower
     effective index.
 
@@ -143,4 +263,21 @@ def grating_coupler_tm(polarization="tm", taper_length=16.6, taper_angle=30.0, t
     ```
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _trenches("grating_coupler_tm", polarization, taper_length, taper_angle, trenches_extra_angle, wavelength, fiber_angle, grating_line_width, neff, ncladding, layer_trench, p_start, n_periods, end_straight_length, taper, cross_section)
+    return _trenches(
+        "grating_coupler_tm",
+        polarization,
+        taper_length,
+        taper_angle,
+        trenches_extra_angle,
+        wavelength,
+        fiber_angle,
+        grating_line_width,
+        neff,
+        ncladding,
+        layer_trench,
+        p_start,
+        n_periods,
+        end_straight_length,
+        taper,
+        cross_section,
+    )

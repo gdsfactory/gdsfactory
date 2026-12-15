@@ -3,8 +3,14 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.circle import circle
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def fiber(core_diameter=10.0, cladding_diameter=125.0, layer_core='WG', layer_cladding='WGCLAD'):
+def fiber(
+    core_diameter=10.0,
+    cladding_diameter=125.0,
+    layer_core="WG",
+    layer_cladding="WGCLAD",
+):
     """Returns a fiber.
 
     Args:
@@ -17,4 +23,10 @@ def fiber(core_diameter=10.0, cladding_diameter=125.0, layer_core='WG', layer_cl
         A fiber's footprint: core and cladding circles, port `F0` at the
         centre.
     """
-    return cf.fiber(core_diameter=core_diameter, cladding_diameter=cladding_diameter, layer_core=layer_core, layer_cladding=layer_cladding, circle="circle")
+    return cf.fiber(
+        core_diameter=core_diameter,
+        cladding_diameter=cladding_diameter,
+        layer_core=layer_core,
+        layer_cladding=layer_cladding,
+        circle="circle",
+    )

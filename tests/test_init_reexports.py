@@ -46,7 +46,9 @@ def _allowed(node: ast.stmt) -> bool:
         return (
             isinstance(target, ast.Name)
             and target.id.startswith("_")
-            and isinstance(node.value, (ast.Dict, ast.Tuple, ast.List, ast.Set, ast.DictComp))
+            and isinstance(
+                node.value, (ast.Dict, ast.Tuple, ast.List, ast.Set, ast.DictComp)
+            )
         )
     return False
 
@@ -83,9 +85,11 @@ def test_every_init_is_re_exports_only():
 
 def test_the_machinery_imports_downward_only():
     # `_gdsf` is the compiled extension, not a `.py` file.
-    submodules = {"_gdsf"} | {path.stem for path in PACKAGE.glob("*.py")} | {
-        path.name for path in PACKAGE.iterdir() if (path / "__init__.py").exists()
-    }
+    submodules = (
+        {"_gdsf"}
+        | {path.stem for path in PACKAGE.glob("*.py")}
+        | {path.name for path in PACKAGE.iterdir() if (path / "__init__.py").exists()}
+    )
     order = {name: index for index, name in enumerate(MACHINERY)}
     offenders = []
     for name in MACHINERY:
@@ -99,7 +103,9 @@ def test_the_machinery_imports_downward_only():
                 for alias in node.names:
                     if alias.name not in submodules:
                         offenders.append(f"{name}: from gdsfactory import {alias.name}")
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("gdsfactory._"):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                "gdsfactory._"
+            ):
                 other = node.module.split(".")[1]
                 if other in order and order[other] >= order[name]:
                     offenders.append(f"{name} imports {other}, which is not below it")

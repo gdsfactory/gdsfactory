@@ -30,10 +30,15 @@ class StaleExtensionTests(unittest.TestCase):
         extension.__file__ = str(extension_path)
         package._gdsf = extension
         self.enterContext(mock.patch.object(bench, "ROOT", str(self.root)))
-        self.enterContext(mock.patch.dict(sys.modules, {
-            "gdsfactory": package,
-            "gdsfactory._gdsf": extension,
-        }))
+        self.enterContext(
+            mock.patch.dict(
+                sys.modules,
+                {
+                    "gdsfactory": package,
+                    "gdsfactory._gdsf": extension,
+                },
+            )
+        )
 
     def write_source(self, relative, modified):
         path = self.root / relative

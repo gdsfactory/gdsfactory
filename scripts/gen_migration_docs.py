@@ -48,8 +48,7 @@ def format_entry_note(entry: dict[str, object]) -> str:
         alternative = entry.get("alternative") or {}
         if alternative:
             parts.append(
-                "alternative: "
-                + ", ".join(f"{k}->{v}" for k, v in alternative.items())
+                "alternative: " + ", ".join(f"{k}->{v}" for k, v in alternative.items())
             )
         pending = entry.get("pending") or []
         if pending:
@@ -66,11 +65,13 @@ def format_entry_note(entry: dict[str, object]) -> str:
         return "; ".join(parts)
     return str(entry.get("note", ""))
 
+
 def load_ledger(text: str) -> list[tuple[str, dict[str, object]]]:
     """`(name, entry)` for every entry in `mirror.toml`, sorted by name."""
     data = tomllib.loads(text)
     names = data.get("names", {})
     return sorted(names.items(), key=lambda item: item[0])
+
 
 def fold(names: list[str]) -> tuple[list[str], dict[str, list[str]]]:
     """Collapse a re-export and its module sibling (one is a dotted prefix).
@@ -80,15 +81,14 @@ def fold(names: list[str]) -> tuple[list[str], dict[str, list[str]]]:
     kept: list[str] = []
     aliases: dict[str, list[str]] = {}
     for name in sorted(set(names), key=lambda n: (len(n), n)):
-        parent = next(
-            (k for k in kept if name == k or name.startswith(k + ".")), None
-        )
+        parent = next((k for k in kept if name == k or name.startswith(k + ".")), None)
         if parent is None:
             kept.append(name)
             aliases[name] = []
         else:
             aliases[parent].append(name)
     return kept, aliases
+
 
 def group(entries: list[tuple[str, dict[str, object]]]) -> list[tuple[str, list]]:
     """Group entries by note (the reason), largest group first."""
@@ -99,6 +99,7 @@ def group(entries: list[tuple[str, dict[str, object]]]) -> list[tuple[str, list]
     ordered = sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     return [(note, members) for note, members in ordered]
 
+
 def split_alternative(note: str) -> tuple[str, str | None]:
     """Split a removed note into its reason and its `use … instead` alternative."""
     match = re.search(r"\s*;?\s*use (.+?) instead", note)
@@ -106,9 +107,11 @@ def split_alternative(note: str) -> tuple[str, str | None]:
         return note[: match.start()].rstrip(" ;."), match.group(1)
     return note, None
 
+
 # ---------------------------------------------------------------------------
 # Renderers
 # ---------------------------------------------------------------------------
+
 
 def render_counts(entries: list[tuple[str, dict[str, object]]]) -> str:
     total = len(entries)
@@ -142,10 +145,9 @@ def render_counts(entries: list[tuple[str, dict[str, object]]]) -> str:
     for status, _ in STATUSES:
         if counts[status] == 0:
             continue
-        lines.append(
-            f"| {status} | {counts[status]} | {descriptions[status]} |"
-        )
+        lines.append(f"| {status} | {counts[status]} | {descriptions[status]} |")
     return "\n".join(lines)
+
 
 def render_name_index(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines = [
@@ -160,6 +162,7 @@ def render_name_index(entries: list[tuple[str, dict[str, object]]]) -> str:
         note = format_entry_note(entry).replace("|", "\\|")
         lines.append(f"| `{name}` | {kind} | {status_label} | {note} |")
     return "\n".join(lines)
+
 
 def render_alternatives(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines = [GEN_BANNER, ""]
@@ -181,6 +184,7 @@ def render_alternatives(entries: list[tuple[str, dict[str, object]]]) -> str:
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
+
 def render_removed(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines = [GEN_BANNER, ""]
     for note, members in group(entries):
@@ -196,6 +200,7 @@ def render_removed(entries: list[tuple[str, dict[str, object]]]) -> str:
             lines.append(f"| `{name}`{suffix} | {kinds[name]} |")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
 
 def render_partial(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines = [GEN_BANNER, ""]
@@ -247,9 +252,7 @@ def render_partial(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines.append("| name | removed |")
     lines.append("| --- | --- |")
     for name, kind, removed in sorted(removals, key=lambda r: r[0]):
-        joined = ", ".join(
-            f"`{param}` ({reason})" for param, reason in removed.items()
-        )
+        joined = ", ".join(f"`{param}` ({reason})" for param, reason in removed.items())
         lines.append(f"| `{name}` | {joined} |")
     lines.append("")
     lines.append("### Arguments under review")
@@ -303,9 +306,11 @@ def render_partial(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
+
 # ---------------------------------------------------------------------------
 # Marker filling
 # ---------------------------------------------------------------------------
+
 
 def fill(path: Path, key: str, body: str) -> bool:
     """Replace the ``key`` marked region of `path` with `body`."""
@@ -321,6 +326,7 @@ def fill(path: Path, key: str, body: str) -> bool:
         path.write_text(updated, encoding="utf-8")
         return True
     return False
+
 
 def main() -> int:
     entries = load_ledger(LEDGER.read_text(encoding="utf-8"))
@@ -354,6 +360,7 @@ def main() -> int:
 
     print(f"docs-gen: {len(entries)} names, {changed} page(s) updated")
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

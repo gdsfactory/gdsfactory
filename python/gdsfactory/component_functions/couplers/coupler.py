@@ -1,6 +1,5 @@
 """couplers.coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.bends.bend_s import bend_s
@@ -41,7 +40,14 @@ def coupler_straight(length=10.0, gap=0.27, cross_section="strip", *, straight):
     return c
 
 
-def coupler_symmetric(bend="bend_s", gap=0.234, dy=4.0, dx=10.0, cross_section="strip", allow_min_radius_violation=False):
+def coupler_symmetric(
+    bend="bend_s",
+    gap=0.234,
+    dy=4.0,
+    dx=10.0,
+    cross_section="strip",
+    allow_min_radius_violation=False,
+):
     r"""Two coupled straights with bends.
 
     Args:
@@ -73,7 +79,11 @@ def coupler_symmetric(bend="bend_s", gap=0.234, dy=4.0, dx=10.0, cross_section="
     c = gf.Component("coupler_symmetric")
     _, width = core(cross_section)
     y = (width + gap) / 2
-    bend_component = gf.get_cell(bend)(size=(dx, (dy - gap - width) / 2), cross_section=cross_section, allow_min_radius_violation=allow_min_radius_violation)
+    bend_component = gf.get_cell(bend)(
+        size=(dx, (dy - gap - width) / 2),
+        cross_section=cross_section,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     top = c << bend_component
     bot = c << bend_component
     bot.mirror_y()
@@ -90,7 +100,18 @@ def coupler_symmetric(bend="bend_s", gap=0.234, dy=4.0, dx=10.0, cross_section="
     return c
 
 
-def coupler(gap=0.236, length=20.0, dy=4.0, dx=10.0, cross_section="strip", allow_min_radius_violation=False, bend="bend_s", *, coupler_straight, coupler_symmetric):
+def coupler(
+    gap=0.236,
+    length=20.0,
+    dy=4.0,
+    dx=10.0,
+    cross_section="strip",
+    allow_min_radius_violation=False,
+    bend="bend_s",
+    *,
+    coupler_straight,
+    coupler_symmetric,
+):
     r"""Symmetric coupler.
 
     Args:
@@ -122,10 +143,19 @@ def coupler(gap=0.236, length=20.0, dy=4.0, dx=10.0, cross_section="strip", allo
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("coupler")
-    fan = gf.get_cell(coupler_symmetric)(gap=gap, dy=dy, dx=dx, cross_section=cross_section, bend=bend, allow_min_radius_violation=allow_min_radius_violation)
+    fan = gf.get_cell(coupler_symmetric)(
+        gap=gap,
+        dy=dy,
+        dx=dx,
+        cross_section=cross_section,
+        bend=bend,
+        allow_min_radius_violation=allow_min_radius_violation,
+    )
     right = c << fan
     left = c << fan
-    middle = c << gf.get_cell(coupler_straight)(length=length, gap=gap, cross_section=cross_section)
+    middle = c << gf.get_cell(coupler_straight)(
+        length=length, gap=gap, cross_section=cross_section
+    )
     left.connect("o2", middle["o1"])
     right.connect("o1", middle["o4"])
     c.add_port("o1", port=left["o3"])

@@ -84,8 +84,12 @@ def test_boolean_normalizes_overlapping_operands() -> None:
         layer,
     )
 
-    assert gf.boolean(a, union, operation="and", layer=layer).area() == pytest.approx(175)
+    assert gf.boolean(a, union, operation="and", layer=layer).area() == pytest.approx(
+        175
+    )
     assert gf.boolean(a, union, operation="xor", layer=layer).area() == pytest.approx(0)
     assert gf.boolean(a, union, operation="not", layer=layer).area() == pytest.approx(0)
     assert gf.boolean(union, a, operation="not", layer=layer).area() == pytest.approx(0)
-    assert gf.boolean(a, union, operation="or", layer=layer).area() == pytest.approx(175)
+    assert gf.boolean(a, union, operation="or", layer=layer).area() == pytest.approx(
+        175
+    )

@@ -12,7 +12,7 @@ import gen_api_docs
 
 
 def test_extract_docstring_example_parses_gdsf_and_python_fences() -> None:
-    doc = '''Snap a length to the 2x grid.
+    doc = """Snap a length to the 2x grid.
 
     Args:
         x: Value in um.
@@ -26,7 +26,7 @@ def test_extract_docstring_example_parses_gdsf_and_python_fences() -> None:
 
     Returns:
         Snapped value.
-    '''
+    """
     desc, ex = gen_api_docs.extract_docstring_example(doc)
     assert ex == "import gdsfactory as gf\n\ngf.snap.snap_to_grid2x(1.001)"
     assert "Snap a length" in desc
@@ -38,16 +38,16 @@ def test_generate_api_docs_writes_index_and_module_pages(tmp_path: Path) -> None
     pkg = tmp_path / "python/gdsfactory"
     pkg.mkdir(parents=True)
     (pkg / "demo_mod.py").write_text(
-        'from gdsfactory._migration import mirrors\n\n'
+        "from gdsfactory._migration import mirrors\n\n"
         '@mirrors("gdsfactory.demo_mod.hello", review=("unused",))\n'
-        'def hello(x=1):\n'
+        "def hello(x=1):\n"
         '    """Say hello.\n\n'
-        '    Example:\n'
-        '        ```gdsf\n'
-        '        1 + 1\n'
-        '        ```\n'
+        "    Example:\n"
+        "        ```gdsf\n"
+        "        1 + 1\n"
+        "        ```\n"
         '    """\n'
-        '    return x\n',
+        "    return x\n",
         encoding="utf-8",
     )
 

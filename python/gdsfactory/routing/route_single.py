@@ -10,11 +10,18 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Any, Sequence
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import ComponentSpec, CrossSectionSpec, LayerSpec, Port, WayPoints
+    from gdsfactory.typings import (
+        ComponentSpec,
+        CrossSectionSpec,
+        LayerSpec,
+        Port,
+        WayPoints,
+    )
 
 
 import gdsfactory as gf
@@ -218,7 +225,9 @@ def _takes_radius(bend):
     if settings is not None and not callable(bend):
         return settings.get("radius", None) is not None
     try:
-        parameter = inspect.signature(_factory(bend, "bend_euler")).parameters.get("radius")
+        parameter = inspect.signature(_factory(bend, "bend_euler")).parameters.get(
+            "radius"
+        )
     except (TypeError, ValueError):
         return False
     return parameter is not None and parameter.default is not None
@@ -243,7 +252,9 @@ def _require_bend_radius(cross_section, radius, bend):
         return
     if cross_section is None or not _takes_radius(bend):
         return
-    if isinstance(bend, functools.partial) and bend.keywords.get("allow_min_radius_violation"):
+    if isinstance(bend, functools.partial) and bend.keywords.get(
+        "allow_min_radius_violation"
+    ):
         return
     settings = getattr(bend, "settings", None)
     if (
@@ -342,7 +353,11 @@ def _require_bend_ports(port, bend, radius=None):
         _require_bend_ports(port, right, radius)
         return
     factory = _factory(bend, "bend_euler")
-    kwargs = {"radius": radius} if radius is not None and callable(factory) and _takes_radius(factory) else {}
+    kwargs = (
+        {"radius": radius}
+        if radius is not None and callable(factory) and _takes_radius(factory)
+        else {}
+    )
     sample = gf.get_component(factory, **kwargs)
     count = sum(
         1 for candidate in sample.ports if candidate.domain in ("unspecified", required)
@@ -413,7 +428,12 @@ def route_single(
     waypoints: WayPoints | None = None,
     steps: Sequence[dict[str, float]] | None = None,
     auto_taper: bool = True,
-) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]:
+) -> Annotated[
+    Spine,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute"
+    ),
+]:
     """Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
     The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
@@ -513,7 +533,9 @@ def route_single(
     if waypoints is not None:
         spine = _without_collinear(waypoints)
     else:
-        spine = route_manhattan(port1, port2, radius, start_straight_length, end_straight_length)
+        spine = route_manhattan(
+            port1, port2, radius, start_straight_length, end_straight_length
+        )
     from .route_bundle import Route
 
     before = len(list(component.insts))
@@ -521,7 +543,9 @@ def route_single(
     gf.route(component, routed, config)
     placed = list(component.insts)[before:]
     return Route(
-        routed.points, routed.start, routed.end,
+        routed.points,
+        routed.start,
+        routed.end,
         instances=tuple(placed),
         layer=getattr(port1, "layer", None),
         width=getattr(port1, "width", None),
@@ -583,7 +607,9 @@ def route_single_electrical(
         band = cross_section.bands()[0]
         layer = band[0]
         width = band[2] - band[1]
-    spine = _electrical_spine(port1, port2, width, start_straight_length, end_straight_length)
+    spine = _electrical_spine(
+        port1, port2, width, start_straight_length, end_straight_length
+    )
     previous = list(component.ports)
     gf.extrude(component, gf.rect(layer, width), spine)
     # A route adds no ports to the component (gdsfactory's does not either).
@@ -599,8 +625,14 @@ def route_single_electrical(
 def _electrical_spine(port1, port2, width, start_straight_length, end_straight_length):
     """kfactory's electrical backbone: `route_smart` with no bend radius."""
     routers = route_smart(
-        [_trans_of(port1)], [_trans_of(port2)],
-        widths=[_dbu(width)], bend90_radius=0, separation=0,
-        starts=[_dbu(start_straight_length)], ends=[_dbu(end_straight_length)],
+        [_trans_of(port1)],
+        [_trans_of(port2)],
+        widths=[_dbu(width)],
+        bend90_radius=0,
+        separation=0,
+        starts=[_dbu(start_straight_length)],
+        ends=[_dbu(end_straight_length)],
     )
-    return np.asarray([(_um(x), _um(y)) for x, y in routers[0].start.pts], dtype=np.float64)
+    return np.asarray(
+        [(_um(x), _um(y)) for x, y in routers[0].start.pts], dtype=np.float64
+    )

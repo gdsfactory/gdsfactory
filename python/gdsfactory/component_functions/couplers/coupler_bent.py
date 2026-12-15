@@ -1,6 +1,5 @@
 """couplers.coupler_bent: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -9,7 +8,16 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler_bent_half(gap=0.2, radius=26.0, length=8.6, width1=0.4, width2=0.4, length_straight=10.0, length_straight_exit=18.0, cross_section="strip"):
+def coupler_bent_half(
+    gap=0.2,
+    radius=26.0,
+    length=8.6,
+    width1=0.4,
+    width2=0.4,
+    length_straight=10.0,
+    length_straight_exit=18.0,
+    cross_section="strip",
+):
     """Returns Broadband SOI curved / straight directional coupler.
 
     Args:
@@ -39,16 +47,51 @@ def coupler_bent_half(gap=0.2, radius=26.0, length=8.6, width1=0.4, width2=0.4, 
     def run(length):
         return geometry.straight_points(length, 100), 0, 0
 
-    outer, outer_end = geometry.join(arc(radius_outer, -alpha), run(length), arc(radius_outer, alpha), run(length_straight_exit))
-    inner, inner_end = geometry.join(arc(radius_inner, -alpha), run(length), arc(radius_inner, -alpha), arc(radius_inner, 2 * alpha), run(length_straight))
+    outer, outer_end = geometry.join(
+        arc(radius_outer, -alpha),
+        run(length),
+        arc(radius_outer, alpha),
+        run(length_straight_exit),
+    )
+    inner, inner_end = geometry.join(
+        arc(radius_inner, -alpha),
+        run(length),
+        arc(radius_inner, -alpha),
+        arc(radius_inner, 2 * alpha),
+        run(length_straight),
+    )
     c = gf.Component("coupler_bent_half")
     dy_outer, dy_inner = (width1 + gap) / 2, -(width2 + gap) / 2
-    geometry.sweep(c, [(x, y + dy_outer) for x, y in outer], strip(width=width1), 0, outer_end, ports=("o1", "o3"))
-    geometry.sweep(c, [(x, y + dy_inner) for x, y in inner], strip(width=width2), 0, inner_end, ports=("o2", "o4"))
+    geometry.sweep(
+        c,
+        [(x, y + dy_outer) for x, y in outer],
+        strip(width=width1),
+        0,
+        outer_end,
+        ports=("o1", "o3"),
+    )
+    geometry.sweep(
+        c,
+        [(x, y + dy_inner) for x, y in inner],
+        strip(width=width2),
+        0,
+        inner_end,
+        ports=("o2", "o4"),
+    )
     return c
 
 
-def coupler_bent(gap=0.2, radius=26.0, length=8.6, width1=0.4, width2=0.4, length_straight=10.0, cross_section="strip", *, coupler_bent_half):
+def coupler_bent(
+    gap=0.2,
+    radius=26.0,
+    length=8.6,
+    width1=0.4,
+    width2=0.4,
+    length_straight=10.0,
+    cross_section="strip",
+    *,
+    coupler_bent_half,
+):
     """Returns Broadband SOI curved / straight directional coupler.
 
     based on: <https://doi.org/10.1038/s41598-017-07618-6>.
@@ -68,7 +111,15 @@ def coupler_bent(gap=0.2, radius=26.0, length=8.6, width1=0.4, width2=0.4, lengt
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("coupler_bent")
-    half = gf.get_cell(coupler_bent_half)(gap=gap, radius=radius, length=length, width1=width1, width2=width2, length_straight=length_straight, cross_section=cross_section)
+    half = gf.get_cell(coupler_bent_half)(
+        gap=gap,
+        radius=radius,
+        length=length,
+        width1=width1,
+        width2=width2,
+        length_straight=length_straight,
+        cross_section=cross_section,
+    )
     right = c << half
     left = (c << half).connect("o1", right["o1"], mirror=True)
     c.add_port("o1", port=left["o3"])

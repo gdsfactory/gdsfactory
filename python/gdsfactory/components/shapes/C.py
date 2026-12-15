@@ -3,8 +3,9 @@ from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def C(width=1.0, size=(10.0, 20.0), layer='WG', port_type='electrical'):
+def C(width=1.0, size=(10.0, 20.0), layer="WG", port_type="electrical"):
     """C geometry with ports on both ends.
 
     based on phidl.

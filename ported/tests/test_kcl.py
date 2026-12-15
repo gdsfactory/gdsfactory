@@ -40,7 +40,9 @@ class _FakeKFactory:
     layout = _FakeLayout
 
 
-@pytest.mark.decided("gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test")
+@pytest.mark.decided(
+    "gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test"
+)
 def test_temporary_kcl_preserves_body_exception_on_cleanup_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -54,7 +56,9 @@ def test_temporary_kcl_preserves_body_exception_on_cleanup_error(
     assert "temporary" not in _FakeLayout.kcls
 
 
-@pytest.mark.decided("gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test")
+@pytest.mark.decided(
+    "gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test"
+)
 def test_temporary_kcl_raises_cleanup_error_after_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -68,7 +72,9 @@ def test_temporary_kcl_raises_cleanup_error_after_success(
     assert "temporary" not in _FakeLayout.kcls
 
 
-@pytest.mark.decided("gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test")
+@pytest.mark.decided(
+    "gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test"
+)
 def test_temporary_kcl_does_not_unregister_replaced_entry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

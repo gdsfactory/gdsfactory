@@ -5,8 +5,24 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='grating-coupler')
-def grating_coupler_rectangular(n_periods=20, period=0.75, fill_factor=0.5, width_grating=11.0, length_taper=150.0, polarization='te', wavelength=1.55, taper='taper', layer_slab='SLAB150', layer_grating=None, fiber_angle=15, slab_xmin=-1.0, slab_offset=1.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="grating-coupler")
+def grating_coupler_rectangular(
+    n_periods=20,
+    period=0.75,
+    fill_factor=0.5,
+    width_grating=11.0,
+    length_taper=150.0,
+    polarization="te",
+    wavelength=1.55,
+    taper="taper",
+    layer_slab="SLAB150",
+    layer_grating=None,
+    fiber_angle=15,
+    slab_xmin=-1.0,
+    slab_offset=1.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Grating coupler with rectangular shapes (not elliptical).
 
     Needs longer taper than elliptical.
@@ -67,4 +83,19 @@ def grating_coupler_rectangular(n_periods=20, period=0.75, fill_factor=0.5, widt
         compatibility but, as in gdsfactory9, the slab starts at `length_taper -
         slab_offset` when `layer_slab` is given.
     """
-    return cf.grating_coupler_rectangular(n_periods=n_periods, period=period, fill_factor=fill_factor, width_grating=width_grating, length_taper=length_taper, polarization=polarization, wavelength=wavelength, taper=taper, layer_slab=layer_slab, layer_grating=layer_grating, fiber_angle=fiber_angle, slab_xmin=slab_xmin, slab_offset=slab_offset, cross_section=cross_section)
+    return cf.grating_coupler_rectangular(
+        n_periods=n_periods,
+        period=period,
+        fill_factor=fill_factor,
+        width_grating=width_grating,
+        length_taper=length_taper,
+        polarization=polarization,
+        wavelength=wavelength,
+        taper=taper,
+        layer_slab=layer_slab,
+        layer_grating=layer_grating,
+        fiber_angle=fiber_angle,
+        slab_xmin=slab_xmin,
+        slab_offset=slab_offset,
+        cross_section=cross_section,
+    )

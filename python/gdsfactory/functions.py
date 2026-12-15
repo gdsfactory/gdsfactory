@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Literal, Sequence
     from numpy.typing import NDArray
@@ -76,9 +77,7 @@ def angles_rad(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
         ```
     """
     rolled = np.roll(pts, -1, 0)
-    return np.array(
-        np.arctan2(rolled[:, 1] - pts[:, 1], rolled[:, 0] - pts[:, 0])
-    )
+    return np.array(np.arctan2(rolled[:, 1] - pts[:, 1], rolled[:, 0] - pts[:, 0]))
 
 
 @mirrors("gdsfactory.functions.area")
@@ -338,7 +337,12 @@ def get_layers(component: Component) -> list[tuple[int, int]]:
     },
 )
 def get_point_inside(
-    component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    component_or_instance: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     layer: LayerSpec,
 ) -> NDArray[np.floating[Any]]:
     """A point inside a component's geometry on `layer`, as gdsfactory9's.
@@ -375,12 +379,27 @@ def get_point_inside(
     },
 )
 def get_polygons(
-    component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference")],
+    component_or_instance: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference"
+        ),
+    ],
     merge: bool = False,
-    by: Literal["index", "name", "tuple"] = 'index',
+    by: Literal["index", "name", "tuple"] = "index",
     layers: LayerSpecs | None = None,
-    smooth: Annotated[float | None, MirrorRemoved("gdsfactory10 has no polygon-smoothing primitive (gdsfactory9 calls KLayout Region.smooth); get_polygons returns the raw boundaries")] = None,
-) -> Annotated[dict[tuple[int, int] | str, list[NDArray[np.float64]]], MirrorTypeDivergence("gdsfactory10 returns dict[tuple[int, int] | str, list[NDArray[np.float64]]] instead of gdsfactory9's GetPolygonsResult (kdb.Polygon lists)")]:
+    smooth: Annotated[
+        float | None,
+        MirrorRemoved(
+            "gdsfactory10 has no polygon-smoothing primitive (gdsfactory9 calls KLayout Region.smooth); get_polygons returns the raw boundaries"
+        ),
+    ] = None,
+) -> Annotated[
+    dict[tuple[int, int] | str, list[NDArray[np.float64]]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns dict[tuple[int, int] | str, list[NDArray[np.float64]]] instead of gdsfactory9's GetPolygonsResult (kdb.Polygon lists)"
+    ),
+]:
     """A dict of polygons per layer, as gdsfactory9's `get_polygons`.
 
     Re-modeled: gdsfactory10 has no klayout `Region`; the value is a list of point
@@ -409,7 +428,9 @@ def get_polygons(
     from gdsfactory.pdk import get_layer_name, get_layer_tuple
 
     if not hasattr(component_or_instance, "polygons"):
-        raise TypeError("gdsfactory10's get_polygons reads a Component, not a reference")
+        raise TypeError(
+            "gdsfactory10's get_polygons reads a Component, not a reference"
+        )
     # The Rust reader flattens, so a referenced cell's polygons count too.
     flattened = component_or_instance.get_polygons(
         merge=merge, by="tuple", layers=layers
@@ -429,10 +450,15 @@ def get_polygons(
     },
 )
 def get_polygons_points(
-    component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    component_or_instance: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     merge: bool = False,
     scale: float | None = None,
-    by: Literal['index', 'name', 'tuple'] = 'index',
+    by: Literal["index", "name", "tuple"] = "index",
     layers: LayerSpecs | None = None,
 ) -> dict[int | str | tuple[int, int], list[NDArray[np.floating[Any]]]]:
     """A dict with a list of point arrays per layer, as gdsfactory9's.
@@ -460,7 +486,9 @@ def get_polygons_points(
         component_or_instance=component_or_instance, merge=merge, by=by, layers=layers
     )
     scale = scale or 1
-    return {layer: [scale * points for points in value] for layer, value in polygons.items()}
+    return {
+        layer: [scale * points for points in value] for layer, value in polygons.items()
+    }
 
 
 removed(
@@ -472,7 +500,6 @@ removed(
 
 def __getattr__(name: str) -> Any:
     return module_getattr(__name__, name)
-
 
 
 @mirrors("gdsfactory.functions.mirror")
@@ -554,7 +581,7 @@ def move_port(
 @mirrors("gdsfactory.functions.move_port_to_zero")
 def move_port_to_zero(
     component: Component,
-    port_name: str = 'o1',
+    port_name: str = "o1",
     mirror: bool = False,
 ) -> Component:
     """A container with `component` referenced so `port_name` sits at (0, 0),
@@ -684,7 +711,12 @@ def radius_of_curvature(
 
 def _bbox(polygon):
     points = np.asarray(polygon, dtype=float)
-    return (points[:, 0].min(), points[:, 1].min(), points[:, 0].max(), points[:, 1].max())
+    return (
+        points[:, 0].min(),
+        points[:, 1].min(),
+        points[:, 0].max(),
+        points[:, 1].max(),
+    )
 
 
 def _intersects(a, b):
@@ -765,14 +797,18 @@ def remove_shapes_near_exclusion(
     for polygon in out.polygons(target):
         shapes.add_polygon(polygon, target)
     if remove_entire_shapes:
-        merged = boolean(shapes, shapes, "or", layer=target, layer1=target, layer2=target)
+        merged = boolean(
+            shapes, shapes, "or", layer=target, layer1=target, layer2=target
+        )
         halo_boxes = [_bbox(p) for p in halo.polygons(exclusion)]
         kept = []
         for polygon in merged.polygons(target):
             if any(_intersects(_bbox(polygon), box) for box in halo_boxes):
                 piece = Component()
                 piece.add_polygon(polygon, target)
-                hit = boolean(piece, halo, "and", layer=target, layer1=target, layer2=exclusion)
+                hit = boolean(
+                    piece, halo, "and", layer=target, layer1=target, layer2=exclusion
+                )
                 if hit.area(target) > 0:
                     continue
             kept.append(polygon)
@@ -949,7 +985,11 @@ def trim(
 
     clip = np.asarray(domain, dtype=float)
     # Normalize to counter-clockwise so the clip test is orientation-agnostic.
-    signed = float(np.sum(clip[:, 0] * np.roll(clip[:, 1], -1) - np.roll(clip[:, 0], -1) * clip[:, 1]))
+    signed = float(
+        np.sum(
+            clip[:, 0] * np.roll(clip[:, 1], -1) - np.roll(clip[:, 0], -1) * clip[:, 1]
+        )
+    )
     if signed < 0:
         clip = clip[::-1]
     c = Component()

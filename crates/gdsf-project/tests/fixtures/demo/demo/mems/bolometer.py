@@ -5,8 +5,19 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def bolometer(absorber_width=20.0, absorber_length=20.0, leg_width=0.5, leg_length=15.0, n_legs=4, pad_width=5.0, pad_length=5.0, layer='WG', port_type='electrical'):
+def bolometer(
+    absorber_width=20.0,
+    absorber_length=20.0,
+    leg_width=0.5,
+    leg_length=15.0,
+    n_legs=4,
+    pad_width=5.0,
+    pad_length=5.0,
+    layer="WG",
+    port_type="electrical",
+):
     """Returns a bolometer thermal detector.
 
     A central absorber rectangle with thin L-shaped support legs extending
@@ -27,4 +38,14 @@ def bolometer(absorber_width=20.0, absorber_length=20.0, leg_width=0.5, leg_leng
         A square absorber held by `n_legs` legs spread round it, each ending
         in a pad with a port `e<i>`.
     """
-    return cf.bolometer(absorber_width=absorber_width, absorber_length=absorber_length, leg_width=leg_width, leg_length=leg_length, n_legs=n_legs, pad_width=pad_width, pad_length=pad_length, layer=layer, port_type=port_type)
+    return cf.bolometer(
+        absorber_width=absorber_width,
+        absorber_length=absorber_length,
+        leg_width=leg_width,
+        leg_length=leg_length,
+        n_legs=n_legs,
+        pad_width=pad_width,
+        pad_length=pad_length,
+        layer=layer,
+        port_type=port_type,
+    )

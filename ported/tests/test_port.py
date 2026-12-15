@@ -6,7 +6,6 @@ from pytest_regressions.data_regression import DataRegressionFixture
 import gdsfactory as gf
 
 
-
 @pytest.mark.accepted_divergence(
     "gdsfactory10 derives `Port.info` from the port's cross-section reference rather than storing a writable map on the port model (a re-model)"
 )
@@ -36,4 +35,3 @@ def test_add_port_preserves_info() -> None:
     # mutable info values are deep-copied, not shared with the source port
     promoted.info["tags"].append("c")
     assert child.ports["signal"].info["tags"] == ["a", "b"]
-

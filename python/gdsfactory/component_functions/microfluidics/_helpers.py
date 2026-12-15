@@ -1,6 +1,5 @@
 """microfluidics._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -22,10 +21,29 @@ def _reservoirs(c, lay, centres, radius, n_points):
         return
     angles = np.linspace(0, 2 * np.pi, n_points, endpoint=False)
     for cx, cy in centres:
-        c.add_polygon(list(zip((cx + radius * np.cos(angles)).tolist(), (cy + radius * np.sin(angles)).tolist())), lay)
+        c.add_polygon(
+            list(
+                zip(
+                    (cx + radius * np.cos(angles)).tolist(),
+                    (cy + radius * np.sin(angles)).tolist(),
+                )
+            ),
+            lay,
+        )
 
 
-def _junction(name, main_width, branch_width, main_length, branch_length, reservoir_radius, n_reservoir_points, layer, port_type, branches):
+def _junction(
+    name,
+    main_width,
+    branch_width,
+    main_length,
+    branch_length,
+    reservoir_radius,
+    n_reservoir_points,
+    layer,
+    port_type,
+    branches,
+):
     """A main channel centred on the origin with branches up (`branches`
     including 1) and down (-1)."""
     c = gf.Component(name)

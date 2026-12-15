@@ -26,7 +26,9 @@ def _cells_declaring_a_symbol():
     cells = []
     for name in gf.components.__all__:
         cell = getattr(gf.components, name)
-        if is_cell(cell, ignore_non_decorated=True, ignore_underscored=False) and getattr(cell, "symbol", None):
+        if is_cell(
+            cell, ignore_non_decorated=True, ignore_underscored=False
+        ) and getattr(cell, "symbol", None):
             cells.append(pytest.param(cell, id=name))
     return cells
 

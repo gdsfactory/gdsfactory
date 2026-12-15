@@ -1,6 +1,5 @@
 """texts.text_rectangular_font: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory._stub import stub_value
@@ -282,7 +281,9 @@ def _pixels(rows, pixel_size, x0, y0):
     return squares
 
 
-def pixel_array(pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0, layer="M1"):
+def pixel_array(
+    pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0, layer="M1"
+):
     """Returns a pixel component from a string representing the pixels.
 
     Args:
@@ -304,4 +305,6 @@ def pixel_array(pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0
 # gdsfactory9's glyph dictionary under its own name; gdsfactory10 builds it in `_font`.
 rectangular_font = _font
 # gdsfactory's ASCII "A"; documentation only.
-character_a = stub_value("gdsfactory.component_functions.texts.text_rectangular_font.character_a")
+character_a = stub_value(
+    "gdsfactory.component_functions.texts.text_rectangular_font.character_a"
+)

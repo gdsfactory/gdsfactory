@@ -39,20 +39,17 @@ removed(
 removed(
     "gdsfactory.config",
     "PATH",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory.config",
     "PathType",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory.config",
     "Paths",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory.config",
@@ -63,8 +60,7 @@ removed(
 removed(
     "gdsfactory.config",
     "diff_path",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory.config",
@@ -109,14 +105,12 @@ removed(
 removed(
     "gdsfactory.config",
     "rich_output",
-    "gdsfactory10 does not configure rich output; it does not depend on rich "
-    "",
+    "gdsfactory10 does not configure rich output; it does not depend on rich ",
 )
 removed(
     "gdsfactory.config",
     "sparameters_path",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory.config",

@@ -8,6 +8,7 @@ polygons by `(layer, datatype)` (no klayout layer index).
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec
@@ -119,7 +120,7 @@ def format_specification(int_size: int, digits: int) -> str:
 
 
 @mirrors("gdsfactory.export.to_gerber.file_unit_scale")
-def file_unit_scale(layout_unit: LayoutUnit, mode: Literal['mm', 'in']) -> float:
+def file_unit_scale(layout_unit: LayoutUnit, mode: Literal["mm", "in"]) -> float:
     """The scale from component units into Gerber `%MO` units, as gdsfactory9's.
 
     Args:
@@ -401,7 +402,9 @@ def to_gerber(
             f.write("%ADD10C,0.050000*%\n")
             if layer_tup in layer_to_polygons:
                 f.writelines(
-                    polygon(np.asarray(poly, dtype=float) * scale, decimal_digits=digits)
+                    polygon(
+                        np.asarray(poly, dtype=float) * scale, decimal_digits=digits
+                    )
                     for poly in layer_to_polygons[layer_tup]
                 )
             f.write("M02*\n")

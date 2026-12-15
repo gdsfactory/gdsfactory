@@ -22,8 +22,15 @@ from pathlib import Path
 
 import gdsfactory as gf
 
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 ```
 
@@ -58,7 +65,9 @@ rib = gf.cross_section.cross_section(
 )
 print("core:", core.bands())
 print("rib: ", rib.bands())
-print("the `rib` preset is the same shape:", gf.cross_section.rib().bands() == rib.bands())
+print(
+    "the `rib` preset is the same shape:", gf.cross_section.rib().bands() == rib.bands()
+)
 ```
 
 ```gdsf
@@ -82,8 +91,8 @@ three bands, two of them off-centre. Because bounds are absolute and signed, an
 cpw = gf.CrossSection(
     "cpw",
     [
-        ((1, 0), -5.0, 5.0),    # centre conductor
-        ((2, 0), 5.0, 11.0),    # gap, north side
+        ((1, 0), -5.0, 5.0),  # centre conductor
+        ((2, 0), 5.0, 11.0),  # gap, north side
         ((2, 0), -11.0, -5.0),  # gap, south side
     ],
 )
@@ -129,19 +138,41 @@ def draw_profile(xs, ax):
     for layer, lo, hi in bands:
         level = levels.get(layer)
         if level is not None:
-            y0, height, colour, alpha, style = level.zmin, level.thickness, None, 0.85, "-"
+            y0, height, colour, alpha, style = (
+                level.zmin,
+                level.thickness,
+                None,
+                0.85,
+                "-",
+            )
         else:
             lane = lanes.setdefault(layer, len(lanes))
-            y0, height, colour, alpha, style = -0.1 * (lane + 1), 0.05, "0.55", 0.6, "--"
+            y0, height, colour, alpha, style = (
+                -0.1 * (lane + 1),
+                0.05,
+                "0.55",
+                0.6,
+                "--",
+            )
         ax.add_patch(
             plt.Rectangle(
-                (lo, y0), hi - lo, max(height, 1e-3), color=colour, alpha=alpha,
-                ec="k", lw=0.5, ls=style,
+                (lo, y0),
+                hi - lo,
+                max(height, 1e-3),
+                color=colour,
+                alpha=alpha,
+                ec="k",
+                lw=0.5,
+                ls=style,
             )
         )
         ax.text(
-            (lo + hi) / 2, y0 + max(height, 1e-3) / 2,
-            f"L{layer[0]}/{layer[1]}", ha="center", va="center", fontsize=6,
+            (lo + hi) / 2,
+            y0 + max(height, 1e-3) / 2,
+            f"L{layer[0]}/{layer[1]}",
+            ha="center",
+            va="center",
+            fontsize=6,
         )
         spans.append((y0, y0 + max(height, 1e-3)))
     ax.axhline(0, color="k", lw=0.6)
@@ -184,7 +215,9 @@ Extrusion adds **one polygon per band**; the end ports sit on the **core band**.
 profile = gf.cross_section.pn()
 path = gf.path.straight(length=20, npoints=2)
 
-portful = path.extrude(profile, ports={0: ("o1", "o2"), 2: ("n1", "n2"), 3: ("p1", "p2")})
+portful = path.extrude(
+    profile, ports={0: ("o1", "o2"), 2: ("n1", "n2"), 3: ("p1", "p2")}
+)
 print("ports on the core and on doping bands:", portful.ports.names())
 
 varied = gf.path.straight(length=20, npoints=101).extrude(

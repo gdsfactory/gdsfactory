@@ -11,6 +11,7 @@ from gdsfactory.component import (
 from gdsfactory.gpdk import LAYER
 from gdsfactory.pdk import get_layer
 
+
 def test_component_copy() -> None:
     c1 = gf.components.mzi(delta_length=10)
     c2 = c1.copy()
@@ -502,7 +503,6 @@ def test_fill() -> None:
     assert np.isclose(fill_area, expected_fill_area), (
         f"{fill_area} != {expected_fill_area}"
     )
-
 
 
 def test_component_to_3d() -> None:

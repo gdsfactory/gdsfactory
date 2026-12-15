@@ -1,6 +1,5 @@
 """shapes.triangles: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -87,7 +86,9 @@ def triangle2(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG", *, tr
     return c
 
 
-def triangle4(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG", *, triangle2):
+def triangle4(
+    spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG", *, triangle2
+):
     r"""Return 4 triangles.
 
     Args:
@@ -124,7 +125,9 @@ def triangle4(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG", *, tr
         Two `triangle2`s, the second mirrored to the left of the first.
     """
     c = gf.Component("triangle4")
-    t = gf.get_cell(triangle2)(spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer)
+    t = gf.get_cell(triangle2)(
+        spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer
+    )
     right = c << t
     left = c << t
     left.mirror()
@@ -162,7 +165,9 @@ def triangle_thin(x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *, triangle):
     return c
 
 
-def triangle2_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *, triangle2):
+def triangle2_thin(
+    spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *, triangle2
+):
     r"""`triangle2` of thin triangles.
 
     Args:
@@ -197,11 +202,15 @@ def triangle2_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *,
          |_/
     """
     c = gf.Component("triangle2_thin")
-    c << gf.get_cell(triangle2)(spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer)
+    c << gf.get_cell(triangle2)(
+        spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer
+    )
     return c
 
 
-def triangle4_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *, triangle4):
+def triangle4_thin(
+    spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *, triangle4
+):
     r"""`triangle4` of thin triangles.
 
     Args:
@@ -235,5 +244,7 @@ def triangle4_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG", *,
                  \  |_/
     """
     c = gf.Component("triangle4_thin")
-    c << gf.get_cell(triangle4)(spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer)
+    c << gf.get_cell(triangle4)(
+        spacing=spacing, x=x, xtop=xtop, y=y, ybot=ybot, layer=layer
+    )
     return c

@@ -24,10 +24,10 @@ tile.add_port("o2", 1.0, 0.0, 0, xs)
 c = gf.Component("off")
 first = c.add_ref_off_grid(tile, 0.4, 0.0)
 second = c.add_ref_off_grid(tile, 0.0, 0.0)
-second.connect("o1", first["o2"])          # exact joint, unrounded
+second.connect("o1", first["o2"])  # exact joint, unrounded
 
 print("off_grid:      ", c.off_grid)
-print("first o2:      ", first["o2"].center)      # unrounded, sub-dbu
+print("first o2:      ", first["o2"].center)  # unrounded, sub-dbu
 print("second origin: ", second.origin)
 print("second o1:     ", second["o1"].center)
 ```
@@ -42,10 +42,13 @@ def two_tiles():
     b.connect("o1", a["o2"])
     return parent
 
+
 # Default: bake only. The two abutting tiles stay two boundaries.
 plain = two_tiles()
 plain.flatten_to_grid()
-print("flatten_to_grid, boundaries:", plain.element_count(), "| off_grid:", plain.off_grid)
+print(
+    "flatten_to_grid, boundaries:", plain.element_count(), "| off_grid:", plain.off_grid
+)
 
 # merge=True (or gf.merge) is the union: the touching tiles weld into one.
 welded = two_tiles()
@@ -64,6 +67,7 @@ def chain_cell():
     b = c.add_ref_off_grid(tile, 0.0, 0.0)
     b.connect("o1", a["o2"])
     return c
+
 
 stored = chain_cell()
 print("off_grid:", stored.off_grid, "| boundaries:", stored.element_count())

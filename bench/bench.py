@@ -56,6 +56,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "target", "bench")
 RECORDS = os.path.join(ROOT, "benchmarks")
 RAM = "/dev/shm"
+
+
 class _FrozenDatetime(datetime.datetime):
     """A fixed clock for every worker, so a cell whose geometry takes the time
     (`version_stamp`) is the same call in every process and a re-run over a
@@ -73,6 +75,7 @@ class _FrozenDatetime(datetime.datetime):
     def today(cls):
         return cls(2020, 1, 1, 12, 0, 0)
 
+
 def frozen_clock():
     """The fixed clock, as a context manager (`version_stamp`).
 
@@ -84,10 +87,13 @@ def frozen_clock():
     import pandas eagerly, so this does not move work into or out of a timed
     section."""
     import pandas  # noqa: F401  (see the docstring)
+
     return mock.patch("datetime.datetime", _FrozenDatetime)
+
 
 # ---------------------------------------------------------------------------
 # The library
+
 
 def gdsf_cells():
     """Every cell in the SDK's component library, by its registered name.
@@ -109,11 +115,14 @@ def gdsf_cells():
             cells[value.cell_name] = value
     return dict(sorted(cells.items()))
 
+
 def selected(names, only):
     return [name for name in names if not only or any(part in name for part in only)]
 
+
 # ---------------------------------------------------------------------------
 # The build pass
+
 
 def build_check(only, work):
     """Per selected cell: whether it builds with its default arguments, and
@@ -128,10 +137,14 @@ def build_check(only, work):
             with frozen_clock():
                 cells[name]()
         except Exception as error:  # noqa: BLE001 -- report every cell, not just the first failure
-            result[name] = {"status": "error", "reason": f"{type(error).__name__}: {error}"}
+            result[name] = {
+                "status": "error",
+                "reason": f"{type(error).__name__}: {error}",
+            }
         else:
             result[name] = {"status": "ok"}
     return result
+
 
 def build_from(path, only):
     """A prior record's cells as a build map, for the gate's fast mode: the
@@ -141,10 +154,16 @@ def build_from(path, only):
         prior = json.load(handle)
     current = set(gdsf_cells())
     timed = prior.get("scenarios", {}).get("cells", {})
-    return {name: {"status": "ok"} for name in selected(sorted(timed), only) if name in current}
+    return {
+        name: {"status": "ok"}
+        for name in selected(sorted(timed), only)
+        if name in current
+    }
+
 
 # ---------------------------------------------------------------------------
 # Workers: each runs in its own process and prints one JSON line.
+
 
 def worker(scenario, args):
     with frozen_clock():
@@ -169,8 +188,11 @@ def worker(scenario, args):
         if scenario == "compose":
             return _compose(names, args["count"], args["repeats"], args["store"])
         if scenario == "compose_rerun":
-            return _compose_rerun_sample(names, args["count"], args["variant"], args["store"])
+            return _compose_rerun_sample(
+                names, args["count"], args["variant"], args["store"]
+            )
         raise SystemExit(f"unknown worker scenario {scenario!r}")
+
 
 def _import_sample(args):
     start = time.perf_counter()
@@ -179,6 +201,7 @@ def _import_sample(args):
     gf.open_store(args["store"])
     gdsf_cells()
     return {"ms": (time.perf_counter() - start) * 1000.0}
+
 
 def _cells(names, repeats, hits, work):
     """Per cell: the cold build and hit samples, in ms."""
@@ -216,6 +239,7 @@ def _cells(names, repeats, hits, work):
         result[name] = {"cold": cold, "hit": hit}
     return result
 
+
 def _library_sample(names, store):
     import gdsfactory as gf
 
@@ -226,6 +250,7 @@ def _library_sample(names, store):
         for name in names:
             cells[name]()
     return {"ms": (time.perf_counter() - start) * 1000.0}
+
 
 def _rerun_sample(names, store):
     start = time.perf_counter()
@@ -238,7 +263,12 @@ def _rerun_sample(names, store):
     for call in calls:
         call()
     done = time.perf_counter()
-    return {"ms": (done - start) * 1000.0, "import_ms": (imported - start) * 1000.0, "calls_ms": (done - imported) * 1000.0}
+    return {
+        "ms": (done - start) * 1000.0,
+        "import_ms": (imported - start) * 1000.0,
+        "calls_ms": (done - imported) * 1000.0,
+    }
+
 
 def _compose(names, count, repeats, store):
     """Samples of building a new top-level cell over cached children: the
@@ -262,6 +292,7 @@ def _compose(names, count, repeats, store):
         samples.append((time.perf_counter() - start) * 1000.0)
     return {"ms": samples}
 
+
 def _compose_rerun_sample(names, count, variant, store):
     """A new process building a new `chip` (`variant` is one no earlier
     process used) over a store holding its children. Fails if the `chip`
@@ -279,13 +310,26 @@ def _compose_rerun_sample(names, count, variant, store):
     chip(children=",".join(names), count=count, variant=variant)
     done = time.perf_counter()
     if gf.revision() == before:
-        raise SystemExit(f"compose rerun: chip(variant={variant}) was served from the store, not built")
-    return {"ms": (done - start) * 1000.0, "import_ms": (imported - start) * 1000.0, "calls_ms": (done - imported) * 1000.0}
+        raise SystemExit(
+            f"compose rerun: chip(variant={variant}) was served from the store, not built"
+        )
+    return {
+        "ms": (done - start) * 1000.0,
+        "import_ms": (imported - start) * 1000.0,
+        "calls_ms": (done - imported) * 1000.0,
+    }
+
 
 def run_worker(scenario, **args):
     """Runs a worker in a fresh interpreter and returns its JSON."""
     completed = subprocess.run(
-        [sys.executable, os.path.abspath(__file__), "_worker", scenario, json.dumps(args)],
+        [
+            sys.executable,
+            os.path.abspath(__file__),
+            "_worker",
+            scenario,
+            json.dumps(args),
+        ],
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -295,25 +339,34 @@ def run_worker(scenario, **args):
         raise SystemExit(f"worker {scenario} failed:\n{completed.stderr[-4000:]}")
     return json.loads(completed.stdout.strip().splitlines()[-1])
 
+
 # ---------------------------------------------------------------------------
 # The benchmark
+
 
 def benchmark(args):
     os.makedirs(OUT, exist_ok=True)
     storages = {"disk": OUT}
     if not args.no_ram and os.path.isdir(RAM):
         storages["ram"] = RAM
-    works = {kind: tempfile.mkdtemp(prefix="bench-", dir=base) for kind, base in storages.items()}
+    works = {
+        kind: tempfile.mkdtemp(prefix="bench-", dir=base)
+        for kind, base in storages.items()
+    }
     try:
         return _benchmark(args, works)
     finally:
         for work in works.values():
             shutil.rmtree(work, ignore_errors=True)
 
+
 def _benchmark(args, works):
     stale = _stale_extension()
     if stale:
-        print(f"warning: the gdsfactory10 extension is older than {stale}; run `just venv` to rebuild it", flush=True)
+        print(
+            f"warning: the gdsfactory10 extension is older than {stale}; run `just venv` to rebuild it",
+            flush=True,
+        )
 
     if args.cells_from:
         # The fast gate path: time the cells a prior record timed, without the
@@ -344,19 +397,27 @@ def _benchmark(args, works):
             v["ms"]
             for v in samples(
                 f"gdsfactory10 {kind}, empty store",
-                lambda work=work: run_worker("import", names=[], store=tempfile.mkdtemp(dir=work)),
+                lambda work=work: run_worker(
+                    "import", names=[], store=tempfile.mkdtemp(dir=work)
+                ),
             )
         ]
         warm = os.path.join(work, "warm.gdsf")
         run_worker("import", names=[], store=warm)
         scenarios["import"][f"gdsf/{kind}/warm"] = [
-            v["ms"] for v in samples(f"gdsfactory10 {kind}, warm store", lambda warm=warm: run_worker("import", names=[], store=warm))
+            v["ms"]
+            for v in samples(
+                f"gdsfactory10 {kind}, warm store",
+                lambda warm=warm: run_worker("import", names=[], store=warm),
+            )
         ]
 
     print("cells (cold and hit, per cell)", flush=True)
     for kind, work in works.items():
         cell_work = tempfile.mkdtemp(dir=work)
-        for name, values in run_worker("cells", names=ok, repeats=repeats, hits=args.hits, work=cell_work).items():
+        for name, values in run_worker(
+            "cells", names=ok, repeats=repeats, hits=args.hits, work=cell_work
+        ).items():
             scenarios["cells"].setdefault(name, {})[f"gdsf/{kind}"] = values
         print(f"  gdsfactory10 {kind}: done", flush=True)
 
@@ -364,7 +425,12 @@ def _benchmark(args, works):
     for kind, work in works.items():
         scenarios["library"][f"gdsf/{kind}"] = [
             v["ms"]
-            for v in samples(f"gdsfactory10 {kind}", lambda work=work: run_worker("library", names=ok, store=tempfile.mkdtemp(dir=work)))
+            for v in samples(
+                f"gdsfactory10 {kind}",
+                lambda work=work: run_worker(
+                    "library", names=ok, store=tempfile.mkdtemp(dir=work)
+                ),
+            )
         ]
 
     print(f"rerun (a new process, {len(ok)} cells)", flush=True)
@@ -372,27 +438,46 @@ def _benchmark(args, works):
         filled = os.path.join(work, "filled.gdsf")
         run_worker("fill", names=ok, store=filled)
         scenarios["rerun"][f"gdsf/{kind}"] = samples(
-            f"gdsfactory10 {kind}", lambda filled=filled: run_worker("rerun", names=ok, store=filled)
+            f"gdsfactory10 {kind}",
+            lambda filled=filled: run_worker("rerun", names=ok, store=filled),
         )
 
     count = args.compose
-    print(f"compose (a new top-level cell, {count} references to {len(ok)} cached cells)", flush=True)
+    print(
+        f"compose (a new top-level cell, {count} references to {len(ok)} cached cells)",
+        flush=True,
+    )
     scenarios["compose"] = {"references": count, "children": len(ok)}
     for kind, work in works.items():
-        values = run_worker("compose", names=ok, count=count, repeats=repeats, store=tempfile.mkdtemp(dir=work))["ms"]
+        values = run_worker(
+            "compose",
+            names=ok,
+            count=count,
+            repeats=repeats,
+            store=tempfile.mkdtemp(dir=work),
+        )["ms"]
         scenarios["compose"][f"gdsf/{kind}"] = values
         print(f"  {'gdsfactory10 ' + kind:<28} {_summary(values)}", flush=True)
 
     # A new process per sample, each building a chip no earlier sample built,
     # over the rerun's filled store (the children, never a chip).
-    print(f"compose rerun (a new process, a new top-level cell, {count} references)", flush=True)
+    print(
+        f"compose rerun (a new process, a new top-level cell, {count} references)",
+        flush=True,
+    )
     scenarios["compose_rerun"] = {"references": count, "children": len(ok)}
     variants = itertools.count(1)
     for kind, work in works.items():
         filled = os.path.join(work, "filled.gdsf")
         scenarios["compose_rerun"][f"gdsf/{kind}"] = samples(
             f"gdsfactory10 {kind}",
-            lambda filled=filled: run_worker("compose_rerun", names=ok, count=count, variant=next(variants), store=filled),
+            lambda filled=filled: run_worker(
+                "compose_rerun",
+                names=ok,
+                count=count,
+                variant=next(variants),
+                store=filled,
+            ),
         )
 
     record = {
@@ -408,7 +493,13 @@ def _benchmark(args, works):
         "hits": args.hits,
         # Where the scratch stores lived (they are gone by now), relative to
         # the repository when inside it.
-        "storages": {kind: {"path": _shown(os.path.dirname(work)), "filesystem": _filesystem(work)} for kind, work in works.items()},
+        "storages": {
+            kind: {
+                "path": _shown(os.path.dirname(work)),
+                "filesystem": _filesystem(work),
+            }
+            for kind, work in works.items()
+        },
         "build": built,
         "scenarios": scenarios,
     }
@@ -420,8 +511,10 @@ def _benchmark(args, works):
         handle.write(_dumps(record))
     print(f"\nwrote {_shown(path)}")
 
+
 # ---------------------------------------------------------------------------
 # Reporting
+
 
 def _dumps(record):
     """The record as JSON for checking in: samples rounded to 1 us, and each
@@ -440,10 +533,20 @@ def _dumps(record):
     # A list of plain numbers, spread one per line by `indent`, back on one.
     number = r"-?\d+(?:\.\d+)?(?:e-?\d+)?"
     pattern = re.compile(r"\[\s*(" + number + r"(?:,\s*" + number + r")*)\s*\]")
-    return pattern.sub(lambda match: "[" + ", ".join(re.split(r",\s*", match.group(1).strip())) + "]", text) + "\n"
+    return (
+        pattern.sub(
+            lambda match: (
+                "[" + ", ".join(re.split(r",\s*", match.group(1).strip())) + "]"
+            ),
+            text,
+        )
+        + "\n"
+    )
+
 
 def _median(values):
     return statistics.median(values) if values else float("nan")
+
 
 def _quartiles(values):
     if len(values) < 2:
@@ -451,40 +554,77 @@ def _quartiles(values):
     q = statistics.quantiles(values, n=4)
     return q[0], q[2]
 
+
 def _summary(values):
     low, high = _quartiles(values)
     return f"{_median(values):9.2f} ms  [{low:.2f}-{high:.2f}]"
+
 
 def _print_build(built):
     counts = {}
     for entry in built.values():
         counts[entry["status"]] = counts.get(entry["status"], 0) + 1
-    print("  " + ", ".join(f"{count} {status}" for status, count in sorted(counts.items())))
+    print(
+        "  "
+        + ", ".join(f"{count} {status}" for status, count in sorted(counts.items()))
+    )
     for name, entry in built.items():
         if entry["status"] != "ok":
             print(f"  {entry['status']:<6} {name}: {entry.get('reason', '')}")
+
 
 def _print_report(record):
     scenarios = record["scenarios"]
     kinds = list(record["storages"])
     print("\n# Summary (median ms)\n")
-    print(f"{'scenario':<28}" + "".join(f"{f'gdsfactory10 {kind}':>14}" for kind in kinds))
+    print(
+        f"{'scenario':<28}" + "".join(f"{f'gdsfactory10 {kind}':>14}" for kind in kinds)
+    )
 
     def row(label, values):
         print(f"{label:<28}" + "".join(f"{values[kind]:14.2f}" for kind in kinds))
 
-    row("import, empty store", {k: _median(scenarios["import"][f"gdsf/{k}/empty"]) for k in kinds})
-    row("import, warm store", {k: _median(scenarios["import"][f"gdsf/{k}/warm"]) for k in kinds})
+    row(
+        "import, empty store",
+        {k: _median(scenarios["import"][f"gdsf/{k}/empty"]) for k in kinds},
+    )
+    row(
+        "import, warm store",
+        {k: _median(scenarios["import"][f"gdsf/{k}/warm"]) for k in kinds},
+    )
     cells = scenarios["cells"]
     for measure in ("cold", "hit"):
-        row(f"cells, sum of {measure}", {k: sum(_median(c[f"gdsf/{k}"][measure]) for c in cells.values() if f"gdsf/{k}" in c) for k in kinds})
+        row(
+            f"cells, sum of {measure}",
+            {
+                k: sum(
+                    _median(c[f"gdsf/{k}"][measure])
+                    for c in cells.values()
+                    if f"gdsf/{k}" in c
+                )
+                for k in kinds
+            },
+        )
     row("library", {k: _median(scenarios["library"][f"gdsf/{k}"]) for k in kinds})
-    for part, label in (("ms", "rerun"), ("import_ms", "  of which import"), ("calls_ms", "  of which calls")):
-        row(label, {k: _median([s[part] for s in scenarios["rerun"][f"gdsf/{k}"]]) for k in kinds})
+    for part, label in (
+        ("ms", "rerun"),
+        ("import_ms", "  of which import"),
+        ("calls_ms", "  of which calls"),
+    ):
+        row(
+            label,
+            {
+                k: _median([s[part] for s in scenarios["rerun"][f"gdsf/{k}"]])
+                for k in kinds
+            },
+        )
 
     compose = scenarios.get("compose")
     if compose:
-        row(f"compose, {compose['references']} refs", {k: _median(compose[f"gdsf/{k}"]) for k in kinds})
+        row(
+            f"compose, {compose['references']} refs",
+            {k: _median(compose[f"gdsf/{k}"]) for k in kinds},
+        )
 
     rerun = scenarios.get("compose_rerun")
     if rerun:
@@ -493,11 +633,23 @@ def _print_report(record):
             ("import_ms", "  of which import"),
             ("calls_ms", "  of which the chip"),
         ):
-            row(label, {k: _median([s[part] for s in rerun[f"gdsf/{k}"]]) for k in kinds})
+            row(
+                label,
+                {k: _median([s[part] for s in rerun[f"gdsf/{k}"]]) for k in kinds},
+            )
 
-    print(f"\n# Cells (median ms, slowest cold build first; {kinds[0]} is the headline)\n")
-    print(f"{'cell':<44}" + "".join(f"{f'{k} cold':>11}{f'{k} hit':>10}" for k in kinds))
-    order = sorted(cells, key=lambda name: -_median(cells[name].get(f"gdsf/{kinds[0]}", {}).get("cold", [0])))
+    print(
+        f"\n# Cells (median ms, slowest cold build first; {kinds[0]} is the headline)\n"
+    )
+    print(
+        f"{'cell':<44}" + "".join(f"{f'{k} cold':>11}{f'{k} hit':>10}" for k in kinds)
+    )
+    order = sorted(
+        cells,
+        key=lambda name: (
+            -_median(cells[name].get(f"gdsf/{kinds[0]}", {}).get("cold", [0]))
+        ),
+    )
     for name in order:
         entry = cells[name]
         line = f"{name.removeprefix('gdsfactory.components.'):<44}"
@@ -505,8 +657,13 @@ def _print_report(record):
             ours = entry.get(f"gdsf/{k}", {})
             line += f"{_median(ours.get('cold', [])):11.2f}{_median(ours.get('hit', [])):10.2f}"
         print(line)
-    storages = ", ".join(f"{kind} on {info['filesystem']}" for kind, info in record["storages"].items())
-    print(f"\n{record['repeats']} samples each after a warm-up, {record['hits']} hits per cold run; stores: {storages}.")
+    storages = ", ".join(
+        f"{kind} on {info['filesystem']}" for kind, info in record["storages"].items()
+    )
+    print(
+        f"\n{record['repeats']} samples each after a warm-up, {record['hits']} hits per cold run; stores: {storages}."
+    )
+
 
 def comparison_labels(*name_sets):
     """Match moved cells by unique short name, retaining ambiguous full names.
@@ -523,10 +680,13 @@ def comparison_labels(*name_sets):
                 ambiguous.add(short)
             seen.add(short)
     return {
-        name: name.removeprefix("gdsfactory.components.") if name.rsplit(".", 1)[-1] in ambiguous else name.rsplit(".", 1)[-1]
+        name: name.removeprefix("gdsfactory.components.")
+        if name.rsplit(".", 1)[-1] in ambiguous
+        else name.rsplit(".", 1)[-1]
         for names in name_sets
         for name in names
     }
+
 
 def compare(a_path, b_path):
     """Two records side by side, as markdown: the summary, then each cell."""
@@ -564,8 +724,12 @@ def compare(a_path, b_path):
         return out
 
     left, right = summary(a), summary(b)
-    print(f"`{ident(a)}` ({a['date']}) against `{ident(b)}` ({b['date']}); median ms, change = new / old.\n")
-    timed = [{labels[name] for name in record["scenarios"]["cells"]} for record in (a, b)]
+    print(
+        f"`{ident(a)}` ({a['date']}) against `{ident(b)}` ({b['date']}); median ms, change = new / old.\n"
+    )
+    timed = [
+        {labels[name] for name in record["scenarios"]["cells"]} for record in (a, b)
+    ]
     if timed[0] != timed[1]:
         print(
             f"**The records time different cells ({len(timed[0])} and {len(timed[1])}):** the library, rerun and compose"
@@ -578,19 +742,25 @@ def compare(a_path, b_path):
         change = f"{new / old:.2f}x" if old else ""
         print(f"| {key} | {old:.2f} | {new:.2f} | {change} |")
 
+
 # ---------------------------------------------------------------------------
 # Environment
+
 
 def _shown(path):
     """`path` relative to the repository when inside it, else as given."""
     path = os.path.abspath(path)
     return os.path.relpath(path, ROOT) if path.startswith(ROOT + os.sep) else path
 
+
 def _git(*args):
     try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
 
 def _dirty():
     """Whether the tree has changes a record must not carry.
@@ -616,9 +786,11 @@ def _dirty():
         for line in status.splitlines()
     )
 
+
 def _in_ci():
     """Whether the run is a GitHub Actions job."""
     return os.environ.get("GITHUB_ACTIONS") == "true"
+
 
 def _machine():
     """The machine a record came from, for like-with-like comparison.
@@ -631,28 +803,39 @@ def _machine():
     machine = f"{platform.system()} {platform.machine()}"
     return f"GitHub Actions ({machine})" if _in_ci() else machine
 
+
 def _filesystem(path):
     """The filesystem type `path` is on, so a reader can tell a RAM disk."""
     # GNU df names ext4 as such (`stat -f` says ext2/ext3); macOS has neither
     # flag, so fall back to `mount`'s line for the path's device.
     try:
-        return subprocess.run(["df", "--output=fstype", path], capture_output=True, text=True, check=True).stdout.split()[-1]
+        return subprocess.run(
+            ["df", "--output=fstype", path], capture_output=True, text=True, check=True
+        ).stdout.split()[-1]
     except (OSError, subprocess.CalledProcessError, IndexError):
         pass
     try:
-        device = subprocess.run(["df", path], capture_output=True, text=True, check=True).stdout.splitlines()[-1].split()[0]
-        for line in subprocess.run(["mount"], capture_output=True, text=True, check=True).stdout.splitlines():
+        device = (
+            subprocess.run(["df", path], capture_output=True, text=True, check=True)
+            .stdout.splitlines()[-1]
+            .split()[0]
+        )
+        for line in subprocess.run(
+            ["mount"], capture_output=True, text=True, check=True
+        ).stdout.splitlines():
             if line.startswith(device + " "):
                 return line.split("(")[-1].split(",")[0]
     except (OSError, subprocess.CalledProcessError, IndexError):
         pass
     return "unknown"
 
+
 def _gdsf_version():
     """The SDK's version (`gdsfactory.__version__`), in the build environment."""
     import gdsfactory
 
     return gdsfactory.__version__
+
 
 def _stale_extension():
     """A Rust source newer than the built extension, if any."""
@@ -673,6 +856,7 @@ def _stale_extension():
                     return os.path.relpath(path, ROOT)
     return None
 
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "_worker":
         scenario, args = sys.argv[2], json.loads(sys.argv[3])
@@ -683,24 +867,48 @@ def main():
         print(json.dumps(result))
         return
     if len(sys.argv) > 1 and sys.argv[1] == "compare":
-        parser = argparse.ArgumentParser(prog="bench.py compare", description="Compare two benchmark records.")
+        parser = argparse.ArgumentParser(
+            prog="bench.py compare", description="Compare two benchmark records."
+        )
         parser.add_argument("old")
         parser.add_argument("new")
         args = parser.parse_args(sys.argv[2:])
         compare(args.old, args.new)
         return
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repeats", type=int, default=5, help="samples per measurement (default 5)")
-    parser.add_argument("--hits", type=int, default=5, help="hits timed after each cold build (default 5)")
-    parser.add_argument("--only", nargs="*", default=[], help="only cells whose name contains one of these")
-    parser.add_argument("--compose", type=int, default=1000, help="references in the compose scenario's top-level cell (default 1000)")
-    parser.add_argument("--no-ram", action="store_true", help="skip the stores-in-RAM runs")
-    parser.add_argument("--json", help="where to write the record (default benchmarks/<commit>.json)")
+    parser.add_argument(
+        "--repeats", type=int, default=5, help="samples per measurement (default 5)"
+    )
+    parser.add_argument(
+        "--hits",
+        type=int,
+        default=5,
+        help="hits timed after each cold build (default 5)",
+    )
+    parser.add_argument(
+        "--only",
+        nargs="*",
+        default=[],
+        help="only cells whose name contains one of these",
+    )
+    parser.add_argument(
+        "--compose",
+        type=int,
+        default=1000,
+        help="references in the compose scenario's top-level cell (default 1000)",
+    )
+    parser.add_argument(
+        "--no-ram", action="store_true", help="skip the stores-in-RAM runs"
+    )
+    parser.add_argument(
+        "--json", help="where to write the record (default benchmarks/<commit>.json)"
+    )
     parser.add_argument(
         "--cells-from",
         help="time the cells this record timed, without the build pass (the gate's fast mode)",
     )
     benchmark(parser.parse_args())
+
 
 if __name__ == "__main__":
     main()

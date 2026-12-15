@@ -10,7 +10,7 @@
 def clean_name(name: str, remove_dots: bool = False, allowed_characters: list[str] | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/name.py:37`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L37)*
+*Source: [`python/gdsfactory/name.py:38`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L38)*
 
 Return a cell-name-safe string, as `gf.name.clean_name`.
 
@@ -34,7 +34,7 @@ clean_name("wg-1.5um (test)")
 def get_instance_name_from_alias(reference: Annotated[Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")]) -> str
 ```
 
-*Source: [`python/gdsfactory/name.py:115`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L115)*
+*Source: [`python/gdsfactory/name.py:135`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L135)*
 
 The instance name from a reference's name or a hash, as gdsfactory9's.
 
@@ -62,7 +62,7 @@ get_instance_name_from_alias(ref)
 def get_instance_name_from_label(component: Component, reference: Annotated[Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], layer_label: LayerSpec = 'LABEL_INSTANCE') -> str
 ```
 
-*Source: [`python/gdsfactory/name.py:146`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L146)*
+*Source: [`python/gdsfactory/name.py:171`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L171)*
 
 The instance name from a label at the reference, as gdsfactory9's.
 
@@ -95,7 +95,7 @@ get_instance_name_from_label(c, ref)
 def get_name_short(name: str, max_cellname_length: int = 64) -> str
 ```
 
-*Source: [`python/gdsfactory/name.py:203`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L203)*
+*Source: [`python/gdsfactory/name.py:233`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L233)*
 
 Shorten a name over `max_cellname_length` with a hash suffix, as gdsfactory9's.
 
@@ -121,7 +121,7 @@ get_name_short("a_very_long_component_name_" * 4, max_cellname_length=32)
 def join_first_letters(name: str) -> str
 ```
 
-*Source: [`python/gdsfactory/name.py:230`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L230)*
+*Source: [`python/gdsfactory/name.py:260`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L260)*
 
 Join the first letter of each underscore-separated word, as gdsfactory9's.
 
@@ -145,7 +145,7 @@ join_first_letters("taper_length")
 def test_clean_name() -> None
 ```
 
-*Source: [`python/gdsfactory/name.py:267`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L267)*
+*Source: [`python/gdsfactory/name.py:297`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/name.py#L297)*
 
 Assert `clean_name` strips unsafe characters, as gdsfactory9's.
 

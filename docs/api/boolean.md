@@ -10,7 +10,7 @@
 def get_ref_shapes(ref: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference")], layer_index: int) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kf.kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/boolean.py:21`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/boolean.py#L21)*
+*Source: [`python/gdsfactory/boolean.py:22`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/boolean.py#L22)*
 
 A component's shapes on a layer as a list of polygons, as gdsfactory9's.
 

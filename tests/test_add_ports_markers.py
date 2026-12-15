@@ -75,100 +75,357 @@ def _ports(component):
 
 # (function, markers, kwargs) -> gdsfactory 9.51's ports and printed output.
 CASES = {
-    'center': ('C', MARKERS, {}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'center_norename': ('C', MARKERS, {'auto_rename_ports': False}, {'ports': [['o3', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o1', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'center_inside': ('C', MARKERS, {'inside': True}, {'ports': [['o1', 0.0, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 10.0, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 100.0, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -10.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'inside_fn': ('I', MARKERS, {}, {'ports': [['o1', 0.0, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 10.0, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 100.0, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -10.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'center_electrical': ('C', MARKERS, {'port_type': 'electrical'}, {'ports': [['e1', 0.1, 0.0, 180.0, 0.5, 'electrical', [2, 0]],
-           ['e2', 41.0, 9.5, 90.0, 2.0, 'electrical', [2, 0]],
-           ['e3', 99.5, 0.0, 0.0, 2.0, 'electrical', [2, 0]],
-           ['e4', 50.5, -9.5, 270.0, 1.0, 'electrical', [2, 0]]]}),
-    'center_prefix_empty': ('C', MARKERS, {'port_name_prefix': ''}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'center_prefix_p': ('C', MARKERS, {'port_name_prefix': 'p', 'auto_rename_ports': False}, {'ports': [['p3', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['p2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['p1', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['p4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'center_pew': ('C', MARKERS, {'pin_extra_width': 0.1}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.3, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 1.8, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 1.8, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 0.8, 'optical', [2, 0]]]}),
-    'boxes': ('B', MARKERS, {}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_inside': ('B', MARKERS, {'inside': True}, {'ports': [['o1', 0.0, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 10.0, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 100.0, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -10.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_opposite': ('B', MARKERS, {'inside': True, 'use_opposite_side': True}, {'ports': [['o1', 0.2, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.0, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.0, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_opposite_no_inside': ('B', MARKERS, {'use_opposite_side': True}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_pew': ('B', MARKERS, {'pin_extra_width': 0.1}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.4, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 1.9, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 1.9, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 0.9, 'optical', [2, 0]]]}),
-    'boxes_electrical': ('B', MARKERS, {'port_type': 'electrical'}, {'ports': [['e1', 0.1, 0.0, 180.0, 0.5, 'electrical', [2, 0]],
-           ['e2', 41.0, 9.5, 90.0, 2.0, 'electrical', [2, 0]],
-           ['e3', 99.5, 0.0, 0.0, 2.0, 'electrical', [2, 0]],
-           ['e4', 50.5, -9.5, 270.0, 1.0, 'electrical', [2, 0]]]}),
-    'boxes_norename': ('B', MARKERS, {'auto_rename_ports': False}, {'ports': [['o3', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o1', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'tol_default': ('C', TOL, {}, {'ports': [['o1', 98.975, 0.0, 0.0, 1.0, 'optical', [2, 0]]]}),
-    'tol_small': ('C', TOL, {'tol': 0.01}, {'ports': [['o1', 98.975, 0.0, 270.0, 1.95, 'optical', [2, 0]]]}),
-    'boxes_tol_small': ('B', TOL, {'tol': 0.01}, {'ports': [['o1', 98.975, 0.0, 270.0, 1.95, 'optical', [2, 0]]]}),
-    'tall': ('C', TALL, {}, {'ports': [['o1', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]]}),
-    'tall_xcenter': ('C', TALL, {'xcenter': 70}, {'ports': [['o1', 60.5, 0.0, 180.0, 2.0, 'optical', [2, 0]]]}),
-    'tall_xcenter0': ('C', TALL, {'xcenter': 0}, {'ports': [['o1', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]]}),
-    'wide': ('C', WIDE, {}, {'ports': [['o1', 21.0, 2.5, 90.0, 2.0, 'optical', [2, 0]]]}),
-    'wide_ycenter': ('C', WIDE, {'ycenter': 5}, {'ports': [['o1', 21.0, 2.5, 270.0, 2.0, 'optical', [2, 0]]]}),
-    'boxes_tall_xcenter': ('B', TALL, {'xcenter': 70}, {'ports': [['o1', 60.5, 0.0, 180.0, 2.0, 'optical', [2, 0]]]}),
-    'tall_short_side': ('C', TALL, {'ports_on_short_side': True}, {'ports': [['o1', 60.5, 0.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_tall_short_side': ('B', TALL, {'ports_on_short_side': True}, {'ports': [['o1', 60.5, 0.0, 270.0, 1.0, 'optical', [2, 0]]]}),
-    'squares': ('C', SQ, {}, {'ports': [['o1', 20.5, 0.0, 180.0, 1.0, 'optical', [2, 0]],
-           ['o2', 99.5, 9.5, 0.0, 1.0, 'optical', [2, 0]],
-           ['o3', 70.5, 0.0, 0.0, 1.0, 'optical', [2, 0]]]}),
-    'boxes_squares': ('B', SQ, {}, {'ports': [['o1', 20.5, 0.0, 180.0, 1.0, 'optical', [2, 0]],
-           ['o2', 99.5, 9.5, 0.0, 1.0, 'optical', [2, 0]],
-           ['o3', 70.5, 0.0, 0.0, 1.0, 'optical', [2, 0]]]}),
-    'squares_skip': ('C', SQ_TALL, {'skip_square_ports': True, 'debug': True}, {'ports': [['o1', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]],
- 'stdout': 'skipping square port at (1.0, 1.0)\n'
-           'skipping square port at (1.0, 1.0)\n'
-           'skipping square port at (1.0, 1.0)\n'}),
-    'squares_skip_nodebug': ('C', SQ_TALL, {'skip_square_ports': True}, {'ports': [['o1', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]]}),
-    'area_min': ('C', AREA, {'min_pin_area_um2': 0.5, 'debug': True}, {'ports': [['o1', 12.5, 0.0, 180.0, 10.0, 'optical', [2, 0]],
-           ['o2', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]],
- 'stdout': 'skipping port at (0.1, 0.2) with min_pin_area_um2 '
-           '0.020000000000000004\n'}),
-    'area_max': ('C', AREA, {'max_pin_area_um2': 10}, {'ports': [['o1', 30.05, 0.0, 180.0, 0.2, 'optical', [2, 0]],
-           ['o2', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]]}),
-    'boxes_area': ('B', AREA, {'min_pin_area_um2': 0.5, 'max_pin_area_um2': 10}, {'ports': [['o1', 60.5, 0.0, 0.0, 2.0, 'optical', [2, 0]]]}),
-    'boxes_default_max': ('B', BIG, {}, {'ports': [['o1', 50.0, 0.0, 270.0, 80.0, 'optical', [2, 0]]]}),
-    'dup': ('C', DUP, {}, {'ports': [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
-           ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
-           ['o3', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
-           ['o4', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]}),
+    "center": (
+        "C",
+        MARKERS,
+        {},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "center_norename": (
+        "C",
+        MARKERS,
+        {"auto_rename_ports": False},
+        {
+            "ports": [
+                ["o3", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o1", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "center_inside": (
+        "C",
+        MARKERS,
+        {"inside": True},
+        {
+            "ports": [
+                ["o1", 0.0, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 10.0, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 100.0, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -10.0, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "inside_fn": (
+        "I",
+        MARKERS,
+        {},
+        {
+            "ports": [
+                ["o1", 0.0, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 10.0, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 100.0, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -10.0, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "center_electrical": (
+        "C",
+        MARKERS,
+        {"port_type": "electrical"},
+        {
+            "ports": [
+                ["e1", 0.1, 0.0, 180.0, 0.5, "electrical", [2, 0]],
+                ["e2", 41.0, 9.5, 90.0, 2.0, "electrical", [2, 0]],
+                ["e3", 99.5, 0.0, 0.0, 2.0, "electrical", [2, 0]],
+                ["e4", 50.5, -9.5, 270.0, 1.0, "electrical", [2, 0]],
+            ]
+        },
+    ),
+    "center_prefix_empty": (
+        "C",
+        MARKERS,
+        {"port_name_prefix": ""},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "center_prefix_p": (
+        "C",
+        MARKERS,
+        {"port_name_prefix": "p", "auto_rename_ports": False},
+        {
+            "ports": [
+                ["p3", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["p2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["p1", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["p4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "center_pew": (
+        "C",
+        MARKERS,
+        {"pin_extra_width": 0.1},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.3, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 1.8, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 1.8, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 0.8, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes": (
+        "B",
+        MARKERS,
+        {},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_inside": (
+        "B",
+        MARKERS,
+        {"inside": True},
+        {
+            "ports": [
+                ["o1", 0.0, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 10.0, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 100.0, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -10.0, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_opposite": (
+        "B",
+        MARKERS,
+        {"inside": True, "use_opposite_side": True},
+        {
+            "ports": [
+                ["o1", 0.2, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.0, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.0, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.0, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_opposite_no_inside": (
+        "B",
+        MARKERS,
+        {"use_opposite_side": True},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_pew": (
+        "B",
+        MARKERS,
+        {"pin_extra_width": 0.1},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.4, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 1.9, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 1.9, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 0.9, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_electrical": (
+        "B",
+        MARKERS,
+        {"port_type": "electrical"},
+        {
+            "ports": [
+                ["e1", 0.1, 0.0, 180.0, 0.5, "electrical", [2, 0]],
+                ["e2", 41.0, 9.5, 90.0, 2.0, "electrical", [2, 0]],
+                ["e3", 99.5, 0.0, 0.0, 2.0, "electrical", [2, 0]],
+                ["e4", 50.5, -9.5, 270.0, 1.0, "electrical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_norename": (
+        "B",
+        MARKERS,
+        {"auto_rename_ports": False},
+        {
+            "ports": [
+                ["o3", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o1", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "tol_default": (
+        "C",
+        TOL,
+        {},
+        {"ports": [["o1", 98.975, 0.0, 0.0, 1.0, "optical", [2, 0]]]},
+    ),
+    "tol_small": (
+        "C",
+        TOL,
+        {"tol": 0.01},
+        {"ports": [["o1", 98.975, 0.0, 270.0, 1.95, "optical", [2, 0]]]},
+    ),
+    "boxes_tol_small": (
+        "B",
+        TOL,
+        {"tol": 0.01},
+        {"ports": [["o1", 98.975, 0.0, 270.0, 1.95, "optical", [2, 0]]]},
+    ),
+    "tall": (
+        "C",
+        TALL,
+        {},
+        {"ports": [["o1", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "tall_xcenter": (
+        "C",
+        TALL,
+        {"xcenter": 70},
+        {"ports": [["o1", 60.5, 0.0, 180.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "tall_xcenter0": (
+        "C",
+        TALL,
+        {"xcenter": 0},
+        {"ports": [["o1", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "wide": (
+        "C",
+        WIDE,
+        {},
+        {"ports": [["o1", 21.0, 2.5, 90.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "wide_ycenter": (
+        "C",
+        WIDE,
+        {"ycenter": 5},
+        {"ports": [["o1", 21.0, 2.5, 270.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "boxes_tall_xcenter": (
+        "B",
+        TALL,
+        {"xcenter": 70},
+        {"ports": [["o1", 60.5, 0.0, 180.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "tall_short_side": (
+        "C",
+        TALL,
+        {"ports_on_short_side": True},
+        {"ports": [["o1", 60.5, 0.0, 270.0, 1.0, "optical", [2, 0]]]},
+    ),
+    "boxes_tall_short_side": (
+        "B",
+        TALL,
+        {"ports_on_short_side": True},
+        {"ports": [["o1", 60.5, 0.0, 270.0, 1.0, "optical", [2, 0]]]},
+    ),
+    "squares": (
+        "C",
+        SQ,
+        {},
+        {
+            "ports": [
+                ["o1", 20.5, 0.0, 180.0, 1.0, "optical", [2, 0]],
+                ["o2", 99.5, 9.5, 0.0, 1.0, "optical", [2, 0]],
+                ["o3", 70.5, 0.0, 0.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_squares": (
+        "B",
+        SQ,
+        {},
+        {
+            "ports": [
+                ["o1", 20.5, 0.0, 180.0, 1.0, "optical", [2, 0]],
+                ["o2", 99.5, 9.5, 0.0, 1.0, "optical", [2, 0]],
+                ["o3", 70.5, 0.0, 0.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "squares_skip": (
+        "C",
+        SQ_TALL,
+        {"skip_square_ports": True, "debug": True},
+        {
+            "ports": [["o1", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]]],
+            "stdout": "skipping square port at (1.0, 1.0)\n"
+            "skipping square port at (1.0, 1.0)\n"
+            "skipping square port at (1.0, 1.0)\n",
+        },
+    ),
+    "squares_skip_nodebug": (
+        "C",
+        SQ_TALL,
+        {"skip_square_ports": True},
+        {"ports": [["o1", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "area_min": (
+        "C",
+        AREA,
+        {"min_pin_area_um2": 0.5, "debug": True},
+        {
+            "ports": [
+                ["o1", 12.5, 0.0, 180.0, 10.0, "optical", [2, 0]],
+                ["o2", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+            ],
+            "stdout": "skipping port at (0.1, 0.2) with min_pin_area_um2 "
+            "0.020000000000000004\n",
+        },
+    ),
+    "area_max": (
+        "C",
+        AREA,
+        {"max_pin_area_um2": 10},
+        {
+            "ports": [
+                ["o1", 30.05, 0.0, 180.0, 0.2, "optical", [2, 0]],
+                ["o2", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+            ]
+        },
+    ),
+    "boxes_area": (
+        "B",
+        AREA,
+        {"min_pin_area_um2": 0.5, "max_pin_area_um2": 10},
+        {"ports": [["o1", 60.5, 0.0, 0.0, 2.0, "optical", [2, 0]]]},
+    ),
+    "boxes_default_max": (
+        "B",
+        BIG,
+        {},
+        {"ports": [["o1", 50.0, 0.0, 270.0, 80.0, "optical", [2, 0]]]},
+    ),
+    "dup": (
+        "C",
+        DUP,
+        {},
+        {
+            "ports": [
+                ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+                ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+                ["o3", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+                ["o4", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+            ]
+        },
+    ),
 }
 
 
@@ -199,10 +456,30 @@ def _with_port(name, **kwargs):
 # An existing port named like a new one, or at the same place facing the same
 # way (whatever its width or layer), is refused, as gdsfactory 9.51 refuses it.
 COLLISIONS = {
-    'collide_name': ("o1", {}, {}, "port 'o1' already in ['o1', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name."),
-    'collide_port': ("zz", {}, {}, "port 'o1' already in ['zz', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name."),
-    'collide_prefix': ("o1", {}, {'port_name_prefix': 'm', 'auto_rename_ports': False}, "port 'm1' already in ['o1', 'm3', 'm2']. You can pass a port_name_prefix to add it with a different name."),
-    'collide_width_layer': ("zz", {'width': 1, 'layer': (3, 0)}, {}, "port 'o1' already in ['zz', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name."),
+    "collide_name": (
+        "o1",
+        {},
+        {},
+        "port 'o1' already in ['o1', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name.",
+    ),
+    "collide_port": (
+        "zz",
+        {},
+        {},
+        "port 'o1' already in ['zz', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name.",
+    ),
+    "collide_prefix": (
+        "o1",
+        {},
+        {"port_name_prefix": "m", "auto_rename_ports": False},
+        "port 'm1' already in ['o1', 'm3', 'm2']. You can pass a port_name_prefix to add it with a different name.",
+    ),
+    "collide_width_layer": (
+        "zz",
+        {"width": 1, "layer": (3, 0)},
+        {},
+        "port 'o1' already in ['zz', 'o3', 'o2']. You can pass a port_name_prefix to add it with a different name.",
+    ),
 }
 
 
@@ -218,11 +495,13 @@ def test_collisions_raise_as_gdsfactory(case):
 def test_same_place_other_orientation_is_added_and_renamed():
     component = _with_port("zz", orientation=90)
     ap.add_ports_from_markers_center(component, pin_layer=(2, 0))
-    assert _ports(component) == [['o3', 99.5, 0.0, 90.0, 2.0, 'optical', [1, 0]],
- ['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]],
- ['o2', 41.0, 9.5, 90.0, 2.0, 'optical', [2, 0]],
- ['o4', 99.5, 0.0, 0.0, 2.0, 'optical', [2, 0]],
- ['o5', 50.5, -9.5, 270.0, 1.0, 'optical', [2, 0]]]
+    assert _ports(component) == [
+        ["o3", 99.5, 0.0, 90.0, 2.0, "optical", [1, 0]],
+        ["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]],
+        ["o2", 41.0, 9.5, 90.0, 2.0, "optical", [2, 0]],
+        ["o4", 99.5, 0.0, 0.0, 2.0, "optical", [2, 0]],
+        ["o5", 50.5, -9.5, 270.0, 1.0, "optical", [2, 0]],
+    ]
 
 
 def test_boxes_renames_existing_ports_without_markers():
@@ -231,7 +510,7 @@ def test_boxes_renames_existing_ports_without_markers():
         "zz", center=(5, 0), width=1, orientation=0, layer=(1, 0), port_type="optical"
     )
     ap.add_ports_from_boxes(component, pin_layer=(2, 0))
-    assert _ports(component) == [['o1', 5.0, 0.0, 0.0, 1.0, 'optical', [1, 0]]]
+    assert _ports(component) == [["o1", 5.0, 0.0, 0.0, 1.0, "optical", [1, 0]]]
 
 
 @gf.cell
@@ -246,7 +525,7 @@ def test_markers_are_read_through_the_hierarchy():
     top = gf.Component()
     top << _marked_child()
     ap.add_ports_from_markers_center(top, pin_layer=(2, 0))
-    assert _ports(top) == [['o1', 0.1, 0.0, 180.0, 0.5, 'optical', [2, 0]]]
+    assert _ports(top) == [["o1", 0.1, 0.0, 180.0, 0.5, "optical", [2, 0]]]
 
 
 # -- auto_detect_port_layer ---------------------------------------------------
@@ -273,13 +552,31 @@ def _auto_detect(extra=(), function="C", port_layer=(5, 0), **kwargs):
 
 
 AUTO_DETECT = {
-    'ad_center': ((), "C", (5, 0), {'inside': False}, [[5, 0], [5, 0]]),
-    'ad_inside': ((), "C", (5, 0), {'inside': True}, [[1, 0], [1, 0]]),
-    'ad_extra3': ((((9, -0.25, 10, 0.25), (3, 0)),), "C", (5, 0), {'inside': True}, [[1, 0], [3, 0]]),
-    'ad_extra34': ((((9, -0.25, 10, 0.25), (3, 0)), ((9.5, -0.25, 10, 0.25), (4, 0))), "C", (5, 0), {'inside': True}, [[1, 0], [4, 0]]),
-    'ad_inside_fn': ((), "I", (5, 0), {}, [[1, 0], [1, 0]]),
-    'ad_default_hit': ((), "C", (1, 0), {'inside': True}, [[1, 0], [1, 0]]),
-    'ad_width_mismatch': ((((9, -1, 10, 1), (3, 0)),), "C", (5, 0), {'inside': True}, [[1, 0], [1, 0]]),
+    "ad_center": ((), "C", (5, 0), {"inside": False}, [[5, 0], [5, 0]]),
+    "ad_inside": ((), "C", (5, 0), {"inside": True}, [[1, 0], [1, 0]]),
+    "ad_extra3": (
+        (((9, -0.25, 10, 0.25), (3, 0)),),
+        "C",
+        (5, 0),
+        {"inside": True},
+        [[1, 0], [3, 0]],
+    ),
+    "ad_extra34": (
+        (((9, -0.25, 10, 0.25), (3, 0)), ((9.5, -0.25, 10, 0.25), (4, 0))),
+        "C",
+        (5, 0),
+        {"inside": True},
+        [[1, 0], [4, 0]],
+    ),
+    "ad_inside_fn": ((), "I", (5, 0), {}, [[1, 0], [1, 0]]),
+    "ad_default_hit": ((), "C", (1, 0), {"inside": True}, [[1, 0], [1, 0]]),
+    "ad_width_mismatch": (
+        (((9, -1, 10, 1), (3, 0)),),
+        "C",
+        (5, 0),
+        {"inside": True},
+        [[1, 0], [1, 0]],
+    ),
 }
 
 
@@ -328,6 +625,7 @@ def test_square_names_area_and_extra_width():
 def test_square_prefix_follows_port_type():
     component = gf.Component()
     _rect(component, (0, 0, 1, 1), (2, 0))
-    ap.add_ports_from_markers_square(component, pin_layer=(2, 0), port_type="electrical")
+    ap.add_ports_from_markers_square(
+        component, pin_layer=(2, 0), port_type="electrical"
+    )
     assert [port.name for port in component.ports] == ["e1"]
-

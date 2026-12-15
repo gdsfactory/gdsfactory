@@ -23,8 +23,9 @@ def arc_end(radius=10.0, angle=90.0):
     return radius * math.sin(a), radius * (1 - math.cos(a))
 
 
-def find_min_curv_bezier_control_points(start_point, end_point, start_angle, end_angle,
-                                        npoints=201, alpha=0.05, nb_pts=2):
+def find_min_curv_bezier_control_points(
+    start_point, end_point, start_angle, end_angle, npoints=201, alpha=0.05, nb_pts=2
+):
     """The Bezier control points that minimize curvature (gdsfactory9's),
     Nelder-Mead over the interior points."""
     t = np.linspace(0, 1, npoints)
@@ -34,7 +35,10 @@ def find_min_curv_bezier_control_points(start_point, end_point, start_angle, end
         path = geometry.bezier(controls, npoints)
         max_curv = float(np.abs(_numerics.curvature(path, t)).max())
         angles = _numerics.angles_deg(path)
-        return float((abs(angles[0] - start_angle) + abs(angles[-2] - end_angle)) * alpha + max_curv)
+        return float(
+            (abs(angles[0] - start_angle) + abs(angles[-2] - end_angle)) * alpha
+            + max_curv
+        )
 
     x0, y0 = start_point
     xn, yn = end_point

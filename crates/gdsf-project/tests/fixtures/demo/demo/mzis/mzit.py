@@ -3,8 +3,27 @@ from gdsfactory.component_functions._geometry import add_clockwise
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='mzi-folded')
-def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, coupler_length1=5.0, coupler_length2=10.0, coupler_gap1=0.2, coupler_gap2=0.3, taper='taper', taper_length=5.0, bend90='bend_euler', straight='straight', coupler1='coupler', coupler2='coupler', cross_section: gf.cross_section.CrossSectionSpec="strip"):
+
+@gf.cell(symbol="mzi-folded")
+def mzit(
+    w0=0.5,
+    w1=0.45,
+    w2=0.55,
+    dy=2.0,
+    delta_length=10.0,
+    length=1.0,
+    coupler_length1=5.0,
+    coupler_length2=10.0,
+    coupler_gap1=0.2,
+    coupler_gap2=0.3,
+    taper="taper",
+    taper_length=5.0,
+    bend90="bend_euler",
+    straight="straight",
+    coupler1="coupler",
+    coupler2="coupler",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Mzi tolerant to fabrication variations.
 
     based on Yufei Xing thesis
@@ -60,10 +79,34 @@ def mzit(w0=0.5, w1=0.45, w2=0.55, dy=2.0, delta_length=10.0, length=1.0, couple
         `coupler1=None` leaves the outer coupler off (its arms' ports are then the
         component's `o3`/`o4`).
     """
-    return cf.mzit(w0=w0, w1=w1, w2=w2, dy=dy, delta_length=delta_length, length=length, coupler_length1=coupler_length1, coupler_length2=coupler_length2, coupler_gap1=coupler_gap1, coupler_gap2=coupler_gap2, taper=taper, taper_length=taper_length, bend90=bend90, straight=straight, coupler1=coupler1, coupler2=coupler2, cross_section=cross_section)
+    return cf.mzit(
+        w0=w0,
+        w1=w1,
+        w2=w2,
+        dy=dy,
+        delta_length=delta_length,
+        length=length,
+        coupler_length1=coupler_length1,
+        coupler_length2=coupler_length2,
+        coupler_gap1=coupler_gap1,
+        coupler_gap2=coupler_gap2,
+        taper=taper,
+        taper_length=taper_length,
+        bend90=bend90,
+        straight=straight,
+        coupler1=coupler1,
+        coupler2=coupler2,
+        cross_section=cross_section,
+    )
 
-@gf.cell(symbol='mzi-folded')
-def mzit_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_lengths=(10.0,), mzi='mzit'):
+
+@gf.cell(symbol="mzi-folded")
+def mzit_lattice(
+    coupler_lengths=(10.0, 20.0),
+    coupler_gaps=(0.2, 0.3),
+    delta_lengths=(10.0,),
+    mzi="mzit",
+):
     r"""Mzi fab tolerant lattice filter.
 
     Args:
@@ -99,4 +142,9 @@ def mzit_lattice(coupler_lengths=(10.0, 20.0), coupler_gaps=(0.2, 0.3), delta_le
         resolved through the demo's `get_component`. Every stage after the first is
         an `mzit` with `coupler1=None`, alternate ones mirrored.
     """
-    return cf.mzit_lattice(coupler_lengths=coupler_lengths, coupler_gaps=coupler_gaps, delta_lengths=delta_lengths, mzi=mzi)
+    return cf.mzit_lattice(
+        coupler_lengths=coupler_lengths,
+        coupler_gaps=coupler_gaps,
+        delta_lengths=delta_lengths,
+        mzi=mzi,
+    )

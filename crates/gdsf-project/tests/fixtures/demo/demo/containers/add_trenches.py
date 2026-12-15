@@ -5,8 +5,19 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.bbox import bbox
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def add_trenches(component="coupler", layer_component='WG', layer_trench='DEEP_ETCH', width_trench=2.0, cross_section: gf.cross_section.CrossSectionSpec=None, top=None, bot=None, right=0.0, left=0.0):
+def add_trenches(
+    component="coupler",
+    layer_component="WG",
+    layer_trench="DEEP_ETCH",
+    width_trench=2.0,
+    cross_section: gf.cross_section.CrossSectionSpec = None,
+    top=None,
+    bot=None,
+    right=0.0,
+    left=0.0,
+):
     """Return inverted component with trenches.
 
     Args:
@@ -30,7 +41,19 @@ def add_trenches(component="coupler", layer_component='WG', layer_trench='DEEP_E
         cell), which gdsfactory10 does not model — a profile's slab is a swept section
         (`DIVERGENCES.md`).
     """
-    return cf.add_trenches(component=component, layer_component=layer_component, layer_trench=layer_trench, width_trench=width_trench, cross_section=cross_section, top=top, bot=bot, right=right, left=left, bbox="bbox")
+    return cf.add_trenches(
+        component=component,
+        layer_component=layer_component,
+        layer_trench=layer_trench,
+        width_trench=width_trench,
+        cross_section=cross_section,
+        top=top,
+        bot=bot,
+        right=right,
+        left=left,
+        bbox="bbox",
+    )
+
 
 @gf.cell
 def add_trenches90():

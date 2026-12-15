@@ -1,6 +1,5 @@
 """shapes.fiducial_squares: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.rectangle import rectangle

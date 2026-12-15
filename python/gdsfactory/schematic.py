@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -202,7 +203,9 @@ class Schematic:
         """Add a net between two ports."""
         self.nets.append(net)
         if net.name not in self.netlist.routes:
-            self.netlist.routes[net.name] = Bundle(links={net.p1: net.p2}, settings=net.settings)
+            self.netlist.routes[net.name] = Bundle(
+                links={net.p1: net.p2}, settings=net.settings
+            )
         else:
             self.netlist.routes[net.name].links[net.p1] = net.p2
 
@@ -219,10 +222,12 @@ class Schematic:
         self.netlist = Netlist(
             name=data.get("name"),
             instances={
-                name: Instance.from_dict(value) for name, value in (data.get("instances") or {}).items()
+                name: Instance.from_dict(value)
+                for name, value in (data.get("instances") or {}).items()
             },
             placements={
-                name: Placement.from_dict(value) for name, value in (data.get("placements") or {}).items()
+                name: Placement.from_dict(value)
+                for name, value in (data.get("placements") or {}).items()
             },
             ports=data.get("ports") or {},
             info=data.get("info") or {},
@@ -234,19 +239,32 @@ class Schematic:
             members = value.get("net") or []
             if len(members) != 2:
                 continue
-            self.add_net(Net(p1=_port_ref(members[0]), p2=_port_ref(members[1]), name=value.get("route")))
+            self.add_net(
+                Net(
+                    p1=_port_ref(members[0]),
+                    p2=_port_ref(members[1]),
+                    name=value.get("route"),
+                )
+            )
 
 
 @mirrors(
     "gdsfactory.schematic.to_graphviz",
-    type_divergence={"return": "gdsfactory10 returns DOT source str instead of gdsfactory9's graphviz.Digraph"},
+    type_divergence={
+        "return": "gdsfactory10 returns DOT source str instead of gdsfactory9's graphviz.Digraph"
+    },
 )
 def to_graphviz(
     instances: dict[str, Instance],
     placements: dict[str, Placement],
     nets: list[Net],
     show_ports: bool = True,
-) -> Annotated[str, MirrorTypeDivergence("gdsfactory10 returns DOT source str instead of gdsfactory9's graphviz.Digraph")]:
+) -> Annotated[
+    str,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns DOT source str instead of gdsfactory9's graphviz.Digraph"
+    ),
+]:
     """A Graphviz DOT source for the netlist graph, as gdsfactory9's `to_graphviz`.
 
     Re-modeled: returns the DOT text (a `str`) rather than a graphviz `Digraph`,
@@ -276,13 +294,20 @@ def to_graphviz(
 
     all_ports = {}
     for name, instance in instances.items():
-        component = instance.component if hasattr(instance, "component") else instance["component"]
+        component = (
+            instance.component
+            if hasattr(instance, "component")
+            else instance["component"]
+        )
         all_ports[name] = list(get_component(component).ports)
 
     def _value(placement, key):
         return getattr(placement, key) if hasattr(placement, key) else placement[key]
 
-    lines = ['digraph "Netlist Diagram" {', '  graph [dpi="300", layout="neato", overlap="false"]']
+    lines = [
+        'digraph "Netlist Diagram" {',
+        '  graph [dpi="300", layout="neato", overlap="false"]',
+    ]
     for node, placement in placements.items():
         ports = all_ports.get(node, [])
         if not ports or not show_ports:
@@ -291,9 +316,7 @@ def to_graphviz(
             label = " | ".join(f"<{port.name}> {port.name}" for port in ports)
             label = f"{{ {label} }}"
         x, y = _value(placement, "x"), _value(placement, "y")
-        lines.append(
-            f'  "{node}" [label="{label}", pos="{x},{y}!", shape="record"]'
-        )
+        lines.append(f'  "{node}" [label="{label}", pos="{x},{y}!", shape="record"]')
     for net in nets:
         p1 = getattr(net, "p1", None) or net["p1"]
         p2 = getattr(net, "p2", None) or net["p2"]
@@ -304,10 +327,17 @@ def to_graphviz(
 
 @mirrors(
     "gdsfactory.schematic.write_schema",
-    type_divergence={"model": "gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel"},
+    type_divergence={
+        "model": "gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel"
+    },
 )
 def write_schema(
-    model: Annotated[type[Any], MirrorTypeDivergence("gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel")] = Netlist,
+    model: Annotated[
+        type[Any],
+        MirrorTypeDivergence(
+            "gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel"
+        ),
+    ] = Netlist,
     schema_path_json: Path | None = None,
 ) -> None:
     """Write the model's JSON schema, as gdsfactory9's `write_schema`.
@@ -338,7 +368,9 @@ def write_schema(
     import pathlib
 
     if schema_path_json is None:
-        raise ValueError("gdsfactory10 has no default schema path; pass schema_path_json")
+        raise ValueError(
+            "gdsfactory10 has no default schema path; pass schema_path_json"
+        )
     properties = {f.name: {} for f in dataclasses.fields(model)}
     schema = {"title": model.__name__, "type": "object", "properties": properties}
     pathlib.Path(schema_path_json).write_text(json.dumps(schema, indent=2) + "\n")
@@ -346,12 +378,19 @@ def write_schema(
 
 @mirrors(
     "gdsfactory.schematic.to_yaml_graph_networkx",
-    type_divergence={"return": "gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph"},
+    type_divergence={
+        "return": "gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph"
+    },
 )
 def to_yaml_graph_networkx(
     netlist: Netlist,
     nets: list[Net],
-) -> Annotated[tuple[list[tuple[str, str]], dict[str, str], dict[str, tuple[float, float]]], MirrorTypeDivergence("gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph")]:
+) -> Annotated[
+    tuple[list[tuple[str, str]], dict[str, str], dict[str, tuple[float, float]]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph"
+    ),
+]:
     """The netlist graph as `(edges, labels, positions)`, as gdsfactory9's.
 
     Re-modeled: `edges` is a list of `(instance, instance)` tuples rather than
@@ -406,10 +445,20 @@ def to_yaml_graph_networkx(
     },
 )
 def plot_graphviz(
-    graph: Annotated[str, MirrorTypeDivergence("gdsfactory10 takes DOT source str instead of gdsfactory9's graphviz.Digraph")],
+    graph: Annotated[
+        str,
+        MirrorTypeDivergence(
+            "gdsfactory10 takes DOT source str instead of gdsfactory9's graphviz.Digraph"
+        ),
+    ],
     interactive: bool = False,
-    splines: str = 'ortho',
-) -> Annotated[Path, MirrorTypeDivergence("gdsfactory10 returns Path to the written .dot file instead of gdsfactory9's None")]:
+    splines: str = "ortho",
+) -> Annotated[
+    Path,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns Path to the written .dot file instead of gdsfactory9's None"
+    ),
+]:
     """Write the DOT source to a file, as gdsfactory9's `plot_graphviz`.
 
     Re-modeled: gdsfactory10 has no graphviz/IPython, so `graph` is the DOT text (from

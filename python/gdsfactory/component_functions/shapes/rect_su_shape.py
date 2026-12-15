@@ -1,6 +1,5 @@
 """shapes.rect_su_shape: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import clockwise
@@ -8,7 +7,16 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 
 
-def rect_su_shape(L1=10.0, L2=10.0, L3=20.0, width=1.0, layer="WG", port_type="electrical", *, rectangle):
+def rect_su_shape(
+    L1=10.0,
+    L2=10.0,
+    L3=20.0,
+    width=1.0,
+    layer="WG",
+    port_type="electrical",
+    *,
+    rectangle,
+):
     """Returns a rectangular S- or U-shaped routing structure.
 
     The shape consists of three connected rectangular segments forming
@@ -31,7 +39,19 @@ def rect_su_shape(L1=10.0, L2=10.0, L3=20.0, width=1.0, layer="WG", port_type="e
     lay = get_layer(layer)
     w = width / 2
     if L1 >= 0 and L2 >= 0 and L3 >= 0:
-        c.add_polygon([(-w, 0), (w, 0), (w, L1), (L2 + w, L1), (L2 + w, L1 + L3), (L2 - w, L1 + L3), (L2 - w, L1 + width), (-w, L1 + width)], lay)
+        c.add_polygon(
+            [
+                (-w, 0),
+                (w, 0),
+                (w, L1),
+                (L2 + w, L1),
+                (L2 + w, L1 + L3),
+                (L2 - w, L1 + L3),
+                (L2 - w, L1 + width),
+                (-w, L1 + width),
+            ],
+            lay,
+        )
         profile = gf.rect(lay, width)
         ports = [(0, 0, 270), (L2, L1 + L3, 90)]
         for index, (x, y, angle) in enumerate(clockwise(ports)):

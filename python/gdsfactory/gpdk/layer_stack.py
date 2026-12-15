@@ -312,28 +312,68 @@ def get_process() -> tuple[ProcessStep, ...]:
             resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="deep_n_implant", layer=LAYER.N, energy=100, ion="P", dose=1e12, resist_thickness=1.0
+            name="deep_n_implant",
+            layer=LAYER.N,
+            energy=100,
+            ion="P",
+            dose=1e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="shallow_n_implant", layer=LAYER.N, energy=50, ion="P", dose=1e12, resist_thickness=1.0
+            name="shallow_n_implant",
+            layer=LAYER.N,
+            energy=50,
+            ion="P",
+            dose=1e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="deep_p_implant", layer=LAYER.P, energy=50, ion="B", dose=1e12, resist_thickness=1.0
+            name="deep_p_implant",
+            layer=LAYER.P,
+            energy=50,
+            ion="B",
+            dose=1e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="shallow_p_implant", layer=LAYER.P, energy=15, ion="B", dose=1e12, resist_thickness=1.0
+            name="shallow_p_implant",
+            layer=LAYER.P,
+            energy=15,
+            ion="B",
+            dose=1e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="pp_implant", layer=LAYER.PP, energy=15, ion="B", dose=5e12, resist_thickness=1.0
+            name="pp_implant",
+            layer=LAYER.PP,
+            energy=15,
+            ion="B",
+            dose=5e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="np_implant", layer=LAYER.NP, energy=50, ion="P", dose=5e12, resist_thickness=1.0
+            name="np_implant",
+            layer=LAYER.NP,
+            energy=50,
+            ion="P",
+            dose=5e12,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="ppp_implant", layer=LAYER.PPP, energy=15, ion="B", dose=1e15, resist_thickness=1.0
+            name="ppp_implant",
+            layer=LAYER.PPP,
+            energy=15,
+            ion="B",
+            dose=1e15,
+            resist_thickness=1.0,
         ),
         ImplantPhysical(
-            name="npp_implant", layer=LAYER.NPP, energy=100, ion="As", dose=1e15, resist_thickness=1.0
+            name="npp_implant",
+            layer=LAYER.NPP,
+            energy=100,
+            ion="As",
+            dose=1e15,
+            resist_thickness=1.0,
         ),
         Anneal(name="dopant_activation", time=5, temperature=1000),
         Grow(

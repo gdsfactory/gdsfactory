@@ -15,6 +15,10 @@ extension from the checkout), and all pre-commit hooks. Both test jobs
 initialise the reference-data submodule; none requires repository secrets.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
+Pre-commit runs Ruff format on Python files, type stubs and notebooks. It
+excludes `vendor/` and `python/gdsfactory/_gdsf.pyi` so that the committed
+extension stub matches the Rust generator's output.
+
 The final `correctness` check succeeds only if all jobs succeed; failures,
 cancellations and skipped prerequisites fail the gate. Branch rules should
 require this check instead of the legacy `test_code (...)`,

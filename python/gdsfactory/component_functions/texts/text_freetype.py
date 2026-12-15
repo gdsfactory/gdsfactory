@@ -1,6 +1,5 @@
 """texts.text_freetype: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import pathlib
 
 import gdsfactory as gf
@@ -8,7 +7,9 @@ import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 
 
-def text_freetype(text="a", size=10.0, justify="left", font=None, layer="WG", layers=None):
+def text_freetype(
+    text="a", size=10.0, justify="left", font=None, layer="WG", layers=None
+):
     """Returns text Component.
 
     Args:
@@ -28,8 +29,16 @@ def text_freetype(text="a", size=10.0, justify="left", font=None, layer="WG", la
     """
     font_bytes = None if font is None else pathlib.Path(font).read_bytes()
     if layers is None:
-        return gf.text_freetype(text=text, size=size, justify=justify, font=font_bytes, layer=get_layer(layer))
+        return gf.text_freetype(
+            text=text,
+            size=size,
+            justify=justify,
+            font=font_bytes,
+            layer=get_layer(layer),
+        )
     c = gf.Component("text_freetype")
     for lay in layers:
-        c << gf.text_freetype(text=text, size=size, justify=justify, font=font_bytes, layer=get_layer(lay))
+        c << gf.text_freetype(
+            text=text, size=size, justify=justify, font=font_bytes, layer=get_layer(lay)
+        )
     return c

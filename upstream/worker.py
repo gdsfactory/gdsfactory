@@ -68,7 +68,9 @@ def _factories(gf) -> dict:
     import pkgutil
 
     def usable(name, value):
-        return callable(value) and not inspect.isclass(value) and not name.startswith("__")
+        return (
+            callable(value) and not inspect.isclass(value) and not name.startswith("__")
+        )
 
     found = {
         name: (f"gdsfactory.components.{name}", value)
@@ -82,7 +84,11 @@ def _factories(gf) -> dict:
         except Exception:  # noqa: BLE001 -- a module gdsfactory9 cannot import has no cells
             continue
         for name, value in sorted(vars(module).items()):
-            if not usable(name, value) or getattr(value, "__module__", info.name) != info.name and not hasattr(value, "func"):
+            if (
+                not usable(name, value)
+                or getattr(value, "__module__", info.name) != info.name
+                and not hasattr(value, "func")
+            ):
                 continue
             if name.startswith("_"):
                 private.setdefault(name.lstrip("_"), (f"{info.name}.{name}", value))
@@ -144,7 +150,9 @@ def main() -> int:
         names = sorted(
             name
             for name, value in vars(gf.components).items()
-            if callable(value) and not inspect.isclass(value) and not name.startswith("_")
+            if callable(value)
+            and not inspect.isclass(value)
+            and not name.startswith("_")
         )
         json.dump({"components": names}, sys.stdout)
         sys.stdout.write("\n")
@@ -177,7 +185,9 @@ def main() -> int:
                 gf.gpdk.get_generic_pdk().activate()
             except Exception:
                 pass
-        work = pathlib.Path(request.get("work") or tempfile.mkdtemp(prefix="gdsf-upstream-"))
+        work = pathlib.Path(
+            request.get("work") or tempfile.mkdtemp(prefix="gdsf-upstream-")
+        )
         work.mkdir(parents=True, exist_ok=True)
         namespace: dict = {"__name__": "__main__", "gf": gf, "WORK": work}
         tree = ast.parse(request["exec"])
@@ -186,8 +196,13 @@ def main() -> int:
         if body and isinstance(body[-1], ast.Expr):
             head, last = body[:-1], body[-1]
             if head:
-                exec(compile(ast.Module(head, []), "<upstream-cell>", "exec"), namespace)
-            value = eval(compile(ast.Expression(last.value), "<upstream-cell>", "eval"), namespace)
+                exec(
+                    compile(ast.Module(head, []), "<upstream-cell>", "exec"), namespace
+                )
+            value = eval(
+                compile(ast.Expression(last.value), "<upstream-cell>", "eval"),
+                namespace,
+            )
         else:
             exec(compile(tree, "<upstream-cell>", "exec"), namespace)
         json.dump({"result": json.loads(json.dumps(value, default=str))}, sys.stdout)
@@ -219,7 +234,9 @@ def _boot_gdsfactory():
 
 
 def _build_one(gf, request: dict) -> dict:
-    out_dir = pathlib.Path(request.get("out_dir") or tempfile.mkdtemp(prefix="gdsf-upstream-"))
+    out_dir = pathlib.Path(
+        request.get("out_dir") or tempfile.mkdtemp(prefix="gdsf-upstream-")
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
 
     factory = _resolve(request["factory"])

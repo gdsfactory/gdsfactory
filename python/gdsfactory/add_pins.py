@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
@@ -69,7 +70,7 @@ def _rect_polygon(port, half_length, width):
 @mirrors("gdsfactory.add_pins.add_bbox")
 def add_bbox(
     component: Component,
-    bbox_layer: LayerSpec = 'DEVREC',
+    bbox_layer: LayerSpec = "DEVREC",
     top: float = 0,
     bottom: float = 0,
     left: float = 0,
@@ -137,8 +138,8 @@ def get_pin_triangle_polygon_tip(port):
 def add_pin_triangle(
     component: Component,
     port: Port,
-    layer: LayerSpec = 'PORT',
-    layer_label: LayerSpec | None = 'TEXT',
+    layer: LayerSpec = "PORT",
+    layer_label: LayerSpec | None = "TEXT",
 ) -> None:
     """Add a triangle pin pointing out of a port, as gdsfactory9's.
 
@@ -173,8 +174,8 @@ def add_pin_rectangle_inside(
     component: Component,
     port: Port,
     pin_length: float = 0.1,
-    layer: LayerSpec = 'PORT',
-    layer_label: LayerSpec | None = 'TEXT',
+    layer: LayerSpec = "PORT",
+    layer_label: LayerSpec | None = "TEXT",
 ) -> None:
     """Add a square pin towards the inside of a port, as gdsfactory9's.
 
@@ -200,9 +201,13 @@ def add_pin_rectangle_inside(
         ```
     """
     if layer:
-        component.add_polygon(_rect_polygon(port, pin_length / 2, port.width), _layer(component, layer))
+        component.add_polygon(
+            _rect_polygon(port, pin_length / 2, port.width), _layer(component, layer)
+        )
     if layer_label:
-        _add_label(component, str(port.name), port.center, _layer(component, layer_label))
+        _add_label(
+            component, str(port.name), port.center, _layer(component, layer_label)
+        )
 
 
 @mirrors("gdsfactory.add_pins.add_pin_rectangle")
@@ -210,8 +215,8 @@ def add_pin_rectangle(
     component: Component,
     port: Port,
     pin_length: float = 0.1,
-    layer: LayerSpec | None = 'PORT',
-    layer_label: LayerSpec | None = 'TEXT',
+    layer: LayerSpec | None = "PORT",
+    layer_label: LayerSpec | None = "TEXT",
     port_margin: float = 0.0,
 ) -> None:
     """Add a half-out rectangle pin to a port, as gdsfactory9's.
@@ -240,9 +245,13 @@ def add_pin_rectangle(
     """
     if layer:
         width = port.width + port_margin
-        component.add_polygon(_rect_polygon(port, pin_length / 2, width), _layer(component, layer))
+        component.add_polygon(
+            _rect_polygon(port, pin_length / 2, width), _layer(component, layer)
+        )
     if layer_label:
-        _add_label(component, str(port.name), port.center, _layer(component, layer_label))
+        _add_label(
+            component, str(port.name), port.center, _layer(component, layer_label)
+        )
 
 
 class AddPinPathFunction(Protocol):
@@ -263,7 +272,7 @@ def add_pin_path(
     component: Component,
     port: Port,
     pin_length: float = 2 * nm,
-    layer: LayerSpec = 'PORT',
+    layer: LayerSpec = "PORT",
     layer_label: LayerSpec | None = None,
 ) -> None:
     """Add a half-out path pin to a port, as gdsfactory9's (SiEPIC-compatible).
@@ -301,7 +310,12 @@ def add_pin_path(
     # as a path, which the polygon reader does not render).
     px, py = -sa * half, ca * half
     component.add_polygon(
-        [(x0 + px, y0 + py), (x1 + px, y1 + py), (x1 - px, y1 - py), (x0 - px, y0 - py)],
+        [
+            (x0 + px, y0 + py),
+            (x1 + px, y1 + py),
+            (x1 - px, y1 - py),
+            (x0 - px, y0 - py),
+        ],
         _layer(component, layer),
     )
     _add_label(component, str(port.name), port.center, _layer(component, layer_label))
@@ -336,14 +350,18 @@ def add_pins_siepic(
             and port.port_type != port_type
         ):
             continue
-        function(component=component, port=port, layer=layer, pin_length=pin_length, **kwargs)
+        function(
+            component=component, port=port, layer=layer, pin_length=pin_length, **kwargs
+        )
     return component
 
 
 add_pins_siepic_optical = add_pins_siepic
 """The optical SiEPIC pins, as gdsfactory's."""
 
-add_pins_siepic_electrical = partial(add_pins_siepic, port_type="electrical", layer="PORTE")
+add_pins_siepic_electrical = partial(
+    add_pins_siepic, port_type="electrical", layer="PORTE"
+)
 """The electrical SiEPIC pins, as gdsfactory's."""
 
 
@@ -372,7 +390,9 @@ def add_pins(
         accepted = {port_type, "unspecified"} if port_type == "optical" else {port_type}
         ports = [port for port in ports if port.port_type in accepted]
     if skip_cross_sections:
-        ports = [port for port in ports if port.cross_section_name not in skip_cross_sections]
+        ports = [
+            port for port in ports if port.cross_section_name not in skip_cross_sections
+        ]
     for port in ports:
         function(component, port, **kwargs)
 
@@ -383,7 +403,9 @@ add_pins_triangle = partial(add_pins, function=add_pin_triangle)
 add_pins_center = partial(add_pins, function=add_pin_rectangle)
 """`add_pins` with centre rectangle pins, as gdsfactory's."""
 
-add_pin_inside1nm = partial(add_pin_rectangle_inside, pin_length=1 * nm, layer_label=None)
+add_pin_inside1nm = partial(
+    add_pin_rectangle_inside, pin_length=1 * nm, layer_label=None
+)
 """A 1 nm inside pin, as gdsfactory's."""
 
 add_pin_inside2um = partial(add_pin_rectangle_inside, pin_length=2, layer_label=None)
@@ -404,8 +426,13 @@ add_pins_inside2um = partial(add_pins, function=add_pin_inside2um)
 )
 def add_settings_label(
     component: Component,
-    reference: Annotated[Instance | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None,
-    layer_label: LayerSpec = 'LABEL_SETTINGS',
+    reference: Annotated[
+        Instance | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ] = None,
+    layer_label: LayerSpec = "LABEL_SETTINGS",
     with_yaml_format: bool = False,
 ) -> None:
     """Add the component's (or `reference`'s cell's) info as a label, as gdsfactory9's.
@@ -475,7 +502,12 @@ class AddPinsFunction(Protocol):
 )
 def add_pins_and_outline(
     component: Component,
-    reference: Annotated[Instance | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None,
+    reference: Annotated[
+        Instance | None,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ] = None,
     add_outline_function: AddInstanceLabelFunction | None = add_outline,
     add_pins_function: AddPinsFunction | None = add_pins,
     add_settings_function: AddInstanceLabelFunction | None = add_settings_label,
@@ -528,8 +560,8 @@ add_pins_siepic_container = partial(container, function=add_pins_siepic)
 @mirrors("gdsfactory.add_pins.add_bbox_siepic")
 def add_bbox_siepic(
     component: Component,
-    bbox_layer: LayerSpec = 'DEVREC',
-    remove_layers: LayerSpecs = ('PORT', 'PORTE'),
+    bbox_layer: LayerSpec = "DEVREC",
+    remove_layers: LayerSpecs = ("PORT", "PORTE"),
 ) -> Component:
     """A copy of `component` without the port layers, plus a bbox, as gdsfactory9's.
 
@@ -574,7 +606,9 @@ def add_bbox_siepic(
 
 @mirrors(
     "gdsfactory.add_pins.add_electrical_pins",
-    removed={"pin_type": "gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read"},
+    removed={
+        "pin_type": "gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read"
+    },
 )
 def add_electrical_pins(
     component: Component,
@@ -584,7 +618,12 @@ def add_electrical_pins(
     default_pin_layer: LayerSpec | None = None,
     default_label_layer: LayerSpec | None = None,
     pin_function: AddPinFunction = add_pin_rectangle_inside,
-    pin_type: Annotated[str, MirrorRemoved("gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read")] = "DC",
+    pin_type: Annotated[
+        str,
+        MirrorRemoved(
+            "gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read"
+        ),
+    ] = "DC",
 ) -> None:
     """Draw pin markers and record logical pins for electrical ports, as gdsfactory9's.
 
@@ -691,5 +730,7 @@ def add_instance_label(
     """
     if layer is None:
         layer = _instance_label_layer()
-    instance_name = instance_name or f"{reference.name},{int(reference.x)},{int(reference.y)}"
+    instance_name = (
+        instance_name or f"{reference.name},{int(reference.x)},{int(reference.y)}"
+    )
     _add_label(component, instance_name, reference.center, layer)

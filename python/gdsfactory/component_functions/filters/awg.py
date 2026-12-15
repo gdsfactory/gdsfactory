@@ -1,6 +1,5 @@
 """filters.awg: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 from gdsfactory import routing
@@ -9,22 +8,44 @@ from gdsfactory.component_functions.tapers._helpers import core, profile
 from gdsfactory.component_functions.xsections import strip
 
 
-def _free_propagation_region(name, width1, width2, length, wg_width, inputs, outputs, cross_section):
+def _free_propagation_region(
+    name, width1, width2, length, wg_width, inputs, outputs, cross_section
+):
     layer, _ = core(cross_section)
     c = gf.Component(name)
-    c.add_polygon([(0, width1 / 2), (length, width2 / 2), (length, -width2 / 2), (0, -width1 / 2)], layer)
+    c.add_polygon(
+        [
+            (0, width1 / 2),
+            (length, width2 / 2),
+            (length, -width2 / 2),
+            (0, -width1 / 2),
+        ],
+        layer,
+    )
     port = profile(cross_section, wg_width)
     if inputs == 1:
         c.add_port("o1", 0, 0, 180, port)
     else:
-        for i, y in enumerate(np.linspace(-width1 / 2 + wg_width / 2, width1 / 2 - wg_width / 2, inputs)):
+        for i, y in enumerate(
+            np.linspace(-width1 / 2 + wg_width / 2, width1 / 2 - wg_width / 2, inputs)
+        ):
             c.add_port(f"W{i}", 0, gf.snap.snap_to_grid(float(y)), 180, port)
-    for i, y in enumerate(np.linspace(-width2 / 2 + wg_width / 2, width2 / 2 - wg_width / 2, outputs)):
+    for i, y in enumerate(
+        np.linspace(-width2 / 2 + wg_width / 2, width2 / 2 - wg_width / 2, outputs)
+    ):
         c.add_port(f"E{i}", length, gf.snap.snap_to_grid(float(y)), 0, port)
     return c
 
 
-def free_propagation_region(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, inputs=1, outputs=10, cross_section="strip"):
+def free_propagation_region(
+    width1=2.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=1,
+    outputs=10,
+    cross_section="strip",
+):
     r"""Free propagation region.
 
     Args:
@@ -50,10 +71,27 @@ def free_propagation_region(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, 
         ports `E<i>` spread over its wide side.
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _free_propagation_region("free_propagation_region", width1, width2, length, wg_width, inputs, outputs, cross_section)
+    return _free_propagation_region(
+        "free_propagation_region",
+        width1,
+        width2,
+        length,
+        wg_width,
+        inputs,
+        outputs,
+        cross_section,
+    )
 
 
-def free_propagation_region_input(width1=2.0, width2=20.0, length=20.0, wg_width=0.5, inputs=1, outputs=10, cross_section="strip"):
+def free_propagation_region_input(
+    width1=2.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=1,
+    outputs=10,
+    cross_section="strip",
+):
     r"""A `free_propagation_region` with one input.
 
     Args:
@@ -74,10 +112,27 @@ def free_propagation_region_input(width1=2.0, width2=20.0, length=20.0, wg_width
                    \|
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _free_propagation_region("free_propagation_region_input", width1, width2, length, wg_width, inputs, outputs, cross_section)
+    return _free_propagation_region(
+        "free_propagation_region_input",
+        width1,
+        width2,
+        length,
+        wg_width,
+        inputs,
+        outputs,
+        cross_section,
+    )
 
 
-def free_propagation_region_output(width1=10.0, width2=20.0, length=20.0, wg_width=0.5, inputs=10, outputs=10, cross_section="strip"):
+def free_propagation_region_output(
+    width1=10.0,
+    width2=20.0,
+    length=20.0,
+    wg_width=0.5,
+    inputs=10,
+    outputs=10,
+    cross_section="strip",
+):
     r"""A `free_propagation_region` with ten inputs over a 10 um side.
 
     Args:
@@ -98,12 +153,28 @@ def free_propagation_region_output(width1=10.0, width2=20.0, length=20.0, wg_wid
                    \|
     """
     cross_section = gf.get_cross_section(cross_section)
-    return _free_propagation_region("free_propagation_region_output", width1, width2, length, wg_width, inputs, outputs, cross_section)
+    return _free_propagation_region(
+        "free_propagation_region_output",
+        width1,
+        width2,
+        length,
+        wg_width,
+        inputs,
+        outputs,
+        cross_section,
+    )
 
 
-def awg(arms=10, outputs=3, free_propagation_region_input_function="free_propagation_region_input",
-        free_propagation_region_output_function="free_propagation_region_output",
-        fpr_spacing=50.0, arm_spacing=1.0, length_increment=0.0, cross_section="strip"):
+def awg(
+    arms=10,
+    outputs=3,
+    free_propagation_region_input_function="free_propagation_region_input",
+    free_propagation_region_output_function="free_propagation_region_output",
+    fpr_spacing=50.0,
+    arm_spacing=1.0,
+    length_increment=0.0,
+    cross_section="strip",
+):
     """Returns an Arrayed Waveguide grating.
 
     To simulate you can use
@@ -124,10 +195,18 @@ def awg(arms=10, outputs=3, free_propagation_region_input_function="free_propaga
         joined by a `route_bundle`, as gdsfactory9's `awg` with `length_increment=0`.
     """
     c = gf.Component("awg")
-    fpr_in = gf.get_component(free_propagation_region_input_function, inputs=1,
-                                outputs=arms, cross_section=cross_section)
-    fpr_out = gf.get_component(free_propagation_region_output_function, inputs=outputs,
-                                 outputs=arms, cross_section=cross_section)
+    fpr_in = gf.get_component(
+        free_propagation_region_input_function,
+        inputs=1,
+        outputs=arms,
+        cross_section=cross_section,
+    )
+    fpr_out = gf.get_component(
+        free_propagation_region_output_function,
+        inputs=outputs,
+        outputs=arms,
+        cross_section=cross_section,
+    )
     fpr_in_ref = c << fpr_in
     fpr_out_ref = c << fpr_out
 
@@ -174,8 +253,14 @@ def awg(arms=10, outputs=3, free_propagation_region_input_function="free_propaga
                 for index, point in enumerate(waypoints)
                 if index in (0, len(waypoints) - 1)
                 or (
-                    (point[0] - waypoints[index - 1][0], point[1] - waypoints[index - 1][1])
-                    != (waypoints[index + 1][0] - point[0], waypoints[index + 1][1] - point[1])
+                    (
+                        point[0] - waypoints[index - 1][0],
+                        point[1] - waypoints[index - 1][1],
+                    )
+                    != (
+                        waypoints[index + 1][0] - point[0],
+                        waypoints[index + 1][1] - point[1],
+                    )
                 )
             ]
             routing.route_single(
@@ -202,7 +287,9 @@ def awg(arms=10, outputs=3, free_propagation_region_input_function="free_propaga
         c,
         [port for port in fpr_out_ref.ports if port.name.startswith("E")],
         [port for port in fpr_in_ref.ports if port.name.startswith("E")],
-        sort_ports=True, separation=arm_spacing, cross_section=cross_section,
+        sort_ports=True,
+        separation=arm_spacing,
+        cross_section=cross_section,
     )
 
     c.add_port("o1", port=fpr_in_ref.ports["o1"])

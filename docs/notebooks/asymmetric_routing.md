@@ -17,8 +17,15 @@ import numpy as np
 import gdsfactory as gf
 from gdsfactory._materializers import Spine, place_bends_at_corners, place_straights
 
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 ```
 
@@ -51,12 +58,19 @@ ad-hoc `gf.CrossSection` cannot and falls back to the built-in core profile
 
 ```gdsf
 registered = gf.components.bend_euler(radius=5, angle=90, cross_section=xs)
-print("registered:", registered.ports["o1"].cross_section.name,
-      registered.ports["o1"].cross_section.bands())
+print(
+    "registered:",
+    registered.ports["o1"].cross_section.name,
+    registered.ports["o1"].cross_section.bands(),
+)
 
 adhoc = gf.CrossSection("adhoc", [((1, 0), -0.25, 0.25), ((2, 0), 0.25, 0.75)])
-print("adhoc:     ", gf.components.bend_euler(radius=5, angle=90, cross_section=adhoc)
-      .ports["o1"].cross_section.bands())
+print(
+    "adhoc:     ",
+    gf.components.bend_euler(radius=5, angle=90, cross_section=adhoc)
+    .ports["o1"]
+    .cross_section.bands(),
+)
 ```
 
 ## Route it by hand

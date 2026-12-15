@@ -3,8 +3,17 @@ import numpy as np
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def torus_wave(inner_radius=5.0, outer_radius=10.0, amplitude=0.5, n_oscillations=8, in_phase=True, angle_resolution=1.0, layer='WG'):
+def torus_wave(
+    inner_radius=5.0,
+    outer_radius=10.0,
+    amplitude=0.5,
+    n_oscillations=8,
+    in_phase=True,
+    angle_resolution=1.0,
+    layer="WG",
+):
     """Returns a torus (full ring) with sinusoidal boundary modulation.
 
     Inner and outer boundaries oscillate sinusoidally. When in_phase=True,
@@ -24,4 +33,12 @@ def torus_wave(inner_radius=5.0, outer_radius=10.0, amplitude=0.5, n_oscillation
         A torus whose edges wave `amplitude` in and out `n_oscillations` times,
         the inner in or out of phase with the outer.
     """
-    return cf.torus_wave(inner_radius=inner_radius, outer_radius=outer_radius, amplitude=amplitude, n_oscillations=n_oscillations, in_phase=in_phase, angle_resolution=angle_resolution, layer=layer)
+    return cf.torus_wave(
+        inner_radius=inner_radius,
+        outer_radius=outer_radius,
+        amplitude=amplitude,
+        n_oscillations=n_oscillations,
+        in_phase=in_phase,
+        angle_resolution=angle_resolution,
+        layer=layer,
+    )

@@ -4,11 +4,22 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from typing import Sequence
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
-    from gdsfactory.typings import BoundingBoxes, ComponentSpec, ComponentSpecOrList, Coordinates, CrossSectionSpec, LayerSpec, PortsFactory, Step, Strs
+    from gdsfactory.typings import (
+        BoundingBoxes,
+        ComponentSpec,
+        ComponentSpecOrList,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        PortsFactory,
+        Step,
+        Strs,
+    )
 
 
 import gdsfactory as gf
@@ -92,9 +103,23 @@ def _direction_ports(ports):
     return direction
 
 
-def _route(component, ports1, ports2, *, cross_section, bend, straight, radius,
-           start_straight_length, end_straight_length, separation=0.0, bboxes=(),
-           sort_ports=False, auto_taper=False, **bundle):
+def _route(
+    component,
+    ports1,
+    ports2,
+    *,
+    cross_section,
+    bend,
+    straight,
+    radius,
+    start_straight_length,
+    end_straight_length,
+    separation=0.0,
+    bboxes=(),
+    sort_ports=False,
+    auto_taper=False,
+    **bundle,
+):
     """Route the pairs as one `route_bundle`, as gdsfactory9's.
 
     `auto_taper` tapers a port whose width differs from the route's to the
@@ -117,16 +142,22 @@ def _route(component, ports1, ports2, *, cross_section, bend, straight, radius,
     # two-corner Z fits.
     bend_component = _resolve_bend(bend, cross_section=cross_section)
     planning_radius = (
-        radius
-        if bend_component.settings.get("radius", None) is not None
-        else 0.0
+        radius if bend_component.settings.get("radius", None) is not None else 0.0
     )
     route_bundle(
-        component, list(ports1), list(ports2), bend=bend, straight=straight,
-        cross_section=cross_section, radius=planning_radius,
+        component,
+        list(ports1),
+        list(ports2),
+        bend=bend,
+        straight=straight,
+        cross_section=cross_section,
+        radius=planning_radius,
         start_straight_length=start_straight_length,
-        end_straight_length=end_straight_length, separation=separation,
-        bboxes=bboxes, sort_ports=sort_ports, **bundle,
+        end_straight_length=end_straight_length,
+        separation=separation,
+        bboxes=bboxes,
+        sort_ports=sort_ports,
+        **bundle,
     )
 
 
@@ -171,11 +202,16 @@ def _publish(component):
 )
 def route_fiber_array(
     component: Component,
-    component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")],
+    component_to_route: Annotated[
+        Component | Instance,
+        MirrorTypeDivergence(
+            "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference"
+        ),
+    ],
     pitch: float = 127.0,
-    grating_coupler: ComponentSpecOrList = 'grating_coupler_te',
-    bend: ComponentSpec = 'bend_euler',
-    straight: ComponentSpec = 'straight',
+    grating_coupler: ComponentSpecOrList = "grating_coupler_te",
+    bend: ComponentSpec = "bend_euler",
+    straight: ComponentSpec = "straight",
     fanout_length: float | None = None,
     max_y0_optical: None = None,
     with_loopback: bool = True,
@@ -186,8 +222,8 @@ def route_fiber_array(
     force_manhattan: bool = False,
     excluded_ports: list[str] | None = None,
     grating_indices: list[int] | None = None,
-    gc_port_name: str = 'o1',
-    gc_port_name_fiber: str = 'o2',
+    gc_port_name: str = "o1",
+    gc_port_name_fiber: str = "o2",
     gc_rotation: int = -90,
     x_grating_offset: float = 0.0,
     port_names: Strs | None = None,
@@ -195,7 +231,7 @@ def route_fiber_array(
     radius: float | None = None,
     radius_loopback: float | None = None,
     cross_section: CrossSectionSpec = None,
-    port_type: str = 'optical',
+    port_type: str = "optical",
     route_width: float | None = None,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
@@ -290,12 +326,18 @@ def route_fiber_array(
     """
     excluded_ports = excluded_ports or []
     if port_names is None:
-        to_route = _optical(component_to_route.ports) if select_ports is None else list(select_ports(component_to_route.ports))
+        to_route = (
+            _optical(component_to_route.ports)
+            if select_ports is None
+            else list(select_ports(component_to_route.ports))
+        )
         port_names = [port.name for port in to_route]
     else:
         to_route = [component_to_route.ports[name] for name in port_names]
     to_route = [port for port in to_route if port.name not in excluded_ports]
-    ports_not_terminated = [port for port in component_to_route.ports if port.name not in port_names]
+    ports_not_terminated = [
+        port for port in component_to_route.ports if port.name not in port_names
+    ]
 
     from gdsfactory.pdk import get_cross_section
 
@@ -348,7 +390,9 @@ def route_fiber_array(
 
     pxs = [port.x for port in to_route]
     is_big_component = (
-        (k > 2) or (max(pxs) - min(pxs) > pitch - delta_gr_min) or (component_to_route.xsize > pitch)
+        (k > 2)
+        or (max(pxs) - min(pxs) > pitch - delta_gr_min)
+        or (component_to_route.xsize > pitch)
     )
     has_ew_ports = len(direction_ports["E"]) > 0 or len(direction_ports["W"]) > 0
     has_ns_ports = len(direction_ports["N"]) > 0 or len(direction_ports["S"]) > 0
@@ -370,7 +414,10 @@ def route_fiber_array(
     fanout_length += dy
 
     y0_optical = (
-        component_to_route.ymin - fanout_length - grating_coupler.ports[gc_port_name].x - dy
+        component_to_route.ymin
+        - fanout_length
+        - grating_coupler.ports[gc_port_name].x
+        - dy
     )
     y0_optical += -k / 2 * separation
     if max_y0_optical is not None:
@@ -444,24 +491,47 @@ def route_fiber_array(
     _bboxes = []
     for bbox in bboxes or []:
         x0, y0, x1, y1 = bbox
-        _bboxes.append(_Box.from_dbu(round(x0 * 1000), round(y0 * 1000),
-                                     round(x1 * 1000), round(y1 * 1000)))
+        _bboxes.append(
+            _Box.from_dbu(
+                round(x0 * 1000), round(y0 * 1000), round(x1 * 1000), round(y1 * 1000)
+            )
+        )
     if avoid_component_bbox:
         (x0, y0), (x1, y1) = component_to_route.bbox
-        _bboxes.append(_Box.from_dbu(round(x0 * 1000), round(y0 * 1000),
-                                     round(x1 * 1000), round(y1 * 1000)))
-    _route(component, to_route, gc_ports, cross_section=xs, bend=bend, straight=straight,
-           radius=radius, start_straight_length=start_straight_length,
-           end_straight_length=end_straight_length, separation=separation,
-           bboxes=_bboxes, sort_ports=True, auto_taper=auto_taper,
-           waypoints=waypoints, steps=steps, start_angles=start_angles,
-           end_angles=end_angles, layer_label=layer_label,
-           show_waypoints=show_waypoints, layer_marker=layer_marker)
+        _bboxes.append(
+            _Box.from_dbu(
+                round(x0 * 1000), round(y0 * 1000), round(x1 * 1000), round(y1 * 1000)
+            )
+        )
+    _route(
+        component,
+        to_route,
+        gc_ports,
+        cross_section=xs,
+        bend=bend,
+        straight=straight,
+        radius=radius,
+        start_straight_length=start_straight_length,
+        end_straight_length=end_straight_length,
+        separation=separation,
+        bboxes=_bboxes,
+        sort_ports=True,
+        auto_taper=auto_taper,
+        waypoints=waypoints,
+        steps=steps,
+        start_angles=start_angles,
+        end_angles=end_angles,
+        layer_label=layer_label,
+        show_waypoints=show_waypoints,
+        layer_marker=layer_marker,
+    )
 
     if gc_port_name_fiber not in grating_coupler_port_names:
         gc_port_name_fiber = gc_port_names[0]
         if gc_port_name_fiber is None:
-            raise ValueError(f"{gc_port_name_fiber!r} not in {grating_coupler_port_names}")
+            raise ValueError(
+                f"{gc_port_name_fiber!r} not in {grating_coupler_port_names}"
+            )
 
     fiber_ports = [gc.ports[gc_port_name_fiber] for gc in io_gratings]
 
@@ -488,10 +558,20 @@ def route_fiber_array(
         d_loop = straight_to_grating_spacing + loop_radius + gca1.ysize
         from .route_loopback import route_loopback
 
-        waypoints_loopback = route_loopback(port0, port1, loop_radius, d_loop=d_loop,
-                                           inside=with_loopback_inside)
-        route_single(component, port0, port1, waypoints=waypoints_loopback,
-                     straight=straight, bend=bend, cross_section=xs, radius=loop_radius, auto_taper=False)
+        waypoints_loopback = route_loopback(
+            port0, port1, loop_radius, d_loop=d_loop, inside=with_loopback_inside
+        )
+        route_single(
+            component,
+            port0,
+            port1,
+            waypoints=waypoints_loopback,
+            straight=straight,
+            bend=bend,
+            cross_section=xs,
+            radius=loop_radius,
+            auto_taper=False,
+        )
 
         con = gca1[gc_port_name_fiber]
         component.add_port("loopback1", port=con)

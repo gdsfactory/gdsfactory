@@ -1,12 +1,26 @@
 import gdsfactory as gf
 from gdsfactory.component_functions.bends.bend_s import bend_s_mode_converter
-from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import coupler_straight_asymmetric
+from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import (
+    coupler_straight_asymmetric,
+)
 from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def mode_converter(gap=0.3, length=10.0, coupler_straight_asymmetric='coupler_straight_asymmetric', bend='bend_s_mode_converter', taper='taper', mm_width=1.2, mc_mm_width=1.0, sm_width=0.5, taper_length=25.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def mode_converter(
+    gap=0.3,
+    length=10.0,
+    coupler_straight_asymmetric="coupler_straight_asymmetric",
+    bend="bend_s_mode_converter",
+    taper="taper",
+    mm_width=1.2,
+    mc_mm_width=1.0,
+    sm_width=0.5,
+    taper_length=25.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+):
     r"""Returns Mode converter from TE0 to TE1.
 
     By matching the effective indices of two waveguides with different widths,
@@ -45,4 +59,15 @@ def mode_converter(gap=0.3, length=10.0, coupler_straight_asymmetric='coupler_st
         bent away by `bend_s_mode_converter`s (`o2`, `o4`). gdsfactory9's coupler,
         bend and taper are components; here the demo's.
     """
-    return cf.mode_converter(gap=gap, length=length, coupler_straight_asymmetric=coupler_straight_asymmetric, bend=bend, taper=taper, mm_width=mm_width, mc_mm_width=mc_mm_width, sm_width=sm_width, taper_length=taper_length, cross_section=cross_section)
+    return cf.mode_converter(
+        gap=gap,
+        length=length,
+        coupler_straight_asymmetric=coupler_straight_asymmetric,
+        bend=bend,
+        taper=taper,
+        mm_width=mm_width,
+        mc_mm_width=mc_mm_width,
+        sm_width=sm_width,
+        taper_length=taper_length,
+        cross_section=cross_section,
+    )

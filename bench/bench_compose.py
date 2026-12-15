@@ -13,12 +13,15 @@ import gdsfactory as gf
 PITCH = 500.0
 COLUMNS = 40
 
+
 def _factory(name):
     module, function = name.rsplit(".", 1)
     return getattr(importlib.import_module(module), function)
 
+
 def _position(index):
     return (index % COLUMNS) * PITCH, (index // COLUMNS) * PITCH
+
 
 @gf.cell
 def chip(children="", count=1000, variant=0):

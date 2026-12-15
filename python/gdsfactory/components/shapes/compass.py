@@ -5,7 +5,14 @@ import gdsfactory.component_functions as cf
 
 
 @gf.cell
-def compass(size=(4.0, 2.0), layer='WG', port_type='electrical', port_inclusion=0.0, port_orientations=(180, 90, 0, -90), auto_rename_ports=True):
+def compass(
+    size=(4.0, 2.0),
+    layer="WG",
+    port_type="electrical",
+    port_inclusion=0.0,
+    port_orientations=(180, 90, 0, -90),
+    auto_rename_ports=True,
+):
     """Rectangle with ports on each edge (north, south, east, and west).
 
     Args:
@@ -25,4 +32,11 @@ def compass(size=(4.0, 2.0), layer='WG', port_type='electrical', port_inclusion=
         electrical ports clockwise (west, north, east, south) as gdsfactory9's
         `auto_rename_ports` does.
     """
-    return cf.compass(size=size, layer=layer, port_type=port_type, port_inclusion=port_inclusion, port_orientations=port_orientations, auto_rename_ports=auto_rename_ports)
+    return cf.compass(
+        size=size,
+        layer=layer,
+        port_type=port_type,
+        port_inclusion=port_inclusion,
+        port_orientations=port_orientations,
+        auto_rename_ports=auto_rename_ports,
+    )

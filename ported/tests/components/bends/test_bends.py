@@ -1,4 +1,3 @@
-
 import pytest as _pytest
 
 
@@ -20,6 +19,7 @@ from gdsfactory.components.bends.bend_modified_hermite import (
     bend_modified_hermite_all_angle,
     bend_modified_hermite_s,
 )
+
 try:
     from gdsfactory.components.bends.bend_s import bend_s, get_min_sbend_size
 except Exception:  # gdsfactory10 does not carry it
@@ -27,7 +27,9 @@ except Exception:  # gdsfactory10 does not carry it
 from gdsfactory.components.bends.bend_topic import bend_topic, bend_topic_all_angle
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_circular_heater_valid_radius() -> None:
     c = bend_circular_heater(radius=10, angle=90, allow_min_radius_violation=False)
     assert c.info["dy"] == 10
@@ -35,7 +37,9 @@ def test_bend_circular_heater_valid_radius() -> None:
     assert len(c.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_circular_heater() -> None:
     c = bend_circular_heater(radius=10, angle=90, allow_min_radius_violation=True)
     assert c.info["dy"] == 10
@@ -43,7 +47,9 @@ def test_bend_circular_heater() -> None:
     assert len(c.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_circular() -> None:
     c = bend_circular(radius=10, angle=90)
     assert c.info["length"] > 0
@@ -62,7 +68,9 @@ def test_bend_circular() -> None:
     assert isinstance(ca, gf.ComponentAllAngle)
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_circular_layer_width() -> None:
     c1 = bend_circular(radius=10, layer=(2, 0), width=0.6)
     assert c1.info["width"] == 0.6
@@ -79,7 +87,9 @@ def test_bend_circular_layer_width() -> None:
     assert len(c4.layers) > 0
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_circular_allow_min_radius_violation() -> None:
     with pytest.raises(ValueError):
         bend_circular(radius=1, allow_min_radius_violation=False)
@@ -93,7 +103,9 @@ def test_bend_circular_allow_min_radius_violation() -> None:
     assert len(c.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_euler() -> None:
     c1 = bend_euler(radius=10, angle=90)
     assert isinstance(c1, gf.Component)
@@ -121,7 +133,9 @@ def test_bend_euler() -> None:
     assert len(c6.layers) > 0
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_topic() -> None:
     c1 = bend_topic(radius=10, angle=90)
     assert isinstance(c1, gf.Component)
@@ -149,7 +163,9 @@ def test_bend_topic() -> None:
     assert len(c6.layers) > 0
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_euler_allow_min_radius_violation() -> None:
     with pytest.raises(ValueError):
         bend_euler(radius=1, allow_min_radius_violation=False)
@@ -159,7 +175,9 @@ def test_bend_euler_allow_min_radius_violation() -> None:
     assert len(c.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bezier_curve() -> None:
     import numpy as np
 
@@ -174,7 +192,9 @@ def test_bezier_curve() -> None:
     assert np.allclose(points[-1], (10, 2))
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bezier() -> None:
     c = gf.components.bezier()
     assert isinstance(c, gf.Component)
@@ -196,7 +216,9 @@ def test_bezier() -> None:
     assert len(c2.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_find_min_curv_bezier_control_points() -> None:
     from gdsfactory.components.bends.bend_s import find_min_curv_bezier_control_points
 
@@ -214,7 +236,9 @@ def test_find_min_curv_bezier_control_points() -> None:
     assert all(isinstance(p, tuple) and len(p) == 2 for p in points)
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_s() -> None:
     c = bend_s()
     assert isinstance(c, gf.Component)
@@ -237,7 +261,9 @@ def test_bend_s() -> None:
     assert len(c3.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_s_width_overrides_cross_section_width() -> None:
     cross_section = gf.cross_section.cross_section(width=0.5, layer=(2, 0))
 
@@ -253,7 +279,9 @@ def test_bend_s_width_overrides_cross_section_width() -> None:
     assert all(port.dwidth == 0.8 for port in component.ports)
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_get_min_sbend_size() -> None:
     size_x = get_min_sbend_size(size=(None, 10.0))
     assert isinstance(size_x, float)
@@ -283,7 +311,9 @@ def test_get_min_sbend_size() -> None:
     assert size == np.inf
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bezier_bend() -> None:
     from gdsfactory.components.bends.bend_s import bezier
 
@@ -317,7 +347,9 @@ def test_bezier_bend() -> None:
     assert len(c4.ports) == 2
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_modified_hermite() -> None:
     for angle in [90, 180]:
         c = bend_modified_hermite(radius=15, angle=angle)
@@ -349,7 +381,9 @@ def test_bend_modified_hermite() -> None:
     assert 0 < c6.info["min_bend_radius"] < c5.info["min_bend_radius"]
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_modified_hermite_allow_min_radius_violation() -> None:
     with pytest.raises(ValueError):
         bend_modified_hermite(radius=1)
@@ -366,7 +400,9 @@ def test_bend_modified_hermite_allow_min_radius_violation() -> None:
     assert 0 < c.info["min_bend_radius"] < effective_bend_radius
 
 
-@pytest.mark.decided("gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size")
+@pytest.mark.decided(
+    "gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size"
+)
 def test_bend_modified_hermite_s() -> None:
     effective_radius = 20
     c = bend_modified_hermite_s(radius=effective_radius)

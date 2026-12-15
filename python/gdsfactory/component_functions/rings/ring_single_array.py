@@ -1,6 +1,5 @@
 """rings.ring_single_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.rings.ring_single import ring_single
@@ -8,7 +7,14 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 
 
-def ring_single_array(ring="ring_single", spacing=15.0, list_of_dicts=None, cross_section="strip", *, straight):
+def ring_single_array(
+    ring="ring_single",
+    spacing=15.0,
+    list_of_dicts=None,
+    cross_section="strip",
+    *,
+    straight,
+):
     """Ring of single bus connected with straights.
 
     Args:
@@ -33,8 +39,13 @@ def ring_single_array(ring="ring_single", spacing=15.0, list_of_dicts=None, cros
     """
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("ring_single_array")
-    settings = list_of_dicts or ({"length_x": 10.0, "radius": 5.0}, {"length_x": 20.0, "radius": 10.0})
-    first = previous = c << gf.get_component(ring, cross_section=cross_section, **settings[0])
+    settings = list_of_dicts or (
+        {"length_x": 10.0, "radius": 5.0},
+        {"length_x": 20.0, "radius": 10.0},
+    )
+    first = previous = c << gf.get_component(
+        ring, cross_section=cross_section, **settings[0]
+    )
     wg = gf.get_cell(straight)(length=spacing, cross_section=cross_section)
     for ring_settings in settings[1:]:
         ring = c << gf.get_component(ring, cross_section=cross_section, **ring_settings)

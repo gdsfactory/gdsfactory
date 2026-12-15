@@ -10,13 +10,31 @@ import gdsfactory as gf
 from functools import partial
 from hashlib import md5
 
-from gdsfactory._materializers import Spine, chain, place, place_all, plot_spines, place_crossings, place_sbends, place_bends, place_straights, place_tapers
+from gdsfactory._materializers import (
+    Spine,
+    chain,
+    place,
+    place_all,
+    plot_spines,
+    place_crossings,
+    place_sbends,
+    place_bends,
+    place_straights,
+    place_tapers,
+)
 
 import tempfile
 from pathlib import Path
 
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 import gdsfactory.component_functions.xsections  # noqa: F401
 
@@ -29,8 +47,7 @@ RADIUS = 5.0
 A spine is built by walking a heading and turning between runs. `runs` is a list of `(length, turn_degrees)`; the turn happens before the run.
 
 ```gdsf
-def spine_from_turns(runs, *, start=(0.0, 0.0), heading=0.0,
-                     start_xs=xs, end_xs=xs):
+def spine_from_turns(runs, *, start=(0.0, 0.0), heading=0.0, start_xs=xs, end_xs=xs):
     """Build a Spine from (length, turn_degrees) runs.
 
     `turn_degrees` is applied to the heading before the run, so the first run's
@@ -88,7 +105,8 @@ def s_bend(offset, aspect=5.0):
 
 def cross_section_taper(xs1, xs2, length):
     return gf.c.taper_cross_section(
-        cross_section1=xs1, cross_section2=xs2, length=length)
+        cross_section1=xs1, cross_section2=xs2, length=length
+    )
 
 
 # A width taper is slope-limited, so the adapter derives its length.
@@ -99,21 +117,32 @@ def strip_taper(xs1, xs2, slope):
 prefer_narrower = lambda xs: -xs.width
 
 
-def place_nonmanhattan(c, spine, crossing, sbend, bend, transition, straight, *,
-                       max_offset, off_grid=True, prefer=prefer_narrower):
+def place_nonmanhattan(
+    c,
+    spine,
+    crossing,
+    sbend,
+    bend,
+    transition,
+    straight,
+    *,
+    max_offset,
+    off_grid=True,
+    prefer=prefer_narrower,
+):
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.
     leftover = place_crossings(c, spine, crossing, off_grid=off_grid)
     # Pass 1 -- S-bends. A step two bends of *this* angle cannot make. The
     # bound is a function of the turn angle: a bend needs R*tan(theta/2), so
     # two need 2R*tan(theta/2) of the shared middle leg.
-    leftover = place_sbends(c, leftover, sbend, max_offset=max_offset,
-                            off_grid=off_grid)
+    leftover = place_sbends(
+        c, leftover, sbend, max_offset=max_offset, off_grid=off_grid
+    )
     # Pass 2 -- bends at any angle, placed off grid.
     leftover = place_bends(c, leftover, bend, off_grid=off_grid)
     # Pass 3 -- cross-section transitions.
-    leftover = place_tapers(c, leftover, transition, prefer=prefer,
-                            off_grid=off_grid)
+    leftover = place_tapers(c, leftover, transition, prefer=prefer, off_grid=off_grid)
     # Pass 4 -- straights, at any angle, off grid.
     return place_straights(c, leftover, straight, off_grid=off_grid)
 ```
@@ -132,13 +161,19 @@ materializer = partial(
     off_grid=True,
 )
 
-for label, spine in (("37 deg", spine_37), ("23 deg", spine_23),
-                     ("multi", spine_multi), ("taper", spine_taper),
-                     ("s-bend", spine_step)):
+for label, spine in (
+    ("37 deg", spine_37),
+    ("23 deg", spine_23),
+    ("multi", spine_multi),
+    ("taper", spine_taper),
+    ("s-bend", spine_step),
+):
     c = gf.Component(f"nm_{label}")
-    place_all(c, materializer, spine)          # strict: raises if anything is left
-    print(f"{label}: off_grid={c.off_grid} "
-          f"instances={[i.cell.function_name for i in c.insts]}")
+    place_all(c, materializer, spine)  # strict: raises if anything is left
+    print(
+        f"{label}: off_grid={c.off_grid} "
+        f"instances={[i.cell.function_name for i in c.insts]}"
+    )
     plot_spines(spine, c)
 ```
 
@@ -201,11 +236,11 @@ splits both there. It runs first.
 ```gdsf
 # Two routes crossing at a right angle, both at deliberately odd angles (20 and
 # 110 degrees): the crossing pass seats the cell along the 20-degree direction.
-cross_a = Spine(np.array([[-11.276, -4.104], [11.276, 4.104]]), xs, xs)   # 20 deg
-cross_b = Spine(np.array([[4.104, -11.276], [-4.104, 11.276]]), xs, xs)   # 110 deg
+cross_a = Spine(np.array([[-11.276, -4.104], [11.276, 4.104]]), xs, xs)  # 20 deg
+cross_b = Spine(np.array([[4.104, -11.276], [-4.104, 11.276]]), xs, xs)  # 110 deg
 
 c = gf.Component("crossing_route")
-place_all(c, materializer, [cross_a, cross_b])   # a whole work-list, not one spine
+place_all(c, materializer, [cross_a, cross_b])  # a whole work-list, not one spine
 print("crossing:", [i.cell.function_name for i in c.insts])
 
 plot_spines([cross_a, cross_b], c)
@@ -222,7 +257,7 @@ crossing, which the component library has no cell for.
 # required crossing cannot be placed and the pass raises rather than leaving an
 # overlap.
 skew_a = Spine(np.array([[0.0, -12.0], [0.0, 12.0]]), xs, xs)
-skew_b = Spine(np.array([[-11.276, -4.104], [11.276, 4.104]]), xs, xs)   # 20 deg
+skew_b = Spine(np.array([[-11.276, -4.104], [11.276, 4.104]]), xs, xs)  # 20 deg
 try:
     place_all(gf.Component("skew"), materializer, [skew_a, skew_b])
     print("unexpectedly placed")

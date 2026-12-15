@@ -1,6 +1,5 @@
 """couplers.coupler_full: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import add_clockwise
@@ -10,7 +9,18 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def coupler_full(coupling_length=40.0, dx=10.0, dy=4.8, gap=0.5, dw=0.1, cross_section="strip", width=None, *, bend_s, taper):
+def coupler_full(
+    coupling_length=40.0,
+    dx=10.0,
+    dy=4.8,
+    gap=0.5,
+    dw=0.1,
+    cross_section="strip",
+    width=None,
+    *,
+    bend_s,
+    taper,
+):
     """Adiabatic Full coupler.
 
     Design based on asymmetric adiabatic full
@@ -47,14 +57,30 @@ def coupler_full(coupling_length=40.0, dx=10.0, dy=4.8, gap=0.5, dw=0.1, cross_s
     _, width = core(cross_section) if width is None else (None, width)
     wide, narrow = width + dw, width - dw
     xs_wide, xs_narrow = strip(width=wide), strip(width=narrow)
-    taper_top = c << gf.get_cell(taper)(length=coupling_length, width1=wide, width2=narrow, cross_section=cross_section)
-    taper_bottom = c << gf.get_cell(taper)(length=coupling_length, width1=narrow, width2=wide, cross_section=cross_section)
-    in_top = (c << gf.get_cell(bend_s)(size=(dx, (dy - gap - wide) / 2), cross_section=xs_wide)).movey((wide + gap) / 2)
-    in_bottom = (c << gf.get_cell(bend_s)(size=(dx, (-dy + gap + narrow) / 2), cross_section=xs_narrow)).movey(-(narrow + gap) / 2)
+    taper_top = c << gf.get_cell(taper)(
+        length=coupling_length, width1=wide, width2=narrow, cross_section=cross_section
+    )
+    taper_bottom = c << gf.get_cell(taper)(
+        length=coupling_length, width1=narrow, width2=wide, cross_section=cross_section
+    )
+    in_top = (
+        c
+        << gf.get_cell(bend_s)(size=(dx, (dy - gap - wide) / 2), cross_section=xs_wide)
+    ).movey((wide + gap) / 2)
+    in_bottom = (
+        c
+        << gf.get_cell(bend_s)(
+            size=(dx, (-dy + gap + narrow) / 2), cross_section=xs_narrow
+        )
+    ).movey(-(narrow + gap) / 2)
     taper_top.connect("o1", in_top["o1"], allow_width_mismatch=True)
     taper_bottom.connect("o1", in_bottom["o1"], allow_width_mismatch=True)
-    out_top = c << gf.get_cell(bend_s)(size=(dx, (dy - gap - wide) / 2), cross_section=xs_narrow)
-    out_bottom = c << gf.get_cell(bend_s)(size=(dx, (-dy + gap + narrow) / 2), cross_section=xs_wide)
+    out_top = c << gf.get_cell(bend_s)(
+        size=(dx, (dy - gap - wide) / 2), cross_section=xs_narrow
+    )
+    out_bottom = c << gf.get_cell(bend_s)(
+        size=(dx, (-dy + gap + narrow) / 2), cross_section=xs_wide
+    )
     out_top.connect("o2", taper_top["o2"], mirror=True, allow_width_mismatch=True)
     out_bottom.connect("o2", taper_bottom["o2"], mirror=True, allow_width_mismatch=True)
     add_clockwise(c, [in_bottom["o2"], in_top["o2"], out_top["o1"], out_bottom["o1"]])

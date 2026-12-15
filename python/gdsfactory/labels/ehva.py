@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import Layer
@@ -35,7 +36,7 @@ prefix_to_type_default = {
 @mirrors("gdsfactory.labels.ehva.add_label_ehva")
 def add_label_ehva(
     component: Component,
-    die: str = 'demo',
+    die: str = "demo",
     prefix_to_type: dict[str, str] = prefix_to_type_default,
     layer: Layer = (66, 0),
     metadata_ignore: list[str] | None = None,

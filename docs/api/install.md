@@ -10,7 +10,7 @@
 def copy(src: Path, dest: Path) -> None
 ```
 
-*Source: [`python/gdsfactory/install.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L73)*
+*Source: [`python/gdsfactory/install.py:74`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L74)*
 
 Copy `src` to `dest`, overwriting, as gdsfactory9's.
 
@@ -38,7 +38,7 @@ dst.read_text()
 def make_link(src: Path, dest: Path, overwrite: bool = True) -> None
 ```
 
-*Source: [`python/gdsfactory/install.py:105`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L105)*
+*Source: [`python/gdsfactory/install.py:106`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L106)*
 
 Symlink `dest` to `src`, as gdsfactory9's.
 
@@ -67,7 +67,7 @@ link.is_symlink()
 def remove_path_or_dir(dest: Path) -> None
 ```
 
-*Source: [`python/gdsfactory/install.py:141`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L141)*
+*Source: [`python/gdsfactory/install.py:142`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/install.py#L142)*
 
 Remove a file, directory or symlink, as gdsfactory9's.
 

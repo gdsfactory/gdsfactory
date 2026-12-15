@@ -5,6 +5,7 @@ import pytest
 import gdsfactory as gf
 from gdsfactory.get_netlist import PortCenterMatcher, SmartPortMatcher, legacy_namer
 
+
 def test_netlist_simple() -> None:
     c = gf.Component()
     c1 = c << gf.components.straight(length=1, width=2)
@@ -317,4 +318,3 @@ def test_get_netlist_array_roundtrip(rotation: int, mirror: bool) -> None:
         f"  Before: {pl1}\n"
         f"  After:  {pl2}"
     )
-

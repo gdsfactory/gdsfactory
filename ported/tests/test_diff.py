@@ -24,7 +24,6 @@ def assert_xor_fails(
 _gds_dir = Path(__file__).parent / "gds"
 
 
-
 @pytest.mark.decided(
     reason="asserts through `gf.kcl.cells()`, a name gdsfactory10 removed with the global config"
 )
@@ -55,4 +54,3 @@ def test_difftest_does_not_modify_cached_components(tmp_path: Path) -> None:
     assert gf.components.straight().ports["o1"].name == "o1"
 
     gf.clear_cache()
-

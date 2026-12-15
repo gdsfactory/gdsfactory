@@ -7,6 +7,7 @@ sequence works), so a bare `Port` is accepted too.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from gdsfactory.typings import Pin, Port
 

@@ -17,7 +17,6 @@ from gdsfactory.cli import app
 import pytest as _pytest
 
 
-
 @pytest.fixture
 def runner() -> CliRunner:
     """Create a CLI test runner."""
@@ -80,7 +79,9 @@ class TestCLIHelp:
         assert "Usage:" in result.stdout
         assert "Commands" in result.stdout
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_individual_command_help(self, runner: CliRunner) -> None:
         """Test help for individual commands."""
         commands = [
@@ -106,7 +107,9 @@ class TestCLIHelp:
 class TestDiff:
     """Test the headless layout diff command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_writes_xor_layout(
         self, runner: CliRunner, sample_gds_file: Path, temp_dir: Path
     ) -> None:
@@ -137,7 +140,9 @@ class TestDiff:
 class TestLayermapToDataclass:
     """Test layermap-to-dataclass command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_layermap_to_dataclass_success(
         self, runner: CliRunner, sample_lyp_file: Path, temp_dir: Path
     ) -> None:
@@ -147,7 +152,9 @@ class TestLayermapToDataclass:
             assert result.exit_code == 0
             mock_convert.assert_called_once()
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_layermap_to_dataclass_file_not_found(self, runner: CliRunner) -> None:
         """Test error when LYP file doesn't exist."""
         result = runner.invoke(app, ["layermap-to-dataclass", "nonexistent.lyp"])
@@ -157,7 +164,9 @@ class TestLayermapToDataclass:
             result.exception
         )
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_layermap_to_dataclass_file_exists_no_force(
         self, runner: CliRunner, sample_lyp_file: Path
     ) -> None:
@@ -172,7 +181,9 @@ class TestLayermapToDataclass:
             result.exception
         )
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_layermap_to_dataclass_force_overwrite(
         self, runner: CliRunner, sample_lyp_file: Path
     ) -> None:
@@ -191,7 +202,9 @@ class TestLayermapToDataclass:
 class TestWriteCells:
     """Test write-cells command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_write_cells_recursive(
         self, runner: CliRunner, sample_gds_file: Path, temp_dir: Path
     ) -> None:
@@ -214,7 +227,9 @@ class TestWriteCells:
                 gdspath=str(sample_gds_file), dirpath=str(output_dir)
             )
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_write_cells_non_recursive(
         self, runner: CliRunner, sample_gds_file: Path, temp_dir: Path
     ) -> None:
@@ -241,7 +256,9 @@ class TestWriteCells:
 class TestMergeGds:
     """Test merge-gds command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_merge_gds_default_paths(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test merge-gds with default paths."""
         # Create some sample GDS files in the directory
@@ -267,7 +284,9 @@ class TestMergeGds:
             finally:
                 os.chdir(original_cwd)
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_merge_gds_custom_paths(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test merge-gds with custom input and output paths."""
         input_dir = temp_dir / "input"
@@ -296,7 +315,9 @@ class TestMergeGds:
 class TestWatch:
     """Test watch command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_watch_default_options(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test watch command with default options."""
         with patch("gdsfactory.cli._watch") as mock_watch:
@@ -310,7 +331,9 @@ class TestWatch:
                 pre_run=False,
             )
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_watch_with_options(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test watch command with various options."""
         with patch("gdsfactory.cli._watch") as mock_watch:
@@ -342,7 +365,9 @@ class TestWatch:
 class TestShow:
     """Test show command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_show_gds_file(self, runner: CliRunner, sample_gds_file: Path) -> None:
         """Test showing a GDS file."""
         with patch("gdsfactory.cli._show") as mock_show:
@@ -354,7 +379,9 @@ class TestShow:
 class TestInstallCommands:
     """Test installation commands."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_install_klayout_genericpdk(self, runner: CliRunner) -> None:
         """Test installing KLayout generic PDK."""
         with patch("gdsfactory.cli.install_klayout_package") as mock_install:
@@ -362,7 +389,9 @@ class TestInstallCommands:
             assert result.exit_code == 0
             mock_install.assert_called_once()
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_install_git_diff(self, runner: CliRunner) -> None:
         """Test installing git diff."""
         with patch("gdsfactory.cli.install_gdsdiff") as mock_install:
@@ -374,7 +403,9 @@ class TestInstallCommands:
 class TestVersion:
     """Test version command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_version_command(self, runner: CliRunner) -> None:
         """Test version command output."""
         with patch("gdsfactory.cli.print_version_plugins") as mock_print:
@@ -386,7 +417,9 @@ class TestVersion:
 class TestFromUpdk:
     """Test from-updk command."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_from_updk_basic(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test basic from-updk functionality."""
         input_file = temp_dir / "test.yaml"
@@ -400,7 +433,9 @@ class TestFromUpdk:
                 str(input_file), filepath_out=expected_output
             )
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_from_updk_custom_output(self, runner: CliRunner, temp_dir: Path) -> None:
         """Test from-updk with custom output path."""
         input_file = temp_dir / "test.yaml"
@@ -420,7 +455,9 @@ class TestFromUpdk:
 class TestBuildCommand:
     """Test build command from kfactory."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_build_command_exists(self, runner: CliRunner) -> None:
         """Test that build command is available."""
         result = runner.invoke(app, ["build", "--help"])
@@ -458,7 +495,9 @@ class TestCLIEdgeCases:
 class TestCLIPathHandling:
     """Test that path handling issues are fixed."""
 
-    @pytest.mark.decided("gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)")
+    @pytest.mark.decided(
+        "gdsfactory9's CLI is not mirrored: gdsfactory10's CLI is its own surface (the gdsfactory CLI is skipped from the start)"
+    )
     def test_merge_gds_empty_string_paths(
         self, runner: CliRunner, temp_dir: Path
     ) -> None:

@@ -68,7 +68,11 @@ def test_a_stored_reference_rehydrates_in_the_extension(tmp_path):
         component.add_polygon([(0, 0), (length, 0), (length, 1)], layer=(1, 0))
         return component
 
-    reference = {"kind": "cell", "definition": rehydrated.cell_name, "params": {"length": 3.0}}
+    reference = {
+        "kind": "cell",
+        "definition": rehydrated.cell_name,
+        "params": {"length": 3.0},
+    }
     built = gf._rehydrate(reference)
     assert built.xsize == 3.0
     assert gf._rehydrate({"no": "kind"}) == {"no": "kind"}
@@ -91,7 +95,9 @@ def test_a_loaded_cell_takes_its_settings_from_its_artifact(tmp_path):
 def test_the_wrapper_values_are_sequences():
     component = gf.Component()
     component.add_polygon([(0, 0), (1, 0), (1, 1)], layer=(1, 0))
-    port = component.add_port("o1", center=(0, 0), width=0.5, orientation=180, layer=(1, 0))
+    port = component.add_port(
+        "o1", center=(0, 0), width=0.5, orientation=180, layer=(1, 0)
+    )
     assert isinstance(port.layer, tuple) and port.layer.layer == 1
     assert json.dumps(port.layer) == "[1, 0]"
     assert isinstance(component.layers, list) and component.layers() == [(1, 0)]

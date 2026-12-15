@@ -1,14 +1,19 @@
 """waveguides.straight_piecewise: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.layers import get_layer
 
 
-def straight_piecewise(x=(0.0, 1.0, 2.0), widths=(0.5, 1.0, 0.5), layer="WG",
-                       sections=None, port_names=("o1", "o2"), name="core"):
+def straight_piecewise(
+    x=(0.0, 1.0, 2.0),
+    widths=(0.5, 1.0, 0.5),
+    layer="WG",
+    sections=None,
+    port_names=("o1", "o2"),
+    name="core",
+):
     """Create a component with a piecewise-defined straight waveguide.
 
     Args:
@@ -32,6 +37,13 @@ def straight_piecewise(x=(0.0, 1.0, 2.0), widths=(0.5, 1.0, 0.5), layer="WG",
     for section_layer, low, high in sections or ():
         bands.append((get_layer(section_layer), low, high))
     cross_section = gf.CrossSection(name, bands)
-    geometry.sweep_varying(c, points, list(widths), cross_section, 0.0, 0.0,
-                           ports=(port_names[0], port_names[1]))
+    geometry.sweep_varying(
+        c,
+        points,
+        list(widths),
+        cross_section,
+        0.0,
+        0.0,
+        ports=(port_names[0], port_names[1]),
+    )
     return c

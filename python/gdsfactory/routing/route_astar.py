@@ -4,12 +4,21 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded, MirrorRemoved, MirrorTypeDivergence
+
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
     from typing import Sequence
     from numpy.typing import NDArray
     from gdsfactory._gdsf import Component
-    from gdsfactory.typings import ComponentSpec, Coordinate, Coordinates, CrossSectionSpec, LayerSpec, Port, Route
+    from gdsfactory.typings import (
+        ComponentSpec,
+        Coordinate,
+        Coordinates,
+        CrossSectionSpec,
+        LayerSpec,
+        Port,
+        Route,
+    )
 
 
 import heapq
@@ -77,7 +86,9 @@ def astar_grid(
     came_from: dict[tuple[int, int, int], tuple[int, int, int]] = {}
 
     h0 = abs(start[0] - ex) + abs(start[1] - ey)
-    heap: list[tuple[int, int, int, int, int, int]] = [(h0, 0, 0, start[0], start[1], -1)]
+    heap: list[tuple[int, int, int, int, int, int]] = [
+        (h0, 0, 0, start[0], start[1], -1)
+    ]
 
     while heap:
         _, turns, neg_g, ci, cj, cd = heapq.heappop(heap)
@@ -116,10 +127,17 @@ def astar_grid(
 
 @mirrors(
     "gdsfactory.routing.route_astar.count_bends",
-    type_divergence={"waypoints": "gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]"},
+    type_divergence={
+        "waypoints": "gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]"
+    },
 )
 def count_bends(
-    waypoints: Annotated[Sequence[Coordinate], MirrorTypeDivergence("gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]")],
+    waypoints: Annotated[
+        Sequence[Coordinate],
+        MirrorTypeDivergence(
+            "gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]"
+        ),
+    ],
 ) -> int:
     """The number of direction changes along a polyline, as gdsfactory9's.
 
@@ -166,7 +184,12 @@ def _port_direction(port) -> tuple[float, float]:
     """Unit Manhattan direction vector `(dx, dy)` for a port's orientation."""
     raw = float(port.orientation) % 360.0
     angle = round(raw) % 360
-    if abs(((raw - angle + 180.0) % 360.0) - 180.0) > 1e-6 or angle not in (0, 90, 180, 270):
+    if abs(((raw - angle + 180.0) % 360.0) - 180.0) > 1e-6 or angle not in (
+        0,
+        90,
+        180,
+        270,
+    ):
         raise ValueError("port orientation must be in [0, 90, 180, 270]")
     return {
         0: (1.0, 0.0),
@@ -316,10 +339,9 @@ def _connect_waypoints_to_ports(
             and abs(float(dend[0] * u2[1] - dend[1] * u2[0])) <= 1e-9
         ):
             rel = c2 - pts[-2]
-            if (
-                abs(float(rel[0] * u2[1] - rel[1] * u2[0])) <= 1e-9
-                and 1e-9 < float(np.dot(rel, -u2)) <= float(np.dot(dend, -u2))
-            ):
+            if abs(float(rel[0] * u2[1] - rel[1] * u2[0])) <= 1e-9 and 1e-9 < float(
+                np.dot(rel, -u2)
+            ) <= float(np.dot(dend, -u2)):
                 pts[-1] = c2.copy()
         pts = _clean_points(pts)
 
@@ -400,7 +422,10 @@ def _is_valid_port_spine(spine: Sequence[np.ndarray], port1: Port, port2: Port) 
     u1 = np.array(_port_direction(port1), dtype=np.float64)
     u2 = np.array(_port_direction(port2), dtype=np.float64)
 
-    if float(np.hypot(*(spine[0] - c1))) > 1e-6 or float(np.hypot(*(spine[-1] - c2))) > 1e-6:
+    if (
+        float(np.hypot(*(spine[0] - c1))) > 1e-6
+        or float(np.hypot(*(spine[-1] - c2))) > 1e-6
+    ):
         return False
 
     directions: list[np.ndarray] = []
@@ -449,7 +474,12 @@ def _spine_avoids_obstacles(
     """Whether all straight legs and circular bend arcs of `spine` clear obstacles."""
     eps = 1e-6
     expanded = [
-        (x0 - clearance + eps, y0 - clearance + eps, x1 + clearance - eps, y1 + clearance - eps)
+        (
+            x0 - clearance + eps,
+            y0 - clearance + eps,
+            x1 + clearance - eps,
+            y1 + clearance - eps,
+        )
         for x0, y0, x1, y1 in boxes
     ]
     interiors = [
@@ -485,7 +515,9 @@ def _spine_avoids_obstacles(
             arc_x = center[0] + radius * (-cos_a * uout[0] + sin_a * uin[0])
             arc_y = center[1] + radius * (-cos_a * uout[1] + sin_a * uin[1])
             for bx0, by0, bx1, by1 in all_boxes:
-                if np.any((arc_x >= bx0) & (arc_x <= bx1) & (arc_y >= by0) & (arc_y <= by1)):
+                if np.any(
+                    (arc_x >= bx0) & (arc_x <= bx1) & (arc_y >= by0) & (arc_y <= by1)
+                ):
                     return False
 
     return True
@@ -516,27 +548,47 @@ def get_route_bend_count(route: Route) -> int:
         ```
     """
     points = getattr(route, "points", route)
-    points = points[0] if isinstance(points, (list, tuple)) and points and isinstance(points[0], (list, tuple, np.ndarray)) else points
+    points = (
+        points[0]
+        if isinstance(points, (list, tuple))
+        and points
+        and isinstance(points[0], (list, tuple, np.ndarray))
+        else points
+    )
     return count_bends(list(points))
 
 
 @mirrors(
     "gdsfactory.routing.route_astar.route_astar_waypoints",
-    removed={"G": "gdsfactory10 does not depend on networkx \u2014 it builds the graph itself"},
-    type_divergence={"return": "gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]"},
+    removed={
+        "G": "gdsfactory10 does not depend on networkx \u2014 it builds the graph itself"
+    },
+    type_divergence={
+        "return": "gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]"
+    },
 )
 def route_astar_waypoints(
     *,
     port1: Port,
     port2: Port,
     resolution: float,
-    G: Annotated[Any, MirrorRemoved("gdsfactory10 does not depend on networkx \u2014 it builds the graph itself")] = None,
+    G: Annotated[
+        Any,
+        MirrorRemoved(
+            "gdsfactory10 does not depend on networkx \u2014 it builds the graph itself"
+        ),
+    ] = None,
     blocked_grid: NDArray[np.bool_] | None = None,
     x: NDArray[np.number[Any]] = None,
     y: NDArray[np.number[Any]] = None,
     start_node: tuple[int, int] = None,
     end_node: tuple[int, int] = None,
-) -> Annotated[list[Coordinate], MirrorTypeDivergence("gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]")]:
+) -> Annotated[
+    list[Coordinate],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]"
+    ),
+]:
     """The waypoints of an A* route, as gdsfactory9's.
 
     Re-modeled: gdsfactory9 also accepts a networkx graph `G`; gdsfactory10 takes the
@@ -582,10 +634,14 @@ def route_astar_waypoints(
         len(pts)
         ```
     """
-    path = path_from_nodes(blocked_grid=blocked_grid, start_node=start_node, end_node=end_node)
+    path = path_from_nodes(
+        blocked_grid=blocked_grid, start_node=start_node, end_node=end_node
+    )
     waypoints = [(x[i] + resolution / 2, y[j] + resolution / 2) for i, j in path]
     tol = min(0.05, float(resolution) / 4.0)
-    my_waypoints = [list(np.round(point, 3)) for point in simplify_path(waypoints, tolerance=tol)]
+    my_waypoints = [
+        list(np.round(point, 3)) for point in simplify_path(waypoints, tolerance=tol)
+    ]
 
     for port, closest_index, second_closest_index in ((port1, 0, 1), (port2, -1, -2)):
         orient = round(float(port.orientation)) % 360
@@ -630,15 +686,22 @@ def route_astar_single(
     port1: Port,
     port2: Port,
     resolution: float = 1,
-    cross_section: CrossSectionSpec = 'strip',
+    cross_section: CrossSectionSpec = "strip",
     bend: ComponentSpec = None,
-    G: Annotated[Any, MirrorTypeDivergence("gdsfactory10 does not depend on networkx")] = None,
+    G: Annotated[
+        Any, MirrorTypeDivergence("gdsfactory10 does not depend on networkx")
+    ] = None,
     x: NDArray[np.number[Any]] | None = None,
     y: NDArray[np.number[Any]] | None = None,
     start_node: tuple[int, int] | None = None,
     end_node: tuple[int, int] | None = None,
     blocked_grid: NDArray[np.bool_] | None = None,
-) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]:
+) -> Annotated[
+    Spine,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route"
+    ),
+]:
     """A single A* route between two ports, as gdsfactory9's.
 
     Args:
@@ -704,7 +767,12 @@ def route_astar_single(
     effective_radius = getattr(profile, "radius", None) or 10.0
     spine = _connect_waypoints_to_ports(waypoints, port1, port2, effective_radius)
     return route_single(
-        component, port1, port2, cross_section=profile, bend=bend, waypoints=spine,
+        component,
+        port1,
+        port2,
+        cross_section=profile,
+        bend=bend,
+        waypoints=spine,
         auto_taper=False,
     )
 
@@ -723,10 +791,15 @@ def route_astar(
     resolution: float = 1,
     avoid_layers: Sequence[LayerSpec] | None = None,
     distance: float = 8,
-    cross_section: CrossSectionSpec = 'strip',
+    cross_section: CrossSectionSpec = "strip",
     bend: ComponentSpec = None,
     radius: Annotated[float | None, MirrorAdded] = None,
-) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]:
+) -> Annotated[
+    Spine,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route"
+    ),
+]:
     """An A* router that picks the fewest-bend route, as gdsfactory9's.
 
     Args:
@@ -761,7 +834,9 @@ def route_astar(
     from gdsfactory.routing.route_single import route_single
 
     profile = get_cross_section(cross_section)
-    effective_radius = radius if radius is not None else (getattr(profile, "radius", None) or 10.0)
+    effective_radius = (
+        radius if radius is not None else (getattr(profile, "radius", None) or 10.0)
+    )
     half_width = float(getattr(profile, "width", 0.0) or 0.0) / 2.0
 
     # Validate port orientations up front (raises ValueError for non-Manhattan ports).
@@ -787,7 +862,12 @@ def route_astar(
 
     start_points = candidates_for(port1, u1)
     end_points = candidates_for(port2, u2)
-    all_pts = [(float(port1.x), float(port1.y)), (float(port2.x), float(port2.y)), *start_points, *end_points]
+    all_pts = [
+        (float(port1.x), float(port1.y)),
+        (float(port2.x), float(port2.y)),
+        *start_points,
+        *end_points,
+    ]
     bounds = (
         min(p[0] for p in all_pts),
         min(p[1] for p in all_pts),
@@ -797,7 +877,9 @@ def route_astar(
 
     raw_boxes = _obstacle_boxes(component, avoid_layers)
 
-    def _point_in_box(px: float, py: float, box: tuple[float, float, float, float], pad: float) -> bool:
+    def _point_in_box(
+        px: float, py: float, box: tuple[float, float, float, float], pad: float
+    ) -> bool:
         bx0, by0, bx1, by1 = box
         return bx0 - pad <= px <= bx1 + pad and by0 - pad <= py <= by1 + pad
 
@@ -815,8 +897,12 @@ def route_astar(
         endpoint_boxes = []
         check_boxes = raw_boxes
 
-    def collect_valid(clearance: float) -> list[tuple[int, float, int, list[np.ndarray]]]:
-        grid, x, y = _generate_grid(component, resolution, avoid_layers, clearance, bounds=bounds)
+    def collect_valid(
+        clearance: float,
+    ) -> list[tuple[int, float, int, list[np.ndarray]]]:
+        grid, x, y = _generate_grid(
+            component, resolution, avoid_layers, clearance, bounds=bounds
+        )
         blocked_grid = grid == 1
         cx = x + resolution / 2.0
         cy = y + resolution / 2.0
@@ -878,7 +964,9 @@ def route_astar(
                         start_node=s_open,
                         end_node=e_open,
                     )
-                    spine = _connect_waypoints_to_ports(waypoints, port1, port2, effective_radius)
+                    spine = _connect_waypoints_to_ports(
+                        waypoints, port1, port2, effective_radius
+                    )
                 except Exception:
                     continue
                 if not _is_valid_port_spine(spine, port1, port2):
@@ -894,7 +982,9 @@ def route_astar(
                 spines.append(spine)
 
         valid_routes: list[tuple[int, float, int, list[np.ndarray]]] = []
-        for spine in sorted(spines, key=lambda s: (count_bends(s), _spine_length(s), len(s))):
+        for spine in sorted(
+            spines, key=lambda s: (count_bends(s), _spine_length(s), len(s))
+        ):
             try:
                 route = route_single(
                     type(component)(),
@@ -908,7 +998,9 @@ def route_astar(
                 )
             except Exception:
                 continue
-            valid_routes.append((get_route_bend_count(route), _spine_length(spine), len(spine), spine))
+            valid_routes.append(
+                (get_route_bend_count(route), _spine_length(spine), len(spine), spine)
+            )
         return valid_routes
 
     # Prefer full edge-to-edge clearance (distance + half_width); fall back to
@@ -932,7 +1024,9 @@ def route_astar(
 
 
 @mirrors("gdsfactory.routing.route_astar.nearest_open_node")
-def nearest_open_node(node: tuple[int, int], blocked: NDArray[np.bool_]) -> tuple[int, int]:
+def nearest_open_node(
+    node: tuple[int, int], blocked: NDArray[np.bool_]
+) -> tuple[int, int]:
     """The closest unblocked grid node (local BFS), as gdsfactory9's.
 
     Args:
@@ -976,7 +1070,9 @@ def nearest_open_node(node: tuple[int, int], blocked: NDArray[np.bool_]) -> tupl
 
 @mirrors(
     "gdsfactory.routing.route_astar.path_from_nodes",
-    removed={"G": "gdsfactory10 does not depend on networkx \u2014 it takes the blocked grid alone"},
+    removed={
+        "G": "gdsfactory10 does not depend on networkx \u2014 it takes the blocked grid alone"
+    },
 )
 def path_from_nodes(
     blocked_grid: NDArray[np.bool_] | None,
@@ -1009,9 +1105,6 @@ def path_from_nodes(
         ```
     """
     return astar_grid(blocked_grid, start_node, end_node)
-
-
-
 
 
 @mirrors("gdsfactory.routing.route_astar.simplify_path")

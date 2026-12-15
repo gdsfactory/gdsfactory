@@ -1,6 +1,5 @@
 """containers.add_fiber_array_optical_south_electrical_north: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 from typing import TypedDict, Unpack
 
 import gdsfactory as gf
@@ -32,11 +31,23 @@ class AddFiberArrayOpticalSouthElectricalNorthOptions(TypedDict, total=False):
 
 
 def add_fiber_array_optical_south_electrical_north(
-        component="straight_heater_metal", pad="pad", grating_coupler="grating_coupler_te",
-        cross_section_metal="metal_routing", with_loopback=True, pad_pitch=100.0,
-        pitch=127.0, pad_gc_spacing=250.0, electrical_port_names=(),
-        electrical_port_orientation=90.0, npads=0, port_types_grating_couplers=None,
-        auto_taper_pads=True, *, array, **kwargs: Unpack[AddFiberArrayOpticalSouthElectricalNorthOptions]):
+    component="straight_heater_metal",
+    pad="pad",
+    grating_coupler="grating_coupler_te",
+    cross_section_metal="metal_routing",
+    with_loopback=True,
+    pad_pitch=100.0,
+    pitch=127.0,
+    pad_gc_spacing=250.0,
+    electrical_port_names=(),
+    electrical_port_orientation=90.0,
+    npads=0,
+    port_types_grating_couplers=None,
+    auto_taper_pads=True,
+    *,
+    array,
+    **kwargs: Unpack[AddFiberArrayOpticalSouthElectricalNorthOptions],
+):
     """Returns a fiber array with Optical gratings on South and Electrical pads on North.
 
     This a test configuration for DC pads.
@@ -103,9 +114,14 @@ def add_fiber_array_optical_south_electrical_north(
         cross_section_metal = cross_section_metal()
     if isinstance(cross_section_metal, str):
         cross_section_metal = gf.get_cross_section(cross_section_metal)
-    r = c << routing.add_fiber_array(component=comp, grating_coupler=grating_coupler,
-                                     with_loopback=with_loopback, pitch=pitch,
-                                     cross_section=strip(), **kwargs)
+    r = c << routing.add_fiber_array(
+        component=comp,
+        grating_coupler=grating_coupler,
+        with_loopback=with_loopback,
+        pitch=pitch,
+        cross_section=strip(),
+        **kwargs,
+    )
 
     def electrical(port):
         # An electrical port is one of the electrical domain, or an unspecified
@@ -113,7 +129,10 @@ def add_fiber_array_optical_south_electrical_north(
         if port.domain != "unspecified":
             return port.domain == "electrical"
         name = port.cross_section_name
-        return name.startswith("gdsf.builtin.") and f"layer={get_layer('WG')[0]}," not in name
+        return (
+            name.startswith("gdsf.builtin.")
+            and f"layer={get_layer('WG')[0]}," not in name
+        )
 
     # gdsfactory9 resolves `None` to `gf.CONF.port_types_grating_couplers`; gdsfactory10 has
     # no global config, so the same default list is spelled here. A gdsfactory10
@@ -122,19 +141,25 @@ def add_fiber_array_optical_south_electrical_north(
     # `vertical_dual`), so a plain optical or unspecified non-electrical port is
     # kept and a typed one is filtered as gdsfactory9 does.
     port_types_grating_couplers = port_types_grating_couplers or (
-        "vertical_te", "vertical_tm", "vertical_dual",
+        "vertical_te",
+        "vertical_tm",
+        "vertical_dual",
     )
-    c.add_ports([
-        port for port in r.ports
-        if not electrical(port)
-        and (
-            port.port_type in ("unspecified", "optical")
-            or port.port_type in port_types_grating_couplers
-        )
-    ])
+    c.add_ports(
+        [
+            port
+            for port in r.ports
+            if not electrical(port)
+            and (
+                port.port_type in ("unspecified", "optical")
+                or port.port_type in port_types_grating_couplers
+            )
+        ]
+    )
 
     electrical_ports = [
-        port for port in r.ports
+        port
+        for port in r.ports
         if electrical(port)
         and round(port.angle) % 360 == round(electrical_port_orientation) % 360
     ]
@@ -146,9 +171,15 @@ def add_fiber_array_optical_south_electrical_north(
 
     ports1 = [r[name] for name in names][:npads]
     ports2 = [port for port in pads.ports if round(port.angle) % 360 == 270][:npads]
-    routing.route_bundle_electrical(c, ports1=ports1, ports2=ports2,
-                                    cross_section=cross_section_metal, sort_ports=True,
-                                    auto_taper=auto_taper_pads, taper="taper")
+    routing.route_bundle_electrical(
+        c,
+        ports1=ports1,
+        ports2=ports2,
+        cross_section=cross_section_metal,
+        sort_ports=True,
+        auto_taper=auto_taper_pads,
+        taper="taper",
+    )
     c.add_ports(ports2)
     for port in ports2:
         c.add_pin(port.name, [port.name])

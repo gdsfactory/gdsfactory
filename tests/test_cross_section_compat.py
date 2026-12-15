@@ -76,7 +76,7 @@ def test_cladding_simplify_lands_on_the_cladding_bands(tmp_path):
 def test_simplify_slab_lands_on_the_slab(tmp_path):
     gf.open_store(str(tmp_path / "store.gdsf"))
     xs = gf.cross_section.rib_with_trenches(simplify_slab=0.02)
-    (band, tolerance), = xs.simplify
+    ((band, tolerance),) = xs.simplify
     assert xs.bands()[band][0] == gf.get_layer_tuple("WG")
     assert tolerance == 0.02
     assert gf.cross_section.rib_with_trenches().simplify == []
@@ -92,7 +92,9 @@ def test_simplify_survives_with_width(tmp_path):
 
 def test_simplify_names_a_real_band():
     with pytest.raises(ValueError, match="simplify names band 3"):
-        gf.CrossSection("x", [((1, 0), -0.25, 0.25)], domain="optical", simplify=[(3, 0.01)])
+        gf.CrossSection(
+            "x", [((1, 0), -0.25, 0.25)], domain="optical", simplify=[(3, 0.01)]
+        )
 
 
 def test_legacy_ignored_arguments_warn(tmp_path):
@@ -153,5 +155,10 @@ def test_library_presets_are_store_factories(tmp_path):
     # Named as gdsfactory names it; the qualified name is the store key.
     assert strip().name == "strip"
     assert strip().reference["definition"] == "gdsfactory.cross_section.presets.strip"
-    assert ("gdsfactory.cross_section.presets.strip", "xsection") in _store().definitions()
-    assert gf.get_active_pdk().cross_sections["metal_routing"] is gf.cross_section.metal3
+    assert (
+        "gdsfactory.cross_section.presets.strip",
+        "xsection",
+    ) in _store().definitions()
+    assert (
+        gf.get_active_pdk().cross_sections["metal_routing"] is gf.cross_section.metal3
+    )

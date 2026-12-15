@@ -1,6 +1,5 @@
 """spirals.spiral_fermat: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 

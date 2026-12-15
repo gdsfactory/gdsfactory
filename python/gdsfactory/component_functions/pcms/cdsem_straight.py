@@ -1,13 +1,22 @@
 """pcms.cdsem_straight: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
 from gdsfactory.component_functions.xsections import strip
 
 
-def cdsem_straight(widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0), length=LINE_LENGTH, cross_section="strip", text="text_rectangular", spacing=7.0, positions=None, text_size=1.0, *, straight):
+def cdsem_straight(
+    widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0),
+    length=LINE_LENGTH,
+    cross_section="strip",
+    text="text_rectangular",
+    spacing=7.0,
+    positions=None,
+    text_size=1.0,
+    *,
+    straight,
+):
     """Returns straight waveguide lines width sweep.
 
     Args:
@@ -29,7 +38,9 @@ def cdsem_straight(widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0), length=LINE_LENGTH, c
         positions = [i * spacing for i in range(len(widths))]
     p = 0.0
     for width, position in zip(widths, positions):
-        line = c << gf.get_cell(straight)(length=length, cross_section=strip(width=width))
+        line = c << gf.get_cell(straight)(
+            length=length, cross_section=strip(width=width)
+        )
         p = position or p
         line.ymin = p
         if text:

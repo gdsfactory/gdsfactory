@@ -3,6 +3,7 @@ from gdsfactory.component_functions.pcms._helpers import _sequence
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
 def cutback_component(
     component="taper_0p5_to_3_l36",
@@ -17,7 +18,7 @@ def cutback_component(
     straight_length=None,
     straight_length_pair=None,
     straight="straight",
-    cross_section: gf.cross_section.CrossSectionSpec="strip",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     radius=None,
 ):
     """Returns a daisy chain of components for measuring their loss.
@@ -66,8 +67,11 @@ def cutback_component(
         radius=radius,
     )
 
+
 @gf.cell
-def cutback_component_mirror(cols=4, rows=5, cross_section: gf.cross_section.CrossSectionSpec="strip"):
+def cutback_component_mirror(
+    cols=4, rows=5, cross_section: gf.cross_section.CrossSectionSpec = "strip"
+):
     """`cutback_component` with `mirror=True` (gdsfactory9's alias).
 
     Args:
@@ -75,4 +79,9 @@ def cutback_component_mirror(cols=4, rows=5, cross_section: gf.cross_section.Cro
         rows: number of rows.
         cross_section: specification (CrossSection, string or dict).
     """
-    return cf.cutback_component_mirror(cols=cols, rows=rows, cross_section=cross_section, cutback_component="cutback_component")
+    return cf.cutback_component_mirror(
+        cols=cols,
+        rows=rows,
+        cross_section=cross_section,
+        cutback_component="cutback_component",
+    )

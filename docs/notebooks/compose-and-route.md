@@ -21,8 +21,15 @@ import gdsfactory as gf
 
 # Walk up to the project root (the directory with pyproject.toml) and open its store,
 # or fall back to a temporary store when running outside a project.
-root = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()), None)
-store = (root / ".gdsf") if root is not None else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+root = next(
+    (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
+    None,
+)
+store = (
+    (root / ".gdsf")
+    if root is not None
+    else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
+)
 gf.open_store(str(store))
 ```
 
@@ -33,6 +40,7 @@ its ports; `c.add_port(port=...)` re-exports a child's port at the parent.
 
 ```gdsf
 import gdsfactory.components as gc
+
 
 @gf.cell
 def arm(length=5.0, radius=5.0):
@@ -45,6 +53,7 @@ def arm(length=5.0, radius=5.0):
     c.add_port("o1", port=s1["o1"])
     c.add_port("o2", port=s2["o2"])
     return c
+
 
 arm = arm()
 print("ports:", arm.ports.names())

@@ -1,7 +1,9 @@
 """Uncompiled SAX example: reciprocal propagation, wavelength in micrometres."""
+
 import jax
 import jax.numpy as jnp
 import sax
+
 
 @jax.jit
 def model(wl=1.55, length=10.0, neff=2.34, loss_dB_cm=2.0):

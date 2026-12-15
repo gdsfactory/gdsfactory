@@ -29,7 +29,12 @@ __all__ = ["clear_cache", "kcl", "temporary_kcl"]
 @contextmanager
 def temporary_kcl(
     name: str,
-) -> Annotated[Iterator[Any], MirrorTypeDivergence("gdsfactory10 yields a lightweight stub context instead of gdsfactory9's Iterator[kf.KCLayout]")]:
+) -> Annotated[
+    Iterator[Any],
+    MirrorTypeDivergence(
+        "gdsfactory10 yields a lightweight stub context instead of gdsfactory9's Iterator[kf.KCLayout]"
+    ),
+]:
     """Yield a temporary store `Session` and remove it on every exit path.
 
     Re-modeled: gdsfactory9 yields a kfactory `KCLayout`; gdsfactory10 has no layout
@@ -68,7 +73,9 @@ def temporary_kcl(
     type_divergence={"kcl": "gdsfactory10 has no kfactory KCLayout"},
 )
 def clear_cache(
-    kcl: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")] = None,
+    kcl: Annotated[
+        Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")
+    ] = None,
 ) -> None:
     """Drop gdsfactory10's in-process caches, as gdsfactory9's `clear_cache`.
 

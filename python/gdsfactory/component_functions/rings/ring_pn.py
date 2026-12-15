@@ -1,6 +1,5 @@
 """rings.ring_pn: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import math
 
 import gdsfactory as gf
@@ -9,7 +8,10 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.couplers._helpers import snap2
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.vias.via_stack import via_stack_heater_ring_pn, via_stack_slab_m3
+from gdsfactory.component_functions.vias.via_stack import (
+    via_stack_heater_ring_pn,
+    via_stack_slab_m3,
+)
 from gdsfactory.component_functions.xsections import npp, pn_with_contacts, rib
 
 
@@ -24,26 +26,61 @@ def _contact_ports(cross_section):
     return ports
 
 
-def _ring_arc(radius=5.0, angle=-250.0, cross_section="pn_with_contacts", slab_simplify=0.0):
+def _ring_arc(
+    radius=5.0, angle=-250.0, cross_section="pn_with_contacts", slab_simplify=0.0
+):
     """One arc of a pn ring, swept: ports `o1`/`o2` on the core, a port on each
     contact band (a band outside the profile's core), and the slab simplified
     by `slab_simplify` (0 leaves it exact)."""
     cross_section = gf.get_cross_section(cross_section)
     c = gf.Component("_ring_arc")
-    simplify = {index: slab_simplify for index, (layer, _, _) in enumerate(cross_section.bands()) if index and layer == get_layer("SLAB90")} if slab_simplify else None
-    geometry.sweep(c, geometry.arc(radius, angle), cross_section, 0.0, angle, ports=("o1", "o2"), extra_ports=_contact_ports(cross_section), simplify=simplify)
+    simplify = (
+        {
+            index: slab_simplify
+            for index, (layer, _, _) in enumerate(cross_section.bands())
+            if index and layer == get_layer("SLAB90")
+        }
+        if slab_simplify
+        else None
+    )
+    geometry.sweep(
+        c,
+        geometry.arc(radius, angle),
+        cross_section,
+        0.0,
+        angle,
+        ports=("o1", "o2"),
+        extra_ports=_contact_ports(cross_section),
+        simplify=simplify,
+    )
     return c
 
 
-def _pn_ring(radius=5.0, doping_angle=250.0, pn_vias_width=3.0, slab_simplify=0.05, pn_cross_section="pn_with_contacts", pn_vias="via_stack_slab_m3", *, _ring_arc):
+def _pn_ring(
+    radius=5.0,
+    doping_angle=250.0,
+    pn_vias_width=3.0,
+    slab_simplify=0.05,
+    pn_cross_section="pn_with_contacts",
+    pn_vias="via_stack_slab_m3",
+    *,
+    _ring_arc,
+):
     """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a `rib`
     arc (its slab simplified), a `pn_vias` stack on each contact. Ports
     `sig`/`gnd` are those stacks' north ports."""
     pn_cross_section = gf.get_cross_section(pn_cross_section)
     undoping_angle = 360 - doping_angle
     r = gf.Component("_pn_ring")
-    doped = r << gf.get_cell(_ring_arc)(radius=radius, angle=-doping_angle, cross_section=pn_cross_section)
-    undoped = r << gf.get_cell(_ring_arc)(radius=radius, angle=undoping_angle, cross_section=rib(), slab_simplify=slab_simplify)
+    doped = r << gf.get_cell(_ring_arc)(
+        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+    )
+    undoped = r << gf.get_cell(_ring_arc)(
+        radius=radius,
+        angle=undoping_angle,
+        cross_section=rib(),
+        slab_simplify=slab_simplify,
+    )
     undoped.rotate(-undoping_angle / 2)
     undoped.center = (0, 0)
     doped.connect("o1", undoped["o1"])
@@ -59,7 +96,14 @@ def _pn_ring(radius=5.0, doping_angle=250.0, pn_vias_width=3.0, slab_simplify=0.
     return r
 
 
-def _pn_ring_double(radius=5.0, doping_angle=85.0, cross_section="rib", pn_cross_section="pn_with_contacts", *, _ring_arc):
+def _pn_ring_double(
+    radius=5.0,
+    doping_angle=85.0,
+    cross_section="rib",
+    pn_cross_section="pn_with_contacts",
+    *,
+    _ring_arc,
+):
     """The ring of `ring_double_pn`: two doped `pn_cross_section` arcs and two
     undoped `cross_section` arcs (gdsfactory9 extrudes both from the arguments
     of `ring_double_pn`), the doped ones joining the undoped ones around the
@@ -68,10 +112,18 @@ def _pn_ring_double(radius=5.0, doping_angle=85.0, cross_section="rib", pn_cross
     pn_cross_section = gf.get_cross_section(pn_cross_section)
     undoping_angle = 180 - doping_angle
     r = gf.Component("_pn_ring_double")
-    left = r << gf.get_cell(_ring_arc)(radius=radius, angle=-doping_angle, cross_section=pn_cross_section)
-    right = r << gf.get_cell(_ring_arc)(radius=radius, angle=-doping_angle, cross_section=pn_cross_section)
-    bottom = r << gf.get_cell(_ring_arc)(radius=radius, angle=undoping_angle, cross_section=cross_section)
-    top = r << gf.get_cell(_ring_arc)(radius=radius, angle=undoping_angle, cross_section=cross_section)
+    left = r << gf.get_cell(_ring_arc)(
+        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+    )
+    right = r << gf.get_cell(_ring_arc)(
+        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+    )
+    bottom = r << gf.get_cell(_ring_arc)(
+        radius=radius, angle=undoping_angle, cross_section=cross_section
+    )
+    top = r << gf.get_cell(_ring_arc)(
+        radius=radius, angle=undoping_angle, cross_section=cross_section
+    )
     bottom.rotate(-undoping_angle / 2)
     bottom.x = 0
     left.connect("o1", bottom["o1"])
@@ -80,7 +132,25 @@ def _pn_ring_double(radius=5.0, doping_angle=85.0, cross_section="rib", pn_cross
     return r
 
 
-def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross_section="rib", pn_cross_section="pn_with_contacts", doped_heater=True, doped_heater_angle_buffer=10, doped_heater_layer="NPP", doped_heater_width=0.5, doped_heater_waveguide_offset=2.175, heater_vias="via_stack_heater_ring_pn", with_drop=True, *, straight, _pn_ring_double, _ring_arc):
+def ring_double_pn(
+    add_gap=0.3,
+    drop_gap=0.3,
+    radius=5.0,
+    doping_angle=85,
+    cross_section="rib",
+    pn_cross_section="pn_with_contacts",
+    doped_heater=True,
+    doped_heater_angle_buffer=10,
+    doped_heater_layer="NPP",
+    doped_heater_width=0.5,
+    doped_heater_waveguide_offset=2.175,
+    heater_vias="via_stack_heater_ring_pn",
+    with_drop=True,
+    *,
+    straight,
+    _pn_ring_double,
+    _ring_arc,
+):
     """Returns add-drop pn ring with optional doped heater.
 
     Args:
@@ -116,7 +186,12 @@ def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross
     th.x = 0
     th.y = -radius - add_gap - th["o1"].width / 2 - pn_width / 2
 
-    ring = c << gf.get_cell(_pn_ring_double)(radius=radius, doping_angle=doping_angle, cross_section=cross_section, pn_cross_section=pn_cross_section)
+    ring = c << gf.get_cell(_pn_ring_double)(
+        radius=radius,
+        doping_angle=doping_angle,
+        cross_section=cross_section,
+        pn_cross_section=pn_cross_section,
+    )
     ring.center = (0, 0)
 
     drop_waveguide_dy = radius + drop_gap + th["o1"].width / 2 + pn_width / 2
@@ -124,13 +199,19 @@ def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross
     if doped_heater:
         heater_radius = radius - doped_heater_waveguide_offset
         heater_angle = undoping_angle - doped_heater_angle_buffer
-        heater = gf.get_cell(_ring_arc)(radius=heater_radius, angle=heater_angle, cross_section=gf.rect(get_layer(doped_heater_layer), 0.5))
+        heater = gf.get_cell(_ring_arc)(
+            radius=heater_radius,
+            angle=heater_angle,
+            cross_section=gf.rect(get_layer(doped_heater_layer), 0.5),
+        )
         via = gf.get_component(heater_vias)
 
         bottom_heater = c << heater
         bottom_heater.rotate(-heater_angle / 2)
         bottom_heater.x = th.x
-        bottom_heater.y = th.y + (doped_heater_waveguide_offset + doped_heater_width / 2 + add_gap)
+        bottom_heater.y = th.y + (
+            doped_heater_waveguide_offset + doped_heater_width / 2 + add_gap
+        )
         bl = c << via
         br = c << via
         bl.x, bl.y = bottom_heater["o1"].x, bottom_heater["o1"].y
@@ -139,7 +220,9 @@ def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross
         top_heater = c << heater
         top_heater.rotate(180 - heater_angle / 2)
         top_heater.x = th.x
-        top_heater.y = drop_waveguide_dy - (doped_heater_waveguide_offset + doped_heater_width / 2 + drop_gap)
+        top_heater.y = drop_waveguide_dy - (
+            doped_heater_waveguide_offset + doped_heater_width / 2 + drop_gap
+        )
         tl = c << via
         tr = c << via
         tl.x, tl.y = top_heater["o1"].x, top_heater["o1"].y
@@ -167,7 +250,25 @@ def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross
     return c
 
 
-def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section="rib", pn_cross_section="pn_with_contacts", doped_heater=True, doped_heater_angle_buffer=10.0, doped_heater_layer="NPP", doped_heater_width=0.5, doped_heater_waveguide_offset=1.175, heater_vias="via_stack_heater_ring_pn", pn_vias="via_stack_slab_m3", pn_vias_width=3.0, *, straight, _pn_ring, _ring_arc):
+def ring_single_pn(
+    gap=0.3,
+    radius=5.0,
+    doping_angle=250.0,
+    cross_section="rib",
+    pn_cross_section="pn_with_contacts",
+    doped_heater=True,
+    doped_heater_angle_buffer=10.0,
+    doped_heater_layer="NPP",
+    doped_heater_width=0.5,
+    doped_heater_waveguide_offset=1.175,
+    heater_vias="via_stack_heater_ring_pn",
+    pn_vias="via_stack_slab_m3",
+    pn_vias_width=3.0,
+    *,
+    straight,
+    _pn_ring,
+    _ring_arc,
+):
     """Returns single pn ring with optional doped heater.
 
     Args:
@@ -202,18 +303,37 @@ def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section="rib",
     _, bus_width = core(cross_section)
     _, pn_width = core(pn_cross_section)
     c = gf.Component("ring_single_pn")
-    bus = c << gf.get_cell(straight)(length=2 * radius * math.sin(math.radians(undoping_angle / 2)), cross_section=cross_section)
+    bus = c << gf.get_cell(straight)(
+        length=2 * radius * math.sin(math.radians(undoping_angle / 2)),
+        cross_section=cross_section,
+    )
     bus.x = 0
     bus.y = -radius - gap - bus_width / 2 - pn_width / 2 + 0.576
-    ring = c << gf.get_cell(_pn_ring)(radius=radius, doping_angle=doping_angle, pn_vias_width=pn_vias_width, pn_cross_section=pn_cross_section, pn_vias=pn_vias)
+    ring = c << gf.get_cell(_pn_ring)(
+        radius=radius,
+        doping_angle=doping_angle,
+        pn_vias_width=pn_vias_width,
+        pn_cross_section=pn_cross_section,
+        pn_vias=pn_vias,
+    )
     ring.center = (0, 0)
     if doped_heater:
         heater_radius = radius - doped_heater_waveguide_offset
         heater_angle = undoping_angle - doped_heater_angle_buffer
-        heater = c << gf.get_cell(_ring_arc)(radius=heater_radius, angle=heater_angle, cross_section=gf.rect(get_layer(doped_heater_layer), 0.5))
+        heater = c << gf.get_cell(_ring_arc)(
+            radius=heater_radius,
+            angle=heater_angle,
+            cross_section=gf.rect(get_layer(doped_heater_layer), 0.5),
+        )
         heater.rotate(-heater_angle / 2)
         heater.x = bus.x
-        heater.y = bus.y + doped_heater_waveguide_offset + doped_heater_width / 2 + gap + radius / 4
+        heater.y = (
+            bus.y
+            + doped_heater_waveguide_offset
+            + doped_heater_width / 2
+            + gap
+            + radius / 4
+        )
         heater_vias = gf.get_cell(heater_vias)()
         bl = c << heater_vias
         bl.xmin = heater["o1"].x

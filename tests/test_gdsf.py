@@ -62,7 +62,6 @@ def _cli_command(operation, *args):
     return [sys.executable, "-c", snippets[operation], *map(str, args)]
 
 
-
 @gf.cell
 def demo_straight(length=1.0, width=0.5):
     component = gf.Component("demo_straight")
@@ -135,7 +134,9 @@ def _run() -> None:
         raise AssertionError("the body must not run")
 
     registered = gf.definition(defined_but_never_called.cell_name)
-    assert registered is not None, "a defined cell has a definition before it is realized"
+    assert registered is not None, (
+        "a defined cell has a definition before it is realized"
+    )
     assert dict(registered[1]) == {"length": "float", "width": "float"}
 
     # Same arguments reuse the realized cell; a different argument is a new one.
@@ -158,11 +159,14 @@ def _run() -> None:
     # The recorded line is the decorator's, so the assertion tracks the source
     # rather than a hard-coded number that every edit above it shifts.
     with open(__file__) as source:
-        decorator = next(
-            number
-            for number, line in enumerate(source, 1)
-            if line.startswith("def demo_straight(")
-        ) - 1
+        decorator = (
+            next(
+                number
+                for number, line in enumerate(source, 1)
+                if line.startswith("def demo_straight(")
+            )
+            - 1
+        )
     assert stored[2] == ("tests/test_gdsf.py", decorator)
 
     # A reference records its child's content key.
@@ -219,8 +223,15 @@ def _run() -> None:
         assert handle.read(13) != b"%SEMI-OASIS\r\n"
 
     # `write_gds` and `write_oas` pin the format regardless of the extension.
-    gf.write_oas([bend], os.path.join(tempfile.gettempdir(), "gdsf-python-pinned.oas"), parameterized_names=False)
-    bend.write_oas(os.path.join(tempfile.gettempdir(), "gdsf-python-pinned2.oas"), parameterized_names=False)
+    gf.write_oas(
+        [bend],
+        os.path.join(tempfile.gettempdir(), "gdsf-python-pinned.oas"),
+        parameterized_names=False,
+    )
+    bend.write_oas(
+        os.path.join(tempfile.gettempdir(), "gdsf-python-pinned2.oas"),
+        parameterized_names=False,
+    )
 
     # A KLayout-written OASIS stream reads too (a foreign file, not our own).
     foreign = os.path.join(
@@ -250,6 +261,7 @@ def _run() -> None:
 def _port_specs(component):
     """A component's ports as `(name, cross-section summary)` pairs."""
     return [(port.name, port.cross_section_name) for port in component.ports]
+
 
 def test_version() -> None:
     # `gdsfactory.__version__` re-exports `_version.__version__`, the string
@@ -310,7 +322,10 @@ def _circuit_checks() -> None:
         return component
 
     from_path = derived_from_path()
-    assert from_path.get_circuit()["derived_from"]["definition"] == "circuits/demo_path.json"
+    assert (
+        from_path.get_circuit()["derived_from"]["definition"]
+        == "circuits/demo_path.json"
+    )
     assert derived_from_path.schematic == "circuits/demo_path.json"
 
     # A plain `@cell` derives from its own definition and concrete parameters.
@@ -454,7 +469,6 @@ def test_compose_circuit_builds_in_the_placing_projects_context(tmp_path) -> Non
     assert result.stdout.strip() == "1"
 
 
-
 def test_from_yaml_composes_inside_a_cell_build(tmp_path) -> None:
     """A cell body may read a `.pic.yml`: the instances realize in the enclosing
     build and the composition reads its staged cells, so it finds them."""
@@ -557,7 +571,14 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(tmp_path) ->
         "print(sorted(component.layers()))\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code, str(host), str(library), str(tmp_path / "store.gdsf")],
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(host),
+            str(library),
+            str(tmp_path / "store.gdsf"),
+        ],
         capture_output=True,
         text=True,
     )
@@ -594,7 +615,14 @@ def test_pic_yml_route_takes_its_cross_section_from_the_ports(tmp_path) -> None:
         "print(len(chip.routes or {}))\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path), str(tmp_path / "store.gdsf"), netlist],
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(tmp_path),
+            str(tmp_path / "store.gdsf"),
+            netlist,
+        ],
         capture_output=True,
         text=True,
     )
@@ -634,7 +662,14 @@ def test_from_yaml_honours_its_routing_strategies(tmp_path) -> None:
         "print(called, len(chip.routes or {}))\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code, str(tmp_path), str(tmp_path / "store.gdsf"), netlist],
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(tmp_path),
+            str(tmp_path / "store.gdsf"),
+            netlist,
+        ],
         capture_output=True,
         text=True,
     )
@@ -655,7 +690,11 @@ def test_an_mzi_records_the_combiner_lower_port() -> None:
 
     component = mzi()
     circuit = component.get_circuit()
-    mmis = [instance["name"] for instance in circuit["instances"] if "mmi1x2" in instance["name"]]
+    mmis = [
+        instance["name"]
+        for instance in circuit["instances"]
+        if "mmi1x2" in instance["name"]
+    ]
     assert len(mmis) == 2
 
     def ports_in_nets(instance_name: str) -> set[str]:
@@ -711,8 +750,12 @@ def test_an_mzi_records_the_combiner_lower_port() -> None:
     assert bottom["o1"].orientation == pytest.approx(0.0)
     assert (bottom["o2"].x, bottom["o2"].y) == pytest.approx((45.6, -10.625))
     assert bottom["o2"].orientation == pytest.approx(270.0)
-    assert (bottom["o1"].x, bottom["o1"].y) == pytest.approx((combiner["o3"].x, combiner["o3"].y))
-    assert (bottom["o2"].x, bottom["o2"].y) == pytest.approx((sybr["o2"].x, sybr["o2"].y))
+    assert (bottom["o1"].x, bottom["o1"].y) == pytest.approx(
+        (combiner["o3"].x, combiner["o3"].y)
+    )
+    assert (bottom["o2"].x, bottom["o2"].y) == pytest.approx(
+        (sybr["o2"].x, sybr["o2"].y)
+    )
 
 
 def test_a_composed_circuit_keeps_its_instance_ports(tmp_path) -> None:
@@ -776,7 +819,9 @@ def test_a_stored_realization_projects_its_circuit() -> None:
     def composed(length=1.0):
         component = gf.Component("composed")
         a = component.add_ref(demo_straight(length=length, width=0.5), 0, 0, name="a")
-        b = component.add_ref(demo_straight(length=length, width=0.5), length, 0, name="b")
+        b = component.add_ref(
+            demo_straight(length=length, width=0.5), length, 0, name="b"
+        )
         a.connect("o2", b.ports["o1"])
         component.add_port("in", port=a.ports["o1"])
         return component
@@ -817,11 +862,7 @@ def test_a_component_exports_flat_netlists() -> None:
     assert kfnetlist["instances"]["a"]["component"] == "demo_straight"
     assert kfnetlist["instances"]["a"]["array"] == {"na": 1, "nb": 1}
     assert kfnetlist["ports"] == [{"name": "in"}]
-    assert any(
-        member == {"name": "in"}
-        for net in kfnetlist["nets"]
-        for member in net
-    )
+    assert any(member == {"name": "in"} for net in kfnetlist["nets"] for member in net)
     assert gf.get_kfnetlist(top) == kfnetlist
 
     # DSchematic: kfactory's schematic, in microns, with a Ref port.
@@ -898,7 +939,10 @@ def test_port_helpers() -> None:
     assert moved.center == (1.0, 2.0)
     assert gf.port.valid_error_types == ["error", "warn", "ignore"]
     assert gf.port.map_ports_to_orientation_cw(top.ports) == {"E0": "o2", "W0": "o1"}
-    assert [p.name for p in gf.port.select_ports(top.ports, sort_ports=True)] == ["o1", "o2"]
+    assert [p.name for p in gf.port.select_ports(top.ports, sort_ports=True)] == [
+        "o1",
+        "o2",
+    ]
 
 
 def test_named_instances() -> None:
@@ -1088,7 +1132,9 @@ def test_cli_realize() -> None:
         )
     store = os.path.join(root, "store.gdsf")
     result = subprocess.run(
-        _cli_command("realize", root, store, "proj_mod.thing", json.dumps({"length": 20})),
+        _cli_command(
+            "realize", root, store, "proj_mod.thing", json.dumps({"length": 20})
+        ),
         capture_output=True,
         text=True,
     )
@@ -1113,7 +1159,9 @@ def test_cli_realize_cross_section() -> None:
         )
     store = os.path.join(root, "store.gdsf")
     result = subprocess.run(
-        _cli_command("realize", root, store, "xs_cli_mod.demo_strip", json.dumps({"width": 2})),
+        _cli_command(
+            "realize", root, store, "xs_cli_mod.demo_strip", json.dumps({"width": 2})
+        ),
         capture_output=True,
         text=True,
     )
@@ -1129,7 +1177,9 @@ def test_cli_realize_cross_section() -> None:
     gf.open_store(store)
     importlib.import_module("xs_cli_mod")
     gf._flush()
-    summaries = [summary for summary, *_ in gf._store().cross_sections("xs_cli_mod.demo_strip")]
+    summaries = [
+        summary for summary, *_ in gf._store().cross_sections("xs_cli_mod.demo_strip")
+    ]
     # The import realized the default (width=0.5); the call added width=2.
     assert "width=2" in summaries, summaries
 
@@ -1152,7 +1202,9 @@ def test_cli_realize_materializer() -> None:
         )
     store = os.path.join(root, "store.gdsf")
     result = subprocess.run(
-        _cli_command("realize", root, store, "mat_cli_mod.sweep", json.dumps({"width": 0.8})),
+        _cli_command(
+            "realize", root, store, "mat_cli_mod.sweep", json.dumps({"width": 0.8})
+        ),
         capture_output=True,
         text=True,
     )
@@ -1192,7 +1244,9 @@ def test_cli_declare_then_realize_with_an_imported_materializer(tmp_path) -> Non
     )
     assert declared.returncode == 0, declared.stderr
     result = subprocess.run(
-        _cli_command("realize", tmp_path, store, "startup_project.cells.straight", "{}"),
+        _cli_command(
+            "realize", tmp_path, store, "startup_project.cells.straight", "{}"
+        ),
         capture_output=True,
         text=True,
     )
@@ -1226,7 +1280,9 @@ def test_a_cross_section_name_imports_its_module(tmp_path) -> None:
         "cs = get_cross_section('pkg_xs.xsections.strip')\n"
         "print('RESULT', cs.name)\n"
     )
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    )
     assert result.returncode == 0, result.stderr
     assert "RESULT pkg_xs.xsections.strip" in result.stdout, result.stdout
 
@@ -1291,7 +1347,9 @@ def test_a_materializer_declared_before_its_cross_section_still_resolves_it(
         "c = straight(cross_section='strip', length=10.0)\n"
         "print('RESULT', c.ports[0].cross_section.port_reference()['definition'])\n"
     )
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True
+    )
     assert result.returncode == 0, result.stderr
     assert "RESULT order_pkg.xsections.strip" in result.stdout, result.stdout
 
@@ -1308,9 +1366,16 @@ def test_select_ports_filters_by_name_and_orientation() -> None:
 
     selected = gf.port.select_ports(component.ports)
     assert [port.name for port in selected] == ["o1", "o2", "e1"]
-    assert [p.name for p in gf.port.select_ports(component.ports, orientation=0)] == ["o2"]
-    assert [p.name for p in gf.port.select_ports(component.ports, prefix="o")] == ["o1", "o2"]
-    assert [p.name for p in gf.port.select_ports(component.ports, names=["e1"])] == ["e1"]
+    assert [p.name for p in gf.port.select_ports(component.ports, orientation=0)] == [
+        "o2"
+    ]
+    assert [p.name for p in gf.port.select_ports(component.ports, prefix="o")] == [
+        "o1",
+        "o2",
+    ]
+    assert [p.name for p in gf.port.select_ports(component.ports, names=["e1"])] == [
+        "e1"
+    ]
 
 
 if __name__ == "__main__":
@@ -1346,7 +1411,9 @@ def test_a_result_records_what_it_consumed_and_a_hit_runs_nothing() -> None:
     _evaluations = 0
 
     realized = pair(n=3)
-    assert _evaluations == 1, "the second reference is a hit in the build, not a second evaluation"
+    assert _evaluations == 1, (
+        "the second reference is a hit in the build, not a second evaluation"
+    )
 
     factory, revision, consumed, inputs = gf._store().artifact(realized.key)
     assert factory == pair.cell_name
@@ -1437,7 +1504,10 @@ def test_info_and_settings() -> None:
     parent = consumer(width=2.0)
     assert parent.info["polarization"] == "te"
     assert parent.info["derived"] is True
-    assert parent.info["simulation_settings"] == {"grid": 20, "wavelengths": [1.5, 1.55]}
+    assert parent.info["simulation_settings"] == {
+        "grid": 20,
+        "wavelengths": [1.5, 1.55],
+    }
 
     # A value outside the model is refused, not coerced.
     try:
@@ -1495,7 +1565,9 @@ def test_an_unannotated_none_default_is_unconstrained() -> None:
     specs = {name: ty for name, ty, *_ in gf._param_specs(inspect.signature(factory))}
     assert specs["radius"] == "float"
     assert specs["width"] == "float"
-    assert specs["cross_section"] == "any", "an unannotated None default is unconstrained"
+    assert specs["cross_section"] == "any", (
+        "an unannotated None default is unconstrained"
+    )
 
 
 def test_a_layer_spec_annotation_declares_a_layer_parameter() -> None:
@@ -1515,9 +1587,14 @@ def test_a_layer_spec_annotation_declares_a_layer_parameter() -> None:
     ):
         pass
 
-    specs = {name: (ty, default) for name, ty, _, default in gf._param_specs(inspect.signature(factory))}
+    specs = {
+        name: (ty, default)
+        for name, ty, _, default in gf._param_specs(inspect.signature(factory))
+    }
     assert specs["layer"] == ("layer", "WG")
-    assert specs["index"] == ("int", 3), "a bare int is gdsfactory's KLayout layer index, not a layer"
+    assert specs["index"] == ("int", 3), (
+        "a bare int is gdsfactory's KLayout layer index, not a layer"
+    )
     assert specs["pair"] == ("layer", (1, 0))
     assert specs["optional"] == ("layer", None)
     assert specs["bounded"] == ("layer", "SLAB")
@@ -1746,14 +1823,26 @@ def test_reference_parameter() -> None:
     ]
     # `extrude` sets the cross-section reference on the ports it emits.
     assert default.port_cross_sections() == [
-        {"kind": "cross_section", "definition": "refs.demo_strip", "params": {"width": 0.5}},
-        {"kind": "cross_section", "definition": "refs.demo_strip", "params": {"width": 0.5}},
+        {
+            "kind": "cross_section",
+            "definition": "refs.demo_strip",
+            "params": {"width": 0.5},
+        },
+        {
+            "kind": "cross_section",
+            "definition": "refs.demo_strip",
+            "params": {"width": 0.5},
+        },
     ]
     # A boundary-form reference dict (what `realize` passes as JSON) is
     # rehydrated into the object before the body runs.
     from_dict = waveguide(
         length=1.0,
-        xs={"kind": "cross_section", "definition": "refs.demo_strip", "params": {"width": 0.5}},
+        xs={
+            "kind": "cross_section",
+            "definition": "refs.demo_strip",
+            "params": {"width": 0.5},
+        },
     )
     assert from_dict.key == default.key
 
@@ -1804,7 +1893,8 @@ def test_cross_section_change_moves_the_dependent_key() -> None:
         with open(module_path, "w") as handle:
             handle.write(
                 source.replace(
-                    "((1, 0), -width / 2, width / 2)", "((1, 0), -width / 2, width / 2 + 0.001)"
+                    "((1, 0), -width / 2, width / 2)",
+                    "((1, 0), -width / 2, width / 2 + 0.001)",
                 )
             )
         importlib.reload(module)
@@ -1853,7 +1943,10 @@ def test_python_is_microns() -> None:
     # A length with no grid value is refused, naming the argument.
     component = gf.Component("um_test")
     refused = [
-        (lambda: component.add_rectangle((1, 0), 0, 0, float("nan"), 1), "rectangle corner"),
+        (
+            lambda: component.add_rectangle((1, 0), 0, 0, float("nan"), 1),
+            "rectangle corner",
+        ),
         (lambda: gf.rect((1, 0), float("inf")), "width"),
         (
             lambda: gf.extrude(component, gf.rect((1, 0), 0.5), [(0, 0), (3e6, 0)]),
@@ -1913,6 +2006,7 @@ def quarter(radius=0.5, width=0.5):
 def _bends_and_straights_config(straight, bend, radius, transition=None):
     """An encoded `gdsf.builtin.bends_and_straights` config, for the tests."""
     import json
+
     params = {
         "straight": json.dumps(gf._param(straight)),
         "bend": json.dumps(gf._param(bend)),
@@ -1972,9 +2066,7 @@ def test_route_spine() -> None:
     # leaves and arrives along each port's own direction.
     horizontal = gf.route_spine((0, 0, 0.0), (100, 50, 180.0))
     assert isinstance(horizontal, np.ndarray)
-    np.testing.assert_array_equal(
-        horizontal, [(0, 0), (50, 0), (50, 50), (100, 50)]
-    )
+    np.testing.assert_array_equal(horizontal, [(0, 0), (50, 0), (50, 50), (100, 50)])
     np.testing.assert_array_equal(
         gf.route_spine((0, 0, 90.0), (100, 50, 270.0)),
         [(0, 0), (0, 25), (100, 25), (100, 50)],
@@ -1982,7 +2074,8 @@ def test_route_spine() -> None:
     # A free route — a diagonal between its own waypoints — is left as authored.
     np.testing.assert_array_equal(
         gf.route_spine(
-            (0, 0, 0.0), (100, 100, 180.0),
+            (0, 0, 0.0),
+            (100, 100, 180.0),
             np.asarray([(20, 20), (40, 60)], dtype=np.float32),
         ),
         [(0, 0), (20, 20), (40, 60), (100, 100)],
@@ -2058,7 +2151,12 @@ def test_route_single_places_through_the_materializer() -> None:
 
     component = gf.Component("routed")
     routing.route_single(
-        component, (0, 0, 0.0), (2.0, 2.0, 180.0), bend=quarter, straight=demo_straight, radius=0.5
+        component,
+        (0, 0, 0.0),
+        (2.0, 2.0, 180.0),
+        bend=quarter,
+        straight=demo_straight,
+        radius=0.5,
     )
     # Three straight runs (two the same length) and two mirrored bends: four
     # references, two distinct cells.
@@ -2083,7 +2181,9 @@ def test_route_bundle_returns_spines() -> None:
         separation=1.0,
     )
     assert len(spines) == 2
-    assert all(isinstance(spine, gf.Spine) and spine.points.shape[1] == 2 for spine in spines)
+    assert all(
+        isinstance(spine, gf.Spine) and spine.points.shape[1] == 2 for spine in spines
+    )
 
 
 @gf.cell
@@ -2157,8 +2257,10 @@ def test_route_ports_to_side_fans_to_north() -> None:
     component = gf.Component("routed")
     ref = component << _fanout_mmi()
     routes, ports = routing.route_ports_to_side(
-        component, gf.CrossSection("box", [((1, 0), -0.25, 0.25)]),
-        ports=list(ref.ports), side="north",
+        component,
+        gf.CrossSection("box", [((1, 0), -0.25, 0.25)]),
+        ports=list(ref.ports),
+        side="north",
     )
     assert len(routes) == 4
     assert isinstance(ports, np.ndarray)
@@ -2177,8 +2279,13 @@ def test_route_single_electrical_matches_route_smart() -> None:
     # The backbone kfactory's `route_smart` computes for one metal pair (a
     # `greek_cross_with_pads` route).
     spine = routing.route_single_electrical(
-        component, (249.0, 0.0, 180.0), (50.0, -50.0, 90.0),
-        layer=(41, 0), width=11.0, start_straight_length=5.0, end_straight_length=5.0,
+        component,
+        (249.0, 0.0, 180.0),
+        (50.0, -50.0, 90.0),
+        layer=(41, 0),
+        width=11.0,
+        start_straight_length=5.0,
+        end_straight_length=5.0,
     )
     np.testing.assert_array_equal(spine, [(249.0, 0.0), (50.0, 0.0), (50.0, -50.0)])
 
@@ -2191,8 +2298,10 @@ def test_add_fiber_array_routes_to_gratings() -> None:
 
     xs = demo_strip()
     component = routing.add_fiber_array(
-        component=_fiber_straight(), grating_coupler=_grating_coupler_te(),
-        cross_section=xs, with_loopback=False,
+        component=_fiber_straight(),
+        grating_coupler=_grating_coupler_te(),
+        cross_section=xs,
+        with_loopback=False,
     )
     assert sorted(port.name for port in component.ports) == ["o1", "o2"]
     assert len(component.dependency_keys()) >= 2
@@ -2205,8 +2314,10 @@ def test_add_fiber_single_routes_both_ways() -> None:
     from gdsfactory import routing
 
     component = routing.add_fiber_single(
-        component=_fiber_straight(), grating_coupler=_grating_coupler_te(),
-        cross_section=demo_strip(), with_loopback=False,
+        component=_fiber_straight(),
+        grating_coupler=_grating_coupler_te(),
+        cross_section=demo_strip(),
+        with_loopback=False,
     )
     assert sorted(port.name for port in component.ports) == ["o1", "o2"]
     assert len(component.dependency_keys()) >= 3
@@ -2296,7 +2407,9 @@ def test_a_materializer_accepts_realized_components() -> None:
     @gf.materializer(name="e2e.component_ref")
     def component_ref(c, spines, radius=10.0):
         for spine in spines:
-            c << gf.components.bend_euler(radius=radius, cross_section=spine.start.cross_section)
+            c << gf.components.bend_euler(
+                radius=radius, cross_section=spine.start.cross_section
+            )
 
     component_ref.configure()
     config = dict(gf._store().materializers())["e2e.component_ref"]
@@ -2432,7 +2545,11 @@ def test_cli_materialize_routes() -> None:
                 "params": json.dumps(
                     {
                         "straight": json.dumps(
-                            {"kind": "cell", "definition": "rt_mod.straight", "params": {}}
+                            {
+                                "kind": "cell",
+                                "definition": "rt_mod.straight",
+                                "params": {},
+                            }
                         ),
                         "bend": json.dumps(
                             {"kind": "cell", "definition": "rt_mod.bend", "params": {}}
@@ -2498,7 +2615,9 @@ def test_materialize_transition() -> None:
     store = os.path.join(tempfile.mkdtemp(), "trans.gdsf")
     gf.open_store(store)
 
-    config = _bends_and_straights_config(demo_straight, quarter, 0.5, transition=demo_taper)
+    config = _bends_and_straights_config(
+        demo_straight, quarter, 0.5, transition=demo_taper
+    )
     wide = gf.CrossSection("wide", [((1, 0), -1.0, 1.0)])
     narrow = gf.CrossSection("narrow", [((1, 0), -0.25, 0.25)])
 
@@ -2594,7 +2713,9 @@ def test_a_declaration_is_written_when_the_process_exits() -> None:
         )
     store = os.path.join(root, "declared.gdsf")
     script = f"import sys, gdsfactory; gdsfactory.open_store({store!r}); sys.path.insert(0, {root!r}); import declared_mod"
-    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True
+    )
     assert result.returncode == 0, result.stderr
     gf.open_store(store)
     assert gf.definition("declared_mod.only_declared") is not None
@@ -2604,12 +2725,27 @@ def test_the_fingerprint_matches_the_scanner() -> None:
     """The SDK's fingerprint of the golden fixture is the scanner's
     (`crates/gdsf-scan/tests/fingerprint.rs`)."""
     root = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "crates", "gdsf-scan", "tests", "fixtures", "fingerprint"
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "crates",
+        "gdsf-scan",
+        "tests",
+        "fixtures",
+        "fingerprint",
     )
     root = os.path.abspath(root)
-    assert gf._fingerprint(os.path.join(root, "fp", "cells.py")) == 3_734_929_070_760_645_820
-    assert gf._fingerprint(os.path.join(root, "fp", "helpers.py")) == 15_004_685_582_808_414_948
-    assert gf._fingerprint(os.path.join(root, "fp", "dotted.py")) == 14_645_520_337_210_194_038
+    assert (
+        gf._fingerprint(os.path.join(root, "fp", "cells.py"))
+        == 3_734_929_070_760_645_820
+    )
+    assert (
+        gf._fingerprint(os.path.join(root, "fp", "helpers.py"))
+        == 15_004_685_582_808_414_948
+    )
+    assert (
+        gf._fingerprint(os.path.join(root, "fp", "dotted.py"))
+        == 14_645_520_337_210_194_038
+    )
 
 
 def test_editing_a_helper_module_rebuilds_its_importers() -> None:
@@ -2750,7 +2886,10 @@ def test_cli_cleanup_removes_what_no_current_result_reaches() -> None:
         _cli_command("cleanup", store), capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "removed 1 artifact(s), 0 route cell(s) and 1 revision(s)"
+    assert (
+        result.stdout.strip()
+        == "removed 1 artifact(s), 0 route cell(s) and 1 revision(s)"
+    )
     gf.open_store(store)
     assert gf._store().load_component(old) is None
     assert gf._store().load_component(new) is not None
@@ -2855,7 +2994,9 @@ def test_a_lazily_imported_child_is_observed_not_rebuilt() -> None:
         )
     store = os.path.join(root, "lazy.gdsf")
     result = subprocess.run(
-        _cli_command("realize", root, store, "lazy_parent.parent", json.dumps({"n": 2})),
+        _cli_command(
+            "realize", root, store, "lazy_parent.parent", json.dumps({"n": 2})
+        ),
         capture_output=True,
         text=True,
     )
@@ -3079,7 +3220,9 @@ def test_an_observation_is_withdrawn_when_its_source_changes() -> None:
         )
     store = os.path.join(root, "watch.gdsf")
     result = subprocess.run(
-        _cli_command("realize", root, store, "watch_parent.parent", json.dumps({"n": 2})),
+        _cli_command(
+            "realize", root, store, "watch_parent.parent", json.dumps({"n": 2})
+        ),
         capture_output=True,
         text=True,
     )
@@ -3222,7 +3365,9 @@ def test_a_lazy_import_does_not_consume_declaration_builds() -> None:
             + ("import order_xs; " if eager else "")
             + "import order_parent; print(order_parent.parent(n=2).cell_name())"
         )
-        result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, "-c", script], capture_output=True, text=True
+        )
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
@@ -3470,7 +3615,9 @@ def test_a_stale_declaration_leftover_does_not_fail_the_next_build() -> None:
         declare_other = _cli_command("declare", other, store, "left_s")
         declared = subprocess.run(declare_other, capture_output=True, text=True)
         assert declared.returncode == 0, declared.stderr
-        cleaned = subprocess.run(_cli_command("cleanup", store), capture_output=True, text=True)
+        cleaned = subprocess.run(
+            _cli_command("cleanup", store), capture_output=True, text=True
+        )
         assert cleaned.returncode == 0, cleaned.stderr
         # The first build after the cleanup uses the profile a stale leftover
         # held: it is dropped as the build starts, and the body rebuilds it.
@@ -3605,7 +3752,9 @@ def test_a_module_edited_after_import_rebuilds_new_factories_locally() -> None:
     with open(os.path.join(root, "edited_geo.py"), "w") as handle:
         handle.write("COUNT = 1\n")
     with open(os.path.join(root, "edited_a.py"), "w") as handle:
-        handle.write("import gdsfactory\nimport edited_geo\n\n@gdsfactory.cell\ndef a(n=1):\n    return gdsfactory.Component('a')\n")
+        handle.write(
+            "import gdsfactory\nimport edited_geo\n\n@gdsfactory.cell\ndef a(n=1):\n    return gdsfactory.Component('a')\n"
+        )
     with open(os.path.join(root, "edited_b.py"), "w") as handle:
         handle.write(
             "import gdsfactory\nimport edited_geo\n\n@gdsfactory.cell\ndef b(n=1):\n    c = gdsfactory.Component('b')\n"
@@ -3706,7 +3855,9 @@ def _drop_project(root: str, modules) -> None:
 def _rebuilt_locally(factory, file: str, elements: int) -> None:
     """The factory runs the code loaded (`elements` rectangles) under a
     revision of this process, not under the file's fingerprint."""
-    assert factory.code_hash != gf._fingerprint(os.path.abspath(file)), "not filed under the file"
+    assert factory.code_hash != gf._fingerprint(os.path.abspath(file)), (
+        "not filed under the file"
+    )
     assert factory().element_count() == elements
 
 
@@ -3725,12 +3876,17 @@ _COUNTED = (
 )
 
 
-def test_a_helper_edited_between_its_import_and_the_declaration_is_rebuilt_locally() -> None:
+def test_a_helper_edited_between_its_import_and_the_declaration_is_rebuilt_locally() -> (
+    None
+):
     """The baseline is the bytes a module ran from, not the file when gdsfactory10
     first noticed it."""
     import importlib
 
-    root = _code_project("cbase", {"cbase_h.py": "N = 1\n", "cbase_c.py": _COUNTED.format(helper="cbase_h")})
+    root = _code_project(
+        "cbase",
+        {"cbase_h.py": "N = 1\n", "cbase_c.py": _COUNTED.format(helper="cbase_h")},
+    )
     try:
         importlib.import_module("cbase_h")
         with open(os.path.join(root, "cbase_h.py"), "w") as handle:
@@ -3760,7 +3916,9 @@ def test_a_lazily_imported_helper_edited_after_the_declaration_is_refused() -> N
         _drop_project(root, ("clazy_h", "clazy_c"))
 
 
-def test_a_local_factory_declared_after_its_own_file_changed_is_rebuilt_locally() -> None:
+def test_a_local_factory_declared_after_its_own_file_changed_is_rebuilt_locally() -> (
+    None
+):
     """The factory's own file counts like any other: a local factory made after an edit would run the old module."""
     import importlib
 
@@ -3784,7 +3942,10 @@ def test_touching_a_file_without_changing_it_refuses_nothing() -> None:
     import importlib
     import time
 
-    root = _code_project("ctouch", {"ctouch_h.py": "N = 1\n", "ctouch_c.py": _COUNTED.format(helper="ctouch_h")})
+    root = _code_project(
+        "ctouch",
+        {"ctouch_h.py": "N = 1\n", "ctouch_c.py": _COUNTED.format(helper="ctouch_h")},
+    )
     try:
         cells = importlib.import_module("ctouch_c")
         time.sleep(0.01)
@@ -3943,7 +4104,9 @@ def test_a_script_run_right_after_it_is_written_keeps_its_file_revision() -> Non
                 "    return c\n"
                 "print(box.code_hash == gdsfactory._fingerprint(os.path.abspath(__file__)), box().element_count())\n"
             )
-        result = subprocess.run([sys.executable, script], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, script], capture_output=True, text=True
+        )
         assert result.returncode == 0, result.stderr
         assert result.stdout.split() == ["True", "1"], result.stdout
 
@@ -3973,13 +4136,20 @@ def test_modules_saved_after_the_session_started_work_when_first_imported() -> N
         "print(late_cells.box.code_hash == fp('late_cells.py'), late_cells.box().element_count())\n"
         "print(late_dep.dep.code_hash == fp('late_dep.py'), late_dep.dep().element_count())\n"
     )
-    process = subprocess.Popen([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    process = subprocess.Popen(
+        [sys.executable, "-c", child],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     time.sleep(0.3)
     files = {
         "late_pre.py": "N = 2\n",
         "late_cells.py": "import os, gdsfactory\n"
         "gdsfactory.open_store(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'late.gdsf'))\n"
-        + _COUNTED.format(helper="late_x").replace("import late_x\n", "").replace("late_x.N", "1"),
+        + _COUNTED.format(helper="late_x")
+        .replace("import late_x\n", "")
+        .replace("late_x.N", "1"),
         "late_dep.py": "import gdsfactory\nimport late_pre\n\n@gdsfactory.cell\ndef dep(n=1):\n    c = gdsfactory.Component('dep')\n"
         "    for i in range(late_pre.N):\n        c.add_rectangle((1, 0), i, 0, i + 1, 1)\n    return c\n",
     }
@@ -4059,7 +4229,9 @@ def test_a_package_in_the_projects_venv_keeps_its_revision_across_processes() ->
     os.makedirs(os.path.join(packages, "vpkg"))
     open(os.path.join(packages, "vpkg", "__init__.py"), "w").close()
     with open(os.path.join(packages, "vpkg", "cells.py"), "w") as handle:
-        handle.write("import gdsfactory\n\n@gdsfactory.cell\ndef pad(n=1):\n    return gdsfactory.Component('pad')\n")
+        handle.write(
+            "import gdsfactory\n\n@gdsfactory.cell\ndef pad(n=1):\n    return gdsfactory.Component('pad')\n"
+        )
     child = (
         "import os, sys\n"
         f"sys.path.insert(0, {packages!r})\n"
@@ -4068,7 +4240,10 @@ def test_a_package_in_the_projects_venv_keeps_its_revision_across_processes() ->
         "import vpkg.cells\n"
         "print(vpkg.cells.pad.code_hash, gdsfactory._fingerprint_root(vpkg.cells.__file__))\n"
     )
-    runs = [subprocess.run([sys.executable, "-c", child], capture_output=True, text=True) for _ in range(2)]
+    runs = [
+        subprocess.run([sys.executable, "-c", child], capture_output=True, text=True)
+        for _ in range(2)
+    ]
     for run in runs:
         assert run.returncode == 0, run.stderr
     first, second = (run.stdout.split() for run in runs)
@@ -4076,7 +4251,9 @@ def test_a_package_in_the_projects_venv_keeps_its_revision_across_processes() ->
     assert first[1] == packages
 
 
-def test_a_package_in_site_packages_scopes_to_its_own_package_and_still_catches_reload() -> None:
+def test_a_package_in_site_packages_scopes_to_its_own_package_and_still_catches_reload() -> (
+    None
+):
     """An installed package in `site-packages` hashes only its own files (not
     sibling packages like `numpy`), and still refuses pre-reload wrappers."""
     import subprocess
@@ -4112,7 +4289,9 @@ def test_a_package_in_site_packages_scopes_to_its_own_package_and_still_catches_
         f"gf.open_store({os.path.join(root, 'v.gdsf')!r})\n"
         "import vpkg.cells\n"
         "c = vpkg.cells.pad()\n"
-        "digests = [os.path.relpath(p, " + repr(packages) + ").replace(os.sep, '/') for p, _ in (gf._gdsf.closure_digests(vpkg.cells.__file__) or [])]\n"
+        "digests = [os.path.relpath(p, "
+        + repr(packages)
+        + ").replace(os.sep, '/') for p, _ in (gf._gdsf.closure_digests(vpkg.cells.__file__) or [])]\n"
         "old = vpkg.cells.pad\n"
         "importlib.reload(vpkg.cells)\n"
         "try:\n"
@@ -4161,7 +4340,9 @@ def test_an_ide_run_cell_is_rebuilt_locally_not_filed_under_the_file() -> None:
     buffer = on_disk.replace("range(1)", "range(5)")  # edited, not saved
     try:
         module = importlib.import_module("rc_cells")
-        assert module.rc_box.code_hash == gf._fingerprint(path), "the saved file's revision"
+        assert module.rc_box.code_hash == gf._fingerprint(path), (
+            "the saved file's revision"
+        )
         main = {"__name__": "__main__"}
         exec(compile(buffer, path, "exec"), main)
         exec(compile(buffer, path, "exec"), vars(module))
@@ -4199,7 +4380,9 @@ def test_a_reference_reads_and_moves_like_gdsfactory() -> None:
     assert (ref.origin, ref.angle, ref.mirrored) == ((-3.0, 5.0), 90.0, False)
 
     ref = (top << _child()).move((5, 3)).mirror()
-    assert _placed(ref) == [("o1", -15.0, 3.0, 0.0), ("o2", -25.0, 8.0, 90.0)], "kfactory's displacement"
+    assert _placed(ref) == [("o1", -15.0, 3.0, 0.0), ("o2", -25.0, 8.0, 90.0)], (
+        "kfactory's displacement"
+    )
     ref = (top << _child()).rotate(30, center=(2, 2))
     assert ref.origin == (1.268, -0.732), "the origin snaps to the grid"
     assert ref.bbox == ((-1.232, -1.598), (10.428, 8.598))
@@ -4225,7 +4408,10 @@ def test_connect_puts_a_port_on_another_like_gdsfactory() -> None:
     wide = gf.Component("wide")
     wide.add_port("o1", 0, 0, 180, gf.rect((1, 0), 0.9))
     w = top.add_ref(wide)
-    for refused in (lambda: w.connect("o1", a.ports["o2"]), lambda: w.connect("nope", a.ports["o2"])):
+    for refused in (
+        lambda: w.connect("o1", a.ports["o2"]),
+        lambda: w.connect("nope", a.ports["o2"]),
+    ):
         try:
             refused()
         except (ValueError, KeyError) as error:
@@ -4254,13 +4440,19 @@ def test_ports_bounds_and_re_exported_ports() -> None:
         return c
 
     built = pair()
-    assert built.ports.names() == ["o1", "o2"] and "o2" in built.ports and len(built.ports) == 2
+    assert (
+        built.ports.names() == ["o1", "o2"]
+        and "o2" in built.ports
+        and len(built.ports) == 2
+    )
     assert built.ports["o2"].center == (22.0, 0.0) and built.ports[-1].name == "o2"
     assert [port.name for port in built.ports] == ["o1", "o2"]
     assert built.bbox == ((0.0, -0.25), (22.0, 0.25))
     assert (built.xsize, built.ysize, built.xmin, built.ymax) == (22.0, 0.5, 0.0, 0.25)
     hit = pair()
-    assert hit.key == built.key and hit.bbox == built.bbox, "a stored cell keeps its bounds"
+    assert hit.key == built.key and hit.bbox == built.bbox, (
+        "a stored cell keeps its bounds"
+    )
     try:
         built.ports["nope"]
     except KeyError as error:
@@ -4386,7 +4578,9 @@ def test_add_ref_decides_off_grid_from_the_transform() -> None:
     second = turned.add_ref(tile)
     second.connect("o1", first["o2"])
     joined = second["o1"].center
-    assert all(abs(a - b) < 1e-9 for a, b in zip(joined, end)), "joined exactly, no crack"
+    assert all(abs(a - b) < 1e-9 for a, b in zip(joined, end)), (
+        "joined exactly, no crack"
+    )
     assert turned.off_grid, "a reference joined to an exact port stays exact"
 
     rotated = gf.Component("rotated")
@@ -4395,7 +4589,6 @@ def test_add_ref_decides_off_grid_from_the_transform() -> None:
     later.rotate(45)
     assert not rotated.off_grid, "a plain all-angle rotation is baked at return"
     assert rotated.has_settled_off_grid_placements
-
 
 
 def test_flatten_to_grid_bakes_only_off_grid_references() -> None:
@@ -4412,7 +4605,9 @@ def test_flatten_to_grid_bakes_only_off_grid_references() -> None:
     assert mixed.has_off_grid_placements
     mixed.flatten_to_grid()
     assert not mixed.has_off_grid_placements
-    assert [i.name for i in mixed.insts] == [kept.name], "the on-grid tile stays a reference"
+    assert [i.name for i in mixed.insts] == [kept.name], (
+        "the on-grid tile stays a reference"
+    )
 
     reexport = gf.Component("reexport")
     bend = reexport.add_ref(gf.components.bend_euler_all_angle(angle=37))
@@ -4420,6 +4615,7 @@ def test_flatten_to_grid_bakes_only_off_grid_references() -> None:
     assert reexport.off_grid and not reexport.has_off_grid_placements
     reexport.flatten_to_grid()
     assert len(reexport.insts) == 1, "an off-grid port alone bakes nothing"
+
 
 def test_plot_renders_png_bytes(tmp_path) -> None:
     """`plot` rasterizes a component in-process."""
@@ -4465,7 +4661,9 @@ def test_plot_displays_through_a_rich_repr(tmp_path) -> None:
     assert "data:image/png;base64," in shown._repr_html_()
 
 
-def test_a_plot_carries_its_layout_for_the_layer_selector(tmp_path, monkeypatch) -> None:
+def test_a_plot_carries_its_layout_for_the_layer_selector(
+    tmp_path, monkeypatch
+) -> None:
     """A displaying `plot` carries its layout and render options.
 
     The gdsfactory10 notebook pane draws `application/vnd.gdsf.layout+json` with a
@@ -4527,7 +4725,9 @@ def test_show_targets_dispatch(tmp_path, monkeypatch) -> None:
     from gdsfactory import _show
 
     monkeypatch.setattr(
-        _show, "klayout_sync", lambda value, **options: synced.append(options) or "synced"
+        _show,
+        "klayout_sync",
+        lambda value, **options: synced.append(options) or "synced",
     )
     assert gf.show(component, target="klayout") == "synced"
     assert synced[-1]["keep_position"] is True
@@ -4572,7 +4772,11 @@ def test_show_passes_klayout_options_as_gdsfactory(tmp_path, monkeypatch) -> Non
     monkeypatch.setattr(_show, "_klayout_sync", lambda *args: sent.append(args))
 
     layout = component.show(
-        target="klayout", lyrdb=rdb, technology="tech", keep_position=False, file_format="oas"
+        target="klayout",
+        lyrdb=rdb,
+        technology="tech",
+        keep_position=False,
+        file_format="oas",
     )
     path, keep_position, extra = sent[-1]
     assert path == layout and layout.endswith(".oas") and os.path.isfile(layout)
@@ -4696,14 +4900,22 @@ def test_the_app_show_channel_speaks_mcp(tmp_path) -> None:
         initialize = json.loads(reader.readline())
         received.append(initialize)
         connection.sendall(
-            (json.dumps({"jsonrpc": "2.0", "id": initialize["id"], "result": {}}) + "\n").encode()
+            (
+                json.dumps({"jsonrpc": "2.0", "id": initialize["id"], "result": {}})
+                + "\n"
+            ).encode()
         )
         initialized = json.loads(reader.readline())
         received.append(initialized)
         call = json.loads(reader.readline())
         received.append(call)
         connection.sendall(
-            (json.dumps({"jsonrpc": "2.0", "id": call["id"], "result": {"content": []}}) + "\n").encode()
+            (
+                json.dumps(
+                    {"jsonrpc": "2.0", "id": call["id"], "result": {"content": []}}
+                )
+                + "\n"
+            ).encode()
         )
         connection.close()
         server.close()
@@ -4749,7 +4961,10 @@ def test_a_refused_tool_call_falls_back(tmp_path) -> None:
         reader = connection.makefile("rb")
         initialize = json.loads(reader.readline())
         connection.sendall(
-            (json.dumps({"jsonrpc": "2.0", "id": initialize["id"], "result": {}}) + "\n").encode()
+            (
+                json.dumps({"jsonrpc": "2.0", "id": initialize["id"], "result": {}})
+                + "\n"
+            ).encode()
         )
         reader.readline()
         call = json.loads(reader.readline())
@@ -4760,7 +4975,9 @@ def test_a_refused_tool_call_falls_back(tmp_path) -> None:
                         "jsonrpc": "2.0",
                         "id": call["id"],
                         "result": {
-                            "content": [{"type": "text", "text": "no such realization"}],
+                            "content": [
+                                {"type": "text", "text": "no such realization"}
+                            ],
                             "isError": True,
                         },
                     }
@@ -4890,8 +5107,7 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
     assert length(gf.get_component(reference)) == 2.0
     assert length(gf.get_component(reference, length=3.0)) == 3.0
     assert (
-        length(gf.get_component(reference, settings={"length": 4.0}, length=3.0))
-        == 4.0
+        length(gf.get_component(reference, settings={"length": 4.0}, length=3.0)) == 4.0
     )
     # the PDK's own resolver accepts it too
     assert length(gf.pdk.Pdk().get_component(reference, length=5.0)) == 5.0
@@ -4925,7 +5141,10 @@ def test_a_cross_section_spec_reaches_the_drawing() -> None:
         length=5, cross_section={"cross_section": "strip", "settings": {"width": 1.0}}
     )
     assert [port.width for port in spec.ports] == [1.0, 1.0]
-    assert spec.area() == gf.components.straight(length=5, cross_section="strip", width=1.0).area()
+    assert (
+        spec.area()
+        == gf.components.straight(length=5, cross_section="strip", width=1.0).area()
+    )
     assert named.area() == 2.5, "the spec really widened it"
 
 
@@ -4948,7 +5167,9 @@ def test_the_netlist_writes_fqns_and_a_lossy_leaf() -> None:
 
     with pytest.warns(GdsfDivergenceWarning):
         leaf = component.get_netlist(component_names="leaf")
-    assert next(iter(leaf["instances"].values()))["component"] == first.rsplit(".", 1)[-1]
+    assert (
+        next(iter(leaf["instances"].values()))["component"] == first.rsplit(".", 1)[-1]
+    )
 
     # the default is the fully qualified name, and the module function forwards
     from gdsfactory.get_netlist import get_netlist
@@ -4982,7 +5203,9 @@ def _canonical_netlist(netlist):
             }
             for entry in nets
         ]
-        canonical["nets"] = tuple(sorted(ordered, key=lambda entry: (entry["p1"], entry["p2"])))
+        canonical["nets"] = tuple(
+            sorted(ordered, key=lambda entry: (entry["p1"], entry["p2"]))
+        )
     connections = canonical.get("connections")
     if isinstance(connections, dict):
         canonical["connections"] = {
@@ -5027,11 +5250,16 @@ def test_the_netlist_round_trips() -> None:
         # both *not* `gdsfactory.components` factories: the first has no factory
         # recorded, the second names an implementation that a netlist cannot
         # resolve. Only a factory reference is this test's subject.
-        if any("@" in component or "component_functions." in component for component in components):
+        if any(
+            "@" in component or "component_functions." in component
+            for component in components
+        ):
             continue
         composed.add(name)
         try:
-            if _canonical_netlist(gf.read.from_yaml(first).get_netlist()) == _canonical_netlist(first):
+            if _canonical_netlist(
+                gf.read.from_yaml(first).get_netlist()
+            ) == _canonical_netlist(first):
                 identical.add(name)
         except Exception:
             pass
@@ -5073,7 +5301,9 @@ def test_a_factory_reference_round_trips() -> None:
         try:
             first = parent.get_netlist()
             checked += 1
-            if _canonical_netlist(gf.read.from_yaml(first).get_netlist()) != _canonical_netlist(first):
+            if _canonical_netlist(
+                gf.read.from_yaml(first).get_netlist()
+            ) != _canonical_netlist(first):
                 failures.add(name)
         except Exception:
             failures.add(name)
@@ -5093,13 +5323,22 @@ def test_mapping_parameter_declarations_are_distinct_from_sequences() -> None:
     types = {name: ty for name, ty, *_ in specs}
     assert types == {"symbols": "map", "aliases": "map", "points": "sequence"}
     assert specs[0][3] == {"a": 1.0}
-    annotated = inspect.Signature([inspect.Parameter("settings", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=Annotated[dict[str, float], gf.Range(0, 1)])])
+    annotated = inspect.Signature(
+        [
+            inspect.Parameter(
+                "settings",
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                annotation=Annotated[dict[str, float], gf.Range(0, 1)],
+            )
+        ]
+    )
     assert gf._param_specs(annotated)[0][1] == "map"
     bound = inspect.signature(factory).bind(symbols={"a": 2.0})
     _canonical_arguments(bound, specs)
     assert bound.arguments["symbols"] == {"a": 2.0}
     bound = inspect.signature(factory).bind(symbols=(1.0, 2.0))
     import pytest
+
     with pytest.raises(TypeError, match="mapping parameter"):
         _canonical_arguments(bound, specs)
 
@@ -5109,7 +5348,11 @@ def test_unknown_parameter_reference_kinds_are_rejected() -> None:
 
     component = gf.Component()
     with pytest.raises((TypeError, ValueError)):
-        component.reference = {"kind": "materializer", "definition": "test.route", "params": {}}
+        component.reference = {
+            "kind": "materializer",
+            "definition": "test.route",
+            "params": {},
+        }
 
 
 def test_a_mapping_parameter_records_its_values() -> None:
@@ -5273,7 +5516,9 @@ def test_a_path_is_geometry_by_its_stroke() -> None:
     assert (min(xs), max(xs)) == (0.0, 4.0)
     assert (min(ys), max(ys)) == (-0.5, 0.5)
     assert layer in component.get_polygons(), "the dict accessor sees it"
-    assert component.paths(layer) == [(1.0, [(0.0, 0.0), (4.0, 0.0)])], "the centreline is kept"
+    assert component.paths(layer) == [(1.0, [(0.0, 0.0), (4.0, 0.0)])], (
+        "the centreline is kept"
+    )
 
     # boolean sees the stroke: subtract the overlapping left half.
     overlap = gf.Component("overlap")
@@ -5311,8 +5556,9 @@ def test_reserved_junction_approaches_survive_free_endpoint_repair() -> None:
     assert points[-2, 0] == points[-1, 0]
     assert points[-2, 1] > points[-1, 1]
     interior = [(20, 0), (40, 30), (60, 20)]
-    points = gf.route_spine((0, 0, 0), (100, 20, None), interior,
-                             free=True, to_direction="north")
+    points = gf.route_spine(
+        (0, 0, 0), (100, 20, None), interior, free=True, to_direction="north"
+    )
     assert points[-2, 0] == points[-1, 0]
     assert points[-2, 1] > points[-1, 1]
     assert any(np.array_equal(point, [40, 30]) for point in points)

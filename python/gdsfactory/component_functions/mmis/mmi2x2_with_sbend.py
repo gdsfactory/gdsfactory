@@ -1,6 +1,5 @@
 """mmis.mmi2x2_with_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -10,7 +9,9 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def mmi2x2_with_sbend(with_sbend=True, s_bend="bend_s", cross_section="strip", *, taper):
+def mmi2x2_with_sbend(
+    with_sbend=True, s_bend="bend_s", cross_section="strip", *, taper
+):
     """Returns mmi2x2 for Cband.
 
     C_band 2x2MMI in 220nm thick silicon
@@ -34,7 +35,9 @@ def mmi2x2_with_sbend(with_sbend=True, s_bend="bend_s", cross_section="strip", *
     x = np.linspace(0, 2 * 2.4 + 2 * 1.6, 5)
     half = np.array([2 * 0.7 + 0.2, 1.48, 1.48, 1.48, 1.6]) / 2
     c.add_polygon(list(zip(x, half)) + list(zip(x[::-1], -half[::-1])), layer)
-    tip = gf.get_cell(taper)(length=1, width1=0.5, width2=0.7, cross_section=cross_section)
+    tip = gf.get_cell(taper)(
+        length=1, width1=0.5, width2=0.7, cross_section=cross_section
+    )
     top_left = (c << tip).move((-1, 0.45))
     bottom_left = (c << tip).move((-1, -0.45))
     top_right = (c << tip).mirror(p1=(0, 1), p2=(0, 0)).move((9, 0.45))

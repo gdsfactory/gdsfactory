@@ -1,6 +1,5 @@
 """pcms.resistance_meander: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 import numpy as np
 
@@ -21,11 +20,21 @@ def resistance_meander_row(length_row=24.0, width=1.0, res_layer="MTOP", *, rect
     """
     c = gf.Component("resistance_meander_row")
     c << gf.get_cell(rectangle)(size=(length_row, width), layer=res_layer)
-    (c << gf.get_cell(rectangle)(size=(width, width), layer=res_layer)).move((length_row - width, -width))
+    (c << gf.get_cell(rectangle)(size=(width, width), layer=res_layer)).move(
+        (length_row - width, -width)
+    )
     return c
 
 
-def resistance_meander_net(num_rows=23, length_row=24.0, width=1.0, res_layer="MTOP", *, rectangle, resistance_meander_row):
+def resistance_meander_net(
+    num_rows=23,
+    length_row=24.0,
+    width=1.0,
+    res_layer="MTOP",
+    *,
+    rectangle,
+    resistance_meander_row,
+):
     """Returns the meander wire, without the pads.
 
     Args:
@@ -39,7 +48,9 @@ def resistance_meander_net(num_rows=23, length_row=24.0, width=1.0, res_layer="M
         mirrored, with a square at each end.
     """
     c = gf.Component("resistance_meander_net")
-    row_and_corner = gf.get_cell(resistance_meander_row)(length_row=length_row, width=width, res_layer=res_layer)
+    row_and_corner = gf.get_cell(resistance_meander_row)(
+        length_row=length_row, width=width, res_layer=res_layer
+    )
     row = gf.get_cell(rectangle)(size=(length_row, width), layer=res_layer)
     col = gf.get_cell(rectangle)(size=(width, width), layer=res_layer)
     n = 1
@@ -54,7 +65,16 @@ def resistance_meander_net(num_rows=23, length_row=24.0, width=1.0, res_layer="M
     return c
 
 
-def resistance_meander(pad_size=(50.0, 50.0), num_squares=1000, width=1.0, res_layer="MTOP", pad_layer="MTOP", *, rectangle, resistance_meander_net):
+def resistance_meander(
+    pad_size=(50.0, 50.0),
+    num_squares=1000,
+    width=1.0,
+    res_layer="MTOP",
+    pad_layer="MTOP",
+    *,
+    rectangle,
+    resistance_meander_net,
+):
     """Return meander to test resistance.
 
     based on phidl.geometry
@@ -94,7 +114,9 @@ def resistance_meander(pad_size=(50.0, 50.0), num_squares=1000, width=1.0, res_l
     pad = gf.get_cell(rectangle)(size=(x, z), layer=pad_layer)
     pad1 = (c << pad).movex(-x - width)
     (c << pad).movex(length_row + width)
-    net = c << gf.get_cell(resistance_meander_net)(num_rows=num_rows, length_row=length_row, width=width, res_layer=res_layer)
+    net = c << gf.get_cell(resistance_meander_net)(
+        num_rows=num_rows, length_row=length_row, width=width, res_layer=res_layer
+    )
     net.ymin = pad1.ymin
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()

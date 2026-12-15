@@ -1,6 +1,5 @@
 """grating_couplers.grating_coupler_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.layers import get_layer
@@ -9,7 +8,22 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 
 
-def grating_coupler_rectangular(n_periods=20, period=0.75, fill_factor=0.5, width_grating=11.0, length_taper=150.0, polarization="te", wavelength=1.55, taper="taper", layer_slab="SLAB150", layer_grating=None, fiber_angle=15, slab_xmin=-1.0, slab_offset=1.0, cross_section="strip"):
+def grating_coupler_rectangular(
+    n_periods=20,
+    period=0.75,
+    fill_factor=0.5,
+    width_grating=11.0,
+    length_taper=150.0,
+    polarization="te",
+    wavelength=1.55,
+    taper="taper",
+    layer_slab="SLAB150",
+    layer_grating=None,
+    fiber_angle=15,
+    slab_xmin=-1.0,
+    slab_offset=1.0,
+    cross_section="strip",
+):
     r"""Grating coupler with rectangular shapes (not elliptical).
 
     Needs longer taper than elliptical.
@@ -74,22 +88,43 @@ def grating_coupler_rectangular(n_periods=20, period=0.75, fill_factor=0.5, widt
     layer, wg_width = core(cross_section)
     layer = layer_grating or layer
     c = gf.Component("grating_coupler_rectangular")
-    tapered = c << gf.get_component(taper, length=length_taper, width1=wg_width, width2=width_grating, cross_section=cross_section)
+    tapered = c << gf.get_component(
+        taper,
+        length=length_taper,
+        width1=wg_width,
+        width2=width_grating,
+        cross_section=cross_section,
+    )
     tooth_width = gf.snap.snap_to_grid(period * fill_factor)
     last_x = 0.0
     for i in range(n_periods):
         xmin = gf.snap.snap_to_grid(length_taper + i * period)
         last_x = xmin + tooth_width / 2
-        c.add_rectangle(layer, xmin, -width_grating / 2, xmin + tooth_width, width_grating / 2)
+        c.add_rectangle(
+            layer, xmin, -width_grating / 2, xmin + tooth_width, width_grating / 2
+        )
     c.info["polarization"] = polarization
     c.info["wavelength"] = wavelength
     c.info["fiber_angle"] = fiber_angle
     if layer_slab:
         slab_xmin = length_taper - slab_offset
         half = width_grating / 2 + slab_offset
-        c.add_rectangle(get_layer(layer_slab), slab_xmin, -half, length_taper + n_periods * period + slab_offset, half)
+        c.add_rectangle(
+            get_layer(layer_slab),
+            slab_xmin,
+            -half,
+            length_taper + n_periods * period + slab_offset,
+            half,
+        )
     c.add_port("o1", port=tapered["o1"], cross_section=cross_section)
-    c.add_port("o2", round((length_taper + last_x) / 2, 3), 0, 0, gf.rect(layer, width_grating), port_type=f"vertical_{polarization}")
+    c.add_port(
+        "o2",
+        round((length_taper + last_x) / 2, 3),
+        0,
+        0,
+        gf.rect(layer, width_grating),
+        port_type=f"vertical_{polarization}",
+    )
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c

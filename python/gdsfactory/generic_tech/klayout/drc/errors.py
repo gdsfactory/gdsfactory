@@ -10,9 +10,21 @@ from typing import Any
 
 from gdsfactory._removed import module_getattr, removed
 
-removed('gdsfactory.generic_tech.klayout.drc.errors', 'errors', 'gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself')
-removed('gdsfactory.generic_tech.klayout.drc.errors', 'layer', 'gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself')
-removed('gdsfactory.generic_tech.klayout.drc.errors', 'nm', 'gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself')
+removed(
+    "gdsfactory.generic_tech.klayout.drc.errors",
+    "errors",
+    "gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself",
+)
+removed(
+    "gdsfactory.generic_tech.klayout.drc.errors",
+    "layer",
+    "gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself",
+)
+removed(
+    "gdsfactory.generic_tech.klayout.drc.errors",
+    "nm",
+    "gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself",
+)
 
 
 def __getattr__(name: str) -> Any:

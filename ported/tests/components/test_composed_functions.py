@@ -30,6 +30,8 @@ A_NAME_COLLISION = (
     "parameters or extra bands collide (gdsfactory disambiguates with a "
     "hash) — deferred, see TODO"
 )
+
+
 @pytest.mark.skip(reason=A_NAME_COLLISION)
 def test_compose2() -> None:
     """Ensures the second level of composed function gets a unique name."""

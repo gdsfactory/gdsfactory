@@ -6,8 +6,17 @@ from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='coupler')
-def coupler_full(coupling_length=40.0, dx=10.0, dy=4.8, gap=0.5, dw=0.1, cross_section: gf.cross_section.CrossSectionSpec="strip", width=None):
+
+@gf.cell(symbol="coupler")
+def coupler_full(
+    coupling_length=40.0,
+    dx=10.0,
+    dy=4.8,
+    gap=0.5,
+    dw=0.1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width=None,
+):
     """Adiabatic Full coupler.
 
     Design based on asymmetric adiabatic full
@@ -39,4 +48,14 @@ def coupler_full(coupling_length=40.0, dx=10.0, dy=4.8, gap=0.5, dw=0.1, cross_s
         profile taper past each other over `coupling_length`, `gap` apart, with
         S-bends fanning in and out to `dy`.
     """
-    return cf.coupler_full(coupling_length=coupling_length, dx=dx, dy=dy, gap=gap, dw=dw, cross_section=cross_section, width=width, bend_s="bend_s", taper="taper")
+    return cf.coupler_full(
+        coupling_length=coupling_length,
+        dx=dx,
+        dy=dy,
+        gap=gap,
+        dw=dw,
+        cross_section=cross_section,
+        width=width,
+        bend_s="bend_s",
+        taper="taper",
+    )

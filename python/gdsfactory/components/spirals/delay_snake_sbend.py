@@ -5,8 +5,19 @@ from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
-@gf.cell(symbol='sbend')
-def delay_snake_sbend(length=100.0, length1=0.0, length4=0.0, radius=5.0, waveguide_spacing=5.0, sbend_xsize=100.0, cross_section: gf.cross_section.CrossSectionSpec="strip", bend='bend_euler', sbend='bend_s'):
+
+@gf.cell(symbol="sbend")
+def delay_snake_sbend(
+    length=100.0,
+    length1=0.0,
+    length4=0.0,
+    radius=5.0,
+    waveguide_spacing=5.0,
+    sbend_xsize=100.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    bend="bend_euler",
+    sbend="bend_s",
+):
     r"""Returns compact Snake with sbend in the middle.
 
     Input port faces west and output port faces east.
@@ -45,4 +56,15 @@ def delay_snake_sbend(length=100.0, length1=0.0, length4=0.0, radius=5.0, wavegu
         straights. gdsfactory9 takes the bend and sbend as components; here they
         are `bend_euler` and `bend_s`.
     """
-    return cf.delay_snake_sbend(length=length, length1=length1, length4=length4, radius=radius, waveguide_spacing=waveguide_spacing, sbend_xsize=sbend_xsize, cross_section=cross_section, bend=bend, sbend=sbend, straight="straight")
+    return cf.delay_snake_sbend(
+        length=length,
+        length1=length1,
+        length4=length4,
+        radius=radius,
+        waveguide_spacing=waveguide_spacing,
+        sbend_xsize=sbend_xsize,
+        cross_section=cross_section,
+        bend=bend,
+        sbend=sbend,
+        straight="straight",
+    )

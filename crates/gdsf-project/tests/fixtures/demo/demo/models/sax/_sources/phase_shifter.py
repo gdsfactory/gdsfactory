@@ -1,7 +1,9 @@
 """Uncompiled SAX example: flat reciprocal phase shift in radians."""
+
 import jax
 import jax.numpy as jnp
 import sax
+
 
 @jax.jit
 def model(wl=1.55, phase_rad=0.5):

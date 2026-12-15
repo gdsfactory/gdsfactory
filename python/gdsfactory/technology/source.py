@@ -50,9 +50,7 @@ def _call(name: str, arguments: list[tuple[str, Any]], indent: int) -> str:
     if "\n" not in inline and indent + len(name) + len(inline) + 2 <= 88:
         return f"{name}({inline})"
     inner = " " * (indent + 4)
-    lines = [
-        f"{inner}{key}={literal(value, indent + 4)}," for key, value in arguments
-    ]
+    lines = [f"{inner}{key}={literal(value, indent + 4)}," for key, value in arguments]
     return f"{name}(\n" + "".join(line + "\n" for line in lines) + " " * indent + ")"
 
 
@@ -81,7 +79,9 @@ def literal(value: Any, indent: int = 0) -> str:
     if isinstance(value, list):
         if not value:
             return "[]"
-        if all(isinstance(item, (bool, int, float, str)) or item is None for item in value):
+        if all(
+            isinstance(item, (bool, int, float, str)) or item is None for item in value
+        ):
             return "[" + ", ".join(literal(item, indent) for item in value) + "]"
         inner = " " * (indent + 4)
         return (
@@ -157,7 +157,9 @@ def _bound_names(tree: ast.Module) -> set[str]:
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             names.add(node.target.id)
         elif isinstance(node, ast.Import):
-            names |= {(alias.asname or alias.name).split(".")[0] for alias in node.names}
+            names |= {
+                (alias.asname or alias.name).split(".")[0] for alias in node.names
+            }
         elif isinstance(node, ast.ImportFrom):
             names |= {alias.asname or alias.name for alias in node.names}
     return names
@@ -167,7 +169,9 @@ def _aliases(tree: ast.Module) -> dict[str, str]:
     """The module's own name for each name it imports from a declaration module."""
     out: dict[str, str] = {}
     for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and (node.module or "") in set(MODULES.values()):
+        if isinstance(node, ast.ImportFrom) and (node.module or "") in set(
+            MODULES.values()
+        ):
             for alias in node.names:
                 out.setdefault(alias.name, alias.asname or alias.name)
         elif isinstance(node, ast.Import):
@@ -222,7 +226,9 @@ def binding_line(path: str | pathlib.Path, name: str) -> int:
         targets = node.targets if isinstance(node, ast.Assign) else []
         if isinstance(node, ast.AnnAssign):
             targets = [node.target]
-        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+        if any(
+            isinstance(target, ast.Name) and target.id == name for target in targets
+        ):
             return node.lineno
     return 0
 

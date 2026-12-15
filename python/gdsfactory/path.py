@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
-from gdsfactory._migration import MirrorAdded, MirrorAlternative, MirrorRemoved, MirrorTypeDivergence
+from gdsfactory._migration import (
+    MirrorAdded,
+    MirrorAlternative,
+    MirrorRemoved,
+    MirrorTypeDivergence,
+)
+
 if TYPE_CHECKING:
     from typing import Sequence
     from numpy.typing import NDArray
@@ -137,7 +143,9 @@ class Path:
         if destination is None:
             destination = origin
             origin = (0, 0)
-        delta = np.asarray(destination, dtype=np.float64) - np.asarray(origin, dtype=np.float64)
+        delta = np.asarray(destination, dtype=np.float64) - np.asarray(
+            origin, dtype=np.float64
+        )
         self.points = self.points + delta
         return self
 
@@ -220,23 +228,57 @@ class Path:
         self.append(other)
         return self
 
-    def extrude(self, cross_section=None, simplify=None, ports=None, width=None,
-                all_angle=False, add_bbox=False, width_function=None,
-                offset_function=None, insets=None, hidden=False):
+    def extrude(
+        self,
+        cross_section=None,
+        simplify=None,
+        ports=None,
+        width=None,
+        all_angle=False,
+        add_bbox=False,
+        width_function=None,
+        offset_function=None,
+        insets=None,
+        hidden=False,
+    ):
         """Extrude this path into a component, as gdsfactory9's `Path.extrude`."""
-        return extrude(self, cross_section, simplify=simplify, ports=ports, width=width,
-                       all_angle=all_angle, add_bbox=add_bbox, width_function=width_function,
-                       offset_function=offset_function, insets=insets, hidden=hidden)
+        return extrude(
+            self,
+            cross_section,
+            simplify=simplify,
+            ports=ports,
+            width=width,
+            all_angle=all_angle,
+            add_bbox=add_bbox,
+            width_function=width_function,
+            offset_function=offset_function,
+            insets=insets,
+            hidden=hidden,
+        )
 
-    def extrude_transition(self, transition, all_angle=False, *, ports=None,
-                           section_pairs=None, skip_transition=(), hidden=(),
-                           simplify=None):
+    def extrude_transition(
+        self,
+        transition,
+        all_angle=False,
+        *,
+        ports=None,
+        section_pairs=None,
+        skip_transition=(),
+        hidden=(),
+        simplify=None,
+    ):
         """Extrude between two profiles, as gdsfactory9's
         `Path.extrude_transition`."""
-        return extrude_transition(self, transition, all_angle=all_angle, ports=ports,
-                                  section_pairs=section_pairs,
-                                  skip_transition=skip_transition, hidden=hidden,
-                                  simplify=simplify)
+        return extrude_transition(
+            self,
+            transition,
+            all_angle=all_angle,
+            ports=ports,
+            section_pairs=section_pairs,
+            skip_transition=skip_transition,
+            hidden=hidden,
+            simplify=simplify,
+        )
 
     def hash_geometry(self, precision=1e-4):
         """A stable hash of the path's geometry, as gdsfactory9's
@@ -356,14 +398,29 @@ def extrude(
     width: Annotated[float | None, MirrorAlternative("cross_section")] = None,
     simplify: float | None = None,
     ports: Sequence[Port] | None = None,
-    all_angle: Annotated[bool, MirrorRemoved("gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return")] = False,
-    register_cross_section: Annotated[bool, MirrorRemoved("a no-op in gdsfactory 9.51 too (its extrude never reads it); gdsfactory10 ports carry their own profile, so there is nothing to register")] = False,
+    all_angle: Annotated[
+        bool,
+        MirrorRemoved(
+            "gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return"
+        ),
+    ] = False,
+    register_cross_section: Annotated[
+        bool,
+        MirrorRemoved(
+            "a no-op in gdsfactory 9.51 too (its extrude never reads it); gdsfactory10 ports carry their own profile, so there is nothing to register"
+        ),
+    ] = False,
     add_bbox: Annotated[bool, MirrorAdded] = False,
     width_function: Annotated[Callable[..., Any] | None, MirrorAdded] = None,
     offset_function: Annotated[Callable[..., Any] | None, MirrorAdded] = None,
     insets: Annotated[Any, MirrorAdded] = None,
     hidden: Annotated[bool, MirrorAdded] = False,
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)")]:
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)"
+    ),
+]:
     """Extrude a `Path` into a component, as gdsfactory9's ``path.extrude``.
 
     Re-modeled over gdsfactory10's Rust ``extrude``; `all_angle`, `add_bbox`,
@@ -436,7 +493,9 @@ def extrude(
             simplify = {index: tolerance for index, tolerance in enumerate(simplify)}
         else:
             # A single tolerance covers every band, as gdsfactory's.
-            simplify = {index: float(simplify) for index in range(len(cross_section.bands()))}
+            simplify = {
+                index: float(simplify) for index in range(len(cross_section.bands()))
+            }
     # A `width_function`/`offset_function` makes the profile vary along the path:
     # every point gets its own band edges, and each end port reports the profile
     # that end was swept at (gdsfactory's `path.extrude`). The end profile is
@@ -546,7 +605,9 @@ def along_path(
     from gdsfactory import Component
     from gdsfactory._resolve import get_component
 
-    component = component if isinstance(component, Component) else get_component(component)
+    component = (
+        component if isinstance(component, Component) else get_component(component)
+    )
     length = p.length()
     number = (length - 2 * padding) // spacing + 1
     c = Component()
@@ -554,7 +615,11 @@ def along_path(
     next_component = (length - (number - 1) * spacing) / 2
     stop = length - next_component
     angle_list = [
-        np.rad2deg(np.arctan2((p.points[i + 1] - p.points[i])[1], (p.points[i + 1] - p.points[i])[0]))
+        np.rad2deg(
+            np.arctan2(
+                (p.points[i + 1] - p.points[i])[1], (p.points[i + 1] - p.points[i])[0]
+            )
+        )
         for i in range(len(p.points) - 1)
     ]
     for i, start_pt in enumerate(p.points[:-1]):
@@ -567,7 +632,9 @@ def along_path(
             offset = added_dist * unit_vector
             reference = c << component
             destination = start_pt + offset
-            reference.rotate(angle_list[i]).move((float(destination[0]), float(destination[1])))
+            reference.rotate(angle_list[i]).move(
+                (float(destination[0]), float(destination[1]))
+            )
             next_component += spacing
         cum_dist += segment_length
     return c
@@ -662,10 +729,12 @@ def _fresnel(R0, s, num_pts):
     """The Fresnel integral, as gdsfactory9's `_fresnel`."""
     t = np.linspace(0, s / float(np.sqrt(2) * R0), num_pts)
     cos_fresnel, sin_fresnel = _fresnel_cos_sin(t * np.sqrt(2 / np.pi))
-    return np.array([
-        cos_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
-        sin_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
-    ])
+    return np.array(
+        [
+            cos_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
+            sin_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
+        ]
+    )
 
 
 def _fresnel_angular(R0, s, num_pts, n_iter=8):
@@ -678,10 +747,12 @@ def _fresnel_angular(R0, s, num_pts, n_iter=8):
     thetas = np.linspace(0, theta_max, num_pts)
     t = np.sqrt(2 * thetas)
     cos_fresnel, sin_fresnel = _fresnel_cos_sin(t * np.sqrt(2 / np.pi))
-    return np.array([
-        cos_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
-        sin_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
-    ])
+    return np.array(
+        [
+            cos_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
+            sin_fresnel * np.sqrt(np.pi / 2) * np.sqrt(2) * R0,
+        ]
+    )
 
 
 @mirrors("gdsfactory.path.euler")
@@ -852,7 +923,13 @@ def _compute_offset_directions(points):
 
 
 def _offset_curve_from_directions(
-    points, offset_distance, cos_theta_mid, sin_theta_mid, sin_half, start_angle=None, end_angle=None
+    points,
+    offset_distance,
+    cos_theta_mid,
+    sin_theta_mid,
+    sin_half,
+    start_angle=None,
+    end_angle=None,
 ):
     new_points = points.copy()
     offset_array = offset_distance / sin_half
@@ -860,17 +937,29 @@ def _offset_curve_from_directions(
     new_points[:, 1] -= offset_array * sin_theta_mid
     if start_angle is not None:
         sa = start_angle * np.pi / 180
-        new_points[0, :] = points[0, :] + (np.sin(sa) * offset_array[0], -np.cos(sa) * offset_array[0])
+        new_points[0, :] = points[0, :] + (
+            np.sin(sa) * offset_array[0],
+            -np.cos(sa) * offset_array[0],
+        )
     if end_angle is not None:
         ea = end_angle * np.pi / 180
-        new_points[-1, :] = points[-1, :] + (np.sin(ea) * offset_array[-1], -np.cos(ea) * offset_array[-1])
+        new_points[-1, :] = points[-1, :] + (
+            np.sin(ea) * offset_array[-1],
+            -np.cos(ea) * offset_array[-1],
+        )
     return new_points
 
 
-def _apply_offsets(points, upper, lower, ctm, stm, sin_half, start_angle=None, end_angle=None):
+def _apply_offsets(
+    points, upper, lower, ctm, stm, sin_half, start_angle=None, end_angle=None
+):
     return (
-        _offset_curve_from_directions(points, upper, ctm, stm, sin_half, start_angle, end_angle),
-        _offset_curve_from_directions(points, lower, ctm, stm, sin_half, start_angle, end_angle),
+        _offset_curve_from_directions(
+            points, upper, ctm, stm, sin_half, start_angle, end_angle
+        ),
+        _offset_curve_from_directions(
+            points, lower, ctm, stm, sin_half, start_angle, end_angle
+        ),
     )
 
 
@@ -886,7 +975,9 @@ def _section_ports(bands, ports):
     return result
 
 
-def _add_section_port(component, name, port_type, bands, index, points1, points2, end, angle, mirror=False):
+def _add_section_port(
+    component, name, port_type, bands, index, points1, points2, end, angle, mirror=False
+):
     if not name:
         return
     from gdsfactory.cross_section.utils import cross_section as _cross_section
@@ -896,7 +987,14 @@ def _add_section_port(component, name, port_type, bands, index, points1, points2
     width = float(np.linalg.norm(a - b))
     layer = bands[index][0]
     profile = _cross_section(width=width, layer=layer)
-    component.add_port(name, x=float(center[0]), y=float(center[1]), angle=angle, cross_section=profile, mirror=mirror)
+    component.add_port(
+        name,
+        x=float(center[0]),
+        y=float(center[1]),
+        angle=angle,
+        cross_section=profile,
+        mirror=mirror,
+    )
 
 
 @mirrors(
@@ -912,14 +1010,24 @@ def _add_section_port(component, name, port_type, bands, index, points1, points2
 def extrude_transition(
     p: Path,
     transition: Transition | TransitionAsymmetric,
-    all_angle: Annotated[bool, MirrorRemoved("gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return")] = False,
+    all_angle: Annotated[
+        bool,
+        MirrorRemoved(
+            "gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return"
+        ),
+    ] = False,
     *,
     ports: Sequence[Port] | None = None,
     section_pairs: Any = None,
     skip_transition: tuple[float, ...] = (),
     hidden: tuple[float, ...] = (),
     simplify: Annotated[float | None, MirrorAdded] = None,
-) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)")]:
+) -> Annotated[
+    Component,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)"
+    ),
+]:
     """Extrude paired strips between two cross-sections, as gdsfactory9's.
 
     Re-modeled: `simplify` and `all_angle` are not honored; ports are built
@@ -972,7 +1080,9 @@ def extrude_transition(
         wt1 = wt2 = transition.width_type
         ot1 = ot2 = transition.offset_type
 
-    lengths = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(p.points, axis=0), axis=1))))
+    lengths = np.concatenate(
+        ([0.0], np.cumsum(np.linalg.norm(np.diff(p.points, axis=0), axis=1)))
+    )
     t = lengths / lengths[-1]
 
     def interpolate(kind, a, b):
@@ -986,9 +1096,12 @@ def extrude_transition(
 
     selected_ports = _section_ports(s1, ports)
     c = Component()
-    c.name = "transition_" + "/".join(
-        f"{layer}-{lo:g}-{hi:g}" for layer, lo, hi in s1
-    ) + "__" + "/".join(f"{layer}-{lo:g}-{hi:g}" for layer, lo, hi in s2)
+    c.name = (
+        "transition_"
+        + "/".join(f"{layer}-{lo:g}-{hi:g}" for layer, lo, hi in s1)
+        + "__"
+        + "/".join(f"{layer}-{lo:g}-{hi:g}" for layer, lo, hi in s2)
+    )
     directions = _compute_offset_directions(p.points)
     for i, j in pairs:
         if i in skip_transition:
@@ -996,10 +1109,19 @@ def extrude_transition(
         layer_a, lo_a, hi_a = s1[i]
         layer_b, lo_b, hi_b = s2[j]
         o1, o2 = (lo_a + hi_a) / 2, (lo_b + hi_b) / 2
-        upper = interpolate(ot1, o1, o2) + interpolate(wt1, hi_a - lo_a, hi_b - lo_b) / 2
-        lower = interpolate(ot2, o1, o2) - interpolate(wt2, hi_a - lo_a, hi_b - lo_b) / 2
+        upper = (
+            interpolate(ot1, o1, o2) + interpolate(wt1, hi_a - lo_a, hi_b - lo_b) / 2
+        )
+        lower = (
+            interpolate(ot2, o1, o2) - interpolate(wt2, hi_a - lo_a, hi_b - lo_b) / 2
+        )
         points1, points2 = _apply_offsets(
-            p.points, upper, lower, *directions, start_angle=p.start_angle, end_angle=p.end_angle
+            p.points,
+            upper,
+            lower,
+            *directions,
+            start_angle=p.start_angle,
+            end_angle=p.end_angle,
         )
         if i not in hidden and layer_a == layer_b and p.length() > 1e-3:
             c.add_polygon(np.concatenate((points1, points2[::-1])), tuple(layer_a))
@@ -1008,10 +1130,20 @@ def extrude_transition(
             # The start port of an asymmetric profile is the reflected one, as
             # gdsfactory's.
             _add_section_port(
-                c, start, port_type, s1, i, points1, points2, 0, (p.start_angle + 180) % 360,
+                c,
+                start,
+                port_type,
+                s1,
+                i,
+                points1,
+                points2,
+                0,
+                (p.start_angle + 180) % 360,
                 mirror=x1.is_asymmetric(),
             )
-            _add_section_port(c, end, port_type, s2, j, points1, points2, -1, p.end_angle)
+            _add_section_port(
+                c, end, port_type, s2, j, points1, points2, -1, p.end_angle
+            )
     c.info["length"] = p.length()
     return c
 
@@ -1058,7 +1190,11 @@ def _compute_segments(points):
     points = np.asarray(points, dtype=float)
     normals = np.diff(points, axis=0)
     if np.any(np.linalg.norm(normals, axis=1) < 1e-6):
-        warnings.warn("Zero-length segments (duplicate consecutive points)", RuntimeWarning, stacklevel=3)
+        warnings.warn(
+            "Zero-length segments (duplicate consecutive points)",
+            RuntimeWarning,
+            stacklevel=3,
+        )
     normals = (normals.T / np.linalg.norm(normals, axis=1)).T
     dx = np.diff(points[:, 0])
     dy = np.diff(points[:, 1])
@@ -1206,8 +1342,12 @@ def _topic_x0_y0(Rc, theta_p, n=2000):
     s_max = 2 * Rc * theta_p
     s = np.linspace(0, s_max, n)
     theta = _topic_theta_of_s(s, Rc, theta_p)
-    x0 = np.sum((np.cos(theta[:-1]) + np.cos(theta[1:])) / 2 * np.diff(s)) - Rc * np.sin(theta_p)
-    y0 = np.sum((np.sin(theta[:-1]) + np.sin(theta[1:])) / 2 * np.diff(s)) + Rc * np.cos(theta_p)
+    x0 = np.sum(
+        (np.cos(theta[:-1]) + np.cos(theta[1:])) / 2 * np.diff(s)
+    ) - Rc * np.sin(theta_p)
+    y0 = np.sum(
+        (np.sin(theta[:-1]) + np.sin(theta[1:])) / 2 * np.diff(s)
+    ) + Rc * np.cos(theta_p)
     return float(x0), float(y0)
 
 
@@ -1217,8 +1357,18 @@ def _topic_top_coordinates(Rc, theta_p, n_points=300):
     l_vals = np.linspace(0, l_max, n_points)
     theta_vals = _topic_theta_of_s(l_vals, Rc, theta_p)
     steps = np.diff(l_vals)
-    x_top = np.concatenate([[0.0], np.cumsum((np.cos(theta_vals[:-1]) + np.cos(theta_vals[1:])) / 2 * steps)])
-    y_top = np.concatenate([[0.0], np.cumsum((np.sin(theta_vals[:-1]) + np.sin(theta_vals[1:])) / 2 * steps)])
+    x_top = np.concatenate(
+        [
+            [0.0],
+            np.cumsum((np.cos(theta_vals[:-1]) + np.cos(theta_vals[1:])) / 2 * steps),
+        ]
+    )
+    y_top = np.concatenate(
+        [
+            [0.0],
+            np.cumsum((np.sin(theta_vals[:-1]) + np.sin(theta_vals[1:])) / 2 * steps),
+        ]
+    )
     return x_top, y_top
 
 
@@ -1272,7 +1422,9 @@ def topic(
         ```
     """
     if p < 0.0 or p >= 0.5:
-        raise ValueError("topic() requires the transition angle to be in [0, 0.5*angle)")
+        raise ValueError(
+            "topic() requires the transition angle to be in [0, 0.5*angle)"
+        )
     if abs(angle) <= 1e-6:
         raise ValueError("The bend's total angle should be larger than 1e-6.")
     if p < 1e-4:
@@ -1326,8 +1478,8 @@ def topic(
 def transition(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
-    width_type: WidthTypes | Callable[[float, float, float], float] = 'sine',
-    offset_type: WidthTypes | Callable[[float, float, float], float] = 'sine',
+    width_type: WidthTypes | Callable[[float, float, float], float] = "sine",
+    offset_type: WidthTypes | Callable[[float, float, float], float] = "sine",
 ) -> Transition:
     """A smoothly-transitioning `Transition` between two cross-sections.
 
@@ -1358,7 +1510,9 @@ def transition(
     layers1 = {band[0] for band in x1.bands()}
     layers2 = {band[0] for band in x2.bands()}
     if not layers1.intersection(layers2):
-        raise ValueError(f"transition() found no common layers X1 {layers1} and X2 {layers2}")
+        raise ValueError(
+            f"transition() found no common layers X1 {layers1} and X2 {layers2}"
+        )
     return Transition(x1, x2, width_type, offset_type)
 
 
@@ -1419,10 +1573,10 @@ def transition_adiabatic(
 def transition_asymmetric(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
-    width_type1: WidthTypes | Callable[[float, float, float], float] = 'sine',
-    width_type2: WidthTypes | Callable[[float, float, float], float] = 'sine',
-    offset_type1: WidthTypes | Callable[[float, float, float], float] = 'sine',
-    offset_type2: WidthTypes | Callable[[float, float, float], float] = 'sine',
+    width_type1: WidthTypes | Callable[[float, float, float], float] = "sine",
+    width_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
+    offset_type1: WidthTypes | Callable[[float, float, float], float] = "sine",
+    offset_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
 ) -> TransitionAsymmetric:
     """A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's.
 

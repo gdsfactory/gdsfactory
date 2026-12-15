@@ -6,6 +6,7 @@ import klayout.db as kdb
 import numpy as np
 import numpy.typing as npt
 import pytest
+
 A_GRID_PRECISION = (
     "gdsfactory10 snaps the extruded polygon to the database grid with a "
     "different rounding mode and offset sampling tha gdsfactory, so the "
@@ -25,7 +26,6 @@ skip_klayout = pytest.mark.decided(
     reason="these exercise klayout's `kdb` transform and bbox types; gdsfactory10 does "
     "not depend on klayout"
 )
-
 
 
 @pytest.mark.accepted_divergence(reason=A_GRID_PRECISION)
@@ -106,4 +106,3 @@ def test_path_angle() -> None:
     p.drotate(-90)
     c = p.extrude(cross_section=gf.cross_section.strip)
     assert np.isclose(c.area("WG"), 11.409315999999999)
-

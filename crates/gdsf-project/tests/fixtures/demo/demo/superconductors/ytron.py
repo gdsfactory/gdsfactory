@@ -3,8 +3,17 @@ import numpy as np
 from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def ytron_round(rho=1.0, arm_lengths=(500.0, 300.0), source_length=500.0, arm_widths=(200.0, 200.0), theta=2.5, theta_resolution=10.0, layer='WG'):
+def ytron_round(
+    rho=1.0,
+    arm_lengths=(500.0, 300.0),
+    source_length=500.0,
+    arm_widths=(200.0, 200.0),
+    theta=2.5,
+    theta_resolution=10.0,
+    layer="WG",
+):
     """Ytron structure for superconducting nanowires.
 
     McCaughan, A. N., Abebe, N. S., Zhao, Q.-Y. & Berggren, K. K.
@@ -28,4 +37,12 @@ def ytron_round(rho=1.0, arm_lengths=(500.0, 300.0), source_length=500.0, arm_wi
         source; ports `left`, `right` and `source`. `arm_lengths`/`arm_widths` are
         `(left, right)`.
     """
-    return cf.ytron_round(rho=rho, arm_lengths=arm_lengths, source_length=source_length, arm_widths=arm_widths, theta=theta, theta_resolution=theta_resolution, layer=layer)
+    return cf.ytron_round(
+        rho=rho,
+        arm_lengths=arm_lengths,
+        source_length=source_length,
+        arm_widths=arm_widths,
+        theta=theta,
+        theta_resolution=theta_resolution,
+        layer=layer,
+    )

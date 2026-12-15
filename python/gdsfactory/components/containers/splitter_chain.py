@@ -3,8 +3,9 @@ from gdsfactory.component_functions.bends.bend_s import bend_s
 from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 import gdsfactory.component_functions as cf
 
+
 @gf.cell
-def splitter_chain(columns=3, splitter='mmi1x2', bend='bend_s'):
+def splitter_chain(columns=3, splitter="mmi1x2", bend="bend_s"):
     """Chain of splitters.
 
     Args:

@@ -1,6 +1,5 @@
 """shapes.C: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions._geometry import electrical_port
@@ -36,7 +35,19 @@ def C(width=1.0, size=(10.0, 20.0), layer="WG", port_type="electrical"):
     lay = get_layer(layer)
     w = width / 2
     s1, s2 = size
-    c.add_polygon([(-w, -w), (s1, -w), (s1, w), (w, w), (w, s2 - w), (s1, s2 - w), (s1, s2 + w), (-w, s2 + w)], lay)
+    c.add_polygon(
+        [
+            (-w, -w),
+            (s1, -w),
+            (s1, w),
+            (w, w),
+            (w, s2 - w),
+            (s1, s2 - w),
+            (s1, s2 + w),
+            (-w, s2 + w),
+        ],
+        lay,
+    )
     electrical_port(c, "o1", s1, s2, 0, width, lay, port_type)
     electrical_port(c, "o2", s1, 0, 0, width, lay, port_type)
     c.add_pin("o1", ["o1"])

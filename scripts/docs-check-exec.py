@@ -29,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLOCK = re.compile(r"^(`{3,})gdsf[^\n]*\n(.*?)^\1\s*$", re.DOTALL | re.MULTILINE)
 DATA_FILES = re.compile(r'class="gdsf-files"[^>]*data-files="([^"]+)"')
 
+
 def _install_ipython_shim(captured: list) -> None:
     class _Image:
         def __init__(self, data=None, format="png", **kwargs):
@@ -48,6 +49,7 @@ def _install_ipython_shim(captured: list) -> None:
     sys.modules["IPython"] = ipython
     sys.modules["IPython.display"] = display
 
+
 def _run(source: str, filename: str, namespace: dict) -> None:
     """Run a block, evaluating a trailing expression as the notebook would."""
     tree = ast.parse(source, filename, "exec")
@@ -59,6 +61,7 @@ def _run(source: str, filename: str, namespace: dict) -> None:
         eval(compile(ast.Expression(last.value), filename, "eval"), namespace)
     else:
         exec(compile(tree, filename, "exec"), namespace)
+
 
 def _stage_page_files(text: str, workdir: pathlib.Path) -> None:
     """Copy sidecar files declared by `.gdsf-files[data-files]` into `workdir`."""
@@ -75,7 +78,9 @@ def _stage_page_files(text: str, workdir: pathlib.Path) -> None:
                     shutil.copyfile(src, dst)
                     break
             else:
-                raise FileNotFoundError(f"Declared notebook data file not found: {name}")
+                raise FileNotFoundError(
+                    f"Declared notebook data file not found: {name}"
+                )
 
 
 def check(path: pathlib.Path, *, verbose: bool = False) -> bool:
@@ -102,7 +107,10 @@ def check(path: pathlib.Path, *, verbose: bool = False) -> bool:
             try:
                 _run(block, filename, namespace)
             except BaseException:
-                print(f"FAIL {path} block {index}:\n{traceback.format_exc()}", file=sys.stderr)
+                print(
+                    f"FAIL {path} block {index}:\n{traceback.format_exc()}",
+                    file=sys.stderr,
+                )
                 return False
             if verbose:
                 print(f"ok {path} block {index}")
@@ -111,12 +119,14 @@ def check(path: pathlib.Path, *, verbose: bool = False) -> bool:
     print(f"PASS {path} ({len(blocks)} blocks)")
     return True
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="+", type=pathlib.Path)
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
     return 0 if all(check(path, verbose=args.verbose) for path in args.paths) else 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

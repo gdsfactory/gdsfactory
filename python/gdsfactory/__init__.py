@@ -455,7 +455,6 @@ __all__ = [
 ]
 
 
-
 # gdsfactory's `gf.snap` is the module, not a rounder; expose the mirror, and
 # keep the rounder as `_snap` above.
 from . import snap  # noqa: E402,F401
@@ -466,8 +465,7 @@ from . import snap  # noqa: E402,F401
 removed(
     "gdsfactory",
     "PATH",
-    "gdsfactory10 has no global path set; the project and store own their paths "
-    "",
+    "gdsfactory10 has no global path set; the project and store own their paths ",
 )
 removed(
     "gdsfactory",

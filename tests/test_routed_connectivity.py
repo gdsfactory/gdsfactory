@@ -224,7 +224,9 @@ def test_route_passes_record_the_chain_out_of_spine_order() -> None:
     s2.move((50, 30))
 
     a, b = s1.ports["o2"], s2.ports["o1"]
-    gf.route(c, gf.Spine(gf.routing.route_manhattan(a, b, 10.0), a, b), bends_then_straights)
+    gf.route(
+        c, gf.Spine(gf.routing.route_manhattan(a, b, 10.0), a, b), bends_then_straights
+    )
     assert _are_connected(c, "s1,o2", "s2,o1")
     assert c.stale_circuit_nets() == []
     # One link per join: the route's cells plus one.
@@ -263,7 +265,9 @@ def test_a_polygon_taper_links_through_its_virtual_cut() -> None:
     )
 
     metal = chain(
-        partial(place_taper_polygon, taper=lambda a, b: abs(a.width - b.width), at="start"),
+        partial(
+            place_taper_polygon, taper=lambda a, b: abs(a.width - b.width), at="start"
+        ),
         place_extrude,
     )
     c = gf.Component("route_polygon_taper")
@@ -304,7 +308,11 @@ def test_route_sbend_single_and_bundle_record_both_ends() -> None:
     s2 = c1.add_ref(gf.components.straight(length=5), name="s2")
     s2.move((35, 10))
     gf.routing.route_single_sbend(
-        c1, s1.ports["o2"], s2.ports["o1"], start_straight_length=2.0, end_straight_length=2.0
+        c1,
+        s1.ports["o2"],
+        s2.ports["o1"],
+        start_straight_length=2.0,
+        end_straight_length=2.0,
     )
     assert _are_connected(c1, "s1,o2", "s2,o1")
     assert c1.stale_circuit_nets() == []
@@ -328,7 +336,9 @@ def test_route_dubins_and_all_angle_and_sharp_record_connections() -> None:
     s1 = c_dubins.add_ref(gf.components.straight(length=5), name="s1")
     s2 = c_dubins.add_ref(gf.components.straight(length=5), name="s2")
     s2.move((40, 25))
-    gf.routing.route_dubins(c_dubins, s1.ports["o2"], s2.ports["o1"], gf.cross_section.strip())
+    gf.routing.route_dubins(
+        c_dubins, s1.ports["o2"], s2.ports["o1"], gf.cross_section.strip()
+    )
     assert _are_connected(c_dubins, "s1,o2", "s2,o1")
     assert c_dubins.stale_circuit_nets() == []
 
@@ -353,7 +363,6 @@ def test_route_dubins_and_all_angle_and_sharp_record_connections() -> None:
     gf.routing.route_sharp(c_sharp, p1.ports["e4"], p2.ports["e1"], path_type="L")
     assert _are_connected(c_sharp, "p1,e4", "p2,e1")
     assert c_sharp.stale_circuit_nets() == []
-
 
 
 def test_route_astar_records_connections() -> None:
@@ -386,11 +395,15 @@ def test_higher_level_wrappers_record_connections() -> None:
     assert len(gf.components.loop_mirror().get_netlist()["nets"]) == 7
     assert len(gf.components.splitter_tree().get_netlist()["nets"]) == 14
     assert len(gf.components.grating_coupler_loss().get_netlist()["nets"]) == 24
-    assert len(gf.components.edge_coupler_array_with_loopback().get_netlist()["nets"]) == 8
+    assert (
+        len(gf.components.edge_coupler_array_with_loopback().get_netlist()["nets"]) == 8
+    )
     assert len(gf.components.mzi_pads_center().get_netlist()["nets"]) == 4
 
 
-def test_routing_to_coordinate_tuples_or_foreign_ports_records_no_unknown_targets() -> None:
+def test_routing_to_coordinate_tuples_or_foreign_ports_records_no_unknown_targets() -> (
+    None
+):
     c = gf.Component("route_to_side")
     ref = c.add_ref(gf.components.mmi1x2(), name="mmi")
     gf.routing.route_ports_to_x(c, list(ref.ports), gf.cross_section.strip(), x="east")
@@ -451,8 +464,14 @@ def test_route_materializes_several_routes_in_one_call() -> None:
     spine_a = [(0, 0), (60, 0), (60, 20), (100, 20)]
     spine_b = [(0, 20), (30, 20), (30, -20), (75, -20), (75, 0), (100, 0)]
 
-    gf.route(c, [gf.Spine(spine_a, a1.ports["o2"], a2.ports["o1"]),
-                 gf.Spine(spine_b, b1.ports["o2"], b2.ports["o1"])], materializer)
+    gf.route(
+        c,
+        [
+            gf.Spine(spine_a, a1.ports["o2"], a2.ports["o1"]),
+            gf.Spine(spine_b, b1.ports["o2"], b2.ports["o1"]),
+        ],
+        materializer,
+    )
 
     assert seen == [2]
     crossings = [inst for inst in c.insts if inst.cell.function_name == "crossing"]
@@ -481,7 +500,12 @@ def test_route_bundle_hands_the_whole_bundle_to_a_materializer() -> None:
     bundle's spines, and still reports each route's own instances."""
     from functools import partial
 
-    from gdsfactory._materializers import chain, place, place_bends_at_corners, place_straights
+    from gdsfactory._materializers import (
+        chain,
+        place,
+        place_bends_at_corners,
+        place_straights,
+    )
 
     _COUNTED.clear()
 
@@ -489,14 +513,20 @@ def test_route_bundle_hands_the_whole_bundle_to_a_materializer() -> None:
     def counting(c, spines, radius=10.0):
         _COUNTED.append(len(spines))
         xs = spines[0].start.cross_section
-        return place(c, chain(
-            partial(
-                place_bends_at_corners,
-                bend=gf.components.bend_euler(radius=radius, cross_section=xs),
-                bend_reflected=gf.components.bend_euler(radius=radius, angle=-90, cross_section=xs),
+        return place(
+            c,
+            chain(
+                partial(
+                    place_bends_at_corners,
+                    bend=gf.components.bend_euler(radius=radius, cross_section=xs),
+                    bend_reflected=gf.components.bend_euler(
+                        radius=radius, angle=-90, cross_section=xs
+                    ),
+                ),
+                partial(place_straights, straight=gf.components.straight),
             ),
-            partial(place_straights, straight=gf.components.straight),
-        ), spines)
+            spines,
+        )
 
     c = gf.Component("route_bundle_one_call")
     a = c.add_ref(gf.components.mmi1x2(), name="a")
@@ -504,8 +534,11 @@ def test_route_bundle_hands_the_whole_bundle_to_a_materializer() -> None:
     b.move((120, 60))
     b.mirror()
     routes = gf.routing.route_bundle(
-        c, [a.ports["o2"], a.ports["o3"]], [b.ports["o2"], b.ports["o3"]],
-        config=counting.configure(), sort_ports=True,
+        c,
+        [a.ports["o2"], a.ports["o3"]],
+        [b.ports["o2"], b.ports["o3"]],
+        config=counting.configure(),
+        sort_ports=True,
     )
 
     assert _COUNTED == [2]
@@ -592,8 +625,12 @@ def test_nested_route_in_child_cell_does_not_defeat_geometric_fallback() -> None
         for spine in spines:
             (x0, y0), (x1, _) = spine.points[0], spine.points[-1]
             inner = gf.Component(f"inner_{x0}_{x1}")
-            p1 = inner.add_port("o1", center=(0, 0), orientation=180, cross_section="strip")
-            p2 = inner.add_port("o2", center=(x1 - x0, 0), orientation=0, cross_section="strip")
+            p1 = inner.add_port(
+                "o1", center=(0, 0), orientation=180, cross_section="strip"
+            )
+            p2 = inner.add_port(
+                "o2", center=(x1 - x0, 0), orientation=0, cross_section="strip"
+            )
             gf.route(inner, gf.Spine([p1.center, p2.center], p1, p2))
             component.add_ref(inner, x=x0, y=y0)
 
@@ -619,10 +656,14 @@ def test_bends_and_straights_falls_back_per_spine_in_a_multi_spine_batch() -> No
     @gf.cell
     def straight_maybe_portless(length: float = 10.0):
         cell = gf.Component(f"box_{length}")
-        cell.add_polygon([(0, -0.25), (length, -0.25), (length, 0.25), (0, 0.25)], (1, 0))
+        cell.add_polygon(
+            [(0, -0.25), (length, -0.25), (length, 0.25), (0, 0.25)], (1, 0)
+        )
         if length < 20.0:
             cell.add_port("o1", center=(0, 0), orientation=180, cross_section="strip")
-            cell.add_port("o2", center=(length, 0), orientation=0, cross_section="strip")
+            cell.add_port(
+                "o2", center=(length, 0), orientation=0, cross_section="strip"
+            )
         return cell
 
     c = gf.Component("bends_and_straights_partial_fallback")
@@ -634,8 +675,12 @@ def test_bends_and_straights_falls_back_per_spine_in_a_multi_spine_batch() -> No
     b1.move((0, 20))
     b2.move((35, 20))  # 30 um span -> 0 ports
 
-    s_a = gf.Spine([a1.ports["o2"].center, a2.ports["o1"].center], a1.ports["o2"], a2.ports["o1"])
-    s_b = gf.Spine([b1.ports["o2"].center, b2.ports["o1"].center], b1.ports["o2"], b2.ports["o1"])
+    s_a = gf.Spine(
+        [a1.ports["o2"].center, a2.ports["o1"].center], a1.ports["o2"], a2.ports["o1"]
+    )
+    s_b = gf.Spine(
+        [b1.ports["o2"].center, b2.ports["o1"].center], b1.ports["o2"], b2.ports["o1"]
+    )
     encoded = json.dumps(_param(straight_maybe_portless))
     bend_encoded = json.dumps(_param(gf.components.bend_euler))
     gf.route(
@@ -677,7 +722,9 @@ def test_sbend_on_width_changing_spine_records_connectivity() -> None:
     wide = gf.cross_section.strip(width=2.0)
 
     def sbend(offset):
-        return gf.components.bend_s(size=(max(4.0 * abs(offset), 10.0), offset), cross_section=narrow)
+        return gf.components.bend_s(
+            size=(max(4.0 * abs(offset), 10.0), offset), cross_section=narrow
+        )
 
     def transition(a, b):
         return gf.components.taper_cross_section(

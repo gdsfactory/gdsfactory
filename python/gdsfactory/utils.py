@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorTypeDivergence
+
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
@@ -47,7 +48,12 @@ def is_component_spec(obj: Any) -> TypeGuard[ComponentSpec]:
 )
 def to_kdb_dpoints(
     points: Coordinates | NDArray[np.floating[Any]],
-) -> Annotated[list[tuple[float, float]], MirrorTypeDivergence("gdsfactory10 returns list[tuple[float, float]] instead of gdsfactory9's list[kdb.DPoint]")]:
+) -> Annotated[
+    list[tuple[float, float]],
+    MirrorTypeDivergence(
+        "gdsfactory10 returns list[tuple[float, float]] instead of gdsfactory9's list[kdb.DPoint]"
+    ),
+]:
     """Points as `(x, y)` pairs, as gdsfactory9's `to_kdb_dpoints`.
 
     Re-modeled: gdsfactory10 has no klayout `DPoint`, so each point is a plain

@@ -1,11 +1,14 @@
 """containers.add_termination: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 
-def add_termination(component="straight", port_names=(), terminator="taper_terminator",
-                    terminator_port_name=""):
+def add_termination(
+    component="straight",
+    port_names=(),
+    terminator="taper_terminator",
+    terminator_port_name="",
+):
     """Returns component with terminator on some ports.
 
     Args:

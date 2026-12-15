@@ -1,11 +1,10 @@
-"""`@xsection`: a cross-section factory declared in the store.
-
-"""
+"""`@xsection`: a cross-section factory declared in the store."""
 
 from __future__ import annotations
 
 from typing import Annotated, TYPE_CHECKING
 from gdsfactory._migration import MirrorAdded
+
 if TYPE_CHECKING:
     from typing import Callable
 
@@ -16,9 +15,30 @@ from gdsfactory._migration import mirrors
 import functools
 import inspect
 import sys
-from gdsfactory._fingerprints import _declare_code, _next_generation, _refuse_if_stale, _source_file, _source_line
-from gdsfactory._session import _build, _consume, _observe, _observed, _recheck_observed, _relative_source, _store
-from gdsfactory._params import _canonical_arguments, _param, _param_specs, _refuse_stale_arguments, _require_defaults
+from gdsfactory._fingerprints import (
+    _declare_code,
+    _next_generation,
+    _refuse_if_stale,
+    _source_file,
+    _source_line,
+)
+from gdsfactory._session import (
+    _build,
+    _consume,
+    _observe,
+    _observed,
+    _recheck_observed,
+    _relative_source,
+    _store,
+)
+from gdsfactory._params import (
+    _canonical_arguments,
+    _param,
+    _param_specs,
+    _refuse_stale_arguments,
+    _require_defaults,
+)
+
 
 @mirrors(
     "gdsfactory.cross_section.utils.xsection",
@@ -163,9 +183,13 @@ def xsection(
             def lookup():
                 if _observed:
                     _recheck_observed(session)
-                found = session.lookup_cross_section(qualified, code_hash, params, context)
+                found = session.lookup_cross_section(
+                    qualified, code_hash, params, context
+                )
                 if found is None and _observe(session, qualified, params, source_file):
-                    found = session.lookup_cross_section(qualified, code_hash, params, context)
+                    found = session.lookup_cross_section(
+                        qualified, code_hash, params, context
+                    )
                 return found
 
             def run(consumed):
@@ -187,7 +211,9 @@ def xsection(
             # The qualified name stays the store key and the reference's
             # definition; the profile is `strip`, or the call's own `name=`.
             explicit = bound.arguments.get("name")
-            profile.name = explicit if isinstance(explicit, str) and explicit else func.__name__
+            profile.name = (
+                explicit if isinstance(explicit, str) and explicit else func.__name__
+            )
         profile.reference = {
             "kind": "cross_section",
             "definition": qualified,
@@ -208,7 +234,9 @@ def xsection(
     # opening the default store resolves the project's library, which may
     # import a module that imports `gdsfactory`, still half-initialized. Those
     # are declared by their first call (the wrapper's `_ensure_declared`).
-    if not (func.__module__.startswith("gdsfactory.") and _gdsf.current_session() is None):
+    if not (
+        func.__module__.startswith("gdsfactory.") and _gdsf.current_session() is None
+    ):
         _ensure_declared(_store())
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.

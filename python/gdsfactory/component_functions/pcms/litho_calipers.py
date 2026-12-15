@@ -1,12 +1,21 @@
 """pcms.litho_calipers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-
 import gdsfactory as gf
 
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 
 
-def litho_calipers(notch_size=(2.0, 5.0), notch_spacing=2.0, num_notches=11, offset_per_notch=0.1, row_spacing=0.0, layer1="WG", layer2="SLAB150", *, rectangle):
+def litho_calipers(
+    notch_size=(2.0, 5.0),
+    notch_spacing=2.0,
+    num_notches=11,
+    offset_per_notch=0.1,
+    row_spacing=0.0,
+    layer1="WG",
+    layer2="SLAB150",
+    *,
+    rectangle,
+):
     """Vernier caliper structure to test lithography alignment.
 
     Only the middle finger is aligned and the rest are offset.
@@ -35,7 +44,11 @@ def litho_calipers(notch_size=(2.0, 5.0), notch_spacing=2.0, num_notches=11, off
     for i in range(num_notches * 2 + 1):
         if i == centre:
             (c << r1).movex(i * pitch).movey(notch_size_y)
-            (c << r2).movex(i * pitch + offset_per_notch * (centre - i)).movey(-2 * notch_size_y - row_spacing)
+            (c << r2).movex(i * pitch + offset_per_notch * (centre - i)).movey(
+                -2 * notch_size_y - row_spacing
+            )
         (c << r1).movex(i * pitch)
-        (c << r2).movex(i * pitch + offset_per_notch * (centre - i)).movey(-notch_size_y - row_spacing)
+        (c << r2).movex(i * pitch + offset_per_notch * (centre - i)).movey(
+            -notch_size_y - row_spacing
+        )
     return c
