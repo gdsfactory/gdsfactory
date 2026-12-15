@@ -211,3 +211,20 @@ def test_difftest_oasis(tmp_path: Path) -> None:
         )
 
     gf.clear_cache()
+
+
+def test_diff_show_ignores_duplicate_cell_names_in_active_layout(
+    tmp_path: Path,
+) -> None:
+    """Showing a diff must not write the active layout, which may hold duplicates."""
+    ref = gf.components.rectangle(size=(10, 10)).write_gds(tmp_path / "ref.gds")
+    run = gf.components.rectangle(size=(20, 10)).write_gds(tmp_path / "run.gds")
+
+    duplicates = [gf.Component(name=f"duplicate_{i}") for i in range(2)]
+    for c in duplicates:
+        c.kdb_cell.name = "duplicate_name"
+    try:
+        assert diff(ref, run, test_name="duplicate", show=True)
+    finally:
+        for c in duplicates:
+            c.delete()

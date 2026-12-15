@@ -530,7 +530,10 @@ def diff(
             if out_file is not None:
                 c.write(out_file)
             if show:
-                c.show()
+                # The diff cell holds copies of both layouts, so it needs no
+                # libraries. Writing them would also write the active layout,
+                # which fails if it holds cells with the same name.
+                c.show(use_libraries=False)
 
         return DiffResult(has_differences=not equivalent, layers=layer_diffs)
     return DiffResult(has_differences=False)
