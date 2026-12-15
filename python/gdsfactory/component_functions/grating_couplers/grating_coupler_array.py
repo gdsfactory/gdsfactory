@@ -20,11 +20,11 @@ def grating_coupler_array(grating_coupler="grating_coupler_elliptical", pitch=12
         n: number of grating couplers.
         port_name: port name.
         rotation: rotation angle for each reference.
-        with_loopback: if True, adds a loopback between edge GCs. Only works for rotation = 90 for now.
+        with_loopback: if True, adds a loopback between edge GCs. Requires rotation = -90.
         cross_section: cross_section for the routing.
         straight_to_grating_spacing: spacing between the last grating coupler and the loopback.
         centered: if True, centers the array around the origin.
-        radius: optional radius for routing the loopback.
+        radius: loopback bend radius in microns. Zero selects 10 µm.
         bend: ComponentSpec for the bend used in the loopback.
         mirror_grating_coupler: if True, mirrors the grating coupler.
 
@@ -52,10 +52,6 @@ def grating_coupler_array(grating_coupler="grating_coupler_elliptical", pitch=12
             raise ValueError(f"with_loopback works only with rotation = -90, got {rotation=}")
         if not radius:
             radius = 10.0
-        if not radius:
-            raise ValueError(
-                "radius must be set in the cross_section or given explicitly"
-            )
         port0 = ports["o0"]
         port1 = ports[f"o{n - 1}"]
         d_loop = straight_to_grating_spacing + max(gc.ysize, gc.xsize) + radius

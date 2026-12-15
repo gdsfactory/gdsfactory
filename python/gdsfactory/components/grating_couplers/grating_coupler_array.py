@@ -13,11 +13,11 @@ def grating_coupler_array(grating_coupler='grating_coupler_elliptical', pitch=12
         n: number of grating couplers.
         port_name: port name.
         rotation: rotation angle for each reference.
-        with_loopback: if True, adds a loopback between edge GCs. Only works for rotation = 90 for now.
+        with_loopback: if True, adds a loopback between edge GCs. Requires rotation = -90.
         cross_section: cross_section for the routing.
         straight_to_grating_spacing: spacing between the last grating coupler and the loopback.
         centered: if True, centers the array around the origin.
-        radius: optional radius for routing the loopback.
+        radius: loopback bend radius in microns. Zero selects 10 µm.
         bend: ComponentSpec for the bend used in the loopback.
         mirror_grating_coupler: if True, mirrors the grating coupler.
 
