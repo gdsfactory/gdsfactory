@@ -89,8 +89,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A10:
@@ -113,8 +111,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A11:
@@ -137,8 +133,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A12:
@@ -161,8 +155,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A13:
@@ -185,8 +177,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A14:
@@ -209,8 +199,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A15:
@@ -233,8 +221,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A16:
@@ -257,8 +243,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A17:
@@ -281,8 +265,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A18:
@@ -305,8 +287,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A19:
@@ -329,8 +309,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A2:
@@ -353,8 +331,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A20:
@@ -377,8 +353,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A21:
@@ -401,8 +375,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A22:
@@ -425,8 +397,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A23:
@@ -449,8 +419,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A24:
@@ -473,8 +441,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A25:
@@ -497,8 +463,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A26:
@@ -521,8 +485,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A27:
@@ -545,8 +507,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A28:
@@ -569,8 +529,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A29:
@@ -593,8 +551,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A3:
@@ -617,8 +573,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A30:
@@ -641,8 +595,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A31:
@@ -665,8 +617,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A32:
@@ -689,8 +639,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A33:
@@ -713,8 +661,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A34:
@@ -737,8 +683,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A35:
@@ -761,8 +705,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A36:
@@ -785,8 +727,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A37:
@@ -809,8 +749,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A38:
@@ -833,8 +771,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A39:
@@ -857,8 +793,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A4:
@@ -881,8 +815,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A40:
@@ -905,8 +837,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A41:
@@ -929,8 +859,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A42:
@@ -953,8 +881,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A43:
@@ -977,8 +903,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A44:
@@ -1001,8 +925,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A45:
@@ -1025,8 +947,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A46:
@@ -1049,8 +969,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A47:
@@ -1073,8 +991,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A48:
@@ -1097,8 +1013,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A49:
@@ -1121,8 +1035,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A5:
@@ -1145,8 +1057,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A50:
@@ -1169,8 +1079,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A51:
@@ -1193,8 +1101,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A52:
@@ -1217,8 +1123,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A53:
@@ -1241,8 +1145,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A54:
@@ -1265,8 +1167,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A55:
@@ -1289,8 +1189,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A56:
@@ -1313,8 +1211,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A57:
@@ -1337,8 +1233,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A58:
@@ -1361,8 +1255,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A59:
@@ -1385,8 +1277,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A6:
@@ -1409,8 +1299,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A60:
@@ -1433,8 +1321,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A61:
@@ -1457,8 +1343,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A62:
@@ -1481,8 +1365,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A63:
@@ -1505,8 +1387,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A64:
@@ -1529,8 +1409,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A65:
@@ -1553,8 +1431,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A66:
@@ -1577,8 +1453,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A67:
@@ -1601,8 +1475,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A68:
@@ -1625,8 +1497,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A69:
@@ -1649,8 +1519,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A7:
@@ -1673,8 +1541,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A70:
@@ -1697,8 +1563,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A71:
@@ -1721,8 +1585,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A72:
@@ -1745,8 +1607,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A8:
@@ -1769,8 +1629,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   A9:
@@ -1793,8 +1651,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B1:
@@ -1817,8 +1673,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B10:
@@ -1841,8 +1695,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B11:
@@ -1865,8 +1717,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B12:
@@ -1889,8 +1739,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B13:
@@ -1913,8 +1761,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B14:
@@ -1937,8 +1783,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B15:
@@ -1961,8 +1805,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B16:
@@ -1985,8 +1827,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B17:
@@ -2009,8 +1849,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B18:
@@ -2033,8 +1871,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B19:
@@ -2057,8 +1893,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B2:
@@ -2081,8 +1915,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B20:
@@ -2105,8 +1937,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B21:
@@ -2129,8 +1959,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B22:
@@ -2153,8 +1981,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B23:
@@ -2177,8 +2003,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B24:
@@ -2201,8 +2025,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B25:
@@ -2225,8 +2047,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B26:
@@ -2249,8 +2069,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B27:
@@ -2273,8 +2091,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B28:
@@ -2297,8 +2113,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B29:
@@ -2321,8 +2135,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B3:
@@ -2345,8 +2157,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B30:
@@ -2369,8 +2179,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B31:
@@ -2393,8 +2201,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B32:
@@ -2417,8 +2223,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B33:
@@ -2441,8 +2245,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B34:
@@ -2465,8 +2267,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B35:
@@ -2489,8 +2289,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B36:
@@ -2513,8 +2311,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B37:
@@ -2537,8 +2333,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B38:
@@ -2561,8 +2355,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B39:
@@ -2585,8 +2377,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B4:
@@ -2609,8 +2399,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B40:
@@ -2633,8 +2421,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B41:
@@ -2657,8 +2443,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B42:
@@ -2681,8 +2465,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B43:
@@ -2705,8 +2487,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B44:
@@ -2729,8 +2509,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B45:
@@ -2753,8 +2531,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B46:
@@ -2777,8 +2553,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B47:
@@ -2801,8 +2575,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B48:
@@ -2825,8 +2597,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B49:
@@ -2849,8 +2619,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B5:
@@ -2873,8 +2641,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B50:
@@ -2897,8 +2663,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B51:
@@ -2921,8 +2685,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B52:
@@ -2945,8 +2707,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B53:
@@ -2969,8 +2729,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B54:
@@ -2993,8 +2751,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B55:
@@ -3017,8 +2773,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B56:
@@ -3041,8 +2795,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B57:
@@ -3065,8 +2817,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B58:
@@ -3089,8 +2839,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B59:
@@ -3113,8 +2861,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B6:
@@ -3137,8 +2883,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B60:
@@ -3161,8 +2905,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B61:
@@ -3185,8 +2927,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B62:
@@ -3209,8 +2949,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B63:
@@ -3233,8 +2971,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B64:
@@ -3257,8 +2993,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B65:
@@ -3281,8 +3015,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B66:
@@ -3305,8 +3037,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B67:
@@ -3329,8 +3059,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B68:
@@ -3353,8 +3081,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B69:
@@ -3377,8 +3103,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B7:
@@ -3401,8 +3125,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B70:
@@ -3425,8 +3147,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B71:
@@ -3449,8 +3169,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B72:
@@ -3473,8 +3191,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B8:
@@ -3497,8 +3213,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   B9:
@@ -3521,8 +3235,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: null
       width: null
   m1:

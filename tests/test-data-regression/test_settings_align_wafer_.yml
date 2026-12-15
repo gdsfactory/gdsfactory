@@ -1,8 +1,9 @@
 info: {}
-name: align_wafer_gdsfactorypcomponentspdiespalign_W10_S10_CL_f057b528
+name: align_wafer_W10_S10_CL80_LWG_LC_SCbottom_left
 settings:
   cross_length: 80
   layer: WG
+  layer_cladding: ''
   spacing: 10
   square_corner: bottom_left
   width: 10

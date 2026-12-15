@@ -1,0 +1,116 @@
+"""gdsfactory10's mirror of gdsfactory9's ``cross_section/base.py``."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from gdsfactory._gdsf import CrossSection
+from gdsfactory.kf import AsymmetricCrossSection, SymmetricCrossSection
+
+# A gdsf cross-section band is `((layer, datatype), min, max)` in micrometers;
+# gdsfactory's `SectionSpec` admits a kfactory `DCrossSectionLayer` or a
+# `(LayerSpec, min, max)` tuple, where the layer is a PDK name.
+SectionSpec = tuple[tuple[int, int], float, float]
+Sections = Sequence[SectionSpec]
+CrossSectionFactory = Callable[..., CrossSection]
+CrossSectionSpec = CrossSection | str | dict[str, Any] | CrossSectionFactory
+
+
+@dataclass(frozen=True)
+class Section:
+    """gdsfactory9's ``Section``, kept as a compatibility carrier.
+
+    gdsfactory10's profile is a fixed stack of ``((layer, datatype), min, max)`` bands;
+    a `Section` is reduced to one band by
+    :func:`gdsfactory.cross_section.utils._reduce_sections`. ``simplify``
+    stays on the profile when `cross_section()` builds it; the other
+    extrusion-only fields (``port_names``/``port_types``, ``insets``)
+    relocate to `extrude()` there, and the rest
+    (``hidden``, ``width_function``/``offset_function``, ``skip_transition``)
+    have no gdsfactory10 home and warn.
+
+    """
+
+    width: float = 0.0
+    offset: float = 0.0
+    insets: tuple[float, float] | None = None
+    layer: Any = "WG"
+    port_names: tuple[Any, Any] = (None, None)
+    port_types: tuple[str, str] | None = None
+    name: str | None = None
+    hidden: bool = False
+    simplify: float | None = None
+    skip_transition: bool = False
+    width_function: Any = None
+    offset_function: Any = None
+
+
+@dataclass(frozen=True)
+class ComponentAlongPath:
+    """gdsfactory9's ``ComponentAlongPath``, kept for compatibility.
+
+    gdsfactory10 places a component along a route through its **materializer**, so a
+    profile ignores this and warns; see
+    :func:`gdsfactory.cross_section.utils._warn_ignored`.
+
+    """
+
+    component: Any
+    spacing: float
+    padding: float = 0.0
+    offset: float = 0.0
+
+
+@dataclass
+class Transition:
+    """Waveguide information to extrude a path between two cross-sections."""
+
+    cross_section1: Any = None
+    cross_section2: Any = None
+    width_type: Any = "sine"
+    offset_type: Any = "sine"
+
+
+@dataclass
+class TransitionAsymmetric:
+    """A transition with independent lower/upper edge width and offset types."""
+
+    cross_section1: Any = None
+    cross_section2: Any = None
+    width_type1: Any = "sine"
+    width_type2: Any = "sine"
+    offset_type1: Any = "sine"
+    offset_type2: Any = "sine"
+
+
+# gdsfactory's extrusion-time cladding defaults: none at the cross-section
+# level (they are set per profile).
+cladding_layers_optical = None
+cladding_offsets_optical = None
+cladding_simplify_optical = None
+
+# gdsfactory 9's port defaults for electrical profiles.
+port_names_electrical = ("e1", "e2")
+port_types_electrical = ("electrical", "electrical")
+
+# gdsfactory 9's retired cross-section settings, by the part that dropped them.
+deprecated_pins = {
+    "add_pins_function_name",
+    "add_pins_function_module",
+}
+deprecated_routing = {
+    "min_length",
+    "width_wide",
+    "auto_widen",
+    "auto_widen_minimum_length",
+    "start_straight_length",
+    "taper_length",
+    "end_straight_length",
+    "gap",
+}
+deprecated = {"info", *deprecated_pins, *deprecated_routing}
+
+# One nanometer, in the micron units gdsf geometry uses.
+nm = 1e-3

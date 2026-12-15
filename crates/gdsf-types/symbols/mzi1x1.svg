@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Interferometer 1×1" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 100 H30 C55 100 50 65 80 65 H160 C190 65 185 100 210 100 H240"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M30 100 C55 100 50 135 80 135 H160 C190 135 185 100 210 100"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="100" x2="-8" y2="100"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="100" x2="248" y2="100"/>
+  </g>
+</svg>

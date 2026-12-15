@@ -1,0 +1,8 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Ground" data-category="Analog">
+  <!-- Ground: a lead into a downward triangle. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="0" x2="60" y2="30"/>
+  <polygon stroke-width="1" stroke="black" points="40,30 80,30 60,56" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="60" y1="0" x2="60" y2="-8" data-name="p"/>
+  </g>
+</svg>

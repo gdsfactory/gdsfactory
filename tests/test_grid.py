@@ -1,60 +1,86 @@
+"""The project grid: `[tool.gdsfactory.units] dbu`, read-only in code.
+
+Runs under `just python-test`.
+"""
+
+import subprocess
+import sys
+
 import pytest
 
 import gdsfactory as gf
+from gdsfactory import _gdsf
+from gdsfactory._removed import MigrationError
 
 
-@gf.cell
-def swatch(index: int) -> gf.Component:
-    return gf.components.rectangle(size=(1, 1), layer=(index + 1, 0))
+def test_kcl_dbu_is_the_default_and_read_only():
+    assert gf.kcl.dbu == 0.001
+    component = gf.Component()
+    assert component.kcl.dbu == 0.001
+    assert component.kcl is gf.kcl, "gf.kcl and c.kcl are one object, as upstream"
+    assert gf.kcl.to_dbu(1.0) == 1000.0
+    assert gf.kcl.to_um(1000.0) == 1.0
+
+    with pytest.raises(MigrationError, match="pyproject"):
+        gf.kcl.dbu = 0.0005
 
 
-def test_grid_with_None_ports(rows: int = 3, columns: int = 4) -> None:
-    swatches = [swatch(index) for index in range(11)]
-    c = gf.grid(
-        components=swatches,
-        spacing=(1, 1),
-        shape=(rows, columns),
-        align_x="xmin",
-        align_y="ymin",
+def test_pdk_dbu_is_read_only():
+    pdk = gf.Pdk(name="x")
+    assert pdk.dbu == 0.001
+    with pytest.raises(MigrationError, match="pyproject"):
+        pdk.dbu = 0.0005
+
+
+def test_project_dbu_defaults_to_nm(tmp_path):
+    assert _gdsf.project_dbu(str(tmp_path)) == 0.001
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = 0.0005\n'
     )
-    assert c
+    assert _gdsf.project_dbu(str(tmp_path)) == 0.0005
 
 
-def test_grid_with_ports(rows: int = 3, columns: int = 4) -> None:
-    n = 3
-    components = [gf.c.rectangle(size=(1, 1)) for _ in range(3)]
-    c = gf.grid(components=components)
-    assert len(c.ports) == n * 4, len(c.ports)
-
-
-def _label_and_anchor_positions(
-    c: gf.Component,
-) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
-    labels = [
-        (i.dtrans.disp.x, i.dtrans.disp.y)
-        for i in c.insts
-        if i.cell.name.startswith("text_")
-    ]
-    anchors = [
-        i.dsize_info.center for i in c.insts if i.cell.name.startswith("rectangle")
-    ]
-    return labels, anchors
-
-
-@pytest.mark.parametrize("text_rotation", [0, 90, 180, 270])
-def test_grid_with_text_rotation_keeps_labels_on_anchors(text_rotation: int) -> None:
-    components = [gf.c.rectangle(size=(1, 1)) for _ in range(3)]
-    c = gf.grid_with_text(
-        components, shape=(1, 3), spacing=(5, 5), text_rotation=text_rotation
+def _run(tmp_path, code):
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    labels, anchors = _label_and_anchor_positions(c)
-    assert len(labels) == 3
-    assert labels == anchors
 
 
-def test_grid_with_text_mirror_keeps_labels_on_anchors() -> None:
-    components = [gf.c.rectangle(size=(1, 1)) for _ in range(3)]
-    c = gf.grid_with_text(components, shape=(1, 3), spacing=(5, 5), text_mirror=True)
-    labels, anchors = _label_and_anchor_positions(c)
-    assert len(labels) == 3
-    assert labels == anchors
+def _declare(tmp_path, dbu):
+    (tmp_path / "pyproject.toml").write_text(
+        f'[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = {dbu}\n'
+    )
+
+
+def test_declaration_sets_the_grid_before_any_store(tmp_path):
+    _declare(tmp_path, 0.0005)
+    result = _run(tmp_path, "import gdsfactory as gf; print(gf.kcl.dbu)")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "0.0005"
+
+
+def test_store_records_the_declaration(tmp_path):
+    _declare(tmp_path, 0.0005)
+    first = _run(tmp_path, "import gdsfactory as gf; gf._store(); print(gf.kcl.dbu)")
+    assert first.returncode == 0, first.stderr
+    assert first.stdout.strip() == "0.0005"
+
+    # The store recorded the grid: a second open reads it back.
+    second = _run(tmp_path, "import gdsfactory as gf; gf._store(); print(gf.kcl.dbu)")
+    assert second.returncode == 0, second.stderr
+    assert second.stdout.strip() == "0.0005"
+
+
+def test_a_declaration_that_differs_from_the_store_is_an_error(tmp_path):
+    _declare(tmp_path, 0.0005)
+    assert _run(tmp_path, "import gdsfactory as gf; gf._store()").returncode == 0
+
+    _declare(tmp_path, 0.001)
+    result = _run(tmp_path, "import gdsfactory as gf; gf._store()")
+    assert result.returncode != 0
+    assert "conflict" in result.stderr

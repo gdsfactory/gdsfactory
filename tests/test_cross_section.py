@@ -134,13 +134,6 @@ def test_is_cross_section_basic() -> None:
     assert gf.cross_section.is_cross_section("basic_xs", basic_xs)
 
 
-def test_cross_section_aliases() -> None:
-    import kfactory as kf
-
-    assert gf.SymmetricCrossSection is kf.DCrossSection
-    assert gf.AsymmetricCrossSection is kf.DAsymmetricCrossSection
-    assert gf.CrossSection == kf.DCrossSection | kf.DAsymmetricCrossSection
-    assert not hasattr(gf, "Section")
 
 
 def test_is_cross_section_partial() -> None:

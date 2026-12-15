@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Microswitch" data-category="MEMS">
+<path stroke-width="1" stroke="black" fill="none" d="M0 40 H28 M28 40 L68 16 M72 40 H100 M50 0 V14 M45 8 L50 14 L55 8"/><circle stroke-width="1" stroke="black" fill="none" cx="28" cy="40" r="3"/><circle stroke-width="1" stroke="black" fill="none" cx="72" cy="40" r="3"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="a" x1="0" y1="40" x2="-4.0" y2="40.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="b" x1="100" y1="40" x2="104.0" y2="40.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="actuator" x1="50" y1="0" x2="50.0" y2="-4.0"/>
+</svg>

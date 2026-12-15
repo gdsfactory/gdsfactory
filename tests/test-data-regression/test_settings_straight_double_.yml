@@ -1,7 +1,19 @@
 info: {}
-name: straight_double_gdsfactorypcomponentsppcmspcutback_2x2__8707a764
+name: straight_double_Cmmi2x2_CSstrip_Po1_Po2_SLNone_Sstraight
 settings:
-  component: mmi2x2_gdsfactorypcomponentspmmispmmi2x2_WNone_WT1_LT10_d84946bc
+  component:
+    definition: gdsfactory.components.mmis.mmi2x2.mmi2x2
+    kind: cell
+    params:
+      cross_section: strip
+      gap_mmi: 0.25
+      length_mmi: 5.5
+      length_taper: 10
+      straight: straight
+      taper: taper
+      width: 0
+      width_mmi: 2.5
+      width_taper: 1
   cross_section: strip
   port1: o1
   port2: o2

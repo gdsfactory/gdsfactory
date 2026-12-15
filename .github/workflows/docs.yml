@@ -1,0 +1,211 @@
+name: Bench & Docs
+
+# Full benchmark + docs/status deployment on `main` and `v*` tags.
+#
+# 1. `bench` runs the full benchmark, publishes the record to S3 (for the PR
+#    Bench gate), and hands the record to `build` as a workflow artifact.
+# 2. `build` (needs: bench) builds the guide, a deterministic 1000-example
+#    parity sweep, the benchmarks dashboard (/benchmarks/), and the read-only
+#    parity status dashboard (/status/) with all 3 checks (gds, netlist,
+#    parity) populated for the exact commit.
+# 3. `deploy` (needs: build) publishes to GitHub Pages.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: "5.0.3"
+  # s3://<bucket>/<prefix> holding the benchmark records; unset skips them.
+  BENCH_S3_PREFIX: ${{ vars.BENCH_S3_PREFIX }}
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            bench/uv.lock
+
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+
+      - uses: taiki-e/install-action@just
+
+      - name: Sync the benchmark environment
+        run: ( cd bench && uv sync --reinstall-package gdsfactory )
+
+      - name: Run the full benchmark
+        run: just bench
+
+      - name: Publish the record to S3
+        if: vars.BENCH_S3_PREFIX != '' && vars.MBX_S3_WRITE_ROLE_ARN != ''
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse --short HEAD)
+          record="benchmarks/${revision}.json"
+          aws s3 cp "$record" "$BENCH_S3_PREFIX/${revision}.json"
+          aws s3 cp "$record" "$BENCH_S3_PREFIX/latest.json"
+
+      - name: Upload benchmark record for docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-record
+          path: benchmarks/*.json
+          retention-days: 1
+
+  build:
+    needs: bench
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+
+      # The parity sweep and the status dashboard diff against the committed
+      # GDS references here; the submodule is public, so no key is needed.
+      - name: Check out the test data
+        run: git submodule update --init --recursive vendor/gdsfactory-test-data
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            bench/uv.lock
+            ported/uv.lock
+            upstream/uv.lock
+
+      - name: Cache emsdk
+        uses: actions/cache@v4
+        with:
+          path: .emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}
+
+      # pyodide-build downloads and unpacks the Pyodide cross-build environment.
+      - name: Cache the Pyodide build environment
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pyodide
+            ~/.pyodide
+          key: pyodide-${{ runner.os }}-${{ hashFiles('scripts/python-wasm.sh', 'scripts/pyodide-emsdk.sh') }}
+          restore-keys: pyodide-${{ runner.os }}-
+
+      - uses: taiki-e/install-action@just
+
+      - name: Regenerate the migration guide from the ledger
+        run: just docs-gen
+
+      - name: Build the guide site
+        run: just docs-build
+
+      # Run a fast deterministic parity sweep so /status/ includes live parity
+      # results for this exact commit (continue-on-error so divergences show on
+      # /status/ rather than blocking the site deploy).
+      - name: Run deterministic parity sweep
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p target
+          echo "parity seed: 0" > target/parity.log
+          just parity 1000 --hypothesis-seed=0 2>&1 | tee -a target/parity.log
+
+      # `setup-mbx-cache` assumes the writer role on `main`, which can PutObject
+      # but not GetObject on the benchmark prefix. All cargo builds
+      # have already finished, so switch to the read role to sync history.
+      - name: Assume S3 read role for benchmark history
+        if: vars.BENCH_S3_PREFIX != '' && vars.MBX_S3_READ_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          aws-region: ${{ vars.MBX_S3_REGION }}
+
+      - name: Sync historical benchmark records from S3
+        if: vars.BENCH_S3_PREFIX != ''
+        run: aws s3 sync "$BENCH_S3_PREFIX" benchmarks/ --exclude latest.json || echo "::warning::no historical benchmark records"
+
+      - name: Download this commit's benchmark record
+        uses: actions/download-artifact@v4
+        with:
+          name: bench-record
+          path: benchmarks
+
+      # The dedicated historical Benchmarks dashboard, served under /benchmarks/.
+      - name: Build the benchmarks dashboard
+        run: just benchmarks-site benchmarks benchmarks-site
+
+      # The read-only static parity triage dashboard, served under /status/.
+      - name: Build the parity status dashboard
+        run: just status-site status-site --parity-log target/parity.log
+
+      - name: Assemble the site
+        run: |
+          mkdir -p site/status site/benchmarks
+          cp -R status-site/. site/status/
+          cp -R benchmarks-site/. site/benchmarks/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

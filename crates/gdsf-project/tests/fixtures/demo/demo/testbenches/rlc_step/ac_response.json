@@ -1,0 +1,489 @@
+{
+  "gdsf": "testbench",
+  "name": "AC response",
+  "dut": "DUT",
+  "circuit": {
+    "schematic": {
+      "notes": [
+        {
+          "id": "bench",
+          "text": "RLC AC testbench\nVIN: 1 V small-signal drive, zero DC bias\nDUT: unchanged rlc_step",
+          "position": [
+            260,
+            -160
+          ]
+        }
+      ],
+      "networks": {
+        "input": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "VIN",
+                    "port": "p1"
+                  }
+                }
+              },
+              "waypoints": [
+                [
+                  -60,
+                  -100
+                ]
+              ],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            },
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o1"
+                  }
+                }
+              },
+              "waypoints": [
+                [
+                  -300,
+                  0
+                ]
+              ],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "output": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o2"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o2"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "return": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Port": {
+                    "instance": "VIN",
+                    "port": "p2"
+                  }
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "GND",
+                    "port": "p1"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        }
+      }
+    },
+    "interface": [
+      {
+        "name": "o1",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              -300,
+              -100
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      },
+      {
+        "name": "o2",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              1200,
+              120
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      }
+    ],
+    "instances": [
+      {
+        "name": "DUT",
+        "definition": "demo.circuits.rlc_step",
+        "schematic": {
+          "placement": {
+            "origin": [
+              260,
+              0
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": 0.0
+            }
+          }
+        }
+      },
+      {
+        "name": "VIN",
+        "definition": "demo.models.circulox.voltage_source",
+        "params": {
+          "V": 0.0,
+          "delay": 0.0
+        },
+        "schematic": {
+          "placement": {
+            "origin": [
+              -100,
+              100
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": 90.0
+            }
+          }
+        }
+      },
+      {
+        "name": "GND",
+        "definition": "demo.models.circulox.ground",
+        "schematic": {
+          "placement": {
+            "origin": [
+              -90,
+              300
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": -90.0
+            }
+          }
+        }
+      }
+    ],
+    "nets": [
+      {
+        "name": "input",
+        "terminals": [
+          {
+            "Interface": "o1"
+          },
+          {
+            "Port": {
+              "instance": "VIN",
+              "port": "p1"
+            }
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "output",
+        "terminals": [
+          {
+            "Interface": "o2"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o2"
+            }
+          }
+        ]
+      },
+      {
+        "name": "return",
+        "terminals": [
+          {
+            "Port": {
+              "instance": "VIN",
+              "port": "p2"
+            }
+          },
+          {
+            "Port": {
+              "instance": "GND",
+              "port": "p1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "analysis": {
+    "kind": "ac",
+    "modulation_hz": [
+      10000000.0,
+      10797751.623277094,
+      11659144.011798311,
+      12589254.117941663,
+      13593563.908785269,
+      14677992.676220706,
+      15848931.924611142,
+      17113283.04161781,
+      18478497.974222906,
+      19952623.149688788,
+      21544346.900318824,
+      23263050.671536237,
+      25118864.315095823,
+      27122725.7933203,
+      29286445.64625237,
+      31622776.60168379,
+      34145488.738336004,
+      36869450.64519574,
+      39810717.05534969,
+      42986623.47082272,
+      46415888.33612782,
+      50118723.36272725,
+      54116952.654646374,
+      58434141.337351754,
+      63095734.448019296,
+      68129206.90579608,
+      73564225.44596422,
+      79432823.47242822,
+      85769589.85908946,
+      92611872.81287937,
+      100000000.0,
+      107977516.23277093,
+      116591440.1179831,
+      125892541.17941661,
+      135935639.08785242,
+      146779926.76220676,
+      158489319.2461111,
+      171132830.41617846,
+      184784979.7422287,
+      199526231.49688828,
+      215443469.00318867,
+      232630506.71536288,
+      251188643.1509582,
+      271227257.933203,
+      292864456.46252376,
+      316227766.01683795,
+      341454887.3833601,
+      368694506.45195735,
+      398107170.5534969,
+      429866234.7082272,
+      464158883.3612773,
+      501187233.6272715,
+      541169526.5464648,
+      584341413.3735163,
+      630957344.4801943,
+      681292069.0579622,
+      735642254.4596422,
+      794328234.7242821,
+      857695898.5908946,
+      926118728.1287937,
+      1000000000.0,
+      1079775162.3277094,
+      1165914401.179831,
+      1258925411.794166,
+      1359356390.878524,
+      1467799267.6220675,
+      1584893192.4611108,
+      1711328304.1617844,
+      1847849797.422287,
+      1995262314.9688828,
+      2154434690.0318866,
+      2326305067.153629,
+      2511886431.509582,
+      2712272579.33203,
+      2928644564.6252375,
+      3162277660.1683793,
+      3414548873.8336005,
+      3686945064.519573,
+      3981071705.5349693,
+      4298662347.082273,
+      4641588833.612773,
+      5011872336.272715,
+      5411695265.464648,
+      5843414133.735163,
+      6309573444.801943,
+      6812920690.579622,
+      7356422544.596421,
+      7943282347.242822,
+      8576958985.908946,
+      9261187281.287937,
+      10000000000.0,
+      10797751623.277094,
+      11659144011.798311,
+      12589254117.941662,
+      13593563908.785242,
+      14677992676.220675,
+      15848931924.611109,
+      17113283041.617846,
+      18478497974.22287,
+      19952623149.688828,
+      21544346900.318867,
+      23263050671.536285,
+      25118864315.09582,
+      27122725793.320297,
+      29286445646.252373,
+      31622776601.683792,
+      34145488738.336006,
+      36869450645.19573,
+      39810717055.34969,
+      42986623470.82272,
+      46415888336.12772,
+      50118723362.72715,
+      54116952654.646484,
+      58434141337.35163,
+      63095734448.019424,
+      68129206905.79622,
+      73564225445.96422,
+      79432823472.42822,
+      85769589859.08946,
+      92611872812.87938,
+      100000000000.0
+    ],
+    "carrier_wavelength_m": null,
+    "scattering": null,
+    "sources": [
+      {
+        "kind": "placed",
+        "id": "VIN",
+        "instance": "VIN"
+      }
+    ],
+    "drives": [
+      {
+        "source_id": "VIN",
+        "coordinate": "voltage",
+        "phasor": {
+          "re": 1.0,
+          "im": 0.0
+        }
+      }
+    ],
+    "probes": [
+      {
+        "id": "input",
+        "target": {
+          "kind": "port",
+          "port": {
+            "port": "o1",
+            "mode": null
+          }
+        },
+        "quantity": "voltage"
+      },
+      {
+        "id": "o2",
+        "target": {
+          "kind": "port",
+          "port": {
+            "port": "o2",
+            "mode": null
+          }
+        },
+        "quantity": "voltage"
+      }
+    ]
+  },
+  "measurements": {
+    "minimum_magnitude": {
+      "function": "min",
+      "trace": "o2",
+      "projection": "magnitude"
+    },
+    "peak_magnitude": {
+      "function": "max",
+      "trace": "o2",
+      "projection": "magnitude"
+    }
+  },
+  "checks": [
+    {
+      "name": "Resonance visible",
+      "measurement": "peak_magnitude",
+      "op": ">=",
+      "value": 1.0,
+      "unit": "volt"
+    },
+    {
+      "name": "Bounded AC output",
+      "measurement": "peak_magnitude",
+      "op": "<=",
+      "value": 3.0,
+      "unit": "volt"
+    }
+  ]
+}

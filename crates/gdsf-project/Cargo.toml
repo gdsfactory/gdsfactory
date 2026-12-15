@@ -1,0 +1,21 @@
+[package]
+name = "gdsf-project"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+gdsf-scan = { path = "../gdsf-scan" }
+gdsf-types = { path = "../gdsf-types" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "0.8"
+walkdir = "2"
+serde_json = "1"
+# Strip the `\\?\` verbatim prefix `canonicalize` adds on Windows, so the
+# project root is the path a user typed.
+dunce = "1"
+
+[dev-dependencies]
+tempfile = "3"

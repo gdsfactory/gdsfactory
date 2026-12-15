@@ -47,10 +47,10 @@ def test_boolean_and(c1: gf.Component, c2: gf.Component) -> None:
 
 def test_boolean_array(c1: gf.Component, c2: gf.Component) -> None:
     a = gf.Component()
-    a.shapes(a.kcl.layer(1, 0)).insert(gf.kdb.DBox(0, 0, 500, 500))
+    a.add_rectangle((1, 0), 0, 0, 500, 500)
 
     b = gf.Component()
-    b.shapes(b.kcl.layer(2, 0)).insert(gf.kdb.DBox(0, 0, 100, 100))
+    b.add_rectangle((2, 0), 0, 0, 100, 100)
 
     c = gf.Component()
     ref_a = c << a
@@ -63,10 +63,29 @@ def test_boolean_array(c1: gf.Component, c2: gf.Component) -> None:
 
 def test_invalid_operation() -> None:
     a = gf.Component()
-    a.shapes(a.kcl.layer(1, 0)).insert(gf.kdb.DBox(0, 0, 500, 500))
+    a.add_rectangle((1, 0), 0, 0, 500, 500)
 
     b = gf.Component()
-    b.shapes(b.kcl.layer(2, 0)).insert(gf.kdb.DBox(0, 0, 100, 100))
+    b.add_rectangle((2, 0), 0, 0, 100, 100)
 
     with pytest.raises(ValueError):
         gf.boolean(a, b, "invalid", layer=(1, 0))
+
+
+def test_boolean_normalizes_overlapping_operands() -> None:
+    """An operand is a region: its overlapping boundaries are its union, not an
+    even-odd cancellation."""
+    a = gf.Component()
+    a.add_rectangle(layer, 0, 0, 10, 10)
+    a.add_rectangle(layer, 5, 5, 15, 15)
+    union = gf.Component()
+    union.add_polygon(
+        [(0, 0), (10, 0), (10, 5), (15, 5), (15, 15), (5, 15), (5, 10), (0, 10)],
+        layer,
+    )
+
+    assert gf.boolean(a, union, operation="and", layer=layer).area() == pytest.approx(175)
+    assert gf.boolean(a, union, operation="xor", layer=layer).area() == pytest.approx(0)
+    assert gf.boolean(a, union, operation="not", layer=layer).area() == pytest.approx(0)
+    assert gf.boolean(union, a, operation="not", layer=layer).area() == pytest.approx(0)
+    assert gf.boolean(a, union, operation="or", layer=layer).area() == pytest.approx(175)

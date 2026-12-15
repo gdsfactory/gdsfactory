@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Asymmetric three-port coupler" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 60 H180 M0 70 C80 70 80 120 130 120 H240"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="70" x2="-8" y2="70"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o3" data-domain="optical" x1="240" y1="120" x2="248" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="0" y1="60" x2="-8" y2="60"/>
+  </g>
+</svg>

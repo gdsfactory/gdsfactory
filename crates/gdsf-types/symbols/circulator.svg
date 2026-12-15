@@ -1,0 +1,4 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Optical circulator" data-category="Photonics">
+<circle stroke-width="1" stroke="black" fill="none" cx="50" cy="30" r="22"/><path stroke-width="1" stroke="black" fill="none" d="M0 30 H28 M72 30 H100 M50 0 V8 M39 36 C28 21 49 11 61 25 M54 21 L61 25 L60 17"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="100" y1="30" x2="104.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="p3" x1="50" y1="0" x2="50.0" y2="-4.0"/>
+</svg>

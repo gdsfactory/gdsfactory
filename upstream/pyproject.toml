@@ -1,0 +1,27 @@
+# The pinned upstream gdsfactory reference: the environment a
+# comparison runs the *other* SDK in. It is deliberately separate from the root
+# project, because after the import-root rename both the local SDK and upstream
+# ship a top-level `gdsfactory` and cannot coexist in one site-packages.
+#
+# Sync it with `just upstream`. A worker in here is launched as a subprocess by
+# `upstream/upstream.py` and never imported into the SDK process.
+#
+# The pin (upstream gdsfactory v9.51.0, 2026-09-14, the last gdsfactory 9 release) is deliberate and moving
+# it is a one-line change to `rev`.
+
+[project]
+name = "gdsf-upstream"
+version = "0.0.0"
+description = "The pinned upstream gdsfactory, for the gdsf comparison oracle"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "gdsfactory",
+]
+
+[tool.uv]
+# Virtual: this project holds an environment, never a built package.
+package = false
+
+[tool.uv.sources]
+# Upstream gdsfactory, pinned (v9.51.0, 2026-09-14).
+gdsfactory = { git = "https://github.com/gdsfactory/gdsfactory", rev = "d3b218d916fe8d8601c46ff49edf9e32bca65cef" }

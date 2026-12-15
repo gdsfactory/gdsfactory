@@ -1,6 +1,5 @@
-info:
-  length: 635.09
-name: spiral_double_gdsfactorypcomponentspspiralspspiral_doub_2988a5f7
+info: {}
+name: spiral_double_MBR10_S2_NOL3_N1000_CSstrip_Bbend_circular
 settings:
   bend: bend_circular
   cross_section: strip

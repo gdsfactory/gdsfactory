@@ -1,8 +1,20 @@
 info: {}
-name: bendu_double_gdsfactorypcomponentsppcmspcutback_2x2_Cmm_6ad902cb
+name: bendu_double_Cmmi2x2_CSstrip_Bbend_circular180_Po1_Po2
 settings:
   bend180: bend_circular180
-  component: mmi2x2_gdsfactorypcomponentspmmispmmi2x2_WNone_WT1_LT10_d84946bc
+  component:
+    definition: gdsfactory.components.mmis.mmi2x2.mmi2x2
+    kind: cell
+    params:
+      cross_section: strip
+      gap_mmi: 0.25
+      length_mmi: 5.5
+      length_taper: 10
+      straight: straight
+      taper: taper
+      width: 0
+      width_mmi: 2.5
+      width_taper: 1
   cross_section: strip
   port1: o1
   port2: o2

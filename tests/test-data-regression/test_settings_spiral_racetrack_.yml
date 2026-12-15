@@ -1,12 +1,13 @@
 info:
-  length: 1081.925
-name: spiral_racetrack_gdsfactorypcomponentspspiralspspiral_h_8b5fa3a7
+  length: 1081.924
+name: spiral_racetrack_SL20_MR10_S2_2_3_3_2_2_Sstraight_Bbend_euler_BSbend_s_CSstrip_CSSNone_E9DBFalse_AMRVFalse
 settings:
   allow_min_radius_violation: false
   bend: bend_euler
   bend_s: bend_s
   cross_section: strip
   extra_90_deg_bend: false
+  min_radius: 10
   spacings:
   - 2
   - 2

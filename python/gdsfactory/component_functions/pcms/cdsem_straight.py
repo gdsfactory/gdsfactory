@@ -1,0 +1,39 @@
+"""pcms.cdsem_straight: gdsfactory-compatible cells rebuilt with gdsfactory10."""
+
+
+import gdsfactory as gf
+
+from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
+from gdsfactory.component_functions.xsections import strip
+
+
+def cdsem_straight(widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0), length=LINE_LENGTH, cross_section="strip", text="text_rectangular", spacing=7.0, positions=None, text_size=1.0, *, straight):
+    """Returns straight waveguide lines width sweep.
+
+    Args:
+        widths: for the sweep.
+        length: for the line.
+        cross_section: for the lines.
+        text: optional text for labels.
+        spacing: Optional center to center spacing.
+        positions: Optional positions for the text labels.
+        text_size: in um.
+
+    Notes:
+        Straights of each width in `widths`, `spacing` apart (`positions`
+        overrides the y of each), each labelled with its width in nm, for CD-SEM.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("cdsem_straight")
+    if positions is None:
+        positions = [i * spacing for i in range(len(widths))]
+    p = 0.0
+    for width, position in zip(widths, positions):
+        line = c << gf.get_cell(straight)(length=length, cross_section=strip(width=width))
+        p = position or p
+        line.ymin = p
+        if text:
+            label = c << gf.get_cell(text)(text=str(int(width * 1e3)), size=text_size)
+            label.xmin = line.xmax + 5
+            label.ymin = p
+    return c

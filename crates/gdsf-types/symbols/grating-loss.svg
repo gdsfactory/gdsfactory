@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Grating loopback" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M40 100 V70 C40 20 200 20 200 70 V100"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M40 100 L20 130 H60 Z M200 100 L180 130 H220 Z"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M33 110 H47"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M28 118 H52"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M23 126 H57"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M193 110 H207"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M188 118 H212"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M183 126 H217"/>
+  <g class="ports">
+  </g>
+</svg>

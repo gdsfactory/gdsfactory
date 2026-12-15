@@ -1,9 +1,9 @@
-info:
-  components: 68
-name: cutback_bend_gdsfactorypcomponentsppcmspcutback_bend_Cb_73a3f7dd
+info: {}
+name: cutback_bend_Cbend_euler_Sstraight_SL5_R6_C5_CSstrip
 settings:
   cols: 5
   component: bend_euler
+  cross_section: strip
   rows: 6
   straight: straight
   straight_length: 5

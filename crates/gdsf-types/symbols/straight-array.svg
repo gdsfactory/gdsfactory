@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Straight waveguide array" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 10 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 30 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 50 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 70 H120"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="70" x2="-8" y2="70"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="50" x2="-8" y2="50"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="0" y1="30" x2="-8" y2="30"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="0" y1="10" x2="-8" y2="10"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o5" x1="120" y1="10" x2="128" y2="10"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o6" x1="120" y1="30" x2="128" y2="30"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o7" x1="120" y1="50" x2="128" y2="50"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o8" x1="120" y1="70" x2="128" y2="70"/>
+  </g>
+</svg>

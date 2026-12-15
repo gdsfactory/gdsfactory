@@ -1,6 +1,5 @@
-info:
-  length: 168.954
-name: transformer_concentric_secondary_W3_S3p1_D50_LMM2_LJM1_Vvia1_VS3
+info: {}
+name: transformer_concentric_secondary_W3_S3p1_D50_LMM2_LJM1_VS3_Vvia1
 settings:
   diameter: 50
   layer_jumper: M1

@@ -1,16 +1,32 @@
 info:
   doe_names:
-  - mmi1x2_gdsfactorypcomponentspmmispmmi1x2_WNone_WT1_LT10_e7347a11
-  - mmi1x2_gdsfactorypcomponentspmmispmmi1x2_WNone_WT1_LT10_970bc9eb
+  - mmi1x2_W0_WT1_LT10_LM100_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
+  - mmi1x2_W0_WT1_LT10_LM200_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
   doe_settings:
   - length_mmi: 100
   - length_mmi: 200
-name: pack_doe_grid_gdsfactorypcomponentspcontainersppack_doe_2a414c56
+name: pack_doe_grid_Dmmi1x2_Slength_mmi_DPFalse_F_WTFalse_S5_5_S_AXcenter_AYcenter_R0_MFalse_Ttext_rectangular_TP_TO_TA_TMFalse_TR0_L
 settings:
+  align_x: center
+  align_y: center
   do_permutations: false
   doe: mmi1x2
+  function: ''
+  labels: []
+  mirror: false
+  rotation: 0
   settings:
     length_mmi:
     - 100
     - 200
+  shape: []
+  spacing:
+  - 5
+  - 5
+  text: text_rectangular
+  text_anchors: []
+  text_mirror: false
+  text_offsets: []
+  text_prefix: ''
+  text_rotation: 0
   with_text: false

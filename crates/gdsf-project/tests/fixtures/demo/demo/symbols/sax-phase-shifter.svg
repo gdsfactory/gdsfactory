@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" data-port-domain="optical">
+<line stroke="black" stroke-width="1" fill="none" x1="0" y1="30" x2="20" y2="30"/>
+<rect stroke="black" stroke-width="1" fill="none" x="20" y="10" width="60" height="40"/>
+<line stroke="black" stroke-width="1" fill="none" x1="80" y1="30" x2="100" y2="30"/>
+<circle stroke="black" stroke-width="1" fill="none" cx="50" cy="30" r="10"/>
+<path stroke="black" stroke-width="1" fill="none" d="M50 15 V45"/>
+<line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" x1="0" y1="30" x2="-5" y2="30"/>
+<line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" x1="100" y1="30" x2="105" y2="30"/>
+</svg>

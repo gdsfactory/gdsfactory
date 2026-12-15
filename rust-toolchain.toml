@@ -1,0 +1,7 @@
+# Pin the toolchain so `just build`/`just test` work on a fresh checkout
+# instead of failing against an older active stable. The GPUI snapshots
+# (`gpui-pre =0.3.7`) need at least 1.95 (`std::hint::cold_path`); we pin
+# current stable so newer dependencies (e.g. ruff) are usable.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

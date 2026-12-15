@@ -1,91 +1,101 @@
-name: Release package
+name: Release
+
+# A `v*` tag builds the `gdsfactory` wheels and uploads them to PyPI with twine,
+# authenticated by the repository's `PYPI_USERNAME` / `PYPI_PASSWORD` secrets
+# (an API token: username `__token__`). Only compiled abi3 wheels are published,
+# one per platform; there is no sdist.
+#
+# The tag must name the version in `pyproject.toml` (`v10.0.0rc2` for
+# `10.0.0rc2`); `verify` rejects any other tag before anything is built.
+#
+# A pull request that edits this workflow builds the wheels without
+# publishing, so a broken build is caught before a tag finds it.
 on:
   push:
-    tags: "v*"
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
 permissions:
   contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_RELEASE_DEBUG: '0'
+
 jobs:
-  release_pypi:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags')
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: 3.x
-          cache-dependency-path: pyproject.toml
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-      - name: Install dependencies
+      - uses: actions/checkout@v4
+      - name: Check the tag against the package version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          python -m pip install --upgrade pip
-          pip install setuptools wheel twine
-      - name: Build and publish
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match pyproject.toml version $version (expected v$version)"
+            exit 1
+          fi
+
+  wheels:
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-latest
+            target: x86_64-apple-darwin
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      # Ruff's pinned Git dependencies contain paths beyond Win32's legacy
+      # 260-character limit; Cargo fetches them through Git for Windows with
+      # long paths enabled rather than its embedded Git client.
+      - name: Enable long Git paths for Cargo
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> $env:GITHUB_ENV
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: auto
+          args: --release --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish-pypi:
+    if: github.ref_type == 'tag'
+    needs: wheels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install twine
+      - run: twine check dist/*.whl
+      - name: Upload to PyPI
         env:
           TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
           TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-        run: |
-          make build
-          twine upload dist/*
-  release_docker:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags')
-    needs: release_pypi
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Select Docker tags
-        id: docker_tags
-        shell: bash
-        env:
-          DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/gdsfactory
-        run: |
-          release_version="${GITHUB_REF_NAME#v}"
-          if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$ ]]; then
-            echo "Unsupported release version: $release_version" >&2
-            exit 1
-          fi
-          release_channel=latest
-          if [[ "$release_version" =~ (a|b|rc)[0-9]+|\.dev[0-9]+ ]]; then
-            release_channel=prerelease
-          fi
-          echo "tags=${DOCKER_IMAGE}:${release_version},${DOCKER_IMAGE}:${release_channel}" >> "$GITHUB_OUTPUT"
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4.4.0
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-      - name: Login to DockerHub
-        uses: docker/login-action@v4.7.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build and push
-        id: docker_build
-        uses: docker/build-push-action@v7
-        with:
-          push: true
-          tags: ${{ steps.docker_tags.outputs.tags }}
-          file: .devcontainer/Dockerfile
-  release_environment:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-          cache: "pip"
-          cache-dependency-path: pyproject.toml
-      - name: Install dependencies
-        run: |
-          pip install .
-          pip freeze > requirements.txt
-      - name: Publish Latest Draft
-        run: |
-          gh release edit ${{ github.ref_name }} --draft=false
-          gh release upload ${{ github.ref_name }} requirements.txt --clobber
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: twine upload --non-interactive dist/*.whl

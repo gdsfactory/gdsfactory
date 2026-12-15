@@ -1,6 +1,6 @@
 info:
-  length: 2635.836
-name: spiral_gdsfactorypcomponentspspiralspspiral_L100_Bbend__8868a9e3
+  length: 3481.828
+name: spiral_L100_CSstrip_S3_NL6_Bbend_euler_Sstraight
 settings:
   bend: bend_euler
   cross_section: strip

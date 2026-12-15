@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Closed ring" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="80" r="40"/>
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="80" r="35"/>
+  <g class="ports">
+  </g>
+</svg>

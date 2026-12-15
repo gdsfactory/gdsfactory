@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Bent ring coupler" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 20 H10 C30 20 30 50 60 50 C90 50 90 20 110 20 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M25 80 V65 Q25 60 45 60 H75 Q95 60 95 65 V80"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="20" x2="-8" y2="20"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="25" y1="80" x2="25" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="95" y1="80" x2="95" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="120" y1="20" x2="128" y2="20"/>
+  </g>
+</svg>

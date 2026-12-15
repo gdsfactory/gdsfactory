@@ -1,0 +1,31 @@
+[package]
+name = "gdsf-sdk"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+gdsf-db = { path = "../gdsf-db" }
+gdsf-qr = { path = "../gdsf-qr" }
+gdsf-fonts = { path = "../gdsf-fonts" }
+gdsf-scan = { path = "../gdsf-scan" }
+gdsf-project = { path = "../gdsf-project" }
+gdsf-scene = { path = "../gdsf-scene" }
+gdsf-render = { path = "../gdsf-render" }
+gdsf-schematic-adapters = { path = "../gdsf-schematic-adapters" }
+gdsf-picyml = { path = "../gdsf-picyml" }
+gdsf-types = { path = "../gdsf-types" }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+heed = "0.22"
+tempfile = "3"
+
+# A canonical path without the Windows `\\?\` verbatim prefix, for the Klive
+# message the KLayout listener reads.
+#
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+dunce = "1"

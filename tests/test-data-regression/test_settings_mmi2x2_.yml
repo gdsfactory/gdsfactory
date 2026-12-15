@@ -1,5 +1,5 @@
 info: {}
-name: mmi2x2_gdsfactorypcomponentspmmispmmi2x2_WNone_WT1_LT10_d84946bc
+name: mmi2x2_W0_WT1_LT10_LM5p5_WM2p5_GM0p25_CSstrip_Ttaper_Sstraight
 settings:
   cross_section: strip
   gap_mmi: 0.25
@@ -7,5 +7,6 @@ settings:
   length_taper: 10
   straight: straight
   taper: taper
+  width: 0
   width_mmi: 2.5
   width_taper: 1

@@ -1,0 +1,10 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Supply" data-category="Analog">
+  <!-- Supply: a rail bar above a lead. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="80" x2="60" y2="30"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="36" y1="30" x2="84" y2="30"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="30" x2="60" y2="22"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="50" y1="22" x2="70" y2="22"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="60" y1="80" x2="60" y2="88" data-name="p"/>
+  </g>
+</svg>

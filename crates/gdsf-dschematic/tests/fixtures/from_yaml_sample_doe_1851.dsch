@@ -1,0 +1,26 @@
+name: mask
+instances:
+  mmi1x2_sweep:
+    component: pack_doe
+    settings:
+      doe: mmi1x2
+      do_permutations: true
+      spacing: 100
+      settings:
+        length_mmi:
+        - 2
+        - 100
+        width_mmi:
+        - 4
+        - 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

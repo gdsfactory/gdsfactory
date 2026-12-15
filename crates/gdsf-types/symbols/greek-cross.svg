@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="electrical" data-label="Greek cross with pads" data-category="Analog">
+  <path stroke-width="1" stroke="black" fill="none" d="M50 10 H70 V25 H85 V45 H70 V60 H50 V45 H35 V25 H50 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M60 10 V5 H5 V60 H15 V65 M35 35 H25 V55 H45 V65 M85 35 H95 V55 H75 V65 M60 60 V62 H105 V65"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="8" y="65" width="14" height="10"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="38" y="65" width="14" height="10"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="68" y="65" width="14" height="10"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="98" y="65" width="14" height="10"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M15 75 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M45 75 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M75 75 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M105 75 V80"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e1" x1="15" y1="80" x2="15" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e2" x1="45" y1="80" x2="45" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e3" x1="75" y1="80" x2="75" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e4" x1="105" y1="80" x2="105" y2="88"/>
+  </g>
+</svg>

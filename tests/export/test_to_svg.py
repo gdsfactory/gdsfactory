@@ -1,21 +1,21 @@
 import re
+
+import pytest
 from pathlib import Path
 
 import gdsfactory as gf
-from gdsfactory.config import GDSDIR_TEMP
 from gdsfactory.export.to_svg import to_svg
 from gdsfactory.typings import Layer
 
 
-def test_to_svg() -> None:
+def test_to_svg(tmp_path: Path) -> None:
     """Test the to_svg function to ensure it correctly generates an SVG file from a Component."""
     # Step 1: Create a simple component (rectangle) on a known layer
     test_layer: Layer = (1, 0)  # Example layer (10, 0)
     component = gf.c.grating_coupler_elliptical_trenches()
 
     # Step 2: Define the SVG filename within the temporary directory
-    GDSDIR_TEMP.mkdir(exist_ok=True, parents=True)
-    svg_filename: Path = GDSDIR_TEMP / "test_component.svg"
+    svg_filename: Path = tmp_path / "test_component.svg"
 
     # Step 3: Call the to_svg function
     to_svg(

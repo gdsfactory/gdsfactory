@@ -1,15 +1,17 @@
-info:
-  length: 662.761
-name: straight_heater_meander_gdsfactorypcomponentspwaveguide_6a9c8b6f
+info: {}
+name: straight_heater_meander_L300_S2_CSstrip_HW2p5_EL15_LHHEATER_R0_VSvia_stack_heater_mtop_PO-1_PO-1_HTL10_SW_TL10_N3
 settings:
   cross_section: strip
-  cross_section_heater: heater_metal
   extension_length: 15
   heater_taper_length: 10
   heater_width: 2.5
   layer_heater: HEATER
   length: 300
   n: 3
+  port_orientation1: -1
+  port_orientation2: -1
+  radius: 0
   spacing: 2
+  straight_widths: []
   taper_length: 10
   via_stack: via_stack_heater_mtop

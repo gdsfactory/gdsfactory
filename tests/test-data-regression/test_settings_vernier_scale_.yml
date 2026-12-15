@@ -1,10 +1,8 @@
 info: {}
-name: vernier_scale_gdsfactorypcomponentsppcmspvernier_scale__f7568b09
+name: vernier_scale_ND10_PM10_PV9p8_MW1_MHM20_MHV15_LMWG_LVSLAB150
 settings:
   layer_main: WG
-  layer_vernier:
-  - 2
-  - 0
+  layer_vernier: SLAB150
   mark_height_main: 20
   mark_height_vernier: 15
   mark_width: 1

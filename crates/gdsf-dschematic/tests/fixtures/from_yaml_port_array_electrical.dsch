@@ -1,0 +1,50 @@
+name: null
+instances:
+  t:
+    component: pad_array
+    settings:
+      port_orientation: 270
+      columns: 10
+      auto_rename_ports: true
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  b:
+    component: pad_array
+    settings:
+      port_orientation: 90
+      columns: 10
+      auto_rename_ports: true
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  t:
+    mirror: false
+    x: 500
+    dx: 0
+    y: 900
+    dy: 0
+    orientation: 0
+    anchor: null
+nets:
+- net:
+  - instance: t
+    port: e10-1
+  - instance: b
+    port: e1-10
+  route: electrical
+routes:
+  electrical:
+    routing_strategy: route_bundle
+    settings:
+      start_straight_length: 150
+      end_straight_length: 150
+      cross_section: metal_routing
+      allow_width_mismatch: true
+      sort_ports: true
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

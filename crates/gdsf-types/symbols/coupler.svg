@@ -1,0 +1,11 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Coupler" data-category="Photonics">
+  <!-- Directional coupler: two waveguides brought close in the middle. -->
+  <path stroke-width="1" stroke="black" d="M0,30 C30,30 45,37 60,37 C75,37 90,30 120,30" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M0,50 C30,50 45,43 60,43 C75,43 90,50 120,50" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="50" x2="-8" y2="50" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="30" x2="-8" y2="30" data-name="o2"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="30" x2="128" y2="30" data-name="o3"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="50" x2="128" y2="50" data-name="o4"/>
+  </g>
+</svg>

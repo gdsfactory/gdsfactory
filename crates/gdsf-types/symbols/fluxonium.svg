@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Fluxonium" data-category="Quantum">
+  <title>Fluxonium</title>
+  <g fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="1" stroke="black" fill="none" d="M5 40H20M100 40H115M20 40V12H28C28 -2 44 -2 44 12C44 -2 60 -2 60 12C60 -2 76 -2 76 12C76 -2 92 -2 92 12H100V66H71M49 66H20V40M20 40H51M69 40H100M51 30V50M69 30V50" />
+    <rect stroke-width="1" stroke="black" fill="none" x="49" y="55" width="22" height="22" />
+    <path stroke-width="1" stroke="black" fill="none" d="M49 55L71 77M49 77L71 55" />
+  </g>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="5" y1="40" x2="1" y2="40" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="115" y1="40" x2="119" y2="40" />
+</svg>

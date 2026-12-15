@@ -1,0 +1,34 @@
+"""dies.wafer: gdsfactory-compatible cells rebuilt with gdsfactory10."""
+
+
+import gdsfactory as gf
+
+
+def wafer(reticle="die", cols=(2, 6, 6, 8, 8, 6, 6, 2), xspacing=0.0, yspacing=0.0, die_name_col_row=False):
+    """Returns complete wafer. Useful for mask aligner steps.
+
+    Args:
+        reticle: spec for each wafer reticle.
+        cols: how many columns per row.
+        xspacing: optional spacing, defaults to reticle.xsize.
+        yspacing: optional spacing, defaults to reticle.ysize.
+        die_name_col_row: if True, die name is row_col, otherwise is a number
+
+    Notes:
+        A wafer of `reticle`s: `cols` dies per row, each row on a pitch of the
+        reticle's own size unless `xspacing`/`yspacing`. gdsfactory9 takes the
+        reticle as a spec and builds it once per die so each carries its number as
+        `die_name`; here it is resolved through the demo's `get_component`.
+    """
+    c = gf.Component("wafer")
+    xspacing = xspacing or gf.get_component(reticle).xsize
+    yspacing = yspacing or gf.get_component(reticle).ysize
+    i = 1
+    for col in range(len(cols)):
+        for row in range(cols[col]):
+            die_name = f"{col + 1}_{row + 1}" if die_name_col_row else str(i)
+            ref = c << gf.get_component(reticle, die_name=die_name)
+            ref.movex((row - cols[col] / 2) * xspacing)
+            ref.movey(col * yspacing)
+            i += 1
+    return c

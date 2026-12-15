@@ -24,6 +24,31 @@ def test_pack() -> None:
     assert c
 
 
+def test_pack_square_aspect_ratio() -> None:
+    """The default 1:1 pack fills a square.
+
+    The shelf used to size its row from one axis of the normalized aspect, so
+    equal squares fell into a column.
+    """
+    squares = [
+        gf.components.rectangle(size=(10, 10), port_type=None) for _ in range(16)
+    ]
+    packed = gf.pack(squares)[0]
+    ratio = packed.xsize / packed.ysize
+    assert 0.9 <= ratio <= 1.1
+
+
+def test_pack_respects_aspect_ratio() -> None:
+    """`aspect_ratio` is the bounding box's width:height."""
+    squares = [
+        gf.components.rectangle(size=(10, 10), port_type=None) for _ in range(16)
+    ]
+    wide = gf.pack(squares, spacing=1.25, aspect_ratio=(2, 1))[0]
+    tall = gf.pack(squares, spacing=1.25, aspect_ratio=(1, 2))[0]
+    assert 1.8 <= wide.xsize / wide.ysize <= 2.3
+    assert 0.4 <= tall.xsize / tall.ysize <= 0.6
+
+
 def test_pack_with_settings() -> None:
     """Test packing function with custom settings."""
     component_list = [

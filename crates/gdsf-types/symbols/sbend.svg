@@ -1,0 +1,8 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="S-bend" data-category="Photonics">
+  <!-- S-bend: a smooth S-curve between vertically offset ports. -->
+  <path stroke-width="1" stroke="black" d="M0,30 C40,30 80,50 120,50" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="30" x2="-8" y2="30" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="50" x2="128" y2="50" data-name="o2"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Contacted PN ring" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="90" r="40"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M90 20 V60 M150 20 V60 M100 80 H110 M105 75 V85 M130 100 H140"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="sig" data-domain="electrical" x1="150" y1="20" x2="150" y2="12"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="gnd" data-domain="electrical" x1="90" y1="20" x2="90" y2="12"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 info: {}
-name: grating_coupler_array_gdsfactorypcomponentspgrating_cou_1c646557
+name: grating_coupler_array_GCgrating_coupler_elliptical_P127_N6_PNo1_R-90_WLFalse_CSstrip_STGS10_CTrue_R0_Bbend_euler_MGCFalse
 settings:
   bend: bend_euler
   centered: true
@@ -9,6 +9,7 @@ settings:
   n: 6
   pitch: 127
   port_name: o1
+  radius: 0
   rotation: -90
   straight_to_grating_spacing: 10
   with_loopback: false

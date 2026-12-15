@@ -1,0 +1,237 @@
+"""Tests for the gdsfactory `@cell` arguments gdsf honours.
+
+Expected values are gdsfactory 9.51's, from running the same cells there.
+Runs under `just python-test`.
+"""
+
+import warnings
+
+import pytest
+
+import gdsfactory as gf
+
+
+@pytest.fixture(autouse=True)
+def _store(tmp_path):
+    gf.open_store(str(tmp_path / "store.gdsf"))
+
+
+def _two_ports(component, first="o1", second="o2"):
+    component.add_port(first, center=(0, 0), width=1, orientation=180, layer=(1, 0))
+    component.add_port(second, center=(10, 0), width=1, orientation=0, layer=(1, 0))
+    return component
+
+
+def test_post_process_runs_in_order():
+    order = []
+
+    def first(c):
+        order.append("first")
+        c.info["pp"] = "first"
+        c.add_polygon([(0, 0), (1, 0), (1, 1)], layer=(2, 0))
+
+    def second(c):
+        order.append("second")
+        c.info["pp"] = "second"
+
+    @gf.cell(post_process=[first, second])
+    def processed() -> gf.Component:
+        return gf.Component()
+
+    c = processed()
+    assert order == ["first", "second"]
+    assert dict(c.info) == {"pp": "second"}
+    assert len(c.get_polygons()) == 1
+
+
+def test_post_process_runs_once_per_build():
+    calls = []
+
+    @gf.cell(post_process=[calls.append])
+    def once(length: float = 1.0) -> gf.Component:
+        return gf.Component()
+
+    once()
+    once()
+    once(length=2.0)
+    assert len(calls) == 2
+
+
+def test_duplicate_port_names_raise():
+    @gf.cell
+    def duplicated() -> gf.Component:
+        return _two_ports(gf.Component(), "o1", "o1")
+
+    with pytest.raises(ValueError, match="Found duplicate port names: o1: 2"):
+        duplicated()
+
+
+def test_check_ports_false_keeps_duplicate_port_names():
+    @gf.cell(check_ports=False)
+    def duplicated() -> gf.Component:
+        return _two_ports(gf.Component(), "o1", "o1")
+
+    assert [p.name for p in duplicated().ports] == ["o1", "o1"]
+
+
+def test_ports_definition_matching_passes():
+    @gf.cell(ports={"left": ["o1"], "right": ["o2"]})
+    def declared() -> gf.Component:
+        return _two_ports(gf.Component())
+
+    assert [p.name for p in declared().ports] == ["o1", "o2"]
+
+
+def test_ports_definition_on_the_wrong_side_raises():
+    @gf.cell(ports={"left": ["o2"], "right": ["o1"]})
+    def swapped() -> gf.Component:
+        return _two_ports(gf.Component())
+
+    with pytest.raises(ValueError, match="defines ports, but they do not match"):
+        swapped()
+
+
+def test_ports_definition_without_check_ports_checks_names_only():
+    @gf.cell(ports={"left": ["o2"], "right": ["o1"]}, check_ports=False)
+    def swapped() -> gf.Component:
+        return _two_ports(gf.Component())
+
+    assert [p.name for p in swapped().ports] == ["o1", "o2"]
+
+
+def test_ports_definition_with_a_wrong_count_raises():
+    @gf.cell(ports={"left": ["o1"]})
+    def extra() -> gf.Component:
+        return _two_ports(gf.Component())
+
+    with pytest.raises(ValueError, match="defines ports, but they do not match"):
+        extra()
+
+
+def test_honoured_arguments_do_not_warn():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+
+        @gf.cell(
+            check_ports=False,
+            post_process=[],
+            ports={"left": ["o1"], "right": ["o2"]},
+        )
+        def honoured() -> gf.Component:
+            return gf.Component()
+
+    assert [str(w.message) for w in caught] == []
+
+
+def test_tags_none_is_no_tags():
+    @gf.cell(tags=None)
+    def untagged() -> gf.Component:
+        return gf.Component()
+
+    assert untagged.tags == ()
+    assert untagged() is not None
+
+
+def test_register_factory_false_builds():
+    @gf.cell(register_factory=False)
+    def unregistered(a: int = 1) -> gf.Component:
+        c = gf.Component()
+        c.add_polygon([(0, 0), (1, 0), (1, 1)], layer=(1, 0))
+        return c
+
+    assert unregistered() is not unregistered(a=2)
+
+
+def test_vcell_is_cell_with_a_warning():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+
+        @gf.vcell(basename="renamed", tags=("t",))
+        def virtual() -> gf.Component:
+            return gf.Component()
+
+        @gf.vcell
+        def bare() -> gf.Component:
+            return gf.Component()
+
+    assert [str(w.message) for w in caught] == [
+        "gdsfactory10 has no virtual cells; `vcell` is `cell`, use `@gf.cell`"
+    ] * 2
+    assert not hasattr(virtual, "is_gf_vcell")
+    assert not hasattr(virtual, "is_gf_cell")
+    assert virtual.cell_name.endswith(".renamed")
+    assert virtual.tags == ("t",)
+    assert bare() is not None
+
+
+def test_schematic_cell_forwards_its_arguments():
+    @gf.schematic_cell(basename="renamed_schematic")
+    def drawn() -> gf.Component:
+        return gf.Component()
+
+    assert drawn.is_gf_schematic_cell
+    assert drawn.cell_name.endswith(".renamed_schematic")
+
+
+def test_cell_with_module_name_forwards_its_arguments():
+    @gf.cell_with_module_name(tags=("t",))
+    def qualified() -> gf.Component:
+        return gf.Component()
+
+    assert qualified.tags == ("t",)
+
+
+def test_snap_ports_still_warns():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+
+        @gf.cell(snap_ports=False)
+        def unsnapped() -> gf.Component:
+            return gf.Component()
+
+    assert len(caught) == 1
+    assert "snap_ports" in str(caught[0].message)
+    assert "removed" in str(caught[0].message)
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        {"info": {"a": 1}},
+        {"set_settings": False},
+        {"lvs_equivalent_ports": [["o1", "o2"]]},
+        {"schematic_function": lambda: None},
+    ],
+)
+def test_removed_arguments_warn_and_are_dropped(argument):
+    (name,) = argument
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+
+        @gf.cell(**argument)
+        def dropped(a: int = 1) -> gf.Component:
+            return gf.Component()
+
+    assert len(caught) == 1
+    assert name in str(caught[0].message)
+    c = dropped(a=3)
+    assert dict(c.info) == {}
+    assert dict(c.settings) == {"a": 3}
+
+
+def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(tmp_path):
+    # `snap_ports` is removed: the stored port keeps its exact centre, and the
+    # GDS writer puts it on the database grid.
+    gf.open_store(str(tmp_path / "store.gdsf"))
+
+    @gf.cell
+    def off_grid_port() -> gf.Component:
+        c = gf.Component()
+        c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
+        c.add_port(name="o1", center=(0.0004, 0.5), width=0.5, orientation=180, layer=(1, 0))
+        return c
+
+    component = off_grid_port()
+    assert component.ports["o1"].center == (0.0004, 0.5)
+    gdspath = component.write_gds(tmp_path / "off_grid_port.gds")
+    assert gf.import_gds(gdspath).ports["o1"].center == (0.0, 0.5)

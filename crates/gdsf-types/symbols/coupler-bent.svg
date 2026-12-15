@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Bent directional coupler" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 50 H15 C35 50 35 20 60 20 C85 20 85 50 105 50 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 65 H15 C35 65 35 30 60 30 C85 30 85 65 105 65 H120"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="50" x2="-8" y2="50"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="65" x2="-8" y2="65"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="120" y1="50" x2="128" y2="50"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="120" y1="65" x2="128" y2="65"/>
+  </g>
+</svg>

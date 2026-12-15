@@ -1,0 +1,109 @@
+"""`route_quad`: a quadrilateral polygon between two ports.
+
+Ported from gdsfactory9's `route_quad` (phidl's): the four port-edge corners,
+sorted by angle about their centroid to a convex polygon, added on `layer`. A
+polygon, not a bends-and-straights route.
+
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from gdsfactory._gdsf import Component
+    from gdsfactory.typings import LayerSpec, Port
+
+
+import math
+
+import gdsfactory as gf
+
+from gdsfactory._migration import mirrors
+
+
+def _center(port) -> tuple[float, float]:
+    center = getattr(port, "center", None)
+    if center is not None:
+        return (float(center[0]), float(center[1]))
+    return (float(port.x), float(port.y))
+
+
+def _port_width(port, override) -> float:
+    if override is not None:
+        return float(override)
+    width = getattr(port, "width", None)
+    if width:
+        return float(width)
+    cross_section = getattr(port, "cross_section", None)
+    if isinstance(cross_section, dict):
+        params = cross_section.get("params", {})
+        if "width" in params:
+            return float(params["width"])
+    raise ValueError("route_quad needs a width1/width2, or a port carrying a width")
+
+
+def _edges(port, width):
+    """The two corners across the port's face, `width` apart (a port's edge)."""
+    theta = math.radians(float(port.angle))
+    across = (-math.sin(theta), math.cos(theta))
+    x, y = _center(port)
+    half = width / 2
+    return (x + across[0] * half, y + across[1] * half), (
+        x - across[0] * half,
+        y - across[1] * half,
+    )
+
+
+@mirrors(
+    "gdsfactory.routing.route_quad",
+    removed={
+        "manhattan_target_step": "gdsfactory9's has no effect: both of its branches add the same four-vertex polygon",
+    },
+)
+def route_quad(
+    component: Component,
+    port1: Port,
+    port2: Port,
+    width1: float | None = None,
+    width2: float | None = None,
+    layer: LayerSpec = (1, 0),
+) -> None:
+    """Route a quadrilateral polygon between two ports, as `gf.routing.route_quad`.
+
+    `layer` is a resolved `(layer, datatype)` pair. Widths default to the ports'
+    cross-section widths.
+
+    Args:
+        component: Component to add the route to.
+        port1: Port to start route. port2 : Port objects to end route.
+        port2: End port.
+        width1: Width of quadrilateral at ports. If None, uses port widths.
+        width2: Width of quadrilateral at ports. If None, uses port widths.
+        layer: Layer to put the route on.
+
+    gdsfactory9 Args:
+        manhattan_target_step: [removed] gdsfactory9's has no effect: both of its branches add the same four-vertex polygon.
+
+    Returns:
+        None.
+
+    Example:
+        ```gdsf
+        import gdsfactory as gf
+
+        c = gf.Component()
+        p1 = c << gf.components.pad()
+        p2 = c << gf.components.pad()
+        p2.move((200, 120))
+        gf.routing.route_quad(c, p1.ports["e3"], p2.ports["e1"], layer=(49, 0))
+        c.plot()
+        ```
+    """
+    vertices = list(_edges(port1, _port_width(port1, width1))) + list(
+        _edges(port2, _port_width(port2, width2))
+    )
+    cx = sum(v[0] for v in vertices) / 4
+    cy = sum(v[1] for v in vertices) / 4
+    vertices.sort(key=lambda v: math.atan2(v[0] - cx, v[1] - cy))
+    component.add_polygon(vertices, layer)
+    component.record_route_connect(port1, port2)

@@ -1,0 +1,550 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            -160,
+            300
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "o2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            520,
+            420
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "GND",
+      "definition": "demo.models.circulox.ground",
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            200
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "VDD",
+      "definition": "demo.models.circulox.voltage_source",
+      "params": {
+        "V": 5.0,
+        "delay": 0.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            0
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "VIN",
+      "definition": "demo.models.circulox.voltage_source",
+      "params": {
+        "V": 2.0,
+        "delay": 0.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            200,
+            0
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "M1",
+      "definition": "demo.models.circulox.pmos",
+      "params": {
+        "Kp": 0.00002,
+        "L": 1e-6,
+        "Vth": -1.0,
+        "W": 0.00002,
+        "lam": 0.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            120,
+            120
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "R1",
+      "definition": "demo.models.circulox.resistor",
+      "params": {
+        "R": 1000.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            280,
+            120
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "vdd",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "VDD",
+            "port": "p1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "M1",
+            "port": "s"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o1",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "VIN",
+            "port": "p1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "M1",
+            "port": "g"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o2",
+      "terminals": [
+        {
+          "Interface": "o2"
+        },
+        {
+          "Port": {
+            "instance": "M1",
+            "port": "d"
+          }
+        },
+        {
+          "Port": {
+            "instance": "R1",
+            "port": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gnd",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "VDD",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "VIN",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "R1",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "GND",
+            "port": "p1"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "gnd": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VDD",
+                  "port": "p2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p2"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                130,
+                40
+              ],
+              [
+                130,
+                -20
+              ],
+              [
+                330,
+                -20
+              ],
+              [
+                330,
+                40
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "R1",
+                  "port": "p2"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                380,
+                40
+              ],
+              [
+                380,
+                250
+              ],
+              [
+                320,
+                250
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "R1",
+                  "port": "p2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                320,
+                290
+              ],
+              [
+                140,
+                290
+              ],
+              [
+                140,
+                230
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "o1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "M1",
+                  "port": "g"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                170,
+                40
+              ],
+              [
+                170,
+                100
+              ],
+              [
+                0,
+                100
+              ],
+              [
+                0,
+                260
+              ],
+              [
+                110,
+                260
+              ],
+              [
+                110,
+                170
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "o2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "M1",
+                  "port": "d"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "R1",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                180,
+                230
+              ],
+              [
+                250,
+                230
+              ],
+              [
+                250,
+                100
+              ],
+              [
+                320,
+                100
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o2"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "M1",
+                  "port": "d"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "vdd": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VDD",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "M1",
+                  "port": "s"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                -10,
+                40
+              ],
+              [
+                -10,
+                90
+              ],
+              [
+                180,
+                90
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

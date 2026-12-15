@@ -9,7 +9,7 @@ info:
   turns_primary: 3
   turns_secondary: 3
   width: 10
-name: stacked_transformer_gdsfactorypcomponentspanalogptransf_5c77bf46
+name: stacked_transformer_DO150_N3_N3_S8_W10_S2_CTPFalse_CTSFalse_VE0_PS0_VPvia3_VSvia1_R0p5777_I3p3303e-11_APFalse_PD180_PW4_PS2_LWPM4_LCPM3_LWSM2_LCSM1_LP
 settings:
   N1: 3
   N2: 3
@@ -17,17 +17,20 @@ settings:
   center_tap_primary: false
   center_tap_secondary: false
   d_out: 150
-  inductance: 0
+  inductance: 0.0
   layer_crossing_primary: M3
   layer_crossing_secondary: M1
+  layer_winding_primary: M4
   layer_winding_secondary: M2
   layers_pgs: []
   pgs_diameter: 180
   pgs_spacing: 2
   pgs_width: 4
+  port_spacing: 0
   resistance: 0.578
   sides: 8
   spacing: 2
+  via_extent: 0
   via_primary: via3
   via_secondary: via1
   width: 10

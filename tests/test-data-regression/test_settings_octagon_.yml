@@ -1,7 +1,6 @@
 info: {}
-name: regular_polygon_gdsfactorypcomponentspshapespregular_po_2dfc6ff4
+name: octagon_SL10_PW0_LWG
 settings:
   layer: WG
-  port_type: placement
+  port_width: 0
   side_length: 10
-  sides: 8

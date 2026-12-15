@@ -1,11 +1,6 @@
 info:
   length: 10
-  route_info_length: 10
-  route_info_strip_length: 10
-  route_info_type: strip
-  route_info_weight: 10
-  width: 0.5
-name: straight_gdsfactorypcomponentspwaveguidespstraight_L10__f2286423
+name: straight_L10_N2_CSstrip_WNone_PTNone
 settings:
   cross_section: strip
   length: 10

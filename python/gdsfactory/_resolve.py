@@ -1,0 +1,249 @@
+"""Spec normalization in front of the extension's resolution.
+
+A cell or cross-section name, gdsfactory9's dict spec or a stored reference is
+resolved by the extension (`_gdsf.resolve_cell_name`, `_gdsf.rehydrate`, …);
+what stays here is the Python side of it — gdsfactory9's spec shapes, and
+importing the SDK library when a short name is not otherwise resolvable.
+
+"""
+
+from __future__ import annotations
+
+from gdsfactory import _gdsf
+from gdsfactory._gdsf import Component
+from gdsfactory._gdsf import extrude as _rust_extrude
+from typing import Any
+import importlib
+import importlib.machinery
+import importlib.util
+import sys
+from gdsfactory._session import _store
+
+def _resolve_cell_name(name: str) -> str:
+    """The fully qualified name a cell-factory `name` stands for: itself when the store knows it, else the one cell factory with that
+    leaf. The resolution is the extension's (`_gdsf.resolve_cell_name`, which
+    prefers the calling cell's package, then the open project's, then the SDK
+    library); what stays here is importing the library when nothing this
+    process can see matches.
+
+    Importing `gdsfactory.components` executes every mirrored module — 350 ms
+    measured — so it happens only when the name is not already
+    resolvable. A package whose body has not finished binds nothing, while its
+    **subpackages** are what declare the factories, so they are walked too.
+
+    """
+    qualified = _gdsf.resolve_cell_name(name)
+    if qualified is not None:
+        return qualified
+    importlib.import_module("gdsfactory.components")
+    qualified = _gdsf.resolve_cell_name(name, process=True)
+    if qualified is not None:
+        return qualified
+    import pkgutil
+
+    package = sys.modules.get("gdsfactory.components")
+    for _finder, module_name, _ispkg in pkgutil.iter_modules(
+        getattr(package, "__path__", []), "gdsfactory.components."
+    ):
+        try:
+            importlib.import_module(module_name)
+        except Exception:  # a category that cannot load is not this name
+            continue
+    qualified = _gdsf.resolve_cell_name(name, process=True)
+    if qualified is None:
+        raise ValueError(f"no cell factory named {name!r}")
+    return qualified
+
+
+def _resolve_cross_section_name(name: str) -> str:
+    """The fully qualified name a cross-section `name` stands for, as the
+    extension resolves it: itself
+    when it has a dot, else the one cross-section factory with that leaf, the
+    store's and this process's, preferring the open project's package; a name
+    nothing matches comes back unchanged, for the caller's library fallback.
+
+    """
+    return _gdsf.resolve_cross_section_name(name)
+
+
+def get_component(component, *args, settings=None, **kwargs):
+    """Resolve a cell factory and call it, returning its `Component`.
+
+    `component` is a callable (called with the arguments), a name — a fully
+    qualified `module.qualname`, or a short name unique among the store's cell
+    factories — or gdsfactory9's dict `ComponentSpec`: the name
+    under `component` (or `function`) with its own settings nested under
+    `settings`, which `kwargs` override and the `settings` argument overrides in
+    turn. It is also gdsfactory10's own serialized reference
+    `{"kind": "cell", "definition": …, "params": {…}}`, the shape a cell
+    setting or a circuit records: the definition is resolved at
+    the recorded parameters, with the same overrides. Resolved through the store,
+    never a PDK.
+
+    """
+    from gdsfactory.pdk import _check_spec_keys, _resolve_factory, component_settings
+
+    if isinstance(component, Component):
+        return component
+    if isinstance(component, dict):
+        if "definition" in component:
+            return _resolve_component_reference(component, args, kwargs, settings)
+        _check_spec_keys(component, component_settings)
+        name = component.get("component") or component.get("function")
+        if name is None:
+            raise ValueError(f"neither 'component' nor 'function' in {component!r}")
+        merged = dict(component.get("settings") or {})
+        merged.update(kwargs)
+        merged.update(settings or {})
+        return get_component(name, *args, **merged)
+    if callable(component):
+        return component(*args, **kwargs)
+    if not isinstance(component, str):
+        raise TypeError(f"get_component expects a name or a callable, got {type(component).__name__}")
+    merged = dict(kwargs)
+    merged.update(settings or {})
+    return _resolve_factory(component)(*args, **merged)
+
+
+_rehydrate = _gdsf.rehydrate
+"""The inverse of `_param`, in the extension: a
+boundary-form reference dict becomes the object it names — a cross-section
+factory call, or a sub-cell — before a body runs."""
+
+
+def _resolve_component_reference(reference, args=(), kwargs=None, settings=None):
+    """A recorded cell reference resolved to its `Component`, its parameters bound.
+
+    gdsfactory10's own serialized reference — the `{kind: cell, definition, params}` a
+    cell setting or a circuit records — is what a consumer of
+    settings carries; this is its public inverse, the same resolution `_rehydrate`
+    performs at the build boundary. `kwargs` and `settings` override the recorded
+    parameters, but only a **named** factory is re-parametrizable: an anonymous,
+    content-addressed cell is its parameters, so an override, or the recorded
+    params themselves, is a `ValueError` rather than a silent drop.
+
+    """
+    kind = reference.get("kind", "cell")
+    if kind != "cell":
+        raise ValueError(f"not a cell reference: {kind!r}")
+    definition = reference["definition"]
+    recorded = {
+        name: _rehydrate(value)
+        for name, value in (reference.get("params") or {}).items()
+    }
+    overrides = dict(kwargs or {})
+    overrides.update(settings or {})
+    wrapper = _gdsf.factory(definition, "cell")
+    if wrapper is None and "@" not in definition:
+        # A named factory not imported yet: resolve and import it, as
+        # `get_component` does for a name.
+        from gdsfactory.pdk import _resolve_factory
+
+        wrapper = _resolve_factory(definition)
+    if wrapper is not None:
+        bound = dict(recorded)
+        bound.update(overrides)
+        return wrapper(*args, **bound)
+    # An anonymous, content-addressed cell only the store holds, and its
+    # parameters are its identity.
+    if args or overrides or recorded:
+        raise ValueError(
+            f"component {definition!r} is an anonymous cell; "
+            "its parameters cannot be replaced"
+        )
+    loaded = _store().load_component(definition)
+    if loaded is None:
+        raise ValueError(f"unknown component {definition!r}")
+    return loaded
+
+
+# --- routing -----------------------------------------------------
+
+
+def _cross_section_reference(cross_section) -> dict:
+    """The reference a bound profile carries, or the built-in from its core band."""
+    if isinstance(cross_section, dict):
+        # gdsfactory's **dict spec**: a name plus settings, or a bare
+        # `{definition, params}` reference. Every other spec goes through
+        # `get_cross_section`; a dict reaching
+        # `port_reference()` below was an `AttributeError` — and, in the Rust
+        # resolver, an infinite recursion that segfaulted (entry 14).
+        from gdsfactory.pdk import get_cross_section
+
+        cross_section = get_cross_section(cross_section)
+    elif isinstance(cross_section, str):
+        from gdsfactory.pdk import get_cross_section
+
+        cross_section = get_cross_section(cross_section)
+    elif callable(cross_section):
+        # A profile factory (or a partially applied one): call it.
+        cross_section = cross_section()
+    # The built-in's numbers are database units -- a reference is an identity,
+    # not a coordinate -- so the extension builds it.
+    return dict(cross_section.port_reference())
+
+
+_resolve_cross_section = _gdsf.resolve_cross_section
+"""A stored cross-section reference resolved to its profile, in the extension."""
+
+
+def _as_cross_section(value):
+    """A `CrossSection`, or the spec/reference that names one, as a `CrossSection`.
+
+    A route endpoint arrives as a boundary reference; a caller building a
+    `Spine` directly may pass a `CrossSection`, a name (e.g. `"strip"`), a
+    factory, or a spec dict. `None` is the built-in strip."""
+    from gdsfactory.pdk import get_cross_section
+
+    if value is None:
+        return get_cross_section("strip")
+    if isinstance(value, dict) and "definition" in value:
+        return _resolve_cross_section(value)
+    return get_cross_section(value)
+
+
+def _resolve_pcell(reference):
+    """The factory a component reference names, with its recorded parameters bound.
+
+    A reference whose parameters are not empty is a **partially applied** call —
+    a router's straight built on the route's own profile, say — so they are
+    bound here rather than dropped. An anonymous content-addressed cell stored
+    in the session resolves to a zero-argument callable returning that cell.
+
+    """
+    import functools
+
+    wrapper = _gdsf.factory(reference["definition"], "cell")
+    if wrapper is None:
+        loaded = _store().load_component(reference["definition"])
+        if loaded is not None:
+            return lambda _cell=loaded: _cell
+        raise ValueError(f"unknown component {reference['definition']!r}")
+    params = reference.get("params") or {}
+    if not params:
+        return wrapper
+    return functools.partial(
+        wrapper, **{name: _rehydrate(value) for name, value in params.items()}
+    )
+
+
+def _cross_section_ref(value):
+    """A profile's kind-tagged reference, from a `CrossSection` or a reference."""
+    if value is None:
+        return None
+    return _cross_section_reference(value) if hasattr(value, "port_reference") else value
+
+
+# `extrude` accepts a cross-section name as well as a `CrossSection`, as
+# gdsfactory's specs do; the Rust binding takes the object.
+
+
+def extrude(component: Any, cross_section: Any, points: Any, **kwargs: Any) -> Any:
+    """gdsfactory10's `extrude`: `cross_section` is a `CrossSectionSpec`.
+
+    A name, a factory, a profile, gdsfactory9's dict spec (`{'cross_section':
+    'strip', 'settings': {...}}`) or gdsfactory10's own boundary-form reference dict.
+    """
+    from gdsfactory.pdk import get_cross_section
+
+    return _rust_extrude(component, get_cross_section(_rehydrate(cross_section)), points, **kwargs)

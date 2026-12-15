@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Dual-polarization grating" data-category="Photonics" data-port-domain="optical">
+  <rect stroke="black" stroke-width="1" fill="none" x="80" y="40" width="80" height="80"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M100 40 V120"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M120 40 V120"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M140 40 V120"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M80 60 H160"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M80 80 H160"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M80 100 H160"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 80 H80 M120 160 V120 M160 80 H240 M200 70 L210 80 L200 90"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="vertical_te" data-domain="optical" x1="240" y1="80" x2="248" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="80" x2="-8" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="120" y1="160" x2="120" y2="168"/>
+  </g>
+</svg>

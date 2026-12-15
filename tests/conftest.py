@@ -1,118 +1,87 @@
-import pathlib
-import platform
-import warnings
-from collections.abc import Callable
-from functools import partial
-from typing import Any, Literal
+"""Give each pytest-xdist worker its own gdsf store.
 
-import kfactory as kf
+The suite runs under pytest-xdist (`pytest -n <workers>`). The gdsf store
+admits one writer at a time across processes, so a store shared by the workers
+makes the parallel run race:
+a worker's concurrent registration or clear becomes visible to another and a
+cross-section can read back as unknown. Each worker opens a temporary store of
+its own. `PYTEST_XDIST_WORKER` names the worker and is **absent** for a
+single-process run, which keeps the default store.
+
+"""
+
+import os
+import pathlib
+import tempfile
+
 import pytest
 from hypothesis import settings
-from pytest_regressions.file_regression import FileRegressionFixture
 
-from gdsfactory.config import CONF, PATH
+import gdsfactory as gf
 
-settings.register_profile("default", max_examples=200)
+# gdsf's first build (opening the store, scanning the project) can take longer
+# than hypothesis's 200 ms deadline while a later build is sub-millisecond.
+settings.register_profile("default", max_examples=200, deadline=None)
 settings.load_profile("default")
 
+_TESTS_DIR = pathlib.Path(__file__).resolve().parent
+_REPO_DIR = _TESTS_DIR.parent
 
-@pytest.fixture(scope="session", autouse=True)
-def activate_generic_pdk() -> None:
-    """Activate the generic PDK for all tests."""
-    from gdsfactory.gpdk import PDK
-
-    PDK.activate()
-
-    # Don't embed klayout version/context info in GDS files,
-    # so that binary comparisons are stable across environments.
-    CONF.write_kfactory_settings = False
-
-    CONF.on_placer_error = "warning"
-    CONF.on_collision = "warning"
-
-    return
-
-
-@pytest.fixture
-def kcl(request: pytest.FixtureRequest) -> kf.KCLayout:
-    """Create a per-test KCLayout namespace for parallel test isolation."""
-    from kfactory.kcell import clean_name
-
-    return kf.KCLayout(name=clean_name(request.node.name))
-
-
-def _layout_xor(
-    obtained_filename: pathlib.Path,
-    expected_filename: pathlib.Path,
-    tolerance: int = 0,
-    raises: Literal["error", "warning"] = "error",
-) -> None:
-    """Compare two GDS/OAS files using KLayout's LayoutDiff.
-
-    Compares the entire GDS (not just shapes), including metadata.
-    """
-    diff = kf.kdb.LayoutDiff()
-    ly_a = kf.kdb.Layout()
-    ly_a.read(str(obtained_filename))
-    ly_b = kf.kdb.Layout()
-    ly_b.read(str(expected_filename))
-
-    flags = (
-        kf.kdb.LayoutDiff.Verbose
-        | kf.kdb.LayoutDiff.WithMetaInfo
-        | kf.kdb.LayoutDiff.NoLayerNames
+_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
+if _WORKER:
+    gf.open_store(
+        os.path.join(tempfile.mkdtemp(prefix=f"gdsf-sdk-{_WORKER}-"), "store.gdsf")
     )
 
-    if not diff.compare(ly_a, ly_b, flags=flags, tolerance=tolerance):
-        match raises:
-            case "error":
-                raise AssertionError(
-                    f"Layouts {str(obtained_filename)!r} and {str(expected_filename)!r} differ!"
-                )
-            case "warning":
-                warnings.warn(
-                    f"Layouts {str(obtained_filename)!r} and {str(expected_filename)!r} differ!",
-                    stacklevel=3,
-                )
 
+@pytest.fixture(autouse=True)
+def _restore_store():
+    """Restore the active store when a test opens a temporary or project store.
 
-@pytest.fixture
-def gds_regression(
-    file_regression: FileRegressionFixture,
-) -> Callable[[kf.ProtoTKCell[Any]], None]:
-    """Regression test fixture that compares the entire GDS file, not just shapes.
-
-    Uses file_regression to store/compare raw GDS bytes, with XOR-based
-    comparison on failure to detect geometry differences.
+    Tests that call `gf.open_store(...)` inside a temporary directory with a
+    `pyproject.toml` otherwise leave `_PROJECT_ROOT`, the declared grid, and
+    the `write_gds` project prefix pointing at that fixture for later tests in
+    the same worker process.
     """
-    saveopts = kf.save_layout_options()
+    from gdsfactory import _gdsf, _session
 
-    # Stricter on Linux (CI), warn on other platforms
-    raises: Literal["error", "warning"] = (
-        "error" if platform.system() == "Linux" else "warning"
+    prev_session = _gdsf.current_session()
+    prev_store_path = _session._STORE_PATH
+    prev_project_root = _session._PROJECT_ROOT
+    prev_pinned = _session._PINNED_STORE
+    prev_library = _session._ACTIVE_LIBRARY
+    yield
+    changed = (
+        _session._PINNED_STORE != prev_pinned
+        or _session._PROJECT_ROOT != prev_project_root
+        or _session._ACTIVE_LIBRARY != prev_library
+        or (prev_session is not None and _gdsf.current_session() is not prev_session)
     )
-
-    def _check(
-        c: kf.ProtoTKCell[Any],
-        tolerance: int = 0,
-    ) -> None:
-        c.kcl.layout.clear_meta_info()
-
-        file_regression.check(
-            c.write_bytes(saveopts, convert_external_cells=True),
-            binary=True,
-            extension=".gds",
-            check_fn=partial(_layout_xor, tolerance=tolerance, raises=raises),
-        )
-
-    return _check
+    if changed:
+        _session._flush()
+        _session._STORE_PATH = prev_store_path
+        _session._PROJECT_ROOT = prev_project_root
+        _session._PINNED_STORE = prev_pinned
+        _session._ACTIVE_LIBRARY = prev_library
+        _session._install_declared_dbu(prev_project_root)
+        if prev_session is not None:
+            _gdsf.set_current_session(prev_session, prev_project_root)
+        else:
+            _gdsf.open_pooled_session(
+                _session._store_path(), prev_project_root, replace=True
+            )
 
 
 @pytest.fixture(scope="session")
 def datadir() -> pathlib.Path:
-    return PATH.repo / "tests/test-data-regression"
+    return _TESTS_DIR / "test-data-regression"
 
 
 @pytest.fixture(scope="session")
 def original_datadir() -> pathlib.Path:
-    return PATH.repo / "tests/test-data-regression"
+    return _TESTS_DIR / "test-data-regression"
+
+
+@pytest.fixture(scope="session")
+def gds_ref() -> pathlib.Path:
+    return _REPO_DIR / "vendor" / "gdsfactory-test-data" / "gds"

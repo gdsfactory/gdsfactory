@@ -1,0 +1,2424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gdsfactory · Parity Triage</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1c222d;
+    --border: #2a3242;
+    --text: #e6ebf2;
+    --muted: #8b97ab;
+    --accent: #60a5fa;
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.14);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.14);
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, 0.14);
+    --blue-bg: rgba(96, 165, 250, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .brand code { font-family: var(--mono); font-size: 12px; color: var(--muted); font-weight: 400; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .source-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-right: 6px; }
+  .pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--panel-2);
+    font-family: var(--mono);
+  }
+  .pill.on { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: var(--green-bg); }
+
+  .btn {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 13px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover:not(:disabled) { border-color: #46536b; background: #232b39; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 500; }
+  .btn.primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn.danger { background: var(--red-bg); border-color: rgba(248, 113, 113, 0.45); color: var(--red); }
+  .btn.danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.24); }
+  .btn.sm { padding: 4px 8px; font-size: 12px; }
+
+  .layout { display: flex; flex: 1; min-height: 0; }
+
+  aside {
+    width: 340px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 10px 10px 6px; }
+  .tab {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 9px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; text-align: left;
+  }
+  .tab:hover { background: var(--panel-2); color: var(--text); }
+  .tab.active { background: var(--panel-2); border-color: var(--border); color: var(--text); font-weight: 600; }
+  .tab.wide { grid-column: span 2; }
+  .count {
+    font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.07); color: var(--muted);
+  }
+  .count.red { background: var(--red-bg); color: var(--red); }
+  .count.amber { background: var(--amber-bg); color: var(--amber); }
+  .count.blue { background: var(--blue-bg); color: var(--accent); }
+  .count.purple { background: rgba(192, 132, 252, 0.14); color: #c084fc; }
+  .count.green { background: var(--green-bg); color: var(--green); }
+  .pill.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: var(--amber-bg); }
+
+  .search-wrap { padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
+  .search {
+    width: 100%; padding: 6px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .search:focus { outline: none; border-color: var(--accent); }
+
+  .list { flex: 1; overflow-y: auto; padding: 6px; }
+  .list-item {
+    display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left;
+    padding: 8px 10px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; cursor: pointer; margin-bottom: 2px;
+  }
+  .list-item:hover { background: var(--panel-2); }
+  .list-item.selected { background: var(--blue-bg); border-color: rgba(96, 165, 250, 0.45); }
+  .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .item-name { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .item-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 2px 6px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; font-weight: 600;
+  }
+  .badge.needs_decision, .badge.differs, .badge.error { background: var(--red-bg); color: var(--red); }
+  .badge.stale { background: var(--amber-bg); color: var(--amber); }
+  .badge.accepted { background: var(--blue-bg); color: var(--accent); }
+  .badge.decomp { background: rgba(192, 132, 252, 0.14); color: #c084fc; }
+  .badge.no_ref, .badge.not_run { background: rgba(139, 151, 171, 0.16); color: var(--muted); }
+  .badge.ok, .badge.same { background: var(--green-bg); color: var(--green); }
+
+  main { flex: 1; overflow-y: auto; padding: 20px 24px 60px; min-width: 0; }
+  .empty { color: var(--muted); padding: 40px 20px; text-align: center; }
+
+  .cell-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .cell-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cell-title h1 { margin: 0; font-family: var(--mono); font-size: 20px; }
+  .repro-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .cmd-chip {
+    font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 5px;
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .cmd-chip:hover { color: var(--text); border-color: var(--accent); }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 16px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+
+  .checks-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1100px) { .checks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .check-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .check-box-top { display: flex; align-items: center; justify-content: space-between; }
+  .check-label { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .check-reason { font-size: 12px; color: var(--muted); word-break: break-word; line-height: 1.4; }
+  .parity-controls { display: flex; gap: 6px; align-items: center; margin-top: auto; padding-top: 4px; }
+  .parity-controls select {
+    padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: 11px; font-family: var(--mono);
+  }
+  .parity-run-box {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .parity-run-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 6px; color: var(--muted);
+  }
+  .parity-run-box pre {
+    margin: 6px 0 0; padding: 10px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; line-height: 1.45;
+    max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+
+  .visual-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 1100px) { .visual-grid { grid-template-columns: 1fr; } }
+  .img-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .img-cap {
+    padding: 6px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between;
+  }
+  .img-box img { width: 100%; height: 220px; object-fit: contain; display: block; cursor: zoom-in; background: #0a0c10; }
+  .img-placeholder { height: 220px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td code { font-family: var(--mono); }
+  .num { text-align: right; font-family: var(--mono); }
+
+  .form-grid { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 850px) { .form-grid { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input[type="text"], .field select, .field textarea {
+    width: 100%; padding: 7px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+  .check-row { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 4px; }
+  .check-row label { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; color: var(--text); cursor: pointer; }
+  .page-row { display: flex; gap: 8px; }
+  .page-row select { flex: 1; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+
+  .verdict-bar {
+    padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .verdict-bar.same { background: var(--green-bg); border: 1px solid rgba(52, 211, 153, 0.35); color: var(--green); }
+  .verdict-bar.differs { background: var(--amber-bg); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--amber); }
+  .verdict-bar.error { background: var(--red-bg); border: 1px solid rgba(248, 113, 113, 0.35); color: var(--red); }
+  .verdict-bar.muted { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+
+  .netlist-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+  @media (max-width: 1000px) { .netlist-cols { grid-template-columns: 1fr; } }
+  .netlist-pane {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+    min-width: 0;
+  }
+  .netlist-pane-head {
+    font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .net-list {
+    list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11px; line-height: 1.5;
+  }
+  .net-list li { padding: 3px 0; border-bottom: 1px solid rgba(42, 50, 66, 0.6); word-break: break-all; }
+  .net-list li:last-child { border-bottom: none; }
+  .net-sep { color: var(--accent); padding: 0 4px; }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 50;
+    background: var(--panel-2); border: 1px solid var(--accent); border-radius: 8px;
+    padding: 10px 14px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    max-width: 460px; display: none;
+  }
+  .toast.show { display: block; }
+  .toast.err { border-color: var(--red); color: var(--red); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    max-width: 820px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 18px 20px;
+  }
+  .modal pre {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.45;
+  }
+  .lightbox-img { max-width: 92vw; max-height: 88vh; border-radius: 8px; border: 1px solid var(--border); background: #0a0c10; }
+
+  .page-switch {
+    display: inline-flex; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px; margin-left: 8px;
+  }
+  .page-btn {
+    padding: 4px 10px; border-radius: 5px; border: none; background: transparent;
+    color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .page-btn:hover { color: var(--text); }
+  .page-btn.active { background: var(--panel-2); color: var(--text); font-weight: 600; }
+  .badge.review { background: var(--red-bg); color: var(--red); }
+  .badge.type_divergence { background: rgba(192, 132, 252, 0.14); color: #c084fc; }
+  .badge.pending { background: var(--amber-bg); color: var(--amber); }
+  .badge.diverged, .badge.removed, .badge.alternative { background: var(--blue-bg); color: var(--accent); }
+  .badge.clean, .badge.adds { background: var(--green-bg); color: var(--green); }
+  .param-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .param-chip {
+    font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 4px;
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  }
+  .mirror-edit-row { display: grid; grid-template-columns: 180px 140px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  @media (max-width: 900px) { .mirror-edit-row { grid-template-columns: 1fr; } }
+  .mirror-edit-row input, .mirror-edit-row select {
+    padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 12px; font-family: var(--mono);
+  }
+  .example-code-wrap {
+    position: relative;
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #0b0e14;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .example-code-wrap:focus-within { border-color: var(--accent); }
+  .example-gutter {
+    flex: 0 0 auto;
+    min-width: 34px;
+    padding: 10px 8px 10px 6px;
+    text-align: right;
+    user-select: none;
+    color: #566074;
+    background: rgba(255, 255, 255, 0.02);
+    border-right: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    white-space: pre;
+  }
+  .example-code-area {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .example-code-inner {
+    position: relative;
+    min-width: max-content;
+    width: 100%;
+  }
+  .example-highlight,
+  .example-editor {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    tab-size: 4;
+    white-space: pre;
+    word-wrap: normal;
+    border: 0;
+    background: transparent;
+    letter-spacing: 0;
+    font-variant-ligatures: none;
+  }
+  .example-highlight {
+    pointer-events: none;
+    color: var(--text);
+    min-height: 100%;
+  }
+  .example-editor {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: transparent;
+    caret-color: var(--text);
+    resize: none;
+    overflow: hidden;
+    outline: none;
+  }
+  .example-editor::selection { background: rgba(96, 165, 250, 0.28); color: transparent; }
+  .tok-kw { color: #c792ea; }
+  .tok-fn { color: #82aaff; }
+  .tok-ty { color: #ffcb6b; }
+  .tok-str { color: #a5e075; }
+  .tok-num { color: #f78c6c; }
+  .tok-com { color: #637777; font-style: italic; }
+  .tok-bi { color: #89ddff; }
+  .tok-dec { color: #ffcb6b; }
+  .api-compare-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .api-compare-grid > .card { margin-bottom: 0; display: flex; flex-direction: column; min-width: 0; }
+  @media (max-width: 1100px) { .api-compare-grid { grid-template-columns: 1fr; } }
+  .sig-code {
+    margin: 0 0 10px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre;
+    color: var(--text);
+  }
+  .sig-code:last-child { margin-bottom: 0; }
+  .doc-text {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  .example-out { margin-top: 8px; }
+  .example-out pre {
+    margin: 6px 0 0; padding: 8px 12px; border-radius: 6px;
+    background: #0b0e14; border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.45;
+    max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .example-out pre.err { border-color: rgba(248, 113, 113, 0.45); border-left-color: var(--red); color: var(--red); }
+  .example-imgs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .example-imgs img {
+    max-width: 480px; max-height: 360px; border-radius: 6px;
+    border: 1px solid var(--border); background: #0a0c10; cursor: zoom-in;
+  }
+  .mobile-back { display: none; }
+  .row-issue { font-size: 11px; white-space: nowrap; color: var(--muted); }
+  .row-issue:hover { color: var(--accent); }
+
+  /* Phones: one pane at a time — the list, or the selected item's detail. */
+  @media (max-width: 760px) {
+    header { padding: 8px 10px; }
+    .brand code, .source-pills { display: none; }
+    .page-switch { margin-left: 0; }
+    .page-btn { padding: 7px 12px; font-size: 13px; }
+    aside { width: 100%; border-right: none; }
+    main { display: none; padding: 14px 12px 60px; }
+    body.show-detail aside { display: none; }
+    body.show-detail main { display: block; }
+    body.show-detail .mobile-back { display: inline-flex; }
+    .tab { padding: 10px; font-size: 13px; }
+    .search { font-size: 16px; padding: 9px 10px; }
+    .list-item { padding: 12px 10px; }
+    .btn.sm { padding: 7px 10px; font-size: 13px; white-space: nowrap; }
+    .cmd-chip { padding: 6px 9px; font-size: 12px; }
+    .cell-title h1 { font-size: 16px; overflow-wrap: anywhere; }
+    .checks-grid { grid-template-columns: 1fr; }
+    main table { display: block; overflow-x: auto; }
+    .example-imgs img { max-width: 100%; }
+    .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    .modal-backdrop { padding: 8px; }
+    .modal { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <button class="btn sm mobile-back" id="btn-mobile-back">← List</button>
+    <div class="brand" id="brand">
+      <span>Parity Triage</span>
+      <code>divergences.toml</code>
+    </div>
+    <nav class="page-switch" id="page-switch" aria-label="Triage section">
+      <button class="page-btn active" data-page="cells">Cells <span class="count" id="pg-cnt-cells">0</span></button>
+      <button class="page-btn" data-page="api">API <span class="count" id="pg-cnt-api">0</span></button>
+    </nav>
+  </div>
+  <div class="header-right">
+    <div class="source-pills" id="source-pills"></div>
+    <a class="btn sm" id="btn-back-guide" href="../" style="display:none">← Guide</a>
+    <button class="btn sm" id="btn-live-scan" title="Run live Rust GDS diff and netlist diff on all cells">Re-scan all</button>
+    <button class="btn sm" id="btn-git-diff">Git diff</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="tabs" id="tabs-cells">
+      <button class="tab wide" data-tab="all">All cells <span class="count" id="cnt-all">0</span></button>
+      <button class="tab active" data-tab="needs_decision">Needs decision <span class="count red" id="cnt-needs">0</span></button>
+      <button class="tab" data-tab="stale">Stale <span class="count amber" id="cnt-stale">0</span></button>
+      <button class="tab" data-tab="accepted">Accepted <span class="count blue" id="cnt-accepted">0</span></button>
+      <button class="tab" data-tab="decomp">Decomp <span class="count purple" id="cnt-decomp">0</span></button>
+      <button class="tab" data-tab="no_ref">No ref <span class="count" id="cnt-noref">0</span></button>
+      <button class="tab" data-tab="ok">OK <span class="count green" id="cnt-ok">0</span></button>
+      <button class="tab wide" data-tab="other_failures">Test fails <span class="count" id="cnt-other">0</span></button>
+    </div>
+    <div class="tabs" id="tabs-api" style="display:none">
+      <button class="tab wide" data-api-tab="all">All <code>@mirrors</code> <span class="count" id="cnt-m-all">0</span></button>
+      <button class="tab active" data-api-tab="review">Review args <span class="count red" id="cnt-m-review">0</span></button>
+      <button class="tab" data-api-tab="type_divergence">Type review <span class="count purple" id="cnt-m-type">0</span></button>
+      <button class="tab" data-api-tab="pending">Pending args <span class="count amber" id="cnt-m-pending">0</span></button>
+      <button class="tab" data-api-tab="diverged">Removed / Alt <span class="count blue" id="cnt-m-diverged">0</span></button>
+      <button class="tab" data-api-tab="clean">Clean <span class="count green" id="cnt-m-clean">0</span></button>
+      <button class="tab wide" data-api-tab="stubs">Stubs (<code>mirror.toml</code>) <span class="count" id="cnt-api">0</span></button>
+    </div>
+    <div class="search-wrap">
+      <input class="search" id="search" type="search" placeholder="Filter… (j/k to step)">
+    </div>
+    <div class="list" id="inbox-list"></div>
+  </aside>
+
+  <main id="detail">
+    <div class="empty">Loading parity state…</div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="modal-diff">
+  <div class="modal">
+    <div class="card-head">
+      <h2>Working tree diff</h2>
+      <button class="btn sm" onclick="closeModal('modal-diff')">Close</button>
+    </div>
+    <div id="diff-body">Loading…</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-page">
+  <div class="modal">
+    <div class="card-head">
+      <h2>New model divergence page</h2>
+      <button class="btn sm" onclick="closeModal('modal-page')">Close</button>
+    </div>
+    <form id="page-form">
+      <div class="field" style="margin-bottom:10px">
+        <label>Slug (filename under <code>docs/migration/divergences/&lt;slug&gt;.md</code>)</label>
+        <input type="text" id="mp-slug" placeholder="e.g. coupler-adiabatic-width" required>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>Title</label>
+        <input type="text" id="mp-title" placeholder="One-sentence heading" required>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>In one line (summary)</label>
+        <input type="text" id="mp-summary" placeholder="Short summary shown in index.md" required>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>gdsfactory</label>
+        <textarea id="mp-gf" rows="2" placeholder="What upstream gdsfactory does"></textarea>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>GDSFactory</label>
+        <textarea id="mp-gdsf" rows="2" placeholder="What GDSFactory does instead"></textarea>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>Why</label>
+        <textarea id="mp-why" rows="2" placeholder="Why this difference is deliberate"></textarea>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>Porting impact</label>
+        <textarea id="mp-impact" rows="2" placeholder="What callers porting from gdsfactory should do"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit">Create page</button>
+        <button class="btn" type="button" onclick="closeModal('modal-page')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-lightbox" onclick="closeModal('modal-lightbox')">
+  <img class="lightbox-img" id="lightbox-img" alt="Zoomed layout">
+</div>
+
+<script>
+const REPO_URL = "https://github.com/gdsfactory/gdsfactory";
+const REPO_BLOB = `${REPO_URL}/blob/main`;
+const PYODIDE_VERSION = "314.0.7";
+const IS_STATIC = !!window.TRIAGE_STATIC;
+let PYODIDE_PROMISE = null;
+let STATE = null;
+let ACTIVE_PAGE = parseHash().page;
+let ACTIVE_TAB = IS_STATIC ? "all" : "needs_decision";
+let ACTIVE_API_TAB = IS_STATIC ? "all" : "review";
+let SELECTED_CELL = null;
+let SELECTED_MIRROR = null;
+let VISUAL_SOURCE = "auto";
+let VISUAL_DATA = null;
+let VISUAL_LOADING = false;
+const PARITY_RUNNING = new Set();
+let PARITY_EXAMPLES = 100;
+
+const $ = (sel) => document.querySelector(sel);
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function showToast(msg, isErr = false) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { el.className = "toast"; }, 4200);
+}
+
+function openModal(id) { $("#" + id).classList.add("open"); }
+function closeModal(id) { $("#" + id).classList.remove("open"); }
+function zoomImg(src) { $("#lightbox-img").src = src; openModal("modal-lightbox"); }
+
+// `#cells/<cell>` and `#api/<gdsfactory path>` link to one item.
+function parseHash() {
+  const [page, ...rest] = window.location.hash.replace(/^#/, "").split("/");
+  return {
+    page: page === "api" ? "api" : "cells",
+    item: rest.length ? decodeURIComponent(rest.join("/")) : null,
+  };
+}
+
+function selectedItem() {
+  if (ACTIVE_PAGE === "api") return (STATE?.mirrors || []).find((m) => m.id === SELECTED_MIRROR)?.path || null;
+  return SELECTED_CELL;
+}
+
+function setItemHash() {
+  const item = selectedItem();
+  const hash = item ? `#${ACTIVE_PAGE}/${encodeURIComponent(item)}` : `#${ACTIVE_PAGE}`;
+  if (window.location.hash !== hash) history.replaceState(null, "", hash);
+}
+
+function openItem(item) {
+  if (ACTIVE_PAGE === "api") {
+    const m = (STATE.mirrors || []).find((x) => x.path === item || x.id === item);
+    if (!m) return false;
+    ACTIVE_API_TAB = "all";
+    SELECTED_MIRROR = m.id;
+    renderApiInbox();
+  } else {
+    if (!STATE.cells.some((c) => c.name === item)) return false;
+    ACTIVE_TAB = "all";
+    selectCell(item);
+  }
+  showDetail(true);
+  return true;
+}
+
+// On a phone only one pane shows: the list, or the detail (`body.show-detail`).
+function showDetail(on) {
+  document.body.classList.toggle("show-detail", on);
+  if (on) $("#detail").scrollTop = 0;
+}
+
+// A GitHub "new issue" link with the title and body filled in. Opening it
+// needs no token, so it works the same from the static page and the server.
+function issueHref(title, lines) {
+  let body = lines.filter((l) => l !== null && l !== undefined).join("\n");
+  if (body.length > 5000) body = body.slice(0, 5000) + "\n…(truncated)";
+  const where = IS_STATIC ? "status page" : "local triage server";
+  const commit = STATE?.sources?.commit ? `, commit ${STATE.sources.commit}` : "";
+  body += `\n\n---\n_Filed from the parity triage dashboard (${where}${commit})._`;
+  return `${REPO_URL}/issues/new?${new URLSearchParams({ title, body })}`;
+}
+
+function issueButton(title, lines) {
+  return `<a class="btn sm" href="${esc(issueHref(title, lines))}" target="_blank" rel="noopener" title="Open a pre-filled GitHub issue">New issue ↗</a>`;
+}
+
+function issueRowLink(title, lines) {
+  return `<a class="row-issue" href="${esc(issueHref(title, lines))}" target="_blank" rel="noopener" title="Open a pre-filled GitHub issue for this row">issue ↗</a>`;
+}
+
+function statusPageLine(page, item) {
+  const base = STATE?.sources?.status_url;
+  return base ? `**Status page:** ${base}#${page}/${encodeURIComponent(item)}` : null;
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function bucketLabel(cell) {
+  if (cell.bucket === "no_ref") {
+    const missGds = cell.checks?.gds?.status === "no_ref";
+    const missNet = cell.checks?.netlist?.status === "no_ref";
+    if (missGds && missNet) return "no refs";
+    if (missNet) return "no_net_ref";
+    if (missGds) return "no_gds_ref";
+  }
+  return cell.bucket.replace("_", " ");
+}
+
+function checkStatusLabel(checkName, status) {
+  if (status === "no_ref") {
+    if (checkName === "netlist") return "no_net_ref";
+    if (checkName === "gds") return "no_gds_ref";
+    if (checkName === "parity") return "no_upstream";
+  }
+  return status.replace("_", " ");
+}
+
+function filteredCells(bucket) {
+  const q = $("#search").value.trim().toLowerCase();
+  return (STATE?.cells || []).filter((c) => {
+    if (bucket !== "all" && c.bucket !== bucket) return false;
+    if (!q) return true;
+    const hay = [
+      c.name,
+      c.bucket,
+      c.divergence?.reason || "",
+      c.divergence?.kind || "",
+      ...Object.values(c.checks).map((x) => `${x.status || ""} ${x.reason || ""}`),
+    ].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderHeader() {
+  const s = STATE.sources;
+  const liveOn = !!(s.live_gds_checked || s.live_netlist_checked);
+  const liveCount = s.live_checked_cells || 0;
+  const pills = [
+    ["cells: " + (s.total_cells ?? STATE.cells.length), true],
+    ["divergences.toml: " + s.divergences_toml, true],
+  ];
+  // Which parity log fed the parity column, in both the live server and the
+  // static export, so the two can be compared.
+  const parityTitle = s.parity_log_path || s.parity_log || "no parity log found";
+  pills.push([
+    "parity: " + (s.parity_checked ? (s.parity_seed ? "seed " + s.parity_seed : "checked") : "none"),
+    !!s.parity_checked,
+    parityTitle,
+  ]);
+  if (IS_STATIC) {
+    if (s.commit) pills.push(["commit: " + s.commit, true]);
+    if (STATE.generated_at) pills.push(["built: " + STATE.generated_at.slice(0, 10), true]);
+  } else {
+    pills.push(["live: " + (liveOn ? `${liveCount} checked` : "not run"), liveOn]);
+    pills.push(["oracle: " + (s.upstream_available ? "ready" : "missing"), s.upstream_available]);
+  }
+  if (s.include_recorded) {
+    pills.push(["LEDGER: " + (s.ledger ? s.ledger.date : "missing"), !!s.ledger]);
+  }
+  $("#source-pills").innerHTML = pills
+    .map(([label, on, title]) =>
+      `<span class="pill ${on ? "on" : ""}"${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</span>`)
+    .join("");
+
+  const sum = STATE.summary;
+  $("#pg-cnt-cells").textContent = sum.total_cells ?? STATE.cells.length;
+  $("#pg-cnt-api").textContent = (sum.mirrors_total ?? (STATE.mirrors || []).length) + (sum.api_review ?? 0);
+  $("#cnt-all").textContent = sum.total_cells ?? STATE.cells.length;
+  $("#cnt-needs").textContent = sum.needs_decision;
+  $("#cnt-stale").textContent = sum.stale;
+  $("#cnt-accepted").textContent = sum.accepted;
+  $("#cnt-decomp").textContent = sum.decomp ?? 0;
+  $("#cnt-noref").textContent = sum.no_ref ?? 0;
+  $("#cnt-ok").textContent = sum.ok ?? 0;
+  $("#cnt-other").textContent = sum.other_failures;
+  $("#cnt-m-all").textContent = sum.mirrors_total ?? (STATE.mirrors || []).length;
+  $("#cnt-m-review").textContent = sum.mirrors_review ?? 0;
+  $("#cnt-m-type").textContent = sum.mirrors_type_divergence ?? 0;
+  $("#cnt-m-pending").textContent = sum.mirrors_pending ?? 0;
+  $("#cnt-m-diverged").textContent = sum.mirrors_diverged ?? 0;
+  $("#cnt-m-clean").textContent = sum.mirrors_clean ?? 0;
+  $("#cnt-api").textContent = sum.api_review;
+
+  document.querySelectorAll(".page-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.page === ACTIVE_PAGE);
+  });
+  $("#tabs-cells").style.display = ACTIVE_PAGE === "cells" ? "grid" : "none";
+  $("#tabs-api").style.display = ACTIVE_PAGE === "api" ? "grid" : "none";
+}
+
+function mirrorReviewEntries(m) {
+  const raw = m?.review;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map((k) => [k, ""]);
+  return Object.entries(raw);
+}
+
+function filteredMirrors(bucket) {
+  const q = $("#search").value.trim().toLowerCase();
+  return (STATE?.mirrors || []).filter((m) => {
+    if (bucket === "type_divergence") {
+      if (!Object.keys(m.type_divergence || {}).length) return false;
+    } else if (bucket !== "all" && m.bucket !== bucket) {
+      return false;
+    }
+    if (!q) return true;
+    const revEntries = mirrorReviewEntries(m);
+    const hay = [
+      m.path,
+      m.name,
+      m.file,
+      ...revEntries.flat(),
+      ...Object.keys(m.type_divergence || {}),
+      ...Object.values(m.type_divergence || {}),
+      ...(m.pending || []),
+      ...(m.adds || []),
+      ...Object.keys(m.removed || {}),
+      ...Object.values(m.removed || {}),
+      ...Object.keys(m.alternative || {}),
+      ...Object.values(m.alternative || {}),
+    ].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderInbox() {
+  if (ACTIVE_PAGE === "api") {
+    renderApiInbox();
+    return;
+  }
+
+  document.querySelectorAll("#tabs-cells .tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === ACTIVE_TAB);
+  });
+
+  const listEl = $("#inbox-list");
+  if (ACTIVE_TAB === "other_failures") {
+    listEl.innerHTML = `<div class="empty" style="padding:20px 10px">Viewing non-cell test failures in the main panel.</div>`;
+    renderTableTab();
+    return;
+  }
+
+  const cells = filteredCells(ACTIVE_TAB);
+  if (!cells.length) {
+    listEl.innerHTML = `<div class="empty" style="padding:24px 10px">No items in this bucket.</div>`;
+    if (!SELECTED_CELL || !STATE.cells.find((c) => c.name === SELECTED_CELL)) {
+      $("#detail").innerHTML = `<div class="empty">Select an item from another tab or run <strong>Live check</strong>.</div>`;
+    }
+    return;
+  }
+
+  if (!SELECTED_CELL || !cells.some((c) => c.name === SELECTED_CELL)) {
+    selectCell(cells[0].name);
+    return;
+  }
+
+  listEl.innerHTML = cells.map((c) => {
+    const activeChecks = STATE.check_names.filter((k) => !["ok", "not_run"].includes(c.checks[k].status));
+    const sub = c.divergence?.reason
+      || activeChecks.map((k) => `${k}: ${c.checks[k].status.replace("_", " ")}`).join(" · ")
+      || "gds & netlist match";
+    return `
+      <button class="list-item ${c.name === SELECTED_CELL ? "selected" : ""}" data-cell="${esc(c.name)}">
+        <div class="item-top">
+          <span class="item-name">${esc(c.name)}</span>
+          <span class="badge ${esc(c.bucket)}">${esc(bucketLabel(c))}</span>
+        </div>
+        <div class="item-sub">${esc(sub)}</div>
+      </button>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".list-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectCell(btn.dataset.cell);
+      setItemHash();
+      showDetail(true);
+    });
+  });
+}
+
+function renderTableTab() {
+  const q = $("#search").value.trim().toLowerCase();
+  if (ACTIVE_TAB === "other_failures") {
+    const rows = (STATE.other_failures || []).filter((r) =>
+      !q || (r.test + " " + r.reason).toLowerCase().includes(q)
+    );
+    $("#detail").innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <h2>Other red tests in ported/tests/LEDGER.md (${rows.length})</h2>
+        </div>
+        ${rows.length ? `
+          <table>
+            <thead><tr><th>Test</th><th>Status</th><th>Disposition</th><th>Reason</th><th></th></tr></thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td><code>${esc(r.test)}</code></td>
+                  <td><span class="badge error">${esc(r.status)}</span></td>
+                  <td><code>${esc(r.disposition)}</code></td>
+                  <td>${esc(r.reason)}</td>
+                  <td>${issueRowLink(`${r.test}: ${r.status}`, [
+                    `**Test:** \`${r.test}\``,
+                    `**Status:** ${r.status}`,
+                    `**Disposition:** \`${r.disposition}\``,
+                    `**Reason:** ${r.reason}`,
+                    "Source: `ported/tests/LEDGER.md`",
+                  ])}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        ` : `<div class="empty">No non-cell test failures recorded.</div>`}
+      </div>
+    `;
+    return;
+  }
+
+  const rows = (STATE.api_review || []).filter((r) =>
+    !q || (r.name + " " + r.note + " " + r.kind).toLowerCase().includes(q)
+  );
+  $("#detail").innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h2>Unported <code>@stub</code> symbols awaiting decision in <code>mirror.toml</code> (${rows.length})</h2>
+        <span style="font-size:12px;color:var(--muted)">Generated by <code>just ledger-mirror</code></span>
+      </div>
+      ${rows.length ? `
+        <table>
+          <thead><tr><th>Symbol</th><th>Kind</th><th>Status</th><th>Note</th><th></th></tr></thead>
+          <tbody>
+            ${rows.map((r) => `
+              <tr>
+                <td><code>${esc(r.name)}</code></td>
+                <td><code>${esc(r.kind)}</code></td>
+                <td><span class="badge stale">${esc(r.status)}</span></td>
+                <td>${esc(r.note)}</td>
+                <td>${issueRowLink(`${r.name}: ${r.status} stub`, [
+                  `**Symbol:** \`${r.name}\` (${r.kind})`,
+                  `**Status in \`mirror.toml\`:** ${r.status}`,
+                  r.note ? `**Note:** ${r.note}` : null,
+                ])}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      ` : `<div class="empty">No review or pending stubs in mirror.toml.</div>`}
+    </div>
+  `;
+}
+
+function renderApiInbox() {
+  document.querySelectorAll("#tabs-api .tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.apiTab === ACTIVE_API_TAB);
+  });
+
+  const listEl = $("#inbox-list");
+  if (ACTIVE_API_TAB === "stubs") {
+    listEl.innerHTML = `<div class="empty" style="padding:20px 10px">Viewing unported <code>mirror.toml</code> stubs in the main panel.</div>`;
+    renderTableTab();
+    return;
+  }
+
+  const mirrors = filteredMirrors(ACTIVE_API_TAB);
+  if (!mirrors.length) {
+    listEl.innerHTML = `<div class="empty" style="padding:24px 10px">No <code>@mirrors</code> callables in this bucket.</div>`;
+    $("#detail").innerHTML = `<div class="empty">Select another API tab or clear the filter.</div>`;
+    return;
+  }
+
+  if (!SELECTED_MIRROR || !mirrors.some((m) => m.id === SELECTED_MIRROR)) {
+    SELECTED_MIRROR = mirrors[0].id;
+  }
+
+  listEl.innerHTML = mirrors.map((m) => {
+    const parts = [];
+    const revKeys = mirrorReviewEntries(m).map(([k]) => k);
+    const tdKeys = Object.keys(m.type_divergence || {});
+    if (revKeys.length) parts.push(`review: ${revKeys.join(", ")}`);
+    if (tdKeys.length) parts.push(`type: ${tdKeys.join(", ")}`);
+    if (m.pending.length) parts.push(`pending: ${m.pending.join(", ")}`);
+    if (Object.keys(m.removed).length) parts.push(`removed: ${Object.keys(m.removed).length}`);
+    if (Object.keys(m.alternative).length) parts.push(`alt: ${Object.keys(m.alternative).length}`);
+    const sub = parts.join(" · ") || `${m.file}:${m.line}`;
+    const label = m.bucket === "diverged"
+      ? "removed/alt"
+      : (m.bucket === "type_divergence" ? "type review" : m.bucket);
+    return `
+      <button class="list-item ${m.id === SELECTED_MIRROR ? "selected" : ""}" data-mirror="${esc(m.id)}">
+        <div class="item-top">
+          <span class="item-name">${esc(m.name)}</span>
+          <span class="badge ${esc(m.bucket)}">${esc(label)}</span>
+        </div>
+        <div class="item-sub">${esc(sub)}</div>
+      </button>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".list-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      SELECTED_MIRROR = btn.dataset.mirror;
+      renderApiInbox();
+      setItemHash();
+      showDetail(true);
+    });
+  });
+
+  renderMirrorDetail();
+}
+
+function mirrorArgEntries(m) {
+  const entries = [];
+  for (const [k, v] of mirrorReviewEntries(m)) entries.push({ arg: k, kind: "review", detail: v });
+  for (const [k, v] of Object.entries(m.type_divergence || {})) entries.push({ arg: k, kind: "type_divergence", detail: v });
+  for (const k of m.pending || []) entries.push({ arg: k, kind: "pending", detail: "" });
+  for (const [k, v] of Object.entries(m.alternative || {})) entries.push({ arg: k, kind: "alternative", detail: v });
+  for (const [k, v] of Object.entries(m.removed || {})) entries.push({ arg: k, kind: "removed", detail: v });
+  for (const k of m.adds || []) entries.push({ arg: k, kind: "adds", detail: "" });
+  return entries;
+}
+
+function renderMirrorDetail() {
+  const m = (STATE?.mirrors || []).find((x) => x.id === SELECTED_MIRROR);
+  if (!m) {
+    $("#detail").innerHTML = `<div class="empty">Select a <code>@mirrors</code> callable from the sidebar.</div>`;
+    return;
+  }
+
+  const entries = mirrorArgEntries(m);
+  const srcLink = `${REPO_BLOB}/${m.file}#L${m.line}`;
+  const up = m.upstream || null;
+  const anyUpstream = (STATE?.mirrors || []).some((x) => !!x.upstream);
+  const localSig = m.signature || `def ${m.name}(${(m.params || []).join(", ")})`;
+  const label = m.bucket === "diverged"
+    ? "removed / alt"
+    : (m.bucket === "type_divergence" ? "type review" : m.bucket);
+  const initialExample = m.example || `import gdsfactory as gf\n\n# ${m.path}\n`;
+  const hasDocExample = !!m.example;
+
+  const localSigDocCard = `
+    <div class="card">
+      <div class="card-head">
+        <h2>gdsf signature &amp; docstring</h2>
+        <span style="color:var(--muted);font-size:12px">local</span>
+      </div>
+      <pre class="sig-code">${highlightPython(localSig)}</pre>
+      ${m.doc
+        ? `<pre class="doc-text">${esc(m.doc)}</pre>`
+        : `<div class="muted" style="font-size:12px">(no docstring)</div>`}
+    </div>
+  `;
+
+  const upstreamSigDocCard = up ? `
+    <div class="card">
+      <div class="card-head">
+        <h2>Upstream <code>gdsfactory ${esc(up.tag)}</code></h2>
+        <a class="row-issue" href="${esc(up.url)}" target="_blank" rel="noopener">${esc(up.file)}:${esc(up.line)} ↗</a>
+      </div>
+      ${up.signature ? `<pre class="sig-code">${highlightPython(up.signature)}</pre>` : ""}
+      ${up.doc
+        ? `<pre class="doc-text">${esc(up.doc)}</pre>`
+        : `<div class="muted" style="font-size:12px">(no docstring)</div>`}
+    </div>
+  ` : "";
+
+  const readonlyTable = entries.length ? `
+    <table>
+      <thead><tr><th>Argument</th><th>Disposition</th><th>Detail / Reason</th><th></th></tr></thead>
+      <tbody>
+        ${entries.map((e) => `
+          <tr>
+            <td><code>${esc(e.arg)}</code></td>
+            <td><span class="badge ${esc(e.kind)}">${esc(e.kind)}</span></td>
+            <td>${e.kind === "alternative" ? `<code>${esc(e.detail)}</code>` : esc(e.detail || "—")}</td>
+            <td>${issueRowLink(`${m.path}(${e.arg}): ${e.kind}`, [
+              `**Callable:** \`${m.path}\``,
+              `**Argument:** \`${e.arg}\``,
+              `**Disposition:** ${e.kind}${e.detail ? ` — ${e.detail}` : ""}`,
+              `**Source:** ${srcLink}`,
+              up?.url ? `**Upstream (${up.tag}):** ${up.url}` : "",
+              statusPageLine("api", m.path),
+            ])}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  ` : `<div class="empty" style="padding:18px">No argument divergences declared — fully mirrored signature.</div>`;
+
+  const { local: localParamSet, up: upParamSet } = mirrorParamSets(m);
+  const allArgSuggestions = Array.from(new Set([...(upParamSet || []), ...localParamSet, "return"])).sort();
+  const localParamList = Array.from(localParamSet).sort();
+
+  const editForm = `
+    <form id="mirror-form">
+      <datalist id="mirror-args-list">
+        ${allArgSuggestions.map((p) => `<option value="${esc(p)}"></option>`).join("")}
+      </datalist>
+      <datalist id="mirror-local-params">
+        ${localParamList.map((p) => `<option value="${esc(p)}"></option>`).join("")}
+      </datalist>
+      <div id="mirror-rows">
+        ${entries.map((e) => mirrorEditRowHtml(m, e.arg, e.kind, e.detail)).join("")}
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="btn-add-arg">+ Add argument</button>
+        <button class="btn primary" type="submit">Save <code>@mirrors</code> to source</button>
+        <button class="btn" type="button" id="btn-mirror-next">Skip / Next</button>
+      </div>
+    </form>
+  `;
+
+  $("#detail").innerHTML = `
+    <div class="cell-header">
+      <div>
+        <div class="cell-title">
+          <h1>${esc(m.path)}</h1>
+          <span class="badge ${esc(m.bucket)}">${esc(label)}</span>
+          <span class="pill">${esc(m.kind)}</span>
+          ${hasDocExample ? `<span class="pill on">docstring example</span>` : `<span class="pill">no docstring example</span>`}
+          ${!up && anyUpstream ? `<span class="pill">not in v9.51.0</span>` : ""}
+        </div>
+        <div class="repro-row">
+          <a class="cmd-chip" href="${esc(srcLink)}" target="_blank" rel="noopener">${esc(m.file)}:${esc(m.line)} ↗</a>
+          <button class="cmd-chip" data-copy="${esc(m.file)}:${esc(m.line)}" title="Click to copy">copy path</button>
+          ${up?.url ? `<a class="cmd-chip" href="${esc(up.url)}" target="_blank" rel="noopener">gdsfactory ${esc(up.tag)}: ${esc(up.file)}:${esc(up.line)} ↗</a>` : ""}
+        </div>
+      </div>
+      ${issueButton(`${m.path}: ${label}`, [
+        `**Callable:** \`${m.path}\` (${m.kind})`,
+        `**Bucket:** ${label}`,
+        `**Signature:** \`def ${m.name}(${m.params.join(", ")})\``,
+        entries.length ? "**Declared in `@mirrors`:**" : "No argument divergences declared.",
+        ...entries.map((e) => `- \`${e.arg}\`: ${e.kind}${e.detail ? ` — ${e.detail}` : ""}`),
+        `**Source:** ${srcLink}`,
+        up?.url ? `**Upstream (${up.tag}):** ${up.url}` : "",
+        statusPageLine("api", m.path),
+      ])}
+    </div>
+
+    ${up ? `<div class="api-compare-grid">${localSigDocCard}${upstreamSigDocCard}</div>` : localSigDocCard}
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Runnable example</h2>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span id="example-status" style="font-size:12px;color:var(--muted)">${IS_STATIC ? "Runs in browser (Pyodide)" : "Ctrl+Enter to run"}</span>
+          <button class="btn sm" type="button" id="btn-reset-example">Reset</button>
+          <button class="btn sm primary" type="button" id="btn-run-example">Run</button>
+        </div>
+      </div>
+      <div class="example-code-wrap">
+        <div class="example-gutter" id="example-gutter" aria-hidden="true"></div>
+        <div class="example-code-area">
+          <div class="example-code-inner">
+            <pre class="example-highlight" id="example-highlight" aria-hidden="true"></pre>
+            <textarea class="example-editor" id="example-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">${esc(initialExample)}</textarea>
+          </div>
+        </div>
+      </div>
+      <div class="example-out" id="example-out"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2><code>@mirrors</code> argument dispositions (${entries.length})</h2>
+        <span style="color:var(--muted);font-size:12px">${IS_STATIC ? "Read-only snapshot from source" : `Saves directly to ${m.file}`}</span>
+      </div>
+      ${IS_STATIC ? readonlyTable : editForm}
+    </div>
+  `;
+
+  document.querySelectorAll(".cmd-chip[data-copy]").forEach((el) => {
+    el.addEventListener("click", () => {
+      navigator.clipboard?.writeText(el.dataset.copy);
+      showToast("Copied: " + el.dataset.copy);
+    });
+  });
+
+  const editorEl = $("#example-editor");
+  const syncEditor = () => syncExampleEditor(editorEl);
+  syncEditor();
+  editorEl?.addEventListener("input", syncEditor);
+  editorEl?.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      runMirrorExample();
+      return;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const s = editorEl.selectionStart;
+      const end = editorEl.selectionEnd;
+      editorEl.value = editorEl.value.slice(0, s) + "    " + editorEl.value.slice(end);
+      editorEl.selectionStart = editorEl.selectionEnd = s + 4;
+      syncEditor();
+    }
+  });
+
+  $("#btn-reset-example")?.addEventListener("click", () => {
+    if (editorEl) editorEl.value = initialExample;
+    syncEditor();
+    $("#example-out").innerHTML = "";
+  });
+
+  $("#btn-run-example")?.addEventListener("click", () => runMirrorExample());
+
+  if (!IS_STATIC) {
+    const syncRowKindOptions = (row, { preserveInvalid = false } = {}) => {
+      const arg = row.querySelector(".inp-arg").value.trim();
+      const sel = row.querySelector(".sel-kind");
+      const current = sel.value;
+      const allowed = allowedMirrorKinds(m, arg);
+      const keepInvalid = preserveInvalid && current && !allowed.includes(current);
+      const opts = [];
+      if (keepInvalid) {
+        opts.push(`<option value="${esc(current)}" selected>${esc(current)} (invalid)</option>`);
+      }
+      const selected = keepInvalid ? "" : (allowed.includes(current) ? current : allowed[0]);
+      for (const k of allowed) {
+        opts.push(`<option value="${esc(k)}" ${k === selected ? "selected" : ""}>${esc(k)}</option>`);
+      }
+      sel.innerHTML = opts.join("");
+    };
+
+    const syncRowDetail = (row) => {
+      const sel = row.querySelector(".sel-kind");
+      const inp = row.querySelector(".inp-detail");
+      const k = sel.value;
+      inp.disabled = !["review", "removed", "alternative", "type_divergence"].includes(k);
+      if (k === "alternative") {
+        inp.setAttribute("list", "mirror-local-params");
+      } else {
+        inp.removeAttribute("list");
+      }
+      inp.placeholder = k === "removed"
+        ? "Reason gdsf removed this argument"
+        : (k === "alternative"
+          ? "gdsf replacement parameter name"
+          : (k === "type_divergence"
+            ? "How gdsf's type diverges from upstream"
+            : (k === "review" ? "Recommendation & reason (e.g. removed: ...)" : "(no detail needed)")));
+      if (inp.disabled) inp.value = "";
+    };
+
+    const bindRowEvents = (root, { preserveInvalid = false } = {}) => {
+      const rows = root.classList?.contains("mirror-edit-row")
+        ? [root]
+        : Array.from(root.querySelectorAll(".mirror-edit-row"));
+      for (const row of rows) {
+        row.querySelector(".btn-rm-row").addEventListener("click", () => row.remove());
+        row.querySelector(".inp-arg").addEventListener("input", () => {
+          syncRowKindOptions(row, { preserveInvalid: false });
+          syncRowDetail(row);
+        });
+        row.querySelector(".sel-kind").addEventListener("change", () => syncRowDetail(row));
+        syncRowKindOptions(row, { preserveInvalid });
+        syncRowDetail(row);
+      }
+    };
+    bindRowEvents($("#mirror-rows"), { preserveInvalid: true });
+
+    $("#btn-add-arg").addEventListener("click", () => {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = mirrorEditRowHtml(m, "", "review", "");
+      const row = wrap.firstElementChild;
+      $("#mirror-rows").append(row);
+      bindRowEvents(row);
+      row.querySelector(".inp-arg").focus();
+    });
+
+    $("#btn-mirror-next").addEventListener("click", () => stepSelection(1));
+
+    $("#mirror-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const alternative = {};
+      const pending = [];
+      const removed = {};
+      const review = {};
+      const type_divergence = {};
+      const adds = [];
+      const seen = new Set();
+      for (const row of document.querySelectorAll("#mirror-rows .mirror-edit-row")) {
+        const arg = row.querySelector(".inp-arg").value.trim();
+        const kind = row.querySelector(".sel-kind").value;
+        const detail = row.querySelector(".inp-detail").value.trim();
+        if (!arg) continue;
+        if (seen.has(arg)) {
+          showToast(`Argument "${arg}" is listed more than once.`, true);
+          return;
+        }
+        seen.add(arg);
+        const allowed = allowedMirrorKinds(m, arg);
+        if (!allowed.includes(kind)) {
+          showToast(
+            `Disposition "${kind}" is not valid for "${arg}" (allowed: ${allowed.join(", ")}).`,
+            true
+          );
+          return;
+        }
+        if (kind === "review") review[arg] = detail;
+        else if (kind === "type_divergence") {
+          if (!detail) { showToast(`Type divergence for "${arg}" needs a description.`, true); return; }
+          type_divergence[arg] = detail;
+        } else if (kind === "pending") pending.push(arg);
+        else if (kind === "adds") adds.push(arg);
+        else if (kind === "removed") {
+          if (!detail) { showToast(`Removed argument "${arg}" needs a reason.`, true); return; }
+          removed[arg] = detail;
+        } else if (kind === "alternative") {
+          if (!detail) { showToast(`Alternative for "${arg}" needs a replacement name.`, true); return; }
+          if (localParamSet.size && !localParamSet.has(detail)) {
+            showToast(`Alternative target "${detail}" is not a local parameter of ${m.name}.`, true);
+            return;
+          }
+          if (detail === arg) {
+            showToast(`Alternative target for "${arg}" cannot be the same name.`, true);
+            return;
+          }
+          alternative[arg] = detail;
+        }
+      }
+      try {
+        const res = await api("/api/mirrors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            file: m.file,
+            name: m.name,
+            path: m.path,
+            alternative,
+            pending,
+            removed,
+            review,
+            type_divergence,
+            adds,
+          }),
+        });
+        STATE = res.state;
+        const updated = (STATE.mirrors || []).find((x) => x.path === m.path && x.file === m.file);
+        if (updated) SELECTED_MIRROR = updated.id;
+        renderHeader();
+        renderInbox();
+        showToast(`Saved @mirrors on ${m.name} (${(res.changed || []).join(", ") || "no change"})`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+}
+
+function mirrorParamSets(m) {
+  const local = new Set((m.params || []).filter((p) => !p.startsWith("*")));
+  const up = m.upstream && Array.isArray(m.upstream.params)
+    ? new Set(m.upstream.params.filter((p) => !p.startsWith("*")))
+    : null;
+  const upHasVarKw = !!(m.upstream && m.upstream.has_var_kw);
+  const existingAdds = new Set(m.adds || []);
+  return { local, up, upHasVarKw, existingAdds };
+}
+
+function allowedMirrorKinds(m, arg) {
+  const name = (arg || "").trim();
+  const { local, up, upHasVarKw, existingAdds } = mirrorParamSets(m);
+  if (!name) return ["review", "type_divergence", "pending", "removed", "alternative", "adds"];
+  if (name === "return") return ["type_divergence"];
+  const inLocal = local.has(name);
+  const inUp = up !== null && up.has(name);
+  const localOnly = inLocal && up !== null && !upHasVarKw && !inUp;
+  if (localOnly) return ["adds"];
+  const kinds = ["review", "pending", "removed", "alternative"];
+  if (inLocal) kinds.splice(1, 0, "type_divergence");
+  if (inLocal && (!inUp || existingAdds.has(name))) kinds.push("adds");
+  return kinds;
+}
+
+function mirrorEditRowHtml(m, arg, kind, detail) {
+  const allowed = allowedMirrorKinds(m, arg);
+  const keepInvalid = !!(kind && !allowed.includes(kind));
+  const selected = keepInvalid ? "" : (allowed.includes(kind) ? kind : allowed[0]);
+  return `
+    <div class="mirror-edit-row">
+      <input type="text" class="inp-arg" list="mirror-args-list" value="${esc(arg)}" placeholder="argument_name">
+      <select class="sel-kind">
+        ${keepInvalid ? `<option value="${esc(kind)}" selected>${esc(kind)} (invalid)</option>` : ""}
+        ${allowed.map((k) => `
+          <option value="${k}" ${k === selected ? "selected" : ""}>${k}</option>
+        `).join("")}
+      </select>
+      <input type="text" class="inp-detail" value="${esc(detail)}" placeholder="">
+      <button class="btn sm danger btn-rm-row" type="button" title="Drop from @mirrors">×</button>
+    </div>
+  `;
+}
+
+const PYODIDE_EXAMPLE_RUNTIME = String.raw`
+import ast, base64, contextlib, io, json, sys, traceback, types
+
+def _gdsf_triage_run(source):
+    images = []
+    class _Image:
+        def __init__(self, data=None, format="png", **kwargs):
+            self.data = bytes(data) if data is not None else b""
+            self.format = format
+    def _capture(obj):
+        if obj is None:
+            return False
+        if isinstance(obj, _Image) and obj.data:
+            images.append(base64.b64encode(obj.data).decode("ascii"))
+            return True
+        rp = getattr(obj, "_repr_png_", None)
+        if callable(rp):
+            try:
+                data = rp()
+                if isinstance(data, (bytes, bytearray)) and data:
+                    images.append(base64.b64encode(bytes(data)).decode("ascii"))
+                    return True
+            except Exception:
+                pass
+        pl = getattr(obj, "plot", None)
+        if callable(pl):
+            try:
+                data = pl(show=False)
+                if isinstance(data, (bytes, bytearray)) and data:
+                    images.append(base64.b64encode(bytes(data)).decode("ascii"))
+                    return True
+            except Exception:
+                pass
+        return False
+    ipython = types.ModuleType("IPython")
+    disp = types.ModuleType("IPython.display")
+    disp.Image = _Image
+    disp.display = lambda obj=None, *a, **kw: _capture(obj)
+    ipython.display = disp
+    sys.modules["IPython"] = ipython
+    sys.modules["IPython.display"] = disp
+    buf = io.StringIO()
+    res_text = None
+    err_text = None
+    ns = {"__name__": "__main__"}
+    try:
+        tree = ast.parse(source, "<example>", "exec")
+        body = tree.body
+        with contextlib.redirect_stdout(buf):
+            if body and isinstance(body[-1], ast.Expr):
+                head, last = body[:-1], body[-1]
+                if head:
+                    exec(compile(ast.Module(head, []), "<example>", "exec"), ns)
+                val = eval(compile(ast.Expression(last.value), "<example>", "eval"), ns)
+                if val is not None and not _capture(val):
+                    res_text = repr(val)
+            else:
+                exec(compile(tree, "<example>", "exec"), ns)
+    except BaseException:
+        err_text = traceback.format_exc()
+    return json.dumps({"ok": err_text is None, "stdout": buf.getvalue(), "result": res_text, "images": images, "error": err_text})
+`;
+
+async function bootStaticPyodide(setStatus) {
+  if (PYODIDE_PROMISE) return PYODIDE_PROMISE;
+  PYODIDE_PROMISE = (async () => {
+    setStatus("Loading Pyodide…");
+    const { loadPyodide } = await import(
+      `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.mjs`
+    );
+    const pyodide = await loadPyodide({ stdout: () => {}, stderr: () => {} });
+    setStatus("Loading numpy and PyYAML…");
+    await pyodide.loadPackage(["numpy", "pyyaml", "micropip"]);
+    setStatus("Installing gdsf wasm wheel…");
+    const manifestUrl = new URL("../assets/wasm/manifest.json", window.location.href);
+    const manifest = await (await fetch(manifestUrl)).json();
+    const wheelUrl = new URL("../assets/wasm/" + manifest.wheel, window.location.href).href;
+    await pyodide.runPythonAsync(
+      `import micropip\nawait micropip.install(${JSON.stringify(wheelUrl)}, deps=False)\n`
+    );
+    await pyodide.runPythonAsync(PYODIDE_EXAMPLE_RUNTIME);
+    return pyodide;
+  })();
+  return PYODIDE_PROMISE;
+}
+
+const PY_KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break",
+  "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
+  "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not",
+  "or", "pass", "raise", "return", "try", "while", "with", "yield",
+]);
+const PY_BUILTINS = new Set([
+  "len", "list", "dict", "set", "tuple", "str", "int", "float", "bool", "bytes",
+  "object", "print", "round", "range", "sorted", "enumerate", "zip", "min", "max",
+  "sum", "any", "all", "type", "isinstance", "hasattr", "getattr", "callable", "open",
+]);
+const PY_TYPE_RE = /^[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*$/;
+const PY_TOKEN_RE = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*|@[A-Za-z_]\w*|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\b[A-Za-z_]\w*\b)/g;
+
+function highlightPython(code) {
+  let out = "";
+  let last = 0;
+  let prevKw = "";
+  for (const m of code.matchAll(PY_TOKEN_RE)) {
+    const gap = code.slice(last, m.index);
+    out += esc(gap);
+    if (gap.trim()) prevKw = "";
+    const tok = m[0];
+    if (tok[0] === "#") {
+      out += `<span class="tok-com">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (tok[0] === "'" || tok[0] === '"') {
+      out += `<span class="tok-str">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (tok[0] === "@") {
+      out += `<span class="tok-dec">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (tok[0] >= "0" && tok[0] <= "9") {
+      out += `<span class="tok-num">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (PY_KEYWORDS.has(tok)) {
+      out += `<span class="tok-kw">${esc(tok)}</span>`;
+      prevKw = (tok === "def" || tok === "class") ? tok : "";
+    } else if (prevKw === "def") {
+      out += `<span class="tok-fn">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (prevKw === "class") {
+      out += `<span class="tok-ty">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (PY_BUILTINS.has(tok)) {
+      out += `<span class="tok-bi">${esc(tok)}</span>`;
+      prevKw = "";
+    } else if (PY_TYPE_RE.test(tok)) {
+      out += `<span class="tok-ty">${esc(tok)}</span>`;
+      prevKw = "";
+    } else {
+      out += esc(tok);
+      prevKw = "";
+    }
+    last = m.index + tok.length;
+  }
+  out += esc(code.slice(last));
+  return out.endsWith("\n") ? out + " " : out;
+}
+
+function syncExampleEditor(editorEl) {
+  if (!editorEl) return;
+  const code = editorEl.value;
+  const hl = $("#example-highlight");
+  const gutter = $("#example-gutter");
+  if (hl) hl.innerHTML = highlightPython(code);
+  if (gutter) {
+    const n = Math.max(1, code.split("\n").length);
+    gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n");
+  }
+}
+
+function renderExampleOutput(res) {
+  const out = $("#example-out");
+  if (!out) return;
+  let html = "";
+  if (res.stdout) html += `<pre>${esc(res.stdout)}</pre>`;
+  if (res.result !== null && res.result !== undefined) html += `<pre>${esc(res.result)}</pre>`;
+  if (res.images && res.images.length) {
+    html += `<div class="example-imgs">${res.images.map((b64) => `<img src="data:image/png;base64,${b64}" onclick="zoomImg(this.src)" alt="Example output">`).join("")}</div>`;
+  }
+  if (res.error) html += `<pre class="err">${esc(res.error)}</pre>`;
+  if (!html) html = `<div class="muted" style="font-size:12px">Completed with no output.</div>`;
+  out.innerHTML = html;
+}
+
+async function runMirrorExample() {
+  const btn = $("#btn-run-example");
+  const statusEl = $("#example-status");
+  const source = $("#example-editor")?.value || "";
+  if (!source.trim()) return;
+  btn.disabled = true;
+  btn.textContent = "Running…";
+  const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
+  try {
+    let res;
+    if (IS_STATIC) {
+      const pyodide = await bootStaticPyodide(setStatus);
+      setStatus("Running…");
+      const raw = await pyodide.runPythonAsync(`_gdsf_triage_run(${JSON.stringify(source)})`);
+      res = JSON.parse(raw);
+      setStatus(res.ok ? "Passed (Pyodide)" : "Error (Pyodide)");
+    } else {
+      setStatus("Running…");
+      res = await api("/api/run-example", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source }),
+      });
+      setStatus(res.ok ? `Passed (${res.elapsed_s}s)` : `Error (${res.elapsed_s}s)`);
+    }
+    renderExampleOutput(res);
+  } catch (err) {
+    setStatus("Error");
+    renderExampleOutput({ ok: false, error: err.message });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run";
+  }
+}
+
+function selectCell(name, { refreshVisual = false } = {}) {
+  SELECTED_CELL = name;
+  VISUAL_DATA = null;
+  VISUAL_LOADING = true;
+  renderInbox();
+  renderCellDetail();
+  loadVisual(name, VISUAL_SOURCE, refreshVisual);
+}
+
+async function loadVisual(name, source = "auto", refresh = false) {
+  VISUAL_LOADING = true;
+  renderVisualCard();
+  renderNetlistCard();
+  try {
+    let data;
+    if (IS_STATIC) {
+      data = await api(`data/cells/${encodeURIComponent(name)}.json`);
+    } else {
+      const qs = new URLSearchParams({ source, refresh: refresh ? "1" : "0" });
+      data = await api(`/api/cell/${encodeURIComponent(name)}/visual?${qs}`);
+      if (data.upstream_available && !STATE.sources.upstream_available) {
+        STATE.sources.upstream_available = true;
+        for (const c of STATE.cells) c.upstream_available = true;
+        renderHeader();
+      }
+    }
+    if (SELECTED_CELL !== name) return;
+    VISUAL_DATA = data;
+    VISUAL_SOURCE = data.source || source;
+  } catch (err) {
+    if (SELECTED_CELL !== name) return;
+    VISUAL_DATA = { error: err.message };
+  } finally {
+    if (SELECTED_CELL === name) {
+      VISUAL_LOADING = false;
+      renderVisualCard();
+      renderNetlistCard();
+    }
+  }
+}
+
+function renderCellDetail() {
+  const cell = STATE.cells.find((c) => c.name === SELECTED_CELL);
+  if (!cell) {
+    $("#detail").innerHTML = `<div class="empty">Select a cell from the sidebar.</div>`;
+    return;
+  }
+
+  const div = cell.divergence;
+  const defaultChecks = div
+    ? new Set(div.checks)
+    : new Set(STATE.check_names.filter((k) => ["differs", "error", "decomp", "no_ref"].includes(cell.checks[k].status)));
+  if (!defaultChecks.size) defaultChecks.add("gds");
+
+  const isLabelOnlyGds = String(cell.checks?.gds?.reason || "").startsWith("labels only");
+  const defaultKind = div?.kind || (
+    defaultChecks.has("netlist") && defaultChecks.size === 1
+      ? "netlist"
+      : (isLabelOnlyGds ? "labels" : (cell.bucket === "no_ref" ? "uncomparable" : "rounding"))
+  );
+  const defaultReason = div?.reason || "";
+  const defaultPage = div?.page || "";
+  const netlistPrimary =
+    (["differs", "decomp", "error", "accepted"].includes(cell.checks.netlist.status) || div?.kind === "netlist") &&
+    ["ok", "no_ref", "not_run"].includes(cell.checks.gds.status);
+  const inspectCards = netlistPrimary
+    ? `<div class="card" id="netlist-card"></div>\n    <div class="card" id="visual-card"></div>`
+    : `<div class="card" id="visual-card"></div>\n    <div class="card" id="netlist-card"></div>`;
+  const skipPills = [
+    cell.test_skipped?.gds ? `<span class="pill warn">in test_gds skip_test</span>` : "",
+    cell.test_skipped?.netlist ? `<span class="pill warn">in test_netlists skip_test</span>` : "",
+  ].join("");
+
+  $("#detail").innerHTML = `
+    <div class="cell-header">
+      <div>
+        <div class="cell-title">
+          <h1>${esc(cell.name)}</h1>
+          <span class="badge ${esc(cell.bucket)}">${esc(bucketLabel(cell))}</span>
+          ${div ? `<span class="pill on">in divergences.toml (${esc(div.kind)})</span>` : `<span class="pill">not in divergences.toml</span>`}
+          ${skipPills}
+        </div>
+        <div class="repro-row">
+          ${Object.entries(cell.repro).map(([k, cmd]) => `
+            <button class="cmd-chip" data-copy="${esc(cmd)}" title="Click to copy">copy: ${esc(cmd)}</button>
+          `).join("")}
+        </div>
+      </div>
+      ${issueButton(`${cell.name}: ${bucketLabel(cell)}`, [
+        `**Cell:** \`${cell.name}\``,
+        `**Bucket:** ${bucketLabel(cell)}`,
+        "**Checks:**",
+        ...STATE.check_names.map((k) => `- ${k}: ${cell.checks[k].status.replace("_", " ")}${cell.checks[k].reason ? ` — ${cell.checks[k].reason}` : ""}`),
+        div ? `**divergences.toml:** ${div.kind} — ${div.reason}` : "Not in `divergences.toml`.",
+        Object.keys(cell.repro).length ? "**Reproduce:**\n```sh\n" + Object.values(cell.repro).join("\n") + "\n```" : null,
+        statusPageLine("cells", cell.name),
+      ])}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Checks</h2>
+        <span style="color:var(--muted);font-size:12px">Status across gds, netlist, and parity</span>
+      </div>
+      <div class="checks-grid">
+        ${STATE.check_names.map((k) => {
+          const ch = cell.checks[k];
+          const fallback = ch.status === "not_run"
+            ? "Not run (use just " + k + ")"
+            : (ch.accepted ? "Accepted in divergences.toml" : "No issue recorded");
+          const isRunning = k === "parity" && PARITY_RUNNING.has(cell.name);
+          const parityControls = (!IS_STATIC && k === "parity") ? `
+            <div class="parity-controls">
+              <select id="sel-parity-examples" title="Hypothesis examples" ${isRunning ? "disabled" : ""}>
+                ${[25, 50, 100, 200, 500].map((n) => `
+                  <option value="${n}" ${n === PARITY_EXAMPLES ? "selected" : ""}>${n} ex</option>
+                `).join("")}
+              </select>
+              <button class="btn sm ${isRunning ? "" : "primary"}" type="button" id="btn-run-parity" ${isRunning ? "disabled" : ""}>
+                ${isRunning ? "Running…" : "Run parity"}
+              </button>
+            </div>
+          ` : "";
+          return `
+            <div class="check-box">
+              <div class="check-box-top">
+                <span class="check-label">${esc(k)}</span>
+                <span class="badge ${esc(ch.status)}">${esc(checkStatusLabel(k, ch.status))}</span>
+              </div>
+              <div class="check-reason">${esc(ch.reason || fallback)}</div>
+              ${parityControls}
+            </div>
+          `;
+        }).join("")}
+      </div>
+      ${cell.parity_run ? `
+        <div class="parity-run-box">
+          <div class="parity-run-meta">
+            <span>Last parity run: <strong>${esc(cell.parity_run.status)}</strong> · ${esc(cell.parity_run.examples)} examples · ${esc(cell.parity_run.elapsed_s)}s · seed <code>${esc(cell.parity_run.seed)}</code></span>
+            <button class="cmd-chip" data-copy="${esc(cell.parity_run.repro)}" title="Click to copy replay command">copy: ${esc(cell.parity_run.repro)}</button>
+          </div>
+          <details ${cell.parity_run.status !== "same" ? "open" : ""}>
+            <summary style="cursor:pointer;color:var(--muted)">Parity output</summary>
+            <pre>${esc(cell.parity_run.output || "(no output)")}</pre>
+          </details>
+        </div>
+      ` : ""}
+    </div>
+
+    ${inspectCards}
+
+    ${IS_STATIC ? (div ? `
+      <div class="card">
+        <div class="card-head">
+          <h2>Recorded divergence (<code>divergences.toml</code>)</h2>
+          <span class="pill on">${esc(STATE.kinds[div.kind] || div.kind)}</span>
+        </div>
+        <div style="font-size:13px;line-height:1.5;margin-bottom:8px">${esc(div.reason)}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)">
+          <span>Accepted checks: <code>${esc(div.checks.join(", "))}</code></span>
+          ${div.page ? `<span>· <a href="../migration/divergences/${esc(div.page)}/">Read divergence page →</a></span>` : ""}
+        </div>
+      </div>
+    ` : "") : `
+      <div class="card">
+        <div class="card-head">
+          <h2>Decision (<code>divergences.toml</code>)</h2>
+          <span style="color:var(--muted);font-size:12px">Saving updates <code>divergences.toml</code>, ported tests, and <code>cells.md</code></span>
+        </div>
+        <form id="decision-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="f-kind">Kind</label>
+              <select id="f-kind">
+                ${Object.entries(STATE.kinds).map(([k, label]) => `
+                  <option value="${esc(k)}" ${k === defaultKind ? "selected" : ""}>${esc(label)} (${esc(k)})</option>
+                `).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label>Accepted in checks</label>
+              <div class="check-row">
+                ${STATE.check_names.map((k) => `
+                  <label>
+                    <input type="checkbox" name="checks" value="${esc(k)}" ${defaultChecks.has(k) ? "checked" : ""}>
+                    ${esc(k)}
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:12px">
+            <label for="f-reason">Reason (one line)</label>
+            <input type="text" id="f-reason" value="${esc(defaultReason)}" placeholder="Why this cell may differ from pinned gdsfactory" required>
+          </div>
+
+          <div class="field" style="margin-top:12px">
+            <label for="f-page">Model divergence page (optional)</label>
+            <div class="page-row">
+              <select id="f-page">
+                <option value="">(none)</option>
+                ${STATE.model_pages.map((p) => `
+                  <option value="${esc(p.slug)}" ${p.slug === defaultPage ? "selected" : ""}>${esc(p.slug)} — ${esc(p.title)}</option>
+                `).join("")}
+              </select>
+              <button class="btn" type="button" id="btn-new-page">+ New page</button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="submit">${div ? "Update decision" : "Accept & write to divergences.toml"}</button>
+            ${div ? `<button class="btn danger" type="button" id="btn-remove">Remove from divergences.toml</button>` : ""}
+            <button class="btn" type="button" id="btn-next">Skip / Next</button>
+          </div>
+        </form>
+      </div>
+    `}
+  `;
+
+  document.querySelectorAll(".cmd-chip").forEach((el) => {
+    el.addEventListener("click", () => {
+      navigator.clipboard?.writeText(el.dataset.copy);
+      showToast("Copied: " + el.dataset.copy);
+    });
+  });
+
+  if (!IS_STATIC) {
+    $("#sel-parity-examples")?.addEventListener("change", (e) => {
+      PARITY_EXAMPLES = Number(e.target.value) || 100;
+    });
+
+    $("#btn-run-parity")?.addEventListener("click", () => {
+      const ex = Number($("#sel-parity-examples")?.value) || PARITY_EXAMPLES;
+      PARITY_EXAMPLES = ex;
+      runCellParity(cell.name, ex);
+    });
+
+    $("#btn-new-page")?.addEventListener("click", () => {
+      $("#mp-slug").value = cell.name.replace(/_/g, "-");
+      $("#mp-title").value = "";
+      $("#mp-summary").value = "";
+      openModal("modal-page");
+    });
+
+    $("#btn-next")?.addEventListener("click", () => stepSelection(1));
+
+    const rmBtn = $("#btn-remove");
+    if (rmBtn) {
+      rmBtn.addEventListener("click", async () => {
+        try {
+          const res = await api(`/api/divergences/${encodeURIComponent(cell.name)}`, { method: "DELETE" });
+          STATE = res.state;
+          renderHeader();
+          showToast(`Removed ${cell.name}. Updated: ${(res.changed || []).join(", ") || "none"}`);
+          renderInbox();
+          renderCellDetail();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+
+    $("#decision-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const checks = Array.from(document.querySelectorAll('input[name="checks"]:checked')).map((i) => i.value);
+      if (!checks.length) {
+        showToast("Select at least one check.", true);
+        return;
+      }
+      const payload = {
+        kind: $("#f-kind").value,
+        checks,
+        reason: $("#f-reason").value.trim(),
+        page: $("#f-page").value,
+      };
+      try {
+        const res = await api(`/api/divergences/${encodeURIComponent(cell.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        STATE = res.state;
+        renderHeader();
+        showToast(`Saved ${cell.name}. Updated: ${(res.changed || []).join(", ") || "no diff"}`);
+        renderInbox();
+        renderCellDetail();
+        renderVisualCard();
+        renderNetlistCard();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  renderVisualCard();
+  renderNetlistCard();
+}
+
+async function runCellParity(cellName, examples) {
+  if (PARITY_RUNNING.has(cellName)) return;
+  PARITY_RUNNING.add(cellName);
+  if (SELECTED_CELL === cellName) renderCellDetail();
+  showToast(`Running ${examples} randomized parity examples for ${cellName}…`);
+  try {
+    const res = await api(`/api/cell/${encodeURIComponent(cellName)}/parity`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ examples }),
+    });
+    STATE = res.state;
+    const r = res.result;
+    showToast(
+      `Parity ${cellName}: ${r.status} (${r.elapsed_s}s) — ${r.reason}`,
+      r.status === "differs" || r.status === "error"
+    );
+  } catch (err) {
+    showToast(`Parity ${cellName} failed: ${err.message}`, true);
+  } finally {
+    PARITY_RUNNING.delete(cellName);
+    renderHeader();
+    renderInbox();
+    if (SELECTED_CELL) {
+      renderCellDetail();
+      renderVisualCard();
+      renderNetlistCard();
+    }
+  }
+}
+
+function renderNetlistCard() {
+  const el = $("#netlist-card");
+  if (!el) return;
+  const cell = STATE.cells.find((c) => c.name === SELECTED_CELL);
+  if (!cell) return;
+
+  const nl = VISUAL_DATA?.netlist;
+  const refBadge = nl?.ref_path
+    ? `<code style="font-size:11px;color:var(--muted)">${esc(nl.ref_path)}</code>`
+    : `<span style="font-size:12px;color:var(--muted)">tests/test-data-regression/</span>`;
+
+  const head = `
+    <div class="card-head">
+      <h2>Netlist diff</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${refBadge}
+        ${IS_STATIC ? "" : `<button class="btn sm" id="btn-nl-recheck">Re-check</button>`}
+      </div>
+    </div>
+  `;
+
+  if (VISUAL_LOADING) {
+    el.innerHTML = head + `<div class="empty" style="padding:20px">Comparing netlist against recorded reference…</div>`;
+    $("#btn-nl-recheck")?.addEventListener("click", () => loadVisual(cell.name, VISUAL_SOURCE, true));
+    return;
+  }
+
+  if (!nl) {
+    el.innerHTML = head + `<div class="empty" style="padding:18px">Netlist comparison unavailable.</div>`;
+    $("#btn-nl-recheck")?.addEventListener("click", () => loadVisual(cell.name, VISUAL_SOURCE, true));
+    return;
+  }
+
+  let body = "";
+  if (nl.status === "no_ref") {
+    body += `<div class="verdict-bar muted"><span>${esc(nl.reason || `No reference netlist for ${cell.name}`)}</span></div>`;
+  } else if (nl.status === "error") {
+    body += `<div class="verdict-bar error"><span>${esc(nl.reason || "Netlist check failed")}</span></div>`;
+  } else {
+    const isSame = nl.status === "same";
+    const vClass = isSame ? "same" : "differs";
+    const note = !isSame && nl.instances_match
+      ? "same components, connectivity differs"
+      : (!isSame ? "decomposition differs" : "");
+    const vText = isSame
+      ? `Netlist matches recorded reference · ${nl.reason}`
+      : `Netlist differs · ${nl.reason}`;
+    body += `<div class="verdict-bar ${vClass}"><span>${esc(vText)}</span>${note ? `<span style="font-size:11px;opacity:0.85">${esc(note)}</span>` : ""}</div>`;
+  }
+
+  if (nl.summary) {
+    const s = nl.summary;
+    const rows = [
+      ["Instances", s.ours_instances, s.ref_instances, nl.instances_match],
+      ["Ports", s.ours_ports, s.ref_ports, nl.ports_match],
+      ["Nets", s.ours_nets, s.ref_nets, nl.nets_match],
+    ];
+    body += `
+      <table style="margin-bottom:12px">
+        <thead>
+          <tr>
+            <th>Netlist structure</th>
+            <th class="num">GDSFactory</th>
+            <th class="num">Reference</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(([label, ours, ref, ok]) => `
+            <tr>
+              <td>${esc(label)}</td>
+              <td class="num">${esc(ours)}</td>
+              <td class="num">${esc(ref)}</td>
+              <td><span class="badge ${ok ? "same" : "differs"}">${ok ? "same" : "differs"}</span></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+
+    if (nl.instances && nl.instances.length) {
+      const openInst = !nl.instances_match;
+      body += `
+        <details ${openInst ? "open" : ""} style="margin-bottom:8px">
+          <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
+            Component instances (${nl.instances.length} leaf type${nl.instances.length === 1 ? "" : "s"}, ${nl.instances_match ? "all match" : "differs"})
+          </summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Component leaf</th>
+                <th class="num">GDSFactory</th>
+                <th class="num">Reference</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${nl.instances.map((row) => `
+                <tr>
+                  <td><code>${esc(row.component)}</code></td>
+                  <td class="num">${esc(row.ours)}</td>
+                  <td class="num">${esc(row.ref)}</td>
+                  <td><span class="badge ${row.status === "same" ? "same" : "differs"}">${esc(row.status)}</span></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </details>
+      `;
+    }
+
+    if (nl.ports && (nl.ports.ours.length || nl.ports.ref.length)) {
+      const openPorts = !nl.ports_match;
+      body += `
+        <details ${openPorts ? "open" : ""} style="margin-bottom:8px">
+          <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
+            Netlist ports (GDSFactory ${nl.ports.ours.length} vs Reference ${nl.ports.ref.length})
+          </summary>
+          <div class="netlist-cols">
+            <div class="netlist-pane">
+              <div class="netlist-pane-head"><span>GDSFactory</span><span>${nl.ports.ours.length}</span></div>
+              ${nl.ports.ours.length
+                ? `<ul class="net-list">${nl.ports.ours.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+                : `<div style="font-size:12px;color:var(--muted)">(none)</div>`}
+            </div>
+            <div class="netlist-pane">
+              <div class="netlist-pane-head"><span>Reference</span><span>${nl.ports.ref.length}</span></div>
+              ${nl.ports.ref.length
+                ? `<ul class="net-list">${nl.ports.ref.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
+                : `<div style="font-size:12px;color:var(--muted)">(none)</div>`}
+            </div>
+          </div>
+        </details>
+      `;
+    }
+
+    if (nl.nets && (nl.nets.ours_total || nl.nets.ref_total)) {
+      const openNets = !nl.nets_match;
+      const fmtNet = (n) => n.p2
+        ? `${esc(n.p1)}<span class="net-sep">↔</span>${esc(n.p2)}`
+        : esc(n.p1);
+      body += `
+        <details ${openNets ? "open" : ""}>
+          <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
+            Nets (GDSFactory ${nl.nets.ours_total} vs Reference ${nl.nets.ref_total}${nl.nets.truncated ? ", truncated" : ""})
+          </summary>
+          <div class="netlist-cols">
+            <div class="netlist-pane">
+              <div class="netlist-pane-head"><span>GDSFactory nets</span><span>${nl.nets.ours_total}</span></div>
+              ${nl.nets.ours.length
+                ? `<ul class="net-list">${nl.nets.ours.map((n) => `<li>${fmtNet(n)}</li>`).join("")}</ul>`
+                : `<div style="font-size:12px;color:var(--muted)">(no nets recorded)</div>`}
+            </div>
+            <div class="netlist-pane">
+              <div class="netlist-pane-head"><span>Reference nets</span><span>${nl.nets.ref_total}</span></div>
+              ${nl.nets.ref.length
+                ? `<ul class="net-list">${nl.nets.ref.map((n) => `<li>${fmtNet(n)}</li>`).join("")}</ul>`
+                : `<div style="font-size:12px;color:var(--muted)">(no nets recorded)</div>`}
+            </div>
+          </div>
+        </details>
+      `;
+    }
+  }
+
+  el.innerHTML = head + body;
+  $("#btn-nl-recheck")?.addEventListener("click", () => loadVisual(cell.name, VISUAL_SOURCE, true));
+}
+
+function renderVisualCard() {
+  const el = $("#visual-card");
+  if (!el) return;
+  const cell = STATE.cells.find((c) => c.name === SELECTED_CELL);
+  if (!cell) return;
+
+  const srcRefActive = VISUAL_SOURCE === "ref" || (VISUAL_SOURCE === "auto" && cell.has_ref_gds);
+  const srcUpActive = VISUAL_SOURCE === "upstream" || (VISUAL_SOURCE === "auto" && !cell.has_ref_gds);
+
+  const head = `
+    <div class="card-head">
+      <h2>Visual diff &amp; metrics</h2>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        ${IS_STATIC
+          ? `<span class="pill">${esc(VISUAL_DATA?.ref_label || "Reference GDS")}</span>`
+          : `
+            <button class="btn sm ${srcRefActive ? "primary" : ""}" id="btn-src-ref" ${cell.has_ref_gds ? "" : "disabled"}>Reference GDS</button>
+            <button class="btn sm ${srcUpActive ? "primary" : ""}" id="btn-src-up" title="Compare against pinned upstream gdsfactory (auto-installs upstream/.venv on first use)">Upstream oracle</button>
+            <button class="btn sm" id="btn-recheck">Re-check</button>
+          `}
+      </div>
+    </div>
+  `;
+
+  if (VISUAL_LOADING) {
+    const loadMsg = VISUAL_SOURCE === "upstream" && !STATE.sources.upstream_available
+      ? "Provisioning upstream/.venv &amp; building in upstream gdsfactory (one-time setup)…"
+      : "Rendering layouts &amp; computing XOR…";
+    el.innerHTML = head + `<div class="empty" style="padding:26px">${loadMsg}</div>`;
+    bindVisualButtons(cell.name);
+    return;
+  }
+
+  if (!VISUAL_DATA) {
+    el.innerHTML = head + `<div class="empty" style="padding:20px">Click Re-check to render.</div>`;
+    bindVisualButtons(cell.name);
+    return;
+  }
+
+  const d = VISUAL_DATA;
+  const ts = Date.now();
+  let body = "";
+
+  const m = d.metrics || {};
+  const hasGeomDiff = (d.layers && d.layers.length > 0) || (m.xor_polygons > 0) || (m.xor_area > 0);
+  const lb = d.labels || null;
+  const hasLabelDiff = Boolean(lb && lb.differs);
+  const labelParts = [];
+  if (lb && lb.only_ours_total) labelParts.push(`${lb.only_ours_total} only in gdsf`);
+  if (lb && lb.only_ref_total) labelParts.push(`${lb.only_ref_total} only in ${d.ref_label || "ref"}`);
+  const labelLayerNote = lb && lb.layers && lb.layers.length ? ` on ${lb.layers.join(", ")}` : "";
+  const labelSummary = labelParts.length ? `${labelParts.join(", ")}${labelLayerNote}` : "";
+
+  if (d.error) {
+    body += `<div class="verdict-bar error"><span>${esc(d.error)}</span></div>`;
+  } else {
+    const vClass = d.has_differences ? "differs" : "same";
+    let vText;
+    if (!d.has_differences) {
+      vText = `Geometry identical to ${d.ref_label} (IoU 1.0)`;
+    } else if (hasGeomDiff) {
+      vText = `Geometry differs · total XOR ${m.xor_area} µm² · IoU ${m.iou} · ${m.xor_polygons} XOR polygon(s)`;
+      if (hasLabelDiff) vText += ` · labels also differ (${labelSummary})`;
+    } else if (hasLabelDiff) {
+      vText = `Labels differ (geometry identical · IoU 1.0) · ${labelSummary}`;
+    } else {
+      vText = `Non-geometry difference (geometry identical · IoU 1.0)`;
+    }
+    body += `<div class="verdict-bar ${vClass}"><span>${esc(vText)}</span><span style="font-size:11px;opacity:0.8">${d.cached ? "cached" : "fresh"}</span></div>`;
+  }
+
+  if (d.images) {
+    const xorEmptyMsg = d.error
+      ? "Unavailable"
+      : (d.has_differences && !hasGeomDiff
+          ? (hasLabelDiff ? "Empty XOR (geometry identical — labels differ)" : "Empty XOR (geometry identical)")
+          : "Empty XOR (identical)");
+    body += `
+      <div class="visual-grid">
+        <div class="img-box">
+          <div class="img-cap"><span>GDSFactory</span></div>
+          ${d.images.ours ? `<img src="${esc(d.images.ours)}?t=${ts}" onclick="zoomImg(this.src)" alt="GDSFactory">` : `<div class="img-placeholder">Not rendered</div>`}
+        </div>
+        <div class="img-box">
+          <div class="img-cap"><span>${esc(d.ref_label || "Reference")}</span></div>
+          ${d.images.ref ? `<img src="${esc(d.images.ref)}?t=${ts}" onclick="zoomImg(this.src)" alt="Reference">` : `<div class="img-placeholder">Not available</div>`}
+        </div>
+        <div class="img-box">
+          <div class="img-cap"><span>XOR difference</span></div>
+          ${d.images.xor ? `<img src="${esc(d.images.xor)}?t=${ts}" onclick="zoomImg(this.src)" alt="XOR">` : `<div class="img-placeholder">${esc(xorEmptyMsg)}</div>`}
+        </div>
+      </div>
+    `;
+  }
+
+  if (d.layers && d.layers.length) {
+    body += `
+      <table style="margin-bottom:12px">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th class="num">Ref area (µm²)</th>
+            <th class="num">GDSF area (µm²)</th>
+            <th class="num">XOR area (µm²)</th>
+            <th class="num">IoU</th>
+            <th class="num">Polys (ref/gdsf)</th>
+            <th>Present in</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${d.layers.map((l) => `
+            <tr>
+              <td><code>${esc(l.layer)}</code></td>
+              <td class="num">${esc(l.ref_area)}</td>
+              <td class="num">${esc(l.run_area)}</td>
+              <td class="num">${esc(l.xor_area)}</td>
+              <td class="num">${esc(l.iou)}</td>
+              <td class="num">${esc(l.polygon_count_ref)} / ${esc(l.polygon_count_run)}</td>
+              <td><code>${esc(l.present_in)}</code></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (hasLabelDiff && lb.items && lb.items.length) {
+    const lbCount = (lb.only_ours_total || 0) + (lb.only_ref_total || 0);
+    body += `
+      <details open style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
+          Differing text labels (${lbCount} differing · ${lb.ours_total} in GDSFactory, ${lb.ref_total} in ${esc(d.ref_label || "reference")}${lb.truncated ? `, showing first ${lb.items.length}` : ""})
+        </summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Label text</th>
+              <th>Layer</th>
+              <th class="num">x (µm)</th>
+              <th class="num">y (µm)</th>
+              <th>Present in</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lb.items.map((row) => `
+              <tr>
+                <td><code>${esc(row.text)}</code>${row.count > 1 ? ` <span style="color:var(--muted);font-size:11px">×${esc(row.count)}</span>` : ""}</td>
+                <td><code>${esc(row.layer)}</code></td>
+                <td class="num">${esc(row.x)}</td>
+                <td class="num">${esc(row.y)}</td>
+                <td><span class="badge differs">${row.present_in === "run_only" ? "gdsf only" : "ref only"}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </details>
+    `;
+  }
+
+  if (d.ports && d.ports.length) {
+    const badPorts = d.ports.filter((p) => p.status !== "same");
+    body += `
+      <details ${badPorts.length ? "open" : ""}>
+        <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
+          Ports (${d.ports.length} total, ${badPorts.length} differing)
+        </summary>
+        <table>
+          <thead><tr><th>Port</th><th>Status</th><th>GDSFactory (x, y, w, θ)</th><th>Upstream (x, y, w, θ)</th></tr></thead>
+          <tbody>
+            ${d.ports.map((p) => {
+              const fmtP = (x) => x ? `${x.x}, ${x.y}, w=${x.width}, ${x.orientation}°` : "—";
+              return `
+                <tr>
+                  <td><code>${esc(p.name)}</code></td>
+                  <td><span class="badge ${p.status === "same" ? "same" : "differs"}">${esc(p.status)}</span></td>
+                  <td><code>${esc(fmtP(p.ours))}</code></td>
+                  <td><code>${esc(fmtP(p.theirs))}</code></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </details>
+    `;
+  }
+
+  el.innerHTML = head + body;
+  bindVisualButtons(cell.name);
+}
+
+function bindVisualButtons(cellName) {
+  $("#btn-src-ref")?.addEventListener("click", () => { VISUAL_SOURCE = "ref"; loadVisual(cellName, "ref", false); });
+  $("#btn-src-up")?.addEventListener("click", () => { VISUAL_SOURCE = "upstream"; loadVisual(cellName, "upstream", false); });
+  $("#btn-recheck")?.addEventListener("click", () => { loadVisual(cellName, VISUAL_SOURCE, true); });
+}
+
+function stepSelection(delta) {
+  if (ACTIVE_PAGE === "api") {
+    if (ACTIVE_API_TAB === "stubs") return;
+    const list = filteredMirrors(ACTIVE_API_TAB);
+    if (!list.length) return;
+    const idx = list.findIndex((m) => m.id === SELECTED_MIRROR);
+    SELECTED_MIRROR = list[(idx + delta + list.length) % list.length].id;
+    renderApiInbox();
+    setItemHash();
+    return;
+  }
+  if (ACTIVE_TAB === "other_failures") return;
+  const cells = filteredCells(ACTIVE_TAB);
+  if (!cells.length) return;
+  const idx = cells.findIndex((c) => c.name === SELECTED_CELL);
+  const next = cells[(idx + delta + cells.length) % cells.length];
+  selectCell(next.name);
+  setItemHash();
+}
+
+function setPage(page) {
+  ACTIVE_PAGE = page === "api" ? "api" : "cells";
+  if (window.location.hash !== `#${ACTIVE_PAGE}`) {
+    history.replaceState(null, "", `#${ACTIVE_PAGE}`);
+  }
+  $("#search").value = "";
+  showDetail(false);
+  renderHeader();
+  renderInbox();
+}
+
+async function init() {
+  document.querySelectorAll(".page-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setPage(btn.dataset.page));
+  });
+
+  window.addEventListener("hashchange", () => {
+    const { page, item } = parseHash();
+    if (page !== ACTIVE_PAGE) setPage(page);
+    if (item) openItem(item);
+  });
+
+  $("#btn-mobile-back").addEventListener("click", () => showDetail(false));
+
+  document.querySelectorAll("#tabs-cells .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ACTIVE_TAB = btn.dataset.tab;
+      SELECTED_CELL = null;
+      renderInbox();
+      if (ACTIVE_TAB === "other_failures") showDetail(true);
+    });
+  });
+
+  document.querySelectorAll("#tabs-api .tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ACTIVE_API_TAB = btn.dataset.apiTab;
+      SELECTED_MIRROR = null;
+      renderApiInbox();
+      if (ACTIVE_API_TAB === "stubs") showDetail(true);
+    });
+  });
+
+  $("#search").addEventListener("input", () => renderInbox());
+
+  $("#btn-live-scan").addEventListener("click", async () => {
+    const btn = $("#btn-live-scan");
+    btn.disabled = true;
+    btn.textContent = "Scanning…";
+    try {
+      const res = await api("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ live: true }),
+      });
+      STATE = res.state;
+      renderHeader();
+      renderInbox();
+      if (SELECTED_CELL) renderCellDetail();
+      showToast(
+        `Scanned ${STATE.summary.total_cells} cells: ${STATE.summary.needs_decision} needs decision, ${STATE.summary.stale} stale, ${STATE.summary.ok} ok`
+      );
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Re-scan all";
+    }
+  });
+
+  $("#btn-git-diff").addEventListener("click", async () => {
+    openModal("modal-diff");
+    $("#diff-body").innerHTML = "Loading…";
+    try {
+      const d = await api("/api/git-diff");
+      $("#diff-body").innerHTML = `
+        <h3 style="margin:0 0 6px;font-size:13px;color:var(--muted)">git status --short</h3>
+        <pre>${esc(d.status || "(clean)")}</pre>
+        <h3 style="margin:12px 0 6px;font-size:13px;color:var(--muted)">git diff</h3>
+        <pre>${esc(d.diff || "(no diff in parity files)")}</pre>
+      `;
+    } catch (err) {
+      $("#diff-body").innerHTML = `<div class="verdict-bar error">${esc(err.message)}</div>`;
+    }
+  });
+
+  $("#page-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const slug = $("#mp-slug").value.trim().toLowerCase();
+    try {
+      const res = await api("/api/model-pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug,
+          title: $("#mp-title").value.trim(),
+          summary: $("#mp-summary").value.trim(),
+          gdsfactory: $("#mp-gf").value.trim(),
+          gdsf: $("#mp-gdsf").value.trim(),
+          why: $("#mp-why").value.trim(),
+          impact: $("#mp-impact").value.trim(),
+        }),
+      });
+      STATE = res.state;
+      closeModal("modal-page");
+      renderCellDetail();
+      if ($("#f-page")) $("#f-page").value = slug;
+      showToast(`Created docs/migration/divergences/${slug}.md`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); stepSelection(1); }
+    else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); stepSelection(-1); }
+    else if (e.key === "Escape") {
+      closeModal("modal-diff");
+      closeModal("modal-page");
+      closeModal("modal-lightbox");
+    }
+  });
+
+  if (IS_STATIC) {
+    document.title = "GDSFactory · Parity Status";
+    $("#brand").innerHTML = `<span>Parity Status</span><span class="pill">read-only</span>`;
+    $("#btn-back-guide").style.display = "inline-flex";
+    $("#btn-live-scan").style.display = "none";
+    $("#btn-git-diff").style.display = "none";
+  }
+
+  STATE = await api(IS_STATIC ? "data/state.json" : "/api/state");
+  if (!IS_STATIC) {
+    if (STATE.summary.needs_decision === 0 && STATE.summary.stale > 0) {
+      ACTIVE_TAB = "stale";
+    } else if (STATE.summary.needs_decision === 0 && STATE.summary.stale === 0) {
+      ACTIVE_TAB = "all";
+    }
+  }
+  renderHeader();
+  const { item } = parseHash();
+  if (!(item && openItem(item))) renderInbox();
+}
+
+init().catch((err) => {
+  $("#detail").innerHTML = `<div class="verdict-bar error">${esc(err.message)}</div>`;
+});
+</script>
+</body>
+</html>

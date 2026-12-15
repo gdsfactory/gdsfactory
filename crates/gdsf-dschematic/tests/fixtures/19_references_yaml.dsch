@@ -1,0 +1,33 @@
+name: mmis
+instances:
+  mmi1:
+    component: mmi1x2
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi2:
+    component: mmi1x2
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi2:
+    mirror: true
+    x:
+      instance: mmi1
+      port: o2
+    dx: 0
+    y: 0
+    dy: -0.625
+    orientation: 0
+    anchor:
+      port: o2
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

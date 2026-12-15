@@ -1,0 +1,28 @@
+
+name: connections_2x2_solution
+
+instances:
+    mmi_bottom:
+      component: mmi2x2
+      settings:
+            length_mmi: 5
+    mmi_top:
+      component: mmi2x2
+      settings:
+            length_mmi: 10
+
+placements:
+    mmi_top:
+        x: 100
+        y: 100
+
+routes:
+    optical:
+        links:
+            mmi_bottom,o4: mmi_top,o1
+            mmi_bottom,o3: mmi_top,o2
+
+        settings:
+            cross_section:
+                cross_section: strip
+

@@ -1,0 +1,32 @@
+import gdsfactory as gf
+from gdsfactory.component_functions._geometry import electrical_port
+from gdsfactory.component_functions.layers import get_layer
+import gdsfactory.component_functions as cf
+
+@gf.cell
+def C(width=1.0, size=(10.0, 20.0), layer='WG', port_type='electrical'):
+    """C geometry with ports on both ends.
+
+    based on phidl.
+
+    Args:
+        width: of the line.
+        size: length and height of the base.
+        layer: layer spec.
+        port_type: optical or electrical.
+
+    ```text
+         ______
+        |       o1
+        |   ___
+        |  |
+        |  |___
+        ||<---> size[0]
+        |______ o2
+    ```
+
+    Notes:
+        A C: two arms `size[0]` long joined by a `size[1]` spine, ports at the
+        arm ends (`o1` top, `o2` bottom).
+    """
+    return cf.C(width=width, size=size, layer=layer, port_type=port_type)

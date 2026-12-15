@@ -1,16 +1,15 @@
 info:
   diameter: 25.35
   inductance: 0
-  length: 88.397
   model: inductor2
   resistance: 0.578
   space: 2.1
   turns: 1
   width: 2
-name: inductor_gdsfactorypcomponentspanalogpinductors_W2_S2p1_080a6fa6
+name: inductor_W2_S2p1_D25p35_R0p5777_I3p3303e-11_T1_LMM3_LIM1_LMPWG_PIN_LNFDEVREC_NO_TILE_SI
 settings:
   diameter: 25.35
-  inductance: 0
+  inductance: 0.0
   layer_inductor: M1
   layer_metal: M3
   layer_metal_pin: WG_PIN

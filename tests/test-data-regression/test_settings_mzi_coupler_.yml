@@ -1,23 +1,9 @@
 info: {}
-name: mzi_gdsfactorypcomponentspmzispmzi_DL10_LY2_LXNone_Bben_8e103e72
+name: mzi_coupler_DL10_LY2_CSstrip_Scoupler_Ccoupler_WSTrue
 settings:
-  add_optical_ports_arms: false
-  auto_detect_port_names: false
-  auto_rename_ports: true
-  bend: bend_euler
   combiner: coupler
   cross_section: strip
   delta_length: 10
   length_y: 2
-  min_length: 0.01
-  mirror_bot: false
-  nbends: 2
-  port1: o1
-  port2: o2
-  port_e0_combiner: o4
-  port_e0_splitter: o4
-  port_e1_combiner: o3
-  port_e1_splitter: o3
   splitter: coupler
-  straight: straight
   with_splitter: true

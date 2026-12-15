@@ -1,10 +1,7 @@
-info:
-  length: 48.147
-  min_bend_radius: 11.932
-name: bend_modified_hermite_s_gdsfactorypcomponentspbendspben_266af160
+info: {}
+name: bend_modified_hermite_s_R15_ITM26p5_OTM30_N100_CSNone_LNone_WNone_Po1_Po2_AMRVFalse
 settings:
   allow_min_radius_violation: false
-  cross_section: strip
   inner_tangent_magnitude: 26.5
   npoints: 100
   outer_tangent_magnitude: 30

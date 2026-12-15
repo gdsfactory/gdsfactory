@@ -1,0 +1,580 @@
+"""mzis.mzi: gdsfactory-compatible cells rebuilt with gdsfactory10."""
+
+
+import gdsfactory as gf
+
+from gdsfactory.component_functions.xsections import pin, strip
+
+
+def _as_component(spec):
+    """A built component as-is, or a factory name resolved through the store."""
+    if isinstance(spec, gf.Component):
+        return spec
+    return gf.get_component(spec)
+
+
+def mzi(delta_length=10.0, length_y=2.0, length_x=0.1, splitter="mmi1x2", combiner="", straight="straight", with_splitter=True, port_e1_splitter="o2", port_e0_splitter="o3", port_e1_combiner="o2", port_e0_combiner="o3", straight_x_top=None, straight_x_bot=None, cross_section="strip", cross_section_x_top=None, cross_section_x_bot=None, auto_rename_ports=True, bend="bend_euler", straight_y=None, port1="o1", port2="o2", nbends=2, mirror_bot=False, min_length=10e-3, auto_detect_port_names=False, add_optical_ports_arms=False):
+    r"""Mzi.
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        splitter: splitter function.
+        combiner: combiner function.
+        straight: straight function.
+        with_splitter: if False removes splitter.
+        port_e1_splitter: east top splitter port.
+        port_e0_splitter: east bot splitter port.
+        port_e1_combiner: east top combiner port.
+        port_e0_combiner: east bot combiner port.
+        straight_x_top: top straight for length_x.
+        straight_x_bot: bottom straight for length_x.
+        cross_section: for routing (sxtop/sxbot to combiner).
+        cross_section_x_top: optional top cross_section (defaults to cross_section).
+        cross_section_x_bot: optional bottom cross_section (defaults to cross_section).
+        auto_rename_ports: if True, renames ports.
+        bend: 90 degrees bend library.
+        straight_y: straight for length_y and delta_length.
+        port1: input port name.
+        port2: output port name.
+        nbends: from straight top/bot to combiner (at least 2).
+        mirror_bot: if true, mirrors the bottom arm.
+        min_length: minimum length for the straight.
+        auto_detect_port_names: whether to auto detect ports names. Ignores port_e* arguments if True.
+        add_optical_ports_arms: add all other optical ports in the arms with top\\_ and bot\\_ prefix.
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+
+    Notes:
+        A Mach-Zehnder interferometer: `splitter` and `combiner` (the splitter
+        when empty) joined by two arms of 90-degree Euler bends and straights, the
+        lower arm `delta_length` longer (upper when negative). The combiner's
+        lower port is joined to that arm in the recorded circuit. `straight_x_top`/
+        `straight_x_bot` (a straight when empty) are the long top/bottom straights,
+        `length_x` below 0 uses their own length. gdsfactory9 takes the splitter,
+        combiner, bend and straights as specs; here they are resolved by name
+        through the demo's `get_component`.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    combiner = combiner or splitter
+    if auto_detect_port_names:
+        # gdsfactory's: read the splitter's and combiner's east optical ports
+        # in order (top, then bottom), overriding the port_e* arguments.
+        splitter_ports = [p for p in _as_component(splitter).ports if abs(p.orientation) < 1e-6 and p.port_type == "optical"]
+        combiner_ports = [p for p in _as_component(combiner).ports if abs(p.orientation) < 1e-6 and p.port_type == "optical"]
+        port_e1_splitter, port_e0_splitter = splitter_ports[0].name, splitter_ports[1].name
+        port_e1_combiner, port_e0_combiner = combiner_ports[0].name, combiner_ports[1].name
+    # gdsfactory's `None` means "the same as the arm's": its `straight_x_top`/
+    # `_x_bot` fall back to `straight`, and `cross_section_x_top`/`_x_bot` to
+    # `cross_section`. A captured generic profile here is what made the long
+    # straights 0.5 um against a 0.45 um arm.
+    #
+    straight_x_top = straight_x_top or straight
+    straight_x_bot = straight_x_bot or straight
+    straight_y = straight_y or straight
+    cross_section_x_top = cross_section_x_top or cross_section
+    cross_section_x_bot = cross_section_x_bot or cross_section
+    bend_component = gf.get_component(bend, cross_section=cross_section)
+    c = gf.Component("mzi")
+    splitter_component = _as_component(splitter)
+    if with_splitter:
+        cp1 = c << splitter_component
+        cp1_ports = cp1.ports
+    else:
+        cp1_ports = splitter_component.ports
+    cp2 = c << _as_component(combiner)
+    b5 = (c << bend_component).connect("o1", cp1_ports[port_e0_splitter], mirror=True)
+    gap_splitter = cp1_ports[port_e0_splitter].y - cp1_ports[port_e1_splitter].y
+    gap_combiner = cp2[port_e0_combiner].y - cp2[port_e1_combiner].y
+    combiner_offset = -(gap_splitter - gap_combiner) / 2
+    short_arm = length_y
+    if short_arm + combiner_offset < 0:
+        raise ValueError("length_y is too small for the splitter/combiner port gaps")
+    long_arm = abs(delta_length) / 2 + short_arm
+    bot_arm, top_arm = (long_arm, short_arm) if delta_length > 0 else (short_arm, long_arm)
+
+    def _straight(length):
+        return gf.get_component(straight, length=length, cross_section=cross_section)
+
+    def _straight_y(length):
+        return gf.get_component(straight_y, length=length, cross_section=cross_section)
+
+    syl = (c << _straight_y(bot_arm)).connect("o1", b5["o2"])
+    b6 = (c << bend_component).connect("o1", syl["o2"])
+    if length_x > 0:
+        sxt = c << gf.get_component(straight_x_top, length=length_x, cross_section=cross_section_x_top)
+    else:
+        sxt = c << gf.get_component(straight_x_top, cross_section=cross_section_x_top)
+        length_x = abs(sxt["o1"].x - sxt["o2"].x)
+    sxb = c << gf.get_component(straight_x_bot, length=length_x, cross_section=cross_section_x_bot)
+    sxb.connect("o1", b6["o2"], mirror=mirror_bot)
+    b1 = (c << bend_component).connect("o1", cp1_ports[port_e1_splitter])
+    sytl = (c << _straight_y(top_arm)).connect("o1", b1["o2"])
+    b2 = (c << bend_component).connect("o2", sytl["o2"])
+    sxt.connect("o1", b2["o1"])
+    cp2.mirror_x()
+    # gdsfactory spaces the combiner off the bend's own radius (its
+    # `bend.info["radius"]`); gdsf's bends do not record it in `info`, so read
+    # the radius the resolved bend factory was built with.
+    cp2.xmin = sxt["o2"].x + bend_component.settings["radius"] * nbends + 2 * min_length
+    b3 = (c << bend_component).connect("o2", sxt["o2"])
+    sytr = (c << _straight_y(top_arm + combiner_offset)).connect("o2", b3["o1"])
+    b4 = (c << bend_component).connect("o1", sytr["o1"])
+    b7 = (c << bend_component).connect("o1", sxb["o2"])
+    sybr = (c << _straight(bot_arm + combiner_offset)).connect("o1", b7["o2"])
+    # The combiner is placed by its top port. The bottom bend already meets
+    # `port_e0_combiner`; record that joint, or the stored circuit leaves the
+    # combiner's lower port open. gdsfactory never moves that bend: when the
+    # port names given do not describe two ports that meet (the default
+    # `port_e*` names on a 2x2 splitter, say) the bend stays at the end of its
+    # arm and the joint is left open, so connect only when they meet.
+    bottom = (c << bend_component).connect("o2", sybr["o2"])
+    cp2.connect(port_e1_combiner, b4["o2"])
+    meet = cp2[port_e0_combiner]
+    gap_x = abs(bottom["o1"].x - meet.x)
+    gap_y = abs(bottom["o1"].y - meet.y)
+    if gap_x <= 2e-3 and gap_y <= 2e-3:
+        bottom.connect("o1", meet)
+    if not auto_rename_ports:
+        # gdsfactory's pre-rename names: the splitter's inputs as `in_`, the
+        # combiner's outputs as `ou_`, and the heater straights' electricals as
+        # `top_`/`bot_`.
+        for port in cp1_ports:
+            if abs(port.orientation - 180.0) < 1e-6:
+                c.add_port(f"in_{port.name}", port=port)
+        for port in cp2.ports:
+            if abs(port.orientation) < 1e-6:
+                c.add_port(f"ou_{port.name}", port=port)
+        for port in sxt.ports:
+            if port.name.startswith(("l_", "r_")):
+                c.add_port(f"top_{port.name}", port=port)
+        for port in sxb.ports:
+            if port.name.startswith(("l_", "r_")):
+                c.add_port(f"bot_{port.name}", port=port)
+        if add_optical_ports_arms:
+            for port in sxt.ports:
+                if port.port_type == "optical":
+                    c.add_port(f"top_{port.name}", port=port)
+            for port in sxb.ports:
+                if port.port_type == "optical":
+                    c.add_port(f"bot_{port.name}", port=port)
+        return c
+    # Optical ports, clockwise from the west: the splitter's inputs, then the
+    # combiner's outputs (gdsfactory's `auto_rename_ports`). Without a placed
+    # splitter, the free arm ports are the inputs.
+    east = sorted((p for p in cp2.ports if abs(p.orientation) < 1e-6), key=lambda p: -p.y)
+    if with_splitter:
+        west = sorted((p for p in cp1_ports if abs(p.orientation - 180.0) < 1e-6), key=lambda p: p.y)
+        for index, port in enumerate(west + east):
+            c.add_port(f"o{index + 1}", port=port)
+    else:
+        c.add_port(port1, port=b1["o1"])
+        c.add_port(port2, port=b5["o1"])
+        for index, port in enumerate(east):
+            c.add_port(f"o{index + 3}", port=port)
+    # Electrical ports of the top/bottom straights (a heater), clockwise too,
+    # named `e1`... as gdsfactory's `auto_rename_ports` does.
+    electrical = [port for port in list(sxt.ports) + list(sxb.ports) if port.name.startswith(("l_", "r_", "top_", "bot_"))]
+    if electrical:
+        # kfactory's `rename_clockwise`: W, N, E, S (the internal angle mapped),
+        # each by its own position with the same tie-breakers, so a port that
+        # shares a coordinate with another is ordered as gdsfactory's is.
+        def rename_key(port):
+            internal = int(round(port.orientation / 90.0)) % 4
+            a = {2: 0, 1: 1, 0: 2}.get(internal, 3)
+            dir_1 = 1 if a < 2 else -1
+            dir_2 = -1 if internal < 2 else 1
+            key_1 = dir_1 * (port.x if a % 2 else port.y)
+            key_2 = dir_2 * (port.y if a % 2 else port.x)
+            return a, key_1, key_2
+
+        for index, port in enumerate(sorted(electrical, key=rename_key)):
+            c.add_port(f"e{index + 1}", port=port)
+    if add_optical_ports_arms:
+        for port in sxt.ports:
+            if port.port_type == "optical":
+                c.add_port(f"top_{port.name}", port=port)
+        for port in sxb.ports:
+            if port.port_type == "optical":
+                c.add_port(f"bot_{port.name}", port=port)
+        # gdsfactory adds these before its final `auto_rename_ports`, so the arm
+        # opticals are renumbered with the splitter/combiner ones (`o1`..).
+        from gdsfactory.component_functions._geometry import auto_rename_ports
+
+        optical_names = [port.name for port in c.ports if port.port_type == "optical"]
+        electrical_names = [port.name for port in c.ports if port.port_type == "electrical"]
+        auto_rename_ports(c, optical_names, electrical_names)
+    return c
+
+
+def mzi1x2(delta_length=10.0, length_y=2.0, length_x=0.1, cross_section="strip", *, mzi):
+    """A `mzi` with the 1x2 MMI as both splitter and combiner.
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi1x2")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section)).ports)
+    return c
+
+
+def mzi_pin(delta_length=0.0, length_y=2.0, length_x=100.0, cross_section="strip", *, mzi):
+    """An mzi whose top long straight is a `straight_pin` on the `pin` profile
+    (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi_pin")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, straight_x_top="straight_pin", cross_section_x_top=pin(), cross_section=cross_section)).ports)
+    for pin_name, port in (("top_bot_e1", "e1"), ("top_bot_e2", "e4"), ("top_bot_e3", "e6"), ("top_bot_e4", "e7"), ("top_top_e1", "e2"), ("top_top_e2", "e3"), ("top_top_e3", "e5"), ("top_top_e4", "e8")):
+        c.add_pin(pin_name, [port])
+    return c
+
+
+def mzm(delta_length=10.0, length_y=2.0, length_x=200.0, cross_section="strip", *, mzi):
+    """An mzi whose top and bottom long straights are `straight_pin`s
+    (gdsfactory9's `mzm` alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzm")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, straight_x_top="straight_pin", straight_x_bot="straight_pin", cross_section=cross_section)).ports)
+    for pin_name, port in (("top_bot_e1", "e3"), ("top_bot_e2", "e6"), ("top_bot_e3", "e10"), ("top_bot_e4", "e15"), ("top_top_e1", "e4"), ("top_top_e2", "e5"), ("top_top_e3", "e9"), ("top_top_e4", "e16"), ("bot_bot_e1", "e1"), ("bot_bot_e2", "e8"), ("bot_bot_e3", "e12"), ("bot_bot_e4", "e13"), ("bot_top_e1", "e2"), ("bot_top_e2", "e7"), ("bot_top_e3", "e11"), ("bot_top_e4", "e14")):
+        c.add_pin(pin_name, [port])
+    return c
+
+
+def mzi1x2_2x2(delta_length=10.0, length_y=2.0, length_x=0.1, cross_section="strip", *, mzi):
+    """A `mzi` with an `mmi1x2` splitter and an `mmi2x2` combiner
+    (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi1x2_2x2")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, combiner="mmi2x2", port_e1_combiner="o3", port_e0_combiner="o4", cross_section=cross_section)).ports)
+    return c
+
+
+def mzi2x2_2x2(delta_length=10.0, length_y=2.0, cross_section="strip", splitter="mmi2x2", combiner="mmi2x2", with_splitter=True, *, mzi):
+    """A `mzi` with an `mmi2x2` splitter and combiner (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        cross_section: for routing (sxtop/sxbot to combiner).
+        splitter: splitter function.
+        combiner: combiner function.
+        with_splitter: if False removes splitter.
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+
+    Notes:
+        gdsfactory9's alias is the generic `mzi` with these settings, so it still
+        takes `splitter`/`combiner`/`with_splitter`: a caller (the `mzi_lattice`s)
+        that has built its own MMI couplers passes them in and they override the
+        preset.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi2x2_2x2")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=-1.0, splitter=splitter, combiner=combiner, with_splitter=with_splitter, port_e1_splitter="o3", port_e0_splitter="o4", port_e1_combiner="o3", port_e0_combiner="o4", cross_section=cross_section)).ports)
+    return c
+
+
+def mzi_coupler(delta_length=10.0, length_y=2.0, cross_section="strip", splitter="coupler", combiner="coupler", with_splitter=True, *, mzi):
+    """A `mzi` with a `coupler` as splitter and combiner (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        cross_section: for routing (sxtop/sxbot to combiner).
+        splitter: splitter function.
+        combiner: combiner function.
+        with_splitter: if False removes splitter.
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+
+    Notes:
+        Like `mzi2x2_2x2`, gdsfactory9's alias is the generic `mzi` with these
+        settings, so `splitter`/`combiner`/`with_splitter` are still accepted and
+        override the preset.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi_coupler")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=-1.0, splitter=splitter, combiner=combiner, with_splitter=with_splitter, port_e1_splitter="o3", port_e0_splitter="o4", port_e1_combiner="o3", port_e0_combiner="o4", cross_section=cross_section)).ports)
+    return c
+
+
+def mzi1x2_2x2_heater(delta_length=0.0, length_y=2.0, cross_section="strip", *, mzi):
+    """A `mzi` with an `mmi1x2` splitter, an `mmi2x2` combiner and a
+    `straight_heater_metal` top arm (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi1x2_2x2_heater")
+    ref = c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=-1.0, combiner="mmi2x2", port_e1_combiner="o3", port_e0_combiner="o4", straight_x_top="straight_heater_metal", cross_section=cross_section)
+    # gdsfactory's `mzi` adds its ports in a fixed order and renames them in
+    # place, so its port list reads o1, o3, o2, e1, e3, e6, e8, e2, e4, e5, e7.
+    # A container that names ports by iteration (`splitter_tree`) sees that
+    # order, so keep it here.
+    for name in ("o1", "o3", "o2", "e1", "e3", "e6", "e8", "e2", "e4", "e5", "e7"):
+        c.add_port(name, port=ref[name])
+    for pin, port in (("top_l_e1", "e1"), ("top_l_e2", "e3"), ("top_l_e3", "e6"), ("top_l_e4", "e8"), ("top_r_e1", "e2"), ("top_r_e2", "e4"), ("top_r_e3", "e5"), ("top_r_e4", "e7")):
+        c.add_pin(pin, [port])
+    return c
+
+
+def mzi2x2_2x2_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, cross_section="strip", *, mzi):
+    """A `mzi` with `mmi2x2` splitter and combiner and a
+    `straight_heater_metal` top arm (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi2x2_2x2_phase_shifter")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, splitter="mmi2x2", combiner="mmi2x2", port_e1_splitter="o3", port_e0_splitter="o4", port_e1_combiner="o3", port_e0_combiner="o4", straight_x_top="straight_heater_metal", cross_section=cross_section)).ports)
+    for pin, port in (("top_l_e1", "e1"), ("top_l_e2", "e3"), ("top_l_e3", "e6"), ("top_l_e4", "e8"), ("top_r_e1", "e2"), ("top_r_e2", "e4"), ("top_r_e3", "e5"), ("top_r_e4", "e7")):
+        c.add_pin(pin, [port])
+    return c
+
+
+def mzi_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, cross_section="strip", *, mzi):
+    """A `mzi` with a `straight_heater_metal` top arm (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi_phase_shifter")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, straight_x_top="straight_heater_metal", cross_section=cross_section)).ports)
+    for pin, port in (("top_l_e1", "e1"), ("top_l_e2", "e3"), ("top_l_e3", "e6"), ("top_l_e4", "e8"), ("top_r_e1", "e2"), ("top_r_e2", "e4"), ("top_r_e3", "e5"), ("top_r_e4", "e7")):
+        c.add_pin(pin, [port])
+    return c
+
+
+def mzi_phase_shifter_top_heater_metal(delta_length=10.0, length_y=2.0, length_x=200.0, cross_section="strip", *, mzi):
+    """`mzi_phase_shifter` (gdsfactory9's alias).
+
+    Args:
+        delta_length: bottom arm vertical extra length.
+        length_y: vertical length for both and top arms.
+        length_x: horizontal length. None uses to the straight_x_bot/top defaults.
+        cross_section: for routing (sxtop/sxbot to combiner).
+
+    ```text
+                       b2______b3
+                      |  sxtop  |
+              straight_y        |
+                      |         |
+                      b1        b4
+            splitter==|         |==combiner
+                      b5        b8
+                      |         |
+              straight_y        |
+                      |         |
+        delta_length/2          |
+                      |         |
+                     b6__sxbot__b7
+                          Lx
+    ```
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.Component("mzi_phase_shifter_top_heater_metal")
+    c.add_ports((c << gf.get_cell(mzi)( delta_length=delta_length, length_y=length_y, length_x=length_x, straight_x_top="straight_heater_metal", cross_section=cross_section)).ports)
+    for pin, port in (("top_l_e1", "e1"), ("top_l_e2", "e3"), ("top_l_e3", "e6"), ("top_l_e4", "e8"), ("top_r_e1", "e2"), ("top_r_e2", "e4"), ("top_r_e3", "e5"), ("top_r_e4", "e7")):
+        c.add_pin(pin, [port])
+    return c

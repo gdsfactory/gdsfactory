@@ -1,0 +1,70 @@
+# The open core is the `gdsf-python` crate at the root: a
+# `cargo build` here builds the SDK and its PyO3 binding, and the support crates
+# live under `crates/`.
+[package]
+name = "gdsf-python"
+version = "10.0.0-rc.2"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_python"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+stubs = ["pyo3/experimental-inspect"]
+
+[dependencies]
+gdsf-migrate = { path = "crates/gdsf-migrate" }
+gdsf-sdk = { path = "crates/gdsf-sdk" }
+serde_json = "1"
+serde_yaml = "0.9"
+roxmltree = "0.20"
+numpy = "0.28"
+pyo3 = { version = "0.28", features = ["extension-module", "abi3-py312"] }
+
+[workspace]
+# Every support crate is a member; the root `gdsf-python` package is a member
+# implicitly. They depend only on each other and on crates.io (see AGENTS.md and
+# specs/workspace.md).
+members = [
+    "crates/gdsii",
+    "crates/gdsf-types",
+    "crates/gdsf-db",
+    "crates/gdsf-sdk",
+    "crates/gdsf-scan",
+    "crates/gdsf-project",
+    "crates/gdsf-migrate",
+    "crates/gdsf-mirror",
+    "crates/gdsf-scene",
+    "crates/gdsf-render",
+    "crates/gdsf-schematic-adapters",
+    "crates/gdsf-picyml",
+    "crates/gdsf-gsch",
+    "crates/gdsf-dschematic",
+    "crates/gdsf-qr",
+    "crates/gdsf-fonts",
+    "crates/gdsf-netlist",
+    "crates/gdsf-rdb",
+    "crates/gdsf-materials",
+]
+resolver = "2"
+
+[workspace.package]
+license = "MIT OR Apache-2.0"
+
+# Lifted from `crates/gdsii` so its test profile survives workspace unification.
+[profile.test]
+opt-level = 2
+
+# Optimise dependencies in dev builds; keep our own crates at a low opt-level
+# for fast iteration. Debug info is the bulk of a `target`: keep line tables
+# for our crates (backtraces) and none for the dependencies.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

@@ -1,0 +1,20 @@
+[package]
+name = "gdsf-picyml"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_picyml"
+crate-type = ["rlib"]
+
+[dependencies]
+gdsf-types = { path = "../gdsf-types" }
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+
+[dev-dependencies]
+# (nothing extra)

@@ -1,8 +1,6 @@
 info:
-  bend180_radius: 5
   length: 300.356
-  min_bend_radius: 364.774
-name: delay_snake_sbend_gdsfactorypcomponentspspiralspdelay_s_7f61a21a
+name: delay_snake_sbend_L100_L0_L0_R5_WS5_SX100_CSstrip_Bbend_euler_Sbend_s
 settings:
   bend: bend_euler
   cross_section: strip

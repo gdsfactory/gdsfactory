@@ -1,0 +1,977 @@
+# `gdsf-types` crate
+
+Path: `crates/gdsf-types`. A library crate.
+
+The storage-independent domain model: cells, elements, ports, connectivity and
+geometry, plus the step that turns `gdsii` events into them. No persistence.
+
+## Dependencies
+
+- `gdsii` (workspace path `../gdsii`).
+- `thiserror` (for the error type).
+- `roxmltree` (for parsing the symbol SVGs).
+- `usvg` (normalizing imported SVG transforms, paths and text).
+- `include_dir` (to embed the crate's `symbols/` library into the binary).
+- `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
+
+## Modules
+
+- `bbox` — [`Bbox`], an axis-aligned integer box in database units.
+- `transform` — [`Transform`], a 2x3 affine placement transform.
+- `geometry` — predicates: `bboxes_overlap`, `polygons_overlap`,
+  `point_in_polygon`, `port_touch`.
+- `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
+  region a `PATH` covers, by its width and pathtype.
+- `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
+  `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
+  `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
+  the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
+  this.
+- `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
+  [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
+  metadata entry, a foreign port's layer and width from gdsfactory's
+  `kfactory:cross_section:` / `kfactory:layer_enclosure:` entries.
+- `model` — the domain types.
+- `info` — [`Info`] / [`InfoValue`]: a cell's canonical JSON-like metadata.
+- `meta` — [`MetaValue`], [`parse_property`] / [`serialize_property`]: KLayout's
+  `$$$CONTEXT_INFO$$$` metadata grammar.
+- `definition` — the component-definition model: contract, realization,
+  provenance, content addressing, and the `Provider` trait.
+- `artifact` — the store's model of factories and their results:
+  `FactoryRecord`, `Revisions`, `Artifact`, `Payload`, `call_key`,
+  `flatten_inputs` (see *Factories and artifacts* below).
+- `check` — a stored check result: `CheckRecord`,
+  `CheckKind`, `CheckStatus`, `CheckReport`, `SubmissionRef`.
+- `process` — a project's process: `ProcessKind`
+  (layer map, stack, views, constants, materials, routing strategies) and
+  `ContextRecord` (a flavor name bound to the fingerprint of each structure it
+  resolves from).
+- `tech` — a project's tech: `LayerMap` (a name's only
+  definition)
+  and gdsfactory's field-for-field `LayerStack`/`LayerLevel` and
+  `LayerViews`/`LayerView`;
+  these were the former gdsf-layerstack/gdsf-layerprops crates.
+- `schematic` — the geometry-free `Module` / instances / nets projection.
+- `circuit` — [`CircuitFile`]: the plain-JSON on-disk form of a `Module`.
+- `cross_section` — [`CrossSection`] and [`extrude`]: a transverse profile
+  swept along a path.
+- `simplify` — [`simplify`]: Ramer–Douglas–Peucker on an `f64` polyline.
+- `symbols` — [`SymbolLibrary`] and `parse_svg`: SVG-backed symbols (a drawing
+  plus its ports) embedded from the crate's `symbols/`.
+- `schematic_layout` — `symbol_for` / `orthogonal_route` /
+  `schematic_from_layout`: UI-agnostic symbol layout, wire geometry and the
+  schematic seeded from a layout, and `routing` — the route model and the
+  polygon materializer.
+- `ingest` — [`ingest`], GDSII bytes to [`Library`]; `assemble`/`LibraryHeader`,
+  the cell-assembly step shared with the OASIS reader.
+- `export` — [`to_gds`], a [`Library`] back to GDSII bytes.
+- `fracture` — [`fracture`] / [`fracture_for_gds`]: splits a ring with more
+  points than a GDS `XY` record holds into rings that each fit.
+- `oasis` — [`to_oasis`] / [`from_oasis`], a [`Library`] to and from OASIS
+  (SEMI P39) bytes.
+- `error` — [`IngestError`].
+
+## Model
+
+- `Library` owns an arena of `Cell`s addressed by `CellId` (a stable index,
+  independent of names and offsets). It carries the library name, version,
+  timestamps, units, and the optional reflibs/fonts/attrtable/generations
+  records. `Library::from_cells` assembles one from decoded cells with resolved
+  targets, used by the store.
+- `Cell` has an id, name, timestamps, an ordered `Vec<Element>`, ports, an
+  `info` map, and a bounding box that includes its references. `Cell::layers`
+  and `Cell::uses_layer` report the `(layer, datatype)` keys of its boundaries
+  and paths. `info` is a [`BTreeMap`] of `String` to [`InfoValue`] (null, bool,
+  int, finite float with `-0.0` as `0.0`, string, list or map), so maps are
+  ordered and a value hashes and compares stably; it is part of the cell's
+  content (a cell's content address includes it). Ingested and realized cells
+  start with an empty `info`.
+- `Element` has one variant per GDS element kind: `Boundary`, `Path`, `Sref`,
+  `Aref`, `Text`, `Node`, `Box`. Each mirrors the GDSII fields exactly
+  (elflags, plex, layer/type numbers, pathtype, width, extensions,
+  presentation, strans) and carries `Property`s. Nothing is dropped on the way
+  in. A `Boundary` may also carry `exact`, the unrounded points its `xy` was
+  rounded from (issue #29); `exact_points()` returns them only while they
+  still round to `xy`.
+- A `PATH` is geometry by its **stroked** width, not its centreline: the
+  shared `Path::stroked_boundaries` derives the boundary region from the width
+  and the GDS pathtype (0/`None` flush, 1 round, 2 square, 4 custom extensions,
+  interior vertices with a clamped miter join), and `Path::stroked_bbox` gives
+  its bounds without building the polygons. A path with fewer than two distinct
+  points or a non-positive width has no area and strokes to nothing. Every
+  geometry consumer — booleans, Python `area`/`polygons`, bounding boxes and
+  LVS — routes through this one helper; the `Path` element itself is kept in
+  storage, so export, render and `paths()` are unchanged.
+- Coordinates are flat `i32` runs in database units, as in the source.
+- `Units` (the GDS `UNITS` record: `db_in_user`, `db_in_meters`; default 1 nm)
+  owns the conversion between the Python boundary's microns and database units:
+  `dbu_per_um()` (1000 on the default grid, rounded to an integer when it is one
+  up to floating-point noise), `um_to_dbu(um)` — snapping to the nearest unit,
+  ties away from zero, and refusing a length that is not finite or does not fit
+  in `i32` with a `UnitError` (`NotFinite` / `OutOfRange`) — and `dbu_to_um(dbu)`,
+  its inverse on the grid. Nothing in this crate stores a float coordinate.
+- `Strans` holds reflection/abs flags plus magnification and angle.
+- `Port` models a realized terminal. A `Port` carries its geometry (position,
+  angle) and the **cross-section reference** it sits on; it has no
+  width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
+  `Unspecified`) defaults from the cross-section's and may be overridden per
+  port, and its `info` map holds port metadata, gdsfactory's non-domain
+  `port_type` under `info["port_type"]`.
+  `PortDomain::compatible` treats `Unspecified` as compatible with either.
+  Its `exact` field holds an unrounded position while the port is built off
+  grid; it is
+  transient and not encoded, so a stored cell's `position` is the truth.
+  `ingest` populates ports from a cell's `kfactory:ports:<n>` metadata entries
+  (see *Ports and connectivity*).
+
+## Tech
+
+`tech` holds a project's process *declarations* as canonical Rust types; they were the
+former gdsf-layerstack/gdsf-layerprops crates, and they sit in `gdsf-types` so the
+store can hold them typed and `gdsf-python` can expose them through PyO3 (the
+`gf.technology` modules are their re-export).
+
+- `LayerMap` — `name -> (layer, datatype)`, in declaration order. The map owns
+the names; everything else references them.
+- `LayerStack` / `LayerLevel` — gdsfactory's schema, field for field. `LayerSpec` is
+`Pair([l, d])`, `Int(l)` or a `Name`; `LogicalLayer`/`DerivedLayer`/`BroadLayer`
+and `Operation` carry a level's `layer`; `Bias` is `f64` or `[f64; 2]`.
+`LayerLevel::output_key()` is the layer the extruded result is drawn on,
+`base_keys()` every concrete layer the expression reads,
+`default_for(keys, thickness)` a stack for a layout with no input. `from_json`/
+`to_json` are `serde_json` over the compact, resolved form; an unmodelled field
+is kept in `LayerLevel::extra`.
+- `LayerViews` / `LayerView` — gdsfactory's schema. A view carries `layer`, the
+fill/frame colours and brightnesses, `hatch_pattern`, `line_style`, `width`,
+visibility and nested `group_members`; `Hatch` is the KLayout vocabulary;
+`color_rgb` reads a colour (`#rrggbb`, `#rgb`, `r,g,b` or a CSS name).
+Unmodelled fields are kept in `LayerView::extra`.
+
+## Ports and connectivity
+
+GDSII has no port concept, so a port is carried in KLayout's
+[`$$$CONTEXT_INFO$$$`](#context-metadata) structure as a `kfactory:ports:<n>`
+entry — the convention gdsfactory uses. An entry is a map with the port's
+`name`, its `trans` (position and rotation), its `cross_section` and
+`port_type` (the port's `port_type`, written unless it is `unspecified`, and
+read back into the domain and `info`). The
+`cross_section` text is the leaf a PDK looks up
+(`demo.xsections.strip` is written `strip`). gdsf adds its own under the
+entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsf
+port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsf records it as
+schematic terminals.
+`ingest` reads the entry back. A foreign entry with none of gdsf's keys still
+imports: gdsfactory writes its `cross_section` as the key of a layout-level
+`kfactory:cross_section:<name>` entry (a map with the `width` in database
+units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
+entry's `main_layer` is the layer. The port names the built-in profile of that
+layer and width; when either entry is missing it
+names the built-in profile on the default layer (1/0, width 0).
+[`ForeignProfiles`] collects those entries from the layout-level context lines
+(the GDS context structure's non-`SREF` elements, an OASIS file's
+`KLAYOUT_CONTEXT`). `port_to_meta` / `port_from_meta` (`port_from_meta_in`,
+with the profiles) are the encoding.
+
+### Context metadata
+
+GDSII has no property on a *structure*, so KLayout carries layout and
+per-structure metadata in a magic structure named `$$$CONTEXT_INFO$$$`: one
+`SREF` per structure, each with `META('<key>')=<value>` properties, and a
+`BOUNDARY` for layout-level entries. `ingest` reads it and drops the magic
+cell: a `kfactory:info` entry becomes the named cell's `info`, and
+`kfactory:ports:<n>` entries become its ports (see *Ports and connectivity*).
+Of the layout-level entries only `kfactory:cross_section:<name>` and
+`kfactory:layer_enclosure:<name>` are read, to name a foreign port's profile.
+A `kfactory:settings` entry is written (see the writer, below) but not read
+back: a `Cell` carries no settings and the store keeps none.
+The `meta` module parses the value grammar — a `'text'`,
+`#<int>` / `#l<int>` / `##<float>`, `nil`/`true`/`false`, a `{'k'=>v, …}` map,
+`(…)` list, `[trans:r<angle> <x>,<y>]`, `[layer:<name> (<l>/<d>)]` and an
+unnamed `[layer:<l>/<d>]` — with
+[`parse_property`] and [`serialize_property`] inverses over [`MetaValue`], and
+keeps an unnamed value verbatim ([`MetaValue::Raw`]).
+
+## Definitions and registry
+
+`definition` and `registry` implement the component-definition model,
+Rust-first and in memory.
+
+- A `DefinitionMeta` is a definition's registry entry: an id (a stable hash of
+  the name), a name, an optional `symbol` (the bundled SVG symbol it
+  references, if any), a `DefinitionKind` (`Primitive`, `Abstract`,
+  `Composite`, `CrossSection`, `Materializer`), a typed parameter schema (`ParamSpec`), a `CodeHash`, an
+  optional `source` (`SourceLocation`: a project-root-relative file and the
+  `@cell` line, recorded by the Python SDK), and `deterministic` / `opaque`
+  flags. `DefinitionMeta`, its schema and the contract are serde-serializable so
+  the store can persist them (see [`gdsf-db`](gdsf-db.md)).
+- The **contract** is `params -> Interface`: logical `PortSpec`s (a name, a
+  **cross-section reference**, and an optional `placement`) with no coordinates.
+  It may depend on parameters (an N-way splitter declares N outputs). A port
+  **has** a cross-section — a project factory, or the built-in layer + width
+  profile for a foreign port — and never a scalar width/layer/direction/domain. The
+  built-in is `Reference::builtin(layer, datatype, width)` (the reserved
+  definition `gdsf.builtin.rect`, with the layer pair as the flat parameters
+  `layer` and `datatype`); it is the only built-in
+  cross-section; `builtin_profile` rebuilds its one-band profile;
+  `interface_from_ports` copies a realized `Port`'s reference through. The
+  interface also carries **pins**: named groups of its port names,
+  a declaration that those ports are one connection point. A pin has no
+  geometry and no cross-section of its own; it is a name over existing ports.
+- The **realization** is `params -> Realization`: drawn `Element`s, realized
+  `Port` anchors linked to the interface by name, and an optional `ModuleBody`.
+  The realized interface must match the contract.
+- A `Provider` supplies definitions and executes contracts and realizations.
+  Rust providers run in process; `code_hash` is a build identity.
+  `Provider::cross_section(&Reference) -> Option<CrossSection>` resolves a
+  port's profile so a consumer can compare ports by **core bands** instead of
+  by name; the default is `None`.
+- `Params` is canonical (defaults applied, sorted by name) so keys are stable;
+  `Params::resolve` validates against the schema, coercing numbers so one value
+  has one spelling: an `Int` for a `Float` parameter becomes a `Float`, and an
+  integral `Float` (magnitude below 9e15) for an `Int` parameter becomes an
+  `Int`, so `10` and `10.0` name the same call. `Params::iter` and
+  `Params::summary` expose them for display, and `ParamValue::summary` a single
+  value.
+- A parameter value is `ParamValue::{Int, Float, Str, Bool}` or a **definition
+  reference**: `ParamValue::CrossSection(Reference)` / `ParamValue::Cell(Reference)`,
+  where `Reference { definition, params }` names a definition bound at
+  parameters.
+  `ParamValue::Sequence` is a tuple and `ParamValue::Map(BTreeMap<String, ParamValue>)`
+  a **mapping**:
+  a `BTreeMap` so the encoding is deterministic, and string keys so it mirrors the
+  `Params` it nests in. `ParamType::Map` accepts mappings; `ParamType::Sequence`
+  accepts ordered sequences, so neither silently accepts the other.
+  `ParamValue::None`
+  is the **unset** value: `ParamType::accepts`
+  takes it for every type, it has its own canonical byte tag, and `Params::resolve`
+  reads a `Some(ParamValue::None)` schema default as *optional, defaults to none*
+  while `None` is a *required* parameter — so `None` and `0.0` are different
+  calls and a gdsfactory `None` default round-trips. A `None` value is written
+  to and read from KLayout metadata as `nil`. The
+  matching `ParamType::CrossSection` / `ParamType::Cell` accept a reference of
+  their kind **or a `Str`**: the type is a *spec* — a resolved reference, or a
+  name the cell resolves in its body (`get_cross_section`/`get_component`) — so a
+  lazy string default and an existing `.json` circuit resolve against an
+  annotated schema, while `Params::resolve` still rejects a cell reference where
+  a cross-section is wanted. The reverse holds too: a parameter whose typed
+  default is a **lazy string** infers `Str`, and a `Str`-typed spec accepts a
+  `CrossSection`/`Cell` reference, so a circuit that spells the same parameter
+  as a resolved reference still resolves against the unannotated schema. An
+  **unannotated parameter whose default is `None`** is unconstrained
+  (`ParamType::Any`): the signature declares no type and the default declares
+  none either, so the parameter accepts any value — a cross-section reference
+  included — rather than being mistyped `float` from the `None` and rejecting
+  the reference. `ParamType::Layer` is a **layer spec**: it
+  accepts a `Str` (a layer-map name) or a `Sequence` (a `(layer, datatype)`
+  pair), and rejects a float, a bool or a bare `Int` — gdsfactory's KLayout
+  layer index, which gdsf does not have; it
+  is the last variant, so a stored `ParamSpec.ty` of an older type still
+  decodes. A reference is symbolic — it carries no key — but its
+  nested `params` fold into `Params::canonical_bytes`, so a changed bound value
+  moves the content key (the encoding starts with the parameter count, a
+  little-endian `u32`, so a nested set is prefix-free); `Reference::summary` renders `name(params)` and
+`parse_reference` reads that form back (with `parse_scalar` typing one scalar),
+so a reference can be edited as text and re-parsed; `parse_reference_with` also
+names a **positional** argument from a list of parameter names
+(`components.strip(400)` -> `width=400`), which a reference needs because its
+parameters are keyed by name.
+  `CircuitParam` (in `circuit`) is the serde wrapper for a `ParamValue` in
+  circuit JSON: a scalar is plain JSON, a reference is
+  `{"kind": "cross_section"|"cell", "definition": …, "params": …}`. A circuit file
+  uses the same typed serde encoding for an instance's parameters and, through
+  adapters on `CircuitFile`, for a port's cross-section and a route's materializer
+  references — so a circuit file never shows the derived `{"Int": …}` form,
+  which only the binary store keeps. A JSON array is a
+  `ParamValue::Sequence`.
+- A parameter may also be an **ordered sequence of parameter values**, `ParamValue::Sequence(Vec<ParamValue>)`
+  with `ParamType::Sequence`.
+  It is hashable and comparable, so it keys and canonicalizes like any other
+  value; the canonical encoding writes a `u32` length then each element.
+- `Provenance` is `serde`-serializable; the store derives one from each artifact
+  (`Artifact::provenance`) for its realization views.
+- **`conventions`** owns the project's naming rules, so no caller re-derives
+  them:
+  `module_parts(name)` (validation — a separator, `..`, a leading dot or an
+  empty segment is an error), `file_for(root, name, extension)` (a qualified
+  name's file, dots as directories), `qualified_name(root, path)` (the inverse),
+  `module_name(root, path)` (the Python-module rule: a leading `src/` dropped,
+  `__init__.py` naming the package), and `leaf(name)` / `module(name)`.
+- `cell_name(definition, key)` and `parse_cell_name(name)` encode and decode the
+  store's `<qualified-name>$<key:016x>` cell name in one place — and decide the
+  unkeyed case (**key 0** is the bare name, an imported GDS cell, with no key
+  suffix); the store uses
+  them so no other code depends on that convention.
+
+## Factories and artifacts
+
+`artifact` is the store's model of what a project declares and what its
+declarations produce. A
+`DefinitionMeta` is one immutable **revision** of a factory, keyed by its
+`CodeHash` fingerprint.
+
+- `FactoryRecord { id, name, kind, latest }` — a factory's row; `latest` is the
+  fingerprint of the most recently registered revision, a browsing hint.
+- `Revisions` — `BTreeMap<DefinitionId, CodeHash>`, the fingerprints a caller
+  resolves against.
+- `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
+  `CrossSection(CrossSection)` or `Materializer(Materializer)`.
+- `Artifact { factory, revision, context, params, consumed, inputs, extra, payload, circuit }` —
+  a factory's immutable result. `context` is the `ContextId` it was built in, the
+  process the call took implicitly. `extra` is the revisions it depends on through
+  a reference that resolved to no artifact (sorted; also part of `inputs`).
+  `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
+  rebuild and ignored by `id()`, so a store
+  read projects it without re-running the factory; `None` for a non-cell payload
+  or a cell that recorded nothing actionable.
+  `id()` is `content_key(factory, revision, context, params, consumed)` (the order of
+  `consumed` does not move it), with each `extra` revision appended to the
+  consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
+  two results differing only there do not share an id; `call_key()` is the
+  call it answers; `valid_for(&revisions)` holds when every recorded input is
+  the fingerprint `revisions` names (a factory it does not name makes it
+  invalid); `provenance()` is it as a `Provenance`.
+- `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,
+  remote, created_at }`, `CheckKind` (`Connectivity`/`Lvs`/`Drc`), `CheckStatus`
+  (`Passed`/`Failed`/`Error`), `CheckReport { format, bytes }` and
+  `SubmissionRef { id, sub_id }` — a stored, **rewritable** check result linked
+  to the artifact it checked. `input_hash`
+  is an opaque fingerprint compared for equality; `report` is the checker's own
+  opaque, versioned blob; `tags` maps a problem index to its tag names; `remote`
+  is the authoritative external submission (DRC), `None` for a local check.
+- `RecordedCircuit { module, names }` — the circuit a cell recorded, stored with
+  its artifact: the `Module` (interface, instances, nets, facets) and each
+  instance's `DefinitionId` to qualified name.
+  `CircuitFile::from_recorded(&recorded)` renders it as the on-disk circuit,
+  returning `Err(CircuitError::UnknownDefinition(_))` if a definition cannot be
+  named or `Err(CircuitError::Parse(_))` if its bus nets are invalid.
+- `call_key(factory, context, params)` — `content_key` with `CodeHash(0)` and no
+  dependencies, so every revision's result for a call shares it; the `context`
+  is what keeps two processes' calls apart.
+- `flatten_inputs(own, consumed)` — an artifact's inputs: its own revision plus
+  every consumed artifact's inputs, sorted and deduplicated.
+
+## Schematic projection
+
+`schematic` holds the geometry-free side of the model. A `Module` has an
+`Interface` and a `ModuleBody` of `Instance`s (name, definition, params,
+optional `Placement`) and `ModuleNet`s. A `ModuleNet` is named and
+instance-scoped: its `Terminal`s are `Interface(name)`,
+`Port { instance, port }`, `Open` (explicit no-connect), `Ground` (explicit
+electrical ground), `Global(name)` (cross-hierarchy global net), or `Tap { bus, slice }` (an explicit tap onto a slice of a wider
+bus net). `is_ground_name` and `canonical_global_terminal` convert ground names
+(`0`, `gnd`, `ground`, ASCII case-insensitive) into `Terminal::Ground` at
+construction; `global_of` and `is_grounded` inspect a net's reference
+terminals. `ModuleBuilder` assembles a module incrementally (`port`, `place`,
+`place_at`, `net`, `connect`).
+
+**Buses and explicit taps** (`bus` module).
+A name with an index range, `base[A:B]`, is a bus — on an interface port, a
+terminal's port or interface name, or a net name; a single index `d[3]` is a
+scalar wire. `BusRange::parse` reads one and `wires()` lists its wires in the
+declared order (`d[15:0]` is MSB first, `d[0:15]` LSB first); `name_width`
+computes a name's width in O(1), `wires(name)` returns a bus's wires or the
+name itself, and `addressed_port` resolves a bus, sub-range or single-wire name
+to its declared bus port. `BusSlice` represents an explicit index slice (`7:4`
+or `3`), serialized as its compact string spelling. `check_net_widths(net)`
+enforces uniform width across a net's terminals and bus-named net (`Open` and
+`Ground` fit any width). `check_bus_nets(nets)` additionally checks that every
+`Terminal::Tap` targets an existing net with an in-bounds slice, that tap
+references are acyclic (a DAG), and that no two unrelated nets collide on the
+same blasted wire name. `next_tap_slice(nets, bus, width)` suggests the next
+unused contiguous slice in the bus's own direction. `bus_nets(nets)` expands
+buses and explicit taps into scalar per-wire nets by union-find: wires pair by
+position (`a[0:7]` to `b[7:0]` joins `a[0]` to `b[7]`), explicit `Tap` edges
+join into the tapped bus's canonical wire net, and shared physical scalar ports
+join, while unrelated nets never short by name alone. `Module::bus_blast()`
+applies `bus_nets` and expands interface ports (one `PortSpec` per wire) and
+pins, omitting schematic drawings. `routing_graph::rename_net` rewrites explicit
+`Tap` references, ripper anchors, schematic/layout label offsets, per-wire
+layout graphs and `layout.route_groups` members atomically; `set_tap_slice`
+retargets a tap slice and updates its ripper anchor while invalidating old wire
+layout routes.
+
+**Iterated instances and bus pins**. An instance named with an
+index range (`inv[15:0]`) is **iterated**: `is_iterated` tells, and
+`instance_copies(name)` lists its copies (`inv[15]` … `inv[0]`, or the name
+itself for a scalar). A port of an iterated instance is `N · w` wide
+(`terminal_width`) and also fits a `w`-wide net (`iterated_port_widths` gives
+both): `check_net_widths` takes the fixed width from the net name and every
+other terminal, then accepts an iterated port at its fanout or broadcast width
+(alone, iterated ports take their fanout), and `bus_nets` expands it in place —
+**fanout** gives copy `k` the net's wires `k·w … k·w + w − 1` in declared order,
+**broadcast** joins every copy's port to the same wires. `Module::bus_blast()`
+also replaces each iterated instance by its copies (same definition,
+parameters and placements), and `CircuitFile::with_iterated_copies()` does the
+same for a circuit file's instances. `CircuitFile::parse` refuses an iterated
+instance that is also an array and any instance whose copies overlap another
+instance's (`inv[2]` beside `inv[3:0]`). A pin named with an index range whose
+member count is its width is a **bus pin** (`is_bus_pin`);
+`bus_pin_members(pins, name)` returns the member ports a range, sub-range or
+single wire of it addresses (`o[2]` of `o[1:4]` over `o1 … o4` is `o2`).
+
+## Contracts and circuits
+
+`circuit::CircuitFile` is the plain-JSON on-disk form of a `Module`, identified
+by `"gdsf": "circuit"`. Each `CircuitInstance` owns its name, qualified
+`definition`, typed `params`, array, virtual flag, absolute `layout` placement,
+`relative` physical-placement instructions, layout text offsets, and optional
+`schematic` presentation (placement, pinning, headline and text offsets).
+Each `CircuitPort` owns its name, cross-section reference, optional explicit
+layout placement (`LayoutPortPlacement { position, angle }`;
+`None` keeps it as a promoted alias), layout label offset and optional schematic
+placement and label offset. Instance and interface-port presentation therefore
+have no separate maps joined by owner name.
+
+`pins` groups interface ports; `nets` defines logical connectivity. The
+circuit-wide `schematic` holds notes, net wiring, schematic net flags
+(`flags: BTreeMap<String, Vec<NetFlag>>`, where `NetFlag { anchor:
+FlagAnchor::Port(Terminal) | FlagAnchor::Point([i32; 2]), angle }`) and remaining drawing offsets; `CircuitFile::parse` enforces global-net
+invariants (unique, non-empty, non-ground name matching `net.name`) and flag
+integrity, while `parse_repairing` drops orphan or stale flag entries.
+`layout` holds routing graphs, route groups and remaining layout offsets.
+Schematic graphs are keyed by written net name and layout graphs are keyed by
+per-wire net name (`bus_nets`); both use
+`NetGraph { junctions, edges, materializer, rippers }`, where `rippers:
+Vec<TapAnchor>` stores schematic ripper positions for `Terminal::Tap`
+endpoints (omitted in JSON when empty and refused in layout graphs).
+Each `GraphEdge { from, to, waypoints, free, from_direction, to_direction }`
+joins `Endpoint::Port(Terminal)` or `Endpoint::Junction(id)`. Junction positions
+and interior waypoints are `[i32; 2]`. Schematic graphs have no materializer;
+layout graphs require one. Junction endpoints reserve unique outward cardinal
+directions; port endpoints have no reservation.
+
+All schematic information defaults when absent. The serialize-only wrapper
+`NoSchematic(&file)` omits circuit, instance and interface-port schematic fields
+and symbol artwork while retaining connectivity and physical data. Its `Serialize`
+implementation sets a private thread-local flag, serializes the inner value and
+restores the previous flag before returning success or an error. Nested wrappers
+preserve the enclosing flag. It does not install an unwind guard.
+
+The schema is format-independent serde data. Its types and serialization
+adapters work with serde serializers/deserializers; JSON is the project's
+current file format, not a requirement of the data model. The same circuit,
+including nested parameters and routing graphs, round-trips through YAML with
+serde_yaml's recursive singleton-map enum adapter. Schema fields, serialization
+adapters and parameter codecs contain no raw JSON values. `CircuitParam` and typed serde adapters encode scalars, sequences,
+maps and tagged cell/cross-section references directly. Malformed parameters,
+wrong reference kinds and malformed provenance fail deserialization; parameters
+are never silently dropped during conversion to a module. A dictionary containing
+`kind` is encoded as `{"kind":"map","entries":{…}}`, so even a dictionary shaped
+exactly like a reference remains a dictionary on round-trip. Ordinary dictionaries
+with an unrelated `kind` value also deserialize as dictionaries. Malformed
+`cell`, `cross_section` and escaped-map records are rejected. Unknown fields in the new circuit record types are
+rejected, including the former placement maps; there is no compatibility reader.
+
+`CircuitFile::to_module(name)` derives definition IDs from qualified names.
+`CircuitFile::from_module(module, name_of)` resolves IDs back to names.
+Both representations keep instance placements, relative placement instructions
+and both facets' label offsets on the instance; interface-port label offsets
+live on the port. Conversion copies those owner fields directly, without
+redistributing or assembling name-keyed presentation maps. `NoSchematic` also
+works on the shared `Module` representation.
+
+`CircuitFile::declares_circuit` reports whether a text claims to be a circuit:
+it looks for a `"gdsf"` field whose string value is the marker **in the text**,
+not through the JSON parser, so it answers for a file that does not parse —
+which is the case it exists for. A caller can tell a broken circuit from a JSON
+file that is not one.
+`CircuitFile::parse` and `is_circuit` reject JSON
+without the marker, and `CircuitFile::load(path)` reads and parses a file
+(`CircuitError::Io` when it cannot be read). `CircuitFile::parse` and `CircuitFile::parse_repairing` both refuse logical
+integrity errors: duplicate instance, net or interface-port names; overlapping
+interface bus wires; pins or terminals naming an undeclared interface port or
+instance (an array element `instance<c.r>` resolves to its base instance via
+`array_base`); bus width mismatches; invalid or cyclic taps; and unrelated
+wire-name collisions.
+
+`CircuitFile::validate` checks an in-memory circuit with the same marker, name,
+bus, presentation and wiring integrity rules as `CircuitFile::parse`. Importers
+can reject invalid native circuits without serializing and reparsing them.
+
+`CircuitFile::parse_repairing` heals stale circuit-wide
+presentation — orphan facet graphs, stale net/note text offsets, and vanished
+`layout.route_groups` members (dropping emptied groups) — reporting each as
+`CircuitRepair { facet, what, key }`, while strict `parse` refuses them and
+`from_module` validates bus nets and drops stale presentation before returning.
+Every other graph integrity error stays a hard error. Schematic graphs may be
+absent or partial: connectivity is defined by `nets`. Reading never generates
+wires or writes a file. Undeclared terminals, virtual instances,
+open and ground markers have no drawable anchor. Layout graphs may remain
+absent or partial. Old `wires`/`routes` fields and inline materializer configs
+are rejected; references use the canonical form. Editing commands author
+schematic connections; loading and importing do not fabricate wiring.
+A circuit may also carry
+`derived_from: Option<Reference>` — the factory and concrete parameters it was
+projected from, or the hand-authored circuit a parameterless cell realizes; it is
+metadata, omitted when absent and folded nowhere by `to_module`. JSON is read
+and written with serde and serde_json's serialization/deserialization APIs.
+`interface_from_ports(ports)` reads a realized cell's
+geometric `Port`s back into an `Interface` (each port's cross-section; no
+placement — a symbol supplies the anchor).
+
+The in-memory `Module` keeps schematic and physical placements side by side
+on each `Instance`; `Module.layout` contains only net routing, route groups and
+circuit-wide physical label offsets. `FacetTextOffsets` has separate `nets` and
+`notes` maps keyed by target name, with no JSON-encoded composite keys.
+`TextOffsets` separates an instance's own
+labels from child-port labels. Renaming or deleting an instance carries or
+removes its presentation automatically. The editor and SDK read and edit those
+owner fields directly. Shared types normally serialize all fields for postcard
+storage, with the omission flag set only by `NoSchematic`. `Mirror` retains its
+boolean/numeric JSON spelling and uses a tagged binary representation so relative
+placement instructions round-trip through the store.
+
+`layout_shapes(module, drawing, route_drawing)` realizes the layout facet: every
+placed instance's drawing (given per definition and params) under its layout
+transform, plus each graph as its shared materializer draws it — an
+unplaced instance contributes nothing. The `routing` module carries the route
+model (026):
+`NetGraph` and `GraphEdge` in `routing_graph`, `Materializer` (`name` the
+qualified factory or the built-in's reserved name, `params` its arguments;
+`radius` is the floorplan bend radius, and `domain`/`handles_junctions` the
+declared routing domain and junction capability),
+`route_spine(from, from_angle, to, to_angle, waypoints)` — the ports, the
+waypoints between, and the ports' outward directions fixing the first and last
+segment: a diagonal step at either end (a port that has moved
+off-axis) takes an L in that port's own direction, so a manhattan route stays
+manhattan — a **single** diagonal step between two ports on the same axis facing
+opposite ways bends at **both** ends (a Z), so neither port is met across its
+direction
+— while a route with a diagonal **between** its waypoints was authored
+free and is left as it is — and the **polygon materializer**
+`materialize_polygons(points, profile)` — a profile swept along the spine
+(`extrude`) to per-band shapes, the start of the route-to-GDS path.
+
+`profile_width(profile)` is the widest core band of a cross-section (its own
+width if it names none). A route planner's request vocabulary (ports, keep-out boxes, clearances, plan
+options) is not part of this crate.
+
+`NetGraph::spine` resolves both endpoint kinds through `edge_spine`, using the
+edge's stored `free` flag. Non-free edges use Manhattan endpoint
+repair: ports supply directions and junction endpoints retain their reserved
+signed cardinal approaches. Free edges retain their authored interior geometry;
+junction endpoints receive local cardinal repair when necessary. Port-to-port
+free edges still support literal bare diagonals. Non-free edges cannot contain diagonal interior segments.
+Import and manual creation infer intent once; an explicit free gesture or a
+waypoint edit introducing a diagonal stores `free: true`. Rendering never
+reinfers it. The older standalone `route_spine`/`endpoint_spine` helpers retain
+their waypoint heuristic for callers without a stored graph.
+`graph_segments` reports rendered indices, coordinates, axes and draggability;
+`slid_edge` applies the same checked edit for preview and commit. Splitting an
+edge on cardinal approaches preserves its rendered path and reserves both
+local directions at the new junction. Tapping an existing junction reuses it;
+a diagonal tap is refused until cardinal approaches are authored. Invalid tap
+coordinates or indices are rejected without mutation. `validate_geometry`
+checks actual post-repair spines for reserved signed directions, self-intersection,
+overlap and contacts away from explicit shared endpoints. `migrate_access_directions`
+is an explicit, non-mutating legacy conversion: it infers only distinct cardinal
+approaches, validates the result and reports ambiguous geometry for repair. Graph
+merges rename colliding junction IDs; net merging and renaming update both
+facet maps, flags, text offsets, and global terminals together (refusing to
+merge two different globals). `plant_net_flag`, `remove_net_flag`,
+`relabel_net_flag` (KiCad/Virtuoso per-flag detach semantics),
+`make_net_global`, `point_on_spine`, `slide_flags_on_segment`,
+and `unused_net_name` manage flags and globals atomically. `unwire_edge`
+removes a schematic edge and `remove_net_flag` removes a flag; all flags on a
+net count as one connected group. A layout route keeps the net alive: the net and the route stay, a port stays iff a remaining schematic edge,
+a port flag, or the route still draws it, and the net is not split; a schematic
+edit never touches the route. With no route, the cut partitions its
+logical net by the remaining connected components, retaining complete stored
+wire graphs and disconnecting singleton ports. It collapses affected degree-two
+junctions by joining their rendered spines without changing the path or outer
+reservations. A redundant-edge removal preserves the drawing. Failed cuts
+leave the module unchanged. Crossings alone never establish connectivity.
+
+Contracts can be evaluated before every parameter is chosen:
+`Params::resolve_lenient` applies defaults without requiring parameters that
+have none (coercing numbers the same way), for evaluating a contract; the
+strict `Params::resolve` validates a realization.
+
+## Cross-sections
+
+A [`CrossSection`] is a pure transverse profile:
+an ordered list of [`Band`]s — a layer pair `(layer, datatype)` and `min`/`max`
+signed database-unit bounds
+— a `core_bands` group (sorted indices into the list, default `(0,)`) naming the
+bands whose default port references the profile, and the minimum bend
+`radius_min` the profile supports, the `domain` ([`PortDomain`], default `Unspecified`) its ports
+default to, and `simplify`, per-band simplification tolerances
+`(band, tolerance)` in database units (gdsfactory's `cladding_simplify` and
+`Section.simplify`). The tolerances are the one piece of extrusion policy a
+profile carries: an inline reference to the profile round-trips them as a
+`simplify` parameter, so a profile with any is never the compact rect form. A
+band's order is canonical and `core_bands` is non-empty and in range. There is
+one type (no symmetric/asymmetric split); auxiliary bands (cladding, slab) are
+just bands outside the core group. `core_band_keys()` is the
+core group's `(layer, datatype, width)` bands in database units — the one rule
+two ports' profiles must agree on to be **realized** as one route — and
+`core_layers()` is that same core group projected onto identity, its
+`(layer, datatype)` pairs as an order-independent, deduplicated set. The two
+are one source: identity (same medium, width-free) gates a schematic **link**,
+realization (layer and width) keeps a route strict. The free
+`unify_route_profile(profiles, lenient)` is the one place a route's endpoints
+collapse to a single sweep: it returns the shared profile when they are
+identical and, when `lenient` is set (the built-in `gdsf.builtin.polygons`
+materializer), reconciles endpoints that are the same cross-section apart from
+their core-band extents at the **narrowest** core; otherwise it is `None`.
+
+The free [`extrude`]`(path, cross_section, ports, extra_ports, simplify)` sweeps a profile
+along a polyline of database-unit points: one boundary polygon per band (a
+mitered offset of the path between `min` and `max`, on the band's own `(layer,
+datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
+`None` to omit); each `extra_ports` entry `(band, start, end)` adds a port on
+that band at each end, offset to the band's centre and naming the built-in rect
+of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifies
+that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
+profile's own `simplify`. The caller replaces
+the core group's reference with the profile's; an extra band's keeps its rect.
+Insets and width/offset functions are not part of the profile and are deferred.
+
+A cross-section is *declared by a factory*: the factory is a schema-only
+definition of kind `DefinitionKind::CrossSection` (its `params` are the
+signature), and a [`CrossSectionRealization`] pairs the factory call's `params`
+with the [`CrossSection`] they produced, content-addressed like a pcell's cell.
+
+## Symbols
+
+`symbols` is UI-agnostic. A [`Symbol`] is a drawing plus its ports, parsed from
+one SVG with `parse_svg` (or looked up in [`SymbolLibrary::embedded`], built
+from the crate's `symbols/*.svg` files (`crates/gdsf-types/symbols/`) embedded with `include_dir`; a build script
+watches that directory so adding or renaming a symbol rebuilds the crate).
+The library currently holds the 164 glyphs embedded from `crates/gdsf-types/symbols/`
+(`design/svg/` keeps the forty-one it was authored from). The SVG
+`viewBox` gives `size`, and the parsed symbol is **y-up** (the GDS/world
+convention):
+`parse_svg` mirrors each point and anchor about the height and negates each port
+angle, so the y-down SVG source never leaks into the world. Ports are SVG `<line>`
+elements under `class="port"`: the first endpoint is the anchor and the
+direction to the second is the outward `angle` (snapped to a quarter turn),
+keyed by `data-name`. A symbol is a **drawing plus anchors**, nothing more: it
+says *where* a port is drawn, not what it is, so it carries no
+domain/width/direction. The authoritative port
+set and its cross-sections come from the definition's contract (its
+realization), with `anchor_interface` copying the anchor positions onto a
+contract's ports. Drawing elements (`path`, `line`, `rect`, `circle`, `polygon`,
+`polyline`) are flattened to closed or open polylines ([`Shape`]);
+`class="port"` elements are not part of the drawing. A port must have a
+non-empty `data-name` and names must be unique within a symbol; a degenerate
+arc (coincident endpoints) is omitted, and a zero-radius arc degrades to a
+straight line. Because the drawing and the ports share one file and coordinate
+system, they cannot drift.
+
+## Schematic layout
+
+`schematic_layout` is UI-agnostic and in the y-up world frame (origin
+bottom-left, y up): `symbol_for(interface)` returns a box with port anchors and
+an empty
+drawing — the fallback for a component with no SVG symbol. Each port's
+`placement` fixes it exactly (`position`/`angle`), pins it to an edge
+(`side`/`at`), or, when absent, falls back to inputs left / outputs right /
+bottom edge (y = 0, angle 270); the box grows to contain every exact position. A symbol-backed
+component instead resolves its ports and drawing from the library.
+`anchor_interface(&mut interface, symbol)` copies a symbol's anchor positions
+onto a contract's ports without changing which ports exist. There is **no**
+`interface_from_symbol`: a symbol is not a contract source. It also
+returns `orthogonal_route(a, b)`: a straight or Z-shaped route between two
+anchors. `schematic_from_layout(placements)` seeds schematic placements from
+layout ones (database units): each distinct layout `x` (within 1 µm) becomes a
+column and each distinct `y` a row, 200 and 160 schematic units apart, so
+left/right and above/below order is kept but nanometre distances are not. The
+grid is then compacted, rows first and columns second: neighbouring rows share
+one when no column holds an instance in both and their vertical gap is no
+larger than the smallest horizontal gap between their instances (columns the
+same, transposed), so a staircase folds into one row and a jittered stack into
+one column. Instances on one layout spot stack into extra rows, and rotation
+carries over.
+
+## Ingest
+
+`gdsf_types::ingest(bytes) -> Result<Library, IngestError>`:
+
+1. Streams `gdsii::parser::GdsParser` once, building cells and elements and
+   attaching `Property` events to the preceding element.
+2. Builds a name → `CellId` map, then resolves `Sref`/`Aref` names to ids,
+   which handles forward references (a cell referenced before it is defined).
+3. Marks cells that nothing references as `Library::tops`.
+4. Computes each cell's bounding box bottom-up, memoizing each cell's subtree
+   box and mapping it through a reference's placement transform. The result
+   contains every transformed point: a GDSII placement rotates by a multiple of
+   90 degrees, so a child's box maps to a box and the result is exact (only a
+   malformed non-quarter-turn angle would make it conservative); fractional
+   extremes are rounded outward. An `Aref` contributes its
+   four corner placements rather than every grid cell, so ingestion does not
+   scale with array size. `compute_bboxes` is public, so a caller that builds a
+   cell outside this path — the SDK's composed circuit — computes its box the
+   same way instead of leaving it empty.
+
+Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
+`Cycle` (GDSII forbids reference cycles).
+
+Steps 2–4 are the shared `assemble(header, metadata, cells)`, used by the
+OASIS reader too; `ingest` builds the header and the per-cell metadata from the
+stream.
+
+### Placement convention
+
+A reference maps a child point `p` to `origin + A * p`, where
+`A = Rot(angle) * ReflectX * mag` — reflection about x is applied before
+rotation, matching GDSII and gdstk. For an `Aref`, each grid cell adds an offset
+in the parent frame: the column step is `(P1 - P0) / columns` and the row step
+is `(P2 - P0) / rows`, so the placement for `(c, r)` is
+`P0 + c*column_step + r*row_step + A * p`. `abs_mag`/`abs_angle` are stored but
+do not affect the local transform.
+
+## Export
+
+`gdsf_types::to_gds(library) -> Result<Vec<u8>, GdsWriteError>` is the inverse
+of ingest. It maps the model onto `gdsii::parser::GdsEvent`s and serializes
+them with `gdsii::writer::GdsWriter`:
+
+- The library header (version, timestamps, name, units, `reflibs`/`fonts`/
+  `attrtable`/`generations`), one structure per cell in order, and each element
+  followed by its `Property` events, so properties land inside the right
+  `ENDEL`.
+- Magnification and angle are re-encoded as GDS eight-byte reals; a value that
+  is not representable is a `GdsWriteError::Float`.
+- A boundary with more points than one `XY` record holds
+  (`gdsii::MAX_XY_POINTS_PER_RECORD`, 8190 with the closing point) is
+  **fractured**: written as several boundaries that each fit, each with the
+  original's layer, datatype, flags and properties. `fracture` cuts the ring
+  along a vertical or horizontal line through a vertex (the median or a
+  quartile coordinate, on whichever axis leaves the smaller larger side), clips
+  each side to its half-plane, and cuts a side that is still too large again.
+  An edge crossing the line is split at one point both sides share, rounded
+  once to the database grid, so the pieces tile the original with no gap or
+  overlap and cover its area to within that rounding. A ring no cut makes
+  smaller is left whole, and the writer then reports it as too large. Paths
+  are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
+  several `XY` records) stays an opt-in of that crate; `to_gds` does not use
+  it.
+- Ports are not separate records: a cell's ports are written as
+  `kfactory:ports:<n>` entries in the `$$$CONTEXT_INFO$$$` structure (see
+  *Ports and connectivity*), the encoding gdsfactory uses, and read back by
+  `ingest`.
+- `to_gds_with_options(library, options)` writes a `$$$CONTEXT_INFO$$$`
+  structure when `GdsWriteOptions::metadata` is set (what `to_gds` defaults to):
+  one `SREF` per cell with `info`, ports or supplied settings, carrying a
+  `META('kfactory:info')=…` entry, its `META('kfactory:ports:<n>')=…` entries,
+  and — for a cell named in `GdsWriteOptions::settings` — a
+  `META('kfactory:settings')=…` entry, so a GDS round-trip carries the metadata
+  and gdsfactory/KLayout can read it. `settings` are empty by default: the store
+  keeps none, so the caller that has them (the Python `write_gds`, from the
+  component's frozen `settings`) supplies them. `metadata:
+  false` writes a geometry-only file.
+- `to_gds_with_options` also carries the export **naming**: with
+  `GdsWriteOptions::parameterized_names` (the default) it renames every cell
+  whose name parses as `<factory>$<key>` and whose `settings` are supplied to
+  `<project>.<leaf>_<P><value>…` — `project` from `GdsWriteOptions::project`,
+  the parameters in `GdsWriteOptions::param_order` (signature) order, each as
+  the uppercase first letter of every `_`-word plus gdsfactory's `clean_value`
+  — rewriting the `SREF`/`AREF` names and the `settings` keys with it. Two
+  parameterized cells sharing a base — or sharing it with a cell that keeps its
+  name — all get a zero-indexed `$i` and none keeps the bare name. Cells
+  without settings, imported cells and `$$$CONTEXT_INFO$$$` keep their names.
+
+Ingest → export → ingest is identity for the model, except that a fractured
+boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
+are equal for a handful of test files and that the first record is a
+`HEADER`, and that a 20 000-point disk writes as pieces of at most 8190 points
+covering its area.
+
+## OASIS
+
+`gdsf_types::to_oasis(library) -> Result<Vec<u8>, OasisWriteError>` and
+`from_oasis(bytes) -> Result<Library, OasisReadError>` are the OASIS (SEMI P39)
+counterparts of export and ingest, over the same [`Library`].
+
+- The writer emits plain OASIS 1.0: every record states all of its fields (no
+  modal state), and no name tables, `CBLOCK` compression or validation
+  checksums are written. Boundaries and boxes become `RECTANGLE`s or
+  `POLYGON`s, paths `PATH`s, texts `TEXT`s, references and arrays `PLACEMENT`s
+  with a lattice or vector repetition, element properties `S_GDS_PROPERTY`
+  standard properties, and a cell's `info`, ports and settings `KLAYOUT_CONTEXT`
+  properties carrying the same `META('…')=…` lines the GDS writer puts in
+  `$$$CONTEXT_INFO$$$`. What OASIS cannot express — a `NODE`, a round-ended
+  path, an odd or absolute width, an absolute magnification or rotation, a
+  negative number, a non-integral array step — is an `OasisWriteError`, never a
+  silent drop. `to_oasis_with_options(library, options)` applies the same
+  `GdsWriteOptions` naming and metadata switch as `to_gds_with_options`.
+- The reader accepts the full OASIS 1.0 record set a foreign writer emits: name
+  tables with implicit and explicit numbers and forward references, modal
+  variables, relative coordinates, every point-list and repetition type,
+  `CBLOCK` deflate (via `miniz_oxide`) and `END` table offsets. It maps what
+  GDS lacks as KLayout reads it: rectangles, polygons, trapezoids and compact
+  trapezoids become boundaries; circles become single-point round-ended paths
+  of the diameter; paths map flush/half-width/explicit extensions onto GDS path
+  types; only a lattice (or placement) repetition becomes an array reference,
+  others expand to one element per position; `S_GDS_PROPERTY` becomes element
+  properties and `KLAYOUT_CONTEXT` a cell's `info` and ports. The library name
+  is `LIB` and its version 600. A cell's metadata is attached by the shared
+  `assemble` step.
+
+## Example: `inspect`
+
+Run with `cargo run -p gdsf-types --example inspect -- [file]`. Builds a small layout with
+`gdsii::writer::GdsWriter` and parses it back, or reads a given file, printing a
+summary of each event. It uses the `gdsii` API directly and does not exercise
+the domain model.
+
+## Example: `normalize_circuit`
+
+Run with `cargo run -p gdsf-types --example normalize_circuit -- <file>...`. Loads
+each circuit file and writes it back in the current canonical JSON form — the regeneration
+step after a JSON-format change.
+
+## Tests
+
+`tests/ingest.rs`:
+
+- Ingests all 382 `.gds` files under `vendor/gdsfactory-test-data/gds` with zero
+  errors.
+- Checks cell names, element counts, tops, and bounding boxes against
+  independently-produced ground truth (computed with KLayout's `klayout.db`,
+  not this crate) for `bend_euler.gds`, `array.gds` (array reference), and
+  `mzi.gds` (rotated references).
+
+`tests/definitions.rs`:
+
+- A parameter-dependent contract (an N-way splitter) yields the expected ports.
+- Content addressing: the same definition and parameters share one cell;
+  different parameters differ; a changed `CodeHash` changes the key.
+- Non-deterministic definitions are never cached.
+- A realizer whose ports do not match the contract is rejected.
+- Invalid parameters (missing, unknown, wrong type) are rejected.
+- `Provenance` records the definition, params and code hash.
+- `ModuleBuilder` records instances and nets.
+
+`tests/domain.rs` covers the geometry predicates and port extraction.
+
+`stroke`'s unit tests cover each pathtype (0, `None`, 1, 2, 4) and the custom
+extensions, a multi-segment mitered join and a diagonal, comparing the stroked
+region with a hand-built boundary by boolean XOR; degenerate paths (fewer than
+two distinct points, or a non-positive width) stroke to nothing.
+
+`tests/units.rs`: the default grid is 1 nm; every grid value round-trips;
+off-grid values snap (ties away from zero); a 5 nm grid follows its units; a
+non-finite or out-of-range length is refused.
+
+`tests/schematic.rs`:
+
+- `symbol_for` places placement-less ports along the bottom edge;
+  `orthogonal_route` is straight or Z-shaped.
+- `schematic_from_layout` keeps column/row order, never puts two instances
+  on one spot, folds a staircase into one row and a jittered stack into one
+  column.
+- `anchor_interface` leaves a port's cross-section alone and only copies the
+  anchor's placement.
+
+`tests/export.rs`:
+
+- `ingest → to_gds → ingest` yields an equal `Library` for several test files.
+- The exported bytes begin with a `HEADER` record.
+
+`tests/oasis.rs`:
+
+- `ingest → to_oasis → from_oasis` yields an equal `Library` (names, units,
+  tops, elements, per-cell `info`/`ports`, bounding boxes) for several test
+  files.
+- KLayout-written OASIS files (default and strict mode) read as their GDS
+  sources.
+- Hand-encoded records KLayout's writer never emits (all compact trapezoid
+  types, trapezoids in both orientations, a circle, every point-list and
+  repetition type, relative coordinates) read as KLayout reads them, against a
+  `shapes.json` ground truth.
+- Unrepresentable elements (an odd-width or `NODE` element) are
+  `OasisWriteError`s; a truncated stream and non-OASIS bytes are errors.
+
+`artifact`'s unit tests: an artifact's id does not depend on the order of
+`consumed` but moves with its revision and with an `extra` input, while its call
+key does not; an artifact
+is valid only when every input is the caller's revision (an unknown factory or
+a changed child invalidates it); inputs flatten sorted and deduplicated.
+
+## Not implemented
+
+- Composite realization: laying out a `ModuleBody` (placing instances, routing
+  nets), and routes as definitions.
+- Deriving a schematic from a realized layout (the layout-driven projection).
+- Linking a `Cell`'s geometric ports back to a logical `PortSpec` `Interface`
+  as a group (the ports carry the semantics, but there is no stored `Interface`
+  to compare against).
+- The Python provider (subprocess, uv venv).
+- Cross-hierarchy connectivity (instance-scoped `ModuleNet`s exist in the
+  schematic model but are not tied to realized geometry).
+
+## Editable symbols
+
+`symbol_edit::import_svg` normalizes external SVG artwork before flattening to
+`Shape` (`import_svg_with_font` takes the font `<text>` renders in). `to_svg`
+writes drawing and anchors in one SVG using the existing y-down file/y-up world
+convention. `GRID_STEP` is the five-unit symbol snap grid and `snap_to_grid`
+rounds a position onto it. The editor's working draft (undo history, drawing
+gestures, text labels, port placement) is host state, not part of this crate.
+
+`Provider::schematic_symbol` optionally supplies project-authored appearance,
+separately from `Provider::layout`.
+
+A `SymbolPort`'s `name` is the port's only identity; it is the stable name that
+joins interfaces, routing and connections, so the symbol never diverges from
+the layout's port names. A port is stored as an SVG `<line data-name>` and
+recovered on parse. Every bundled preset places its port anchors on the
+five-unit snap grid, with the lead meeting the anchor. `SymbolPort.position` and
+`PortPlacement.position` use integer coordinates (`[i32; 2]`); generated and
+imported anchors round to that grid. Each bundled drawing primitive also
+declares its own unfilled black stroke and width, so external SVG editors
+display line art even when importing without root presentation.
+
+`SymbolLibrary::presets()` reads each symbol's root: a `data-category` makes it a
+gallery row and `data-label` names it, sorted by label. `data-category` must be
+one of `PRESET_CATEGORIES` (Photonics, Quantum, RF, MEMS, Analog); a symbol with
+no `data-category` is resolvable but never shown. `names()` lists every symbol. A
+symbol is looked up only by its own name; an old name a project still references
+is served by a copy of the canonical SVG under that name, not by an alias table.
+
+Every curated preset has at least one pin, and its anchors
+meet the drawing. Fiber array exposes six terminals, Optical switch and Tunable
+Coupler four each, and Waveguide loop array twelve (one at each end of its six
+independent paths). Modulator has two optical anchors and one electrical control
+anchor; Electrode pair uses the two upper contacts. Bent taper anchors sit at the
+wide input and narrow output. Spiral, Circular spiral and Serpentine delay each
+have one continuous, non-crossing path between their two terminal anchors.
+
+The Quantum gallery includes the Quantum RF artwork for Josephson
+junction, SQUID, transmon, fluxonium, quarter-wave and half-wave resonators,
+and capacitive and inductive couplers, with editable port anchors. Provenance
+is recorded in `crates/gdsf-types/symbols/SOURCES.md`.
+
+`symbol_edit::layout_ports` uniformly fits physical drawing/port bounds into the
+symbol canvas, centers unused space and preserves y-up orientation. Degenerate
+or single-port layouts remain finite and centered.
+
+Saved SVGs include `data-angle` in the SVG's y-down frame so noncardinal angles
+round-trip through parsing and the y-up flip. Legacy stubs without this
+attribute keep their existing cardinal-vector parsing behavior.
+
+`CircuitFile.symbol` is optional source metadata for the circuit as a component:
+a bundled symbol name or package-relative SVG path. Older files omit it. It
+round-trips with the circuit declaration; conversion to the logical `Module`
+excludes it. A host retains these declarations separately when saving edited
+modules, so symbol references survive ordinary Save.
+
+`symbol_placement` carries the port domains (`PortDomain`) a bundled symbol's
+anchors declare (`preset_domains`, `svg_domains`); domain annotations are bundled
+SVG presentation metadata and never change serialized port schemas.
+
+`Shape::filled` marks solid contours; adjacent filled contours export as one
+compound path so glyph counters remain open. `to_svg` declares unfilled black strokes on line art and anchor primitives,
+and explicit solid compound paths for text,
+so exported and saved symbols do not rely on root styling in external editors.
+
+Instance text positions are saved with the instance: `schematic.text_offsets`
+for schematic labels and `layout_text_offsets` for physical labels. Their `labels`
+and `ports` maps separate component captions from child-port captions. Interface
+ports own their label offsets; circuit-wide net/note offsets remain in the facet.
+The shared `Module` keeps the same ownership. Offsets are in the active facet's
+world units (positive y up); missing entries use automatic placement. Component
+text follows its component; net text follows its route anchor. `move_text` commits
+one undoable offset and `reset_text_position` restores automatic placement.

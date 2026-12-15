@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Heated add-drop ring" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="75" r="30"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 120 H15 V145 H225 V120 H240"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M40 120 C65 120 65 100 80 100 H160 C175 100 175 120 200 120"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="95" y="95" width="50" height="10"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 30 H240"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="20.0" y="110.0" width="20" height="20"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="200.0" y="110.0" width="20" height="20"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="120" x2="-8" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="120" x2="248" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o3" data-domain="optical" x1="0" y1="30" x2="-8" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o4" data-domain="optical" x1="240" y1="30" x2="248" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e1" data-domain="electrical" x1="20.0" y1="120" x2="12.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e2" data-domain="electrical" x1="30" y1="110.0" x2="30" y2="102.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e3" data-domain="electrical" x1="40.0" y1="120" x2="48.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e4" data-domain="electrical" x1="30" y1="130.0" x2="30" y2="138.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e1" data-domain="electrical" x1="200.0" y1="120" x2="192.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e2" data-domain="electrical" x1="210" y1="110.0" x2="210" y2="102.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e3" data-domain="electrical" x1="220.0" y1="120" x2="228.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e4" data-domain="electrical" x1="210" y1="130.0" x2="210" y2="138.0"/>
+  </g>
+</svg>

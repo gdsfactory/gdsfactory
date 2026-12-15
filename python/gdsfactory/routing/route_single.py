@@ -1,0 +1,606 @@
+"""Single-route conveniences: `route_single` and `route_single_electrical`.
+
+Each computes a backbone and materializes it through `gdsf.route`; it places no geometry of its own. `route_single` is
+bends-and-straights; `route_single_electrical` sweeps the metal profile (a
+mitered path, as kfactory's `place_single_wire`).
+
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, TYPE_CHECKING
+from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
+if TYPE_CHECKING:
+    from gdsfactory._materializers import Spine
+    from typing import Any, Sequence
+    from gdsfactory._gdsf import Component
+    from gdsfactory.typings import ComponentSpec, CrossSectionSpec, LayerSpec, Port, WayPoints
+
+
+import gdsfactory as gf
+import numpy as np
+from numpy.typing import NDArray
+
+from gdsfactory._migration import mirrors
+
+from .route_manhattan import route_manhattan
+from ._smart import route_smart
+from ._trans import _dbu, _trans_of, _um
+from gdsfactory._params import _param
+from gdsfactory._resolve import _resolve_cell_name
+
+
+_BARE_FACTORIES: dict[int, object] = {}
+
+
+def _bend_pair(bend):
+    """Normalize `bend` into `(left_spec, right_spec_or_None)`.
+
+    A 2-tuple is `(left_bend, right_bend)` for asymmetric cross-sections; any
+    other tuple length raises `ValueError`.
+    """
+    if isinstance(bend, tuple):
+        if len(bend) != 2:
+            raise ValueError(
+                f"bend tuple must have 2 elements (left_bend, right_bend), got {len(bend)}"
+            )
+        return bend[0], bend[1]
+    return bend, None
+
+
+def _bend_radius(bend):
+    """The radius of a pre-built bend component (or 2-tuple of them), if any."""
+    left, _ = _bend_pair(bend)
+    settings = getattr(left, "settings", None)
+    if settings is not None and not callable(left):
+        value = settings.get("radius", None)
+        if value is not None:
+            return value
+    return None
+
+
+def _factory(spec, default):
+    """A cell spec as its factory wrapper: a name resolved, or a wrapper itself.
+
+    A bare (undecorated) callable is decorated on first use, so an undecorated
+    implementation can serve as a router's bend/straight.
+
+    """
+    import functools
+    import importlib
+
+    if isinstance(spec, functools.partial):
+        # A **partially applied** factory — a router's straight or bend
+        # specialized on the route's own profile — is that factory: the
+        # keywords travel as the reference's parameters and are bound again by
+        # `_resolve_pcell`.
+        #
+        return spec
+    if isinstance(spec, gf.Component):
+        return spec
+    if isinstance(spec, dict):
+        if "definition" in spec:
+            if spec.get("kind", "cell") != "cell":
+                raise ValueError(f"not a cell reference: {spec.get('kind')!r}")
+            definition = spec["definition"]
+            if "@" in definition:
+                return gf.get_component(spec)
+            from gdsfactory._resolve import _rehydrate
+
+            base = _factory(definition, default)
+            params = {
+                key: _rehydrate(value)
+                for key, value in (spec.get("params") or {}).items()
+            }
+            return functools.partial(base, **params) if params else base
+        from gdsfactory.pdk import _check_spec_keys, component_settings
+
+        _check_spec_keys(spec, component_settings)
+        name = spec.get("component") or spec.get("function")
+        if name is None:
+            raise ValueError(f"neither 'component' nor 'function' in {spec!r}")
+        base = _factory(name, default)
+        settings = dict(spec.get("settings") or {})
+        return functools.partial(base, **settings) if settings else base
+    if spec is None or spec == "":
+        spec = default
+    if isinstance(spec, dict):
+        if "definition" in spec:
+            from gdsfactory._resolve import _resolve_pcell
+
+            return _resolve_pcell(spec)
+        name = spec.get("component") or spec.get("function")
+        if name is None:
+            raise ValueError(f"neither 'component' nor 'function' in {spec!r}")
+        factory = _factory(name, default)
+        settings = spec.get("settings") or {}
+        return functools.partial(factory, **settings) if settings else factory
+    if not isinstance(spec, str):
+        if getattr(spec, "cell_name", None) is None:
+            wrapper = _BARE_FACTORIES.get(id(spec))
+            if wrapper is None:
+                wrapper = gf.cell(spec)
+                _BARE_FACTORIES[id(spec)] = wrapper
+            return wrapper
+        return spec
+    name = _resolve_cell_name(spec)
+    module = importlib.import_module(gf.module_of(name))
+    return getattr(module, gf.leaf_of(name))
+
+
+def _default_cells(cross_section, radius, bend, straight):
+    """Resolve a `None`/name/`""` bend/straight (or `(left, right)` bend tuple)
+    to its factory, as gdsfactory9 does.
+
+    With no `bend`, the cross-section's domain decides: an electrical one takes
+    a square corner, any other an Euler bend. For an asymmetric cross-section
+    with a single bend factory that accepts `angle`, returns a `(left, right)`
+    pair with `angle=-90.0` on the right turn so off-center bands stay
+    continuous without mirroring.
+    """
+    import functools
+    import inspect
+
+    import gdsfactory as gf
+    from gdsfactory._routes import _accepts_angle
+
+    left_spec, right_spec = _bend_pair(bend)
+
+    if right_spec is None and (left_spec is None or left_spec == ""):
+        from .utils import get_default_bend
+
+        spec = cross_section
+        if spec is not None:
+            profile = gf.get_cross_section(spec)
+            left_spec = get_default_bend(profile.domain, profile)
+
+    # gdsfactory builds `get_component(bend, cross_section=cross_section,
+    # radius=radius)` once and routes with those components, so the route's own
+    # straights and corners sit on its profile. gdsf holds factory references
+    # and materializes them with `length`/`radius` only, so without this a
+    # `metal_routing` fanout would take `strip` straights. A `functools.partial`
+    # is already a spec the parameter form carries.
+    #
+    profile = None
+    if cross_section is not None:
+        profile = gf.get_cross_section(cross_section)
+
+    def specialized(spec, fallback):
+        factory = _factory(spec, fallback)
+        if not callable(factory):
+            return factory
+        try:
+            parameters = inspect.signature(factory).parameters
+        except (TypeError, ValueError):
+            parameters = {}
+        bound = factory.keywords if isinstance(factory, functools.partial) else {}
+        kwargs = {}
+        if (
+            profile is not None
+            and "cross_section" in parameters
+            and "cross_section" not in bound
+        ):
+            kwargs["cross_section"] = profile
+        # The materializer places **floorplan-sized** bends:
+        # a route's `radius` is the circular footprint its bend occupies, so an
+        # Euler bend is pinned to `with_arc_floorplan=True`. The spine router
+        # assumes the same circular footprint.
+        #
+        if "with_arc_floorplan" in parameters and "with_arc_floorplan" not in bound:
+            kwargs["with_arc_floorplan"] = True
+        return functools.partial(factory, **kwargs) if kwargs else factory
+
+    left = specialized(left_spec, "bend_euler")
+    if right_spec is not None:
+        right = specialized(right_spec, "bend_euler")
+    elif profile is not None and profile.is_asymmetric() and _accepts_angle(left):
+        right = functools.partial(left, angle=-90.0)
+    else:
+        right = None
+    bend_out = (left, right) if right is not None else left
+    return bend_out, specialized(straight, "straight")
+
+
+def _takes_radius(bend):
+    """Whether a route's bend is built at the route's radius.
+
+    A bend declares a radius when it has one that is not `None`: a built bend
+    in its settings, a factory as its `radius` default. A square corner
+    (`wire_corner`, `radius=None`) has none, as `route_fiber_array` already
+    asks of its bend.
+    """
+    import inspect
+
+    if isinstance(bend, tuple):
+        left, right = _bend_pair(bend)
+        return _takes_radius(left) or _takes_radius(right)
+    settings = getattr(bend, "settings", None)
+    if settings is not None and not callable(bend):
+        return settings.get("radius", None) is not None
+    try:
+        parameter = inspect.signature(_factory(bend, "bend_euler")).parameters.get("radius")
+    except (TypeError, ValueError):
+        return False
+    return parameter is not None and parameter.default is not None
+
+
+def _require_bend_radius(cross_section, radius, bend):
+    """Raise as gdsfactory9 when the route's bends are tighter than its profile allows.
+
+    A bend below the profile's `radius_min` raises unless it is built with
+    `allow_min_radius_violation=True`. The check runs here, in
+    the router, and not only in the bend's body: a cached bend is returned
+    without running its body, and the bends a route places are
+    materialized from references, so the router checks the radius its bends
+    are built at against the route's own profile.
+    """
+    import functools
+
+    if isinstance(bend, tuple):
+        left, right = _bend_pair(bend)
+        _require_bend_radius(cross_section, radius, left)
+        _require_bend_radius(cross_section, radius, right)
+        return
+    if cross_section is None or not _takes_radius(bend):
+        return
+    if isinstance(bend, functools.partial) and bend.keywords.get("allow_min_radius_violation"):
+        return
+    settings = getattr(bend, "settings", None)
+    if (
+        settings is not None
+        and not callable(bend)
+        and settings.get("allow_min_radius_violation", None)
+    ):
+        return
+    profile = gf.get_cross_section(cross_section)
+    if not getattr(profile, "radius_min", None):
+        return
+    from gdsfactory.cross_section.utils import validate_radius
+
+    validate_radius(profile, radius)
+
+
+def _without_collinear(points) -> NDArray[np.float64]:
+    """An `(N, 2)` polyline without its collinear intermediate points.
+
+    A collinear point is not a corner: it is dropped, as gdsfactory9's
+    `_ensure_manhattan_waypoints` does, or a materializer reads it as a
+    degenerate turn. A point where the polyline doubles back on itself is
+    not collinear but a 180° turn no bend can draw, so it raises.
+    """
+    spine = np.asarray(points, dtype=np.float64)
+    if spine.ndim != 2 or spine.shape[1] != 2:
+        raise ValueError(f"waypoints must have shape (N, 2), got {spine.shape}")
+    if len(spine) <= 2:
+        return spine
+    kept = [spine[0]]
+    for index in range(1, len(spine) - 1):
+        before = spine[index] - kept[-1]
+        after = spine[index + 1] - spine[index]
+        if abs(before[0] * after[1] - before[1] * after[0]) > 1e-9:
+            kept.append(spine[index])
+        elif float(np.dot(before, after)) < 0:
+            x, y = (float(v) for v in spine[index])
+            raise ValueError(f"waypoints double back on themselves at ({x:g}, {y:g})")
+    kept.append(spine[-1])
+    return np.asarray(kept, dtype=np.float64)
+
+
+def _spine_between(port1, port2, points, cross_section=None):
+    """The port-ended spine of one route.
+
+    A port end is the port itself. A bare `(x, y, angle)` end is a virtual port
+    carrying the route's profile: `cross_section`, else the other end's. So is
+    a port the polyline does not reach -- caller `waypoints` that stop short of
+    it: the route is drawn where
+    the polyline goes, and is not recorded as joining a port it does not touch.
+    """
+    from gdsfactory._materializers import _END_TOLERANCE, _is_port
+
+    points = np.asarray(points, dtype=np.float64)
+    profile = cross_section
+    if profile is None:
+        profile = next(
+            (port.cross_section for port in (port1, port2) if _is_port(port)), None
+        )
+
+    # When caller `waypoints` run from `port2` to `port1` (reversed), align the
+    # ends with the polyline so connectivity is still recorded.
+    if _is_port(port1) and _is_port(port2):
+        c1 = np.asarray(port1.center, dtype=np.float64)
+        c2 = np.asarray(port2.center, dtype=np.float64)
+        d_fwd = float(np.hypot(*(c1 - points[0]))) + float(np.hypot(*(c2 - points[-1])))
+        d_rev = float(np.hypot(*(c2 - points[0]))) + float(np.hypot(*(c1 - points[-1])))
+        if d_rev + 1e-6 < d_fwd:
+            port1, port2 = port2, port1
+
+    def end(port, point):
+        if not _is_port(port):
+            return profile
+        center = np.asarray(port.center, dtype=np.float64)
+        if float(np.hypot(*(center - point))) > _END_TOLERANCE:
+            return port.cross_section
+        return port
+
+    return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
+
+
+def _require_bend_ports(port, bend, radius=None):
+    """Raise as gdsfactory9 when the chosen bend has no port of the route's type.
+
+    A route between optical ports cannot use an electrical bend (`wire_corner`),
+    and gdsfactory9 rejects it before placing anything. Ports compare by domain: an unspecified port matches any. The sample bend is built
+    at the route's `radius` (when the bend takes one), so it is the bend the
+    route places, not one at the factory's default radius.
+    """
+    required = getattr(port, "domain", None)
+    if required in (None, "unspecified"):
+        return
+    if isinstance(bend, tuple):
+        left, right = _bend_pair(bend)
+        _require_bend_ports(port, left, radius)
+        _require_bend_ports(port, right, radius)
+        return
+    factory = _factory(bend, "bend_euler")
+    kwargs = {"radius": radius} if radius is not None and callable(factory) and _takes_radius(factory) else {}
+    sample = gf.get_component(factory, **kwargs)
+    count = sum(
+        1 for candidate in sample.ports if candidate.domain in ("unspecified", required)
+    )
+    if count == 0:
+        raise ValueError(f"{count} {required!r} ports")
+
+
+def _auto_taper_ends(component, port1, port2, waypoints, cross_section):
+    """Both route ends tapered to `cross_section`, as gdsfactory9's `auto_taper`.
+
+    A port whose width differs from the route's takes a taper
+    (`add_auto_tapers`) and the route starts at the taper's far port. Caller
+    `waypoints` are the whole polyline here (gdsfactory9's are its interior),
+    so the end that sat on a tapered port moves to the taper's far port.
+    """
+    from gdsfactory._materializers import _is_port
+
+    from .auto_taper import add_auto_tapers
+
+    points = None if waypoints is None else [tuple(map(float, p)) for p in waypoints]
+    ends = []
+    for port in (port1, port2):
+        if not _is_port(port):
+            ends.append(port)
+            continue
+        tapered = add_auto_tapers(component, [port], cross_section)[0]
+        ends.append(tapered)
+        if points and tapered is not port:
+            old = np.asarray(port.center, dtype=np.float64)
+            index = min(
+                (0, len(points) - 1),
+                key=lambda i: float(np.hypot(*(np.asarray(points[i]) - old))),
+            )
+            points[index] = tuple(map(float, tapered.center))
+    return ends[0], ends[1], points
+
+
+@mirrors(
+    "gdsfactory.routing.route_single",
+    alternative={"layer": "cross_section"},
+    removed={
+        "allow_width_mismatch": "gdsfactory10 pairs ports by geometry \u2014 it does not enforce width matching",
+        "layer_transitions": "gdsfactory10 has no layer-transition model",
+        "on_collision": "gdsfactory10 routes do not collision-check",
+        "on_error": "gdsfactory10 routes place or raise \u2014 there is no error policy",
+        "on_placer_error": "gdsfactory10 routes place or raise \u2014 there is no placer callback",
+        "port_type": "a route's port type is its cross-section's domain",
+        "route_width": "the route width comes from the cross-section",
+    },
+    type_divergence={
+        "return": "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute",
+    },
+    adds=("config",),
+)
+def route_single(
+    component: Component,
+    port1: Port,
+    port2: Port,
+    *,
+    config: Annotated[Any, MirrorAdded] = None,
+    bend: ComponentSpec = None,
+    straight: ComponentSpec = None,
+    cross_section: CrossSectionSpec | None = None,
+    radius: float | None = None,
+    start_straight_length: float = 0.0,
+    end_straight_length: float = 0.0,
+    waypoints: WayPoints | None = None,
+    steps: Sequence[dict[str, float]] | None = None,
+    auto_taper: bool = True,
+) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]:
+    """Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
+
+    The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
+    materialized through `gdsf.route` — this places no geometry
+    itself. With no `config`, a `BendsAndStraights` is built from `bend`,
+    `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
+    `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
+    is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
+    interior hint; `steps` are lowered to the interior of that polyline, as
+    gdsfactory9's. With `auto_taper` and a `cross_section`, a port whose width
+    differs from the route's takes a taper first (`add_auto_tapers`), and the
+    route starts at the taper's far end. Returns the spine.
+
+    Args:
+        component: to place the route into.
+        port1: start port.
+        port2: end port.
+        config: [adds] Optional gdsfactory10 route materializer configuration.
+        bend: bend spec.
+        straight: straight spec.
+        cross_section: spec.
+        radius: bend radius. If None, defaults to cross_section.radius.
+        start_straight_length: length of starting straight.
+        end_straight_length: length of end straight.
+        waypoints: optional list of points to pass through.
+        steps: optional list of steps, each a dict of `x`, `y`, `dx`, `dy`. Mutually exclusive with waypoints.
+        auto_taper: add auto tapers.
+
+    gdsfactory9 Args:
+        layer: [alternative -> cross_section] Use `cross_section` instead (layer spec.).
+        allow_width_mismatch: [removed] gdsfactory10 pairs ports by geometry — it does not enforce width matching.
+        layer_transitions: [removed] gdsfactory10 has no layer-transition model.
+        on_collision: [removed] gdsfactory10 routes do not collision-check.
+        on_error: [removed] gdsfactory10 routes place or raise — there is no error policy.
+        on_placer_error: [removed] gdsfactory10 routes place or raise — there is no placer callback.
+        port_type: [removed] a route's port type is its cross-section's domain.
+        route_width: [removed] the route width comes from the cross-section.
+
+    Returns:
+        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute] Result of type `Spine`.
+
+    Example:
+        ```gdsf
+        import gdsfactory as gf
+
+        c = gf.Component()
+        s1 = c << gf.components.straight(length=5)
+        s2 = c << gf.components.straight(length=5)
+        s2.move((40, 20))
+        gf.routing.route_single(c, s1.ports["o2"], s2.ports["o1"])
+        c.plot()
+        ```
+    """
+    if isinstance(cross_section, str):
+        cross_section = gf.get_cross_section(cross_section)
+    if radius is None:
+        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+    if config is None:
+        import json
+
+        bend, straight = _default_cells(cross_section, radius, bend, straight)
+        _require_bend_radius(cross_section, radius, bend)
+        bend_left, bend_right = _bend_pair(bend)
+        params = {
+            "straight": json.dumps(_param(straight)),
+            "bend": json.dumps(_param(bend_left)),
+            "radius": radius,
+        }
+        if bend_right is not None:
+            params["bend_right"] = json.dumps(_param(bend_right))
+        # The SDK's fallback materializer: a declared function
+        # named with no project store. The cells cross as encoded references, so
+        # their bound profile and `with_arc_floorplan` survive.
+        #
+        config = {
+            "kind": {
+                "function": {
+                    "name": "gdsf.builtin.bends_and_straights",
+                    "params": json.dumps(params),
+                }
+            },
+        }
+    _require_bend_ports(port1, bend, radius)
+    if steps and waypoints is not None:
+        raise ValueError("Provide only one of steps or waypoints")
+    # Tapers go in only once the route is known to be placeable, so a
+    # rejected route leaves the component unchanged.
+    if auto_taper and cross_section is not None:
+        port1, port2, waypoints = _auto_taper_ends(
+            component, port1, port2, waypoints, cross_section
+        )
+    if steps:
+        from .route_bundle import _steps_waypoints
+
+        interior = _steps_waypoints(steps, None, port1, port2)
+        waypoints = [tuple(port1.center), *interior, tuple(port2.center)]
+    if waypoints is not None:
+        spine = _without_collinear(waypoints)
+    else:
+        spine = route_manhattan(port1, port2, radius, start_straight_length, end_straight_length)
+    from .route_bundle import Route
+
+    before = len(list(component.insts))
+    routed = _spine_between(port1, port2, spine, cross_section)
+    gf.route(component, routed, config)
+    placed = list(component.insts)[before:]
+    return Route(
+        routed.points, routed.start, routed.end,
+        instances=tuple(placed),
+        layer=getattr(port1, "layer", None),
+        width=getattr(port1, "width", None),
+        n_bend90=sum(1 for instance in placed if "bend" in instance.cell.name),
+    )
+
+
+@mirrors(
+    "gdsfactory.routing.route_single_electrical",
+    adds=("radius",),
+)
+def route_single_electrical(
+    component: Component,
+    port1: Port,
+    port2: Port,
+    *,
+    layer: LayerSpec | None = None,
+    width: float | None = None,
+    cross_section: CrossSectionSpec = None,
+    start_straight_length: float | None = 0.0,
+    end_straight_length: float | None = 0.0,
+    radius: Annotated[float, MirrorAdded] = 0.0,
+) -> Spine:
+    """Place one metal route between two ports, as `gf.routing.route_single_electrical`.
+
+    A mitered polygon swept along the backbone, matching
+    kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.
+    `cross_section` (a `CrossSection`) supplies `layer` and `width` when they are
+    not given; `layer` is a resolved `(layer, datatype)` pair. Returns the routed
+    `Spine`.
+
+    Args:
+        component: The cell to place the route in.
+        port1: The first port.
+        port2: The second port.
+        layer: The layer of the route.
+        width: The width of the route.
+        cross_section: The cross section of the route.
+        start_straight_length: The length of the straight at the start of the route.
+        end_straight_length: The length of the straight at the end of the route.
+        radius: [adds] Bend radius in um.
+
+    Returns:
+        Result of type `Spine`.
+
+    Example:
+        ```gdsf
+        import gdsfactory as gf
+
+        c = gf.Component()
+        p1 = c << gf.components.pad()
+        p2 = c << gf.components.pad()
+        p2.move((200, 150))
+        gf.routing.route_single_electrical(c, p1.ports["e3"], p2.ports["e1"], width=10, layer=(49, 0))
+        c.plot()
+        ```
+    """
+    if cross_section is not None:
+        band = cross_section.bands()[0]
+        layer = band[0]
+        width = band[2] - band[1]
+    spine = _electrical_spine(port1, port2, width, start_straight_length, end_straight_length)
+    previous = list(component.ports)
+    gf.extrude(component, gf.rect(layer, width), spine)
+    # A route adds no ports to the component (gdsfactory's does not either).
+    component.clear_ports()
+    for port in previous:
+        component.add_port(port.name, port=port)
+    component.record_route_connect(port1, port2)
+    from .route_bundle import _route
+
+    return _route(port1, port2, spine, layer=layer, width=width)
+
+
+def _electrical_spine(port1, port2, width, start_straight_length, end_straight_length):
+    """kfactory's electrical backbone: `route_smart` with no bend radius."""
+    routers = route_smart(
+        [_trans_of(port1)], [_trans_of(port2)],
+        widths=[_dbu(width)], bend90_radius=0, separation=0,
+        starts=[_dbu(start_straight_length)], ends=[_dbu(end_straight_length)],
+    )
+    return np.asarray([(_um(x), _um(y)) for x, y in routers[0].start.pts], dtype=np.float64)

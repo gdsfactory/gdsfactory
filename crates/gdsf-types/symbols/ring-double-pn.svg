@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-port-domain="optical" data-label="PN add-drop ring with heaters" data-category="Photonics">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 30 H240 M0 140 H240"/>
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="85" r="35"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M100 80 H110 M105 75 V85 M130 95 H140"/>
+  <!-- Separate upper and lower heater contacts, all pointing north. -->
+  <path stroke="black" stroke-width="1" fill="none" d="M80 45 V60 H160 V45 M60 100 V115 H140 V100"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="95" y="55" width="50" height="10"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="75" y="110" width="50" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="htr_top_sig" data-domain="electrical" x1="160" y1="45" x2="160" y2="37"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="htr_top_gnd" data-domain="electrical" x1="80" y1="45" x2="80" y2="37"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="htr_bot_sig" data-domain="electrical" x1="60" y1="100" x2="60" y2="92"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="htr_bot_gnd" data-domain="electrical" x1="140" y1="100" x2="140" y2="92"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" x1="0" y1="140" x2="-8" y2="140"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" x1="240" y1="140" x2="248" y2="140"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o3" x1="240" y1="30" x2="248" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o4" x1="0" y1="30" x2="-8" y2="30"/>
+  </g>
+</svg>

@@ -1,0 +1,197 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      }
+    },
+    {
+      "name": "o2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      }
+    },
+    {
+      "name": "o3",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      }
+    },
+    {
+      "name": "o4",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "C1",
+      "definition": "demo.sax_cells.sax_coupler"
+    },
+    {
+      "name": "S",
+      "definition": "demo.sax_cells.sax_straight"
+    },
+    {
+      "name": "P",
+      "definition": "demo.sax_cells.phase_shifter"
+    },
+    {
+      "name": "C2",
+      "definition": "demo.sax_cells.sax_coupler"
+    }
+  ],
+  "nets": [
+    {
+      "name": "o1",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o2",
+      "terminals": [
+        {
+          "Interface": "o2"
+        },
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "o2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o3",
+      "terminals": [
+        {
+          "Interface": "o3"
+        },
+        {
+          "Port": {
+            "instance": "C2",
+            "port": "o3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o4",
+      "terminals": [
+        {
+          "Interface": "o4"
+        },
+        {
+          "Port": {
+            "instance": "C2",
+            "port": "o4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "top_in",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "o3"
+          }
+        },
+        {
+          "Port": {
+            "instance": "S",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "top_out",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "S",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "C2",
+            "port": "o2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bottom_in",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "o4"
+          }
+        },
+        {
+          "Port": {
+            "instance": "P",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bottom_out",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "P",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "C2",
+            "port": "o1"
+          }
+        }
+      ]
+    }
+  ]
+}

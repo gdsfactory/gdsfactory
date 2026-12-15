@@ -1,0 +1,50 @@
+name: null
+instances:
+  r1:
+    component: rectangle
+    settings:
+      size:
+      - 4
+      - 2
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  r2:
+    component: rectangle
+    settings:
+      size:
+      - 2
+      - 4
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  r1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      x: left
+      y: bottom
+  r2:
+    mirror: false
+    x:
+      instance: r1
+      x: right
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: -90.0
+    anchor:
+      x: left
+      y: bottom
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

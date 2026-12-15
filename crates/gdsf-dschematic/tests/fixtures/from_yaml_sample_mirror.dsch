@@ -1,0 +1,44 @@
+name: sample_mirror
+instances:
+  mmi1:
+    component: mmi1x2
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi2:
+    component: mmi1x2
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      x: right
+      y: null
+  mmi2:
+    mirror: true
+    x:
+      instance: mmi1
+      x: right
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      x: left
+      y: null
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

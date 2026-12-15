@@ -1,17 +1,110 @@
 info:
   length: 320
   resistance: 0
-name: straight_heater_metal_undercut_gdsfactorypcomponentspwa_8e89b36f
+name: straight_heater_metal_undercut_L320_LUS6_LU30_LS0p1_LSI15_WUTrue_PO-1_PO-1_HTL5_OPSNone_CSstrip_CSHheater_metal_CSWHstrip_heater_metal_CSHUstrip_heater_metal_undercut_VSvia_stack_heater_mtop
 settings:
-  cross_section: strip
-  cross_section_heater: heater_metal
-  cross_section_heater_undercut: strip_heater_metal_undercut
-  cross_section_waveguide_heater: strip_heater_metal
+  cross_section:
+    definition: gdsfactory.cross_section.presets.strip
+    kind: cross_section
+    params:
+      bbox_layers: null
+      bbox_offsets: null
+      cladding_centers: null
+      cladding_layers: null
+      cladding_offsets: null
+      cladding_simplify: null
+      components_along_path: null
+      domain: optical
+      kcl: null
+      layer: WG
+      name: null
+      offset: 0
+      port_type: null
+      port_types: null
+      radius: 10
+      radius_min: 3.5
+      sections: null
+      width: 0.5
+  cross_section_heater:
+    definition: gdsfactory.cross_section.presets.heater_metal
+    kind: cross_section
+    params:
+      bbox_layers: null
+      bbox_offsets: null
+      cladding_centers: null
+      cladding_layers: null
+      cladding_offsets: null
+      cladding_simplify: null
+      components_along_path: null
+      domain: electrical
+      kcl: null
+      layer: HEATER
+      name: null
+      offset: 0
+      port_type: null
+      port_types: null
+      radius: null
+      radius_min: null
+      sections: null
+      width: 2.5
+  cross_section_heater_undercut:
+    definition: gdsfactory.cross_section.heater.strip_heater_metal_undercut
+    kind: cross_section
+    params:
+      bbox_layers: null
+      bbox_offsets: null
+      cladding_centers: null
+      cladding_layers: null
+      cladding_offsets: null
+      cladding_simplify: null
+      components_along_path: null
+      domain: optical
+      heater_width: 2.5
+      kcl: null
+      layer: WG
+      layer_heater: HEATER
+      layer_trench: DEEPTRENCH
+      name: null
+      offset: 0
+      port_type: null
+      port_types: null
+      radius: 10
+      radius_min: 3.5
+      sections: null
+      trench_gap: 2
+      trench_width: 6.5
+      width: 0.5
+  cross_section_waveguide_heater:
+    definition: gdsfactory.cross_section.heater.strip_heater_metal
+    kind: cross_section
+    params:
+      bbox_layers: null
+      bbox_offsets: null
+      cladding_centers: null
+      cladding_layers: null
+      cladding_offsets: null
+      cladding_simplify: null
+      components_along_path: null
+      domain: optical
+      heater_width: 2.5
+      kcl: null
+      layer: WG
+      layer_heater: HEATER
+      name: null
+      offset: 0
+      port_type: null
+      port_types: null
+      radius: 10
+      radius_min: 3.5
+      sections: null
+      width: 0.5
   heater_taper_length: 5
   length: 320
   length_straight: 0.1
   length_straight_input: 15
   length_undercut: 30
   length_undercut_spacing: 6
+  port_orientation1: -1
+  port_orientation2: -1
   via_stack: via_stack_heater_mtop
   with_undercut: true

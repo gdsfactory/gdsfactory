@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDSFactory · Benchmarks</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1c222d;
+    --border: #2a3242;
+    --text: #e6ebf2;
+    --muted: #8b97ab;
+    --accent: #60a5fa;
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.14);
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, 0.14);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.14);
+    --blue-bg: rgba(96, 165, 250, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--panel-2);
+    font-family: var(--mono);
+  }
+  .pill.on { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: var(--green-bg); }
+  .btn {
+    padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: #46536b; background: #232b39; text-decoration: none; }
+  .btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 500; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 20px 64px; }
+  .controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .control-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, input[type="search"] {
+    padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: 12px; font-family: var(--mono);
+  }
+  select:focus, input[type="search"]:focus { outline: none; border-color: var(--accent); }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 16px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 12px; }
+
+  .charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 960px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--muted); align-items: center; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .num { text-align: right; font-family: var(--mono); }
+  td code { font-family: var(--mono); }
+
+  .badge {
+    font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 4px;
+    font-weight: 600; display: inline-block;
+  }
+  .badge.good { background: var(--green-bg); color: var(--green); }
+  .badge.bad { background: var(--red-bg); color: var(--red); }
+  .badge.flat { background: rgba(139, 151, 171, 0.16); color: var(--muted); }
+
+  .chart-wrap { position: relative; width: 100%; overflow-x: auto; }
+  svg.bar-chart { width: 100%; height: 220px; display: block; }
+  .bar-hit { cursor: pointer; }
+  .bar-hit:hover { opacity: 0.85; }
+
+  .tooltip {
+    position: fixed; z-index: 60; pointer-events: none; display: none;
+    background: var(--panel-2); border: 1px solid var(--accent); border-radius: 6px;
+    padding: 8px 10px; font-size: 12px; font-family: var(--mono);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); line-height: 1.45;
+  }
+  .empty { text-align: center; color: var(--muted); padding: 48px 20px; }
+  .sortable { cursor: pointer; user-select: none; }
+  .sortable:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>Benchmarks</span>
+    <span class="pill">read-only</span>
+  </div>
+  <div class="header-right">
+    <div id="pills" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <a class="btn" href="../status/">Parity status</a>
+    <a class="btn" href="../">← Guide</a>
+  </div>
+</header>
+
+<main id="app">
+  <div class="empty">Loading benchmark records…</div>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const REPO = "https://github.com/gdsfactory/gdsfactory";
+let DATA = null;
+let MACHINE = "";
+let LIMIT = 20;
+let CELL_SORT = { col: "gdsf_cold_ms", dir: -1 };
+let CELL_QUERY = "";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+
+function fmtMs(v) {
+  if (v == null || !Number.isFinite(v)) return "–";
+  if (v >= 1000) return (v / 1000).toFixed(2) + " s";
+  if (v >= 10) return v.toFixed(0) + " ms";
+  return v.toFixed(2) + " ms";
+}
+
+function fmtDelta(now, prev) {
+  if (now == null || prev == null || prev <= 0) return { text: "–", cls: "flat" };
+  const pct = ((now - prev) / prev) * 100;
+  if (Math.abs(pct) < 2) return { text: "=", cls: "flat" };
+  const sign = pct > 0 ? "+" : "";
+  // Lower time is better.
+  return { text: `${sign}${pct.toFixed(0)}%`, cls: pct < 0 ? "good" : "bad" };
+}
+
+function filteredRecords() {
+  const all = (DATA?.records || []).filter((r) => !MACHINE || r.machine === MACHINE);
+  return LIMIT > 0 ? all.slice(-LIMIT) : all;
+}
+
+function buildSummary(record) {
+  const b = record?.build || {};
+  if (!Object.keys(b).length) return "";
+  return Object.entries(b)
+    .sort((x, y) => y[1] - x[1])
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(" · ");
+}
+
+function renderHeader(records) {
+  const latest = records[records.length - 1];
+  const pills = [
+    [`records: ${records.length}`, records.length > 0],
+  ];
+  if (latest) {
+    pills.push([`latest: ${latest.short_rev}`, true]);
+    if (latest.date) pills.push([`date: ${latest.date.slice(0, 10)}`, true]);
+    if (latest.gdsf_version) pills.push([`gdsf ${latest.gdsf_version}`, true]);
+    const built = latest.build || {};
+    if (Object.keys(built).length) {
+      pills.push([`cells built: ${built.ok || 0}`, true]);
+      const failed = Object.entries(built).filter(([k]) => k !== "ok").reduce((n, [, v]) => n + v, 0);
+      if (failed) pills.push([`build errors: ${failed}`, false]);
+    }
+  }
+  $("#pills").innerHTML = pills
+    .map(([label, on]) => `<span class="pill ${on ? "on" : ""}">${esc(label)}</span>`)
+    .join("");
+}
+
+function renderBarChart(scenario, records) {
+  const pts = records.filter((r) => {
+    const m = r.metrics?.[scenario.key];
+    return m && (m.gdsf_ms != null || m.gdsf_ram_ms != null);
+  });
+  if (!pts.length) {
+    return `<div class="muted" style="padding:24px 0;text-align:center">No data for this scenario.</div>`;
+  }
+
+  const W = Math.max(520, pts.length * 42 + 76);
+  const H = 220;
+  const pad = { top: 18, right: 16, bottom: 44, left: 56 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const vals = [];
+  for (const r of pts) {
+    const m = r.metrics[scenario.key];
+    if (m.gdsf_ms != null) vals.push(m.gdsf_ms);
+    if (m.gdsf_ram_ms != null) vals.push(m.gdsf_ram_ms);
+  }
+  const maxV = Math.max(...vals, 1e-6) * 1.12;
+  const yOf = (v) => pad.top + plotH - (v / maxV) * plotH;
+
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const y = pad.top + plotH * (1 - frac);
+    grid += `
+      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#2a3242" stroke-dasharray="${i === 0 ? "" : "3,3"}" />
+      <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b97ab" font-size="10" font-family="ui-monospace,monospace">${esc(fmtMs(maxV * frac))}</text>
+    `;
+  }
+
+  const slotW = plotW / pts.length;
+  const bw = Math.min(14, slotW * 0.34);
+  const gap = 2;
+  let bars = "";
+  pts.forEach((r, idx) => {
+    const m = r.metrics[scenario.key];
+    const prev = idx > 0 ? pts[idx - 1].metrics[scenario.key] : null;
+    const cx = pad.left + idx * slotW + slotW / 2;
+    const tip = encodeURIComponent(JSON.stringify({
+      rev: r.short_rev,
+      date: r.date.slice(0, 10),
+      scenario: scenario.label,
+      gdsf: fmtMs(m.gdsf_ms),
+      gdsf_ram: m.gdsf_ram_ms != null ? fmtMs(m.gdsf_ram_ms) : null,
+      delta: fmtDelta(m.gdsf_ms, prev?.gdsf_ms).text,
+    }));
+    const bar = (value, x, fill) => {
+      const y = yOf(value);
+      const h = Math.max(1, pad.top + plotH - y);
+      return `
+        <a href="${REPO}/commit/${esc(r.revision)}" target="_blank" rel="noopener">
+          <rect class="bar-hit" data-tip="${tip}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fill}" />
+        </a>
+      `;
+    };
+    if (m.gdsf_ms != null) bars += bar(m.gdsf_ms, cx - bw - gap / 2, "#60a5fa");
+    if (m.gdsf_ram_ms != null) bars += bar(m.gdsf_ram_ms, cx + gap / 2, "#a78bfa");
+
+    const labelStep = pts.length > 16 ? Math.ceil(pts.length / 12) : 1;
+    if (idx % labelStep === 0 || idx === pts.length - 1) {
+      bars += `
+        <text x="${cx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#8b97ab" font-size="10" font-family="ui-monospace,monospace">${esc(r.short_rev)}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="#64748b" font-size="9" font-family="ui-monospace,monospace">${esc(r.date.slice(5, 10))}</text>
+      `;
+    }
+  });
+
+  return `<div class="chart-wrap"><svg class="bar-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet">${grid}${bars}</svg></div>`;
+}
+
+function renderSummaryTable(records) {
+  const latest = records[records.length - 1];
+  const prev = records.length >= 2 ? records[records.length - 2] : null;
+  if (!latest) return "";
+
+  const rows = DATA.scenarios
+    .filter((sc) => latest.metrics?.[sc.key])
+    .map((sc) => {
+      const m = latest.metrics[sc.key];
+      const pm = prev?.metrics?.[sc.key];
+      const d = fmtDelta(m.gdsf_ms, pm?.gdsf_ms);
+      const dr = fmtDelta(m.gdsf_ram_ms, pm?.gdsf_ram_ms);
+      return `
+        <tr>
+          <td>${esc(sc.label)}</td>
+          <td class="num">${esc(fmtMs(pm?.gdsf_ms))}</td>
+          <td class="num"><strong>${esc(fmtMs(m.gdsf_ms))}</strong></td>
+          <td class="num"><span class="badge ${d.cls}">${esc(d.text)}</span></td>
+          <td class="num">${esc(fmtMs(pm?.gdsf_ram_ms))}</td>
+          <td class="num">${esc(fmtMs(m.gdsf_ram_ms))}</td>
+          <td class="num"><span class="badge ${dr.cls}">${esc(dr.text)}</span></td>
+        </tr>
+      `;
+    }).join("");
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h2>Latest summary — <a href="${REPO}/commit/${esc(latest.revision)}" target="_blank" rel="noopener"><code>${esc(latest.short_rev)}</code></a>${prev ? ` <span class="muted">vs <code>${esc(prev.short_rev)}</code></span>` : ""}</h2>
+        <span class="muted">${esc(buildSummary(latest) || latest.machine)}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th class="num">disk (prev)</th>
+            <th class="num">disk (latest)</th>
+            <th class="num">Δ disk</th>
+            <th class="num">RAM (prev)</th>
+            <th class="num">RAM (latest)</th>
+            <th class="num">Δ RAM</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderBuildErrors() {
+  const errors = DATA?.latest_build_errors || [];
+  if (!errors.length) return "";
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h2>Cells that fail to build with their defaults (${errors.length}, latest record)</h2>
+        <span class="muted">recorded, not timed</span>
+      </div>
+      <table>
+        <thead><tr><th>Cell</th><th>Reason</th></tr></thead>
+        <tbody>
+          ${errors.map((e) => `<tr><td><code>${esc(e.name)}</code></td><td>${esc(e.reason)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCellsTable() {
+  const all = DATA?.latest_cells || [];
+  if (!all.length) return "";
+  const q = CELL_QUERY.trim().toLowerCase();
+  const rows = all
+    .filter((c) => !q || c.name.toLowerCase().includes(q))
+    .slice()
+    .sort((a, b) => {
+      const col = CELL_SORT.col;
+      if (col === "name") return CELL_SORT.dir * a.name.localeCompare(b.name);
+      const va = a[col] ?? -1;
+      const vb = b[col] ?? -1;
+      return CELL_SORT.dir * (va - vb);
+    });
+
+  const th = (col, label, isNum = true) => {
+    const arrow = CELL_SORT.col === col ? (CELL_SORT.dir > 0 ? " ▲" : " ▼") : "";
+    return `<th class="${isNum ? "num " : ""}sortable" data-sort="${col}">${esc(label)}${arrow}</th>`;
+  };
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h2>Per-cell timings (${rows.length} cells, latest record)</h2>
+        <input type="search" id="cell-search" value="${esc(CELL_QUERY)}" placeholder="Filter cells…">
+      </div>
+      <table>
+        <thead>
+          <tr>
+            ${th("name", "Cell", false)}
+            ${th("gdsf_cold_ms", "disk cold")}
+            ${th("gdsf_hit_ms", "disk hit")}
+            ${th("gdsf_ram_cold_ms", "RAM cold")}
+            ${th("gdsf_ram_hit_ms", "RAM hit")}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.slice(0, 200).map((c) => `
+            <tr>
+              <td><code>${esc(c.name)}</code></td>
+              <td class="num">${esc(fmtMs(c.gdsf_cold_ms))}</td>
+              <td class="num">${esc(fmtMs(c.gdsf_hit_ms))}</td>
+              <td class="num">${esc(fmtMs(c.gdsf_ram_cold_ms))}</td>
+              <td class="num">${esc(fmtMs(c.gdsf_ram_hit_ms))}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      ${rows.length > 200 ? `<div class="muted" style="margin-top:8px">Showing top 200 of ${rows.length} matching cells. Use the filter to narrow.</div>` : ""}
+    </div>
+  `;
+}
+
+function bindTooltips() {
+  const tip = $("#tooltip");
+  document.querySelectorAll(".bar-hit").forEach((el) => {
+    el.addEventListener("mouseenter", () => {
+      const d = JSON.parse(decodeURIComponent(el.dataset.tip));
+      tip.innerHTML = `
+        <div><strong>${esc(d.rev)}</strong> (${esc(d.date)})</div>
+        <div style="color:var(--muted)">${esc(d.scenario)}</div>
+        <div>disk: <strong>${esc(d.gdsf)}</strong></div>
+        ${d.gdsf_ram ? `<div>RAM: ${esc(d.gdsf_ram)}</div>` : ""}
+        <div>disk vs previous: ${esc(d.delta)}</div>
+      `;
+      tip.style.display = "block";
+    });
+    el.addEventListener("mousemove", (e) => {
+      tip.style.left = Math.min(window.innerWidth - 240, e.clientX + 14) + "px";
+      tip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + "px";
+    });
+    el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  });
+}
+
+function render() {
+  const records = filteredRecords();
+  renderHeader(records);
+
+  if (!DATA?.records?.length) {
+    $("#app").innerHTML = `
+      <div class="card empty">
+        No benchmark records found yet. CI publishes records to S3 on every push to <code>main</code> (<code>just bench</code>).
+      </div>
+    `;
+    return;
+  }
+
+  const legend = `<span class="legend"><span><i class="swatch" style="background:#60a5fa"></i>GDSFactory (disk)</span><span><i class="swatch" style="background:#a78bfa"></i>GDSFactory (RAM)</span><span>lower is better</span></span>`;
+
+  const charts = DATA.scenarios.map((sc) => {
+    const latest = records[records.length - 1]?.metrics?.[sc.key];
+    const prev = records.length >= 2 ? records[records.length - 2]?.metrics?.[sc.key] : null;
+    const d = fmtDelta(latest?.gdsf_ms, prev?.gdsf_ms);
+    const badge = d.text !== "–" ? `<span class="badge ${d.cls}" title="disk, latest vs previous record">${esc(d.text)}</span>` : "";
+    return `
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <h2>${esc(sc.label)}</h2>
+          ${badge}
+        </div>
+        ${renderBarChart(sc, records)}
+      </div>
+    `;
+  }).join("");
+
+  $("#app").innerHTML = `
+    <div class="controls">
+      <div class="control-group">
+        ${legend}
+      </div>
+      <div class="control-group">
+        ${DATA.machines.length > 1 ? `
+          <select id="sel-machine" title="Filter by machine">
+            <option value="">All machines</option>
+            ${DATA.machines.map((m) => `<option value="${esc(m)}" ${m === MACHINE ? "selected" : ""}>${esc(m)}</option>`).join("")}
+          </select>
+        ` : ""}
+        <select id="sel-limit" title="History window">
+          ${[10, 20, 40, 0].map((n) => `<option value="${n}" ${n === LIMIT ? "selected" : ""}>${n ? `Last ${n} commits` : "All commits"}</option>`).join("")}
+        </select>
+      </div>
+    </div>
+
+    ${renderSummaryTable(records)}
+    <div class="charts-grid">${charts}</div>
+    ${renderCellsTable()}
+    ${renderBuildErrors()}
+  `;
+
+  $("#sel-machine")?.addEventListener("change", (e) => { MACHINE = e.target.value; render(); });
+  $("#sel-limit")?.addEventListener("change", (e) => { LIMIT = Number(e.target.value); render(); });
+  $("#cell-search")?.addEventListener("input", (e) => {
+    CELL_QUERY = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const inp = $("#cell-search");
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  });
+  document.querySelectorAll("th.sortable").forEach((th) => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (CELL_SORT.col === col) CELL_SORT.dir *= -1;
+      else CELL_SORT = { col, dir: col === "name" ? 1 : -1 };
+      render();
+    });
+  });
+  bindTooltips();
+}
+
+fetch("data/benchmarks.json")
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then((d) => {
+    DATA = d;
+    MACHINE = d.default_machine || "";
+    render();
+  })
+  .catch((err) => {
+    $("#app").innerHTML = `<div class="card empty" style="color:var(--red)">Failed to load benchmarks.json: ${esc(err.message)}</div>`;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Heated interferometer 2×2" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 110 H20 C45 110 45 135 80 135 H160 C190 135 185 110 210 110 H240"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 90 H20 C45 90 45 65 80 65 H160 C190 65 185 90 210 90 H240"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M20 90 Q35 100 20 110 M210 90 Q195 100 210 110"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="50.0" y="20.0" width="20" height="20"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="170.0" y="20.0" width="20" height="20"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M70 30 H90 M150 30 H170"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="90" y="25" width="60" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="110" x2="-8" y2="110"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="0" y1="90" x2="-8" y2="90"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o3" data-domain="optical" x1="240" y1="90" x2="248" y2="90"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o4" data-domain="optical" x1="240" y1="110" x2="248" y2="110"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e1" data-domain="electrical" x1="50.0" y1="30" x2="42.0" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e2" data-domain="electrical" x1="170.0" y1="30" x2="162.0" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e3" data-domain="electrical" x1="60" y1="20.0" x2="60" y2="12.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e4" data-domain="electrical" x1="180" y1="20.0" x2="180" y2="12.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e5" data-domain="electrical" x1="190.0" y1="30" x2="198.0" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e6" data-domain="electrical" x1="70.0" y1="30" x2="78.0" y2="30"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e7" data-domain="electrical" x1="180" y1="40.0" x2="180" y2="48.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e8" data-domain="electrical" x1="60" y1="40.0" x2="60" y2="48.0"/>
+  </g>
+</svg>

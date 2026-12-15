@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 45" fill="none" stroke="black" data-port-domain="optical" data-label="Tunable coupler" data-category="Photonics">
+  <!-- Directional coupler with a variable-ratio arrow across the coupling region. -->
+  <path stroke-width="1" stroke="black" fill="none" d="M0 5 C14 5 16 18 30 18 H50 C64 18 66 20 80 20"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 40 C14 40 16 27 30 27 H50 C64 27 66 40 80 40"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M27 40 L53 5 M45 7 L53 5 L52 13"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="5" x2="-4" y2="5"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="0" y1="40" x2="-4" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p3" x1="80" y1="20" x2="84" y2="20"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p4" x1="80" y1="40" x2="84" y2="40"/>
+</svg>

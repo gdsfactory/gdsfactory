@@ -1,0 +1,4 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Optical mirror" data-category="Photonics">
+<path stroke-width="1" stroke="black" fill="none" d="M0 30 H54 M54 9 V51 M54 12 L68 2 M54 25 L68 15 M54 38 L68 28 M54 51 L68 41"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="30" x2="-4.0" y2="30.0"/>
+</svg>

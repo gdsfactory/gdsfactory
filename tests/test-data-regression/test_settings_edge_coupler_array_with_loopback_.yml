@@ -1,10 +1,11 @@
 info: {}
-name: edge_coupler_array_with_loopback_gdsfactorypcomponentsp_e95db816
+name: edge_coupler_array_with_loopback_CSstrip_N8_P127_XRFalse_R10_ECedge_coupler_silicon_Ttext_rectangular_TO0_10_TR0
 settings:
   cross_section: strip
   edge_coupler: edge_coupler_silicon
   n: 8
   pitch: 127
+  radius: 10
   text: text_rectangular
   text_offset:
   - 0

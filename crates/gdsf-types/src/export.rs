@@ -1,0 +1,780 @@
+//! Writing a [`Library`] back out as a GDSII byte stream.
+//!
+//! This is the inverse of [`crate::ingest`]: it maps the domain model onto the
+//! vendored `gdsii` crate's event stream ([`gdsii::parser::GdsEvent`]) and lets
+//! its writer serialize it. Elements are written in order, each followed by its
+//! `PROPATTR`/`PROPVALUE` properties, so properties land inside the right
+//! `ENDEL`.
+//!
+//! Ports and connectivity are not separate GDS records: by convention they are
+//! `Text` elements on a designated layer carrying properties (see
+//! [`crate::ports`]). Because [`Library`] keeps those texts in `elements`,
+//! writing the elements round-trips ports without special handling.
+
+use gdsii::parser::{
+    Aref as PAref, Boundary as PBoundary, Element as PElement, GdsBox as PBox, GdsEvent,
+    LibraryBegin as PLibraryBegin, Node as PNode, Path as PPath, Property as PProperty,
+    Sref as PSref, Strans as PStrans, StructureBegin as PStructureBegin, Text as PText, XyCoords,
+};
+use gdsii::writer::GdsWriter;
+use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD};
+
+use std::collections::{BTreeMap, HashMap};
+
+use crate::conventions::leaf;
+use crate::definition::{parse_cell_name, ParamValue, Params};
+use crate::fracture::fracture_for_gds;
+use crate::info::InfoValue;
+use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
+use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
+use crate::ports::{port_to_meta, PORTS_PREFIX};
+
+/// The GDS property attribute a `$$$CONTEXT_INFO$$$` entry is written with
+/// (the id gdsfactory/KLayout use).
+const META_ATTR: i16 = 4;
+
+/// Options controlling how a [`Library`] is written as GDSII.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GdsWriteOptions {
+    /// Write a `$$$CONTEXT_INFO$$$` structure carrying each cell's `info`,
+    /// ports and settings. The default; `false` writes a
+    /// geometry-only file.
+    ///
+    pub metadata: bool,
+    /// The frozen settings to write per cell name.
+    /// Empty by default: the store keeps no settings, so a caller that has
+    /// them (the Python `write_gds`) supplies them. A cell absent here writes
+    /// none.
+    ///
+    pub settings: BTreeMap<String, Params>,
+    /// Write parameterized cell names — `<project>.<leaf>_<P><value>…` — for a
+    /// cell whose name parses as `<factory>$<key>` and whose settings are
+    /// supplied, instead of the content-addressed name. The
+    /// default. A cell with no settings keeps its name.
+    ///
+    pub parameterized_names: bool,
+    /// The project name prefixed to a parameterized name (`demo.straight_L10`),
+    /// from `[project].name`. `None` (the default) writes no prefix.
+    pub project: Option<String>,
+    /// The declared parameter order per cell name, from the store's schema: the signature order the parameters are spelled in. A
+    /// cell absent here falls back to its settings' sorted order.
+    ///
+    pub param_order: BTreeMap<String, Vec<String>>,
+}
+
+impl Default for GdsWriteOptions {
+    fn default() -> Self {
+        Self {
+            metadata: true,
+            settings: BTreeMap::new(),
+            parameterized_names: true,
+            project: None,
+            param_order: BTreeMap::new(),
+        }
+    }
+}
+
+/// Re-exported writer error, so callers need not depend on `gdsii`.
+pub use gdsii::writer::WriteError as GdsWriteError;
+
+/// Serializes an entire library to GDSII bytes.
+///
+/// # Errors
+///
+/// Returns [`GdsWriteError`] on an I/O (in-memory) failure, a magnification or
+/// angle not representable as a GDS real, or an oversized record.
+pub fn to_gds(library: &Library) -> Result<Vec<u8>, GdsWriteError> {
+    to_gds_with_options(library, &GdsWriteOptions::default())
+}
+
+/// A parameter name's label: the uppercase first letter of every
+/// `_`-separated word (gdsfactory's `join_first_letters`), so `cross_section`
+/// reads `CS` and `length` reads `L`.
+fn param_label(name: &str) -> String {
+    name.split('_')
+        .filter_map(|word| word.chars().next())
+        .flat_map(char::to_uppercase)
+        .collect()
+}
+
+/// gdsfactory's `clean_name`: the characters its map replaces, dropped or
+/// rewritten, so a value is representable in a cell name.
+fn clean_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for ch in name.chars() {
+        match ch {
+            '=' | '(' | ')' | '[' | ']' | '<' | '>' => {}
+            // Any whitespace, including a newline from a text parameter, is a
+            // separator: a cell name cannot carry one.
+            ',' | ':' => out.push('_'),
+            _ if ch.is_whitespace() => out.push('_'),
+            '-' => out.push('m'),
+            '.' => out.push('p'),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// gdsfactory's `clean_value` for one [`ParamValue`].
+fn value_label(value: &ParamValue) -> String {
+    match value {
+        ParamValue::None => "None".to_owned(),
+        // A Python bool is an int, so gdsfactory spells it `True`/`False`.
+        ParamValue::Bool(value) => {
+            if *value {
+                "True".to_owned()
+            } else {
+                "False".to_owned()
+            }
+        }
+        ParamValue::Int(value) => value.to_string(),
+        ParamValue::Float(value) => clean_float(*value),
+        ParamValue::Str(value) => clean_name(value),
+        ParamValue::Sequence(values) => {
+            values.iter().map(value_label).collect::<Vec<_>>().join("_")
+        }
+        // A mapping reads as its **keys**, in key order: that is what the
+        // name had before a dict was recorded as one (it recorded as a sequence
+        // of its keys), and it is what gdsfactory's recorded names spell.
+        ParamValue::Map(map) => map.keys().cloned().collect::<Vec<_>>().join("_"),
+        // gdsfactory uses the referenced object's name; gdsf spells the
+        // definition's leaf.
+        //
+        ParamValue::Cell(reference) | ParamValue::CrossSection(reference) => {
+            clean_name(leaf(&reference.definition))
+        }
+    }
+}
+
+/// A float as gdsfactory spells it: Python's `str(float)`, `.`→`p`, then the
+/// trailing zeros and `p` stripped.
+fn clean_float(value: f64) -> String {
+    let text = python_float(value).replace('.', "p");
+    text.trim_end_matches('0').trim_end_matches('p').to_owned()
+}
+
+/// Python's `str(float)`, as close as Rust's shortest round-trip gets: the same
+/// digits, with a two-digit signed exponent in scientific notation.
+fn python_float(value: f64) -> String {
+    let text = format!("{value:?}");
+    let Some((mantissa, exponent)) = text.split_once(['e', 'E']) else {
+        return text;
+    };
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let sign = if exponent < 0 { '-' } else { '+' };
+    format!("{mantissa}e{sign}{:02}", exponent.abs())
+}
+
+/// The parameterized export name for `factory` at `params`:
+/// `<project>.<leaf>_<P><value>…`, in signature order (`order`), falling back
+/// to the settings' sorted order when the schema is unknown.
+///
+/// With `project = None` this is also the component's **in-memory name**:
+/// one spelling, so `.name` and the exported name agree.
+///
+#[must_use]
+pub fn parameterized_name(
+    factory: &str,
+    params: &Params,
+    order: &[String],
+    project: Option<&str>,
+) -> String {
+    let mut name = String::new();
+    if let Some(project) = project.filter(|project| !project.is_empty()) {
+        name.push_str(project);
+        name.push('.');
+    }
+    name.push_str(&clean_name(leaf(factory)));
+    let declared: Vec<&str> = if order.is_empty() {
+        params.iter().map(|(key, _)| key).collect()
+    } else {
+        order.iter().map(String::as_str).collect()
+    };
+    for key in declared {
+        let Some(value) = params.get(key) else {
+            continue;
+        };
+        name.push('_');
+        name.push_str(&param_label(key));
+        name.push_str(&value_label(value));
+    }
+    name
+}
+
+/// A library and options with parameterized names applied.
+///
+pub(crate) struct Renamed {
+    pub(crate) library: Library,
+    pub(crate) options: GdsWriteOptions,
+}
+
+/// Renames the cells a parameterized export renames: `<factory>$<key>` cells
+/// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
+/// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
+/// the bare name). References and settings keys follow the cells.
+pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) -> Renamed {
+    if !options.parameterized_names {
+        return Renamed {
+            library: library.clone(),
+            options: options.clone(),
+        };
+    }
+    // The base name of every cell: the parameterized one for a renameable cell,
+    // else the cell's own name (so a kept cell can clash with a base).
+    let mut bases: BTreeMap<String, String> = BTreeMap::new();
+    let mut all: BTreeMap<String, String> = BTreeMap::new();
+    for cell in library.cells() {
+        let base = parse_cell_name(&cell.name).and_then(|(factory, _)| {
+            let params = options.settings.get(&cell.name)?;
+            let order = options
+                .param_order
+                .get(&cell.name)
+                .map_or(&[][..], Vec::as_slice);
+            Some(parameterized_name(
+                factory,
+                params,
+                order,
+                options.project.as_deref(),
+            ))
+        });
+        match base {
+            Some(base) => {
+                bases.insert(cell.name.clone(), base.clone());
+                all.insert(cell.name.clone(), base);
+            }
+            None => {
+                all.insert(cell.name.clone(), cell.name.clone());
+            }
+        }
+    }
+    // How many cells (renamed or kept) land on each base.
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for base in all.values() {
+        *counts.entry(base.as_str()).or_default() += 1;
+    }
+    let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (old, base) in &bases {
+        groups.entry(base.as_str()).or_default().push(old.as_str());
+    }
+    let mut rename: BTreeMap<String, String> = BTreeMap::new();
+    for (base, mut olds) in groups {
+        if counts.get(base).copied().unwrap_or(0) <= 1 {
+            rename.insert(olds[0].to_owned(), base.to_owned());
+        } else {
+            olds.sort_unstable();
+            for (index, old) in olds.into_iter().enumerate() {
+                rename.insert(old.to_owned(), format!("{base}${index}"));
+            }
+        }
+    }
+    // Apply: the cell names, the references to them, and the settings keys.
+    let mut cells = library.cells().to_vec();
+    for cell in &mut cells {
+        if let Some(name) = rename.get(&cell.name) {
+            cell.name.clone_from(name);
+        }
+        for element in &mut cell.elements {
+            match element {
+                Element::Sref(sref) => {
+                    if let Some(name) = rename.get(&sref.sname) {
+                        sref.sname.clone_from(name);
+                    }
+                }
+                Element::Aref(aref) => {
+                    if let Some(name) = rename.get(&aref.sname) {
+                        aref.sname.clone_from(name);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let library = rebuild_library(library, cells);
+    let mut options = options.clone();
+    options.settings = options
+        .settings
+        .into_iter()
+        .map(|(name, params)| (rename.get(&name).cloned().unwrap_or(name), params))
+        .collect();
+    Renamed { library, options }
+}
+
+/// Rebuilds a library from renamed cells, preserving the library's own fields.
+fn rebuild_library(library: &Library, cells: Vec<Cell>) -> Library {
+    let mut by_name: HashMap<String, CellId> = HashMap::with_capacity(cells.len());
+    for cell in &cells {
+        by_name.insert(cell.name.clone(), cell.id);
+    }
+    let mut referenced = vec![false; cells.len()];
+    for cell in &cells {
+        for element in &cell.elements {
+            if let Some(target) = element.target() {
+                if let Some(slot) = referenced.get_mut(target.index()) {
+                    *slot = true;
+                }
+            }
+        }
+    }
+    let tops = cells
+        .iter()
+        .filter(|cell| !referenced[cell.id.index()])
+        .map(|cell| cell.id)
+        .collect();
+    Library::from_parts(LibraryParts {
+        version: library.version,
+        name: library.name.clone(),
+        timestamps: library.timestamps,
+        units: library.units,
+        reflibs: library.reflibs.clone(),
+        fonts: library.fonts.clone(),
+        attrtable: library.attrtable.clone(),
+        generations: library.generations,
+        cells,
+        by_name,
+        tops,
+    })
+}
+
+/// Serializes an entire library to GDSII bytes, applying `options`.
+///
+/// # Errors
+///
+/// Returns [`GdsWriteError`] on an I/O (in-memory) failure, a magnification or
+/// angle not representable as a GDS real, or an oversized record.
+pub fn to_gds_with_options(
+    library: &Library,
+    options: &GdsWriteOptions,
+) -> Result<Vec<u8>, GdsWriteError> {
+    let renamed = rename_for_export(library, options);
+    let (library, options) = (&renamed.library, &renamed.options);
+    let mut writer = GdsWriter::new(Vec::new());
+    let timestamps = timestamps(&library.timestamps);
+    writer.write_event(&GdsEvent::LibraryBegin(PLibraryBegin {
+        version: library.version,
+        timestamps: &timestamps,
+        lib_name: &library.name,
+        db_in_user: library.units.db_in_user,
+        db_in_meters: library.units.db_in_meters,
+        reflibs: library.reflibs.as_deref(),
+        fonts: library.fonts.as_deref(),
+        attrtable: library.attrtable.as_deref(),
+        generations: library.generations,
+    }))?;
+    if options.metadata {
+        write_context(&mut writer, library, options)?;
+    }
+    for cell in library.cells() {
+        write_cell(&mut writer, cell)?;
+    }
+    writer.write_event(&GdsEvent::LibraryEnd)?;
+    Ok(writer.into_inner())
+}
+
+/// Writes one structure (cell) and its elements.
+fn write_cell(writer: &mut GdsWriter<Vec<u8>>, cell: &Cell) -> Result<(), GdsWriteError> {
+    let timestamps = timestamps(&cell.timestamps);
+    writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+        timestamps: &timestamps,
+        name: &cell.name,
+    }))?;
+    for element in &cell.elements {
+        write_element(writer, element)?;
+    }
+    writer.write_event(&GdsEvent::StructureEnd)?;
+    Ok(())
+}
+
+/// Writes the `$$$CONTEXT_INFO$$$` structure: one `SREF` per cell that has
+/// `info` or ports, each with a `META(...)=…` property.
+/// Nothing is written when no cell carries metadata.
+///
+/// It is written **first**, before the cells it references: KLayout only
+/// recognises the magic structure as layout metadata there. Written last it is
+/// read as an ordinary cell that references everything — so it becomes the top
+/// cell and its (empty) geometry is what a reader flattens.
+///
+fn write_context(
+    writer: &mut GdsWriter<Vec<u8>>,
+    library: &Library,
+    options: &GdsWriteOptions,
+) -> Result<(), GdsWriteError> {
+    let cells: Vec<&Cell> = library
+        .cells()
+        .iter()
+        .filter(|cell| {
+            !cell.info.is_empty()
+                || !cell.ports.is_empty()
+                || options.settings.contains_key(&cell.name)
+        })
+        .collect();
+    if cells.is_empty() {
+        return Ok(());
+    }
+    let stamps = timestamps(&[0; 12]);
+    writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+        timestamps: &stamps,
+        name: CONTEXT_CELL,
+    }))?;
+    for cell in cells {
+        writer.write_event(&GdsEvent::Element(PElement::Sref(PSref {
+            elflags: None,
+            plex: None,
+            sname: &cell.name,
+            strans: None,
+            xy: coords(&[0, 0]),
+        })))?;
+        if !cell.info.is_empty() {
+            let value = MetaValue::from(&InfoValue::Map(cell.info.clone()));
+            writer.write_event(&GdsEvent::Property(PProperty {
+                attr: META_ATTR,
+                value: &serialize_property(INFO_KEY, &value),
+            }))?;
+        }
+        for (index, port) in cell.ports.iter().enumerate() {
+            let value = serialize_property(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port));
+            writer.write_event(&GdsEvent::Property(PProperty {
+                attr: META_ATTR,
+                value: &value,
+            }))?;
+        }
+        if let Some(params) = options.settings.get(&cell.name) {
+            let value = serialize_property(SETTINGS_KEY, &MetaValue::from(params));
+            writer.write_event(&GdsEvent::Property(PProperty {
+                attr: META_ATTR,
+                value: &value,
+            }))?;
+        }
+    }
+    writer.write_event(&GdsEvent::StructureEnd)?;
+    Ok(())
+}
+
+/// Writes one element followed by its properties.
+fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(), GdsWriteError> {
+    let properties: &[Property] = match element {
+        Element::Boundary(b) if b.xy.len() / 2 > MAX_XY_POINTS_PER_RECORD => {
+            return write_fractured(writer, b);
+        }
+        Element::Boundary(b) => {
+            writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
+                elflags: b.elflags,
+                plex: b.plex,
+                layer: b.layer,
+                datatype: b.datatype,
+                xy: coords(&b.xy),
+            })))?;
+            &b.props
+        }
+        Element::Path(p) => {
+            writer.write_event(&GdsEvent::Element(PElement::Path(PPath {
+                elflags: p.elflags,
+                plex: p.plex,
+                layer: p.layer,
+                datatype: p.datatype,
+                pathtype: p.pathtype,
+                width: p.width,
+                bgn_extn: p.bgn_extn,
+                end_extn: p.end_extn,
+                xy: coords(&p.xy),
+            })))?;
+            &p.props
+        }
+        Element::Sref(s) => {
+            writer.write_event(&GdsEvent::Element(PElement::Sref(PSref {
+                elflags: s.elflags,
+                plex: s.plex,
+                sname: &s.sname,
+                strans: strans(s.strans.as_ref())?,
+                xy: coords(&s.origin),
+            })))?;
+            &s.props
+        }
+        Element::Aref(a) => {
+            writer.write_event(&GdsEvent::Element(PElement::Aref(PAref {
+                elflags: a.elflags,
+                plex: a.plex,
+                sname: &a.sname,
+                strans: strans(a.strans.as_ref())?,
+                colrow: a.colrow,
+                xy: coords(&a.xy),
+            })))?;
+            &a.props
+        }
+        Element::Text(t) => {
+            writer.write_event(&GdsEvent::Element(PElement::Text(PText {
+                elflags: t.elflags,
+                plex: t.plex,
+                layer: t.layer,
+                texttype: t.texttype,
+                presentation: t.presentation,
+                pathtype: t.pathtype,
+                width: t.width,
+                strans: strans(t.strans.as_ref())?,
+                xy: coords(&t.origin),
+                string: &t.string,
+            })))?;
+            &t.props
+        }
+        Element::Node(n) => {
+            writer.write_event(&GdsEvent::Element(PElement::Node(PNode {
+                elflags: n.elflags,
+                plex: n.plex,
+                layer: n.layer,
+                nodetype: n.nodetype,
+                xy: coords(&n.xy),
+            })))?;
+            &n.props
+        }
+        Element::Box(b) => {
+            writer.write_event(&GdsEvent::Element(PElement::Box(PBox {
+                elflags: b.elflags,
+                plex: b.plex,
+                layer: b.layer,
+                boxtype: b.boxtype,
+                xy: coords(&b.xy),
+            })))?;
+            &b.props
+        }
+    };
+    for property in properties {
+        writer.write_event(&GdsEvent::Property(PProperty {
+            attr: property.attr,
+            value: &property.value,
+        }))?;
+    }
+    Ok(())
+}
+
+/// Encodes a transform's magnification and angle as GDS reals.
+fn strans(value: Option<&Strans>) -> Result<Option<PStrans>, GdsWriteError> {
+    match value {
+        None => Ok(None),
+        Some(s) => Ok(Some(PStrans {
+            reflection: s.reflection,
+            abs_mag: s.abs_mag,
+            abs_angle: s.abs_angle,
+            mag: Some(GdsEightByteReal::try_from(s.mag)?),
+            angle: Some(GdsEightByteReal::try_from(s.angle)?),
+        })),
+    }
+}
+
+/// Writes a boundary too large for one `XY` record as several that each fit
+/// ([`crate::fracture`]), each with the boundary's layer, flags and properties.
+fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), GdsWriteError> {
+    let mut ring: Vec<[i32; 2]> = b.xy.as_chunks::<2>().0.to_vec();
+    if ring.len() > 1 && ring.first() == ring.last() {
+        ring.pop();
+    }
+    for piece in fracture_for_gds(&ring) {
+        let mut xy: Vec<i32> = piece.iter().flatten().copied().collect();
+        xy.extend_from_slice(&piece[0]);
+        writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
+            elflags: b.elflags,
+            plex: b.plex,
+            layer: b.layer,
+            datatype: b.datatype,
+            xy: coords(&xy),
+        })))?;
+        for property in &b.props {
+            writer.write_event(&GdsEvent::Property(PProperty {
+                attr: property.attr,
+                value: &property.value,
+            }))?;
+        }
+    }
+    Ok(())
+}
+
+/// Owns a copy of flat coordinates in the writer's big-endian representation.
+fn coords(values: &[i32]) -> XyCoords<'static> {
+    XyCoords::from(
+        values
+            .iter()
+            .map(|value| I32::new(*value))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// Widens the model's native-endian timestamps.
+fn timestamps(values: &[i16; 12]) -> [I16; 12] {
+    std::array::from_fn(|index| I16::new(values[index]))
+}
+
+#[cfg(test)]
+mod naming_tests {
+    use super::*;
+    use crate::info::Info;
+    use crate::model::Units;
+
+    fn cell(id: u32, name: &str) -> Cell {
+        Cell {
+            id: CellId::new(id),
+            name: name.to_owned(),
+            timestamps: [0; 12],
+            elements: Vec::new(),
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: crate::bbox::Bbox::EMPTY,
+        }
+    }
+
+    fn library(cells: Vec<Cell>) -> Library {
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), cells).unwrap()
+    }
+
+    fn params(pairs: &[(&str, ParamValue)]) -> Params {
+        let mut params = Params::new();
+        for (name, value) in pairs {
+            params.set(*name, value.clone());
+        }
+        params
+    }
+
+    fn options() -> GdsWriteOptions {
+        GdsWriteOptions {
+            project: Some("demo".to_owned()),
+            ..GdsWriteOptions::default()
+        }
+    }
+
+    fn written_names(library: &Library, options: &GdsWriteOptions) -> Vec<String> {
+        let bytes = to_gds_with_options(library, options).unwrap();
+        let mut names: Vec<String> = crate::ingest(&bytes)
+            .unwrap()
+            .cells()
+            .iter()
+            .map(|cell| cell.name.clone())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_realization_gets_a_parameterized_name() {
+        let cells = vec![
+            cell(0, "demo.waveguides.straight.straight$00000000000000aa"),
+            cell(1, "demo.xsections.strip.strip$00000000000000bb"),
+        ];
+        let mut options = options();
+        options.settings.insert(
+            "demo.waveguides.straight.straight$00000000000000aa".to_owned(),
+            params(&[
+                ("length", ParamValue::Float(10.0)),
+                (
+                    "cross_section",
+                    ParamValue::CrossSection(crate::definition::Reference::new(
+                        "demo.xsections.strip.strip",
+                        Params::new(),
+                    )),
+                ),
+            ]),
+        );
+        options.param_order.insert(
+            "demo.waveguides.straight.straight$00000000000000aa".to_owned(),
+            vec!["length".to_owned(), "cross_section".to_owned()],
+        );
+        let names = written_names(&library(cells), &options);
+        assert!(
+            names.contains(&"demo.straight_L10_CSstrip".to_owned()),
+            "{names:?}"
+        );
+        // The plain cell keeps its (non-store) name.
+        assert!(names.contains(&"demo.xsections.strip.strip$00000000000000bb".to_owned()));
+    }
+
+    #[test]
+    fn signature_order_not_the_sorted_map_decides() {
+        // `params` sorts to `a`, `z`; the schema says `z`, `a`.
+        let name = "demo.c.c$0000000000000001";
+        let cells = vec![cell(0, name)];
+        let mut options = options();
+        options.settings.insert(
+            name.to_owned(),
+            params(&[("a", ParamValue::Int(1)), ("z", ParamValue::Int(2))]),
+        );
+        options
+            .param_order
+            .insert(name.to_owned(), vec!["z".to_owned(), "a".to_owned()]);
+        let names = written_names(&library(cells), &options);
+        assert_eq!(names, vec!["demo.c_Z2_A1".to_owned()], "{names:?}");
+    }
+
+    #[test]
+    fn clashing_bases_are_indexed_and_none_is_bare() {
+        let cells = vec![
+            cell(0, "a.straight$0000000000000001"),
+            cell(1, "b.straight$0000000000000002"),
+            cell(2, "c.other$0000000000000003"),
+        ];
+        let mut options = options();
+        for name in ["a.straight$0000000000000001", "b.straight$0000000000000002"] {
+            options.settings.insert(
+                name.to_owned(),
+                params(&[("length", ParamValue::Float(10.0))]),
+            );
+            options
+                .param_order
+                .insert(name.to_owned(), vec!["length".to_owned()]);
+        }
+        let names = written_names(&library(cells), &options);
+        assert!(
+            names.contains(&"demo.straight_L10$0".to_owned()),
+            "{names:?}"
+        );
+        assert!(names.contains(&"demo.straight_L10$1".to_owned()));
+        assert!(!names.contains(&"demo.straight_L10".to_owned()));
+        // The cell without settings keeps its content-addressed name.
+        assert!(names.contains(&"c.other$0000000000000003".to_owned()));
+    }
+
+    #[test]
+    fn a_reference_follows_the_renamed_cell() {
+        let child = "demo.xsections.strip.strip$0000000000000001";
+        let mut parent = cell(0, "demo.c.c$0000000000000002");
+        parent.elements.push(Element::Sref(crate::model::Sref {
+            elflags: None,
+            plex: None,
+            sname: child.to_owned(),
+            target: Some(CellId::new(1)),
+            strans: None,
+            origin: [0, 0],
+            props: Vec::new(),
+            exact: None,
+        }));
+        let cells = vec![parent, cell(1, child)];
+        let mut options = options();
+        options.settings.insert(
+            child.to_owned(),
+            params(&[("width", ParamValue::Float(0.5))]),
+        );
+        options
+            .param_order
+            .insert(child.to_owned(), vec!["width".to_owned()]);
+        let bytes = to_gds_with_options(&library(cells), &options).unwrap();
+        let exported = crate::ingest(&bytes).unwrap();
+        assert!(
+            exported
+                .cells()
+                .iter()
+                .any(|cell| cell.name == "demo.strip_W0p5"),
+            "the child is renamed"
+        );
+        // The parent has no settings, so it keeps its store name; its reference
+        // follows the renamed child.
+        let parent = exported
+            .cells()
+            .iter()
+            .find(|cell| cell.name == "demo.c.c$0000000000000002")
+            .expect("the parent keeps its name");
+        assert!(
+            parent.elements.iter().any(|element| matches!(
+                element,
+                Element::Sref(sref) if sref.sname == "demo.strip_W0p5"
+            )),
+            "the parent's reference follows: {:?}",
+            parent.elements
+        );
+    }
+}

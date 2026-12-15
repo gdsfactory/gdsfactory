@@ -1,7 +1,0 @@
-coverage:
-  status:
-    project:
-      default:
-        target: 0% # Ensure it always passes
-        threshold: 0% # No threshold drop is allowed
-        informational: true # Do not fail the build based on coverage

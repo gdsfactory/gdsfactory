@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="PN ring core" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="80" r="40"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M90 50 Q120 25 150 50 M90 110 Q120 135 150 110 M95 75 H105 M100 70 V80 M135 85 H145"/>
+  <g class="ports">
+  </g>
+</svg>

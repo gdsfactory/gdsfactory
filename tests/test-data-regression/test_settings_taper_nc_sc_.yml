@@ -1,6 +1,5 @@
-info:
-  length: 20
-name: taper_nc_sc_gdsfactorypcomponentsptapersptaper_W1_W0p5__e4a7bb2c
+info: {}
+name: taper_nc_sc_W1_W0p5_L20_LWWG_LNWGN_WTN0p15_WTS0p15_CSstrip
 settings:
   cross_section: strip
   layer_nitride: WGN

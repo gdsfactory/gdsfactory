@@ -1,0 +1,55 @@
+"""Resolve a component's profile.
+
+A cell that gdsfactory9 gives both `cross_section` and `layer`/`width` accepts all
+three here: `cross_section` is gdsfactory10's spelling, `layer`/`width` are the
+deprecated in gdsfactory9 ones. Passing both is an error; passing only `layer`/`width`
+builds a built-in rectangular cross-section (`gdsf.rect`) and warns; passing
+neither uses the cell's default.
+
+"""
+
+from __future__ import annotations
+
+import warnings
+from typing import Any
+
+import gdsfactory as gf
+
+from gdsfactory._migration import GdsfDeprecationWarning
+
+__all__ = ["resolve_profile"]
+
+
+def resolve_profile(
+    cross_section: Any = None,
+    *,
+    layer: Any = None,
+    width: float | None = None,
+    default: Any = None,
+) -> Any:
+    """Resolve a cell's profile from its `cross_section` or deprecated
+    `layer`/`width`.
+
+    `cross_section` and either of `layer`/`width` together is an error; only
+    `layer`/`width` builds `gdsf.rect(layer, width)` and warns; neither uses
+    `default`.
+    """
+    if cross_section is not None and (layer is not None or width is not None):
+        raise ValueError(
+            "pass either cross_section or the deprecated layer/width, not both"
+        )
+    if cross_section is not None:
+        return gf.get_cross_section(cross_section)
+    base = gf.get_cross_section(default)
+    if layer is not None or width is not None:
+        warnings.warn(
+            "layer/width are deprecated; pass cross_section instead",
+            GdsfDeprecationWarning,
+            stacklevel=2,
+        )
+        base_layer, low, high = base.bands()[0]
+        return gf.rect(
+            layer if layer is not None else base_layer,
+            width if width is not None else high - low,
+        )
+    return base

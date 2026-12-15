@@ -1,0 +1,48 @@
+name: yaml_anchor
+instances:
+  mmi_long:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi_short:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 5
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi_short:
+    mirror: false
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o3
+  mmi_long:
+    mirror: false
+    x:
+      instance: mmi_short
+      x: right
+    dx: 10
+    y:
+      instance: mmi_short
+      port: east
+    dy: 10
+    orientation: 0
+    anchor:
+      port: o1
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

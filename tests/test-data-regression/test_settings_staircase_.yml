@@ -1,8 +1,8 @@
-info:
-  components: 8
-name: staircase_gdsfactorypcomponentsppcmspcutback_bend_Cbend_02142e80
+info: {}
+name: staircase_Cbend_euler_Sstraight_LV5_LH5_R4_CSstrip
 settings:
   component: bend_euler
+  cross_section: strip
   length_h: 5
   length_v: 5
   rows: 4

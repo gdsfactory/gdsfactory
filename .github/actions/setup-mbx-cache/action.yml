@@ -1,0 +1,68 @@
+name: Set up the mbx S3 build cache
+description: >-
+  Point mr boxington (mbx) at the shared S3 build cache and activate its Cargo
+  shim, so every Cargo build in the job restores and publishes compiler outputs.
+  The calling job must grant `id-token: write`. Every step is skipped until the
+  MBX_S3_* repository variables (passed as inputs) and their AWS resources
+  exist, so a job may adopt this before provisioning without changing how it
+  builds, and a run without an OIDC token (a pull request from a fork)
+  builds uncached.
+
+# A composite action cannot read the `vars` context, so the caller passes the
+# repository variables in. The values are all optional: unset means this action
+# is a no-op and the job builds exactly as it did without it.
+inputs:
+  url:
+    description: S3 cache URL, s3://bucket[/prefix]. Empty disables the cache.
+    required: false
+  namespace:
+    description: mbx remote namespace, e.g. owner/repo.
+    required: false
+  region:
+    description: AWS region of the bucket.
+    required: false
+  read_role:
+    description: Read-only IAM role assumed by read-only runs.
+    required: false
+  write_role:
+    description: Read-write IAM role assumed by a protected-branch push.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    # A pull request from a fork gets no OIDC token, so it cannot assume either
+    # role; it builds uncached instead of failing.
+    - name: Check for an OIDC token
+      id: oidc
+      shell: bash
+      run: echo "available=${ACTIONS_ID_TOKEN_REQUEST_URL:+1}" >> "$GITHUB_OUTPUT"
+
+    - name: Assume the mbx cache role
+      if: inputs.url != '' && inputs.namespace != '' && inputs.read_role != '' && inputs.write_role != '' && steps.oidc.outputs.available == '1'
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        # A protected-branch push may publish; every other run reads only.
+        role-to-assume: ${{ (github.event_name == 'push' && github.ref_protected) && inputs.write_role || inputs.read_role }}
+        aws-region: ${{ inputs.region }}
+
+    - name: Configure mbx for the S3 remote
+      if: inputs.url != '' && inputs.namespace != '' && inputs.read_role != '' && inputs.write_role != '' && steps.oidc.outputs.available == '1'
+      uses: jdx/mr-boxington-action@v1
+      with:
+        backend: remote
+        remote-url: ${{ inputs.url }}
+        namespace: ${{ inputs.namespace }}
+
+    # mbx caches a build only inside one of its build sessions, but this repo's
+    # builds go through `just` recipes and `uv`/maturin, which invoke plain
+    # `cargo`. The shim makes every `cargo` in the job an mbx session.
+    - name: Put the mbx Cargo shim on PATH
+      if: inputs.url != '' && inputs.namespace != '' && inputs.read_role != '' && inputs.write_role != '' && steps.oidc.outputs.available == '1'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mbx setup --yes >/dev/null
+        shim="$(mbx setup --status | sed -n 's/^.*current: //p' | head -n1)"
+        test -n "$shim"
+        echo "$(dirname "$shim")" >> "$GITHUB_PATH"

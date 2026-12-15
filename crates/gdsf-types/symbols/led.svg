@@ -1,0 +1,13 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Led" data-category="Analog">
+  <!-- LED: a diode with emitted-light arrows. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="40" y2="40"/>
+  <polygon stroke-width="1" stroke="black" points="40,24 40,56 72,40" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="72" y1="24" x2="72" y2="56"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="72" y1="40" x2="120" y2="40"/>
+  <path stroke-width="1" stroke="black" d="M56,26 L70,12 M70,12 L70,18 M70,12 L64,12" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M68,34 L82,20 M82,20 L82,26 M82,20 L76,20" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="p"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="40" x2="128" y2="40" data-name="n"/>
+  </g>
+</svg>

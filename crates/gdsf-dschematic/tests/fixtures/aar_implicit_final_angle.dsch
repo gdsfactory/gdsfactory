@@ -1,0 +1,152 @@
+name: null
+instances:
+  wg_c1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_c2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_f1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_f2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_a1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_a2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  wg_c1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: -400
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_c2:
+    mirror: false
+    x:
+      instance: wg_c1
+      port: o2
+    dx: 1000
+    y:
+      instance: wg_c1
+      port: o2
+    dy: -1000
+    orientation: 0
+    anchor:
+      port: o1
+  wg_f1:
+    mirror: false
+    x: 2000
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_f2:
+    mirror: false
+    x:
+      instance: wg_f1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_f1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  wg_a1:
+    mirror: false
+    x: 5000
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_a2:
+    mirror: false
+    x:
+      instance: wg_a1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_a1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+nets:
+- net:
+  - instance: wg_c1
+    port: o2
+  - instance: wg_c2
+    port: o1
+  route: implicit_ending_ds
+- net:
+  - instance: wg_f1
+    port: o1
+  - instance: wg_f2
+    port: o2
+  route: implicit_ending_dx
+- net:
+  - instance: wg_a1
+    port: o1
+  - instance: wg_a2
+    port: o2
+  route: implicit_ending_dy
+routes:
+  implicit_ending_ds:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: 100
+        exit_angle: 0
+      - ds: 100
+  implicit_ending_dx:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      start_angle: 90
+      steps:
+      - dy: 1000
+        exit_angle: 0
+      - dx: 300
+  implicit_ending_dy:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: -500
+        exit_angle: 90
+      - dy: 500
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

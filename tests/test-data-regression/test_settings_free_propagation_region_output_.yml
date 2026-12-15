@@ -1,8 +1,5 @@
-info:
-  length: 20
-  width1: 10
-  width2: 20
-name: free_propagation_region_gdsfactorypcomponentspfilterspa_8b9b232d
+info: {}
+name: free_propagation_region_output_W10_W20_L20_WW0p5_I10_O10_CSstrip
 settings:
   cross_section: strip
   inputs: 10

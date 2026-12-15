@@ -1,7 +1,8 @@
 info: {}
-name: coupler90_gdsfactorypcomponentspcouplerspcoupler90_G0p2_393cec8e
+name: coupler90circular_G0p2_R10_LS0_CSstrip_CSBstrip
 settings:
-  bend: bend_circular
   cross_section: strip
+  cross_section_bend: strip
   gap: 0.2
-  straight: straight
+  length_straight: 0
+  radius: 10

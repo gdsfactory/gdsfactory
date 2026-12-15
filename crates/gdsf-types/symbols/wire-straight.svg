@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Straight conductor" data-category="Analog" data-port-domain="electrical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 80 H30 M210 80 H240"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="30" y="75" width="180" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e1" data-domain="electrical" x1="0" y1="80" x2="-8" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e2" data-domain="electrical" x1="240" y1="80" x2="248" y2="80"/>
+  </g>
+</svg>

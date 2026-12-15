@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>gdsf Python on Pyodide</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4;
+               margin: 0; padding: 2rem; }
+        pre { background: #11111b; padding: 1rem; border-radius: 0.5rem; overflow: auto; }
+        .ok { color: #a6e3a1; } .err { color: #f38ba8; }
+    </style>
+</head>
+<body>
+    <h1>gdsf on Pyodide</h1>
+    <p>Loads CPython-in-wasm, installs the <code>gdsf</code> PyO3 extension wheel,
+       and builds a component in the browser — no server.</p>
+    <pre id="out">Loading Pyodide…</pre>
+    <script type="module">
+        const out = document.getElementById("out");
+        const log = (text, ok) => {
+            out.textContent += `\n${text}`;
+            out.className = ok === undefined ? "" : ok ? "ok" : "err";
+        };
+        try {
+            // Pyodide 314.0.7 is the version the wheel was built against
+            // (ABI pyemscripten_2026_0; Emscripten 5.0.3).
+            const { loadPyodide } = await import(
+                "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs"
+            );
+            const pyodide = await loadPyodide();
+            log("Pyodide loaded.");
+
+            await pyodide.loadPackage("micropip");
+            const micropip = pyodide.pyimport("micropip");
+            const wheel = new URL(
+                "./gdsfactory-0.0.0-cp312-abi3-pyemscripten_2026_0_wasm32.whl",
+                import.meta.url,
+            ).href;
+            await micropip.install(wheel);
+            log("gdsfactory wheel installed.");
+
+            // Exercise the extension: build a component and read it back.
+            const result = pyodide.runPython(`
+import gdsfactory
+c = gdsfactory.Component("wg")
+c.add_rectangle((1, 0), 0, 0, 1.0, 2.0)
+(c.cell_name(), c.element_count())
+`);
+            log(`gdsf works: ${result}`, true);
+            result.destroy?.();
+        } catch (error) {
+            log(String(error), false);
+        }
+    </script>
+</body>
+</html>

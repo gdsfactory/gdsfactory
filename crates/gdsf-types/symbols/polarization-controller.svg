@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60" fill="none" stroke="black" data-port-domain="optical" data-label="Polarization controller" data-category="Photonics">
+  <!-- Fiber looped once around each of three rotatable paddles. -->
+  <path stroke-width="1" stroke="black" fill="none" d="M0 30 H80"/>
+  <circle stroke-width="1" stroke="black" fill="none" cx="22" cy="22" r="8"/>
+  <circle stroke-width="1" stroke="black" fill="none" cx="40" cy="22" r="8"/>
+  <circle stroke-width="1" stroke="black" fill="none" cx="58" cy="22" r="8"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M22 8 V36 M40 8 V36 M58 8 V36"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M26 48 Q40 56 54 48 M30 46 L26 48 L29 52 M50 46 L54 48 L51 52"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="30" x2="-4" y2="30"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="80" y1="30" x2="84" y2="30"/>
+</svg>

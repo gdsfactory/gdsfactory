@@ -1,0 +1,48 @@
+# The ported gdsfactory suite against the SDK: the environment
+# `tests/` runs in, with the same pinned comparison tooling as gdsfactory's own
+# suite. `gdsfactory` (the SDK distribution) is the local SDK by path, editable.
+
+[project]
+name = "gdsf-tests"
+version = "0.0.0"
+description = "The ported gdsfactory suite against the gdsf SDK"
+requires-python = ">=3.12"
+dependencies = [
+    "gdsfactory",
+    "numpy>=1.26",
+]
+
+[dependency-groups]
+# The ported gdsfactory test suite (upstream's `.dev` extras, minus the
+# randomising plugin — run it with `-p no:randomly`), plus `pytest-xdist` to run
+# it in parallel.
+test = [
+    "pytest",
+    "pytest-regressions",
+    "pytest-xdist",
+    "hypothesis",
+    "jsondiff",
+    "jsonschema",
+    "kfactory==3.5.0",
+    "klayout==0.30.13",
+    "trimesh==5.2.1",
+    "pandas==3.1.1",
+    "shapely==2.2.0",
+    "scikit-image==0.26.0",
+    "mapbox-earcut==2.1.0",
+    "matplotlib==3.11.2",
+]
+
+[tool.uv]
+# Virtual: nothing at the root is built or installed, only the dependencies.
+package = false
+
+[tool.uv.sources]
+gdsfactory = { path = "..", editable = true }
+
+[tool.pytest.ini_options]
+# Mirrors gdsfactory's own `[tool.pytest.ini_options]` for `tests/`, but only
+# collects that tree.
+addopts = "--tb=short --ignore=tests/test_samples.py"
+testpaths = ["tests"]
+python_files = ["tests/*.py"]

@@ -1,0 +1,36 @@
+{
+  "lpf:L1": {
+    "type": "inductor",
+    "name": "L1",
+    "x": 1,
+    "y": 3,
+    "transform": [1, 0, 0, 1, 0, 0],
+    "props": {"inductance": "47n"}
+  },
+  "lpf:C1": {
+    "type": "capacitor",
+    "name": "C1",
+    "x": 4,
+    "y": 5,
+    "transform": [0, 1, -1, 0, 0, 0],
+    "props": {"capacitance": "220p"}
+  },
+  "lpf:RL": {
+    "type": "resistor",
+    "name": "RL",
+    "x": 7,
+    "y": 3,
+    "transform": [-1, 0, 0, 1, 0, 0],
+    "props": {"resistance": "50"}
+  },
+  "lpf:N1": {
+    "type": "wire",
+    "name": "N1",
+    "x": 2, "y": 3, "rx": 5, "ry": 0
+  },
+  "lpf:N2": {
+    "type": "wire",
+    "name": "N2",
+    "x": 4, "y": 3, "rx": 0, "ry": 2
+  }
+}

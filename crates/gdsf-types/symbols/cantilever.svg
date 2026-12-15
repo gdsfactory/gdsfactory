@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Cantilever" data-category="MEMS">
+<path stroke-width="1" stroke="black" fill="none" d="M16 10 V50 M8 10 L16 18 M8 20 L16 28 M8 30 L16 38 M8 40 L16 48 M16 27 H76 V33 H16 M76 23 L91 30 L76 37"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="anchor" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="tip" x1="100" y1="30" x2="104.0" y2="30.0"/>
+<path stroke-width="1" stroke="black" fill="none" d="M0 30 H16 M91 30 H100"/>
+</svg>

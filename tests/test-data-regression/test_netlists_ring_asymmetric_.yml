@@ -33,8 +33,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_right_bend_ring:
@@ -57,8 +55,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   left_ver_waveguide_ring:
@@ -123,8 +119,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_right_bend_ring:
@@ -147,8 +141,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
 nets:

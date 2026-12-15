@@ -1,0 +1,133 @@
+"""waveguides.straight_heater_meander_doped: gdsfactory-compatible cells rebuilt with gdsfactory10."""
+
+
+import math
+
+import gdsfactory as gf
+
+from gdsfactory.component_functions.layers import get_layer
+from gdsfactory.component_functions.xsections import strip
+
+
+def straight_heater_meander_doped(length=300.0, spacing=2.0, cross_section="strip",
+                                  heater_width=1.5, extension_length=15.0,
+                                  layers_doping=("P", "PP", "PPP"), radius=5.0,
+                                  via_stack="via_stack_heater_meander_doped",
+                                  port_orientation1=-1.0, port_orientation2=-1.0,
+                                  straight_widths=(0.8, 0.9, 0.8), taper_length=10.0, *, straight, taper_cross_section_linear):
+    """Returns a meander based heater.
+
+    based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,
+    Low-power thermo-optic silicon modulator for large-scale photonic integrated systems
+    Opt. Express 27, 13430-13459 (2019)
+    <https://www.osapublishing.org/oe/abstract.cfm?URI=oe-27-9-13430>
+
+    Args:
+        length: total length of the optical path.
+        spacing: waveguide spacing (center to center).
+        cross_section: for waveguide.
+        heater_width: for heater.
+        extension_length: of input and output optical ports.
+        layers_doping: doping layers to be used for heater.
+        radius: for the meander bends.
+        via_stack: for the heater to via_stack metal.
+        port_orientation1: in degrees. None adds all orientations.
+        port_orientation2: in degrees. None adds all orientations.
+        straight_widths: width of the straight sections.
+        taper_length: from the cross_section.
+
+    Notes:
+        A doped meander heater: three straights of `straight_widths`, each tapered
+        to the profile and looped back, over a doped heater with a via stack at each end.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    from gdsfactory import routing
+
+    def snap2(value):
+        return 0.002 * math.floor(value / 0.002 + 0.5)
+
+    rows = len(straight_widths)
+    layer = cross_section.bands()[0][0]
+    width = cross_section.bands()[0][2] - cross_section.bands()[0][1]
+    c = gf.Component("straight_heater_meander_doped")
+
+    # gdsfactory gets the straight length from the dummy loopback's route length
+    # (`area / width`, its `route.length`).
+    dummy = gf.Component("_heater_meander_dummy")
+    routing.route_single(dummy, (0, 0, 0.0), (0, spacing, 0.0), radius=radius,
+                         cross_section=cross_section)
+    dummy.flatten()
+    straight_length = snap2((length - (rows - 1) * dummy.area(layer) / width) / rows)
+    if straight_length - 2 * taper_length <= 0:
+        raise ValueError("straight_length - 2 * taper_length <= 0")
+
+    ports = {}
+    for row, straight_width in enumerate(straight_widths):
+        cross_section1 = strip(width=straight_width)
+        _straight = c << gf.get_cell(straight)(length=straight_length - 2 * taper_length,
+                                            cross_section=cross_section1)
+        _straight.y = row * spacing if row < rows // 2 else (row + 1) * spacing
+        taper = gf.get_cell(taper_cross_section_linear)(cross_section1=cross_section1,
+                                           cross_section2=cross_section, length=taper_length)
+        taper_left = c << taper
+        taper_left.connect("o1", _straight["o1"])
+        taper_right = c << taper
+        taper_right.connect("o1", _straight["o2"])
+        ports[f"o1_{row + 1}"] = taper_left["o2"]
+        ports[f"o2_{row + 1}"] = taper_right["o2"]
+
+    for row in range(1, rows, 2):
+        extra_length = 3 * (rows - row - 1) / 2 * radius
+        es1 = c << gf.get_cell(straight)(length=extra_length, cross_section=cross_section)
+        es1.connect("o1", ports[f"o1_{row + 1}"])
+        es2 = c << gf.get_cell(straight)(length=extra_length, cross_section=cross_section)
+        es2.connect("o1", ports[f"o1_{row + 2}"])
+        routing.route_single(c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section)
+
+        extra_length = 3 * (row - 1) / 2 * radius
+        es1 = c << gf.get_cell(straight)(length=extra_length, cross_section=cross_section)
+        es1.connect("o1", ports[f"o2_{row + 1}"])
+        es2 = c << gf.get_cell(straight)(length=extra_length, cross_section=cross_section)
+        es2.connect("o1", ports[f"o2_{row}"])
+        routing.route_single(c, es2["o2"], es1["o2"], radius=radius, cross_section=cross_section)
+
+    straight1 = c << gf.get_cell(straight)(length=extension_length, cross_section=cross_section)
+    straight2 = c << gf.get_cell(straight)(length=extension_length, cross_section=cross_section)
+    straight1.connect("o2", ports["o1_1"])
+    straight2.connect("o1", ports[f"o2_{rows}"])
+    c.add_port("o1", port=straight1["o1"])
+    c.add_port("o2", port=straight2["o2"])
+
+    if layers_doping:
+        bands = [(get_layer("WG"), -heater_width / 2, heater_width / 2)]
+        bands += [(get_layer(name), -heater_width / 2, heater_width / 2) for name in layers_doping]
+        heater_y = spacing * (rows // 2)
+        gf.extrude(c, gf.CrossSection("heater_doped", bands),
+                     [(0.0, heater_y), (straight_length, heater_y)],
+                     ports=("heat_e1", "heat_e2"))
+
+        via = gf.get_component(via_stack)
+        via_stack_west = c << via
+        via_stack_east = c << via
+        via_stack_west.connect("e3", c.ports["heat_e1"], allow_layer_mismatch=True,
+                               allow_width_mismatch=True)
+        via_stack_east.connect("e1", c.ports["heat_e2"], allow_layer_mismatch=True,
+                               allow_width_mismatch=True)
+
+        def oriented(ref, orientation):
+            if orientation < 0:
+                return list(ref.ports)
+            return [port for port in ref.ports if round(port.angle) % 360 == round(orientation) % 360]
+
+        c.add_ports(oriented(via_stack_west, port_orientation1), prefix="l_")
+        c.add_ports(oriented(via_stack_east, port_orientation2), prefix="r_")
+
+    keep = [port for port in c.ports if port.name not in ("heat_e1", "heat_e2")]
+    c.clear_ports()
+    for port in keep:
+        c.add_port(port.name, port=port)
+
+    for prefix in ("l_", "r_"):
+        c.add_pin(prefix[0], [name for name in c.ports.names() if name.startswith(prefix)])
+    c.flatten()
+    return c

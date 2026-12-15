@@ -1,70 +1,45 @@
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.7.1
     hooks:
-      - id: check-added-large-files
-        args: ['--maxkb=1000']
-      - id: check-case-conflict
-      - id: check-merge-conflict
-      - id: check-symlinks
-      - id: check-json
-      - id: check-yaml
-        exclude: ^(conda\.recipe/meta\.yaml|conda_build/templates/.*\.yaml|docs/click/meta\.yaml|conda/meta\.yaml|conda/construct.yaml|.*\.pic\.yml|conda/constructor/Miniforge3/construct.yaml|docs/zensical\.yml)
-      - id: check-toml
-      - id: debug-statements
-      - id: mixed-line-ending
-      - id: name-tests-test
-        args: [--pytest-test-first]
-        exclude: "tests/.*/data/.*\\.py$|tests/models/base\\.py$|tests/gds/.*\\.py$|tests/labels/.*\\.py$"
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
-      - id: detect-private-key
-  - repo: https://github.com/mwouts/jupytext
-    rev: v1.19.5
+      - id: nbstripout
+        # Stable IDs let notebook checks locate the SDK example cells.
+        args: [--keep-id]
+  - repo: local
     hooks:
-      - id: jupytext
-        args: [--to, 'py:percent', --test]
-        files: ^docs/notebooks/.*\.py$
-  - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.1
-    hooks:
-      - id: codespell
-        additional_dependencies:
-          - tomli
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "v0.14.8"
-    hooks:
-      - id: ruff-check
-        args: [--fix, --exit-non-zero-on-fix, --config=pyproject.toml]
-      - id: ruff-format
-  - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.407
-    hooks:
-      - id: pyright
-  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
-    rev: v2.15.0
-    hooks:
-      - id: pretty-format-toml
-        additional_dependencies:
-          - toml-sort==0.25.0
-          - tomlrt==2.2.12
-        args: [--autofix]
-        exclude: uv\.lock
-  - repo: https://github.com/aristanetworks/j2lint.git
-    rev: v1.2.0
-    hooks:
-      - id: j2lint
-        types: [file]
-        files: \.(j2|yml|yaml)$
-        exclude: .github/.*
-        # args: [--extensions, "j2,yml,yaml", --ignore, jinja-statements-delimiter, jinja-statements-indentation]
-  - repo: https://github.com/google/yamlfmt
-    rev: v0.21.0
-    hooks:
-      - id: yamlfmt
-        args: [-conf, ".github/.yamlfmt.yaml"]
-        exclude: ".*.tests*|.*.pic.yml|docs/zensical.yml"
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.7
-    hooks:
-      - id: actionlint
+      - id: no-decision-records
+        name: no decision-record citations
+        description: >-
+          Decision records are not part of this repository; never cite one by
+          number, link or path. Explain the reason in place.
+        language: pygrep
+        args: [--ignore-case]
+        entry: '\b(decisions?|ADRs?)\b[ \t]*(\[?[0-9]{4}\b|points?\b)|\(\[[0-9]{4}\]|\[[0-9]{4}\]\(|decisions/[0-9]{4}|gdsf/(blob|tree)/[^/\s]+/decisions'
+        exclude: ^\.pre-commit-config\.yaml$
+      - id: no-private-repo-paths
+        name: no private repository URLs or vendored paths
+        description: >-
+          This repository is gdsfactory/gdsfactory. Never link its former
+          private home or assume it is vendored inside another repository;
+          use gdsfactory/gdsfactory URLs and paths relative to this repository.
+        language: pygrep
+        entry: 'doplaydo/gdsfactory-next|vendor/gdsfactory-next'
+        exclude: ^\.pre-commit-config\.yaml$
+      - id: no-host-product-names
+        name: no host product names
+        description: >-
+          The open core names no particular host product. Only the migration
+          crate, which rewrites projects written for one, may.
+        language: pygrep
+        args: [--ignore-case]
+        entry: 'gdsfactory(plus|\+)'
+        exclude: ^(\.pre-commit-config\.yaml|crates/gdsf-migrate/.*|specs/gdsf-migrate\.md)$
+      - id: no-private-references
+        name: no private repository, chat or bot references
+        description: >-
+          Do not reference private repositories, chat links or maintainer bot
+          accounts from this public repository.
+        language: pygrep
+        args: [--ignore-case]
+        entry: 'doplaydo/gdsf(?![\w-])|slack\.com|jackgdsf'
+        exclude: ^\.pre-commit-config\.yaml$

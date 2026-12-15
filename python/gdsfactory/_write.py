@@ -1,0 +1,95 @@
+"""Writing a component as GDS or OASIS, referenced cells resolved through the store.
+
+"""
+
+from __future__ import annotations
+
+from gdsfactory._gdsf import write_gds as _write_gds
+from gdsfactory._session import _store
+
+def _is_oasis_name(path) -> bool:
+    """Whether `path`'s name is an OASIS one (`.oas`/`.oasis`)."""
+    return str(path).endswith((".oas", ".oasis"))
+
+
+def _warn_oasis_through_gds(path) -> None:
+    """Warn when an OASIS path is handled by a `*_gds` writer: the canonical
+    writer is the extension-agnostic `Component.write`."""
+    import warnings
+
+    if _is_oasis_name(path):
+        warnings.warn(
+            f"{path} is an OASIS file but is being written through a GDS path; "
+            "use Component.write or write_oas",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+
+
+def _write_layout(
+    components,
+    path,
+    *,
+    format: str = "",
+    parameterized_names: bool = True,
+    project_prefix: bool = True,
+) -> None:
+    """The canonical writer: `format` is `""` (from the path's extension),
+    `"gds"` or `"oas"`."""
+    _write_gds(
+        _store(),
+        list(components),
+        str(path),
+        parameterized_names,
+        project_prefix,
+        format,
+    )
+
+
+def write_gds(
+    components,
+    path: str,
+    *,
+    parameterized_names: bool = True,
+    project_prefix: bool = True,
+) -> None:
+    """Write components to a `.gds` file, resolving referenced cells from the store.
+
+    GDS only: `Component.write` is the canonical writer and chooses the format
+    from the path, so a `.oas` path here warns.
+
+    `parameterized_names` (default true) names a store realization after its
+    factory and parameters, `demo.straight_L10_W0p5`, instead of the
+    content-addressed `factory$hash`. `project_prefix`
+    (default true) prefixes each such name with `[project].name` from
+    `pyproject.toml`, dropped when there is none.
+    """
+    _warn_oasis_through_gds(path)
+    _write_layout(
+        components,
+        path,
+        format="gds",
+        parameterized_names=parameterized_names,
+        project_prefix=project_prefix,
+    )
+
+
+def write_oas(
+    components,
+    path: str,
+    *,
+    parameterized_names: bool = True,
+    project_prefix: bool = True,
+) -> None:
+    """Write components to an OASIS (`.oas`) file, resolving referenced cells
+    from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
+
+    `parameterized_names` and `project_prefix` are as `write_gds`.
+    """
+    _write_layout(
+        components,
+        path,
+        format="oas",
+        parameterized_names=parameterized_names,
+        project_prefix=project_prefix,
+    )

@@ -1,0 +1,40 @@
+"""grating_couplers.grating_coupler_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
+
+
+import gdsfactory as gf
+from gdsfactory import routing
+
+from gdsfactory.component_functions.xsections import strip
+
+
+def grating_coupler_tree(n=4, straight_spacing=4.0,
+                        grating_coupler="grating_coupler_elliptical_te",
+                        with_loopback=False, bend="bend_euler", fanout_length=0.0,
+                        cross_section="strip", *, straight_array):
+    """Array of straights connected with grating couplers.
+
+    useful to align the 4 corners of the chip
+
+    Args:
+        n: number of gratings.
+        straight_spacing: in um.
+        grating_coupler: spec.
+        with_loopback: adds loopback.
+        bend: bend spec.
+        fanout_length: in um.
+        cross_section: cross_section function.
+
+    Notes:
+        An array of straights with a `graing_coupler` at each end: a
+        `straight_array` given a south fiber array.
+    """
+    cross_section = gf.get_cross_section(cross_section)
+    c = gf.get_cell(straight_array)(n=n, spacing=straight_spacing)
+    return routing.add_fiber_array(
+        component=c,
+        grating_coupler=grating_coupler,
+        with_loopback=with_loopback,
+        bend=bend,
+        fanout_length=fanout_length,
+        cross_section=cross_section,
+    )

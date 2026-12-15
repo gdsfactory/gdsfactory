@@ -1,5 +1,5 @@
 info: {}
-name: cdsem_coupler_gdsfactorypcomponentsppcmspcdsem_coupler__cdfe8cba
+name: cdsem_coupler_L420_G0p15_0p2_0p25_CSstrip_Ttext_rectangular_S7_PNone_W0_TS1
 settings:
   cross_section: strip
   gaps:
@@ -10,3 +10,4 @@ settings:
   spacing: 7
   text: text_rectangular
   text_size: 1
+  width: 0
