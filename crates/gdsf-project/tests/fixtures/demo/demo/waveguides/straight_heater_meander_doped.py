@@ -1,22 +1,11 @@
-#: `via_stack_heater_meander_doped` is implemented at
-#: `gdsfactory.components.vias.via_stack` (its gdsfactory9 home); re-export it
-#: lazily so importing this module does not pull the whole vias category.
-__all__ = ["via_stack_heater_meander_doped"]
-
-
-def __getattr__(name: str):
-    if name == "via_stack_heater_meander_doped":
-        from gdsfactory.components.vias.via_stack import via_stack_heater_meander_doped
-
-        return via_stack_heater_meander_doped
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 import math
 import gdsfactory as gf
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+from gdsfactory.components.vias.via_stack import via_stack_heater_meander_doped
+
+__all__ = ["via_stack_heater_meander_doped"]
 
 @gf.cell(symbol='straight-meander-heater')
 def straight_heater_meander_doped(length=300.0, spacing=2.0, cross_section: gf.cross_section.CrossSectionSpec="strip", heater_width=1.5, extension_length=15.0, layers_doping=('P', 'PP', 'PPP'), radius=5.0, via_stack='via_stack_heater_meander_doped', port_orientation1=-1.0, port_orientation2=-1.0, straight_widths=(0.8, 0.9, 0.8), taper_length=10.0):

@@ -1,17 +1,3 @@
-#: `spiral_inductor` is implemented at `gdsfactory.components.spirals.spiral_inductor`
-#: (its gdsfactory9 home); re-export it lazily so importing this module does not
-#: pull the whole spirals category.
-__all__ = ["spiral_inductor"]
-
-
-def __getattr__(name: str):
-    if name == "spiral_inductor":
-        from gdsfactory.components.spirals.spiral_inductor import spiral_inductor
-
-        return spiral_inductor
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 import math
 import gdsfactory as gf
 from gdsfactory.component_functions._geometry import sweep
@@ -19,6 +5,9 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.shapes.rectangle import rectangle
 from gdsfactory.component_functions.xsections import metal_routing
 import gdsfactory.component_functions as cf
+from gdsfactory.components.spirals.spiral_inductor import spiral_inductor
+
+__all__ = ["spiral_inductor"]
 
 @gf.cell
 def inductor(

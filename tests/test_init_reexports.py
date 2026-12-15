@@ -52,12 +52,23 @@ def _allowed(node: ast.stmt) -> bool:
 
 
 def test_public_exports_resolve():
-    import gdsfactory as gf
+    from importlib import import_module
 
-    assert "Region" not in gf.__all__
-    for module in (gf, gf.components):
+    from gdsfactory._removed import lookup
+
+    for path in (
+        "gdsfactory",
+        "gdsfactory.components",
+        "gdsfactory.read",
+        "gdsfactory.read.from_updk",
+        "gdsfactory.read.from_yaml_gen",
+        "gdsfactory.technology.klayout_tech",
+        "gdsfactory.technology.yaml_utils",
+    ):
+        module = import_module(path)
         assert len(module.__all__) == len(set(module.__all__))
         for name in module.__all__:
+            assert lookup(path, name) is None
             getattr(module, name)
 
 

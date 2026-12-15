@@ -17,7 +17,7 @@ def test_schematic_cell() -> None:
 
     @gf.cell(schematic_function=my_straight_schematic)
     def my_straight(width: float, length: float) -> gf.Component:
-        return gf.Path(path=[(0, 0), (length, 0)]).extrude(
+        return gf.Path(points=[(0, 0), (length, 0)]).extrude(
             cross_section="strip", width=1.1
         )
 

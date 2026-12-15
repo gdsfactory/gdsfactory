@@ -1,23 +1,12 @@
-#: `mzi1x2_2x2_heater` is implemented at `gdsfactory.components.mzis.mzi`
-#: (its gdsfactory9 home); re-export it lazily so importing this module does not
-#: pull the whole mzis category.
-__all__ = ["mzi1x2_2x2_heater"]
-
-
-def __getattr__(name: str):
-    if name == "mzi1x2_2x2_heater":
-        from gdsfactory.components.mzis.mzi import mzi1x2_2x2_heater
-
-        return mzi1x2_2x2_heater
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 import gdsfactory as gf
 from gdsfactory import routing
 from gdsfactory.component_functions.containers._helpers import _as_component
 from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+from gdsfactory.components.mzis.mzi import mzi1x2_2x2_heater
+
+__all__ = ["mzi1x2_2x2_heater"]
 
 @gf.cell
 def splitter_tree(coupler="mmi1x2", noutputs=4, spacing=(90.0, 50.0), bend_s='bend_s', bend_s_xsize=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):

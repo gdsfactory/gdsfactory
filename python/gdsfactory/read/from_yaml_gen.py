@@ -10,7 +10,7 @@ from typing import Any
 
 from gdsfactory._removed import module_getattr, removed
 
-__all__ = ["from_yaml_to_code"]
+__all__ = []
 
 removed(
     "gdsfactory.read.from_yaml_gen",

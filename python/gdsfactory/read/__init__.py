@@ -37,12 +37,10 @@ removed(
 )
 
 __all__ = [
-    "cell_from_yaml_template",
     "from_gdsdir",
     "from_gdspaths",
     "from_image",
     "from_np",
-    "from_updk",
     "from_yaml",
     "import_gds",
     "import_gds_multiple_top_cells",

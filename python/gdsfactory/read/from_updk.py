@@ -10,7 +10,7 @@ from typing import Any
 
 from gdsfactory._removed import module_getattr, removed
 
-__all__ = ["from_updk"]
+__all__ = []
 
 removed(
     "gdsfactory.read.from_updk",
