@@ -281,6 +281,15 @@ def test_triage_server_interactive_mutations(tmp_path: Path) -> None:
         assert code == 400
         assert "unknown kind" in err["error"]
 
+        for endpoint in (
+            "cell/not_a_real_cell/visual",
+            "cell/not_a_real_cell/netlist",
+            "cache/ref/not_a_real_cell/ours.png",
+        ):
+            code, err = _http_json(f"{base}/api/{endpoint}")
+            assert code == 404
+            assert err["error"] == "unknown cell"
+
         # GET /api/cell/<name>/netlist returns structured JSON.
         code, nl = _http_json(f"{base}/api/cell/array_polar/netlist")
         assert code == 200
@@ -288,6 +297,19 @@ def test_triage_server_interactive_mutations(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_model_page_is_created_only_as_a_new_file(tmp_path: Path) -> None:
+    docs = tmp_path / "docs/migration/divergences"
+    docs.mkdir(parents=True)
+    outside = tmp_path / "outside.md"
+    (docs / "linked.md").symlink_to(outside)
+    payload = {"title": "Title", "summary": "Summary"}
+    with pytest.raises(ValueError, match="already exists"):
+        triage.create_model_page({**payload, "slug": "linked"}, root=tmp_path)
+    assert not outside.exists()
+    with pytest.raises(ValueError, match="invalid slug"):
+        triage.create_model_page({**payload, "slug": "../other"}, root=tmp_path)
 
 
 def test_triage_netlist_comparison_and_live_check(tmp_path: Path) -> None:
@@ -555,14 +577,14 @@ def test_triage_export_static(tmp_path: Path) -> None:
         "parity seed: 0\n"
         "UserWarning: sliver-scale geometry divergence (tolerated) in 1 cell(s): edge_coupler_array_with_loopback\n"
         "E   AssertionError: parity divergences:\n"
-        "E       coupler_adiabatic: {'length': 12.0}: different\n"
-        "E   assert not {'coupler_adiabatic': \"{'length': 12.0}: different\"}\n",
+        "E       coupler_straight: {'length': 12.0}: different\n"
+        "E   assert not {'coupler_straight': \"{'length': 12.0}: different\"}\n",
         encoding="utf-8",
     )
     state_p = triage.export_static(
         tmp_path / "status-with-parity",
         parity_log=parity_log,
-        cell_names=["straight", "coupler_adiabatic", "edge_coupler_array_with_loopback"],
+        cell_names=["straight", "coupler_adiabatic", "coupler_straight", "edge_coupler_array_with_loopback"],
     )
     assert state_p["sources"]["parity_checked"] is True
     assert state_p["sources"]["parity_seed"] == "0"
@@ -572,8 +594,10 @@ def test_triage_export_static(tmp_path: Path) -> None:
     assert "seed 0" in by_p["straight"]["checks"]["parity"]["reason"]
     assert by_p["edge_coupler_array_with_loopback"]["checks"]["parity"]["status"] == "ok"
     assert "tolerated" in by_p["edge_coupler_array_with_loopback"]["checks"]["parity"]["reason"]
-    assert by_p["coupler_adiabatic"]["checks"]["parity"]["status"] == "differs"
-    assert "{'length': 12.0}: different" in by_p["coupler_adiabatic"]["checks"]["parity"]["reason"]
+    # The corrected adiabatic taper is an accepted difference from v9.51.
+    assert by_p["coupler_adiabatic"]["checks"]["parity"]["status"] == "accepted"
+    assert by_p["coupler_straight"]["checks"]["parity"]["status"] == "differs"
+    assert "{'length': 12.0}: different" in by_p["coupler_straight"]["checks"]["parity"]["reason"]
 
 
 def test_triage_scan_and_update_mirrors(tmp_path: Path) -> None:
@@ -617,6 +641,15 @@ def test_triage_scan_and_update_mirrors(tmp_path: Path) -> None:
         assert state["summary"]["mirrors_total"] == 1
         assert state["summary"]["mirrors_review"] == 1
         assert state["mirrors"][0]["params"] == ["x"]
+
+        # A client must identify the scanned source, not supply a filesystem path.
+        code, err = _http_json(
+            f"{base}/api/mirrors",
+            method="POST",
+            payload={"file": str(mod_path.resolve()), "name": "foo", "path": "gdsfactory.sample_mod.foo"},
+        )
+        assert code == 400
+        assert "invalid target file" in err["error"]
 
         # Reclassify old_arg -> removed, other_arg -> alternative.
         code, res = _http_json(

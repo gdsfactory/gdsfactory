@@ -68,6 +68,11 @@ runs the full-library live scan on startup (`--no-live` skips it,
 `--with-recorded` overlays recorded snapshots) and serves a local web app on
 `127.0.0.1`:
 
+- Visual, netlist and cache requests select a name from the exported component
+  library or return 404. Mirror edits select a package source by its exact
+  repository-relative name and resolve the upstream symbol from the matching
+  decorator. New divergence pages are created exclusively, never overwriting
+  an existing file or following a link at the destination.
 - Switch between two separate top-level pages in the header: **Cells**
   (`#cells`, cell parity across `All cells`, `Needs decision`, `Stale`,
   `Accepted`, `Decomp`, `No ref`, `OK`, `Test fails`, with `skip_test`
@@ -94,7 +99,7 @@ runs the full-library live scan on startup (`--no-live` skips it,
 - Click any cell to inspect its status across `gds`, `netlist` and `parity`, render GDSFactory / reference-or-oracle / XOR PNGs on demand via
   `gf.plot` (cached under `target/triage/cache/`), view per-layer XOR area,
   IoU, port diffs, and netlist structure diffs (instances, ports, and nets
-  against `ported/tests/test-data-regression/test_netlists_<cell>_.yml`), or
+  against `tests/test-data-regression/test_netlists_<cell>_.yml`), or
   click **Run parity** to launch a randomized Hypothesis sweep for that cell
   (`POST /api/cell/<cell>/parity`, auto-provisioning `upstream/.venv` if needed
   and recording the replayable seed and output).

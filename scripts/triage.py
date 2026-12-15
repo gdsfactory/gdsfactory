@@ -748,9 +748,14 @@ def update_mirrors_decorator(
     if not file_rel or not func_name or not up_path:
         raise ValueError("file, name, and path are required")
 
-    pkg_dir = (root / "python/gdsfactory").resolve()
-    target = (root / file_rel).resolve()
-    if not target.is_relative_to(pkg_dir) or target.suffix != ".py" or not target.is_file():
+    # Select a package source file by its repository-relative name. The client
+    # identifies a scanned decorator, not an arbitrary filesystem path.
+    pkg_dir = root / "python/gdsfactory"
+    target = next(
+        (p.resolve() for p in pkg_dir.rglob("*.py") if str(p.relative_to(root)) == file_rel),
+        None,
+    )
+    if target is None or not target.is_relative_to(pkg_dir.resolve()) or not target.is_file():
         raise ValueError(f"invalid target file: {file_rel!r}")
 
     def clean_dict(val: Any, label: str) -> dict[str, str]:
@@ -856,7 +861,9 @@ def update_mirrors_decorator(
     kws = {kw.arg: kw.value for kw in match_dec.keywords if kw.arg}
     existing_adds = set(_eval_mirrors_seq(kws.get("adds")))
     up_resolver = _get_upstream_gf9_resolver(root)
-    up_info = up_resolver.resolve(up_path) if up_resolver is not None else None
+    # Resolve the literal from the matched source, not the request's path.
+    mirror_path = ast.literal_eval(match_dec.args[0])
+    up_info = up_resolver.resolve(mirror_path) if up_resolver is not None else None
     up_params = (
         {p for p in up_info.get("params", []) if not p.startswith("*")}
         if up_info is not None
@@ -3084,16 +3091,14 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
     why_text = str(payload.get("why", "")).strip() or "Explain why GDSFactory differs by design."
     impact_text = str(payload.get("impact", "")).strip() or "Explain what a port should do."
 
-    if not SAFE_SLUG_RE.match(slug) or slug in {"index", "cells"}:
+    if not SAFE_SLUG_RE.fullmatch(slug) or slug in {"index", "cells"}:
         raise ValueError(f"invalid slug {slug!r} (use lowercase letters, digits, hyphens)")
     if not title or not summary:
         raise ValueError("title and summary are required")
 
     docs_dir = root / "docs/migration/divergences"
     docs_dir.mkdir(parents=True, exist_ok=True)
-    page_path = docs_dir / f"{slug}.md"
-    if page_path.exists():
-        raise ValueError(f"page {slug}.md already exists")
+    page_path = docs_dir / os.path.basename(f"{slug}.md")
 
     body = "\n".join(
         [
@@ -3120,7 +3125,12 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
             "",
         ]
     )
-    page_path.write_text(body, encoding="utf-8")
+    # Exclusive creation also rejects dangling symlinks and concurrent writers.
+    try:
+        with page_path.open("x", encoding="utf-8") as page:
+            page.write(body)
+    except FileExistsError as err:
+        raise ValueError(f"page {slug}.md already exists") from err
     changed = [f"docs/migration/divergences/{slug}.md"]
 
     # Insert into `docs/migration/divergences/index.md` table if present.
@@ -3255,6 +3265,10 @@ class TriageApp:
 
 
 def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
+    # Only names exported by the library can select files in the visual cache
+    # and the GDS and netlist reference directories.
+    library_cells = {name: name for name in list_library_cells()}
+
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:  # quiet unless errors
             pass
@@ -3304,7 +3318,10 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
 
             m_vis = re.fullmatch(r"/api/cell/([A-Za-z0-9_]+)/visual", path)
             if m_vis:
-                cell = m_vis.group(1)
+                cell = library_cells.get(m_vis.group(1))
+                if cell is None:
+                    self._send_json(404, {"error": "unknown cell"})
+                    return
                 source = qs.get("source", ["auto"])[0]
                 refresh = qs.get("refresh", ["0"])[0] in {"1", "true", "yes"}
                 try:
@@ -3328,7 +3345,10 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
 
             m_nl = re.fullmatch(r"/api/cell/([A-Za-z0-9_]+)/netlist", path)
             if m_nl:
-                cell = m_nl.group(1)
+                cell = library_cells.get(m_nl.group(1))
+                if cell is None:
+                    self._send_json(404, {"error": "unknown cell"})
+                    return
                 try:
                     result = compare_netlist(cell, root=app.root)
                     self._send_json(200, result)
@@ -3338,7 +3358,11 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
 
             m_cache = re.fullmatch(r"/api/cache/(ref|upstream)/([A-Za-z0-9_]+)/(ours|ref|xor)\.png", path)
             if m_cache:
-                src, cell, kind = m_cache.groups()
+                src, name, kind = m_cache.groups()
+                cell = library_cells.get(name)
+                if cell is None:
+                    self._send_json(404, {"error": "unknown cell"})
+                    return
                 img = app.cache_dir / src / cell / f"{kind}.png"
                 if img.exists():
                     self._send_bytes(200, "image/png", img.read_bytes())
