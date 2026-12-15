@@ -55,20 +55,20 @@ serve from its cache. The committed type stub is checked as described in
 
 ## The ported gdsfactory suite
 
-`ported/tests/` is the ported gdsfactory suite against the SDK,
-run in the `ported/` test environment:
+The root `tests/` suite runs ported SDK regressions, including the default
+GDS, netlist and settings checks. `ported/tests/` retains the remaining
+compatibility cases, many skipped with a reason, in a separate environment:
 
 ```sh
 just test-ported            # deterministic offline suite (ignores test_upstream_parity.py)
 ```
 
-It diffs layouts through kfactory and klayout, and reads the same
-`vendor/gdsfactory-test-data/gds/` references as the Rust tests. It excludes
+The separate environment includes kfactory and KLayout. The command excludes
 `tests/components/test_upstream_parity.py` so results do not depend on whether
 `upstream/.venv` is installed; randomized upstream parity runs separately via
 `just parity` (which auto-provisions `upstream/.venv`). The cells
 allowed to differ come from `divergences.toml` (and `test_gds`/`test_netlists`
-fail if a listed cell now matches its reference); `just test-ledger` records a
-deterministic run in `ported/tests/LEDGER.md`, `just parity` runs the randomized
-sweep against the oracle, and `just triage` opens the live local triage UI
+fail if a listed cell now matches its reference). `just test-ledger` records
+only the remaining deterministic cases in `ported/tests/LEDGER.md`.
+`just triage` opens the live local triage UI
 ([`parity.md`](parity.md)).

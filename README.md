@@ -1,25 +1,80 @@
-# gdsfactory 10
+# GDSFactory 10
 
-[gdsfactory](https://github.com/gdsfactory/gdsfactory) is a Python SDK for
-chip layout design. Version 10 reimplements its core in Rust: a layout domain
-model, a content-addressed store that caches parametric-cell results, and an
-SDK exposed through a PyO3 extension. Both the Python distribution and import
-name are `gdsfactory`.
+[![Docs](https://github.com/gdsfactory/gdsfactory/actions/workflows/docs.yml/badge.svg)](https://gdsfactory.github.io/gdsfactory/)
+[![Correctness](https://github.com/gdsfactory/gdsfactory/actions/workflows/test.yml/badge.svg)](https://github.com/gdsfactory/gdsfactory/actions/workflows/test.yml)
+[![PyPI](https://img.shields.io/pypi/v/gdsfactory)](https://pypi.org/project/gdsfactory/)
+[![Downloads](https://static.pepy.tech/badge/gdsfactory)](https://pepy.tech/project/gdsfactory)
 
-This is a prerelease with API differences from v9. See the
-[installation guide](docs/guide/getting-started.md) and
-[migration guide](docs/migration/index.md) before upgrading.
+GDSFactory is an open-source Python library for designing chips, from
+photonics and analog electronics to quantum devices and MEMS. Write Python
+functions to generate reusable components, connect their ports, route a
+circuit and export a GDSII layout for fabrication. You can test geometry,
+settings and netlists alongside the code that generates your design.
+
+## What's changing in version 10?
+
+Version 10 is a **prerelease**. You still `import gdsfactory as gf`, use
+`@gf.cell` and build layouts with `gf.components`. A Rust core replaces
+KLayout and kfactory, and a project store caches cell results across runs.
+PDK configuration and some component APIs have changed. If your code uses
+KLayout objects directly, start with the
+[**v9 → v10 migration guide**](docs/migration/gdsfactory9-to-gdsfactory10.md)
+and the [API compatibility tables](docs/migration/index.md).
+
+To stay on v9, install `gdsfactory>=9,<10` and use the
+[v9.51.0 documentation](https://gdsfactory.github.io/gdsfactory/9/).
+
+## Quick start
+
+Use Python 3.12 or newer. Once the Rust-based prerelease is on PyPI, install
+it explicitly in your project environment:
+
+```sh
+python -m pip install "gdsfactory>=10.0.0rc2,<11"
+```
+
+Until then, follow the [source installation instructions](docs/guide/getting-started.md).
+Plain `pip install gdsfactory` can select stable v9 instead.
+
+This example places a text label next to a square on a separate layer and
+writes `hello.gds`:
 
 ```python
 import gdsfactory as gf
 
 
 @gf.cell
-def straight(length=10.0, width=0.5):
+def hello(message="Hello", size=10):
     c = gf.Component()
-    c.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
+    c.add_rectangle((1, 0), 0, 0, size, size)
+    label = c.add_ref(gf.components.text(message, size=size, layer=(2, 0)))
+    label.xmin = size + 5
     return c
+
+
+gf.write_gds([hello()], "hello.gds")
 ```
+
+## Process design kits
+
+The built-in generic PDK is a starting point for examples. For a specific
+process, check which GDSFactory version the PDK supports before upgrading.
+Open-source PDKs in the community include:
+
+| Application | PDKs |
+| --- | --- |
+| Photonics | [Cornerstone](https://github.com/gdsfactory/cspdk), [SiEPIC EBeam](https://github.com/gdsfactory/ubc), [VTT](https://github.com/gdsfactory/vtt), [Luxtelligence](https://github.com/Luxtelligence/lxt_pdk_gf) |
+| Quantum | [Quantum RF](https://github.com/gdsfactory/quantum-rf-pdk) |
+| RF, analog and digital | [IHP](https://github.com/gdsfactory/IHP), [GlobalFoundries 180 nm](https://github.com/gdsfactory/gf180mcu), [SkyWater 130 nm](https://github.com/gdsfactory/skywater130) |
+
+For processes requiring an NDA, see the
+[foundry PDK catalog](https://gdsfactory.com/pdks/).
+
+## Learn and contribute
+
+- [Documentation](https://gdsfactory.github.io/gdsfactory/) · [Video tutorials](https://www.youtube.com/@gdsfactory/playlists) · [Photonics training](https://gdsfactory.github.io/gdsfactory-photonics-training/)
+- [GitHub Discussions](https://github.com/gdsfactory/gdsfactory/discussions) · [Google Group](https://groups.google.com/g/gdsfactory) · [LinkedIn](https://www.linkedin.com/company/gdsfactory)
+- [Report a bug](https://github.com/gdsfactory/gdsfactory/issues) or contribute a fix, an example or a documentation improvement. See [Testing](TESTING.md) to get started.
 
 ## Crates
 
@@ -50,11 +105,13 @@ The dependency stack is in [`specs/workspace.md`](specs/workspace.md).
 
 ## Benchmark, guide and tests
 
-The SDK's own benchmark, tracked over history, is `bench/`
-([`specs/benchmark.md`](specs/benchmark.md)); the SDK's guide is `docs/`
-([`specs/`](specs/README.md)); and the ported gdsfactory9 suite is `tests/`,
-run with `just test-ported`
-([`specs/testing.md`](specs/testing.md)).
+The [guide](docs/) covers the Python API. The [specifications](specs/README.md)
+describe the implementation and the [benchmarks](bench/) track performance.
+
+`just test` runs the Rust workspace and the main Python suite in `tests/`,
+including the ported v9 layout and netlist regressions. `just test-ported`
+runs the remaining compatibility cases in `ported/tests/`, many of which
+are intentionally skipped. See [TESTING.md](TESTING.md) for details.
 
 ## Build and test
 
