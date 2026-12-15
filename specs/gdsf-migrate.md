@@ -61,14 +61,22 @@ outside the matched construct is touched.
   a string is left alone.
 - **Remove a stale `__init__*.so`.** A compiled `<package>/**/__init__*.so`
   shadows the edited `.py`; it is deleted.
-- **Drop the legacy SDK distributions.** `pyproject.toml`'s
-  `[project].dependencies` and every `[project.optional-dependencies]` group
-  lose `gdsfactory*` (`gdsfactory`, `gdsfactoryplus`): both the old and the new
-  SDK own the `gdsfactory/` and `gdsfactoryplus/` import names, so leaving them
-  lets `uv sync` build a hybrid that a later wheel install then fights.
-  The report's entry carries the removed requirements in `replacement`. A
-  module the PDK took transitively from gdsfactory (`cachetools`, …) still
-  needs its own line — that is stage 1's judgement.
+- **Upgrade the SDK dependency.** In `pyproject.toml`'s
+  `[project].dependencies` and every `[project.optional-dependencies]` group,
+  unversioned and clearly legacy `gdsfactory` requirements become
+  `gdsfactory>=10.0.0rc2`, explicitly allowing the v10 prerelease rather than
+  letting `uv sync` reinstall the old SDK. Extras, environment markers and
+  comments survive. `pep440_rs` parses and compares the version specifiers:
+  constraints expressed entirely in pre-v10 versions (also `<10`, which
+  excludes v10 prereleases under PEP 440) are replaced. Modern requirements,
+  including higher pins and epochs, and direct wheel/VCS references are left
+  alone. Mixed or ambiguous modern constraints (`>=9,<11`, `!=10.*`) and
+  unparseable specifiers are conservatively left unchanged, not downgraded.
+  The legacy `gdsfactoryplus` distribution is still removed; unrelated names
+  and tables are untouched. The `upgrade-sdk-dependency` report entry carries
+  newline-separated `old -> new` / `remove old` descriptions in `replacement`,
+  only for requirements actually changed. Check mode returns the same changes
+  without writing, and a second run makes no dependency changes.
 
 Anything routed by neither is a `needs_judgement` entry: `{ file, line, reason }`
 (an unroutable engine import). The tool never guesses

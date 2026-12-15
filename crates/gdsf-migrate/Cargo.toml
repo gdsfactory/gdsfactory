@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 gdsf-project = { path = "../gdsf-project" }
 gdsf-scan = { path = "../gdsf-scan" }
+pep440_rs = "0.7.3"
 ruff_python_ast = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
 ruff_python_parser = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
 ruff_python_stdlib = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }

@@ -1,65 +1,100 @@
-//! The `pyproject.toml` edit a gdsfactory-9 → gdsf migration needs: drop the
-//! legacy SDK distributions, so `uv sync` prunes them before a host installs
-//! its `gdsfactory` wheel and any downstream extension's.
-//!
-//! The old and new SDKs own the same `gdsfactory/` and `gdsfactoryplus/` import
-//! names; leaving the old requirement in place lets `uv sync` build a hybrid
-//! that stage 1 then fights.
+//! Upgrade legacy `gdsfactory` requirements to the v10 SDK and remove the
+//! legacy `gdsfactoryplus` distribution. Keep modern constraints and direct
+//! references: a later `uv sync` must not reinstall the old SDK or downgrade
+//! a project's chosen modern wheel.
 //!
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use pep440_rs::{Operator, Version, VersionSpecifiers};
 use ruff_python_ast::{PySourceType, Stmt};
 use ruff_python_parser::parse_unchecked_source;
 
-/// The distributions gdsf replaces. `gdsfactory` is gdsfactory 9 and earlier;
-/// `gdsfactoryplus` is the legacy extension distribution layered on it, whose
-/// import name a downstream extension now provides.
-///
-const LEGACY: &[&str] = &["gdsfactory", "gdsfactoryplus"];
+const SDK_FLOOR: &str = ">=10.0.0rc2";
 
 /// The package name of a PEP 508 requirement (`gdsfactory~=9.51.0` →
 /// `gdsfactory`).
 #[must_use]
 fn requirement_name(requirement: &str) -> String {
     requirement
-        .split(['[', '=', '<', '>', '!', '~', ';', ' ', '@'])
+        .trim_start()
+        .split(|c: char| {
+            c.is_whitespace() || matches!(c, '[' | '(' | '=' | '<' | '>' | '!' | '~' | ';' | '@')
+        })
         .next()
         .unwrap_or("")
         .trim()
         .to_ascii_lowercase()
 }
 
-/// Whether a requirement string names a legacy SDK distribution.
-#[must_use]
-fn is_legacy(requirement: &str) -> bool {
-    LEGACY.contains(&requirement_name(requirement).as_str())
+/// Only replace constraints expressed entirely in legacy versions. A modern
+/// operand makes the intent ambiguous (e.g. `>=9,<11` or `!=10.*`), so leave it
+/// alone. `<10` is the exception: PEP 440 excludes v10 prereleases too.
+fn legacy_specifiers(specifiers: &str) -> bool {
+    let Ok(specifiers) = specifiers.parse::<VersionSpecifiers>() else {
+        return false;
+    };
+    let modern: Version = "10.dev0".parse().expect("valid version");
+    let stable: Version = "10".parse().expect("valid version");
+    specifiers.iter().all(|specifier| {
+        specifier.version() < &modern
+            || (specifier.operator() == &Operator::LessThan && specifier.version() == &stable)
+    })
 }
 
-/// Drops the legacy SDK requirements from `[project].dependencies` and from
-/// every `[project.optional-dependencies]` group, preserving the rest of the
-/// file. With `check`, nothing is written. Returns the removed requirements
-/// (empty when there is nothing to do).
-pub fn drop_legacy(path: &Path, check: bool) -> Result<Vec<String>, String> {
+fn upgraded_requirement(requirement: &str) -> Option<String> {
+    if requirement_name(requirement) != "gdsfactory" {
+        return None;
+    }
+    let mut prefix_end = requirement.len() - requirement.trim_start().len() + "gdsfactory".len();
+    let rest = &requirement[prefix_end..];
+    let extras = rest.trim_start();
+    if extras.starts_with('[') {
+        prefix_end += rest.len() - extras.len() + extras.find(']')? + 1;
+    }
+    let rest = &requirement[prefix_end..];
+    // URLs can themselves contain semicolons; do not parse direct references.
+    if rest.trim_start().starts_with('@') {
+        return None;
+    }
+    let version_end = rest.find(';').unwrap_or(rest.len());
+    let version = rest[..version_end].trim();
+    let specifiers = if version.starts_with('(') {
+        version.strip_prefix('(')?.strip_suffix(')')?.trim()
+    } else {
+        version
+    };
+    if !legacy_specifiers(specifiers) {
+        return None;
+    }
+    let suffix = &rest[rest[..version_end].trim_end().len()..];
+    Some(format!("{}{SDK_FLOOR}{suffix}", &requirement[..prefix_end]))
+}
+
+/// Upgrades legacy/unversioned SDK requirements in `[project].dependencies`
+/// and every `[project.optional-dependencies]` group, and removes the legacy
+/// extension distribution. Returns descriptions (`old -> new` or `remove old`)
+/// of actual changes. With `check`, nothing is written.
+pub fn upgrade_sdk(path: &Path, check: bool) -> Result<Vec<String>, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("read {}: {error}", path.display()))?;
     let mut document: toml_edit::DocumentMut = text
         .parse()
         .map_err(|error| format!("parse {}: {error}", path.display()))?;
-    let mut removed = Vec::new();
+    let mut changes = Vec::new();
     {
         let Some(project) = document
             .get_mut("project")
             .and_then(toml_edit::Item::as_table_like_mut)
         else {
-            return Ok(removed);
+            return Ok(changes);
         };
         if let Some(dependencies) = project
             .get_mut("dependencies")
             .and_then(toml_edit::Item::as_array_mut)
         {
-            drop_from(dependencies, &mut removed);
+            upgrade_in(dependencies, &mut changes);
         }
         if let Some(groups) = project
             .get_mut("optional-dependencies")
@@ -70,35 +105,63 @@ pub fn drop_legacy(path: &Path, check: bool) -> Result<Vec<String>, String> {
                 if let Some(dependencies) =
                     groups.get_mut(&key).and_then(toml_edit::Item::as_array_mut)
                 {
-                    drop_from(dependencies, &mut removed);
+                    upgrade_in(dependencies, &mut changes);
                 }
             }
         }
     }
-    if removed.is_empty() || check {
-        return Ok(removed);
+    if changes.is_empty() || check {
+        return Ok(changes);
     }
     std::fs::write(path, document.to_string())
         .map_err(|error| format!("write {}: {error}", path.display()))?;
-    Ok(removed)
+    Ok(changes)
 }
 
-/// Removes every legacy requirement from `array`, in place, recording its text.
-fn drop_from(array: &mut toml_edit::Array, removed: &mut Vec<String>) {
+fn upgrade_in(array: &mut toml_edit::Array, changes: &mut Vec<String>) {
     let mut index = 0;
     while index < array.len() {
-        let legacy = array
-            .get(index)
-            .and_then(toml_edit::Value::as_str)
-            .is_some_and(is_legacy);
-        if legacy {
-            let value = array.remove(index);
-            if let Some(requirement) = value.as_str() {
-                removed.push(requirement.to_owned());
-            }
-        } else {
+        let value = array.get_mut(index).expect("array index in bounds");
+        let Some(requirement) = value.as_str() else {
             index += 1;
+            continue;
+        };
+        if requirement_name(requirement) == "gdsfactoryplus" {
+            changes.push(format!("remove {requirement}"));
+            let removed = array.remove(index);
+            // Array comments can be attached to the next element's prefix,
+            // including an inline comment on the previous SDK requirement.
+            let decor: String = [removed.decor().prefix(), removed.decor().suffix()]
+                .into_iter()
+                .flatten()
+                .filter_map(toml_edit::RawString::as_str)
+                .collect();
+            if decor.contains('#') {
+                if let Some(next) = array.get_mut(index) {
+                    let prefix = format!(
+                        "{decor}{}",
+                        next.decor()
+                            .prefix()
+                            .and_then(toml_edit::RawString::as_str)
+                            .unwrap_or("")
+                    );
+                    next.decor_mut().set_prefix(prefix);
+                } else {
+                    array.set_trailing(format!(
+                        "{decor}{}",
+                        array.trailing().as_str().unwrap_or("")
+                    ));
+                }
+            }
+            continue;
         }
+        if let Some(replacement) = upgraded_requirement(requirement) {
+            changes.push(format!("{requirement} -> {replacement}"));
+            let mut upgraded = toml_edit::Value::from(replacement);
+            *upgraded.decor_mut() = value.decor().clone();
+            *value = upgraded;
+        }
+        index += 1;
     }
 }
 
@@ -216,10 +279,10 @@ pub fn add_third_party(
 
 #[cfg(test)]
 mod tests {
-    use super::{add_third_party, drop_legacy};
+    use super::{add_third_party, upgrade_sdk, upgraded_requirement};
 
     #[test]
-    fn the_legacy_distributions_go_and_the_rest_stays() {
+    fn the_legacy_sdk_is_upgraded_the_extension_goes_and_the_rest_stays() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("pyproject.toml");
         std::fs::write(
@@ -229,18 +292,212 @@ mod tests {
              [project.optional-dependencies]\ndev = [\"gdsfactoryplus\", \"pytest\"]\n",
         )
         .unwrap();
-        let removed = drop_legacy(&path, false).unwrap();
+        let changes = upgrade_sdk(&path, false).unwrap();
         assert_eq!(
-            removed,
-            ["gdsfactory~=9.51.0", "gdsfactoryplus", "gdsfactoryplus"]
+            changes,
+            [
+                "gdsfactory~=9.51.0 -> gdsfactory>=10.0.0rc2",
+                "remove gdsfactoryplus",
+                "remove gdsfactoryplus",
+            ]
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(!text.contains("gdsfactory~=9.51.0"), "{text}");
+        assert!(text.contains("gdsfactory>=10.0.0rc2"), "{text}");
         assert!(!text.contains("\"gdsfactoryplus\""), "{text}");
         assert!(text.contains("pdk-schema~=0.3.0"), "{text}");
         assert!(text.contains("pytest"), "{text}");
         // A second run has nothing to do.
-        assert!(drop_legacy(&path, false).unwrap().is_empty());
+        assert!(upgrade_sdk(&path, false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn legacy_constraints_get_an_explicit_prerelease_floor() {
+        for requirement in [
+            "gdsfactory",
+            "gdsfactory~=9.51.0",
+            "gdsfactory==9.51.0",
+            "gdsfactory==9.*",
+            "gdsfactory===9.51.0",
+            "gdsfactory>=9",
+            "gdsfactory>=9,!=9.1,<10",
+            "gdsfactory<10.0.0",
+            "gdsfactory<=9.99",
+            "gdsfactory==9.0rc1",
+            "gdsfactory==9.0.post1",
+            "gdsfactory==9.0.dev1",
+            "gdsfactory==9.0+local",
+            "gdsfactory==0!9.51",
+            "gdsfactory (>=9, <10)",
+        ] {
+            assert_eq!(
+                upgraded_requirement(requirement).as_deref(),
+                Some("gdsfactory>=10.0.0rc2"),
+                "{requirement}"
+            );
+        }
+        for (requirement, expected) in [
+            (
+                "gdsfactory[full]>=9; python_version < '3.13'",
+                "gdsfactory[full]>=10.0.0rc2; python_version < '3.13'",
+            ),
+            (
+                " GDSFACTORY [full, dev]\t(==9.*)  ; sys_platform == 'linux'",
+                " GDSFACTORY [full, dev]>=10.0.0rc2  ; sys_platform == 'linux'",
+            ),
+            (
+                "gdsfactory[full] ; python_version >= '3.11'",
+                "gdsfactory[full]>=10.0.0rc2 ; python_version >= '3.11'",
+            ),
+        ] {
+            assert_eq!(
+                upgraded_requirement(requirement).as_deref(),
+                Some(expected),
+                "{requirement}"
+            );
+        }
+    }
+
+    #[test]
+    fn modern_direct_and_ambiguous_requirements_are_not_replaced() {
+        for requirement in [
+            "gdsfactory>=10.0.0rc2",
+            "gdsfactory==10.0.0rc1",
+            "gdsfactory==10.0.0rc3",
+            "gdsfactory>=10",
+            "gdsfactory>=10.0.0rc3,<11",
+            "gdsfactory==10.1.2",
+            "gdsfactory~=10.1",
+            "gdsfactory==10.*",
+            "gdsfactory==11.0.dev1",
+            "gdsfactory==10.0.post1",
+            "gdsfactory==10.0+local",
+            "gdsfactory==1!9.0",
+            "gdsfactory (>=10.0.0rc2) ; python_version >= '3.11'",
+            "gdsfactory>=9,<11",
+            "gdsfactory<10.0.0rc2",
+            "gdsfactory<=10",
+            "gdsfactory!=10.*",
+            "gdsfactory>=10,<10",
+            "gdsfactory===custom",
+            "gdsfactory=>9",
+            "gdsfactory[unclosed",
+            "gdsfactory @ https://example.org/gdsfactory-10.0.0rc2-py3-none-any.whl",
+            "gdsfactory[full] @ file:///wheels/gdsfactory-10.1-py3-none-any.whl ; sys_platform == 'linux'",
+            "gdsfactory @ git+https://example.org/sdk.git@main#subdirectory=python",
+            "gdsfactory @ https://example.org/sdk;download.whl",
+            "gdsfactory-tools==9",
+            "gdsfactoryplus==9",
+            "numpy>=2",
+        ] {
+            assert_eq!(upgraded_requirement(requirement), None, "{requirement}");
+        }
+    }
+
+    #[test]
+    fn optional_groups_extras_markers_and_comments_survive() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pyproject.toml");
+        let source = r#"# Project comment
+[project]
+name = "pkg"
+dependencies = [
+  # SDK comment
+  "gdsfactory[full]~=9.51 ; python_version >= '3.11'", # Keep this comment
+  "gdsfactory==10.1.2", # Keep this pin
+  "gdsfactory @ file:///wheels/sdk.whl",
+  "numpy>=2",
+]
+
+[project.optional-dependencies]
+dev = ["gdsfactory", "pytest"] # Group comment
+modern = ["gdsfactory>=10.0.0rc3,<11"]
+
+[tool.example]
+dependencies = ["gdsfactory==9"]
+"#;
+        std::fs::write(&path, source).unwrap();
+        let dry_run = upgrade_sdk(&path, true).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+        assert_eq!(
+            dry_run,
+            [
+                "gdsfactory[full]~=9.51 ; python_version >= '3.11' -> gdsfactory[full]>=10.0.0rc2 ; python_version >= '3.11'",
+                "gdsfactory -> gdsfactory>=10.0.0rc2",
+            ]
+        );
+        assert_eq!(upgrade_sdk(&path, false).unwrap(), dry_run);
+        let expected = source
+            .replace("gdsfactory[full]~=9.51", "gdsfactory[full]>=10.0.0rc2")
+            .replace("\"gdsfactory\",", "\"gdsfactory>=10.0.0rc2\",");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+        assert!(upgrade_sdk(&path, false).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+    }
+
+    #[test]
+    fn removing_extensions_keeps_adjacent_comments() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pyproject.toml");
+        let source = r#"[project]
+dependencies = [
+  "gdsfactory~=9.51", # SDK inline
+  # Extension comment
+  "gdsfactoryplus", # Extension inline
+  "numpy",
+]
+[project.optional-dependencies]
+legacy = [
+  # Last extension comment
+  "GDSFACTORYPLUS[full]>=1; sys_platform == 'linux'", # Last inline
+]
+"#;
+        std::fs::write(&path, source).unwrap();
+        let dry_run = upgrade_sdk(&path, true).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+        assert_eq!(
+            dry_run,
+            [
+                "gdsfactory~=9.51 -> gdsfactory>=10.0.0rc2",
+                "remove gdsfactoryplus",
+                "remove GDSFACTORYPLUS[full]>=1; sys_platform == 'linux'",
+            ]
+        );
+        assert_eq!(upgrade_sdk(&path, false).unwrap(), dry_run);
+        let text = std::fs::read_to_string(&path).unwrap();
+        for comment in [
+            "# SDK inline",
+            "# Extension comment",
+            "# Extension inline",
+            "# Last extension comment",
+            "# Last inline",
+        ] {
+            assert!(text.contains(comment), "{text}");
+        }
+        let document: toml_edit::DocumentMut = text.parse().unwrap();
+        let dependencies = document["project"]["dependencies"].as_array().unwrap();
+        assert_eq!(dependencies.len(), 2);
+        assert_eq!(
+            dependencies.get(0).unwrap().as_str(),
+            Some("gdsfactory>=10.0.0rc2")
+        );
+        assert!(document["project"]["optional-dependencies"]["legacy"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        assert!(upgrade_sdk(&path, false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_modern_project_is_a_byte_for_byte_noop() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pyproject.toml");
+        let source =
+            "[project]\ndependencies = ['gdsfactory>=10.0.0rc3', 'gdsfactory @ file:///sdk.whl']\n";
+        std::fs::write(&path, source).unwrap();
+        assert!(upgrade_sdk(&path, true).unwrap().is_empty());
+        assert!(upgrade_sdk(&path, false).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
     }
 
     #[test]
@@ -277,7 +534,10 @@ mod tests {
         let path = dir.path().join("pyproject.toml");
         let source = "[project]\ndependencies = [\"gdsfactory\"]\n";
         std::fs::write(&path, source).unwrap();
-        assert_eq!(drop_legacy(&path, true).unwrap(), ["gdsfactory"]);
+        assert_eq!(
+            upgrade_sdk(&path, true).unwrap(),
+            ["gdsfactory -> gdsfactory>=10.0.0rc2"]
+        );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
     }
 }

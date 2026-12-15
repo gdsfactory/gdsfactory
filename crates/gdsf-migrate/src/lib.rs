@@ -164,17 +164,17 @@ pub fn run(root: &Path, options: &Options) -> Report {
         }
     }
 
-    // 2. The legacy SDK distributions (`gdsfactory`/`gdsfactoryplus`), so a
-    //    later `uv sync` prunes them before it installs its wheels.
+    // 2. Upgrade legacy SDK requirements, without replacing modern pins or
+    //    direct references, and remove the legacy extension distribution.
     let pyproject = root.join("pyproject.toml");
     if pyproject.is_file() {
-        match deps::drop_legacy(&pyproject, options.check) {
-            Ok(removed) if !removed.is_empty() => report.applied.push(Applied {
+        match deps::upgrade_sdk(&pyproject, options.check) {
+            Ok(changes) if !changes.is_empty() => report.applied.push(Applied {
                 file: "pyproject.toml".to_owned(),
-                step: "drop-legacy-sdk-dependency".to_owned(),
+                step: "upgrade-sdk-dependency".to_owned(),
                 start: 0,
                 end: 0,
-                replacement: removed.join(", "),
+                replacement: changes.join("\n"),
             }),
             Ok(_) => {}
             Err(error) => {
