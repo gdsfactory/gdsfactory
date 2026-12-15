@@ -155,6 +155,10 @@ The public `/status/` page on the docs site is a read-only static export of
 the triage dashboard, built outside zensical by `just status-site`
 (`scripts/triage.py export`, default output `status-site/`, ignored by git):
 
+- Live comparisons and static export start fresh worker processes using
+  `spawn`. The parent has already opened the SDK store to build components;
+  forking would inherit its process-bound LMDB reader slots and could report
+  spurious cell errors or abort the dashboard while drawing an XOR.
 - `export_static` runs the live all-cells GDS + netlist scan (with batched
   `upstream/.venv` fallback), renders per-cell PNGs (reusing `ours.png` for
   `ref` when geometry is identical) and `data/cells/<cell>.json` in parallel,
