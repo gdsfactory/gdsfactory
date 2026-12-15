@@ -98,8 +98,10 @@ the v9 archive under `9/`. Navigation uses the `/gdsfactory/` site prefix;
 there is no Tests dashboard link.
 
 The `archive-v9` job checks out v9.51.0 at commit
-`d3b218d916fe8d8601c46ff49edf9e32bca65cef` in a separate directory. It builds
-with Python 3.12 and that commit's locked dependencies (all extras except
+`d3b218d916fe8d8601c46ff49edf9e32bca65cef` in a separate directory. That release
+left its own editable `gdsfactory` entry at 9.50.0 in `uv.lock`. The job
+corrects only that entry to 9.51.0 in the temporary checkout before the locked
+sync. It builds with Python 3.12 and that commit's locked dependencies (all extras except
 `full`, matching its original `make install`), setting its
 `site_url` to `https://gdsfactory.github.io/gdsfactory/9/` and labelling the
 site as archived. Its source revision is recorded in `source-revision.txt`.

@@ -125,12 +125,17 @@ jobs:
           GDSFACTORY_DISPLAY_TYPE: klayout
           KFACTORY_DISPLAY_TYPE: image
         run: |
-          # Match the release's `make install`: notebooks also import dev
-          # dependencies (pytest/pytest-regressions), not just the docs extra.
-          uv sync --locked --all-extras --no-extra full --python 3.12
-          uv run gf install-klayout-genericpdk
           python3 - <<'PY'
           from pathlib import Path
+
+          # v9.51.0 bumped the project but not its editable lock entry.
+          # Fix only that entry in the archive checkout; keep every dependency pinned.
+          lock = Path('uv.lock')
+          text = lock.read_text()
+          entry = 'name = "gdsfactory"\nversion = "9.50.0"\nsource = { editable = "." }'
+          assert text.count(entry) == 1, 'unexpected archived gdsfactory lock entry'
+          lock.write_text(text.replace(entry, entry.replace('9.50.0', '9.51.0')))
+
           config = Path('docs/zensical.yml')
           text = config.read_text()
           old = 'site_url: https://gdsfactory.github.io/gdsfactory\n'
@@ -139,6 +144,10 @@ jobs:
           text = text.replace('site_name: GDSFactory\n', 'site_name: GDSFactory 9.51.0 (archived)\n')
           config.write_text(text)
           PY
+          # Match the release's `make install`: notebooks also import dev
+          # dependencies (pytest/pytest-regressions), not just the docs extra.
+          uv sync --locked --all-extras --no-extra full --python 3.12
+          uv run gf install-klayout-genericpdk
           make docs
 
       - name: Stage the v9 archive
