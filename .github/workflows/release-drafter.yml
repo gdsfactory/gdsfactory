@@ -38,7 +38,7 @@ jobs:
           if [[ "v$stable" != "$latest" ]]; then
             echo "version=$stable" >> "$GITHUB_OUTPUT"
           fi
-      - uses: release-drafter/release-drafter@v7.10.0
+      - uses: release-drafter/release-drafter@v7.11.0
         with:
           version: ${{ steps.next.outputs.version }}
           publish: false
