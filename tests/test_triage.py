@@ -589,15 +589,34 @@ def test_triage_parse_cell_parity_output_and_endpoint(
         server.server_close()
 
 
+def test_comparison_worker_does_not_inherit_parent_store(tmp_path: Path) -> None:
+    import gdsfactory as gf
+
+    gf.open_store(str(tmp_path / "parent.gdsf"))
+    parent = gf.store_path()
+    with triage._comparison_pool() as pool:
+        assert pool.submit(gf.store_path).result(timeout=60) != parent
+
+
 def test_triage_export_static(tmp_path: Path) -> None:
     out_dir = tmp_path / "status-site"
     state = triage.export_static(
         out_dir,
-        cell_names=["straight", "ring_single_pn", "edge_coupler_array_with_loopback"],
+        # Five jobs exercise the process pool rather than the serial path.
+        cell_names=[
+            "straight",
+            "ring_single_pn",
+            "edge_coupler_array_with_loopback",
+            "mmi1x2",
+            "bend_euler",
+        ],
     )
 
     assert state["sources"]["static_export"] is True
-    assert state["summary"]["total_cells"] == 3
+    assert state["summary"]["total_cells"] == 5
+    for name in ("mmi1x2", "bend_euler"):
+        meta = json.loads((out_dir / f"data/cells/{name}.json").read_text())
+        assert "error" not in meta, meta.get("error")
 
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "window.TRIAGE_STATIC = true;" in index_html
