@@ -382,14 +382,20 @@ class DocsArchiveTests(unittest.TestCase):
                     )
 
     def test_special_characters_are_url_encoded(self) -> None:
-        slug = 'odd"&<tag>#? é.v1'
+        # Exercise characters forbidden in Windows filenames without
+        # asking the filesystem to create them.
+        special = 'odd"&<tag>#? é.v1'
+        url = assemble_docs._relative_url(Path("page.html"), f"9/{special}/")
+        self.assertEqual(url, "9/" + quote(special, safe="") + "/")
+
+        slug = "odd&# é.v1"
         _write(self.legacy, f"{slug}/index.html", "unusual page")
         report = self.assemble()
         expected = "9/" + quote(slug, safe="") + "/"
         self.assert_redirect(f"{slug}.html", expected)
         self.assertEqual(report["redirects"][f"{slug}.html"], expected)
         for encoded in ("%22", "%26", "%3C", "%23", "%3F", "%20", "%C3%A9"):
-            self.assertIn(encoded, expected)
+            self.assertIn(encoded, url)
 
     def test_renderer_escapes_html_and_json_independently(self) -> None:
         url = '../9/"<&</script>.html'

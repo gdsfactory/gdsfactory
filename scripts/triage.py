@@ -868,7 +868,7 @@ def scan_mirrors(
         except (OSError, SyntaxError):
             continue
         source_lines = text.splitlines(keepends=True)
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         for node in ast.walk(tree):
             if not isinstance(
                 node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -1031,7 +1031,7 @@ def update_mirrors_decorator(
         (
             p.resolve()
             for p in pkg_dir.rglob("*.py")
-            if str(p.relative_to(root)) == file_rel
+            if p.relative_to(root).as_posix() == file_rel
         ),
         None,
     )
@@ -3660,7 +3660,11 @@ def create_model_page(payload: Mapping[str, object], *, root: Path = ROOT) -> li
             "",
         ]
     )
-    # Exclusive creation also rejects dangling symlinks and concurrent writers.
+    # Windows exclusive creation can follow a dangling symlink. Reject
+    # existing directory entries (including broken links) on every platform
+    # and retain exclusive creation to prevent overwriting concurrent files.
+    if os.path.lexists(page_path):
+        raise ValueError(f"page {slug}.md already exists")
     try:
         with open(page_path, "x", encoding="utf-8") as page:
             page.write(body)

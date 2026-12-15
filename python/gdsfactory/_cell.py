@@ -288,7 +288,8 @@ def cell(
         None if ports is None else {side: list(names) for side, names in ports.items()}
     )
     if schematic is not None:
-        schematic = os.fspath(schematic)
+        # This reference is persisted in the circuit, not just opened locally.
+        schematic = os.fspath(schematic).replace(os.sep, "/")
     if func is None:
         return lambda inner: cell(
             inner,

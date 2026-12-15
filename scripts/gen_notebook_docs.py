@@ -386,7 +386,7 @@ def generate(
     for filename, content in sorted(expected_md.items()):
         target = md_dir / filename
         rel = (
-            str(target.relative_to(root))
+            target.relative_to(root).as_posix()
             if target.is_relative_to(root)
             else str(target)
         )
@@ -399,7 +399,7 @@ def generate(
         for existing in sorted(md_dir.glob("*.md")):
             if existing.name not in expected_md:
                 rel = (
-                    str(existing.relative_to(root))
+                    existing.relative_to(root).as_posix()
                     if existing.is_relative_to(root)
                     else str(existing)
                 )
@@ -413,7 +413,7 @@ def generate(
             continue
         target = stage_dir / asset.name
         rel = (
-            str(target.relative_to(root))
+            target.relative_to(root).as_posix()
             if target.is_relative_to(root)
             else str(target)
         )
@@ -427,7 +427,7 @@ def generate(
         for existing in sorted(stage_dir.iterdir()):
             if existing.is_file() and existing.name not in used_assets:
                 rel = (
-                    str(existing.relative_to(root))
+                    existing.relative_to(root).as_posix()
                     if existing.is_relative_to(root)
                     else str(existing)
                 )

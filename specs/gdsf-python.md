@@ -958,7 +958,8 @@ parameters. It is used as `@gf.cell` or `@gf.cell(symbol="mmi1x2")`;
 `symbol` names an SVG in the embedded symbol library, which the schematic
 editor draws and anchors the realized ports to; `schematic` is the path
 (`str` or `os.PathLike`) to the hand-authored schematic circuit file this cell
-realizes. `tags` are
+realizes. The wrapper and stored circuit use `/` for path separators even
+on Windows so the reference is portable. `tags` are
 descriptive labels recorded on the definition — `gf.factories_by_tag(tag)`
 selects the cells carrying one. After the off-grid flatten, every **explicitly named** reference
 (`Instance.explicit_name` is not `None`: a `name=` given to `add_ref`, or a

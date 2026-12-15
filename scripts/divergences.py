@@ -152,7 +152,7 @@ def sync(
     page_path = root / PAGE.relative_to(ROOT)
     text = page(cells)
     if not page_path.exists() or page_path.read_text(encoding="utf-8") != text:
-        drifted.append(str(PAGE.relative_to(ROOT)))
+        drifted.append(PAGE.relative_to(ROOT).as_posix())
         if not check:
             page_path.parent.mkdir(parents=True, exist_ok=True)
             page_path.write_text(text, encoding="utf-8")
@@ -166,7 +166,7 @@ def save_and_sync(cells: dict[str, dict], *, root: Path = ROOT) -> list[str]:
     changed = []
     if not source_path.exists() or source_path.read_text(encoding="utf-8") != text:
         source_path.write_text(text, encoding="utf-8")
-        changed.append(str(SOURCE.relative_to(ROOT)))
+        changed.append(SOURCE.relative_to(ROOT).as_posix())
     changed.extend(sync(cells, root=root, check=False))
     return changed
 

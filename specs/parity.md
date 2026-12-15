@@ -70,7 +70,7 @@ runs the full-library live scan on startup (`--no-live` skips it,
 
 - Visual, netlist and cache requests select a name from the exported component
   library or return 404. Mirror edits select a package source by its exact
-  repository-relative name and resolve the gdsfactory9 symbol from the matching
+  repository-relative name (using `/` on every platform) and resolve the gdsfactory9 symbol from the matching
   decorator. New divergence pages are created exclusively, never overwriting
   an existing file or following a link at the destination.
 - Switch between two separate top-level pages in the header: **Cells**

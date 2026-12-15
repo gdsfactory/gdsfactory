@@ -84,6 +84,9 @@ is deliberately pinned and is not upgraded by Dependabot.
 
 ## Documentation deployment
 
+API source links, navigation paths and generated-file change lists use
+forward slashes even when generated or checked on Windows.
+
 `Bench & Docs` (`.github/workflows/docs.yml`) builds on `main`, `v*` tags,
 and manual dispatch. Only pushes and manual runs on `main` deploy to the
 production Pages site; deployments share a concurrency group. Other refs

@@ -134,7 +134,7 @@ def test_zensical_nav_covers_every_docs_page() -> None:
     # Every committed Markdown page under docs/ (excluding build-time status.md) is in nav.
     docs_dir = ROOT / "docs"
     disk_pages = {
-        str(p.relative_to(docs_dir))
+        p.relative_to(docs_dir).as_posix()
         for p in docs_dir.rglob("*.md")
         if p.name != "status.md"
     }

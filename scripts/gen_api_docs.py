@@ -289,7 +289,7 @@ def collect_api_items(root: Path = ROOT) -> list[_ApiItem]:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except (OSError, SyntaxError):
             continue
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         page = _page_key(rel)
         for node in ast.walk(tree):
             if not isinstance(
@@ -464,7 +464,7 @@ def generate(
     for filename, content in sorted(expected.items()):
         target = api_dir / filename
         rel = (
-            str(target.relative_to(root))
+            target.relative_to(root).as_posix()
             if target.is_relative_to(root)
             else str(target)
         )
@@ -478,7 +478,7 @@ def generate(
         for existing in sorted(api_dir.glob("*.md")):
             if existing.name not in expected:
                 rel = (
-                    str(existing.relative_to(root))
+                    existing.relative_to(root).as_posix()
                     if existing.is_relative_to(root)
                     else str(existing)
                 )

@@ -378,7 +378,8 @@ def test_a_nested_store_finds_its_project_root(tmp_path: pathlib.Path) -> None:
     # A store under no project falls back to its own directory.
     loose = os.path.join(tempfile.mkdtemp(), "store.gdsf")
     gf.open_store(loose)
-    assert gf._PROJECT_ROOT == os.path.dirname(loose)
+    # macOS may spell the same temp root /var or /private/var.
+    assert gf._PROJECT_ROOT == os.path.realpath(os.path.dirname(loose))
 
 
 def test_a_project_symbol_validates_against_its_layout(tmp_path: pathlib.Path) -> None:
@@ -3460,7 +3461,9 @@ def test_a_body_reading_another_modules_default_is_not_stale() -> None:
     assert realize(2) != second
 
 
-def test_a_failing_cross_section_call_does_not_break_the_store() -> None:
+def test_a_failing_cross_section_call_does_not_break_the_store(
+    tmp_path: pathlib.Path,
+) -> None:
     """A cross-section factory whose body raises fails its own call, not the
     declaration, and the store is left usable.
 
@@ -3470,7 +3473,7 @@ def test_a_failing_cross_section_call_does_not_break_the_store() -> None:
 
     import pytest
 
-    root = tempfile.mkdtemp()
+    root = str(tmp_path.resolve())
     with open(os.path.join(root, "broken_xs.py"), "w") as handle:
         handle.write(
             "import gdsfactory\n\n@gdsfactory.xsection\ndef broken(width=0.5):\n    raise ValueError('no profile')\n"
