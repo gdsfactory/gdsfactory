@@ -94,7 +94,7 @@ jobs:
 
       # The cache is only an optimisation. A miss rebuilds from the pinned
       # source and its lockfile, never from the live Pages site or latest v9.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: archive
         with:
           path: target/docs-v9
@@ -203,14 +203,14 @@ jobs:
             upstream/uv.lock
 
       - name: Cache emsdk
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .emsdk
           key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}
 
       # pyodide-build downloads and unpacks the Pyodide cross-build environment.
       - name: Cache the Pyodide build environment
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/pyodide
