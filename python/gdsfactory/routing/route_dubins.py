@@ -7,26 +7,23 @@ project provides (through the store) and returning the references.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+import math as m
+from math import cos, radians, sin
+from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
-    from gdsfactory._materializers import Spine
     from gdsfactory.component import Instance
+    from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import CrossSectionSpec, Port
 
-
-import math as m
-from math import cos, radians, sin
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["dubins_path", "place_dubins_path", "route_dubins"]
 
 
-def mod_to_pi(angle: float) -> Any:
+def mod_to_pi(angle: float) -> float:
     """Normalize an angle to the range `[0, 2*pi)`."""
     return angle - 2.0 * m.pi * m.floor(angle / 2.0 / m.pi)
 
@@ -40,7 +37,9 @@ def pi_to_pi(angle: float) -> float:
     return angle
 
 
-def general_planner(planner: Any, alpha: Any, beta: Any, d: Any) -> Any:
+def general_planner(
+    planner: str, alpha: float, beta: float, d: float
+) -> tuple[list[float], list[str], float] | None:
     """The optimal path between two points for one Dubins planner."""
     sa = m.sin(alpha)
     sb = m.sin(beta)
@@ -142,7 +141,9 @@ def dubins_path_length(
     return m.sqrt(lex**2.0 + ley**2.0)
 
 
-def linear(start: float, end: Any, steps: Any) -> tuple[list[Any], list[Any]]:
+def linear(
+    start: tuple[float, float], end: tuple[float, float], steps: int
+) -> tuple[list[object], list[object]]:
     """Points on the line between `start` and `end`, as gdsfactory9's."""
     start_x, start_y = start[0], start[1]
     dx = (end[0] - start_x) / steps
@@ -153,7 +154,7 @@ def linear(start: float, end: Any, steps: Any) -> tuple[list[Any], list[Any]]:
     )
 
 
-def arrow_orientation(angle: float) -> Any:
+def arrow_orientation(angle: float) -> tuple[float, float]:
     """The `(x, y)` offsets orienting an arrow at `angle`, as gdsfactory9's."""
     rad = radians(angle)
     return cos(rad), sin(rad)
@@ -313,7 +314,7 @@ def route_dubins(
     cross_section: CrossSectionSpec,
     radius: float | None = None,
 ) -> Annotated[
-    Spine,
+    PlacedRoute,
     MirrorTypeDivergence(
         "gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute"
     ),

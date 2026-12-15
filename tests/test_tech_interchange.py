@@ -14,13 +14,12 @@ from __future__ import annotations
 
 import json
 import pathlib
-from typing import Any
 
 from gdsfactory.technology.layer_stack import LayerLevel, LayerStack
 from gdsfactory.technology.layer_views import LayerView, LayerViews
 
 
-def _normalised(value: Any) -> Any:
+def _normalised(value: object) -> object:
     """A dict as JSON sees it: a tuple is a list, a `_LayerValue` is a pair."""
     return json.loads(json.dumps(value))
 
@@ -248,6 +247,7 @@ def test_a_class_declaration_binds_and_writes_the_value_form(
         WG = (3, 0)
 
     report = source.write(module, "LAYER", LAYER)
+    assert report["replaced"] is not None
     assert "class LAYER" in report["replaced"]
     text = module.read_text()
     assert "class LAYER" not in text

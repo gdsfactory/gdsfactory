@@ -34,6 +34,8 @@ record stays scratch.
 
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime
 import itertools
@@ -48,8 +50,72 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable, Sequence
-from typing import Any
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
+from typing import (
+    TYPE_CHECKING,
+    Literal,
+    NotRequired,
+    Self,
+    TypedDict,
+    Unpack,
+    overload,
+)
+
+if TYPE_CHECKING:
+    from gdsfactory._gdsf import Component
+
+
+class _WorkerArgs(TypedDict, total=False):
+    names: list[str]
+    only: list[str] | None
+    work: str
+    store: str
+    count: int
+    variant: int
+    repeats: int
+    hits: int
+
+
+_Build = dict[str, dict[str, str]]
+_Timings = dict[str, list[float]]
+_Sample = dict[str, float]
+_Scenarios = TypedDict(
+    "_Scenarios",
+    {
+        "import": _Timings,
+        "cells": dict[str, dict[str, _Timings]],
+        "library": _Timings,
+        "rerun": dict[str, list[_Sample]],
+        "compose": NotRequired[dict[str, int | list[float]]],
+        "compose_rerun": NotRequired[dict[str, int | list[_Sample]]],
+    },
+)
+
+
+class BenchmarkRecord(TypedDict):
+    revision: str
+    dirty: bool
+    date: str
+    python: str
+    machine: str
+    ci: bool
+    gdsf_version: str
+    stale_extension: str | None
+    repeats: int
+    hits: int
+    storages: dict[str, dict[str, str]]
+    build: _Build
+    scenarios: _Scenarios
+
+
+def _series[T](value: list[T] | int) -> list[T]:
+    # Compose entries mix reference/child counts with per-store timing lists.
+    if isinstance(value, int):
+        raise TypeError("expected timing samples, not a count")
+    return value
+
+
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,19 +132,19 @@ class _FrozenDatetime(datetime.datetime):
     filled store is a hit."""
 
     @classmethod
-    def now(cls, tz: Any = None) -> Any:
+    def now(cls, tz: datetime.tzinfo | None = None) -> Self:
         return cls(2020, 1, 1, 12, 0, 0, tzinfo=tz)
 
     @classmethod
-    def utcnow(cls) -> Any:
+    def utcnow(cls) -> Self:
         return cls(2020, 1, 1, 12, 0, 0)
 
     @classmethod
-    def today(cls) -> Any:
+    def today(cls) -> Self:
         return cls(2020, 1, 1, 12, 0, 0)
 
 
-def frozen_clock() -> Any:
+def frozen_clock() -> AbstractContextManager[type[_FrozenDatetime]]:
     """The fixed clock, as a context manager (`version_stamp`).
 
     Importing pandas first is deliberate: replacing `datetime.datetime` with a
@@ -97,7 +163,7 @@ def frozen_clock() -> Any:
 # The library
 
 
-def gdsf_cells() -> dict[str, Any]:
+def gdsf_cells() -> dict[str, Callable[[], Component]]:
     """Every cell in the SDK's component library, by its registered name.
 
     `gdsfactory.components` re-exports lazily; `dir` still
@@ -118,7 +184,7 @@ def gdsf_cells() -> dict[str, Any]:
     return dict(sorted(cells.items()))
 
 
-def selected(names: Iterable[str], only: Any) -> list[Any]:
+def selected(names: Iterable[str], only: Sequence[str] | None) -> list[str]:
     return [name for name in names if not only or any(part in name for part in only)]
 
 
@@ -126,7 +192,7 @@ def selected(names: Iterable[str], only: Any) -> list[Any]:
 # The build pass
 
 
-def build_check(only: Any, work: Any) -> Any:
+def build_check(only: Sequence[str] | None, work: str) -> _Build:
     """Per selected cell: whether it builds with its default arguments, and
     why not. Only cells that build are timed."""
     import gdsfactory as gf
@@ -148,7 +214,7 @@ def build_check(only: Any, work: Any) -> Any:
     return result
 
 
-def build_from(path: str | pathlib.Path, only: Any) -> Any:
+def build_from(path: str | pathlib.Path, only: Sequence[str] | None) -> _Build:
     """A prior record's cells as a build map, for the gate's fast mode: the
     cells that record timed, so the two records time the same workload. A
     cell the library no longer has is left out."""
@@ -167,7 +233,9 @@ def build_from(path: str | pathlib.Path, only: Any) -> Any:
 # Workers: each runs in its own process and prints one JSON line.
 
 
-def worker(scenario: str, args: Any) -> Any:
+def worker(
+    scenario: str, args: _WorkerArgs
+) -> _Sample | _Timings | dict[str, _Timings]:
     with frozen_clock():
         names = args["names"]
         if scenario == "import":
@@ -196,7 +264,7 @@ def worker(scenario: str, args: Any) -> Any:
         raise SystemExit(f"unknown worker scenario {scenario!r}")
 
 
-def _import_sample(args: Any) -> dict[str, Any]:
+def _import_sample(args: _WorkerArgs) -> _Sample:
     start = time.perf_counter()
     import gdsfactory as gf
 
@@ -205,7 +273,9 @@ def _import_sample(args: Any) -> dict[str, Any]:
     return {"ms": (time.perf_counter() - start) * 1000.0}
 
 
-def _cells(names: Sequence[str], repeats: int, hits: int, work: Any) -> Any:
+def _cells(
+    names: Sequence[str], repeats: int, hits: int, work: str
+) -> dict[str, _Timings]:
     """Per cell: the cold build and hit samples, in ms."""
     import gdsfactory as gf
 
@@ -242,7 +312,7 @@ def _cells(names: Sequence[str], repeats: int, hits: int, work: Any) -> Any:
     return result
 
 
-def _library_sample(names: Sequence[str], store: Any) -> dict[str, Any]:
+def _library_sample(names: Sequence[str], store: str) -> _Sample:
     import gdsfactory as gf
 
     gf.open_store(store)
@@ -254,7 +324,7 @@ def _library_sample(names: Sequence[str], store: Any) -> dict[str, Any]:
     return {"ms": (time.perf_counter() - start) * 1000.0}
 
 
-def _rerun_sample(names: Sequence[str], store: Any) -> dict[str, Any]:
+def _rerun_sample(names: Sequence[str], store: str) -> _Sample:
     start = time.perf_counter()
     import gdsfactory as gf
 
@@ -272,9 +342,7 @@ def _rerun_sample(names: Sequence[str], store: Any) -> dict[str, Any]:
     }
 
 
-def _compose(
-    names: Sequence[str], count: int, repeats: int, store: Any
-) -> dict[str, Any]:
+def _compose(names: Sequence[str], count: int, repeats: int, store: str) -> _Timings:
     """Samples of building a new top-level cell over cached children: the
     children and one `chip` are built first (a warm-up), then each sample is
     a `chip` of a new `variant`."""
@@ -298,8 +366,8 @@ def _compose(
 
 
 def _compose_rerun_sample(
-    names: Sequence[str], count: int, variant: Any, store: Any
-) -> dict[str, Any]:
+    names: Sequence[str], count: int, variant: int, store: str
+) -> _Sample:
     """A new process building a new `chip` (`variant` is one no earlier
     process used) over a store holding its children. Fails if the `chip`
     itself was served from the store."""
@@ -326,7 +394,24 @@ def _compose_rerun_sample(
     }
 
 
-def run_worker(scenario: str, **args: Any) -> Any:
+@overload
+def run_worker(scenario: Literal["build"], **args: Unpack[_WorkerArgs]) -> _Build: ...
+@overload
+def run_worker(
+    scenario: Literal["cells"], **args: Unpack[_WorkerArgs]
+) -> dict[str, _Timings]: ...
+@overload
+def run_worker(
+    scenario: Literal["compose"], **args: Unpack[_WorkerArgs]
+) -> _Timings: ...
+@overload
+def run_worker(
+    scenario: Literal["import", "fill", "library", "rerun", "compose_rerun"],
+    **args: Unpack[_WorkerArgs],
+) -> _Sample: ...
+def run_worker(
+    scenario: str, **args: Unpack[_WorkerArgs]
+) -> _Build | _Sample | _Timings | dict[str, _Timings]:
     """Runs a worker in a fresh interpreter and returns its JSON."""
     completed = subprocess.run(
         [
@@ -350,7 +435,7 @@ def run_worker(scenario: str, **args: Any) -> Any:
 # The benchmark
 
 
-def benchmark(args: Any) -> Any:
+def benchmark(args: argparse.Namespace) -> None:
     os.makedirs(OUT, exist_ok=True)
     storages = {"disk": OUT}
     if not args.no_ram and os.path.isdir(RAM):
@@ -366,7 +451,7 @@ def benchmark(args: Any) -> Any:
             shutil.rmtree(work, ignore_errors=True)
 
 
-def _benchmark(args: Any, works: Any) -> None:
+def _benchmark(args: argparse.Namespace, works: Mapping[str, str]) -> None:
     stale = _stale_extension()
     if stale:
         print(
@@ -389,9 +474,9 @@ def _benchmark(args: Any, works: Any) -> None:
         raise SystemExit("no cell builds; nothing to time")
 
     repeats = args.repeats
-    scenarios = {"import": {}, "cells": {}, "library": {}, "rerun": {}}
+    scenarios: _Scenarios = {"import": {}, "cells": {}, "library": {}, "rerun": {}}
 
-    def samples(label: str, run: Any) -> Any:
+    def samples(label: str, run: Callable[[], _Sample]) -> list[_Sample]:
         run()  # warm-up, not kept
         values = [run() for _ in range(repeats)]
         print(f"  {label:<28} {_summary([v['ms'] for v in values])}", flush=True)
@@ -486,7 +571,7 @@ def _benchmark(args: Any, works: Any) -> None:
             ),
         )
 
-    record = {
+    record: BenchmarkRecord = {
         "revision": _git("rev-parse", "--short", "HEAD"),
         "dirty": _dirty(),
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -522,11 +607,11 @@ def _benchmark(args: Any, works: Any) -> None:
 # Reporting
 
 
-def _dumps(record: Any) -> Any:
+def _dumps(record: BenchmarkRecord) -> str:
     """The record as JSON for checking in: samples rounded to 1 us, and each
     list of numbers on one line, so a record stays small and readable."""
 
-    def rounded(value: Any) -> Any:
+    def rounded(value: object) -> object:
         if isinstance(value, float):
             return round(value, 3)
         if isinstance(value, dict):
@@ -550,23 +635,23 @@ def _dumps(record: Any) -> Any:
     )
 
 
-def _median(values: Any) -> Any:
+def _median(values: Sequence[float]) -> float:
     return statistics.median(values) if values else float("nan")
 
 
-def _quartiles(values: Any) -> Any:
+def _quartiles(values: Sequence[float]) -> tuple[float, float]:
     if len(values) < 2:
         return values[0], values[0]
     q = statistics.quantiles(values, n=4)
     return q[0], q[2]
 
 
-def _summary(values: Any) -> str:
+def _summary(values: Sequence[float]) -> str:
     low, high = _quartiles(values)
     return f"{_median(values):9.2f} ms  [{low:.2f}-{high:.2f}]"
 
 
-def _print_build(built: Any) -> None:
+def _print_build(built: _Build) -> None:
     counts = {}
     for entry in built.values():
         counts[entry["status"]] = counts.get(entry["status"], 0) + 1
@@ -579,7 +664,7 @@ def _print_build(built: Any) -> None:
             print(f"  {entry['status']:<6} {name}: {entry.get('reason', '')}")
 
 
-def _print_report(record: Any) -> None:
+def _print_report(record: BenchmarkRecord) -> None:
     scenarios = record["scenarios"]
     kinds = list(record["storages"])
     print("\n# Summary (median ms)\n")
@@ -587,7 +672,7 @@ def _print_report(record: Any) -> None:
         f"{'scenario':<28}" + "".join(f"{f'gdsfactory10 {kind}':>14}" for kind in kinds)
     )
 
-    def row(label: str, values: Any) -> None:
+    def row(label: str, values: Mapping[str, float]) -> None:
         print(f"{label:<28}" + "".join(f"{values[kind]:14.2f}" for kind in kinds))
 
     row(
@@ -629,7 +714,7 @@ def _print_report(record: Any) -> None:
     if compose:
         row(
             f"compose, {compose['references']} refs",
-            {k: _median(compose[f"gdsf/{k}"]) for k in kinds},
+            {k: _median(_series(compose[f"gdsf/{k}"])) for k in kinds},
         )
 
     rerun = scenarios.get("compose_rerun")
@@ -641,7 +726,10 @@ def _print_report(record: Any) -> None:
         ):
             row(
                 label,
-                {k: _median([s[part] for s in rerun[f"gdsf/{k}"]]) for k in kinds},
+                {
+                    k: _median([s[part] for s in _series(rerun[f"gdsf/{k}"])])
+                    for k in kinds
+                },
             )
 
     print(
@@ -671,7 +759,7 @@ def _print_report(record: Any) -> None:
     )
 
 
-def comparison_labels(*name_sets: Any) -> Any:
+def comparison_labels(*name_sets: Collection[str]) -> dict[str, str]:
     """Match moved cells by unique short name, retaining ambiguous full names.
 
     Uniqueness is checked within each record: two factories called `straight`
@@ -694,24 +782,24 @@ def comparison_labels(*name_sets: Any) -> Any:
     }
 
 
-def compare(a_path: Any, b_path: Any) -> None:
+def compare(a_path: str | pathlib.Path, b_path: str | pathlib.Path) -> None:
     """Two records side by side, as markdown: the summary, then each cell."""
     with open(a_path) as handle:
         a = json.load(handle)
     with open(b_path) as handle:
         b = json.load(handle)
 
-    def ident(record: Any) -> Any:
+    def ident(record: BenchmarkRecord) -> str:
         return record["revision"] + ("-dirty" if record["dirty"] else "")
 
     labels = comparison_labels(a["scenarios"]["cells"], b["scenarios"]["cells"])
 
-    def ours(entries: Any) -> Any:
+    def ours[T](entries: Mapping[str, T]) -> dict[str, T]:
         # Only the SDK's own timings: an older record's gdsfactory9 entries are
         # ignored.
         return {key: value for key, value in entries.items() if key.startswith("gdsf/")}
 
-    def summary(record: Any) -> Any:
+    def summary(record: BenchmarkRecord) -> dict[str, float]:
         s = record["scenarios"]
         out = {}
         for key, values in ours(s["import"]).items():
@@ -721,9 +809,11 @@ def compare(a_path: Any, b_path: Any) -> None:
         for key, samples in ours(s["rerun"]).items():
             out[f"rerun {key}"] = _median([sample["ms"] for sample in samples])
         for key, samples in ours(s.get("compose", {})).items():
-            out[f"compose {key}"] = _median(samples)
+            out[f"compose {key}"] = _median(_series(samples))
         for key, samples in ours(s.get("compose_rerun", {})).items():
-            out[f"compose rerun {key}"] = _median([sample["ms"] for sample in samples])
+            out[f"compose rerun {key}"] = _median(
+                [sample["ms"] for sample in _series(samples)]
+            )
         for name, entry in s["cells"].items():
             for key, values in ours(entry).items():
                 out[f"{labels[name]} cold {key}"] = _median(values["cold"])
@@ -753,13 +843,13 @@ def compare(a_path: Any, b_path: Any) -> None:
 # Environment
 
 
-def _shown(path: Any) -> Any:
+def _shown(path: str | pathlib.Path) -> str:
     """`path` relative to the repository when inside it, else as given."""
     path = os.path.abspath(path)
     return os.path.relpath(path, ROOT) if path.startswith(ROOT + os.sep) else path
 
 
-def _git(*args: Any) -> Any:
+def _git(*args: str) -> str:
     try:
         return subprocess.run(
             ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
@@ -798,7 +888,7 @@ def _in_ci() -> bool:
     return os.environ.get("GITHUB_ACTIONS") == "true"
 
 
-def _machine() -> Any:
+def _machine() -> str:
     """The machine a record came from, for like-with-like comparison.
 
     A GitHub Actions runner is labelled apart from a developer's machine:
@@ -810,7 +900,7 @@ def _machine() -> Any:
     return f"GitHub Actions ({machine})" if _in_ci() else machine
 
 
-def _filesystem(path: Any) -> Any:
+def _filesystem(path: str | pathlib.Path) -> str:
     """The filesystem type `path` is on, so a reader can tell a RAM disk."""
     # GNU df names ext4 as such (`stat -f` says ext2/ext3); macOS has neither
     # flag, so fall back to `mount`'s line for the path's device.
@@ -836,14 +926,14 @@ def _filesystem(path: Any) -> Any:
     return "unknown"
 
 
-def _gdsf_version() -> Any:
+def _gdsf_version() -> str:
     """The SDK's version (`gdsfactory.__version__`), in the build environment."""
     import gdsfactory
 
     return gdsfactory.__version__
 
 
-def _stale_extension() -> Any:
+def _stale_extension() -> str | None:
     """A Rust source newer than the built extension, if any."""
     import gdsfactory._gdsf as extension
 

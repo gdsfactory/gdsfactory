@@ -56,9 +56,16 @@ features = ["pyo3/extension-module"]
 extend-exclude = ["vendor", "python/gdsfactory/_gdsf.pyi"]
 
 [tool.ruff.lint]
-select = ["E9", "F", "I", "ANN", "RUF100"]
-# Dynamic metadata and the Python/Rust boundary explicitly use Any.
-ignore = ["ANN401"]
+select = ["E9", "F", "I", "ANN", "RUF100", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Use a domain type, protocol or generic outside stubs."
+"typing_extensions.Any".msg = "Use a domain type, protocol or generic outside stubs."
+
+[tool.ruff.lint.per-file-ignores]
+# Dynamic compatibility stubs for the removed KLayout and kfactory APIs.
+"python/gdsfactory/kdb.py" = ["ANN401", "TID251"]
+"python/gdsfactory/kf.py" = ["ANN401", "TID251"]
 
 [tool.ty]
 # Track individual outstanding diagnostics rather than switching off rules.

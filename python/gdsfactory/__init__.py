@@ -31,7 +31,17 @@ from __future__ import annotations
 # Install the fingerprint hook before loading the factory modules.
 
 from functools import partial  # gdsfactory's `gf.partial`
-from typing import Any
+from types import ModuleType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from . import components as components
+
+    c = components
+
+    _STORE_PATH: str
+    _PROJECT_ROOT: str | None
+    _generation: int
 
 # The import hook goes in first, so every project module loaded after it records
 # the source it ran.
@@ -485,7 +495,7 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> ModuleType | str | int | None:
     # gdsfactory's `gf.components` and its `gf.c` alias.
     # Lazy: importing the library builds cells whose default arguments are
     # cells, which needs a store.

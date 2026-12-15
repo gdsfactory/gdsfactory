@@ -36,7 +36,7 @@ def via_stack(
     correct_size: bool = False,
     slot_horizontal: bool = False,
     slot_vertical: bool = False,
-    port_orientations: Sequence[int] = (180, 90, 0, 270),
+    port_orientations: Sequence[int] | None = (180, 90, 0, 270),
 ) -> gf.Component:
     """Rectangular via array stack.
 

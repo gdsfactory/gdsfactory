@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -10,7 +9,7 @@ def assert_xor_fails(
     ref_gds: Path,
     run_gds: Path,
     test_name: str,
-    capsys: pytest.CaptureFixture[Any],
+    capsys: pytest.CaptureFixture[str],
     layers_with_xor: list[str],
 ) -> None:
     assert diff(ref_gds, run_gds, xor=True, test_name=test_name)

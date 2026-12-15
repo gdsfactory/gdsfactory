@@ -43,13 +43,13 @@ RADIUS = 5.0
 A spine is built by walking a heading and turning between runs. `runs` is a list of `(length, turn_degrees)`; the turn happens before the run.
 
 ```gdsf
-from typing import Any
+from collections.abc import Sequence
 
 import gdsfactory as gf
 
 
 def spine_from_turns(
-    runs: Any,
+    runs: "Sequence[tuple[float, float]]",
     *,
     start: tuple[float, float] = (0.0, 0.0),
     heading: float = 0.0,
@@ -94,7 +94,7 @@ The bend adapter is parametric on the turn angle; the straight and taper adapter
 # angle. Only right angles are supported here, so it returns the built-in 90-degree
 # crossing; an all-angle crossing would use the angle.
 
-from typing import Any
+from collections.abc import Callable
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -143,15 +143,15 @@ prefer_narrower = lambda xs: -xs.width
 def place_nonmanhattan(
     c: "gf.Component",
     spine: "gf.Spine | list[gf.Spine]",
-    crossing: Any,
-    sbend: Any,
+    crossing: "Callable[[float], gf.Component]",
+    sbend: "Callable[[float], gf.Component]",
     bend: "gt.ComponentFactory",
-    transition: Any,
+    transition: "Callable[[gf.CrossSection, gf.CrossSection], gf.Component]",
     straight: "gt.ComponentFactory",
     *,
-    max_offset: Any,
+    max_offset: "float | Callable[[float], float]",
     off_grid: bool = True,
-    prefer: Any = prefer_narrower,
+    prefer: "Callable[[gf.CrossSection], float]" = prefer_narrower,
 ) -> "list[gf.Spine]":
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.

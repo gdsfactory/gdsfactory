@@ -6,26 +6,31 @@ elements through the Rust `Component.labels()`.
 
 from __future__ import annotations
 
+import csv
+import pathlib
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
+    import collections.abc
+    from collections.abc import Iterable
     from pathlib import Path
-    from typing import Iterable, Iterator
 
     import gdsfactory.typings as gt
     from gdsfactory.typings import LayerSpec, PathType
 
 
-import csv
-import pathlib
-
-from gdsfactory._migration import mirrors
-
 __all__ = ["find_labels", "write_labels"]
 
 
-def _collect(gdspath: Any, layer_label: gt.LayerSpec, prefixes: Any) -> Iterator[Any]:
+def _collect(
+    gdspath: str | pathlib.Path,
+    layer_label: gt.LayerSpec,
+    prefixes: collections.abc.Iterable[str],
+) -> Iterator[tuple[str, float, float, float]]:
+    filters = tuple(prefixes)
     from gdsfactory._gdsf import read_gds
     from gdsfactory.pdk import get_layer_tuple
 
@@ -34,7 +39,7 @@ def _collect(gdspath: Any, layer_label: gt.LayerSpec, prefixes: Any) -> Iterator
         for text, x, y, layer_number, datatype in component.labels():
             if (layer_number, datatype) != tuple(layer):
                 continue
-            if prefixes and not any(text.startswith(prefix) for prefix in prefixes):
+            if filters and not any(text.startswith(prefix) for prefix in filters):
                 continue
             yield text, x, y, 0.0
 

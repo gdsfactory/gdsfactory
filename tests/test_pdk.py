@@ -79,7 +79,7 @@ def test_get_cross_section_invalid_spec_raises() -> None:
         gf.get_cross_section({"settings": {"width": 1}})
 
     with pytest.raises(ValueError, match="expects a CrossSectionSpec"):
-        gf.get_cross_section(42)  # type: ignore[arg-type]
+        gf.get_cross_section(42)  # ty: ignore[invalid-argument-type] - exercise runtime rejection
 
 
 def test_taper_cross_section_instance_matches_str_spec() -> None:

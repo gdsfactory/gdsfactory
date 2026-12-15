@@ -1,6 +1,7 @@
 """containers.component_sequence: gdsfactory9's sequence container, rebuilt with gdsfactory10."""
 
 from collections import Counter
+from collections.abc import Mapping
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -57,7 +58,7 @@ def _flip_ref(reference: gf.Instance, port_name: str) -> gf.Instance:
 
 def component_sequence(
     sequence: str,
-    symbol_to_component: dict[str, tuple[gt.ComponentSpec, str, str]],
+    symbol_to_component: Mapping[str, tuple[gt.ComponentSpecOrComponent, str, str]],
     ports_map: dict[str, tuple[str, str]] | None = None,
     port_name1: str = "o1",
     port_name2: str = "o2",

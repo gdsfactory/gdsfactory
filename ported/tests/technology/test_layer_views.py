@@ -78,6 +78,8 @@ def test_preview_layerset() -> None:
 
     PDK = get_generic_pdk()
     LAYER_VIEWS = PDK.get_layer_views()
+    assert LAYER_VIEWS is not None and hasattr(LAYER_VIEWS, "preview_layerset")
+    assert callable(LAYER_VIEWS.preview_layerset)
     c = LAYER_VIEWS.preview_layerset()
     assert c
 

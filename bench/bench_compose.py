@@ -7,20 +7,20 @@ new: the top-level cell is a miss while its children are hits.
 """
 
 import importlib
-from typing import Any
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
 PITCH = 500.0
 COLUMNS = 40
 
 
-def _factory(name: Any) -> Any:
+def _factory(name: str) -> gt.ComponentFactory:
     module, function = name.rsplit(".", 1)
     return getattr(importlib.import_module(module), function)
 
 
-def _position(index: int) -> Any:
+def _position(index: int) -> tuple[float, float]:
     return (index % COLUMNS) * PITCH, (index // COLUMNS) * PITCH
 
 

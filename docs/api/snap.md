@@ -10,7 +10,7 @@
 def assert_on_2x_grid(x: float) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:142`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L142)*
+*Source: [`python/gdsfactory/snap.py:161`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L161)*
 
 Raise unless a length is on the 2x grid, as gdsfactory9's.
 
@@ -29,10 +29,10 @@ gf.snap.assert_on_2x_grid(1.002)
 ## `gdsfactory.snap.assert_on_grid`
 
 ```python
-def assert_on_grid(x: Value, nm: int | None = None, grid_factor: int = 1) -> None
+def assert_on_grid(x: Value, nm: float | None = None, grid_factor: int = 1) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:110`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L110)*
+*Source: [`python/gdsfactory/snap.py:129`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L129)*
 
 Raise unless a length is on the grid, as `gf.snap.assert_on_grid`.
 
@@ -53,10 +53,10 @@ gf.snap.assert_on_grid(1.005)
 ## `gdsfactory.snap.is_on_grid`
 
 ```python
-def is_on_grid(x: Value, nm: int | None = None, grid_factor: int = 1) -> bool
+def is_on_grid(x: Value, nm: float | None = None, grid_factor: int = 1) -> bool
 ```
 
-*Source: [`python/gdsfactory/snap.py:82`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L82)*
+*Source: [`python/gdsfactory/snap.py:101`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L101)*
 
 Whether a length is on the grid, as `gf.snap.is_on_grid`.
 
@@ -77,10 +77,10 @@ import gdsfactory as gf
 ## `gdsfactory.snap.snap_to_grid2x`
 
 ```python
-def snap_to_grid2x(x: Value, nm: int | None = None) -> NDArray[np.floating[Any]] | float
+def snap_to_grid2x(x: Value, nm: float | None = None) -> NDArray[np.float64] | float
 ```
 
-*Source: [`python/gdsfactory/snap.py:59`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L59)*
+*Source: [`python/gdsfactory/snap.py:80`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L80)*
 
 Snap a length to the 2x grid, as gdsfactory9's.
 
@@ -89,7 +89,7 @@ Args:
     nm: Nm.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]] | float`.
+    Result of type `NDArray[np.float64] | float`.
 
 ```gdsf
 import gdsfactory as gf
@@ -103,7 +103,7 @@ gf.snap.snap_to_grid2x(1.0014)
 def warn_if_not_on_grid(x: Value) -> None
 ```
 
-*Source: [`python/gdsfactory/snap.py:164`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L164)*
+*Source: [`python/gdsfactory/snap.py:183`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/snap.py#L183)*
 
 Warn if a length is off the grid, as gdsfactory9's.
 

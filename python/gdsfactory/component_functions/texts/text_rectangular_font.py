@@ -1,7 +1,5 @@
 """texts.text_rectangular_font: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._stub import stub_value
@@ -259,15 +257,17 @@ _
 """
 
 
-def _font() -> Any:
+def _font() -> dict[str, list[str]]:
     """The pixel table as `{character: [row, ...]}`, rows top to bottom."""
-    characters = {}
+    characters: dict[str, list[str]] = {}
     lines = FONT.split("\n")
     while lines:
         line = lines.pop(0)
         if not line:
             break
-        rows = [lines.pop(0).replace("\t", "").replace(" ", "") for _ in range(5)]
+        rows: list[str] = [
+            lines.pop(0).replace("\t", "").replace(" ", "") for _ in range(5)
+        ]
         characters[line[0]] = rows
     return characters
 

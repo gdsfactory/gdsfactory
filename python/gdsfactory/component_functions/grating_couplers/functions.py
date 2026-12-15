@@ -1,7 +1,6 @@
 """grating_couplers.functions: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import numpy as np
 
@@ -11,7 +10,7 @@ from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
 
 
-def _snap(values: Any) -> np.ndarray:
+def _snap(values: np.typing.ArrayLike) -> np.ndarray:
     """gdsfactory9's `snap_to_grid` at 1 nm (half up)."""
     return 1e-3 * np.floor(np.asarray(values, dtype=np.float64) / 1e-3 + 0.5)
 
@@ -127,13 +126,13 @@ def _arbitrary(
     taper_length: float,
     taper_angle: float,
     wavelength: float,
-    fiber_angle: Any,
-    nclad: Any,
+    fiber_angle: float,
+    nclad: float,
     layer_slab: gt.LayerSpec,
-    layer_grating: gt.LayerSpec,
-    taper_to_slab_offset: Any,
-    spiked: Any,
-    bias_gap: Any,
+    layer_grating: gt.LayerSpec | None,
+    taper_to_slab_offset: float,
+    spiked: bool,
+    bias_gap: float,
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> gf.Component:
     """gdsfactory9's `grating_coupler_elliptical_arbitrary`: one elliptical

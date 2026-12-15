@@ -4,17 +4,19 @@ import json
 import os
 import pathlib
 import sys
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.pdk as pdk_module
+import gdsfactory.typings as gt
 import pytest
 from gdsfactory.pdk import Pdk
 from gdsfactory.technology.layer_map import LayerMap
 
 
 @pytest.fixture
-def viewer_capture(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+def viewer_capture(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> pathlib.Path:
     capture = tmp_path / "connectivity.json"
     # A shebang script is not executable by `CreateProcess`, so Windows gets a
     # `.cmd` that runs the same script through the interpreter.
@@ -46,7 +48,9 @@ def viewer_capture(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> A
     return capture
 
 
-def test_show_inherits_context_pdk_connectivity(viewer_capture: dict[str, Any]) -> None:
+def test_show_inherits_context_pdk_connectivity(
+    viewer_capture: pathlib.Path,
+) -> None:
     assert gf.show("layout.gds", wait=True) == "layout.gds"
     assert json.loads(viewer_capture.read_text()) == {
         "symbols": {"metal1": [41, 0], "via1": [40, 0], "metal2": [42, 0]},
@@ -55,7 +59,7 @@ def test_show_inherits_context_pdk_connectivity(viewer_capture: dict[str, Any]) 
 
 
 def test_show_explicit_rules_replace_pdk_and_preserve_expressions(
-    viewer_capture: dict[str, Any],
+    viewer_capture: pathlib.Path,
 ) -> None:
     gf.show(
         "layout.gds",
@@ -69,7 +73,7 @@ def test_show_explicit_rules_replace_pdk_and_preserve_expressions(
 
 
 def test_show_explicit_config_normalizes_symbols_and_rules(
-    viewer_capture: dict[str, Any],
+    viewer_capture: pathlib.Path,
 ) -> None:
     gf.show(
         "layout.gds",
@@ -87,7 +91,9 @@ def test_show_explicit_config_normalizes_symbols_and_rules(
 
 @pytest.mark.parametrize("connectivity", [{}, []])
 def test_show_empty_connectivity_overrides_pdk_and_environment(
-    viewer_capture: dict[str, Any], monkeypatch: pytest.MonkeyPatch, connectivity: Any
+    viewer_capture: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    connectivity: dict[str, object],
 ) -> None:
     inherited = '{"symbols":{},"rules":[{"first":"1/0","second":"2/0"}]}'
     monkeypatch.setenv("GDSF_VIEWER_CONNECTIVITY", inherited)
@@ -100,7 +106,7 @@ def test_show_empty_connectivity_overrides_pdk_and_environment(
 
 @pytest.mark.parametrize("connectivity", [[("metal1",)], {"unexpected": []}])
 def test_show_rejects_malformed_connectivity_before_launch(
-    viewer_capture: dict[str, Any], connectivity: Any
+    viewer_capture: pathlib.Path, connectivity: dict[str, object]
 ) -> None:
     with pytest.raises((TypeError, ValueError), match="connectivity"):
         gf.show("layout.gds", wait=True, connectivity=connectivity)
@@ -121,10 +127,10 @@ def test_show_rejects_malformed_connectivity_before_launch(
     ],
 )
 def test_show_explicit_config_does_not_require_a_pdk(
-    viewer_capture: dict[str, Any],
+    viewer_capture: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    connectivity: Any,
-    expected: Any,
+    connectivity: dict[str, object],
+    expected: dict[str, object],
 ) -> None:
     def unavailable() -> None:
         raise RuntimeError("PDK is unavailable")
@@ -136,7 +142,7 @@ def test_show_explicit_config_does_not_require_a_pdk(
 
 @pytest.mark.parametrize("layer", [(32768, 0), (1, -32769), (1.5, 0), (True, 0)])
 def test_show_rejects_numeric_sources_that_cannot_cross_the_viewer_boundary(
-    viewer_capture: dict[str, Any], layer: Any
+    viewer_capture: pathlib.Path, layer: gt.LayerSpec
 ) -> None:
     with pytest.raises((TypeError, ValueError), match="connectivity"):
         gf.show("layout.gds", wait=True, connectivity={"symbols": {"custom": layer}})

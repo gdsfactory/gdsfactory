@@ -29,10 +29,58 @@ import pathlib
 import sys
 import tempfile
 import traceback
-from typing import Any
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict, TypeGuard
+
+if TYPE_CHECKING:
+    import types
 
 
-def _resolve(factory: str) -> Any:
+# The oracle runs against gdsfactory9, not the SDK on the checker's import path.
+class _Port(Protocol):
+    name: str
+    center: tuple[float, float]
+    orientation: float
+    width: float
+
+
+class _Bounds(Protocol):
+    left: float
+    bottom: float
+    right: float
+    top: float
+
+
+def _has_edges(value: object) -> TypeGuard[_Bounds]:
+    return hasattr(value, "left")
+
+
+class _Component(Protocol):
+    ports: Iterable[_Port]
+    info: Mapping[str, object]
+    bbox: _Bounds | Sequence[Sequence[float]] | Callable[[], _Bounds]
+
+    def write_gds(self, path: str, /) -> pathlib.Path: ...
+    def get_netlist(self) -> dict[str, object]: ...
+
+
+class _BuildRequest(TypedDict):
+    factory: str
+    name: NotRequired[str]
+    out_dir: NotRequired[str]
+    params: NotRequired[dict[str, object]]
+
+
+class _PortRecord(TypedDict):
+    name: str
+    center: list[float]
+    orientation: float
+    width: float
+    layer: NotRequired[str]
+    port_type: NotRequired[str]
+
+
+def _resolve(factory: str) -> Callable[..., _Component]:
     module_name, _, attr = factory.rpartition(".")
     if not module_name:
         raise ValueError(f"factory must be a dotted `module.attr`, got {factory!r}")
@@ -40,7 +88,7 @@ def _resolve(factory: str) -> Any:
     return getattr(module, attr)
 
 
-def _required(value: Any) -> list[str]:
+def _required(value: Callable[..., object]) -> list[str]:
     """The parameters `value` requires (no default)."""
     import inspect
 
@@ -56,7 +104,7 @@ def _required(value: Any) -> list[str]:
     ]
 
 
-def _factories(gf: Any) -> dict:
+def _factories(gf: types.ModuleType) -> dict[str, tuple[str, Callable[..., object]]]:
     """Each gdsfactory9 cell factory by name: `(dotted path, callable)`.
 
     A `gdsfactory.components` export wins. A cell gdsfactory9 defines but does not
@@ -67,7 +115,7 @@ def _factories(gf: Any) -> dict:
     import inspect
     import pkgutil
 
-    def usable(name: str, value: Any) -> bool:
+    def usable(name: str, value: object) -> bool:
         return (
             callable(value) and not inspect.isclass(value) and not name.startswith("__")
         )
@@ -99,7 +147,7 @@ def _factories(gf: Any) -> dict:
     return found
 
 
-def _resolve_components(value: Any) -> Any:
+def _resolve_components(value: object) -> object:
     """Build every `{"__gdsf_component__": name}` in `value`, at any depth."""
     import gdsfactory as gf
 
@@ -112,10 +160,10 @@ def _resolve_components(value: Any) -> Any:
     return value
 
 
-def _ports(component: Any) -> list[dict]:
-    ports = []
+def _ports(component: _Component) -> list[_PortRecord]:
+    ports: list[_PortRecord] = []
     for port in component.ports:
-        entry = {
+        entry: _PortRecord = {
             "name": port.name,
             "center": [float(port.center[0]), float(port.center[1])],
             "orientation": float(port.orientation),
@@ -132,7 +180,7 @@ def _ports(component: Any) -> list[dict]:
     return ports
 
 
-def _info(component: Any) -> dict[str, Any]:
+def _info(component: _Component) -> dict[str, object]:
     try:
         return dict(component.info)
     except Exception:
@@ -216,7 +264,7 @@ def main() -> int:
     return 0
 
 
-def _boot_gdsfactory() -> Any:
+def _boot_gdsfactory() -> types.ModuleType:
     import gdsfactory as gf
     import kfactory as kf
 
@@ -233,14 +281,17 @@ def _boot_gdsfactory() -> Any:
     return gf
 
 
-def _build_one(gf: Any, request: dict) -> dict:
+def _build_one(gf: types.ModuleType, request: _BuildRequest) -> dict[str, object]:
     out_dir = pathlib.Path(
         request.get("out_dir") or tempfile.mkdtemp(prefix="gdsf-upstream-")
     )
     out_dir.mkdir(parents=True, exist_ok=True)
 
     factory = _resolve(request["factory"])
-    params = _resolve_components(dict(request.get("params", {})))
+    params = {
+        key: _resolve_components(value)
+        for key, value in request.get("params", {}).items()
+    }
     component = factory(**params)
 
     gds = out_dir / f"{request.get('name', 'cell')}.gds"
@@ -253,14 +304,16 @@ def _build_one(gf: Any, request: dict) -> dict:
         netlist = None
 
     bbox_obj = component.bbox() if callable(component.bbox) else component.bbox
-    try:
+    if _has_edges(bbox_obj):
         bbox = [
             [float(bbox_obj.left), float(bbox_obj.bottom)],
             [float(bbox_obj.right), float(bbox_obj.top)],
         ]
-    except AttributeError:
+    elif isinstance(bbox_obj, Sequence):
         bbox = [list(map(float, bbox_obj[0])), list(map(float, bbox_obj[1]))]
 
+    else:
+        raise TypeError(f"unrecognized bounding box: {bbox_obj!r}")
     return {
         "version": getattr(gf, "__version__", "unknown"),
         "gds": str(gds),

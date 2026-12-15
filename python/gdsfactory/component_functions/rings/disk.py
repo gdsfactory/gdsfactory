@@ -1,7 +1,6 @@
 """rings.disk: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -52,7 +51,7 @@ def disk(
     if wrap_angle_deg != 0:
         # gdsfactory extrudes arcs turning right; that is a circular bend
         # turning left, mirrored.
-        def right_arc(angle: float) -> Any:
+        def right_arc(angle: float) -> gf.Instance:
             return (
                 c
                 << gf.get_cell(bend_circular)(

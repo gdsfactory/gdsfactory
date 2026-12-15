@@ -4,17 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorAdded
-
-if TYPE_CHECKING:
-    from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
-
-
-from typing import Any
-
-from gdsfactory._migration import mirrors
+from gdsfactory import _gdsf
+from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory.cross_section.base import (
     CrossSection,
+    Section,
     Sections,
     SectionSpec,
     cladding_layers_optical,
@@ -29,6 +23,13 @@ from gdsfactory.cross_section.utils import (
     cross_section,
     xsection,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    import gdsfactory.typings as gt
+    from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
+
 
 __all__ = [
     "l_wg_doped_with_trenches",
@@ -58,7 +59,7 @@ def pin(
     via_stack_width: float = 9.0,
     via_stack_gap: float = 0.55,
     slab_gap: float = -0.2,
-    layer_via: Any | None = None,
+    layer_via: gt.LayerSpec | None = None,
     via_width: float = 1,
     via_offsets: tuple[float, ...] | None = None,
     sections: Sections | None = None,
@@ -67,15 +68,15 @@ def pin(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PIN doped cross_section.
@@ -124,7 +125,7 @@ def pin(
         c.plot()
         ```
     """
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     slab_width = width + 2 * via_stack_gap + 2 * via_stack_width - 2 * slab_gap
     via_stack_offset = width / 2 + via_stack_gap + via_stack_width / 2
 
@@ -192,30 +193,30 @@ def pn(
     offset_low_doping: float = 0.0,
     width_doping: float = 8.0,
     width_slab: float = 7.0,
-    layer_p: Any | None = "P",
-    layer_pp: Any | None = "PP",
-    layer_ppp: Any | None = "PPP",
-    layer_n: Any | None = "N",
-    layer_np: Any | None = "NP",
-    layer_npp: Any | None = "NPP",
-    layer_via: Any | None = None,
+    layer_p: gt.LayerSpec | None = "P",
+    layer_pp: gt.LayerSpec | None = "PP",
+    layer_ppp: gt.LayerSpec | None = "PPP",
+    layer_n: gt.LayerSpec | None = "N",
+    layer_np: gt.LayerSpec | None = "NP",
+    layer_npp: gt.LayerSpec | None = "NPP",
+    layer_via: gt.LayerSpec | None = None,
     width_via: float = 1.0,
-    layer_metal: Any | None = None,
+    layer_metal: gt.LayerSpec | None = None,
     width_metal: float = 1.0,
     sections: Sections | None = None,
-    cladding_layers: Any | None = None,
-    cladding_offsets: Any | None = None,
+    cladding_layers: Sequence[gt.LayerSpec] | None = None,
+    cladding_offsets: Sequence[float] | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section.
@@ -271,7 +272,7 @@ def pn(
     """
     slab = (layer_slab, -(width_slab / 2), width_slab / 2)
 
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [slab]
     base_offset_low_doping = width_doping / 2 + gap_low_doping / 4
     width_low_doping = width_doping - gap_low_doping / 2
@@ -395,31 +396,31 @@ def pn_with_trenches(
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
     width_trench: float = 2.0,
-    layer_p: Any | None = "P",
-    layer_pp: Any | None = "PP",
-    layer_ppp: Any | None = "PPP",
-    layer_n: Any | None = "N",
-    layer_np: Any | None = "NP",
-    layer_npp: Any | None = "NPP",
-    layer_via: Any | None = None,
+    layer_p: gt.LayerSpec | None = "P",
+    layer_pp: gt.LayerSpec | None = "PP",
+    layer_ppp: gt.LayerSpec | None = "PPP",
+    layer_n: gt.LayerSpec | None = "N",
+    layer_np: gt.LayerSpec | None = "NP",
+    layer_npp: gt.LayerSpec | None = "NPP",
+    layer_via: gt.LayerSpec | None = None,
     width_via: float = 1.0,
-    layer_metal: Any | None = None,
+    layer_metal: gt.LayerSpec | None = None,
     width_metal: float = 1.0,
-    cladding_layers: Any | None = cladding_layers_optical,
-    cladding_offsets: Any | None = cladding_offsets_optical,
-    wg_marking_layer: Any | None = None,
+    cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical,
+    cladding_offsets: Sequence[float] | None = cladding_offsets_optical,
+    wg_marking_layer: gt.LayerSpec | None = None,
     sections: Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section.
@@ -486,7 +487,7 @@ def pn_with_trenches(
         width_slab = width + 2 * width_trench + 2 * slab_offset
 
     trench_offset = width / 2 + width_trench / 2
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     assert width_slab is not None
     section_list += [(layer, -(width_slab / 2), width_slab / 2)]
     section_list += [
@@ -629,31 +630,31 @@ def pn_with_trenches_asymmetric(
     slab_offset: float | None = 0.3,
     width_slab: float | None = None,
     width_trench: float = 2.0,
-    layer_p: Any | None = "P",
-    layer_pp: Any | None = "PP",
-    layer_ppp: Any | None = "PPP",
-    layer_n: Any | None = "N",
-    layer_np: Any | None = "NP",
-    layer_npp: Any | None = "NPP",
-    layer_via: Any | None = None,
+    layer_p: gt.LayerSpec | None = "P",
+    layer_pp: gt.LayerSpec | None = "PP",
+    layer_ppp: gt.LayerSpec | None = "PPP",
+    layer_n: gt.LayerSpec | None = "N",
+    layer_np: gt.LayerSpec | None = "NP",
+    layer_npp: gt.LayerSpec | None = "NPP",
+    layer_via: gt.LayerSpec | None = None,
     width_via: float = 1.0,
-    layer_metal: Any | None = None,
+    layer_metal: gt.LayerSpec | None = None,
     width_metal: float = 1.0,
-    cladding_layers: Any | None = cladding_layers_optical,
-    cladding_offsets: Any | None = cladding_offsets_optical,
-    wg_marking_layer: Any | None = None,
+    cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical,
+    cladding_offsets: Sequence[float] | None = cladding_offsets_optical,
+    wg_marking_layer: gt.LayerSpec | None = None,
     sections: Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Rib PN doped cross_section with asymmetric dimensions left and right.
@@ -720,7 +721,7 @@ def pn_with_trenches_asymmetric(
 
     # Trenches
     trench_offset = width / 2 + width_trench / 2
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     assert width_slab is not None
     section_list += [(layer, -(width_slab / 2), width_slab / 2)]
     section_list += [
@@ -886,25 +887,25 @@ def l_wg_doped_with_trenches(
     layer_low: LayerSpec = "P",
     layer_mid: LayerSpec = "PP",
     layer_high: LayerSpec = "PPP",
-    layer_via: Any | None = None,
+    layer_via: gt.LayerSpec | None = None,
     width_via: float = 1.0,
-    layer_metal: Any | None = None,
+    layer_metal: gt.LayerSpec | None = None,
     width_metal: float = 1.0,
-    cladding_layers: Any | None = cladding_layers_optical,
-    cladding_offsets: Any | None = cladding_offsets_optical,
-    wg_marking_layer: Any | None = None,
+    cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical,
+    cladding_offsets: Sequence[float] | None = cladding_offsets_optical,
+    wg_marking_layer: gt.LayerSpec | None = None,
     sections: Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """L waveguide PN doped cross_section.
@@ -967,7 +968,7 @@ def l_wg_doped_with_trenches(
         width_slab = width + 2 * width_trench + 2 * slab_offset
 
     trench_offset = -1 * (width / 2 + width_trench / 2)
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     assert width_slab is not None
     section_list.append(
         (
@@ -1096,24 +1097,24 @@ def pn_ge_detector_si_contacts(
     layer_n: LayerSpec = "N",
     layer_np: LayerSpec = "NP",
     layer_npp: LayerSpec = "NPP",
-    layer_via: Any | None = None,
+    layer_via: gt.LayerSpec | None = None,
     width_via: float = 1.0,
-    layer_metal: Any | None = None,
-    cladding_layers: Any | None = cladding_layers_optical,
-    cladding_offsets: Any | None = cladding_offsets_optical,
+    layer_metal: gt.LayerSpec | None = None,
+    cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical,
+    cladding_offsets: Sequence[float] | None = cladding_offsets_optical,
     offset: int = 0,
     layer: str = "WG",
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Linear Ge detector cross section based on a lateral p(i)n junction.

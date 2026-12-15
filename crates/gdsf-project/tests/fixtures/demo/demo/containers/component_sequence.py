@@ -1,5 +1,7 @@
 """gdsfactory's `component_sequence` and its helpers, mirrored."""
 
+from collections.abc import Mapping
+
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.containers.component_sequence import (
@@ -22,7 +24,7 @@ __all__ = [
 @gf.cell
 def component_sequence(
     sequence: str,
-    symbol_to_component: dict[str, tuple[gt.ComponentSpec, str, str]],
+    symbol_to_component: Mapping[str, tuple[gt.ComponentSpecOrComponent, str, str]],
     ports_map: dict[str, tuple[str, str]] | None = None,
     port_name1: str = "o1",
     port_name2: str = "o2",

@@ -17,13 +17,17 @@ on its own, as kfactory does without a backbone.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, TypedDict
+
+import numpy as np
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._materializers import Spine
     from gdsfactory.typings import (
@@ -34,12 +38,6 @@ if TYPE_CHECKING:
         Port,
     )
 
-
-import math
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["route_bundle_all_angle"]
 
@@ -67,7 +65,9 @@ def _angle_of(vector: np.ndarray) -> float:
     return math.degrees(math.atan2(vector[1], vector[0]))
 
 
-def _cut(p: Any, d: Any, q: Any, e: Any) -> Any:
+def _cut(
+    p: np.ndarray, d: np.ndarray, q: np.ndarray, e: np.ndarray
+) -> tuple[float, float] | None:
     """`(t, u)` with `p + t*d == q + u*e`, or `None` for parallel lines."""
     det = d[0] * -e[1] - d[1] * -e[0]
     if abs(det) < 1e-12:
@@ -76,6 +76,10 @@ def _cut(p: Any, d: Any, q: Any, e: Any) -> Any:
     t = (rhs[0] * -e[1] - rhs[1] * -e[0]) / det
     u = (d[0] * rhs[1] - d[1] * rhs[0]) / det
     return t, u
+
+
+class _CellOptions(TypedDict, total=False):
+    cross_section: gt.CrossSectionSpec
 
 
 class _Cells:
@@ -87,7 +91,7 @@ class _Cells:
         self,
         straight: gt.ComponentSpecOrComponent,
         bend: gt.ComponentSpecOrComponent,
-        cross_section: gt.CrossSectionSpec,
+        cross_section: gt.CrossSectionSpec | None,
         width: float,
     ) -> None:
         from gdsfactory._resolve import get_component
@@ -103,18 +107,18 @@ class _Cells:
         # against the real cell when it is placed.
         self.radius90 = self.bend_cell(90.0)[1]
 
-    def _kwargs(self) -> Any:
-        kwargs = {}
+    def _kwargs(self) -> _CellOptions:
+        kwargs: _CellOptions = {}
         if self.cross_section is not None:
             kwargs["cross_section"] = self.cross_section
         # Like gdsfactory, the cells come from the factory's defaults or the
         # cross-section; the port width only sets the lane pitch.
         return kwargs
 
-    def straight_cell(self, length: float) -> Any:
+    def straight_cell(self, length: float) -> gf.Component:
         return self._get(self.straight, length=length, **self._kwargs())
 
-    def bend_cell(self, angle: float) -> Any:
+    def bend_cell(self, angle: float) -> tuple[gf.Component, float]:
         angle = round(abs(angle), 9)
         cached = self._bends.get(angle)
         if cached is None:
@@ -129,12 +133,12 @@ class _Cells:
             self._bends[angle] = cached
         return cached
 
-    def estimate(self, angle: float) -> Any:
+    def estimate(self, angle: float) -> float:
         """A bend's effective radius for `angle` degrees, from the 90 degree one."""
         return self.radius90 * math.tan(math.radians(abs(angle)) / 2)
 
 
-def _port_pose(port: _gdsf.Port) -> Any:
+def _port_pose(port: _gdsf.Port) -> tuple[np.ndarray, float]:
     return np.asarray(port.center, dtype=float), float(port.orientation)
 
 
@@ -144,7 +148,7 @@ def _connect(
     start_angle: float,
     end: np.ndarray,
     end_angle: float,
-) -> Any:
+) -> list[np.ndarray]:
     """The corners joining a port to a target, as kfactory's
     `_get_connection_between_ports`.
 
@@ -199,7 +203,9 @@ def _connect(
     return best[1]
 
 
-def _offset_polyline(points: Sequence[np.ndarray] | np.ndarray, offset: float) -> Any:
+def _offset_polyline(
+    points: Sequence[np.ndarray] | np.ndarray, offset: float
+) -> list[np.ndarray]:
     """`points` shifted `offset` to the left of their direction of travel: each
     edge shifted, and consecutive shifted edges cut (kfactory's
     `backbone2bundle`)."""
@@ -218,7 +224,7 @@ def _offset_polyline(points: Sequence[np.ndarray] | np.ndarray, offset: float) -
     return result
 
 
-def _lane_offsets(widths: Sequence[float], spacings: Sequence[float]) -> Any:
+def _lane_offsets(widths: Sequence[float], spacings: Sequence[float]) -> list[float]:
     """Each lane's offset left of the backbone, the first leftmost, at a pitch
     of the port width plus the spacing (kfactory's `backbone2bundle`, without
     its floor-division rounding)."""
@@ -232,7 +238,12 @@ def _lane_offsets(widths: Sequence[float], spacings: Sequence[float]) -> Any:
     return offsets
 
 
-def _join(cells: Any, port_start: Any, port_end: Any, lane: Any) -> Any:
+def _join(
+    cells: _Cells,
+    port_start: tuple[np.ndarray, float],
+    port_end: tuple[np.ndarray, float],
+    lane: list[np.ndarray],
+) -> list[np.ndarray]:
     """A route from `port_start` along `lane` to `port_end`: the lane with
     each end joined to its port (kfactory's `route_bundle` with a backbone)."""
     p1, a1 = port_start
@@ -247,7 +258,7 @@ def _join(cells: Any, port_start: Any, port_end: Any, lane: Any) -> Any:
     return _dedupe([p1, *head, *middle, *reversed(tail), p2])
 
 
-def _dedupe(points: Sequence[np.ndarray] | np.ndarray) -> Any:
+def _dedupe(points: Sequence[np.ndarray] | np.ndarray) -> list[np.ndarray]:
     kept = []
     for point in points:
         if not kept or np.hypot(*(point - kept[-1])) > 1e-9:
@@ -265,7 +276,7 @@ def _dedupe(points: Sequence[np.ndarray] | np.ndarray) -> Any:
     return result
 
 
-def _fits(cells: Any, points: Sequence[np.ndarray] | np.ndarray) -> bool:
+def _fits(cells: _Cells, points: Sequence[np.ndarray] | np.ndarray) -> bool:
     """Whether every segment holds the bends at both of its ends (estimated)."""
     effs = [0.0]
     for a, b, c in zip(points, points[1:], points[2:]):
@@ -279,18 +290,18 @@ def _fits(cells: Any, points: Sequence[np.ndarray] | np.ndarray) -> bool:
 
 def _place(
     component: _gdsf.Component,
-    cells: Any,
+    cells: _Cells,
     points: Sequence[np.ndarray] | np.ndarray,
-    straight_ports: Any,
-    bend_ports: Any,
-) -> Any:
+    straight_ports: tuple[str, str],
+    bend_ports: tuple[str, str],
+) -> list[tuple[gf.Instance, str, str]]:
     """Place one route's straights and bends along `points`, as kfactory's
     all-angle `route`, with off-grid references."""
     instances = []
     position = points[0]
     heading = _angle_of(points[1] - points[0])
 
-    def put(cell: _gdsf.Component, entry: Any, exit_: Any) -> None:
+    def put(cell: _gdsf.Component, entry: str, exit_: str) -> None:
         nonlocal position, heading
         ports = {port.name: port for port in cell.ports}
         port_in, port_out = ports[entry], ports[exit_]
@@ -337,8 +348,11 @@ def _place(
 
 
 def _auto_backbone(
-    cells: Any, poses1: Any, poses2: Any, offsets: Sequence[float]
-) -> Any:
+    cells: _Cells,
+    poses1: list[tuple[np.ndarray, float]],
+    poses2: list[tuple[np.ndarray, float]],
+    offsets: Sequence[float],
+) -> list[np.ndarray] | None:
     """A trunk for a bundle with a common start and end direction, or `None`.
 
     The trunk leaves along the start ports' direction through their centroid
@@ -357,7 +371,7 @@ def _auto_backbone(
     n1 = _left(d1)
     n2 = _left(-d2)  # left of travel at the end, where the route moves along -d2
 
-    def jog(lateral: Any) -> Any:
+    def jog(lateral: float) -> float:
         """The run an S-bend of `lateral` takes, at up to 45 degrees."""
         lateral = abs(lateral)
         if lateral < 1e-9:
@@ -369,7 +383,13 @@ def _auto_backbone(
             math.radians(angle)
         )
 
-    def reach(poses: Any, centre: Any, d: Any, n: int, lane_offsets: Any) -> Any:
+    def reach(
+        poses: list[tuple[np.ndarray, float]],
+        centre: np.ndarray,
+        d: np.ndarray,
+        n: np.ndarray,
+        lane_offsets: Sequence[float],
+    ) -> float:
         front = max(float((p - centre) @ d) for p, _ in poses)
         need = max(
             jog(float((p - centre) @ n) - o) for (p, _), o in zip(poses, lane_offsets)
@@ -482,7 +502,7 @@ def route_bundle_all_angle(
     poses2 = [_port_pose(port) for port in ports2]
     cells_by_width = {}
 
-    def cells_for(width: float) -> Any:
+    def cells_for(width: float) -> _Cells:
         if width not in cells_by_width:
             cells_by_width[width] = _Cells(straight, bend, cross_section, width)
         return cells_by_width[width]

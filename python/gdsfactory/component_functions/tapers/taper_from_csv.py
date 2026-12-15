@@ -1,7 +1,5 @@
 """tapers.taper_from_csv: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._taper_data import TAPERS
@@ -55,7 +53,9 @@ def taper_from_csv(
     return c
 
 
-def _csv_taper(cell_name: str, table: Any, *, taper_from_csv: Any) -> gf.Component:
+def _csv_taper(
+    cell_name: str, table: str, *, taper_from_csv: gt.ComponentSpecOrComponent
+) -> gf.Component:
     c = gf.Component(cell_name)
     c.add_ports((c << gf.get_cell(taper_from_csv)(name=table)).ports)
     # gdsfactory flattens here, so the netlist records no instances.

@@ -2,22 +2,17 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._gdsf import Component
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
+from gdsfactory.component import container
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from gdsfactory.component import Instance
     from gdsfactory.typings import ComponentSpec, Coordinate, LayerSpecs
 
-
-from functools import partial
-
-from gdsfactory._gdsf import Component
-from gdsfactory._migration import mirrors
-from gdsfactory.component import container
 
 __all__ = [
     "add_padding",
@@ -145,7 +140,7 @@ add_padding_to_size_container = partial(container, function=add_padding_to_size)
 )
 def get_padding_points(
     component: Annotated[
-        Component | Instance | Any,
+        Component | Instance,
         MirrorTypeDivergence(
             "gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference; gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell; gdsfactory10 has no kfactory type (ComponentBase | ComponentReference | kf.kcell.ProtoKCell[float, Any])"
         ),

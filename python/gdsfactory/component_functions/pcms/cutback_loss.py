@@ -1,7 +1,6 @@
 """pcms.cutback_loss: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -14,7 +13,7 @@ def cutback_loss_spirals(
     loss: Sequence[float] = (4.0, 7.0, 10.0),
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     loss_dB_per_m: float = 300,
-) -> list[Any]:
+) -> list[gf.Component]:
     """Returns a list of spirals.
 
     Args:

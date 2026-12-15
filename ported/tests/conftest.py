@@ -6,7 +6,7 @@ import warnings
 from collections.abc import Callable
 from functools import partial
 from types import SimpleNamespace
-from typing import Any, Literal
+from typing import Literal
 
 import gdsfactory as gf
 import gdsfactory.config as gdsf_config
@@ -33,7 +33,7 @@ _REPO = _SUITE.parent.parent
 _MODULE = pathlib.Path(gf.__file__).resolve().parent
 
 
-def _klayout_lyp() -> Any:
+def _klayout_lyp() -> pathlib.Path:
     """The KLayout layer-properties file the ported tech tests load.
 
     gdsfactory10 ships no `.lyp` (its generic tech is `gdsfactory.gpdk`), so the harness uses
@@ -75,8 +75,7 @@ if _worker:
 else:
     GDSDIR_TEMP = pathlib.Path(tempfile.gettempdir()) / "gdsf-tests"
 
-gdsf_config.PATH = PATH
-gdsf_config.GDSDIR_TEMP = GDSDIR_TEMP
+vars(gdsf_config).update(PATH=PATH, GDSDIR_TEMP=GDSDIR_TEMP)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -138,7 +137,7 @@ def _layout_xor(
 @pytest.fixture
 def gds_regression(
     file_regression: FileRegressionFixture,
-) -> Callable[[kf.ProtoTKCell[Any]], None]:
+) -> Callable[[kf.ProtoTKCell[object]], None]:
     """Regression test fixture that compares the entire GDS file, not just shapes.
 
     Uses file_regression to store/compare raw GDS bytes, with XOR-based
@@ -152,7 +151,7 @@ def gds_regression(
     )
 
     def _check(
-        c: kf.ProtoTKCell[Any],
+        c: kf.ProtoTKCell[object],
         tolerance: int = 0,
     ) -> None:
         c.kcl.layout.clear_meta_info()

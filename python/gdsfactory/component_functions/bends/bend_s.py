@@ -2,7 +2,8 @@
 
 import math
 from collections.abc import Callable, Sequence
-from typing import Any
+
+import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -194,7 +195,7 @@ def bend_s_offset(
     )
     angle = math.copysign(angle, offset)
 
-    def euler_points(sign: Any) -> list[tuple[float, float]]:
+    def euler_points(sign: float) -> list[tuple[float, float]] | np.ndarray:
         if angular_step is not None:
             return gf.path.euler(
                 radius=radius,
@@ -218,7 +219,7 @@ def bend_s_offset(
     return c
 
 
-def _quarter(angle: float) -> Any:
+def _quarter(angle: float) -> float:
     """`angle` snapped to the nearest quarter turn (gdsfactory9's
     `snap_angle`)."""
     return round(angle / 90.0) * 90.0
@@ -236,7 +237,7 @@ def bezier(
     start_angle: int | None = None,
     end_angle: int | None = None,
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
-    bend_radius_error_type: Any = None,
+    bend_radius_error_type: str | None = None,
     allow_min_radius_violation: bool = False,
     width: float | None = None,
     width_function: Callable[[float], float]

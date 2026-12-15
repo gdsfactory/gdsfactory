@@ -1,7 +1,5 @@
 """superconductors.optimal_step: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -43,7 +41,7 @@ def optimal_step(
         with its endpoints found by inverting the curve.
     """
 
-    def step_points(eta: Any, width: float, a: float) -> Any:
+    def step_points(eta: float, width: complex, a: complex) -> tuple[float, float]:
         gamma = (a**2 + width**2) / (a**2 - width**2)
         w = np.exp(1j * eta)
         zeta = (
@@ -57,9 +55,12 @@ def optimal_step(
         return np.real(zeta), np.imag(zeta)
 
     def invert_step_point(
-        x_desired: int = -10, y_desired: Any = None, width: float = 1, a: float = 2
-    ) -> Any:
-        def error(eta: Any) -> float:
+        x_desired: float = -10,
+        y_desired: float | None = None,
+        width: float = 1,
+        a: float = 2,
+    ) -> tuple[float, float]:
+        def error(eta: float) -> float:
             guessed_x, guessed_y = step_points(eta, width + 0j, a + 0j)
             if y_desired is None:
                 return (guessed_x - x_desired) ** 2

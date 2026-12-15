@@ -3,8 +3,7 @@
 The aliases map gdsfactory9's typing surface onto gdsfactory10's types. Where gdsfactory9
 names a kfactory/klayout type gdsfactory10 does not have (``kf.VInstance``,
 ``kf.DKCell``, ``kdb.DPoint``, a route) the alias falls back to the gdsfactory10 type
-that stands in for it, or to ``Any`` — the alternative is an import that raises
-(point 8).
+that stands in for it.
 """
 
 from __future__ import annotations
@@ -13,12 +12,12 @@ import pathlib
 from collections.abc import Callable, Sequence
 from enum import IntEnum
 from functools import partial
-from typing import Any, ClassVar, Literal, ParamSpec, TypedDict, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Literal, ParamSpec, TypedDict, TypeVar
 
 import numpy as np
 
 from gdsfactory import kdb, kf
-from gdsfactory._gdsf import Port, Ports
+from gdsfactory._gdsf import LayerValue, Port, Ports
 from gdsfactory.kf import DPin as Pin
 from gdsfactory.kf import LayerEnum, Pins
 
@@ -133,7 +132,7 @@ __all__ = [
 class ArrayMeta(type):
     """Metaclass giving `Array[t]` (gdsfactory9's pydantic `Array`)."""
 
-    def __getitem__(cls, t: float) -> Any:
+    def __getitem__(cls, t: np.typing.DTypeLike) -> type[TypedArray]:
         return type("Array", (TypedArray,), {"inner_type": t})
 
 
@@ -147,7 +146,7 @@ class TypedArray(np.ndarray):
     inner_type: ClassVar = np.float64
 
     @classmethod
-    def validate_type(cls, val: Any) -> Any:
+    def validate_type(cls, val: np.typing.ArrayLike) -> np.ndarray:
         return np.array(val, dtype=cls.inner_type)
 
 
@@ -213,7 +212,7 @@ Layer = tuple[int, int]
 Layers = Sequence[Layer]
 # gdsfactory's `LayerSpec` also admits a bare `int`, its KLayout layer index;
 # gdsfactory10 has no KLayout index, so a layer is a name or a `(layer, datatype)` pair.
-LayerSpec = Layer | str | LayerEnum
+LayerSpec = Layer | str | LayerValue
 LayerSpecs = Sequence[LayerSpec]
 
 Number = float | int
@@ -222,7 +221,9 @@ Coordinates = Sequence[Coordinate]
 # gdsfactory9 also admits kdb.DPoint; gdsfactory10 has no klayout point.
 WayPoints = Sequence[Coordinate]
 
-MaterialSpec = str | float | tuple[float, float] | Callable[..., Any] | np.ndarray
+MaterialSpec = (
+    str | float | tuple[float, float] | Callable[..., float | complex] | np.ndarray
+)
 
 WidthFunction = Callable[..., np.ndarray]
 OffsetFunction = Callable[[float], float]
@@ -256,8 +257,19 @@ Sparameters = dict[str, np.ndarray]
 
 # gdsfactory9 names kfactory's manhattan/all-angle route classes; gdsfactory10 has no
 # route type, so the element is left open.
-Route = Any
-RoutingStrategy = Callable[..., Sequence[Route]]
+if TYPE_CHECKING:
+    from gdsfactory._materializers import Spine as Route
+else:
+    # Importing materializers here would cycle through the component factories.
+    def __getattr__(name: str) -> type[Route]:
+        if name == "Route":
+            from gdsfactory._materializers import Spine
+
+            return Spine
+        raise AttributeError(name)
+
+
+RoutingStrategy = Callable[..., Sequence["Route"]]
 RoutingStrategies = dict[str, RoutingStrategy]
 
 MultiCrossSectionAngleSpec = Sequence[tuple[CrossSectionSpec, tuple[int, ...]]]
@@ -277,9 +289,11 @@ ComponentBaseFactory = Callable[..., component.ComponentBase]
 ComponentFactoryDict = dict[str, ComponentFactory]
 ComponentFactories = Sequence[ComponentFactory]
 
-ComponentSpec = str | ComponentFactory | dict[str, Any] | partial[component.Component]
+ComponentSpec = (
+    str | ComponentFactory | dict[str, object] | partial[component.Component]
+)
 ComponentAllAngleSpec = (
-    str | ComponentAllAngleFactory | dict[str, Any] | component.ComponentAllAngle
+    str | ComponentAllAngleFactory | dict[str, object] | component.ComponentAllAngle
 )
 ComponentSpecOrComponent = ComponentSpec | component.Component
 ComponentSpecs = Sequence[ComponentSpec]
@@ -295,12 +309,12 @@ ComponentOrReference = component.Component | component.Instance
 NameToFunctionDict = dict[str, ComponentFactory]
 
 ComponentSpecOrList = ComponentSpec | list[ComponentSpec]
-CellSpec = str | ComponentFactory | dict[str, Any]
-CellAllAngleSpec = str | ComponentAllAngleFactory | dict[str, Any]
+CellSpec = str | ComponentFactory | dict[str, object]
+CellAllAngleSpec = str | ComponentAllAngleFactory | dict[str, object]
 ComponentSpecDict = dict[str, ComponentSpec]
 
 LayerTransitions = dict[
-    LayerSpec | tuple[LayerEnum | Layer, LayerEnum | Layer], ComponentSpec
+    LayerSpec | tuple[LayerValue | Layer, LayerValue | Layer], ComponentSpec
 ]
 
 STEP_DIRECTIVES = {

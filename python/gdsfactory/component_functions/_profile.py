@@ -11,21 +11,25 @@ neither uses the cell's default.
 from __future__ import annotations
 
 import warnings
-from typing import Any
+from typing import TYPE_CHECKING
 
 import gdsfactory as gf
 from gdsfactory._migration import GdsfDeprecationWarning
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
 
 __all__ = ["resolve_profile"]
 
 
 def resolve_profile(
-    cross_section: Any = None,
+    cross_section: gt.CrossSectionSpec | None = None,
     *,
-    layer: Any = None,
+    layer: gt.LayerSpec | None = None,
     width: float | None = None,
-    default: Any = None,
-) -> Any:
+    default: gt.CrossSectionSpec | None = None,
+) -> gf.CrossSection:
     """Resolve a cell's profile from its `cross_section` or deprecated
     `layer`/`width`.
 
@@ -39,6 +43,8 @@ def resolve_profile(
         )
     if cross_section is not None:
         return gf.get_cross_section(cross_section)
+    if default is None:
+        raise ValueError("a default cross-section is required")
     base = gf.get_cross_section(default)
     if layer is not None or width is not None:
         warnings.warn(

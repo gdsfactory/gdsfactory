@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import collections.abc
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -36,7 +40,7 @@ def component(request: pytest.FixtureRequest) -> Component:
     return request.param()  # type: ignore[no-any-return]
 
 
-def test_gds(component: Component, gds_ref: Any) -> None:
+def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
     difftest(component, dirpath=gds_ref)
 
@@ -83,7 +87,9 @@ def test_settings(component: Component, data_regression: DataRegressionFixture) 
     ],
 )
 def test_add_fiber_array_bend_specs(
-    bend_factory: Any, expected_prefix: str, expected_p: float | None
+    bend_factory: collections.abc.Callable[..., gf.Component],
+    expected_prefix: str,
+    expected_p: float | None,
 ) -> None:
     c = gf.routing.add_fiber_array(
         gf.components.mmi2x2(),
@@ -128,7 +134,9 @@ def test_add_fiber_array_bend_specs(
         ),
     ],
 )
-def test_add_fiber_single_bend_specs(bend_factory: Any) -> None:
+def test_add_fiber_single_bend_specs(
+    bend_factory: collections.abc.Callable[..., gf.Component],
+) -> None:
     c = gf.routing.add_fiber_single(
         gf.components.mmi2x2(),
         bend=bend_factory(),

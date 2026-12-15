@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
 
 import gdsfactory as gf
 import numpy as np
@@ -612,7 +616,7 @@ def test_rotation_preserves_path_length(angle: float) -> None:
 
 
 @pytest.mark.parametrize("bend", [gf.path.arc, gf.path.euler])
-def test_small_radius_bend_stays_curved(bend: Any) -> None:
+def test_small_radius_bend_stays_curved(bend: Callable[..., gf.Path]) -> None:
     """Small-radius bends must keep enough points to be a curve, not a chord (#4557).
 
     The arc-length npoints formula underflows for small radii, so before the floor
@@ -625,7 +629,9 @@ def test_small_radius_bend_stays_curved(bend: Any) -> None:
 
 
 @pytest.mark.parametrize("bend", [gf.path.arc, gf.path.euler])
-def test_bend_npoints_floor_does_not_change_default_radius(bend: Any) -> None:
+def test_bend_npoints_floor_does_not_change_default_radius(
+    bend: Callable[..., gf.Path],
+) -> None:
     """The floor must not alter default-radius bends (arc-length count dominates)."""
     # radius=10 is the default; the arc-length count (>50) already dominates the
     # angular floor (19 points for a 90 degree bend), so geometry is unchanged.
@@ -633,7 +639,7 @@ def test_bend_npoints_floor_does_not_change_default_radius(bend: Any) -> None:
 
 
 @pytest.mark.parametrize("bend", [gf.path.arc, gf.path.euler])
-def test_bend_zero_angle_does_not_explode(bend: Any) -> None:
+def test_bend_zero_angle_does_not_explode(bend: Callable[..., gf.Path]) -> None:
     """A near-zero angle must not blow up npoints (the #4337 failure mode)."""
     assert len(bend(radius=0.5, angle=0).points) <= 3
     assert len(bend(radius=0.5, angle=1e-4).points) <= 5
@@ -644,7 +650,7 @@ def test_bend_explicit_npoints_is_honored() -> None:
     assert len(gf.path.arc(radius=0.5, angle=90, npoints=4).points) == 4
 
 
-def looploop(num_pts: int = 1000) -> npt.NDArray[np.signedinteger[Any]]:
+def looploop(num_pts: int = 1000) -> npt.NDArray[np.float64]:
     """Simple limacon looping curve."""
     t = np.linspace(-np.pi, 0, num_pts)
     r = 20 + 25 * np.sin(t)
@@ -721,7 +727,7 @@ def component(request: pytest.FixtureRequest) -> Component:
     return component_factory[request.param]()
 
 
-def test_gds(component: Component, gds_ref: Any) -> None:
+def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
     difftest(component, dirpath=gds_ref)
 

@@ -1,7 +1,5 @@
 """filters.awg: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -23,8 +21,8 @@ def _free_propagation_region(
     width2: float,
     length: float,
     wg_width: float,
-    inputs: Any,
-    outputs: Any,
+    inputs: int,
+    outputs: int,
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> gf.Component:
     layer, _ = core(cross_section)

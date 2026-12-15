@@ -1,7 +1,6 @@
 """shapes.rectangle: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -69,7 +68,7 @@ def _marker(
     layer: gt.LayerSpec,
     centered: bool,
     *,
-    rectangle: Any,
+    rectangle: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     c = gf.Component(name)
     c.add_ports(

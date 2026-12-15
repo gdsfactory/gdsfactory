@@ -7,7 +7,7 @@
 ## `gdsfactory.cross_section.heater.rib_heater_doped`
 
 ```python
-def rib_heater_doped(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.0, heater_gap: float = 0.8, layer_heater: LayerSpec = 'NPP', layer_slab: LayerSpec = 'SLAB90', slab_gap: float = 0.2, with_top_heater: bool = True, with_bot_heater: bool = True, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib_heater_doped(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.0, heater_gap: float = 0.8, layer_heater: LayerSpec = 'NPP', layer_slab: LayerSpec = 'SLAB90', slab_gap: float = 0.2, with_top_heater: bool = True, with_bot_heater: bool = True, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/heater.py:357`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/heater.py#L357)*
@@ -73,7 +73,7 @@ c.plot()
 ## `gdsfactory.cross_section.heater.rib_heater_doped_via_stack`
 
 ```python
-def rib_heater_doped_via_stack(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 1.0, heater_gap: float = 0.8, layer_slab: LayerSpec = 'SLAB90', layer_heater: LayerSpec = 'NPP', via_stack_width: float = 2.0, via_stack_gap: float = 0.8, layers_via_stack: LayerSpecs = ('NPP', 'VIAC'), bbox_offsets_via_stack: tuple[float, ...] = (0, -0.2), slab_gap: float = 0.2, slab_offset: float = 0, with_top_heater: bool = True, with_bot_heater: bool = True, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib_heater_doped_via_stack(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 1.0, heater_gap: float = 0.8, layer_slab: LayerSpec = 'SLAB90', layer_heater: LayerSpec = 'NPP', via_stack_width: float = 2.0, via_stack_gap: float = 0.8, layers_via_stack: LayerSpecs = ('NPP', 'VIAC'), bbox_offsets_via_stack: tuple[float, ...] = (0, -0.2), slab_gap: float = 0.2, slab_offset: float = 0, with_top_heater: bool = True, with_bot_heater: bool = True, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/heater.py:502`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/heater.py#L502)*
@@ -132,7 +132,7 @@ c.plot()
 ## `gdsfactory.cross_section.heater.strip_heater_doped`
 
 ```python
-def strip_heater_doped(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.0, heater_gap: float = 0.8, layers_heater: LayerSpecs = ('WG', 'NPP'), bbox_offsets_heater: tuple[float, ...] = (0, 0.1), sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip_heater_doped(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.0, heater_gap: float = 0.8, layers_heater: LayerSpecs = ('WG', 'NPP'), bbox_offsets_heater: tuple[float, ...] = (0, 0.1), sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/heater.py:242`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/heater.py#L242)*
@@ -181,7 +181,7 @@ c.plot()
 ## `gdsfactory.cross_section.heater.strip_heater_metal`
 
 ```python
-def strip_heater_metal(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.5, layer_heater: LayerSpec = 'HEATER', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip_heater_metal(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.5, layer_heater: LayerSpec = 'HEATER', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/heater.py:151`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/heater.py#L151)*
@@ -230,7 +230,7 @@ c.plot()
 ## `gdsfactory.cross_section.heater.strip_heater_metal_undercut`
 
 ```python
-def strip_heater_metal_undercut(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.5, trench_width: float = 6.5, trench_gap: float = 2.0, layer_heater: LayerSpec = 'HEATER', layer_trench: LayerSpec = 'DEEPTRENCH', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip_heater_metal_undercut(width: float = 0.5, layer: LayerSpec = 'WG', heater_width: float = 2.5, trench_width: float = 6.5, trench_gap: float = 2.0, layer_heater: LayerSpec = 'HEATER', layer_trench: LayerSpec = 'DEEPTRENCH', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
 *Source: [`python/gdsfactory/cross_section/heater.py:39`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/heater.py#L39)*
@@ -284,10 +284,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.l_wg_doped_with_trenches`
 
 ```python
-def l_wg_doped_with_trenches(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float = 0.0, gap_medium_doping: float | None = 0.5, gap_high_doping: float | None = 1.0, width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_low: LayerSpec = 'P', layer_mid: LayerSpec = 'PP', layer_high: LayerSpec = 'PPP', layer_via: Any | None = None, width_via: float = 1.0, layer_metal: Any | None = None, width_metal: float = 1.0, cladding_layers: Any | None = cladding_layers_optical, cladding_offsets: Any | None = cladding_offsets_optical, wg_marking_layer: Any | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def l_wg_doped_with_trenches(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float = 0.0, gap_medium_doping: float | None = 0.5, gap_high_doping: float | None = 1.0, width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_low: LayerSpec = 'P', layer_mid: LayerSpec = 'PP', layer_high: LayerSpec = 'PPP', layer_via: gt.LayerSpec | None = None, width_via: float = 1.0, layer_metal: gt.LayerSpec | None = None, width_metal: float = 1.0, cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical, cladding_offsets: Sequence[float] | None = cladding_offsets_optical, wg_marking_layer: gt.LayerSpec | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:869`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L869)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:870`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L870)*
 
 L waveguide PN doped cross_section.
 
@@ -344,10 +344,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.pin`
 
 ```python
-def pin(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', layers_via_stack1: LayerSpecs = ('PPP',), layers_via_stack2: LayerSpecs = ('NPP',), bbox_offsets_via_stack1: tuple[float, ...] = (0, -0.2), bbox_offsets_via_stack2: tuple[float, ...] = (0, -0.2), via_stack_width: float = 9.0, via_stack_gap: float = 0.55, slab_gap: float = -0.2, layer_via: Any | None = None, via_width: float = 1, via_offsets: tuple[float, ...] | None = None, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def pin(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', layers_via_stack1: LayerSpecs = ('PPP',), layers_via_stack2: LayerSpecs = ('NPP',), bbox_offsets_via_stack1: tuple[float, ...] = (0, -0.2), bbox_offsets_via_stack2: tuple[float, ...] = (0, -0.2), via_stack_width: float = 9.0, via_stack_gap: float = 0.55, slab_gap: float = -0.2, layer_via: gt.LayerSpec | None = None, via_width: float = 1, via_offsets: tuple[float, ...] | None = None, sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L44)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:45`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L45)*
 
 Rib PIN doped cross_section.
 
@@ -400,10 +400,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.pn`
 
 ```python
-def pn(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', gap_low_doping: float = 0.0, gap_medium_doping: float = 0.5, gap_high_doping: float = 1.0, offset_low_doping: float = 0.0, width_doping: float = 8.0, width_slab: float = 7.0, layer_p: Any | None = 'P', layer_pp: Any | None = 'PP', layer_ppp: Any | None = 'PPP', layer_n: Any | None = 'N', layer_np: Any | None = 'NP', layer_npp: Any | None = 'NPP', layer_via: Any | None = None, width_via: float = 1.0, layer_metal: Any | None = None, width_metal: float = 1.0, sections: Sections | None = None, cladding_layers: Any | None = None, cladding_offsets: Any | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def pn(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', gap_low_doping: float = 0.0, gap_medium_doping: float = 0.5, gap_high_doping: float = 1.0, offset_low_doping: float = 0.0, width_doping: float = 8.0, width_slab: float = 7.0, layer_p: gt.LayerSpec | None = 'P', layer_pp: gt.LayerSpec | None = 'PP', layer_ppp: gt.LayerSpec | None = 'PPP', layer_n: gt.LayerSpec | None = 'N', layer_np: gt.LayerSpec | None = 'NP', layer_npp: gt.LayerSpec | None = 'NPP', layer_via: gt.LayerSpec | None = None, width_via: float = 1.0, layer_metal: gt.LayerSpec | None = None, width_metal: float = 1.0, sections: Sections | None = None, cladding_layers: Sequence[gt.LayerSpec] | None = None, cladding_offsets: Sequence[float] | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:179`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L179)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:180`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L180)*
 
 Rib PN doped cross_section.
 
@@ -461,10 +461,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.pn_ge_detector_si_contacts`
 
 ```python
-def pn_ge_detector_si_contacts(width_si: float = 6.0, layer_si: LayerSpec = 'WG', width_ge: float = 3.0, layer_ge: LayerSpec = 'GE', gap_low_doping: float = 0.6, gap_medium_doping: float = 0.9, gap_high_doping: float = 1.1, width_doping: float = 8.0, layer_p: LayerSpec = 'P', layer_pp: LayerSpec = 'PP', layer_ppp: LayerSpec = 'PPP', layer_n: LayerSpec = 'N', layer_np: LayerSpec = 'NP', layer_npp: LayerSpec = 'NPP', layer_via: Any | None = None, width_via: float = 1.0, layer_metal: Any | None = None, cladding_layers: Any | None = cladding_layers_optical, cladding_offsets: Any | None = cladding_offsets_optical, offset: int = 0, layer: str = 'WG', components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def pn_ge_detector_si_contacts(width_si: float = 6.0, layer_si: LayerSpec = 'WG', width_ge: float = 3.0, layer_ge: LayerSpec = 'GE', gap_low_doping: float = 0.6, gap_medium_doping: float = 0.9, gap_high_doping: float = 1.1, width_doping: float = 8.0, layer_p: LayerSpec = 'P', layer_pp: LayerSpec = 'PP', layer_ppp: LayerSpec = 'PPP', layer_n: LayerSpec = 'N', layer_np: LayerSpec = 'NP', layer_npp: LayerSpec = 'NPP', layer_via: gt.LayerSpec | None = None, width_via: float = 1.0, layer_metal: gt.LayerSpec | None = None, cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical, cladding_offsets: Sequence[float] | None = cladding_offsets_optical, offset: int = 0, layer: str = 'WG', components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:1065`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L1065)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:1066`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L1066)*
 
 Linear Ge detector cross section based on a lateral p(i)n junction.
 
@@ -531,10 +531,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.pn_with_trenches`
 
 ```python
-def pn_with_trenches(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float = 0.0, gap_medium_doping: float | None = 0.5, gap_high_doping: float | None = 1.0, offset_low_doping: float = 0.0, width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_p: Any | None = 'P', layer_pp: Any | None = 'PP', layer_ppp: Any | None = 'PPP', layer_n: Any | None = 'N', layer_np: Any | None = 'NP', layer_npp: Any | None = 'NPP', layer_via: Any | None = None, width_via: float = 1.0, layer_metal: Any | None = None, width_metal: float = 1.0, cladding_layers: Any | None = cladding_layers_optical, cladding_offsets: Any | None = cladding_offsets_optical, wg_marking_layer: Any | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def pn_with_trenches(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float = 0.0, gap_medium_doping: float | None = 0.5, gap_high_doping: float | None = 1.0, offset_low_doping: float = 0.0, width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_p: gt.LayerSpec | None = 'P', layer_pp: gt.LayerSpec | None = 'PP', layer_ppp: gt.LayerSpec | None = 'PPP', layer_n: gt.LayerSpec | None = 'N', layer_np: gt.LayerSpec | None = 'NP', layer_npp: gt.LayerSpec | None = 'NPP', layer_via: gt.LayerSpec | None = None, width_via: float = 1.0, layer_metal: gt.LayerSpec | None = None, width_metal: float = 1.0, cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical, cladding_offsets: Sequence[float] | None = cladding_offsets_optical, wg_marking_layer: gt.LayerSpec | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:380`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L380)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:381`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L381)*
 
 Rib PN doped cross_section.
 
@@ -595,10 +595,10 @@ c.plot()
 ## `gdsfactory.cross_section.pn_junction.pn_with_trenches_asymmetric`
 
 ```python
-def pn_with_trenches_asymmetric(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float | tuple[float, float] = (0.0, 0.0), gap_medium_doping: float | tuple[float, float] | None = (0.5, 0.2), gap_high_doping: float | tuple[float, float] | None = (1.0, 0.8), width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_p: Any | None = 'P', layer_pp: Any | None = 'PP', layer_ppp: Any | None = 'PPP', layer_n: Any | None = 'N', layer_np: Any | None = 'NP', layer_npp: Any | None = 'NPP', layer_via: Any | None = None, width_via: float = 1.0, layer_metal: Any | None = None, width_metal: float = 1.0, cladding_layers: Any | None = cladding_layers_optical, cladding_offsets: Any | None = cladding_offsets_optical, wg_marking_layer: Any | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def pn_with_trenches_asymmetric(width: float = 0.5, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', gap_low_doping: float | tuple[float, float] = (0.0, 0.0), gap_medium_doping: float | tuple[float, float] | None = (0.5, 0.2), gap_high_doping: float | tuple[float, float] | None = (1.0, 0.8), width_doping: float = 8.0, slab_offset: float | None = 0.3, width_slab: float | None = None, width_trench: float = 2.0, layer_p: gt.LayerSpec | None = 'P', layer_pp: gt.LayerSpec | None = 'PP', layer_ppp: gt.LayerSpec | None = 'PPP', layer_n: gt.LayerSpec | None = 'N', layer_np: gt.LayerSpec | None = 'NP', layer_npp: gt.LayerSpec | None = 'NPP', layer_via: gt.LayerSpec | None = None, width_via: float = 1.0, layer_metal: gt.LayerSpec | None = None, width_metal: float = 1.0, cladding_layers: Sequence[gt.LayerSpec] | None = cladding_layers_optical, cladding_offsets: Sequence[float] | None = cladding_offsets_optical, wg_marking_layer: gt.LayerSpec | None = None, sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/pn_junction.py:615`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L615)*
+*Source: [`python/gdsfactory/cross_section/pn_junction.py:616`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/pn_junction.py#L616)*
 
 Rib PN doped cross_section with asymmetric dimensions left and right.
 
@@ -658,10 +658,10 @@ c.plot()
 ## `gdsfactory.cross_section.presets.heater_metal`
 
 ```python
-def heater_metal(width: float = 2.5, layer: LayerSpec = 'HEATER', radius: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
+def heater_metal(width: float = 2.5, layer: LayerSpec = 'HEATER', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:1210`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1210)*
+*Source: [`python/gdsfactory/cross_section/presets.py:1212`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1212)*
 
 Return Metal Strip cross_section.
 
@@ -694,10 +694,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.l_with_trenches`
 
 ```python
-def l_with_trenches(width: float = 0.5, width_trench: float = 2.0, width_slab: float = 7.0, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', mirror: bool = False, sections: Sections | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def l_with_trenches(width: float = 0.5, width_trench: float = 2.0, width_slab: float = 7.0, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', mirror: bool = False, sections: Sections | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:804`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L804)*
+*Source: [`python/gdsfactory/cross_section/presets.py:806`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L806)*
 
 Return CrossSection of l waveguide defined by trenches.
 
@@ -744,10 +744,10 @@ c.plot()
 ## `gdsfactory.cross_section.presets.metal1`
 
 ```python
-def metal1(width: float = 10, layer: LayerSpec = 'M1', radius: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
+def metal1(width: float = 10, layer: LayerSpec = 'M1', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:914`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L914)*
+*Source: [`python/gdsfactory/cross_section/presets.py:916`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L916)*
 
 Return Metal Strip cross_section.
 
@@ -780,10 +780,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.metal2`
 
 ```python
-def metal2(width: float = 10, layer: LayerSpec = 'M2', radius: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
+def metal2(width: float = 10, layer: LayerSpec = 'M2', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:987`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L987)*
+*Source: [`python/gdsfactory/cross_section/presets.py:989`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L989)*
 
 Return Metal Strip cross_section.
 
@@ -816,10 +816,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.metal3`
 
 ```python
-def metal3(width: float = 10, layer: LayerSpec = 'M3', radius: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
+def metal3(width: float = 10, layer: LayerSpec = 'M3', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'electrical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:1060`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1060)*
+*Source: [`python/gdsfactory/cross_section/presets.py:1062`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1062)*
 
 Return Metal Strip cross_section.
 
@@ -852,10 +852,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.nitride`
 
 ```python
-def nitride(width: float = 1.0, layer: LayerSpec = 'WGN', radius: float = radius_nitride, radius_min: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def nitride(width: float = 1.0, layer: LayerSpec = 'WGN', radius: float = radius_nitride, radius_min: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:354`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L354)*
+*Source: [`python/gdsfactory/cross_section/presets.py:356`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L356)*
 
 Return Strip cross_section.
 
@@ -888,10 +888,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.npp`
 
 ```python
-def npp(width: float = 0.5, layer: LayerSpec = 'NPP', radius: float | None = None, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def npp(width: float = 0.5, layer: LayerSpec = 'NPP', radius: float | None = None, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:1283`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1283)*
+*Source: [`python/gdsfactory/cross_section/presets.py:1285`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L1285)*
 
 Return Doped NPP cross_section.
 
@@ -924,10 +924,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.rib`
 
 ```python
-def rib(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = radius_rib, radius_min: float | None = 7, cladding_layers: LayerSpecs = ('SLAB90',), cladding_offsets: Floats = (3,), offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = (0.05,), name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = radius_rib, radius_min: float | None = 7, cladding_layers: LayerSpecs = ('SLAB90',), cladding_offsets: Floats = (3,), offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = (0.05,), name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:134`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L134)*
+*Source: [`python/gdsfactory/cross_section/presets.py:136`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L136)*
 
 Return Rib cross_section.
 
@@ -960,10 +960,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.rib2`
 
 ```python
-def rib2(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', radius: float = radius_rib, radius_min: float | None = None, width_slab: float = 6, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib2(width: float = 0.5, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', radius: float = radius_rib, radius_min: float | None = None, width_slab: float = 6, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:278`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L278)*
+*Source: [`python/gdsfactory/cross_section/presets.py:280`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L280)*
 
 Return Rib cross_section.
 
@@ -997,10 +997,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.rib_bbox`
 
 ```python
-def rib_bbox(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = radius_rib, radius_min: float | None = None, bbox_layers: LayerSpecs = ('SLAB90',), bbox_offsets: Floats = (3,), offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib_bbox(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = radius_rib, radius_min: float | None = None, bbox_layers: LayerSpecs = ('SLAB90',), bbox_offsets: Floats = (3,), offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:206`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L206)*
+*Source: [`python/gdsfactory/cross_section/presets.py:208`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L208)*
 
 Return Rib cross_section.
 
@@ -1033,10 +1033,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.rib_with_trenches`
 
 ```python
-def rib_with_trenches(width: float = 0.5, width_trench: float = 2.0, slab_offset: float | None = 0.3, width_slab: float | None = None, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', wg_marking_layer: LayerSpec = 'WG_ABSTRACT', sections: Sections | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, simplify_slab: float | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def rib_with_trenches(width: float = 0.5, width_trench: float = 2.0, slab_offset: float | None = 0.3, width_slab: float | None = None, layer: LayerSpec = 'WG', layer_trench: LayerSpec = 'DEEP_ETCH', wg_marking_layer: LayerSpec = 'WG_ABSTRACT', sections: Sections | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, simplify_slab: float | None = None, radius: float | None = None, radius_min: float | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:689`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L689)*
+*Source: [`python/gdsfactory/cross_section/presets.py:691`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L691)*
 
 Return CrossSection of rib waveguide defined by trenches.
 
@@ -1084,10 +1084,10 @@ c.plot()
 ## `gdsfactory.cross_section.presets.slot`
 
 ```python
-def slot(width: float = 0.5, layer: LayerSpec = 'WG_ABSTRACT', slot_width: float = 0.04, rail_layer: LayerSpec = 'WG', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def slot(width: float = 0.5, layer: LayerSpec = 'WG_ABSTRACT', slot_width: float = 0.04, rail_layer: LayerSpec = 'WG', sections: Sections | None = None, radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:581`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L581)*
+*Source: [`python/gdsfactory/cross_section/presets.py:583`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L583)*
 
 Return CrossSection Slot (with an etched region in the center).
 
@@ -1131,10 +1131,10 @@ c.plot()
 ## `gdsfactory.cross_section.presets.strip`
 
 ```python
-def strip(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, sections: Any = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip(width: float = 0.5, layer: LayerSpec = 'WG', radius: float = 10.0, radius_min: float = 3.5, offset: int = 0, sections: gf.cross_section.Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:62`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L62)*
+*Source: [`python/gdsfactory/cross_section/presets.py:64`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L64)*
 
 Return Strip cross_section.
 
@@ -1167,10 +1167,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.strip_nitride_tip`
 
 ```python
-def strip_nitride_tip(width: float = 1.0, layer: LayerSpec = 'WGN', layer_silicon: LayerSpec = 'WG', width_tip_nitride: float = 0.2, width_tip_silicon: float = 0.1, radius: float = radius_nitride, radius_min: float | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip_nitride_tip(width: float = 1.0, layer: LayerSpec = 'WGN', layer_silicon: LayerSpec = 'WG', width_tip_nitride: float = 0.2, width_tip_silicon: float = 0.1, radius: float = radius_nitride, radius_min: float | None = None, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:501`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L501)*
+*Source: [`python/gdsfactory/cross_section/presets.py:503`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L503)*
 
 Return the end of the nitride tip.
 
@@ -1205,10 +1205,10 @@ Returns:
 ## `gdsfactory.cross_section.presets.strip_rib_tip`
 
 ```python
-def strip_rib_tip(width: float = 0.5, width_tip: float = 0.2, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', radius: float = 10.0, radius_min: float | None = 5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Any = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Any = None, cladding_centers: Any = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: Any = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[Any, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
+def strip_rib_tip(width: float = 0.5, width_tip: float = 0.2, layer: LayerSpec = 'WG', layer_slab: LayerSpec = 'SLAB90', radius: float = 10.0, radius_min: float | None = 5, offset: int = 0, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: LayerSpecs | None = None, bbox_offsets: Sequence[float] | None = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: Sequence[float] | None = None, cladding_centers: Sequence[float] | None = None, cladding_simplify: float | Floats | None = None, name: str | None = None, kcl: _gdsf.KCLayout | None = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None, domain: Annotated[str, MirrorAdded] = 'optical') -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/presets.py:426`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L426)*
+*Source: [`python/gdsfactory/cross_section/presets.py:428`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/presets.py#L428)*
 
 Return Rib tip cross_section.
 
@@ -1242,10 +1242,10 @@ Returns:
 ## `gdsfactory.cross_section.utils.cross_section`
 
 ```python
-def cross_section(width: float | WidthFunction = 0.5, offset: float | OffsetFunction = 0, layer: LayerSpec = 'WG', sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: Annotated[LayerSpecs | None, MirrorAlternative('gdsfactory.add_padding(layers=)')] = None, bbox_offsets: Annotated[Floats | None, MirrorAlternative('gdsfactory.add_padding(default=)')] = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: float | Floats | None = None, cladding_centers: float | Floats | None = None, cladding_simplify: float | Floats | None = None, radius: Annotated[float | None, MirrorRemoved('radius is a materializer property')] = None, radius_min: float | None = None, name: str | None = None, kcl: Annotated[Any, MirrorAdded] = None, domain: Annotated[str | None, MirrorAdded] = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None) -> CrossSection
+def cross_section(width: float | WidthFunction = 0.5, offset: float | OffsetFunction = 0, layer: LayerSpec = 'WG', sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: Annotated[LayerSpecs | None, MirrorAlternative('gdsfactory.add_padding(layers=)')] = None, bbox_offsets: Annotated[Floats | None, MirrorAlternative('gdsfactory.add_padding(default=)')] = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: float | Floats | None = None, cladding_centers: float | Floats | None = None, cladding_simplify: float | Floats | None = None, radius: Annotated[float | None, MirrorRemoved('radius is a materializer property')] = None, radius_min: float | None = None, name: str | None = None, kcl: Annotated[_gdsf.KCLayout | None, MirrorAdded] = None, domain: Annotated[str | None, MirrorAdded] = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:143`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L143)*
+*Source: [`python/gdsfactory/cross_section/utils.py:142`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L142)*
 
 Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
 
@@ -1297,7 +1297,7 @@ gf.components.straight(length=10, cross_section=xs).plot()
 def get_cross_sections(modules: Sequence[ModuleType] | ModuleType, verbose: bool = False) -> dict[str, CrossSectionFactory]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:562`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L562)*
+*Source: [`python/gdsfactory/cross_section/utils.py:563`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L563)*
 
 Collect profile factories from modules, as gdsfactory9's.
 
@@ -1318,10 +1318,10 @@ len(get_cross_sections(cs))
 ## `gdsfactory.cross_section.utils.get_port_cross_section`
 
 ```python
-def get_port_cross_section(width: float, layer: LayerSpec, kcl: Any = None, *, offset: float = 0) -> CrossSection
+def get_port_cross_section(width: float, layer: LayerSpec, kcl: _gdsf.KCLayout | None = None, *, offset: float = 0) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:487`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L487)*
+*Source: [`python/gdsfactory/cross_section/utils.py:488`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L488)*
 
 A port profile of `width` on `layer`, as gdsfactory9's.
 
@@ -1346,10 +1346,10 @@ get_port_cross_section(width=0.5, layer=(1, 0)).width
 ## `gdsfactory.cross_section.utils.is_cross_section`
 
 ```python
-def is_cross_section(name: str, obj: Any, verbose: bool = False) -> bool
+def is_cross_section(name: str, obj: object, verbose: bool = False) -> bool
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:519`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L519)*
+*Source: [`python/gdsfactory/cross_section/utils.py:520`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L520)*
 
 Whether an object is a cross-section factory, as gdsfactory9's.
 
@@ -1375,10 +1375,10 @@ is_cross_section("strip", gf.cross_section.strip)
 ## `gdsfactory.cross_section.utils.section_cross_section`
 
 ```python
-def section_cross_section(section: Any, kcl: Any = None) -> tuple[CrossSection, float]
+def section_cross_section(section: SectionSpec, kcl: _gdsf.KCLayout | None = None) -> tuple[CrossSection, float]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:593`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L593)*
+*Source: [`python/gdsfactory/cross_section/utils.py:594`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L594)*
 
 A strip's own profile and transverse origin, as gdsfactory9's.
 
@@ -1405,7 +1405,7 @@ xs, offset = section_cross_section(((1, 0), -0.25, 0.25))
 def validate_radius(xs: CrossSection, radius: float, error_type: str | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:622`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L622)*
+*Source: [`python/gdsfactory/cross_section/utils.py:625`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L625)*
 
 Check a bend against the profile's design radius, as gdsfactory9's.
 
@@ -1433,7 +1433,7 @@ validate_radius(gf.cross_section.strip(), radius=10.0)
 def with_width(xs: CrossSection, width: float) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:659`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L659)*
+*Source: [`python/gdsfactory/cross_section/utils.py:662`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L662)*
 
 Replace the main width, keeping auxiliary strips, as gdsfactory9's.
 

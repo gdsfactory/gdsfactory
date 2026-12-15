@@ -48,15 +48,17 @@ def get_spine_families() -> list[str]:
 ```
 
 ```gdsf
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Callable, Iterator
 
 import gdsfactory as gf
 
 
 def iter_spines(
-    *, min_length: int = 0, max_length: int = 100, return_condition: Any = None
-) -> Iterator[Any]:
+    *,
+    min_length: int = 0,
+    max_length: int = 100,
+    return_condition: "Callable[[np.ndarray], bool] | None" = None,
+) -> Iterator[np.ndarray]:
     def _return_condition(spine: np.ndarray) -> "bool":
         if len(spine) < min_length:
             return False
@@ -74,8 +76,11 @@ def iter_spines(
 
 @cache
 def get_spines(
-    *, min_length: int = 0, max_length: int = 100, return_condition: Any = None
-) -> list[Any]:
+    *,
+    min_length: int = 0,
+    max_length: int = 100,
+    return_condition: "Callable[[np.ndarray], bool] | None" = None,
+) -> list[np.ndarray]:
     return list(
         iter_spines(
             min_length=min_length,
@@ -137,7 +142,6 @@ plot_spines(spine)
 # angle; only right angles are supported here, so it returns the built-in
 # 90-degree crossing.
 
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -194,15 +198,15 @@ prefer_narrower = lambda xs: -xs.width
 def place_manhattan(
     c: "gf.Component",
     spine: "gf.Spine | list[gf.Spine]",
-    crossing: Any,
-    sbend: Any,
+    crossing: "Callable[[float], gf.Component]",
+    sbend: "Callable[[float], gf.Component]",
     bend: "gf.Component",
-    bend_reflected: Any,
-    transition: Any,
+    bend_reflected: "gf.Component | None",
+    transition: "Callable[[gf.CrossSection, gf.CrossSection], gf.Component]",
     straight: "gt.ComponentFactory",
     *,
-    max_offset: Any,
-    prefer: Any = prefer_narrower,
+    max_offset: "float | Callable[[float], float]",
+    prefer: "Callable[[gf.CrossSection], float]" = prefer_narrower,
 ) -> "list[gf.Spine]":
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.
@@ -226,8 +230,6 @@ def place_manhattan(
 ```
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 

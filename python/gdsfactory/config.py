@@ -18,9 +18,9 @@ hands it back, warning once per name, while gdsfactory10 itself never reads it.
 from __future__ import annotations
 
 import os
+import typing
 import warnings
 from enum import Enum, auto
-from typing import Any
 
 from gdsfactory._migration import GdsfDivergenceWarning, mirrors
 from gdsfactory._removed import module_getattr, removed
@@ -138,15 +138,18 @@ class _Conf:
     is applied by the host *before* the PDK imports, never read from here.
     """
 
+    _values: dict[str, object]
+    _warned: set[str]
+
     def __init__(self) -> None:
         object.__setattr__(self, "_values", {})
         object.__setattr__(self, "_warned", set())
 
-    def __setattr__(self, name: str, value: Any) -> None:
+    def __setattr__(self, name: str, value: object) -> None:
         self._values[name] = value
         self._warn(name, "set")
 
-    def __getattr__(self, name: str) -> Any:
+    def __getattr__(self, name: str) -> object:
         # `__getattr__` runs only for a name not found normally. A dunder must
         # raise (pickling, `copy`, the REPL), never read back as `None`.
         if name.startswith("__") and name.endswith("__"):
@@ -179,7 +182,7 @@ class _Conf:
             )
         warnings.warn(message, GdsfDivergenceWarning, stacklevel=3)
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> dict[str, object]:
         """The values that were set, as a plain dict."""
         return dict(object.__getattribute__(self, "_values"))
 
@@ -225,5 +228,5 @@ def get_number_of_cores() -> int:
         return os.cpu_count() or 1
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)

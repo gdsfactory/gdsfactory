@@ -3,26 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorTypeDivergence
-
-if TYPE_CHECKING:
-    from typing import Sequence
-
-    from numpy.typing import NDArray
-
-    from gdsfactory.typings import Coordinates
-
-
-from typing import Any
+from typing import TYPE_CHECKING, Annotated, Unpack, overload
 
 import numpy as np
 
+from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component, Instance
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 from gdsfactory._removed import module_getattr, removed
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+    from gdsfactory._cell import _Cell, _CellOptions, _Factory
+    from gdsfactory.routing.route_bundle import Route as Route
+    from gdsfactory.typings import Coordinates
+
 
 __all__ = [
     "AddPortError",
@@ -55,10 +51,6 @@ ComponentAllAngle = Component
 
 ComponentBase = Component
 """gdsfactory9's component base; gdsfactory10 has one component type."""
-
-
-Route = Any
-"""A route; gdsfactory names a kfactory route, gdsfactory10 the materialized geometry."""
 
 
 @mirrors(
@@ -317,9 +309,19 @@ def boolean_xor(
 class _LazyCellWithoutValidator:
     """gdsfactory9's `cell_without_validator`; forwards to `gdsfactory.cell`."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+    @overload
+    def __call__(self, func: _Factory, /) -> _Cell: ...
+    @overload
+    def __call__(
+        self, **kwargs: Unpack[_CellOptions]
+    ) -> Callable[[_Factory], _Cell]: ...
+    def __call__(
+        self, *args: _Factory, **kwargs: Unpack[_CellOptions]
+    ) -> _Cell | Callable[[_Factory], _Cell]:
         from gdsfactory._cell import cell
 
+        if not args:
+            return cell(**kwargs)
         return cell(*args, **kwargs)
 
 
@@ -329,9 +331,9 @@ cell_without_validator = _LazyCellWithoutValidator()
 
 def container(
     component: _gdsf.Component,
-    function: Callable[..., Any] | None = None,
+    function: Callable[..., object] | None = None,
     copy_ports: bool = True,
-    **kwargs: Any,
+    **kwargs: object,
 ) -> _gdsf.Component:
     """A new component holding a reference to `component`, as gdsfactory9's.
 
@@ -428,7 +430,9 @@ def copy(
 
 
 @mirrors("gdsfactory.component.ensure_tuple_of_tuples")
-def ensure_tuple_of_tuples(points: Any) -> tuple[tuple[float, float], ...]:
+def ensure_tuple_of_tuples(
+    points: np.ndarray | Sequence[Sequence[float]],
+) -> Sequence[Sequence[float]]:
     """Points as a tuple of `(x, y)` tuples, as gdsfactory9's.
 
     Args:
@@ -455,8 +459,8 @@ def ensure_tuple_of_tuples(points: Any) -> tuple[tuple[float, float], ...]:
 
 @mirrors("gdsfactory.component.nets_to_connections")
 def nets_to_connections(
-    nets: list[dict[str, Any]],
-    connections: dict[str, Any],
+    nets: list[dict[str, str]],
+    connections: dict[str, str],
 ) -> dict[str, str]:
     """Merge a netlist's nets into a connections dict, as gdsfactory9's.
 
@@ -597,5 +601,9 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> type[Route]:
+    if name == "Route":
+        from gdsfactory.routing.route_bundle import Route
+
+        return Route
     return module_getattr(__name__, name)

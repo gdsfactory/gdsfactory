@@ -10,13 +10,21 @@ from __future__ import annotations
 
 import inspect
 import threading
+import typing
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import FunctionType
-from typing import Any, cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
 
 # The sole native numerical contract used by a bare declaration.
 _DEFAULT_ENGINE = "circulox"
+
+
+_T = typing.TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -28,7 +36,7 @@ class ModelDecl:
     #: The engine whose model convention the function follows.
     engine: str
     #: The decorated function.
-    func: object
+    func: Callable[..., object]
     #: The function's parameter names, in order.
     parameters: tuple[str, ...]
     #: The file the declaration was made in, when it is a source file.
@@ -52,15 +60,15 @@ _lock = threading.Lock()
 
 
 def model(
-    func: Callable[..., Any] | None = None,
+    func: Callable[..., _T] | None = None,
     *,
     engine: str = _DEFAULT_ENGINE,
     name: str | None = None,
-    cells: Any = None,
+    cells: Sequence[str] | None = None,
     ports: dict[str, object] | None = None,
-    symbol: Any = None,
+    symbol: str | None = None,
     source: str | None = None,
-) -> Any:
+) -> Callable[..., object]:
     """Declare a model for an engine.
 
     Use `@gdsfactory.model(engine="circulox")` or, bare, `@gdsfactory.model`. `engine` names the
@@ -132,7 +140,7 @@ def models(engine: str | None = None) -> list[ModelDecl]:
     return sorted(declarations, key=lambda decl: decl.name)
 
 
-def lookup(definition: str, engine: str | None = None) -> object | None:
+def lookup(definition: str, engine: str | None = None) -> Callable[..., object] | None:
     """The model function declared for `definition`, or `None`.
 
     `definition` is matched by its exact qualified name first, then, when that

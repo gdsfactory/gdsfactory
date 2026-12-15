@@ -9,21 +9,22 @@ importing the SDK library when a short name is not otherwise resolvable.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    import gdsfactory.typings as gt
-
 import importlib
 import importlib.machinery
 import importlib.util
 import sys
-from typing import Any
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
+
+import numpy.typing as npt
 
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component
 from gdsfactory._gdsf import extrude as _rust_extrude
 from gdsfactory._session import _store
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
 
 
 def _resolve_cell_name(name: str) -> str:
@@ -73,11 +74,45 @@ def _resolve_cross_section_name(name: str) -> str:
     return _gdsf.resolve_cross_section_name(name)
 
 
+def _overrides(values: dict[str, object]) -> dict[str, object] | None:
+    overrides = values.pop("settings", None)
+    if overrides is not None and not isinstance(overrides, dict):
+        raise TypeError("component settings must be a dictionary")
+    return overrides
+
+
+def _spec_settings(spec: dict[str, object], key: str = "settings") -> dict[str, object]:
+    data = spec.get(key) or {}
+    if not isinstance(data, dict):
+        raise TypeError(f"{key} must be a dictionary")
+    return dict(data)
+
+
+def _is_component_spec(value: object) -> TypeGuard[gt.ComponentSpecOrComponent]:
+    return isinstance(value, (str, dict, Component)) or callable(value)
+
+
+def _spec_name(spec: dict[str, object]) -> gt.ComponentSpecOrComponent:
+    name = spec.get("component") or spec.get("function")
+    if name is None:
+        raise ValueError(f"neither 'component' nor 'function' in {spec!r}")
+    if not _is_component_spec(name):
+        raise TypeError(f"invalid component specification: {name!r}")
+    return name
+
+
+def _definition(reference: dict[str, object]) -> str:
+    name = reference["definition"]
+    if not isinstance(name, str):
+        raise TypeError("a component definition must be a name")
+    return name
+
+
 def get_component(
     component: gt.ComponentSpecOrComponent,
-    *args: Any,
-    settings: dict[str, Any] | None = None,
-    **kwargs: Any,
+    *args: object,
+    settings: dict[str, object] | None = None,
+    **kwargs: object,
 ) -> _gdsf.Component:
     """Resolve a cell factory and call it, returning its `Component`.
 
@@ -101,13 +136,11 @@ def get_component(
         if "definition" in component:
             return _resolve_component_reference(component, args, kwargs, settings)
         _check_spec_keys(component, component_settings)
-        name = component.get("component") or component.get("function")
-        if name is None:
-            raise ValueError(f"neither 'component' nor 'function' in {component!r}")
-        merged = dict(component.get("settings") or {})
+        name = _spec_name(component)
+        merged = _spec_settings(component)
         merged.update(kwargs)
         merged.update(settings or {})
-        return get_component(name, *args, **merged)
+        return get_component(name, *args, settings=_overrides(merged), **merged)
     if callable(component):
         return component(*args, **kwargs)
     if not isinstance(component, str):
@@ -126,10 +159,10 @@ factory call, or a sub-cell — before a body runs."""
 
 
 def _resolve_component_reference(
-    reference: dict[str, Any],
-    args: tuple[Any, ...] = (),
-    kwargs: dict[str, Any] | None = None,
-    settings: dict[str, Any] | None = None,
+    reference: dict[str, object],
+    args: tuple[object, ...] = (),
+    kwargs: dict[str, object] | None = None,
+    settings: dict[str, object] | None = None,
 ) -> _gdsf.Component:
     """A recorded cell reference resolved to its `Component`, its parameters bound.
 
@@ -145,10 +178,10 @@ def _resolve_component_reference(
     kind = reference.get("kind", "cell")
     if kind != "cell":
         raise ValueError(f"not a cell reference: {kind!r}")
-    definition = reference["definition"]
+    definition = _definition(reference)
     recorded = {
         name: _rehydrate(value)
-        for name, value in (reference.get("params") or {}).items()
+        for name, value in _spec_settings(reference, "params").items()
     }
     overrides = dict(kwargs or {})
     overrides.update(settings or {})
@@ -206,7 +239,7 @@ _resolve_cross_section = _gdsf.resolve_cross_section
 """A stored cross-section reference resolved to its profile, in the extension."""
 
 
-def _as_cross_section(value: Any) -> _gdsf.CrossSection:
+def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
     """A `CrossSection`, or the spec/reference that names one, as a `CrossSection`.
 
     A route endpoint arrives as a boundary reference; a caller building a
@@ -221,7 +254,7 @@ def _as_cross_section(value: Any) -> _gdsf.CrossSection:
     return get_cross_section(value)
 
 
-def _resolve_pcell(reference: dict[str, Any]) -> gt.ComponentFactory:
+def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
     """The factory a component reference names, with its recorded parameters bound.
 
     A reference whose parameters are not empty is a **partially applied** call —
@@ -232,13 +265,14 @@ def _resolve_pcell(reference: dict[str, Any]) -> gt.ComponentFactory:
     """
     import functools
 
-    wrapper = _gdsf.factory(reference["definition"], "cell")
+    definition = _definition(reference)
+    wrapper = _gdsf.factory(definition, "cell")
     if wrapper is None:
-        loaded = _store().load_component(reference["definition"])
+        loaded = _store().load_component(definition)
         if loaded is not None:
             return lambda _cell=loaded: _cell
         raise ValueError(f"unknown component {reference['definition']!r}")
-    params = reference.get("params") or {}
+    params = _spec_settings(reference, "params")
     if not params:
         return wrapper
     return functools.partial(
@@ -246,12 +280,16 @@ def _resolve_pcell(reference: dict[str, Any]) -> gt.ComponentFactory:
     )
 
 
-def _cross_section_ref(value: Any) -> Any:
+def _cross_section_ref(
+    value: _gdsf.CrossSection | dict[str, object] | None,
+) -> dict[str, object] | None:
     """A profile's kind-tagged reference, from a `CrossSection` or a reference."""
     if value is None:
         return None
     return (
-        _cross_section_reference(value) if hasattr(value, "port_reference") else value
+        _cross_section_reference(value)
+        if isinstance(value, _gdsf.CrossSection)
+        else value
     )
 
 
@@ -259,7 +297,24 @@ def _cross_section_ref(value: Any) -> Any:
 # gdsfactory's specs do; the Rust binding takes the object.
 
 
-def extrude(component: Any, cross_section: Any, points: Any, **kwargs: Any) -> Any:
+class _ExtrudeOptions(TypedDict, total=False):
+    ports: tuple[str, str] | None
+    extra_ports: dict[int, tuple[str, str]] | None
+    simplify: dict[int, float] | None
+    insets: dict[int, tuple[float, float]] | None
+    angles: tuple[float, float] | None
+    exact: npt.ArrayLike | None
+    band_offsets: dict[int, tuple[Sequence[float], Sequence[float]]] | None
+    profiles: tuple[_gdsf.CrossSection, _gdsf.CrossSection] | None
+    port_types: dict[str, str] | None
+
+
+def extrude(
+    component: Component,
+    cross_section: gt.CrossSectionSpec,
+    points: npt.ArrayLike,
+    **kwargs: Unpack[_ExtrudeOptions],
+) -> None:
     """gdsfactory10's `extrude`: `cross_section` is a `CrossSectionSpec`.
 
     A name, a factory, a profile, gdsfactory9's dict spec (`{'cross_section':

@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -57,7 +56,7 @@ def straight_heater_meander_doped(
     cross_section = gf.get_cross_section(cross_section)
     from gdsfactory import routing
 
-    def snap2(value: Any) -> Any:
+    def snap2(value: float) -> float:
         return 0.002 * math.floor(value / 0.002 + 0.5)
 
     rows = len(straight_widths)
@@ -167,7 +166,7 @@ def straight_heater_meander_doped(
             allow_width_mismatch=True,
         )
 
-        def oriented(ref: gf.Instance, orientation: float) -> list[Any]:
+        def oriented(ref: gf.Instance, orientation: float) -> list[float]:
             if orientation < 0:
                 return list(ref.ports)
             return [

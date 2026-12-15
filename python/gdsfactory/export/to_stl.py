@@ -7,8 +7,13 @@ layer, so it stays within the numpy-only dependency set.
 
 from __future__ import annotations
 
+import pathlib
 from collections.abc import Iterator, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -16,18 +21,12 @@ if TYPE_CHECKING:
     from gdsfactory.typings import LayerSpecs, PathType
 
 
-import pathlib
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
-
 __all__ = ["to_stl"]
 
 
 def _triangles(
-    polygon: Sequence[tuple[float, float]], zmin: float, height: float
-) -> Iterator[Any]:
+    polygon: Sequence[tuple[float, float]] | np.ndarray, zmin: float, height: float
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """The triangles of a polygon prism between `zmin` and `zmin + height`."""
     points = np.asarray(polygon, dtype=float)
     if len(points) >= 2 and np.allclose(points[0], points[-1]):
@@ -47,7 +46,11 @@ def _triangles(
 
 
 def _write_stl(
-    filepath: str, polygons: Any, zmin: float, height: float, name: str
+    filepath: pathlib.Path,
+    polygons: Sequence[np.ndarray],
+    zmin: float,
+    height: float,
+    name: str,
 ) -> None:
     lines = [f"solid {name}"]
     for polygon in polygons:

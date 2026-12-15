@@ -1,7 +1,5 @@
 """quantum._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 
@@ -14,8 +12,8 @@ def _place(
     x: float,
     y: float,
     *,
-    rectangle: Any,
-) -> Any:
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Instance:
     """A `rectangle` with its lower-left corner moved to `(x, y)`."""
     return (c << gf.get_cell(rectangle)(size=(size_x, size_y), layer=layer)).move(
         (x, y)

@@ -8,8 +8,6 @@ no-op: the project owns the PDK, there is no global activation.
 
 from __future__ import annotations
 
-from typing import Any
-
 from gdsfactory._removed import module_getattr, removed
 from gdsfactory.gpdk._generic import LAYER_CONNECTIVITY as LAYER_CONNECTIVITY
 from gdsfactory.gpdk._generic import (
@@ -42,7 +40,10 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+from gdsfactory.pdk import Pdk as _Pdk
+
+
+def __getattr__(name: str) -> _Pdk:
     if name == "PDK":
         return get_generic_pdk()
     return module_getattr(__name__, name)

@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -12,7 +11,7 @@ from gdsfactory.snap import snap_to_grid2x
 __all__ = ["flux_qubit", "flux_qubit_asymmetric"]
 
 
-def _snap_away(value: Any) -> float:
+def _snap_away(value: float) -> float:
     """Snap a length to the 1nm grid, ties away from zero. This is the rule the
     dbu boundary applies to a reference's move; it is not translation
     invariant, so an anchor must be snapped before a size is added to it."""
@@ -39,10 +38,10 @@ def _flux_rect(
 def _placed_rect(
     name: str,
     layer: gt.LayerSpec,
-    anchor: Any,
+    anchor: tuple[float, float],
     size: tuple[float, float],
-    _flux_rect: Any,
-) -> Any:
+    _flux_rect: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A rectangle placed as gdsfactory9's `rectangle` then moved to `anchor`:
     gdsfactory9 snaps the size to the 2x grid, offsets the polygon by the
     *snapped* half-size, and snaps the move on the dbu grid (ties away from
@@ -115,8 +114,11 @@ def flux_qubit(
     hw, hh = loop_width / 2, loop_height / 2
 
     def placed(
-        name: str, layer: gt.LayerSpec, anchor: Any, size: tuple[float, float]
-    ) -> Any:
+        name: str,
+        layer: gt.LayerSpec,
+        anchor: tuple[float, float],
+        size: tuple[float, float],
+    ) -> gf.Component:
         return _placed_rect(name, layer, anchor, size, _flux_rect)
 
     outer = placed("outer", metal, (-hw, -hh), (loop_width, loop_height))
@@ -249,12 +251,12 @@ def flux_qubit_asymmetric(
     x_offset = loop_height * math.tan(angle)
     right_inset = wire_width / math.cos(angle)
 
-    def right_edge(y: float) -> Any:
+    def right_edge(y: float) -> float:
         return hw + (y + hh) * math.tan(angle)
 
     def slanted_rectangle(
         center: tuple[float, float], width: float, height: float
-    ) -> list[Any]:
+    ) -> list[tuple[float, float]]:
         normal = (math.cos(angle), -math.sin(angle))
         tangent = (math.sin(angle), math.cos(angle))
         cx, cy = center

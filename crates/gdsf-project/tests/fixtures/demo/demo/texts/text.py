@@ -1,5 +1,3 @@
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
@@ -56,5 +54,5 @@ def text(
 
 
 @stub(reason="needs: port")
-def text_klayout(*args: Any, **kwargs: Any) -> None:
+def text_klayout(*args: object, **kwargs: object) -> None:
     """gdsfactory's ``text_klayout`` (a KLayout text cell)."""

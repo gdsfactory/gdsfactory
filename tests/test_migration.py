@@ -4,8 +4,9 @@ Runs under `just python-test` and as a plain script
 (`python tests/test_migration.py`).
 """
 
+import pathlib
 import warnings
-from typing import Annotated, Any
+from typing import Annotated
 
 import gdsfactory as gf
 import pytest
@@ -30,7 +31,7 @@ def route_single(
     *,
     cross_section: "gf.cross_section.CrossSectionSpec | None" = None,
     radius: float | None = None,
-) -> Any:
+) -> tuple[object, ...]:
     return (component, port1, port2, cross_section, radius)
 
 
@@ -40,7 +41,7 @@ def route_bundle(
     ports2: "list[gf.Port] | None" = None,
     *,
     separation: float = 0.0,
-) -> Any:
+) -> tuple[object, ...]:
     return (ports1, ports2, separation)
 
 
@@ -50,7 +51,7 @@ def route_bundle_pending(
     ports2: "list[gf.Port] | None" = None,
     *,
     separation: float = 0.0,
-) -> Any:
+) -> tuple[object, ...]:
     return (ports1, ports2, separation)
 
 
@@ -64,7 +65,7 @@ def route_bundle_disposed(
     ports2: "list[gf.Port] | None" = None,
     *,
     separation: float = 0.0,
-) -> Any:
+) -> tuple[object, ...]:
     return (ports1, ports2, separation)
 
 
@@ -72,7 +73,7 @@ def test_a_kwargs_pass_through_is_refused() -> None:
     with pytest.raises(TypeError, match="takes \\*\\*kwargs"):
 
         @mirrors("gdsfactory.cross_section.presets.strip")
-        def strip(width: float = 0.5, **kwargs: Any) -> float:
+        def strip(width: float = 0.5, **kwargs: object) -> float:
             return width
 
 
@@ -142,8 +143,10 @@ def test_accepted_arguments_do_not_warn() -> None:
     removed={"sliver_tolerance": "not supported in gdsfactory10"},
 )
 def diff_with_kept_removed_param(
-    ref_file: Any, run_file: Any, sliver_tolerance: int = 1
-) -> Any:
+    ref_file: str | pathlib.Path,
+    run_file: str | pathlib.Path,
+    sliver_tolerance: int = 1,
+) -> tuple[object, ...]:
     return (ref_file, run_file, sliver_tolerance)
 
 

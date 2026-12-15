@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -25,17 +24,21 @@ def _zip(xs: list[float], ys: list[float]) -> list[tuple[float, float]]:
     return list(zip(xs, ys))
 
 
-def _mirror_x(points: Sequence[tuple[float, float]]) -> list[Any]:
+def _mirror_x(points: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
     """`points` mirrored about the y axis."""
     return [(-x, y) for x, y in points]
 
 
-def _map_y(points: Sequence[tuple[float, float]], f: Callable[..., Any]) -> list[Any]:
+def _map_y(
+    points: Sequence[tuple[float, float]], f: Callable[..., float]
+) -> list[tuple[float, float]]:
     """`points` with `f` applied to each y, as gdsfactory9's `_map_y`."""
     return [(x, f(y)) for x, y in points]
 
 
-def _via_component_info(via_component: gf.Component) -> Any:
+def _via_component_info(
+    via_component: gf.Component,
+) -> tuple[float, float, float, float, float]:
     """`(xsize, ysize, enclosure, column_pitch, row_pitch)` from a via's `info`."""
     for key in ("xsize", "ysize", "enclosure", "column_pitch", "row_pitch"):
         if key not in via_component.info:
@@ -51,7 +54,7 @@ def _via_component_info(via_component: gf.Component) -> Any:
 
 def _routing_geometric_45(
     w: float, s: float, x0: float, y0: float, extend: float = 0.0
-) -> list[Any]:
+) -> list[tuple[float, float]]:
     """A 45-degree crossing-routing polygon, centred `(x0, y0)` (gdsfactory9's)."""
     root2 = math.sqrt(2)
     g = (root2 - 1) * s
@@ -71,7 +74,7 @@ def _routing_geometric_45(
     return list(zip(xs, ys))
 
 
-def _pgs(d: Any, w: float, s: float) -> Any:
+def _pgs(d: float, w: float, s: float) -> list[list[tuple[float, float]]]:
     """A Manhattan fishbone patterned ground shield filling a `d` x `d`
     square centred on the origin (gdsfactory9's)."""
     big_r = d / 2
@@ -92,7 +95,7 @@ def _add_via_array(
     cy: float,
     avail_x: float,
     avail_y: float,
-) -> Any:
+) -> gf.Instance:
     """A grid of `via_component` filling an `avail_x` x `avail_y` box centred
     on `(cx, cy)`, as many as fit at the via's pitch (gdsfactory9's fill)."""
     w, h, _enclosure, pitch_x, pitch_y = _via_component_info(via_component)
@@ -571,7 +574,7 @@ def symmetric_transformer(
         r1 -= s
         r2 -= s
 
-    def add_ct(n_end: int, ends_bottom: Any) -> None:
+    def add_ct(n_end: int, ends_bottom: bool) -> None:
         _ext = min(width, extend)
         if ends_bottom:
             x_ct = [-width / 2, -width / 2, width / 2, width / 2]
@@ -1188,5 +1191,5 @@ def via3(
 
 
 @stub(reason="needs: port")
-def get_extended_layer_stack(*args: Any, **kwargs: Any) -> None:
+def get_extended_layer_stack(*args: object, **kwargs: object) -> None:
     """gdsfactory9's extended layer stack for the analog cells."""

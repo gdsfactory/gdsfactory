@@ -1,7 +1,5 @@
 """vias.via_corner: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.vias._helpers import _fill
@@ -22,7 +20,7 @@ def via_corner(
     layers_labels: tuple[str, ...] = ("m2", "m3"),
     *,
     compass: gt.ComponentSpecOrComponent,
-    **kwargs: Any,
+    **kwargs: object,
 ) -> gf.Component:
     """Returns Corner via.
 

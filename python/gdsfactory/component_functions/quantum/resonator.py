@@ -1,7 +1,5 @@
 """quantum.resonator: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -24,7 +22,7 @@ def _add_meander(
     *,
     bend_circular: gt.ComponentSpecOrComponent,
     straight: gt.ComponentSpecOrComponent,
-) -> Any:
+) -> tuple[gf.Port, gf.Port]:
     """A serpentine of straights and 180-degree bends added to `c`: `turns + 1`
     straight runs stacked with a pitch of `2 * radius`. The first run connects
     its `o1` to `port` when given; the serpentine's `o1` and last `o2` are

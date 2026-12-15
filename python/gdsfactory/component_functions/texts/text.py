@@ -1,7 +1,5 @@
 """texts.text: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory._stub import stub
@@ -117,7 +115,7 @@ def text(
 
 
 @stub(reason="needs: port")
-def text_klayout(*args: Any, **kwargs: Any) -> None:
+def text_klayout(*args: object, **kwargs: object) -> None:
     """Returns a text component.
 
     Args:

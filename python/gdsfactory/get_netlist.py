@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from collections.abc import Container
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, TypedDict, cast
 
-from gdsfactory._migration import MirrorAdded, MirrorRemoved, MirrorTypeDivergence
+from gdsfactory import _gdsf
+from gdsfactory._migration import (
+    MirrorAdded,
+    MirrorRemoved,
+    MirrorTypeDivergence,
+    mirrors,
+)
+from gdsfactory.name import get_instance_name_from_alias as legacy_namer
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from gdsfactory._gdsf import Component
 
-
-from typing import Any, Literal, Protocol
-
-from gdsfactory._migration import mirrors
-from gdsfactory.name import get_instance_name_from_alias as legacy_namer
 
 __all__ = [
     "ComponentNamer",
@@ -42,7 +47,7 @@ __all__ = [
 class ComponentNamer(Protocol):
     """Protocol for naming components in netlists."""
 
-    def __call__(self, cell: Any) -> str: ...
+    def __call__(self, cell: _gdsf.Component) -> str: ...
 
 
 class InstanceNamer(Protocol):
@@ -54,35 +59,48 @@ class InstanceNamer(Protocol):
 class NetlistNamer(Protocol):
     """Protocol for naming cells in recursive netlists."""
 
-    def __call__(self, cell: Any) -> str: ...
+    def __call__(self, cell: _gdsf.Component) -> str: ...
 
 
 class PortMatcher(Protocol):
     """Protocol for determining if two ports are connected."""
 
-    def __call__(self, port1: Any, port2: Any) -> "MatchResult": ...
+    def __call__(self, port1: _gdsf.Port, port2: _gdsf.Port) -> "MatchResult": ...
 
 
 ErrorBehavior = Literal["ignore", "warn", "error"]
 """What to do on a multi-connect or dangling port."""
 
 
-Instance = Any
+Instance = _gdsf.Instance | dict[str, object]
+
+
+class _Netlist(TypedDict, total=False):
+    instances: dict[str, dict[str, object]]
+    nets: Sequence[dict[str, str]]
+    ports: dict[str, str]
+    placements: dict[str, dict[str, object]]
+    connections: dict[str, str]
+
+
 """A netlist instance; gdsfactory names a kfactory instance, gdsfactory10 the Rust one."""
 
 
-MatchResult = bool | dict[str, Any]
+MatchResult = bool | dict[str, object]
 """A port-matcher's result."""
 
 
-def _instname(inst: Any) -> str | None:
+def _instname(inst: Instance) -> str | None:
     """A netlist instance's name (a gdsfactory10 instance is a mapping or object)."""
     if isinstance(inst, dict):
-        return inst.get("name") or inst.get("instance")
+        name = inst.get("name") or inst.get("instance")
+        return name if isinstance(name, str) else None
     return getattr(inst, "name", None)
 
 
-def _instcomponent(inst: Any, component_namer: Any = None) -> str:
+def _instcomponent(
+    inst: Instance, component_namer: ComponentNamer | None = None
+) -> str:
     """A netlist instance's component name: a mapping's `component`, or the
     placed cell's short name (its function name, else `component_namer`'s),
     as gdsfactory9's `_short_component_name`."""
@@ -176,7 +194,7 @@ class SmartNamer:
         return cleaned
 
 
-def _instname_from_compname(compname: str, used: dict[str, Any]) -> str:
+def _instname_from_compname(compname: str, used: Container[str]) -> str:
     """`compname`, or `compname2`, `compname3`, ... when taken (a name already
     ending on a digit takes `_2`), as gdsfactory9's."""
     if compname not in used:
@@ -200,7 +218,7 @@ class CountedNetlistNamer:
         self._cell_names: dict[str, str] = {}
         self._used_names: set[str] = set()
 
-    def __call__(self, cell: Any) -> str:
+    def __call__(self, cell: _gdsf.Component) -> str:
         if cell.name in self._cell_names:
             return self._cell_names[cell.name]
         base = self._component_namer(cell)
@@ -226,7 +244,7 @@ class CountedNetlistNamer:
         return name
 
 
-def _has_instances(cell: Any) -> bool:
+def _has_instances(cell: _gdsf.Component) -> bool:
     """Whether a component has references (gdsfactory9's `_has_instances`)."""
     return bool(getattr(cell, "insts", {}) or {})
 
@@ -250,7 +268,7 @@ class PortCenterMatcher:
     def __init__(self, tolerance_dbu: int = 2) -> None:
         self.tolerance_dbu = tolerance_dbu
 
-    def __call__(self, port1: Any, port2: Any) -> bool:
+    def __call__(self, port1: _gdsf.Port, port2: _gdsf.Port) -> bool:
         if port1.cross_section_name != port2.cross_section_name:
             return False
         (x1, y1) = port1.center
@@ -271,7 +289,7 @@ class SmartPortMatcher:
         self.width_tolerance = width_tolerance
         self.angle_tolerance = angle_tolerance
 
-    def __call__(self, port1: Any, port2: Any) -> bool:
+    def __call__(self, port1: _gdsf.Port, port2: _gdsf.Port) -> bool:
         if port1.cross_section_name != port2.cross_section_name:
             return False
         (x1, y1) = port1.center
@@ -298,7 +316,7 @@ class FlexiblePortMatcher:
         self.position_tolerance_dbu = position_tolerance_dbu
         self.angle_tolerance = angle_tolerance
 
-    def __call__(self, port1: Any, port2: Any) -> MatchResult:
+    def __call__(self, port1: _gdsf.Port, port2: _gdsf.Port) -> MatchResult:
         if port1.cross_section_name != port2.cross_section_name:
             return False
         (x1, y1) = port1.center
@@ -430,16 +448,25 @@ def _check_behavior(name: str, value: str) -> None:
         raise ValueError(f"{name} expects one of {_ERROR_BEHAVIORS}, got {value!r}")
 
 
-def _netlist_instances(cell: Any, names: Any) -> list[Any]:
+def _netlist_instances(
+    cell: _gdsf.Component, names: Container[str]
+) -> list[_gdsf.Instance]:
     """The cell's placed instances that the netlist names, in placement order."""
     insts = getattr(cell, "insts", None) or ()
     if isinstance(insts, dict):
         insts = insts.values()
-    return [inst for inst in insts if getattr(inst, "name", None) in names]
+    return [
+        inst
+        for inst in insts
+        if (name := getattr(inst, "name", None)) is not None and name in names
+    ]
 
 
 def _handle_dangling_ports(
-    all_ports: list[str], nets: Any, ports: dict[str, str], on_dangling_port: str
+    all_ports: list[str],
+    nets: Sequence[dict[str, str]],
+    ports: dict[str, str],
+    on_dangling_port: str,
 ) -> None:
     """Raise or warn on instance ports in no net and not exported, as
     gdsfactory9's. A port that only abuts another without a recorded connect is
@@ -468,22 +495,22 @@ def _rename_port(ref: str, names: dict[str, str]) -> str:
 
 
 def _shape_netlist(
-    cell: Any,
-    netlist: dict[str, Any],
+    cell: _gdsf.Component,
+    netlist: _Netlist,
     *,
     on_dangling_port: str,
-    instance_namer: Any,
-    component_namer: Any,
+    instance_namer: InstanceNamer | None,
+    component_namer: ComponentNamer | None,
     serialization_max_digits: int | None,
-) -> dict[str, Any]:
+) -> _Netlist:
     """gdsfactory9's netlist post-processing over gdsfactory10's recorded circuit:
     the connectivity checks, the optional namers, and float rounding."""
     from gdsfactory.serialization import clean_value_json
 
     _check_behavior("on_dangling_port", on_dangling_port)
-    netlist = dict(netlist)
+    netlist = netlist.copy()
     netlist.setdefault("nets", ())
-    instances: dict[str, Any] = dict(netlist.get("instances") or {})
+    instances = dict(netlist.get("instances") or {})
     placed = _netlist_instances(cell, instances)
 
     names: dict[str, str] = {}
@@ -538,7 +565,12 @@ def _shape_netlist(
     netlist["nets"] = tuple(nets)
     if "ports" in netlist:
         netlist["ports"] = ports
-    return clean_value_json(netlist, serialization_max_digits=serialization_max_digits)
+    # Cleaning preserves the keys and shape of the netlist; only leaf values
+    # and sequence representation change.
+    return cast(
+        _Netlist,
+        clean_value_json(netlist, serialization_max_digits=serialization_max_digits),
+    )
 
 
 _PORT_MATCHER_REMOVED = (
@@ -605,7 +637,7 @@ def get_netlist(
         int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)
     ] = None,
     component_names: Annotated[str, MirrorAdded] = "fqn",
-) -> dict[str, Any]:
+) -> _Netlist:
     """A component's netlist, from the recorded circuit, as gdsfactory9's.
 
     The nets are the connects recorded at build, never ports
@@ -658,7 +690,7 @@ def get_netlist(
     )
 
 
-def _rust_netlist(cell: Any, component_names: str = "fqn") -> dict[str, Any]:
+def _rust_netlist(cell: _gdsf.Component, component_names: str = "fqn") -> _Netlist:
     """The recorded circuit's netlist (the Rust method, not the Python
     `Component.get_netlist` that routes here)."""
     from gdsfactory._component import _rust_get_netlist
@@ -707,7 +739,7 @@ def get_netlist_recursive(
     serialization_max_digits: Annotated[
         int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)
     ] = None,
-) -> dict[str, Any]:
+) -> dict[str, _Netlist]:
     """The netlists of a cell and its subcells, as gdsfactory9's.
 
     Re-modeled: gdsfactory10 has no kfactory cell walk, so each child is re-derived
@@ -737,12 +769,17 @@ def get_netlist_recursive(
         list(get_netlist_recursive(c).keys())
         ```
     """
-    from gdsfactory._resolve import get_component
+    from gdsfactory._resolve import (
+        _is_component_spec,
+        _overrides,
+        _spec_settings,
+        get_component,
+    )
 
-    result: dict[str, Any] = {}
+    result: dict[str, _Netlist] = {}
     seen: set[str] = set()
 
-    def visit(component: Any) -> None:
+    def visit(component: _gdsf.Component) -> None:
         name = component.name or component.cell_name()
         if name in seen:
             return
@@ -765,10 +802,11 @@ def get_netlist_recursive(
             if not isinstance(instance, dict):
                 continue
             child = instance.get("component")
-            if not child:
+            if not child or not _is_component_spec(child):
                 continue
             try:
-                visit(get_component(child, **(instance.get("settings") or {})))
+                values = _spec_settings(instance)
+                visit(get_component(child, settings=_overrides(values), **values))
             except Exception:
                 continue
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import ClassVar, TypedDict
 
 import gdsfactory as gf
 import pytest
@@ -141,7 +141,16 @@ class TestInferPortDirection:
     """Test port direction inference from marker geometry."""
 
     # Component bounds: 0..100 x 0..100, center at 50, 50
-    BOUNDS: ClassVar[dict[str, Any]] = dict(
+    class _Bounds(TypedDict):
+        xc: float
+        yc: float
+        dxmin: float
+        dymin: float
+        dxmax: float
+        dymax: float
+        tol: float
+
+    BOUNDS: ClassVar[_Bounds] = dict(
         xc=50.0, yc=50.0, dxmin=0.0, dymin=0.0, dxmax=100.0, dymax=100.0, tol=0.1
     )
 
@@ -356,9 +365,13 @@ class TestInferPortDirection:
 
 
 class TestApplyInsidePosition:
-    BBOX: ClassVar[dict[str, Any]] = dict(
-        pxmin=10.0, pymin=20.0, pxmax=30.0, pymax=40.0
-    )
+    class _Box(TypedDict):
+        pxmin: float
+        pymin: float
+        pxmax: float
+        pymax: float
+
+    BBOX: ClassVar[_Box] = dict(pxmin=10.0, pymin=20.0, pxmax=30.0, pymax=40.0)
 
     @pytest.mark.decided(
         "decided: gdsfactory10 does not expose the private `_apply_inside_position`"

@@ -54,17 +54,12 @@ HOW TO USE IT
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeGuard
-
-if TYPE_CHECKING:
-    import gdsfactory.typings as gt
-
 import math
 import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from hashlib import md5
-from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing
@@ -73,6 +68,12 @@ import gdsfactory as gf
 from gdsfactory import _gdsf
 from gdsfactory._resolve import _resolve_pcell
 from gdsfactory._routes import _materialize_bends
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeIs
+
+    import gdsfactory.typings as gt
+
 
 __all__ = [
     "Spine",
@@ -105,7 +106,7 @@ _EPS = 1e-9
 # ---------------------------------------------------------------------------
 
 
-def _is_port(end: object) -> TypeGuard[gf.Port]:
+def _is_port(end: object) -> TypeIs[gf.Port]:
     """Whether a spine end is a port (it has a position and a profile)."""
     return hasattr(end, "center") and hasattr(end, "cross_section")
 
@@ -120,7 +121,9 @@ def _heading(vector: np.ndarray) -> float:
     return math.degrees(math.atan2(float(vector[1]), float(vector[0])))
 
 
-def _end_port(end: object, points: np.ndarray, at_start: bool) -> gf.Port:
+def _end_port(
+    end: gf.Port | gt.CrossSectionSpec | None, points: np.ndarray, at_start: bool
+) -> gf.Port:
     """A spine end as a port: a port as given, or a cross-section as a free
     `gf.Port` at the endpoint, facing out of the spine along its end leg."""
     if _is_port(end):
@@ -174,8 +177,8 @@ class Spine:
         def __init__(
             self,
             points: np.typing.ArrayLike,
-            start: gf.Port | gf.CrossSection,
-            end: gf.Port | gf.CrossSection,
+            start: gf.Port | gt.CrossSectionSpec | None,
+            end: gf.Port | gt.CrossSectionSpec | None,
         ) -> None: ...
 
     def __post_init__(self) -> None:
@@ -209,7 +212,7 @@ class Spine:
         """Whether both ends carry the same cross-section (not a transition)."""
         return self.start.cross_section == self.end.cross_section
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, object]:
         return {
             "points": self.points,
             "start": self.start,
@@ -359,7 +362,9 @@ def _direction(angle_deg: float) -> np.ndarray:
     return np.array([math.cos(r), math.sin(r)])
 
 
-def _intersection(p: Any, d1: np.ndarray, q: Any, d2: np.ndarray) -> np.ndarray:
+def _intersection(
+    p: np.ndarray, d1: np.ndarray, q: np.ndarray, d2: np.ndarray
+) -> np.ndarray:
     """Where the line through ``p`` along ``d1`` meets the one through ``q``
     along ``d2``.
 
@@ -483,7 +488,7 @@ def _bend_transform(
 
 
 def _transformed_center(
-    local: Any,
+    local: tuple[float, float],
     x: float,
     y: float,
     angle: float,
@@ -544,7 +549,7 @@ def _split_at_corners(
     spine: Spine,
     bend_for: Callable[[float], gf.Component],
     *,
-    only_90: Any,
+    only_90: bool,
     off_grid: bool,
     in_port: str,
     out_port: str,
@@ -703,7 +708,9 @@ def _piece(
 # ---------------------------------------------------------------------------
 
 
-def _handed(bend: gf.Component, bend_reflected: Any) -> Any:
+def _handed(
+    bend: gf.Component, bend_reflected: gf.Component | None
+) -> Callable[[float], gf.Component]:
     """The ``bend_for(turn)`` adapter :func:`_split_at_corners` asks, from one
     or two realized cells.
 
@@ -722,7 +729,7 @@ def place_bends_at_corners(
     component: gf.Component,
     spine: Spine | list[Spine],
     bend: gf.Component,
-    bend_reflected: Any = None,
+    bend_reflected: gf.Component | None = None,
     *,
     off_grid: bool = False,
     in_port: str = "o1",
@@ -921,9 +928,9 @@ def _compatible(a: gf.Port, b: gf.Port) -> bool:
 def place_tapers(
     component: gf.Component,
     spine: Spine | list[Spine],
-    transition: Any,
+    transition: Callable[[gf.CrossSection, gf.CrossSection], gf.Component],
     *,
-    prefer: Any = None,
+    prefer: Callable[[gf.CrossSection], float] | None = None,
     at: str = "start",
     off_grid: bool = False,
     in_port: str = "o1",
@@ -1123,8 +1130,8 @@ def _dedupe(points: np.ndarray | list[np.ndarray | tuple[float, float]]) -> np.n
 def _place_sbends_on_spine(
     component: gf.Component,
     spine: Spine,
-    sbend: Any,
-    max_offset: Any,
+    sbend: Callable[[float], gf.Component],
+    max_offset: float | Callable[[float], float],
     in_port: str,
     out_port: str,
     off_grid: bool = False,
@@ -1180,7 +1187,9 @@ def _place_sbends_on_spine(
         # `m >= 2 R tan(theta / 2)`. `max_offset` is that bound -- a number (the
         # Manhattan case, where `m` is the offset and the bound is `2R`), or a
         # function of the turn angle for arbitrary corners.
-        bound = max_offset(theta) if callable(max_offset) else max_offset
+        bound = (
+            max_offset if isinstance(max_offset, (int, float)) else max_offset(theta)
+        )
         if m >= bound - _EPS:
             continue  # two bends fit here
 
@@ -1264,9 +1273,9 @@ def _place_sbends_on_spine(
 def place_sbends(
     component: gf.Component,
     spine: Spine | list[Spine],
-    sbend: Any,
+    sbend: Callable[[float], gf.Component],
     *,
-    max_offset: Any,
+    max_offset: float | Callable[[float], float],
     off_grid: bool = False,
     in_port: str = "o1",
     out_port: str = "o2",
@@ -1383,7 +1392,7 @@ def _segment_intersection(
 def place_crossings(
     component: gf.Component,
     spine: Spine | list[Spine],
-    crossing: Any,
+    crossing: Callable[[float], gf.Component],
     *,
     off_grid: bool = False,
     a_ports: tuple[str, str] = ("o1", "o3"),
@@ -1565,7 +1574,7 @@ def place_extrude(
     component: gf.Component,
     spine: Spine | list[Spine],
     *,
-    ports: list[gf.Port] | None = None,
+    ports: tuple[str, str] | None = None,
 ) -> list[Spine]:
     """Sweep a uniform profile along each span as **polygons**, not cells.
 
@@ -1608,7 +1617,7 @@ def _taper_offsets(
     start_xs: gf.CrossSection,
     end_xs: gf.CrossSection,
     points: np.ndarray,
-) -> Any:
+) -> dict[int, tuple[Sequence[float], Sequence[float]]] | None:
     """Per-point band edges interpolating ``start_xs`` into ``end_xs`` along
     ``points``, for ``extrude(band_offsets=…)``; ``None`` when the two profiles
     do not share a band structure (a layer change is a via, not a taper)."""
@@ -1620,7 +1629,7 @@ def _taper_offsets(
         [[0.0], np.cumsum(np.hypot(np.diff(pts[:, 0]), np.diff(pts[:, 1])))]
     )
     total = cum[-1] if cum[-1] > _EPS else 1.0
-    offsets = {}
+    offsets: dict[int, tuple[Sequence[float], Sequence[float]]] = {}
     for band, ((layer1, low1, high1), (layer2, low2, high2)) in enumerate(
         zip(first, last)
     ):
@@ -1638,9 +1647,9 @@ def place_taper_polygon(
     spine: Spine | list[Spine],
     taper: Callable[[gf.CrossSection, gf.CrossSection], float],
     *,
-    prefer: Any = None,
+    prefer: Callable[[gf.CrossSection], float] | None = None,
     at: str = "start",
-    ports: list[gf.Port] | None = None,
+    ports: tuple[str, str] | None = None,
 ) -> list[Spine]:
     """Place a bounded, fixed-slope width taper as a polygon, leaving uniform
     runs for :func:`place_extrude`.
@@ -1764,7 +1773,7 @@ def chain(
 
 def place(
     component: gf.Component,
-    materializer: Callable[..., Any],
+    materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
     spines: Spine | list[Spine],
 ) -> list[Spine]:
     """Run ``materializer`` on ``spines`` into ``component``, non-strictly.
@@ -1783,7 +1792,7 @@ def place(
 
 def place_all(
     component: gf.Component,
-    materializer: Callable[..., Any],
+    materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
     spines: Spine | list[Spine],
 ) -> gf.Component:
     """Run ``materializer`` and require that it places *everything*.
@@ -1803,7 +1812,7 @@ def place_all(
     return component
 
 
-def require_placed(leftover: Any) -> None:
+def require_placed(leftover: list[Spine] | None) -> None:
     """Raise :class:`UnplacedError` for a non-empty work-list, else return.
 
     The checked face for a caller that already **ran** a materializer itself:
@@ -1823,8 +1832,8 @@ def require_placed(leftover: Any) -> None:
 
 
 def plot_spines(
-    spines: Spine | list[Spine] | np.ndarray, materialized: Any = None
-) -> Any:
+    spines: Spine | list[Spine] | np.ndarray, materialized: gf.Component | None = None
+) -> bytes:
     """Render one or more spines, and optionally the component on them.
 
     A *tool*, not a notebook helper: the Manhattan and non-Manhattan notebooks
@@ -1868,11 +1877,11 @@ def bends_and_straights(
     component: gf.Component,
     spines: list[Spine],
     *,
-    straight: gt.ComponentSpecOrComponent | None = None,
-    bend: gt.ComponentSpecOrComponent | None = None,
-    bend_right: Any = None,
+    straight: str | None = None,
+    bend: str | None = None,
+    bend_right: str | None = None,
     radius: float = 10.0,
-    transition: Any = None,
+    transition: str | None = None,
 ) -> None:
     """The SDK's fallback bend-and-straight materializer.
 
@@ -1889,7 +1898,9 @@ def bends_and_straights(
     """
     import json
 
-    def factory(encoded: Any, fallback: Any) -> Any:
+    def factory(
+        encoded: str | None, fallback: str | None
+    ) -> gt.ComponentFactory | None:
         if encoded:
             return _resolve_pcell(json.loads(encoded))
         return (
@@ -1898,6 +1909,7 @@ def bends_and_straights(
 
     straight_factory = factory(straight, "gdsfactory.components.straight")
     bend_factory = factory(bend, "gdsfactory.components.bend_euler")
+    assert straight_factory is not None and bend_factory is not None
     bend_right_factory = factory(bend_right, None)
     transition_factory = factory(transition, None)
     from gdsfactory._routes import _record_route, _route_ports

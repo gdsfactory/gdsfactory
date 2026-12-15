@@ -4,17 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorAdded
-
-if TYPE_CHECKING:
-    from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
-
-
-from typing import Any
-
-from gdsfactory._migration import mirrors
+from gdsfactory import _gdsf
+from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory.cross_section.base import (
     CrossSection,
+    Section,
     Sections,
     SectionSpec,
 )
@@ -25,6 +19,12 @@ from gdsfactory.cross_section.utils import (
     XS_ALTERNATIVE,
     xsection,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
+
 
 __all__ = [
     "rib_heater_doped",
@@ -56,15 +56,15 @@ def strip_heater_metal_undercut(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with top metal and undercut trenches on both.
@@ -112,7 +112,7 @@ def strip_heater_metal_undercut(
         ```
     """
     trench_offset = trench_gap + trench_width / 2 + width / 2
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [
         (layer_heater, -(heater_width / 2), heater_width / 2),
         (
@@ -165,15 +165,15 @@ def strip_heater_metal(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with top heater metal.
@@ -215,7 +215,7 @@ def strip_heater_metal(
         c.plot()
         ```
     """
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [(layer_heater, -(heater_width / 2), heater_width / 2)]
 
     return strip(
@@ -258,15 +258,15 @@ def strip_heater_doped(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns strip cross_section with N++ doped heaters on both sides.
@@ -310,7 +310,7 @@ def strip_heater_doped(
     """
     heater_offset = width / 2 + heater_gap + heater_width / 2
 
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [
         (
             layer,
@@ -376,15 +376,15 @@ def rib_heater_doped(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns rib cross_section with N++ doped heaters on both sides.
@@ -457,7 +457,7 @@ def rib_heater_doped(
     else:
         raise ValueError("At least one heater must be True")
 
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [
         (layer_slab, slab_offset - slab_width / 2, slab_offset + slab_width / 2)
     ]
@@ -526,15 +526,15 @@ def rib_heater_doped_via_stack(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Returns rib cross_section with N++ doped heaters on both sides.
@@ -599,7 +599,7 @@ def rib_heater_doped_via_stack(
 
     heater_offset = width / 2 + heater_gap + heater_width / 2
     via_stack_offset = width / 2 + via_stack_gap + via_stack_width / 2
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list += [
         (
             layer_slab,

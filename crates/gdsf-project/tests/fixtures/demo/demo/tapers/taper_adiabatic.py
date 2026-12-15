@@ -1,8 +1,8 @@
 from collections.abc import Callable
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
+import numpy as np
 
 
 @gf.cell(symbol="taper")
@@ -10,7 +10,7 @@ def taper_adiabatic(
     width1: float = 0.5,
     width2: float = 5.0,
     length: float = 0,
-    neff_w: Callable[..., Any] | None = None,
+    neff_w: Callable[..., float | np.ndarray] | None = None,
     alpha: float = 1,
     wavelength: float = 1.55,
     npoints: int = 200,

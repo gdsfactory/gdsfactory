@@ -7,10 +7,10 @@
 ## `gdsfactory.labels.add_label_yaml.add_label_yaml`
 
 ```python
-def add_label_yaml(component: Component, layer: LayerSpec = 'TEXT', measurement: str | None = None, measurement_settings: dict[str, Any] | None = None, analysis: str | None = None, analysis_settings: dict[str, Any] | None = None, doe: str | None = None, with_yaml_format: bool = True, anchor: str = 'sw') -> Component
+def add_label_yaml(component: Component, layer: LayerSpec = 'TEXT', measurement: str | None = None, measurement_settings: dict[str, object] | None = None, analysis: str | None = None, analysis_settings: dict[str, object] | None = None, doe: str | None = None, with_yaml_format: bool = True, anchor: str = 'sw') -> Component
 ```
 
-*Source: [`python/gdsfactory/labels/add_label_yaml.py:39`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L39)*
+*Source: [`python/gdsfactory/labels/add_label_yaml.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L35)*
 
 Add a measurement label to a component, as gdsfactory9's.
 
@@ -113,7 +113,7 @@ len(c.labels())
 def find_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), prefixes: Iterable[str] = ('opt-', 'elec-')) -> Iterator[tuple[str, float, float, float]]
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L42)*
+*Source: [`python/gdsfactory/labels/write_labels.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L47)*
 
 An iterator of `(text, x, y, angle)` labels, as gdsfactory9's.
 
@@ -145,7 +145,7 @@ list(find_labels("labeled.gds", layer_label=(66, 0)))
 def write_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), filepath: PathType | None = None, prefixes: Iterable[str] = ('opt-', 'elec-')) -> Path
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:76`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L76)*
+*Source: [`python/gdsfactory/labels/write_labels.py:81`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L81)*
 
 Write a GDS's labels to a CSV, as gdsfactory9's.
 

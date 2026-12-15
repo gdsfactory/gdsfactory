@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
 
 import gdsfactory as gf
 import pytest
@@ -106,7 +106,7 @@ yaml_list = [mirror_port, mirror_x, rotation, dxdy]
 def test_components(
     yaml_index: int,
     data_regression: DataRegressionFixture,
-    gds_ref: Any,
+    gds_ref: Callable[..., None],
     check: bool = True,
 ) -> None:
     yaml = yaml_list[yaml_index]

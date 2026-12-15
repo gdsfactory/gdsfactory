@@ -16,5 +16,4 @@ def test_netlist_read() -> None:
 def regenerate_regression_test() -> None:
     c = gf.components.mzi(delta_length=0.123)
     filepath = _NETLISTS / "mzi.yml"
-    n = c.get_netlist()
-    c.write_netlist(n, filepath)
+    c.write_netlist(filepath)

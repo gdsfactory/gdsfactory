@@ -14,9 +14,10 @@ import inspect
 import json
 import pathlib
 import re
+from collections.abc import ItemsView, Iterable, KeysView, Mapping, ValuesView
 from enum import Enum
 from keyword import iskeyword
-from typing import Annotated, Any
+from typing import Annotated, Protocol, TypeGuard, overload
 
 import numpy as np
 
@@ -47,7 +48,51 @@ _NONE_DIGITS_DIVERGENCE = (
 )
 
 
-def _round(value: Any, digits: int | None) -> Any:
+class _Geometry(Protocol):
+    def hash_geometry(self) -> int: ...
+
+
+def _is_path(value: object) -> TypeGuard[_Geometry]:
+    return type(value).__module__.startswith("gdsf") and type(value).__name__ == "Path"
+
+
+class _Attribute(Protocol):
+    name: str
+
+
+class _Attrs(Protocol):
+    __attrs_attrs__: Iterable[_Attribute]
+
+
+def _is_attrs(value: object) -> TypeGuard[_Attrs]:
+    return hasattr(value, "__attrs_attrs__")
+
+
+class _Composition(Protocol):
+    first: object
+    funcs: Iterable[object]
+
+
+def _is_composition(value: object) -> TypeGuard[_Composition]:
+    return callable(value) and hasattr(value, "first") and hasattr(value, "funcs")
+
+
+type _Json = (
+    str | int | float | bool | None | list[_Json] | tuple[_Json, ...] | dict[str, _Json]
+)
+
+
+@overload
+def _round(value: np.ndarray, digits: int | None) -> np.ndarray: ...
+
+
+@overload
+def _round(value: float | np.floating, digits: int | None) -> float: ...
+
+
+def _round(
+    value: float | np.floating | np.ndarray, digits: int | None
+) -> float | np.ndarray:
     """`value` (a float or an array) rounded to `digits` decimals, or with
     only its float noise cleaned when `digits` is `None`."""
     if digits is not None:
@@ -71,7 +116,7 @@ def complex_encoder(
     digits: Annotated[
         int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
     ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
-) -> dict[str, Any]:
+) -> dict[str, _Json]:
     """A complex number as a `{real, imag}` dict, as gdsfactory9's.
 
     Args:
@@ -79,7 +124,7 @@ def complex_encoder(
         digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Digits.
 
     Returns:
-        Result of type `dict[str, Any]`.
+        Result of type `dict[str, _Json]`.
 
     Example:
         ```gdsf
@@ -98,13 +143,13 @@ def complex_encoder(
     type_divergence={"serialization_max_digits": _NONE_DIGITS_DIVERGENCE},
 )
 def clean_value_json(
-    value: Any,
+    value: object,
     include_module: bool = True,
     serialize_function_as_dict: bool = True,
     serialization_max_digits: Annotated[
         int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
     ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
-) -> str | int | float | dict[str, Any] | list[Any] | bool | Any | None:
+) -> _Json:
     """A JSON-serialisable value, as gdsfactory9's ``clean_value_json``.
 
     Args:
@@ -114,7 +159,7 @@ def clean_value_json(
         serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] maximum number of digits for float serialization.
 
     Returns:
-        Result of type `str | int | float | dict[str, Any] | list[Any] | bool | Any | None`.
+        Result of type `_Json`.
 
     Example:
         ```gdsf
@@ -148,17 +193,22 @@ def clean_value_json(
         ]
     if isinstance(value, pathlib.Path):
         return value.stem
-    if isinstance(value, tuple) and hasattr(value, "name"):
+    if (
+        isinstance(value, tuple)
+        and hasattr(value, "name")
+        and isinstance(value.name, str)
+    ):
         # A named layer, as gdsfactory's `LAYER.WG`.
         return value.name
-    if type(value).__module__.startswith("gdsf") and type(value).__name__ == "Path":
+    if _is_path(value):
         # A gdsfactory10 `Path` cleans to its geometry hash, as gdsfactory9's.
         return value.hash_geometry()
     if hasattr(value, "model_dump") and callable(value.model_dump):
         # A pydantic model, as gdsfactory's (a `None` field is dropped).
-        dumped = {
-            key: item for key, item in value.model_dump().items() if item is not None
-        }
+        data = value.model_dump()
+        if not isinstance(data, Mapping):
+            raise TypeError("model_dump must return a mapping")
+        dumped = {key: item for key, item in data.items() if item is not None}
         return clean_value_json(
             dumped, serialization_max_digits=serialization_max_digits
         )
@@ -171,7 +221,7 @@ def clean_value_json(
         return clean_value_json(
             value.to_dict(), serialization_max_digits=serialization_max_digits
         )
-    if callable(value) and hasattr(value, "first") and hasattr(value, "funcs"):
+    if _is_composition(value):
         # A `toolz.compose` object, as gdsfactory's: the functions in
         # application order.
         return [
@@ -182,7 +232,11 @@ def clean_value_json(
             clean_value_json(func, serialization_max_digits=serialization_max_digits)
             for func in value.funcs
         ]
-    if callable(value) and hasattr(value, "__name__"):
+    if (
+        callable(value)
+        and hasattr(value, "__name__")
+        and isinstance(value.__name__, str)
+    ):
         if serialize_function_as_dict:
             if include_module:
                 return {"function": value.__name__, "module": value.__module__}
@@ -192,13 +246,13 @@ def clean_value_json(
         return clean_value_json(
             vars(value), serialization_max_digits=serialization_max_digits
         )
-    if hasattr(value, "__attrs_attrs__"):
+    if _is_attrs(value):
         # An attrs class, as gdsfactory's.
         return clean_value_json(
             {item.name: getattr(value, item.name) for item in value.__attrs_attrs__},
             serialization_max_digits=serialization_max_digits,
         )
-    if isinstance(value, (type({}.keys()), type({}.values()), type({}.items()))):
+    if isinstance(value, (KeysView, ValuesView, ItemsView)):
         # A dict view cleans to a tuple, as gdsfactory's.
         return clean_value_json(
             tuple(value), serialization_max_digits=serialization_max_digits
@@ -222,10 +276,6 @@ def clean_value_json(
     name = getattr(value, "name", None)
     if isinstance(name, str):
         return name
-    if hasattr(value, "to_dict"):
-        return clean_dict(
-            value.to_dict(), serialization_max_digits=serialization_max_digits
-        )
     raise TypeError(f"cannot serialize {value!r}")
 
 
@@ -234,11 +284,11 @@ def clean_value_json(
     type_divergence={"serialization_max_digits": _NONE_DIGITS_DIVERGENCE},
 )
 def clean_dict(
-    dictionary: dict[str, Any],
+    dictionary: Mapping[str, object],
     serialization_max_digits: Annotated[
         int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
     ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
-) -> dict[str, Any]:
+) -> dict[str, _Json]:
     """Every value of `dictionary` cleaned, as gdsfactory9's.
 
     Args:
@@ -246,7 +296,7 @@ def clean_dict(
         serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Serialization max digits.
 
     Returns:
-        Result of type `dict[str, Any]`.
+        Result of type `dict[str, _Json]`.
 
     Example:
         ```gdsf
@@ -266,13 +316,13 @@ def clean_dict(
     type_divergence={"serialization_max_digits": _NONE_DIGITS_DIVERGENCE},
 )
 def clean_value_partial(
-    value: functools.partial[Any],
+    value: functools.partial[object],
     include_module: bool = True,
     serialize_function_as_dict: bool = True,
     serialization_max_digits: Annotated[
         int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)
     ] = DEFAULT_SERIALIZATION_MAX_DIGITS,
-) -> str | Any | dict[str, str | Any | dict[str, Any]]:
+) -> str | dict[str, _Json]:
     """A `functools.partial` as a `{function, settings}` dict, as gdsfactory9's.
 
     Args:
@@ -282,7 +332,7 @@ def clean_value_partial(
         serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Serialization max digits.
 
     Returns:
-        Result of type `str | Any | dict[str, str | Any | dict[str, Any]]`.
+        Result of type `str | dict[str, _Json]`.
 
     Example:
         ```gdsf
@@ -303,7 +353,9 @@ def clean_value_partial(
     func = value.func
     while hasattr(func, "func"):
         func = func.func
-    result = {"function": func.__name__, "settings": args_as_kwargs}
+    if not hasattr(func, "__name__") or not isinstance(func.__name__, str):
+        raise TypeError("a partial must wrap a named callable")
+    result: dict[str, _Json] = {"function": func.__name__, "settings": args_as_kwargs}
     if include_module:
         result.update(module=func.__module__)
     if not serialize_function_as_dict:
@@ -312,7 +364,7 @@ def clean_value_partial(
 
 
 @mirrors("gdsfactory.serialization.clean_value_name")
-def clean_value_name(value: Any) -> str:
+def clean_value_name(value: object) -> str:
     """A valid Python variable name for a value, as gdsfactory9's.
 
     Args:
@@ -338,7 +390,7 @@ def clean_value_name(value: Any) -> str:
 
 
 @mirrors("gdsfactory.serialization.get_hash")
-def get_hash(value: Any) -> str:
+def get_hash(value: object) -> str:
     """A short hash of a value's cleaned name, as gdsfactory9's.
 
     Args:
@@ -358,7 +410,7 @@ def get_hash(value: Any) -> str:
 
 
 @mirrors("gdsfactory.serialization.get_string")
-def get_string(value: Any) -> str:
+def get_string(value: object) -> str:
     """A JSON string of a value, as gdsfactory9's.
 
     Compact (no spaces), with no rounding (gdsfactory9's `orjson` never
@@ -381,7 +433,7 @@ def get_string(value: Any) -> str:
     """
     import numpy as np
 
-    def default(obj: Any) -> Any:
+    def default(obj: object) -> str | list[object]:
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         return clean_value_name(obj)

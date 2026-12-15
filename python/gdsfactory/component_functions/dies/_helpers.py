@@ -1,7 +1,5 @@
 """dies._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import auto_rename_ports
@@ -9,24 +7,24 @@ from gdsfactory.component_functions._geometry import auto_rename_ports
 
 def _die_with_pads(
     name: str,
-    floorplan: Any,
+    floorplan: gf.Component,
     size_x: float,
     size_y: float,
-    ngratings: Any,
-    npads: Any,
-    grating_pitch: Any,
-    pad_pitch: Any,
+    ngratings: int,
+    npads: int,
+    grating_pitch: float,
+    pad_pitch: float,
     grating_coupler: "gt.ComponentSpecOrComponent",
     cross_section: gf.cross_section.CrossSectionSpec,
-    pad_component: Any,
-    edge_to_pad_distance: Any,
-    edge_to_grating_distance: Any,
-    with_loopback: Any,
-    loopback_radius: Any,
-    pad_port_name_top: Any,
-    pad_port_name_bot: Any,
+    pad_component: gt.ComponentSpecOrComponent,
+    edge_to_pad_distance: float,
+    edge_to_grating_distance: float,
+    with_loopback: bool,
+    loopback_radius: float | None,
+    pad_port_name_top: str,
+    pad_port_name_bot: str,
     *,
-    grating_coupler_array: Any,
+    grating_coupler_array: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """A floorplan with a `grating_coupler_array` on each side and pads north and
     south, the ports renamed as gdsfactory9's `auto_rename_ports`."""

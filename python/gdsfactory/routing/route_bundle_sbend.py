@@ -14,35 +14,35 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from gdsfactory import _gdsf
+
 if TYPE_CHECKING:
+    import gdsfactory as gf
     import gdsfactory.typings as gt
 
-from typing import Any
-
-from gdsfactory import _gdsf
 
 __all__ = ["route_bundle_sbend"]
 
 
 def route_bundle_sbend(
     component: _gdsf.Component,
-    ports1: list[_gdsf.Port],
-    ports2: list[_gdsf.Port],
+    ports1: list[_gdsf.Port] | _gdsf.Port,
+    ports2: list[_gdsf.Port] | _gdsf.Port,
     bend_s: gt.ComponentSpecOrComponent = "bend_s",
     sort_ports: bool = True,
     enforce_port_ordering: bool = False,
-    allow_width_mismatch: Any = None,
-    allow_layer_mismatch: Any = None,
-    allow_type_mismatch: Any = None,
+    allow_width_mismatch: bool | None = None,
+    allow_layer_mismatch: bool | None = None,
+    allow_type_mismatch: bool | None = None,
     port_name: str = "o1",
     use_port_width: bool = True,
     auto_taper: bool = True,
     cross_section: gt.CrossSectionSpec | None = None,
-    layer_transitions: Any = None,
+    layer_transitions: gt.LayerTransitions | None = None,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
-    **kwargs: Any,
-) -> Any:
+    **kwargs: object,
+) -> list[gf.Instance]:
     """Sbend routes between two bundles, as gdsfactory9's.
 
     Re-modeled: returns the placed sbend references (gdsfactory10 has no kfactory
@@ -108,15 +108,24 @@ def route_bundle_sbend(
         else:
             xsize, ysize = -ys, xs
 
+        from gdsfactory._resolve import _overrides
+
         bend_kwargs = dict(kwargs)
+        settings = _overrides(bend_kwargs)
         if cross_section is not None:
             bend_kwargs["cross_section"] = cross_section
         if use_port_width:
             bend = get_component(
-                bend_s, size=(xsize, ysize), width=p1.width, **bend_kwargs
+                bend_s,
+                size=(xsize, ysize),
+                width=p1.width,
+                settings=settings,
+                **bend_kwargs,
             )
         else:
-            bend = get_component(bend_s, size=(xsize, ysize), **bend_kwargs)
+            bend = get_component(
+                bend_s, size=(xsize, ysize), settings=settings, **bend_kwargs
+            )
         sbend = component << bend
         sbend.connect(
             port_name,

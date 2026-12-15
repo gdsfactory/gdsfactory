@@ -1,4 +1,4 @@
-from typing import Any
+from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -15,12 +15,12 @@ __all__ = [
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_lumerical(
-    parameters: Any = LUMERICAL,
+    parameters: Sequence[float] = LUMERICAL,
     layer_slab: gt.LayerSpec = "SLAB150",
     taper_angle: float = 55.0,
     taper_length: float = 12.24 + 0.36,
     fiber_angle: float = 5.0,
-    info: dict[str, Any] | None = None,
+    info: dict[str, object] | None = None,
     bias_gap: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:

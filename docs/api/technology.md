@@ -64,7 +64,7 @@ lyp.write_text("<layer-properties><properties><name>WG</name><source>1/0@1</sour
 def test_load_lyp() -> None
 ```
 
-*Source: [`python/gdsfactory/technology/layer_views.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_views.py#L43)*
+*Source: [`python/gdsfactory/technology/layer_views.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_views.py#L42)*
 
 Load a minimal `.lyp` and assert it has layer views, as gdsfactory9's.
 

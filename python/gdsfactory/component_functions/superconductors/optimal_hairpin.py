@@ -1,7 +1,6 @@
 """superconductors.optimal_hairpin: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import numpy as np
 
@@ -14,13 +13,13 @@ from gdsfactory.snap import snap_to_grid
 __all__ = ["optimal_hairpin"]
 
 
-def _snap(values: Any) -> Any:
+def _snap(values: list[float]) -> list[float]:
     """gdsfactory9's `snap_to_grid` at 1 nm (round half up, not numpy's
     ties-to-even), so a half-dbu point lands where gdsfactory9 lands it."""
     return snap_to_grid(values).tolist()
 
 
-def _snap_port(value: Any) -> float:
+def _snap_port(value: float) -> float:
     """The grid point a port centre takes: kfactory rounds the dbu value with
     ties away from zero, where `snap_to_grid` rounds them up, so a negative
     half-dbu port lands one dbu below its `snap_to_grid` result."""

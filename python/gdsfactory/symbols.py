@@ -2,19 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar
-
-if TYPE_CHECKING:
-    from typing import Callable
-
-    from gdsfactory._gdsf import Component
-    from gdsfactory.typings import LayerSpec, LayerSpecs
-
-_F = TypeVar("_F", bound="Callable[..., Any]")
-
-
 import functools
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Never, Protocol, TypeVar
 
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
@@ -26,17 +15,30 @@ removed(
     "it was `gdsfactory.cell` under another name; decorate with `@gf.cell`",
 )
 
+if TYPE_CHECKING:
+    from typing import Callable
+
+    import gdsfactory as gf
+    from gdsfactory._gdsf import Component
+    from gdsfactory.typings import LayerSpec, LayerSpecs
+
+
 __all__ = ["ToSymbol", "floorplan_with_block_letters", "symbol_from_cell"]
 
 
-def __getattr__(name: str) -> object:
+def __getattr__(name: str) -> Never:
     return module_getattr("gdsfactory.symbols", name)
+
+
+_F = TypeVar("_F", bound="Callable[..., Component]")
 
 
 class ToSymbol(Protocol):
     """Protocol for a component-to-symbol function, as gdsfactory9's."""
 
-    def __call__(self, component: Any, *args: Any, **kwargs: Any) -> Any: ...
+    def __call__(
+        self, component: gf.Component, *args: object, **kwargs: object
+    ) -> gf.Component: ...
 
 
 @mirrors("gdsfactory.symbols.floorplan_with_block_letters")
@@ -131,7 +133,7 @@ def symbol_from_cell(func: _F, to_symbol: ToSymbol) -> _F:
     """
 
     @functools.wraps(func)
-    def _symbol(*args: Any, **kwargs: Any) -> Any:
+    def _symbol(*args: object, **kwargs: object) -> gf.Component:
         component = func(*args, **kwargs)
         name = getattr(func, "__name__", str(func))
         return to_symbol(component, prefix=f"SYMBOL_{name}")

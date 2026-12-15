@@ -6,8 +6,6 @@ family is a stub until a DOE needs it.
 
 from __future__ import annotations
 
-from typing import Any
-
 from gdsfactory._stub import stub, stub_value
 from gdsfactory.component_functions.pcms.cutback_loss import cutback_loss_spirals
 
@@ -21,7 +19,7 @@ __all__ = [
 
 
 @stub(reason="needs: port")
-def cutback_loss(*args: Any, **kwargs: Any) -> Any:
+def cutback_loss(*args: object, **kwargs: object) -> None:
     """gdsfactory's ``cutback_loss``."""
 
 

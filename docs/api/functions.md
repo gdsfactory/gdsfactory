@@ -7,10 +7,10 @@
 ## `gdsfactory.functions.angles_deg`
 
 ```python
-def angles_deg(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def angles_deg(pts: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:75`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L75)*
+*Source: [`python/gdsfactory/functions.py:72`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L72)*
 
 The angles (degrees) between each point and the next, as gdsfactory9's.
 
@@ -18,7 +18,7 @@ Args:
     pts: Pts.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 import numpy as np
@@ -30,10 +30,10 @@ angles_deg(np.array([(0, 0), (1, 0), (1, 1)], dtype=float)).round(1).tolist()
 ## `gdsfactory.functions.angles_rad`
 
 ```python
-def angles_rad(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def angles_rad(pts: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L96)*
+*Source: [`python/gdsfactory/functions.py:93`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L93)*
 
 The angles (radians) between each point and the next, as gdsfactory9's.
 
@@ -41,7 +41,7 @@ Args:
     pts: Pts.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 import numpy as np
@@ -53,10 +53,10 @@ angles_rad(np.array([(0, 0), (1, 0), (1, 1)], dtype=float)).round(3).tolist()
 ## `gdsfactory.functions.area`
 
 ```python
-def area(pts: NDArray[np.floating[Any]]) -> float
+def area(pts: NDArray[np.float64]) -> float
 ```
 
-*Source: [`python/gdsfactory/functions.py:118`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L118)*
+*Source: [`python/gdsfactory/functions.py:115`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L115)*
 
 The area of a polygon from its points, as `gf.functions.area`.
 
@@ -75,10 +75,10 @@ area([(0, 0), (4, 0), (4, 3), (0, 3)])
 ## `gdsfactory.functions.centered_diff`
 
 ```python
-def centered_diff(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def centered_diff(a: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:142`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L142)*
+*Source: [`python/gdsfactory/functions.py:139`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L139)*
 
 A centered first difference over axis 0, as gdsfactory9's.
 
@@ -86,7 +86,7 @@ Args:
     a: A.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 from gdsfactory.functions import centered_diff
@@ -97,10 +97,10 @@ centered_diff([0.0, 1.0, 4.0, 9.0]).tolist()
 ## `gdsfactory.functions.centered_diff2`
 
 ```python
-def centered_diff2(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def centered_diff2(a: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:163`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L163)*
+*Source: [`python/gdsfactory/functions.py:160`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L160)*
 
 A centered second difference over axis 0, as gdsfactory9's.
 
@@ -108,7 +108,7 @@ Args:
     a: A.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 from gdsfactory.functions import centered_diff2
@@ -119,10 +119,10 @@ centered_diff2([0.0, 1.0, 4.0, 9.0]).tolist()
 ## `gdsfactory.functions.curvature`
 
 ```python
-def curvature(points: NDArray[np.floating[Any]], t: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def curvature(points: NDArray[np.float64], t: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:184`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L184)*
+*Source: [`python/gdsfactory/functions.py:181`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L181)*
 
 The curvature at each interior point, as `gf.functions.curvature`.
 
@@ -134,7 +134,7 @@ Args:
     t: T.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 import numpy as np
@@ -151,7 +151,7 @@ round(float(np.mean(curvature(pts, t))), 3)
 def extract(component: Component, layers: LayerSpecs, recursive: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:223`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L223)*
+*Source: [`python/gdsfactory/functions.py:220`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L220)*
 
 Extract a list of layers into a new component, as gdsfactory9's.
 
@@ -177,10 +177,10 @@ extract(c, layers=[(1, 0)]).plot()
 ## `gdsfactory.functions.extrude_path`
 
 ```python
-def extrude_path(points: NDArray[np.floating[Any]], width: float, with_manhattan_facing_angles: bool = True, spike_length: np.float64 | int | float = 0, start_angle: int | None = None, end_angle: int | None = None, grid: float | None = None) -> NDArray[np.floating[Any]]
+def extrude_path(points: NDArray[np.float64], width: float, with_manhattan_facing_angles: bool = True, spike_length: np.float64 | int | float = 0, start_angle: int | None = None, end_angle: int | None = None, grid: float | None = None) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:272`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L272)*
+*Source: [`python/gdsfactory/functions.py:269`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L269)*
 
 Extrude a path of `width` along `points`, as gdsfactory9's.
 
@@ -211,7 +211,7 @@ extrude_path([(0, 0), (10, 0)], width=0.5).shape
 def get_layers(component: Component) -> list[tuple[int, int]]
 ```
 
-*Source: [`python/gdsfactory/functions.py:347`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L347)*
+*Source: [`python/gdsfactory/functions.py:344`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L344)*
 
 The `(layer, datatype)` pairs a component's own geometry sits on.
 
@@ -231,10 +231,10 @@ get_layers(gf.components.straight(length=10))
 ## `gdsfactory.functions.get_point_inside`
 
 ```python
-def get_point_inside(component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], layer: LayerSpec) -> NDArray[np.floating[Any]]
+def get_point_inside(component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], layer: LayerSpec) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:368`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L368)*
+*Source: [`python/gdsfactory/functions.py:365`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L365)*
 
 A point inside a component's geometry on `layer`, as gdsfactory9's.
 
@@ -243,7 +243,7 @@ Args:
     layer: to find a point inside.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 !!! note "Argument dispositions"
     - **Type divergence (review):** `component_or_instance` (gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference)
@@ -261,7 +261,7 @@ get_point_inside(gf.components.rectangle(size=(10, 4)), layer=(1, 0))
 def get_polygons(component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 takes Component | Instance instead of gdsfactory9's Component | ComponentReference")], merge: bool = False, by: Literal['index', 'name', 'tuple'] = 'index', layers: LayerSpecs | None = None, smooth: Annotated[float | None, MirrorRemoved('gdsfactory10 has no polygon-smoothing primitive (gdsfactory9 calls KLayout Region.smooth); get_polygons returns the raw boundaries')] = None) -> Annotated[dict[tuple[int, int] | str, list[NDArray[np.float64]]], MirrorTypeDivergence("gdsfactory10 returns dict[tuple[int, int] | str, list[NDArray[np.float64]]] instead of gdsfactory9's GetPolygonsResult (kdb.Polygon lists)")]
 ```
 
-*Source: [`python/gdsfactory/functions.py:406`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L406)*
+*Source: [`python/gdsfactory/functions.py:403`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L403)*
 
 A dict of polygons per layer, as gdsfactory9's `get_polygons`.
 
@@ -294,10 +294,10 @@ polys = get_polygons(gf.components.straight(length=10))
 ## `gdsfactory.functions.get_polygons_points`
 
 ```python
-def get_polygons_points(component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], merge: bool = False, scale: float | None = None, by: Literal['index', 'name', 'tuple'] = 'index', layers: LayerSpecs | None = None) -> dict[int | str | tuple[int, int], list[NDArray[np.floating[Any]]]]
+def get_polygons_points(component_or_instance: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], merge: bool = False, scale: float | None = None, by: Literal['index', 'name', 'tuple'] = 'index', layers: LayerSpecs | None = None) -> dict[int | str | tuple[int, int], list[NDArray[np.float64]]]
 ```
 
-*Source: [`python/gdsfactory/functions.py:481`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L481)*
+*Source: [`python/gdsfactory/functions.py:478`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L478)*
 
 A dict with a list of point arrays per layer, as gdsfactory9's.
 
@@ -309,7 +309,7 @@ Args:
     layers: list of layer specs to extract the polygons from. If None, extracts all layers.
 
 Returns:
-    Result of type `dict[int | str | tuple[int, int], list[NDArray[np.floating[Any]]]]`.
+    Result of type `dict[int | str | tuple[int, int], list[NDArray[np.float64]]]`.
 
 !!! note "Argument dispositions"
     - **Type divergence (review):** `component_or_instance` (gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference)
@@ -328,7 +328,7 @@ polys = get_polygons_points(gf.components.straight(length=10))
 def mirror(component: Component, x_mirror: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:540`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L540)*
+*Source: [`python/gdsfactory/functions.py:537`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L537)*
 
 A mirrored copy of a component, as gdsfactory9's.
 
@@ -352,7 +352,7 @@ mirror(gf.components.bend_euler()).plot()
 def move_port(component: Component, port_name: str, dx: float = 0, dy: float = 0) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:575`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L575)*
+*Source: [`python/gdsfactory/functions.py:572`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L572)*
 
 A container with `component` referenced so `port_name` sits at (dx, dy).
 
@@ -382,7 +382,7 @@ c.ports["o2"].center
 def move_port_to_zero(component: Component, port_name: str = 'o1', mirror: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:616`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L616)*
+*Source: [`python/gdsfactory/functions.py:613`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L613)*
 
 A container with `component` referenced so `port_name` sits at (0, 0),
 as gdsfactory9's.
@@ -409,7 +409,7 @@ c.ports["o2"].center
 def move_to_center(component: Component, dx: float = 0, dy: float = 0) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:659`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L659)*
+*Source: [`python/gdsfactory/functions.py:656`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L656)*
 
 A container with `component` referenced so its center sits at (dx, dy).
 
@@ -434,10 +434,10 @@ move_to_center(gf.components.straight(length=10)).plot()
 ## `gdsfactory.functions.path_length`
 
 ```python
-def path_length(points: NDArray[np.floating[Any]]) -> float
+def path_length(points: NDArray[np.float64]) -> float
 ```
 
-*Source: [`python/gdsfactory/functions.py:697`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L697)*
+*Source: [`python/gdsfactory/functions.py:694`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L694)*
 
 The length of a point path, as `gf.functions.path_length`.
 
@@ -457,10 +457,10 @@ path_length(np.array([(0, 0), (3, 0), (3, 4)], dtype=float))
 ## `gdsfactory.functions.radius_of_curvature`
 
 ```python
-def radius_of_curvature(points: NDArray[np.floating[Any]], t: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]
+def radius_of_curvature(points: NDArray[np.float64], t: NDArray[np.float64]) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/functions.py:720`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L720)*
+*Source: [`python/gdsfactory/functions.py:717`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L717)*
 
 The radius of curvature at each interior point, as gdsfactory9's.
 
@@ -469,7 +469,7 @@ Args:
     t: T.
 
 Returns:
-    Result of type `NDArray[np.floating[Any]]`.
+    Result of type `NDArray[np.float64]`.
 
 ```gdsf
 import numpy as np
@@ -486,7 +486,7 @@ round(float(np.mean(radius_of_curvature(pts, t))), 1)
 def remove_shapes_near_exclusion(c: Component, target_layer: LayerSpec, exclusion_layer: LayerSpec, *, margin: float = 2.0, remove_entire_shapes: bool = True, flatten: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:761`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L761)*
+*Source: [`python/gdsfactory/functions.py:760`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L760)*
 
 A copy of `c` without target-layer shapes near the exclusion layer, as gdsfactory9's.
 
@@ -527,7 +527,7 @@ remove_shapes_near_exclusion(c, target_layer=(1, 0), exclusion_layer=(2, 0)).plo
 def rotate(component: Component, angle: float) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:861`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L861)*
+*Source: [`python/gdsfactory/functions.py:860`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L860)*
 
 A rotated copy of a component, as gdsfactory9's.
 
@@ -548,10 +548,10 @@ rotate(gf.components.straight(length=10), 45).plot()
 ## `gdsfactory.functions.sign_shape`
 
 ```python
-def sign_shape(pts: NDArray[np.floating[Any]]) -> float
+def sign_shape(pts: NDArray[np.float64]) -> float
 ```
 
-*Source: [`python/gdsfactory/functions.py:902`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L902)*
+*Source: [`python/gdsfactory/functions.py:901`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L901)*
 
 The orientation sign of a polygon, as `gf.functions.sign_shape`.
 
@@ -574,7 +574,7 @@ sign_shape(np.array([(0, 0), (4, 0), (4, 2), (0, 2)], dtype=float))
 def snap_angle(a: float) -> float
 ```
 
-*Source: [`python/gdsfactory/functions.py:926`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L926)*
+*Source: [`python/gdsfactory/functions.py:925`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L925)*
 
 Snap an angle in degrees to 0/90/180/270, as `gf.functions.snap_angle`.
 
@@ -596,7 +596,7 @@ snap_angle(89.9)
 def trim(component: Component, domain: Sequence[tuple[float, float]], flatten: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/functions.py:989`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L989)*
+*Source: [`python/gdsfactory/functions.py:995`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/functions.py#L995)*
 
 A copy of `component` clipped to `domain`, as gdsfactory9's `trim`.
 

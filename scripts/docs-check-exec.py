@@ -24,7 +24,6 @@ import sys
 import tempfile
 import traceback
 import types
-from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLOCK = re.compile(r"^(`{3,})gdsf[^\n]*\n(.*?)^\1\s*$", re.DOTALL | re.MULTILINE)
@@ -37,12 +36,12 @@ def _install_ipython_shim(captured: list) -> None:
             self,
             data: bytes | bytearray | memoryview | None = None,
             format: str = "png",
-            **kwargs: Any,
+            **kwargs: object,
         ) -> None:
             self.data = bytes(data) if data is not None else b""
             self.format = format
 
-    def _display(obj: Any = None, *args: Any, **kwargs: Any) -> None:
+    def _display(obj: object = None, *args: object, **kwargs: object) -> None:
         captured.append(obj)
 
     ipython = types.ModuleType("IPython")

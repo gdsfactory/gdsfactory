@@ -12,7 +12,6 @@ the routines in `_numerics`.
 import math
 from collections import Counter
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import numpy as np
 
@@ -83,14 +82,16 @@ def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]
     return [(x, 0.0) for x in linspace(0, length, npoints)]
 
 
-def path_length(points: Sequence[tuple[float, float]]) -> float:
+def path_length(points: Sequence[tuple[float, float]] | np.ndarray) -> float:
     """The length along `points`: the sum of its segment lengths."""
     return sum(
         math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:])
     )
 
 
-def join(*segments: Any) -> tuple[list[tuple[float, float]], float]:
+def join(
+    *segments: tuple[Sequence[tuple[float, float]] | np.ndarray, float, float],
+) -> tuple[list[tuple[float, float]], float]:
     """`gf.Path` concatenation: each `(points, start_angle, end_angle)`
     segment turned and moved to continue from the end of the ones before,
     its first point dropped. Returns the points and the end angle."""
@@ -214,7 +215,7 @@ def bezier(
 
 
 def _offset(
-    points: Sequence[tuple[float, float]],
+    points: Sequence[tuple[float, float]] | np.ndarray,
     cos_mid: Sequence[float],
     sin_mid: Sequence[float],
     sin_half: Sequence[float],
@@ -252,7 +253,7 @@ def _shoelace(polygon: np.ndarray) -> float:
 
 
 def _distinct(
-    points: Sequence[tuple[float, float]], tolerance: float = 1e-9
+    points: Sequence[tuple[float, float]] | np.ndarray, tolerance: float = 1e-9
 ) -> list[tuple[float, float]]:
     """`points` without a repeated consecutive point.
 
@@ -275,7 +276,7 @@ def _distinct(
     return out
 
 
-def _as_cross_section(value: Any) -> gf.CrossSection:
+def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
     """A `CrossSectionSpec`: a name, a factory, a profile, gdsfactory9's dict
     spec, or the boundary-form reference dict."""
     from gdsfactory.pdk import get_cross_section
@@ -285,13 +286,13 @@ def _as_cross_section(value: Any) -> gf.CrossSection:
 
 def sweep(
     component: gf.Component,
-    points: Sequence[tuple[float, float]],
+    points: Sequence[tuple[float, float]] | np.ndarray,
     cross_section: gf.cross_section.CrossSectionSpec,
     start_angle: float,
     end_angle: float,
     ports: tuple[str | None, str | None] | None = ("o1", "o2"),
-    extra_ports: Any = None,
-    simplify: Any = None,
+    extra_ports: dict[int, tuple[str, str]] | None = None,
+    simplify: dict[int, float] | None = None,
     port_type: str | None = None,
 ) -> None:
     """Draw `cross_section` along `points`, one polygon per band, and add a port
@@ -389,7 +390,7 @@ def sweep(
 
 def sweep_varying(
     component: gf.Component,
-    points: Sequence[tuple[float, float]],
+    points: Sequence[tuple[float, float]] | np.ndarray,
     widths: Sequence[float],
     cross_section: gf.cross_section.CrossSectionSpec,
     start_angle: float,
@@ -475,7 +476,7 @@ def _transition(kind: str, a: float, b: float, t: Sequence[float]) -> list[float
 
 def transition_sweep(
     component: gf.Component,
-    points: Sequence[tuple[float, float]],
+    points: Sequence[tuple[float, float]] | np.ndarray,
     cross_section1: gf.cross_section.CrossSectionSpec,
     cross_section2: gf.cross_section.CrossSectionSpec,
     width_type: str,
@@ -602,8 +603,8 @@ def rename_clockwise_key(port: gf.Port) -> tuple[int, float, float]:
 
 
 def auto_rename_ports(
-    component: gf.Component, optical: Any, electrical: Any
-) -> dict[str, gf.Port]:
+    component: gf.Component, optical: Sequence[str], electrical: Sequence[str]
+) -> dict[str, str]:
     """Renames `component`'s ports as gdsfactory9's `auto_rename_ports`
     (`rename_clockwise_multi`): the `optical` ports become `o1`..., the
     `electrical` ones `e1`..., each in `rename_clockwise` order, keeping the
@@ -638,7 +639,7 @@ def _dbu(um: float) -> int:
     return snapped if um >= 0 else -snapped
 
 
-def _coincide(p: Any, q: Any) -> bool:
+def _coincide(p: gf.Port, q: gf.Port) -> bool:
     """Whether ports `p` and `q` sit on the same point, compared in dbu (1 nm).
 
     A closing `connect` replaces the reference's transform, so a cell that
@@ -656,7 +657,7 @@ def electrical_port(
     width: float,
     layer: "gt.LayerSpec",
     port_type: str = "electrical",
-    link: Any = None,
+    link: gf.Port | None = None,
 ) -> None:
     """An electrical port: a `width`-wide built-in profile on `layer`.
 
@@ -698,7 +699,7 @@ def _flip_ref(ref: gf.Instance, port_name: str) -> gf.Instance:
 def sequence(
     c: gf.Component,
     sequence: str,
-    symbols: Any,
+    symbols: dict[str, tuple[gf.Component, str, str]],
     start_orientation: float = 0.0,
     add_ports: bool = True,
 ) -> gf.Component:
@@ -768,7 +769,7 @@ def topic(
     theta_t = math.radians(angle)
     theta_p = p * theta_t
 
-    def theta_of_s(s: float | np.ndarray, Rc: float) -> Any:
+    def theta_of_s(s: float | np.ndarray, Rc: float) -> np.ndarray:
         """Accumulated angle along the TOP section."""
         return (4 * Rc * theta_p * np.asarray(s) ** 3 - np.asarray(s) ** 4) / (
             16 * Rc**4 * theta_p**3
@@ -830,9 +831,9 @@ def topic(
 
 
 def transition_adiabatic(
-    w1: Any,
-    w2: Any,
-    neff_w: Callable[..., Any],
+    w1: float,
+    w2: float,
+    neff_w: Callable[..., float | np.ndarray],
     wavelength: float = 1.55,
     alpha: float = 1.0,
     max_length: float = 200,

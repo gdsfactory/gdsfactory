@@ -3,7 +3,6 @@
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
 
 enabled = os.environ.get("GDSF_CELL_PROGRESS") == "1"
 
@@ -17,7 +16,7 @@ def emit(record: str) -> None:
 
 
 @contextmanager
-def fill() -> Iterator[Any]:
+def fill() -> Iterator[None]:
     if not enabled:
         yield
         return

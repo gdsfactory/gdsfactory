@@ -8,29 +8,36 @@ the project's store and its far port returned.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, TypedDict
 
 from gdsfactory import _gdsf
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import CrossSectionSpec, LayerTransitions, Port, Ports
 
 
-from gdsfactory._migration import mirrors
-
 __all__ = ["add_auto_tapers", "auto_taper_to_cross_section"]
+
+
+class _TaperOptions(TypedDict, total=False):
+    width1: float
+    width2: float
+    cross_section: gt.CrossSectionSpec
+    port_types: tuple[str, str]
 
 
 def _place_taper(
     component: _gdsf.Component,
     port: _gdsf.Port,
-    target_width: Any,
+    target_width: float,
     taper: gt.ComponentSpecOrComponent,
     reverse: bool,
     cross_section: gt.CrossSectionSpec | None = None,
-) -> Any:
+) -> gf.Port:
     """Place `taper` at `port` and return its far port.
 
     The taper sits on the route's own profile when one is given, so a width
@@ -39,7 +46,7 @@ def _place_taper(
     """
     from gdsfactory._resolve import get_component
 
-    width = (
+    width: _TaperOptions = (
         {"width2": port.width, "width1": target_width}
         if reverse
         else {"width1": port.width, "width2": target_width}

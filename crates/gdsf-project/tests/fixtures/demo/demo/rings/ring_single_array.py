@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -10,7 +9,7 @@ import gdsfactory.typings as gt
 def ring_single_array(
     ring: gt.ComponentSpecOrComponent = "ring_single",
     spacing: float = 15.0,
-    list_of_dicts: Sequence[dict[str, Any]] | None = None,
+    list_of_dicts: Sequence[dict[str, object]] | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:
     """Ring of single bus connected with straights.

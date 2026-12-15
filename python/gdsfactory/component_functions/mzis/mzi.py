@@ -1,7 +1,5 @@
 """mzis.mzi: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.xsections import pin as pin_profile
@@ -266,7 +264,7 @@ def mzi(
         # kfactory's `rename_clockwise`: W, N, E, S (the internal angle mapped),
         # each by its own position with the same tie-breakers, so a port that
         # shares a coordinate with another is ordered as gdsfactory's is.
-        def rename_key(port: gf.Port) -> Any:
+        def rename_key(port: gf.Port) -> tuple[int, float, float]:
             internal = int(round(port.orientation / 90.0)) % 4
             a = {2: 0, 1: 1, 0: 2}.get(internal, 3)
             dir_1 = 1 if a < 2 else -1

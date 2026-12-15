@@ -8,8 +8,12 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 from unittest import mock
+
+if TYPE_CHECKING:
+    import pathlib
+
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bench"))
@@ -41,7 +45,7 @@ class StaleExtensionTests(unittest.TestCase):
             )
         )
 
-    def write_source(self, relative: Any, modified: Any) -> Any:
+    def write_source(self, relative: str, modified: float) -> pathlib.Path:
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("// source\n")

@@ -42,7 +42,9 @@ def _routing_warnings(records: list[warnings.WarningMessage]) -> list[str]:
 
 def _error_marker_area(c: gf.Component) -> float:
     """Area of the error path markers placed when a route fails."""
-    layer = gf.get_layer(gf.CONF.layer_error_path)
+    spec = gf.CONF.layer_error_path
+    assert isinstance(spec, (tuple, int, str))
+    layer = gf.get_layer(spec)
     return gf.kdb.Region(c.begin_shapes_rec(layer)).area()
 
 

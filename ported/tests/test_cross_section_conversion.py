@@ -5,8 +5,10 @@ from __future__ import annotations
 import inspect
 import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 from unittest.mock import patch
 
 import gdsfactory as gf
@@ -14,6 +16,31 @@ import kfactory as kf
 import pytest
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.typings import ComponentFactory
+
+
+class _Section(Protocol):
+    section_min: int
+    section_max: int
+
+
+class _Base(Protocol):
+    def get_sections(self) -> Sequence[_Section]: ...
+
+
+@runtime_checkable
+class _LegacyProfile(Protocol):
+    """The kfactory-only profile surface exercised by these compatibility tests."""
+
+    base: _Base
+    radius: float | None
+    bbox_sections: Mapping[tuple[int, int], float]
+
+    def add_bbox(self, component: gf.Component, *, ref: object = None) -> None: ...
+
+
+def _legacy(xs: object) -> _LegacyProfile:
+    assert isinstance(xs, _LegacyProfile)
+    return xs
 
 
 @pytest.mark.parametrize("all_angle", [False, True])
@@ -35,7 +62,7 @@ def test_extrude_bbox_flag(offset: float, all_angle: bool) -> None:
     explicit = path.extrude(xs, all_angle=all_angle, add_bbox=False)
     padded = path.extrude(xs, all_angle=all_angle, add_bbox=True)
     functional = gf.path.extrude(path, xs, all_angle=all_angle, add_bbox=True)
-    for layer, padding in xs.bbox_sections.items():
+    for layer, padding in _legacy(xs).bbox_sections.items():
         index = padded.kcl.layer(layer)
         assert bare.dbbox(index).empty()
         assert explicit.dbbox(index).empty()
@@ -43,7 +70,7 @@ def test_extrude_bbox_flag(offset: float, all_angle: bool) -> None:
         assert functional.dbbox(index) == padded.dbbox(index)
     for component in (bare, explicit, padded, functional):
         for port in component.ports:
-            assert port.cross_section.base == xs.base
+            assert _legacy(port.cross_section).base == _legacy(xs).base
     for section in xs.get_sections():
         index = padded.kcl.layer(section.layer)
         assert padded.dbbox(index) == bare.dbbox(index)
@@ -102,12 +129,12 @@ def test_components_call_kfactory_add_bbox(
         bbox_layers=["DEVREC", "M1"],
         bbox_offsets=[2.0, 0.5],
     )
-    cls = type(xs)
+    cls = type(_legacy(xs))
     with patch.object(cls, "add_bbox", autospec=True, side_effect=cls.add_bbox) as draw:
         # Exercise construction even when a virtual factory has cached its result.
         c = inspect.unwrap(factory)(cross_section=xs)
-    assert any(call.args[0].base == xs.base for call in draw.call_args_list)
-    for layer in xs.bbox_sections:
+    assert any(call.args[0].base == _legacy(xs).base for call in draw.call_args_list)
+    for layer in _legacy(xs).bbox_sections:
         assert not c.dbbox(c.kcl.layer(layer)).empty()
 
 
@@ -132,16 +159,17 @@ def test_component_add_bbox_with_pending_vinsts(
     c = gf.ComponentAllAngle() if all_angle else gf.Component()
     child = gf.ComponentAllAngle()
     bounds = gf.kdb.DBox(0, -1, 10, 2)
+    assert xs.layer is not None
     child.shapes(xs.layer).insert(bounds)
     c.create_vinst(child)
     with patch("kfactory.cross_section.logger.warning") as warning:
-        xs.add_bbox(c, ref=bounds if explicit_ref else None)
+        _legacy(xs).add_bbox(c, ref=bounds if explicit_ref else None)
         if all_angle:
             warning.assert_not_called()
         else:
             warning.assert_called_once()
             assert "insert_vinsts()" in warning.call_args.args[0]
-    for layer, padding in xs.bbox_sections.items():
+    for layer, padding in _legacy(xs).bbox_sections.items():
         assert c.dbbox(c.kcl.layer(layer)) == bounds.enlarged(padding)
     assert len(c.vinsts) == 1
 
@@ -190,7 +218,7 @@ def test_bend_bbox_clipping(bend: ComponentFactory, angle: float) -> None:
     )
     c = bend(cross_section=xs, angle=angle)
     core = c.dbbox(c.kcl.layer(xs.layer))
-    for layer, padding in xs.bbox_sections.items():
+    for layer, padding in _legacy(xs).bbox_sections.items():
         expected = core.enlarged(padding)
         if angle == 90:
             expected.top = core.top
@@ -215,7 +243,7 @@ def test_component_bbox_layers(factory: ComponentFactory) -> None:
     )
     c = factory(cross_section=xs)
     core = c.dbbox(c.kcl.layer(xs.layer))
-    for layer, padding in xs.bbox_sections.items():
+    for layer, padding in _legacy(xs).bbox_sections.items():
         assert c.dbbox(c.kcl.layer(layer)) == core.enlarged(padding)
 
 
@@ -227,7 +255,7 @@ def test_component_bbox_layers(factory: ComponentFactory) -> None:
 def test_edges_snap_once(width: float, offset: float) -> None:
     with temporary_kcl("edge_snapping") as kcl:
         xs = gf.cross_section.cross_section(width=width, offset=offset, kcl=kcl)
-        main = xs.base.get_sections()[0]
+        main = _legacy(xs).base.get_sections()[0]
         assert main.section_min == kcl.to_dbu(offset - width / 2)
         assert main.section_max == kcl.to_dbu(offset + width / 2)
         assert isinstance(xs, gf.SymmetricCrossSection) == (
@@ -236,7 +264,7 @@ def test_edges_snap_once(width: float, offset: float) -> None:
         rebuilt = gf.cross_section.cross_section(
             width=None, sections=xs.get_sections(), kcl=kcl
         )
-        assert rebuilt.base == xs.base
+        assert _legacy(rebuilt).base == _legacy(xs).base
 
 
 @pytest.mark.decided(
@@ -306,7 +334,10 @@ def test_explicit_name_and_radius_conflicts() -> None:
         xs = gf.cross_section.cross_section(
             width=0.5, radius=10.0, name="canonical", kcl=kcl
         )
-        assert gf.cross_section.cross_section(width=0.5, kcl=kcl).base is xs.base
+        assert (
+            _legacy(gf.cross_section.cross_section(width=0.5, kcl=kcl)).base
+            is _legacy(xs).base
+        )
         with pytest.raises(kf.exceptions.CrossSectionNamingConflictError):
             gf.cross_section.cross_section(width=0.5, name="alias", kcl=kcl)
         with pytest.raises(kf.exceptions.CrossSectionNamingConflictError):
@@ -323,7 +354,7 @@ def test_radii_cannot_be_added_after_creation(offset: float, field: str) -> None
         xs = gf.cross_section.cross_section(offset=offset, kcl=kcl)
         with pytest.raises(kf.exceptions.CrossSectionNamingConflictError):
             gf.cross_section.cross_section(offset=offset, kcl=kcl, **{field: 10.0})
-        assert xs.radius is None
+        assert _legacy(xs).radius is None
         assert xs.radius_min is None
 
 
@@ -352,11 +383,11 @@ def test_port_profiles_have_radii_at_creation(ports_first: bool) -> None:
         electrical = gf.cross_section.heater_metal(width=2.8, kcl=kcl)
         if not ports_first:
             c = make_ports()
-        assert c.ports["o1"].cross_section.base is optical.base
-        assert optical.radius == 10
+        assert _legacy(c.ports["o1"].cross_section).base is _legacy(optical).base
+        assert _legacy(optical).radius == 10
         assert optical.radius_min == 3.5
-        assert c.ports["e1"].cross_section.base is electrical.base
-        assert electrical.radius == pytest.approx(2.8)
+        assert _legacy(c.ports["e1"].cross_section).base is _legacy(electrical).base
+        assert _legacy(electrical).radius == pytest.approx(2.8)
 
 
 @pytest.mark.parametrize(
@@ -381,7 +412,7 @@ def test_components_keep_explicit_profile_radii(
         radius_min=3.5,
     )
     c = factory(cross_section=xs)
-    assert c.ports[port].cross_section.base is xs.base
+    assert c.ports[port].cross_section.base is _legacy(xs).base
     assert c.ports[port].cross_section.radius == 7
 
 
@@ -429,7 +460,9 @@ def test_odd_auxiliary_port_is_recentered_on_grid() -> None:
 def test_dynamic_taper_can_end_at_zero_with_output_port() -> None:
     xs = gf.cross_section.cross_section(width=0.5, layer=(831, 0))
     c = gf.path.straight(10, npoints=11).extrude(
-        xs, width_function=lambda t: t, ports={0: (None, "out", "optical")}
+        xs,
+        width_function=lambda t: t,
+        ports={0: (None, "out", "optical")},  # ty: ignore[invalid-argument-type] - gdsfactory9 allows an unnamed end
     )
     assert c.area((831, 0)) == 5
     assert len(c.ports) == 1
@@ -476,6 +509,7 @@ def _roundtrip_presets(directory: Path, reverse: bool = False) -> None:
             filename = directory / f"{name}.{suffix}"
             c.write(filename)
             with temporary_kcl(f"read_{name}_{suffix}") as kcl:
+                assert isinstance(kcl, kf.KCLayout)
                 kcl.read(filename)
                 restored = kcl[kcl.layout.top_cell().cell_index()].to_dtype()
                 assert len(restored.ports) == len(c.ports)
@@ -484,26 +518,34 @@ def _roundtrip_presets(directory: Path, reverse: bool = False) -> None:
                     assert back.port_type == port.port_type
                     assert back.width == port.width
                     assert back.dcplx_trans == port.dcplx_trans
-                    assert back.cross_section.base == port.cross_section.base
-                    assert back.cross_section.radius == port.cross_section.radius
+                    assert back.cross_section.base == _legacy(port.cross_section).base
+                    assert (
+                        back.cross_section.radius == _legacy(port.cross_section).radius
+                    )
                     assert (
                         back.cross_section.radius_min == port.cross_section.radius_min
                     )
                     assert (
                         back.cross_section.bbox_sections
-                        == port.cross_section.bbox_sections
+                        == _legacy(port.cross_section).bbox_sections
                     )
                     assert (
                         back.cross_section.get_sections()
                         == port.cross_section.get_sections()
                     )
                 for layer in c.layers:
+                    assert hasattr(c, "begin_shapes_rec") and callable(
+                        c.begin_shapes_rec
+                    )
                     region = kf.kdb.Region(c.begin_shapes_rec(gf.get_layer(layer)))
                     back = kf.kdb.Region(
                         restored.begin_shapes_rec(kcl.layout.layer(*layer))
                     )
                     assert (region ^ back).is_empty(), (name, layer)
-    assert gf.cross_section.metal_routing().base is gf.cross_section.metal3().base
+    assert (
+        _legacy(gf.cross_section.metal_routing()).base
+        is _legacy(gf.cross_section.metal3()).base
+    )
     assert gf.cross_section.metal3().name == "metal3"
 
 

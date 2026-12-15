@@ -11,7 +11,6 @@ matches gdsfactory9's rather than merely approaching it.
 
 import math
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -26,7 +25,12 @@ def gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
     return _GAUSS_LEGENDRE[n]
 
 
-def quad(func: Callable[..., Any], a: float, b: float, n: int = 64) -> float:
+def quad(
+    func: Callable[[np.ndarray], np.ndarray],
+    a: float,
+    b: float,
+    n: int = 64,
+) -> float:
     """`∫_a^b func` by `n`-point Gauss–Legendre quadrature.
 
     `func` takes an array of abscissae. The integrands the demo integrates are
@@ -65,7 +69,7 @@ def bessel_i0(x: npt.ArrayLike) -> np.ndarray:
 
 
 def brentq(
-    f: Callable[..., Any],
+    f: Callable[..., float],
     a: float,
     b: float,
     xtol: float = 1e-9,
@@ -124,7 +128,10 @@ def brentq(
 
 
 def minimize_scalar_bounded(
-    func: Callable[..., Any], bounds: Any, xatol: float = 1e-5, maxiter: int = 500
+    func: Callable[[float], float],
+    bounds: tuple[float, float],
+    xatol: float = 1e-5,
+    maxiter: int = 500,
 ) -> tuple[float, float]:
     """`(x, f(x))` minimizing scalar `func` on [`bounds[0]`, `bounds[1]`] by
     Brent's method (scipy.optimize.minimize_scalar, method="bounded").
@@ -200,7 +207,7 @@ def minimize_scalar_bounded(
 
 
 def nelder_mead(
-    func: Callable[..., Any],
+    func: Callable[[np.ndarray], float],
     x0: npt.ArrayLike,
     xatol: float = 1e-4,
     fatol: float = 1e-4,

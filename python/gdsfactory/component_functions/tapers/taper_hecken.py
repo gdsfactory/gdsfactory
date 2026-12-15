@@ -1,7 +1,5 @@
 """tapers.taper_hecken: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -59,7 +57,7 @@ def _find_microstrip_wire_width(
     """The wire width whose microstrip impedance is `Z_target`: gdsfactory9
     minimizes the squared error with scipy's Nelder–Mead."""
 
-    def error(wire_width: Any) -> float:
+    def error(wire_width: np.ndarray) -> float:
         w = float(np.asarray(wire_width).flat[0])
         return (
             _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target

@@ -6,20 +6,21 @@ extension cannot do without the package. Importing this module attaches them.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    import gdsfactory.typings as gt
-
 import pathlib
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
 
 from gdsfactory import _gdsf, _progress
 from gdsfactory._gdsf import Component, read_gds, read_top_cell
 from gdsfactory._resolve import get_component
 from gdsfactory._show import plot, show
 from gdsfactory._write import _warn_oasis_through_gds, _write_layout
+
+if TYPE_CHECKING:
+    import trimesh
+
+    import gdsfactory.typings as gt
+    from gdsfactory.technology import LayerStack, LayerViews
 
 
 def _component_write(
@@ -48,9 +49,9 @@ def _component_write(
 
 def _component_write_gds(
     self: Component,
-    gdspath: Any = None,
-    gdsdir: Any = None,
-    save_options: Any = None,
+    gdspath: str | pathlib.Path | None = None,
+    gdsdir: str | pathlib.Path | None = None,
+    save_options: object = None,
     with_metadata: bool = True,
     exclude_layers: Sequence[gt.LayerSpec] | None = None,
     no_empty_cells: bool = False,
@@ -77,9 +78,9 @@ def _component_write_gds(
 
 def _component_write_oas(
     self: Component,
-    oaspath: Any = None,
-    oasdir: Any = None,
-    **kwargs: Any,
+    oaspath: str | pathlib.Path | None = None,
+    oasdir: str | pathlib.Path | None = None,
+    **kwargs: object,
 ) -> pathlib.Path:
     """Write this component as OASIS and return the path (a gdsfactory10 addition),
     delegating to `Component.write`."""
@@ -132,7 +133,7 @@ _rust_fill = Component.fill
 _rust_to_dict = Component.to_dict
 
 
-def _is_spec(value: Any) -> bool:
+def _is_spec(value: object) -> TypeGuard[str | dict[str, object]]:
     """Whether `value` is a name or gdsfactory9's dict spec, not an object, a
     factory or a stored kind-tagged reference."""
     return isinstance(value, str) or (isinstance(value, dict) and "kind" not in value)
@@ -150,12 +151,12 @@ def _component_add_port(
     center: tuple[float, float] | None = None,
     width: float | None = None,
     orientation: float | None = None,
-    layer: gt.LayerSpec | None = None,
+    layer: gt.LayerSpec | int | None = None,
     port_type: str | None = None,
-    keep_mirror: Any = None,
+    keep_mirror: bool | None = None,
     mirror: bool | None = None,
     domain: str | None = None,
-    info: dict[str, Any] | None = None,
+    info: dict[str, object] | None = None,
 ) -> _gdsf.Port:
     if _is_spec(cross_section):
         from gdsfactory.pdk import get_cross_section
@@ -186,20 +187,20 @@ _component_add_port.__doc__ = _rust_add_port.__doc__
 
 def _component_fill(
     self: Component,
-    fill_cell: Any,
-    fill_layers: Any = None,
-    fill_regions: Any = None,
+    fill_cell: gt.ComponentSpecOrComponent,
+    fill_layers: Sequence[gt.LayerSpec] | None = None,
+    fill_regions: Sequence[Sequence[tuple[float, float]]] | None = None,
     exclude_layers: Sequence[gt.LayerSpec] | None = None,
-    exclude_regions: Any = None,
+    exclude_regions: Sequence[Sequence[tuple[float, float]]] | None = None,
     n_threads: int | None = None,
-    tile_size: Any = None,
-    row_step: Any = None,
-    col_step: Any = None,
+    tile_size: tuple[float, float] | None = None,
+    row_step: tuple[float, float] | None = None,
+    col_step: tuple[float, float] | None = None,
     x_space: float = 0.0,
     y_space: float = 0.0,
-    tile_border: Any = None,
+    tile_border: tuple[float, float] | None = None,
     multi: bool = False,
-) -> Any:
+) -> None:
     with _progress.fill():
         if _is_spec(fill_cell):
             fill_cell = get_component(fill_cell)
@@ -226,7 +227,7 @@ _component_fill.__doc__ = _rust_fill.__doc__
 
 def _component_to_dict(
     self: Component, with_ports: bool = False, *, exclude_none: bool = True
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """gdsfactory9's `Component.to_dict`: the component's `name`, `info` and
     `settings` as a plain dict, its ports when asked; `info` is cleaned for JSON
     (a float rounds to `serialization_max_digits`), as gdsfactory9's is."""
@@ -237,7 +238,7 @@ def _component_to_dict(
     return data
 
 
-def _component_to_3d(self: Component) -> Any:
+def _component_to_3d(self: Component) -> trimesh.Scene:
     """gdsfactory9's `Component.to_3d`: a `trimesh.Scene` of the layer stack."""
     from gdsfactory.export.to_3d import to_3d
 
@@ -263,7 +264,7 @@ class VirtualInstance:
         return f"VirtualInstance({self.name!r})"
 
 
-def _component_vinsts(self: Component) -> list[Any]:
+def _component_vinsts(self: Component) -> list[VirtualInstance]:
     """A composed circuit's virtual instances, as gdsfactory9's `Component.vinsts`."""
     circuit = self.get_circuit()
     return [
@@ -299,13 +300,26 @@ def _component_base(self: Component) -> _gdsf.Component:
 Component.base = property(_component_base)
 
 
+class _PlotOptions(TypedDict, total=False):
+    out: str | pathlib.Path | None
+    layer_views: LayerViews | None
+    layer_stack: LayerStack | None
+    width: float | None
+    height: float | None
+    pixel_size: float | None
+    margin: float | None
+    theme: str
+    depth: int | None
+    show: bool | None
+
+
 def _component_plot(
     self: Component,
-    ax: Any = None,
+    ax: object = None,
     return_fig: bool = True,
-    pixel_buffer_options: Any = None,
-    **kwargs: Any,
-) -> Any:
+    pixel_buffer_options: gt.PixelBufferOptions | None = None,
+    **kwargs: Unpack[_PlotOptions],
+) -> bytes:
     """gdsfactory9's `Component.plot`: draw the component.
 
     Renders through `gdsfactory.plot` — the headless `gdsf-scene` renderer — and
@@ -316,9 +330,10 @@ def _component_plot(
     pixel size.
     """
     options = pixel_buffer_options or {}
-    for key in ("width", "height"):
-        if options.get(key) is not None:
-            kwargs.setdefault(key, options[key])
+    if options.get("width") is not None:
+        kwargs.setdefault("width", options["width"])
+    if options.get("height") is not None:
+        kwargs.setdefault("height", options["height"])
     return plot(self, **kwargs)
 
 
@@ -326,8 +341,10 @@ Component.plot = _component_plot
 
 
 def _component_repr_mimebundle(
-    self: Component, include: Any = None, exclude: Any = None
-) -> Any:
+    self: Component,
+    include: Sequence[str] | None = None,
+    exclude: Sequence[str] | None = None,
+) -> dict[str, object] | None:
     """A component is its own picture in a notebook.
 
     A cell ending in a bare `c` shows what `c.plot()` would: the PNG, its
@@ -351,8 +368,8 @@ def _component_get_netlist(
     recursive: bool = False,
     *,
     component_names: str = "fqn",
-    **kwargs: Any,
-) -> dict[str, Any]:
+    **kwargs: object,
+) -> Mapping[str, object]:
     """gdsfactory9's `Component.get_netlist`: the netlist from the recorded
     circuit.
 
@@ -382,16 +399,16 @@ def _component_show(
     self: Component,
     *,
     target: str = "gdsf",
-    layer_stack: Any = None,
+    layer_stack: str | pathlib.Path | None = None,
     wait: bool = False,
-    connectivity: Any = None,
-    lyrdb: Any = None,
-    l2n: Any = None,
-    technology: Any = None,
+    connectivity: bool | dict[str, object] | None = None,
+    lyrdb: str | pathlib.Path | None = None,
+    l2n: str | pathlib.Path | None = None,
+    technology: str | None = None,
     keep_position: bool = True,
     set_technology: bool = True,
     file_format: str = "gds",
-) -> Any:
+) -> str | bytes:
     """gdsfactory9's `Component.show`: show this component.
 
     The `"gdsf"` target (the default) prefers a running host application on the same store

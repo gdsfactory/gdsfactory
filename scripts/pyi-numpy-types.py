@@ -90,7 +90,11 @@ def component_methods(stub: str) -> str:
         return stub
     lines = stub.splitlines(keepends=True)
     lines.insert(component.end_lineno or component.lineno, "\n".join(methods) + "\n")
-    return "import pathlib\nfrom . import typings as gt\n" + "".join(lines)
+    return (
+        "import pathlib\nimport trimesh\nfrom typing import Unpack\n"
+        "from . import typings as gt\n"
+        "from ._component import VirtualInstance, _PlotOptions\n" + "".join(lines)
+    )
 
 
 def patch(stub: str) -> str:

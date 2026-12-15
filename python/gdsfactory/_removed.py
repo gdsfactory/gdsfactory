@@ -14,7 +14,7 @@ the import machinery converts ``AttributeError`` into a generic
 
 from __future__ import annotations
 
-from typing import Any
+import typing
 
 __all__ = ["MigrationError", "lookup", "module_getattr", "registry", "removed"]
 
@@ -42,7 +42,7 @@ def registry() -> dict[tuple[str, str], str]:
     return dict(_REMOVED)
 
 
-def module_getattr(module: str, name: str) -> Any:
+def module_getattr(module: str, name: str) -> typing.Never:
     """A module's ``__getattr__``: raise the migration error for a removed
     name, an ordinary ``AttributeError`` for anything else."""
     message = _REMOVED.get((module, name))

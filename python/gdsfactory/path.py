@@ -2,38 +2,35 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated
+import math
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar
+
+import numpy as np
+import numpy.typing as npt
 
 from gdsfactory import _gdsf
+from gdsfactory._gdsf import extrude as _extrude
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
     MirrorRemoved,
     MirrorTypeDivergence,
+    mirrors,
 )
+from gdsfactory.functions import path_length
 
 if TYPE_CHECKING:
     from typing import Sequence
 
     from numpy.typing import NDArray
 
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.cross_section.base import Transition, TransitionAsymmetric
-    from gdsfactory.typings import ComponentSpec, CrossSectionSpec, Port, WidthTypes
+    from gdsfactory.typings import ComponentSpec, CrossSectionSpec, WidthTypes
 
-
-import math
-from collections.abc import Callable
-from typing import Any, TypeVar
-
-import numpy as np
-import numpy.typing as npt
-
-from gdsfactory._gdsf import extrude as _extrude
-from gdsfactory._migration import mirrors
-from gdsfactory.functions import path_length
 
 __all__ = [
     "DEFAULT_BEND_POINTS_DISTANCE",
@@ -67,6 +64,20 @@ MAX_DEGREES_PER_BEND_POINT = 5.0
 def _bend_npoints_floor(angle: float) -> int:
     """gdsfactory9's minimum auto-computed bend points: a curve, not a chord."""
     return math.ceil(abs(angle) / MAX_DEGREES_PER_BEND_POINT) + 1
+
+
+class _Displacement(Protocol):
+    @property
+    def x(self) -> float: ...
+    @property
+    def y(self) -> float: ...
+
+
+class _Transform(Protocol):
+    @property
+    def angle(self) -> float: ...
+    @property
+    def disp(self) -> _Displacement: ...
 
 
 class Path:
@@ -213,7 +224,7 @@ class Path:
         self.move((0, 0), origin)
         return self
 
-    def transform(self, trans: Any) -> Path:
+    def transform(self, trans: _Transform) -> Path:
         """Apply a KLayout transform in place, as gdsfactory9's `Path.transform`.
 
         KLayout applies magnification, then mirroring at the x-axis, then
@@ -225,10 +236,10 @@ class Path:
         angle = float(trans.angle)
         mirror = (
             bool(trans.is_mirror())
-            if hasattr(trans, "is_mirror")
+            if hasattr(trans, "is_mirror") and callable(trans.is_mirror)
             else bool(getattr(trans, "mirror", False))
         )
-        disp = getattr(trans, "disp", trans)
+        disp = trans.disp if hasattr(trans, "disp") else trans
         x, y = float(disp.x), float(disp.y)
         if isinstance(disp.x, int):
             x, y = x / 1000.0, y / 1000.0
@@ -254,13 +265,13 @@ class Path:
         self.end_angle %= 360
         return self
 
-    def __add__(self, other: Any) -> Path:
+    def __add__(self, other: Path) -> Path:
         """This path with `other` connected at its end."""
         result = self.copy()
         result.append(other)
         return result
 
-    def __iadd__(self, other: Any) -> Path:
+    def __iadd__(self, other: Path) -> Path:
         """`path += other`: connect `other` at this path's end, in place
         (gdsfactory9's `Path.__iadd__`)."""
         self.append(other)
@@ -269,8 +280,8 @@ class Path:
     def extrude(
         self,
         cross_section: gt.CrossSectionSpec | None = None,
-        simplify: Any = None,
-        ports: list[_gdsf.Port] | None = None,
+        simplify: float | dict[int, float] | None = None,
+        ports: dict[int, tuple[str, str] | tuple[str, str, str]] | None = None,
         width: float | None = None,
         all_angle: bool = False,
         add_bbox: bool = False,
@@ -278,8 +289,8 @@ class Path:
         | dict[int, Callable[[float], float]]
         | None = None,
         offset_function: Callable[[float], float] | None = None,
-        insets: Any = None,
-        hidden: bool = False,
+        insets: dict[int, tuple[float, float]] | None = None,
+        hidden: bool | Sequence[int] = False,
     ) -> _gdsf.Component:
         """Extrude this path into a component, as gdsfactory9's `Path.extrude`."""
         return extrude(
@@ -298,14 +309,14 @@ class Path:
 
     def extrude_transition(
         self,
-        transition: Any,
+        transition: gf.cross_section.Transition | gf.cross_section.TransitionAsymmetric,
         all_angle: bool = False,
         *,
-        ports: list[_gdsf.Port] | None = None,
-        section_pairs: Any = None,
-        skip_transition: Any = (),
-        hidden: Any = (),
-        simplify: Any = None,
+        ports: dict[int, tuple[str, str, str]] | None = None,
+        section_pairs: Sequence[tuple[int, int]] | None = None,
+        skip_transition: Sequence[int] = (),
+        hidden: Sequence[int] = (),
+        simplify: float | dict[int, float] | None = None,
     ) -> _gdsf.Component:
         """Extrude between two profiles, as gdsfactory9's
         `Path.extrude_transition`."""
@@ -402,7 +413,7 @@ class Path:
 PathFactory = Callable[..., Path]
 """A callable that builds a `Path`."""
 
-T = TypeVar("T", float, npt.NDArray[np.floating[Any]])
+T = TypeVar("T", float, npt.NDArray[np.float64])
 """A float or an array of floats, as gdsfactory's `T`."""
 
 
@@ -448,7 +459,7 @@ def extrude(
     cross_section: CrossSectionSpec | None = None,
     width: Annotated[float | None, MirrorAlternative("cross_section")] = None,
     simplify: float | None = None,
-    ports: Sequence[Port] | None = None,
+    ports: dict[int, tuple[str, str] | tuple[str, str, str]] | None = None,
     all_angle: Annotated[
         bool,
         MirrorRemoved(
@@ -467,8 +478,8 @@ def extrude(
         MirrorAdded,
     ] = None,
     offset_function: Annotated[Callable[[float], float] | None, MirrorAdded] = None,
-    insets: Annotated[Any, MirrorAdded] = None,
-    hidden: Annotated[bool, MirrorAdded] = False,
+    insets: Annotated[dict[int, tuple[float, float]] | None, MirrorAdded] = None,
+    hidden: Annotated[bool | Sequence[int], MirrorAdded] = False,
 ) -> Annotated[
     Component,
     MirrorTypeDivergence(
@@ -610,7 +621,7 @@ def extrude(
                 },
             }
             profiles.append(profile)
-        profiles = tuple(profiles)
+        profiles = (profiles[0], profiles[1])
     _extrude(
         component,
         cross_section,
@@ -965,7 +976,9 @@ def _parabolic_transition(y1: float, y2: float) -> Callable[[np.ndarray], np.nda
     return lambda t: y1 + np.sqrt(t) * dy
 
 
-def _compute_offset_directions(points: np.ndarray) -> Any:
+def _compute_offset_directions(
+    points: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """`(cos_theta_mid, sin_theta_mid, sin_half_dtheta_int)` for offset curves."""
     dx = np.diff(points[:, 0])
     dy = np.diff(points[:, 1])
@@ -978,13 +991,13 @@ def _compute_offset_directions(points: np.ndarray) -> Any:
 
 def _offset_curve_from_directions(
     points: np.ndarray,
-    offset_distance: float,
-    cos_theta_mid: Any,
-    sin_theta_mid: Any,
-    sin_half: Any,
+    offset_distance: np.ndarray,
+    cos_theta_mid: np.ndarray,
+    sin_theta_mid: np.ndarray,
+    sin_half: np.ndarray,
     start_angle: float | None = None,
     end_angle: float | None = None,
-) -> Any:
+) -> np.ndarray:
     new_points = points.copy()
     offset_array = offset_distance / sin_half
     new_points[:, 0] -= offset_array * cos_theta_mid
@@ -1006,14 +1019,14 @@ def _offset_curve_from_directions(
 
 def _apply_offsets(
     points: np.ndarray,
-    upper: Any,
-    lower: Any,
-    ctm: Any,
-    stm: Any,
-    sin_half: Any,
+    upper: np.ndarray,
+    lower: np.ndarray,
+    ctm: np.ndarray,
+    stm: np.ndarray,
+    sin_half: np.ndarray,
     start_angle: float | None = None,
     end_angle: float | None = None,
-) -> Any:
+) -> tuple[np.ndarray, np.ndarray]:
     return (
         _offset_curve_from_directions(
             points, upper, ctm, stm, sin_half, start_angle, end_angle
@@ -1024,7 +1037,10 @@ def _apply_offsets(
     )
 
 
-def _section_ports(bands: Any, ports: list[_gdsf.Port]) -> list[_gdsf.Port]:
+def _section_ports(
+    bands: Sequence[tuple[tuple[int, int], float, float]],
+    ports: dict[int, tuple[str, str, str]] | None,
+) -> dict[int, tuple[str, str, str]]:
     """Choose extrusion ports; explicit maps override the index convention."""
     if ports is not None:
         return ports
@@ -1040,11 +1056,11 @@ def _add_section_port(
     component: _gdsf.Component,
     name: str,
     port_type: str,
-    bands: Any,
+    bands: Sequence[tuple[tuple[int, int], float, float]],
     index: int,
-    points1: Any,
-    points2: Any,
-    end: Any,
+    points1: np.ndarray,
+    points2: np.ndarray,
+    end: int,
     angle: float,
     mirror: bool = False,
 ) -> None:
@@ -1087,10 +1103,10 @@ def extrude_transition(
         ),
     ] = False,
     *,
-    ports: Sequence[Port] | None = None,
-    section_pairs: Any = None,
-    skip_transition: tuple[float, ...] = (),
-    hidden: tuple[float, ...] = (),
+    ports: dict[int, tuple[str, str, str]] | None = None,
+    section_pairs: Sequence[tuple[int, int]] | None = None,
+    skip_transition: Sequence[int] = (),
+    hidden: Sequence[int] = (),
     simplify: Annotated[float | None, MirrorAdded] = None,
 ) -> Annotated[
     Component,
@@ -1132,6 +1148,8 @@ def extrude_transition(
 
     if not isinstance(transition, (Transition, TransitionAsymmetric)):
         raise TypeError("Expected Transition or TransitionAsymmetric")
+    if transition.cross_section1 is None or transition.cross_section2 is None:
+        raise ValueError("a transition requires two cross-sections")
     x1 = get_cross_section(transition.cross_section1)
     x2 = get_cross_section(transition.cross_section2)
     s1, s2 = x1.bands(), x2.bands()
@@ -1155,8 +1173,10 @@ def extrude_transition(
     )
     t = lengths / lengths[-1]
 
-    def interpolate(kind: str, a: float, b: float) -> Any:
-        if callable(kind):
+    def interpolate(
+        kind: str | Callable[[np.ndarray, float, float], np.ndarray], a: float, b: float
+    ) -> np.ndarray:
+        if not isinstance(kind, str):
             return kind(t, a, b)
         return {
             "linear": _linear_transition,
@@ -1220,7 +1240,7 @@ def extrude_transition(
 
 @mirrors("gdsfactory.path.reflect_points")
 def reflect_points(
-    points: NDArray[np.floating[Any]],
+    points: NDArray[np.float64],
     p1: tuple[float, float] = (0, 0),
     p2: tuple[float, float] = (1, 0),
 ) -> NDArray[np.float64]:
@@ -1253,7 +1273,9 @@ def reflect_points(
     return reflected[0] if return_single_point else reflected
 
 
-def _compute_segments(points: np.ndarray) -> Any:
+def _compute_segments(
+    points: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """`(points, normals, ds, theta, dtheta)` for a waypoint path."""
     import warnings
 
@@ -1277,7 +1299,7 @@ def _compute_segments(points: np.ndarray) -> Any:
 
 @mirrors("gdsfactory.path.smooth")
 def smooth(
-    points: NDArray[np.floating[Any]] | Path,
+    points: NDArray[np.float64] | Path,
     radius: float = 4.0,
     bend: PathFactory | None = None,
 ) -> Path:
@@ -1402,7 +1424,7 @@ def straight(length: float = 10.0, npoints: int = 2) -> Path:
     return path
 
 
-def _topic_theta_of_s(s: float, Rc: float, theta_p: float) -> Any:
+def _topic_theta_of_s(s: np.ndarray, Rc: float, theta_p: float) -> np.ndarray:
     """Accumulated angle along the TOP spiral section."""
     return (4 * Rc * theta_p * s**3 - s**4) / (16 * Rc**4 * theta_p**3)
 
@@ -1421,7 +1443,9 @@ def _topic_x0_y0(Rc: float, theta_p: float, n: int = 2000) -> tuple[float, float
     return float(x0), float(y0)
 
 
-def _topic_top_coordinates(Rc: float, theta_p: float, n_points: int = 300) -> Any:
+def _topic_top_coordinates(
+    Rc: float, theta_p: float, n_points: int = 300
+) -> tuple[np.ndarray, np.ndarray]:
     """`(x, y)` along the TOP section, by cumulative trapezoids."""
     l_max = 2 * Rc * theta_p
     l_vals = np.linspace(0, l_max, n_points)
@@ -1443,7 +1467,10 @@ def _topic_top_coordinates(Rc: float, theta_p: float, n_points: int = 300) -> An
 
 
 def _bisect(
-    equation: Callable[..., Any], lo: float, hi: float, iterations: int = 200
+    equation: Callable[[float], float],
+    lo: float,
+    hi: float,
+    iterations: int = 200,
 ) -> float:
     """A root of `equation` in `[lo, hi]` by bisection."""
     f_lo = equation(lo)
@@ -1550,8 +1577,8 @@ def topic(
 def transition(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
-    width_type: WidthTypes | Callable[[float, float, float], float] = "sine",
-    offset_type: WidthTypes | Callable[[float, float, float], float] = "sine",
+    width_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    offset_type: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
 ) -> Transition:
     """A smoothly-transitioning `Transition` between two cross-sections.
 
@@ -1597,7 +1624,7 @@ def transition_adiabatic(
     alpha: float = 1,
     max_length: float = 200,
     num_points_ODE: int = 2000,
-) -> tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """The points of an optimal adiabatic transition, as gdsfactory9's.
 
     Re-modeled: a forward Euler solve of `dW/dx = alpha*wavelength/(neff(w)*w)`
@@ -1613,7 +1640,7 @@ def transition_adiabatic(
         num_points_ODE: number of samplings points for the ODE solve. References: [1] Burns, W. K., et al. "Optical waveguide parabolic coupling horns." Appl. Phys. Lett., vol. 30, no. 1, 1 Jan. 1977, pp. 28-30, doi:10.1063/1.89199. [2] Fu, Yunfei, et al. "Efficient adiabatic silicon-on-insulator waveguide taper." Photonics Res., vol. 2, no. 3, 1 June 2014, pp. A41-A44, doi:10.1364/PRJ.2.000A41.
 
     Returns:
-        Result of type `tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]`.
+        Result of type `tuple[NDArray[np.float64], NDArray[np.float64]]`.
 
     Example:
         ```gdsf
@@ -1645,10 +1672,12 @@ def transition_adiabatic(
 def transition_asymmetric(
     cross_section1: CrossSectionSpec,
     cross_section2: CrossSectionSpec,
-    width_type1: WidthTypes | Callable[[float, float, float], float] = "sine",
-    width_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
-    offset_type1: WidthTypes | Callable[[float, float, float], float] = "sine",
-    offset_type2: WidthTypes | Callable[[float, float, float], float] = "sine",
+    width_type1: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    width_type2: WidthTypes | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    offset_type1: WidthTypes
+    | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
+    offset_type2: WidthTypes
+    | Callable[[np.ndarray, float, float], np.ndarray] = "sine",
 ) -> TransitionAsymmetric:
     """A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's.
 
@@ -1693,7 +1722,7 @@ def transition_exponential(
     y1: float,
     y2: float,
     exp: float = 0.5,
-) -> Callable[[NDArray[np.floating[Any]]], NDArray[np.floating[Any]]]:
+) -> Callable[[NDArray[np.float64]], NDArray[np.float64]]:
     """The function for an exponential width transition, as gdsfactory9's.
 
     Args:
@@ -1702,7 +1731,7 @@ def transition_exponential(
         exp: exponent.
 
     Returns:
-        Result of type `Callable[[NDArray[np.floating[Any]]], NDArray[np.floating[Any]]]`.
+        Result of type `Callable[[NDArray[np.float64]], NDArray[np.float64]]`.
 
     Example:
         ```gdsf

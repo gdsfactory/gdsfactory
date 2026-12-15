@@ -9,26 +9,25 @@ etched through it.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
 
 from gdsfactory import _gdsf
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
-    from typing import Any
+    import trimesh
 
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
     from gdsfactory.typings import LayerSpecs, PathType
 
-
-from dataclasses import dataclass, field
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["Mesh", "to_3d"]
 
@@ -44,7 +43,7 @@ class Mesh:
     triangles: list = field(default_factory=list)
 
 
-def _layer_tuple(spec: gt.ComponentSpecOrComponent) -> tuple[int, int]:
+def _layer_tuple(spec: gt.LayerSpec) -> tuple[int, int]:
     """A `(layer, datatype)` pair from a `LogicalLayer`, a pair, or a name."""
     if hasattr(spec, "layer"):
         spec = spec.layer
@@ -57,7 +56,7 @@ def _layer_tuple(spec: gt.ComponentSpecOrComponent) -> tuple[int, int]:
 
 def _prism(
     polygon: Sequence[tuple[float, float]], zmin: float, height: float
-) -> Iterator[Any]:
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     points = np.asarray(polygon, dtype=float)
     if len(points) >= 2 and np.allclose(points[0], points[-1]):
         points = points[:-1]
@@ -75,7 +74,9 @@ def _prism(
         yield bottom[i], top[j], top[i]
 
 
-def _extrude_polygons(polygons: Any, zmin: float, height: float) -> Any:
+def _extrude_polygons(
+    polygons: Sequence[np.ndarray], zmin: float, height: float
+) -> trimesh.Trimesh | None:
     """A `trimesh.Trimesh` for `polygons` extruded between `zmin` and
     `zmin + height`."""
     import trimesh
@@ -93,10 +94,16 @@ def _extrude_polygons(polygons: Any, zmin: float, height: float) -> Any:
         meshes.append(mesh)
     if not meshes:
         return None
-    return trimesh.util.concatenate(meshes)
+    mesh = trimesh.util.concatenate(meshes)
+    assert isinstance(mesh, trimesh.Trimesh)
+    return mesh
 
 
-def _background_mesh(component: _gdsf.Component, level: Any, polygons_of: Any) -> Any:
+def _background_mesh(
+    component: _gdsf.Component,
+    level: gf.technology.LayerLevel,
+    polygons_of: Callable[[tuple[int, int]], list[np.ndarray]],
+) -> trimesh.Trimesh | None:
     """The component's bounding box as a solid, with `background_exclude_layers`
     cut through it."""
     import trimesh
@@ -123,6 +130,7 @@ def _background_mesh(component: _gdsf.Component, level: Any, polygons_of: Any) -
     if not pieces:
         return None
     mesh = trimesh.util.concatenate(pieces)
+    assert isinstance(mesh, trimesh.Trimesh)
     mesh.apply_translation((0.0, 0.0, level.zmin))
     return mesh
 
@@ -133,7 +141,7 @@ def to_3d(
     layer_views: LayerViews | str | PathType | None = None,
     layer_stack: LayerStack | None = None,
     exclude_layers: LayerSpecs | None = None,
-) -> Any:
+) -> trimesh.Scene:
     """A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
     Each level's own polygons are extruded; a `background` level fills the
@@ -147,7 +155,7 @@ def to_3d(
         exclude_layers: list of layer index to exclude.
 
     Returns:
-        Result of type `Any`.
+        A `trimesh.Scene` containing the extruded layers.
 
     Example:
         ```gdsf
@@ -173,7 +181,7 @@ def to_3d(
     if list(flat.insts):
         flat.flatten()
 
-    def polygons_of(layer_tuple: Any) -> list[Any]:
+    def polygons_of(layer_tuple: tuple[int, int]) -> list[np.ndarray]:
         return [np.asarray(p, dtype=float) for p in flat.polygons(layer_tuple)]
 
     geometry = {}

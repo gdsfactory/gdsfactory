@@ -1,7 +1,5 @@
 """quantum.transmon: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
@@ -13,14 +11,14 @@ __all__ = ["transmon", "transmon_circular"]
 
 def _junction_and_links(
     c: gf.Component,
-    junction_width: Any,
-    junction_height: Any,
-    pad_gap: Any,
-    island_half: Any,
-    layer_junction: Any,
+    junction_width: float,
+    junction_height: float,
+    pad_gap: float,
+    island_half: float,
+    layer_junction: gt.LayerSpec,
     layer_metal: gt.LayerSpec,
     *,
-    rectangle: Any,
+    rectangle: gt.ComponentSpecOrComponent,
 ) -> None:
     """The junction at the origin and, when the pads are further out than the
     island, a metal link from each pad to the island."""

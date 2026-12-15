@@ -1,10 +1,12 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Protocol, cast
 
 import gdsfactory as gf
 import kfactory as kf
 import pytest
 from gdsfactory import partial
+from gdsfactory._gdsf import LayerMap as NativeLayerMap
 
 try:
     from gdsfactory.config import CONF
@@ -14,21 +16,42 @@ from gdsfactory.gpdk import LAYER
 from gdsfactory.technology import LayerMap
 
 
-@pytest.mark.decided(
-    "the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry"
-)
-def test_container_cell_conflict_raises_error() -> None:
-    """Test that a cell with the same name as a container raises an error."""
-    pdk = gf.Pdk(
+class _LegacyPdkFactory(Protocol):
+    def __call__(
+        self,
+        *,
+        name: str,
+        layers: NativeLayerMap,
+        cross_sections: dict[str, Callable[..., gf.CrossSection]],
+        cells: dict[str, Callable[..., gf.Component]],
+        containers: dict[str, Callable[..., gf.Component]],
+    ) -> gf.Pdk: ...
+
+
+def _legacy_conflict_pdk() -> gf.Pdk:
+    # Only the gdsfactory9 constructor takes a separate containers registry.
+    factory = cast(_LegacyPdkFactory, gf.Pdk)
+    containers = gf.containers
+    assert hasattr(containers, "add_pads_top") and callable(containers.add_pads_top)
+    add_pads_top = cast(Callable[..., gf.Component], containers.add_pads_top)
+    return factory(
         name="test",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
         cells={
             "straight": gf.components.straight,
-            "add_pads_top": gf.containers.add_pads_top,
+            "add_pads_top": add_pads_top,
         },
-        containers={"add_pads_top": gf.containers.add_pads_top},
+        containers={"add_pads_top": add_pads_top},
     )
+
+
+@pytest.mark.decided(
+    "the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry"
+)
+def test_container_cell_conflict_raises_error() -> None:
+    """Test that a cell with the same name as a container raises an error."""
+    pdk = _legacy_conflict_pdk()
 
     with pytest.raises(ValueError, match=r".* overlapping cell names .*add_pads_top.*"):
         pdk.get_component("add_pads_top")
@@ -39,16 +62,7 @@ def test_container_cell_conflict_raises_error() -> None:
 )
 def test_container_cell_conflict_raises_for_string_fast_path() -> None:
     """String lookups must still validate global cell/container name conflicts."""
-    pdk = gf.Pdk(
-        name="test",
-        layers=LAYER,
-        cross_sections={"strip": gf.cross_section.strip},
-        cells={
-            "straight": gf.components.straight,
-            "add_pads_top": gf.containers.add_pads_top,
-        },
-        containers={"add_pads_top": gf.containers.add_pads_top},
-    )
+    pdk = _legacy_conflict_pdk()
 
     with pytest.raises(ValueError, match=r".* overlapping cell names .*add_pads_top.*"):
         pdk.get_component("straight")
@@ -380,7 +394,10 @@ def test_activate_custom_pdk_preserves_error_layer(
     import klayout.db as kdb
 
     gf.gpdk.PDK.activate(force=True)
-    error_layer = tuple(CONF.layer_error_path)
+    assert CONF is not None
+    layer = CONF.layer_error_path
+    assert isinstance(layer, (list, tuple))
+    error_layer = tuple(layer)
     # Register the error layer slot with no shapes, so only the explicit keep --
     # not the holds-geometry fallback -- can save it from pruning.
     gf.kcl.layout.layer(kdb.LayerInfo(error_layer[0], error_layer[1]))
@@ -487,6 +504,7 @@ def test_get_cross_section_kfactory_applies_kwargs() -> None:
     assert gf.get_cross_section(kf_xs, width=2.0).name != registered.name
 
     # A factory-named profile takes the same overrides as its factory name.
+    assert hasattr(registered, "radius")
     assert gf.get_cross_section(kf_xs, radius=registered.radius) == registered
     with pytest.raises(kf.exceptions.CrossSectionNamingConflictError):
         gf.get_cross_section(kf_xs, radius=20)
@@ -562,7 +580,7 @@ def test_get_cell_dict_applies_kwargs() -> None:
 )
 def test_get_component_dict_applies_kwargs() -> None:
     """Kwargs beat the dict spec's settings, and the settings argument beats kwargs."""
-    spec = {"component": "straight", "settings": {"length": 5}}
+    spec: dict[str, object] = {"component": "straight", "settings": {"length": 5}}
     assert gf.get_component(spec).settings.length == 5
     assert gf.get_component(spec, length=20).settings.length == 20
     assert (
@@ -572,7 +590,10 @@ def test_get_component_dict_applies_kwargs() -> None:
     assert spec == {"component": "straight", "settings": {"length": 5}}
 
     # a serialized "function" keeps only the last part of the dotted path
-    dotted = {"function": "gdsfactory.components.straight", "settings": {"length": 3}}
+    dotted: dict[str, object] = {
+        "function": "gdsfactory.components.straight",
+        "settings": {"length": 3},
+    }
     assert gf.get_component(dotted, length=9).settings.length == 9
 
     with pytest.raises(ValueError, match="Invalid setting 'bogus'"):

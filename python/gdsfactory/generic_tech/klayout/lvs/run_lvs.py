@@ -6,7 +6,7 @@ gdsfactory10 does not depend on KLayout, so these names are removed: reaching on
 
 from __future__ import annotations
 
-from typing import Any
+import typing
 
 from gdsfactory._removed import module_getattr, removed
 
@@ -57,7 +57,7 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)
 
 

@@ -8,6 +8,8 @@ bends match gdsfactory9 and a 1 dbu XOR against them holds.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -173,8 +175,8 @@ def _route_manhattan_dbu(
 
 
 def route_manhattan(
-    port1: _gdsf.Port | tuple[float, float, float],
-    port2: _gdsf.Port | tuple[float, float, float],
+    port1: _gdsf.Port | SimpleNamespace | tuple[float, float, float],
+    port2: _gdsf.Port | SimpleNamespace | tuple[float, float, float],
     radius: float,
     start_straight: float = 0.0,
     end_straight: float = 0.0,

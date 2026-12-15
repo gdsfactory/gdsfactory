@@ -1,7 +1,6 @@
 """texts.text_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -21,7 +20,7 @@ def text_rectangular(
     justify: str = "left",
     layer: gt.LayerSpec = "WG",
     layers: Sequence[gt.LayerSpec] | None = None,
-    font: Any = None,
+    font: Callable[[], dict[str, list[str]]] | None = None,
 ) -> gf.Component:
     """Pixel based font, guaranteed to be manhattan, without acute angles.
 

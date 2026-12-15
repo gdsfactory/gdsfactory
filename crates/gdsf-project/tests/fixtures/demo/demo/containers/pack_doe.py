@@ -1,5 +1,4 @@
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -10,9 +9,9 @@ from gdsfactory._stub import stub
 @gf.cell
 def pack_doe_grid(
     doe: gt.ComponentSpecOrComponent | None = "straight",
-    settings: dict[str, Any] = {"length": (5.0,)},
+    settings: Mapping[str, Sequence[object]] = {"length": (5.0,)},
     do_permutations: bool = False,
-    function: str = "",
+    function: gt.ComponentSpec = "",
     with_text: bool = False,
     spacing: tuple[float, float] = (5.0, 5.0),
     shape: tuple[int, int] | tuple[()] = (),
@@ -95,5 +94,5 @@ def pack_doe_grid(
 
 
 @stub(reason="needs: port")
-def pack_doe(*args: Any, **kwargs: Any) -> None:
+def pack_doe(*args: object, **kwargs: object) -> None:
     """gdsfactory9's ``pack_doe``; gdsfactory10 has ``pack_doe_grid``."""

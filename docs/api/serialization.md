@@ -7,10 +7,10 @@
 ## `gdsfactory.serialization.clean_dict`
 
 ```python
-def clean_dict(dictionary: dict[str, Any], serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> dict[str, Any]
+def clean_dict(dictionary: Mapping[str, object], serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> dict[str, _Json]
 ```
 
-*Source: [`python/gdsfactory/serialization.py:232`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L232)*
+*Source: [`python/gdsfactory/serialization.py:282`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L282)*
 
 Every value of `dictionary` cleaned, as gdsfactory9's.
 
@@ -19,7 +19,7 @@ Args:
     serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Serialization max digits.
 
 Returns:
-    Result of type `dict[str, Any]`.
+    Result of type `dict[str, _Json]`.
 
 ```gdsf
 from gdsfactory.serialization import clean_dict
@@ -30,10 +30,10 @@ clean_dict({"a": 1.0, "b": 2.3456})
 ## `gdsfactory.serialization.clean_value_json`
 
 ```python
-def clean_value_json(value: Any, include_module: bool = True, serialize_function_as_dict: bool = True, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> str | int | float | dict[str, Any] | list[Any] | bool | Any | None
+def clean_value_json(value: object, include_module: bool = True, serialize_function_as_dict: bool = True, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> _Json
 ```
 
-*Source: [`python/gdsfactory/serialization.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L96)*
+*Source: [`python/gdsfactory/serialization.py:141`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L141)*
 
 A JSON-serialisable value, as gdsfactory9's ``clean_value_json``.
 
@@ -44,7 +44,7 @@ Args:
     serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] maximum number of digits for float serialization.
 
 Returns:
-    Result of type `str | int | float | dict[str, Any] | list[Any] | bool | Any | None`.
+    Result of type `_Json`.
 
 ```gdsf
 import numpy as np
@@ -56,10 +56,10 @@ clean_value_json({"length": np.float64(10.0), "pts": np.array([1.2345, 2.0])})
 ## `gdsfactory.serialization.clean_value_name`
 
 ```python
-def clean_value_name(value: Any) -> str
+def clean_value_name(value: object) -> str
 ```
 
-*Source: [`python/gdsfactory/serialization.py:314`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L314)*
+*Source: [`python/gdsfactory/serialization.py:366`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L366)*
 
 A valid Python variable name for a value, as gdsfactory9's.
 
@@ -78,10 +78,10 @@ clean_value_name("my-cell 1.5")
 ## `gdsfactory.serialization.clean_value_partial`
 
 ```python
-def clean_value_partial(value: functools.partial[Any], include_module: bool = True, serialize_function_as_dict: bool = True, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> str | Any | dict[str, str | Any | dict[str, Any]]
+def clean_value_partial(value: functools.partial[object], include_module: bool = True, serialize_function_as_dict: bool = True, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> str | dict[str, _Json]
 ```
 
-*Source: [`python/gdsfactory/serialization.py:264`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L264)*
+*Source: [`python/gdsfactory/serialization.py:314`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L314)*
 
 A `functools.partial` as a `{function, settings}` dict, as gdsfactory9's.
 
@@ -92,7 +92,7 @@ Args:
     serialization_max_digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Serialization max digits.
 
 Returns:
-    Result of type `str | Any | dict[str, str | Any | dict[str, Any]]`.
+    Result of type `str | dict[str, _Json]`.
 
 ```gdsf
 from functools import partial
@@ -105,10 +105,10 @@ clean_value_partial(partial(gf.components.straight, length=20))
 ## `gdsfactory.serialization.complex_encoder`
 
 ```python
-def complex_encoder(obj: complex | np.complexfloating, digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> dict[str, Any]
+def complex_encoder(obj: complex | np.complexfloating, digits: Annotated[int | None, MirrorTypeDivergence(_NONE_DIGITS_DIVERGENCE)] = DEFAULT_SERIALIZATION_MAX_DIGITS) -> dict[str, _Json]
 ```
 
-*Source: [`python/gdsfactory/serialization.py:65`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L65)*
+*Source: [`python/gdsfactory/serialization.py:110`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L110)*
 
 A complex number as a `{real, imag}` dict, as gdsfactory9's.
 
@@ -117,7 +117,7 @@ Args:
     digits: [type_divergence: also takes None: no digit rounding, only float-noise cleanup (12 significant digits), get_netlist's default] Digits.
 
 Returns:
-    Result of type `dict[str, Any]`.
+    Result of type `dict[str, _Json]`.
 
 ```gdsf
 from gdsfactory.serialization import complex_encoder
@@ -128,10 +128,10 @@ complex_encoder(1.2345 + 2.5j)
 ## `gdsfactory.serialization.get_hash`
 
 ```python
-def get_hash(value: Any) -> str
+def get_hash(value: object) -> str
 ```
 
-*Source: [`python/gdsfactory/serialization.py:340`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L340)*
+*Source: [`python/gdsfactory/serialization.py:392`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L392)*
 
 A short hash of a value's cleaned name, as gdsfactory9's.
 
@@ -150,10 +150,10 @@ get_hash({"length": 10, "width": 0.5})
 ## `gdsfactory.serialization.get_string`
 
 ```python
-def get_string(value: Any) -> str
+def get_string(value: object) -> str
 ```
 
-*Source: [`python/gdsfactory/serialization.py:360`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L360)*
+*Source: [`python/gdsfactory/serialization.py:412`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/serialization.py#L412)*
 
 A JSON string of a value, as gdsfactory9's.
 

@@ -44,7 +44,7 @@ import gdsfactory.components as gc
 
 
 @gf.cell
-def arm(length: "float" = 5.0, radius: "float" = 5.0) -> "gf.Component":
+def make_arm(length: "float" = 5.0, radius: "float" = 5.0) -> "gf.Component":
     c = gf.Component("arm")
     s1 = c.add_ref(gc.straight(length=length))
     bend = c.add_ref(gc.bend_euler(radius=radius))
@@ -56,7 +56,7 @@ def arm(length: "float" = 5.0, radius: "float" = 5.0) -> "gf.Component":
     return c
 
 
-arm = arm()
+arm = make_arm()
 print("ports:", arm.ports.names())
 print("bbox: ", arm.bbox())
 print("area: ", arm.area())

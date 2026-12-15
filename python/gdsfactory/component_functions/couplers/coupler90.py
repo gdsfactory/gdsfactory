@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -115,7 +114,9 @@ def coupler90circular(
     )
 
 
-def _band_ports(cross_section: gf.cross_section.CrossSectionSpec) -> Any:
+def _band_ports(
+    cross_section: gf.cross_section.CrossSectionSpec,
+) -> dict[int, tuple[str, str]]:
     """The `extra_ports` for every band outside a profile's core group, named
     `e1`/`e2`, `e3`/`e4`, … — given explicitly, as `extrude` requires."""
     non_core = (
@@ -160,8 +161,8 @@ def _coupler90_extruded(
 
 def _add_band_ports(
     component: gf.Component,
-    start_port: Any,
-    end_port: Any,
+    start_port: gf.Port,
+    end_port: gf.Port,
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> None:
     """Surface every band outside `cross_section`'s core group as `e1`/`e2`, …

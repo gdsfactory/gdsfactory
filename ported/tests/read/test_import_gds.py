@@ -56,6 +56,7 @@ def test_import_json_label(data_regression: DataRegressionFixture) -> None:
     settings = json.loads(df.iloc[0].text)
     if data_regression:
         settings = clean_value_json(settings)
+        assert isinstance(settings, dict)
         data_regression.check(settings)
 
 

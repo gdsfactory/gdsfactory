@@ -1,7 +1,5 @@
 """containers.splitter_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory import routing
@@ -51,7 +49,7 @@ def splitter_tree(
 
     coupler = _as_component(coupler)
 
-    def by_orientation(orientation: float) -> Any:
+    def by_orientation(orientation: float) -> list[gf.Port]:
         key = {
             0: lambda port: -port.y,
             180: lambda port: port.y,

@@ -1,7 +1,6 @@
 """spirals.spiral_heater: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import numpy as np
 
@@ -151,6 +150,8 @@ def spiral_racetrack_heater_metal(
     """
     waveguide_cross_section = gf.get_cross_section(waveguide_cross_section)
     heater_cross_section = gf.get_cross_section(heater_cross_section)
+    if min_radius is None:
+        min_radius = waveguide_cross_section.radius_min
     c = gf.Component("spiral_racetrack_heater_metal")
     spiral = c << gf.get_cell(spiral_racetrack)(
         straight_length=straight_length,
@@ -291,17 +292,17 @@ def spiral_racetrack_heater_doped(
     return c
 
 
-def _centered_diff(values: Any) -> Any:
+def _centered_diff(values: np.ndarray) -> np.ndarray:
     d = (np.roll(values, -1, axis=0) - np.roll(values, 1, axis=0)) / 2
     return d[1:-1]
 
 
-def _centered_diff2(values: Any) -> Any:
+def _centered_diff2(values: np.ndarray) -> np.ndarray:
     d = (np.roll(values, -1, axis=0) - values) - (values - np.roll(values, 1, axis=0))
     return d[1:-1]
 
 
-def _bezier(t: float, control_points: Sequence[tuple[float, float]]) -> Any:
+def _bezier(t: np.ndarray, control_points: Sequence[tuple[float, float]]) -> np.ndarray:
     import math
 
     xs = np.zeros_like(t)
@@ -314,7 +315,7 @@ def _bezier(t: float, control_points: Sequence[tuple[float, float]]) -> Any:
     return np.column_stack([xs, ys])
 
 
-def _curvature(points: Sequence[tuple[float, float]], t: float) -> float:
+def _curvature(points: np.ndarray, t: np.ndarray) -> np.ndarray:
     dt = _centered_diff(t)
     dp = _centered_diff(points)
     dp2 = _centered_diff2(points)
@@ -361,7 +362,7 @@ def _req_straight_len(
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_s_bend: gf.cross_section.CrossSectionSpec | None = None,
     *,
-    spiral_racetrack: Any,
+    spiral_racetrack: gt.ComponentSpecOrComponent,
     straight: gt.ComponentSpecOrComponent = "straight",
 ) -> float:
     """The straight length whose `spiral_racetrack` has the target total length."""

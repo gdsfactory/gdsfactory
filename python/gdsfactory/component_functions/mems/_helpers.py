@@ -1,24 +1,24 @@
 """mems._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
 
-def _box(c: gf.Component, lay: Any, x0: float, y0: float, x1: float, y1: float) -> None:
+def _box(
+    c: gf.Component, lay: gt.LayerSpec, x0: float, y0: float, x1: float, y1: float
+) -> None:
     """A rectangle between two corners, in any order."""
     c.add_rectangle(lay, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
 
 
 def _beam_between_anchors(
     name: str,
-    beam_width: Any,
-    beam_length: Any,
-    anchor_width: Any,
-    anchor_length: Any,
+    beam_width: float,
+    beam_length: float,
+    anchor_width: float,
+    anchor_length: float,
     layer: "gt.LayerSpec",
     port_type: str = "electrical",
 ) -> gf.Component:

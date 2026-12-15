@@ -10,15 +10,18 @@ import os
 import pathlib
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING
 
 from gdsfactory._fingerprints import _refresh_project
 from gdsfactory._gdsf import CrossSection, leaf_of, module_of
 from gdsfactory._materializer import ConfiguredMaterializer
 from gdsfactory._session import _flush, _store, build, open_store
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
-def _accepted(function: Callable[..., Any], params: dict) -> dict:
+
+def _accepted[T](function: Callable[..., object], params: dict[str, T]) -> dict[str, T]:
     """The parameters `function` declares; extra keys are another consumer's. A `**kwargs` cell keeps every key."""
     try:
         signature = inspect.signature(function)
@@ -94,7 +97,7 @@ def realize(
     return result.cell_name()
 
 
-def cleanup(store: str, keep: Any = None) -> tuple[int, int, int]:
+def cleanup(store: str, keep: Sequence[int] | None = None) -> tuple[int, int, int]:
     """Remove artifacts no current result reaches from a store.
 
     The roots are the artifacts current for every factory's latest revision
@@ -121,7 +124,7 @@ def compact(store: str, destination: str) -> tuple[int, int]:
     open_store(store)
     _store().compact_to(destination)
 
-    def size(path: str | pathlib.Path) -> Any:
+    def size(path: str | pathlib.Path) -> int:
         return sum(
             os.path.getsize(os.path.join(path, name)) for name in os.listdir(path)
         )

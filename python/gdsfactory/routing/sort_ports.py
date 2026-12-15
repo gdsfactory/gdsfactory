@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from gdsfactory import _gdsf
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
+    import gdsfactory as gf
     from gdsfactory.typings import Port, Ports
 
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["get_port_x", "get_port_y", "sort_ports", "sort_ports_x", "sort_ports_y"]
 
@@ -100,9 +101,9 @@ def sort_ports_y(ports: Ports) -> list[Port]:
 
 
 def _sort(
-    key_func: Any,
+    key_func: Callable[[gf.Port], float],
     ports1: list[_gdsf.Port],
-    enforce_port_ordering: Any,
+    enforce_port_ordering: bool,
     ports2: list[_gdsf.Port],
 ) -> None:
     ports1.sort(key=key_func)

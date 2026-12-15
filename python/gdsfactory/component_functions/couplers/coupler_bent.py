@@ -1,7 +1,6 @@
 """couplers.coupler_bent: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -44,10 +43,10 @@ def coupler_bent_half(
     radius_inner = radius - (width2 + gap) / 2
     alpha = round(math.degrees(length / (2 * radius)), 4)
 
-    def arc(r: float, angle: float) -> Any:
+    def arc(r: float, angle: float) -> tuple[list[tuple[float, float]], float, float]:
         return geometry.arc(r, angle), 0, angle
 
-    def run(length: float) -> Any:
+    def run(length: float) -> tuple[list[tuple[float, float]], float, float]:
         return geometry.straight_points(length, 100), 0, 0
 
     outer, outer_end = geometry.join(

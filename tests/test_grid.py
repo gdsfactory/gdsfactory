@@ -6,7 +6,6 @@ Runs under `just python-test`.
 import pathlib
 import subprocess
 import sys
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -42,7 +41,7 @@ def test_project_dbu_defaults_to_nm(tmp_path: pathlib.Path) -> None:
     assert _gdsf.project_dbu(str(tmp_path)) == 0.0005
 
 
-def _run(tmp_path: pathlib.Path, code: str) -> Any:
+def _run(tmp_path: pathlib.Path, code: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-c", code],
         cwd=tmp_path,
@@ -52,7 +51,7 @@ def _run(tmp_path: pathlib.Path, code: str) -> Any:
     )
 
 
-def _declare(tmp_path: pathlib.Path, dbu: Any) -> None:
+def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     (tmp_path / "pyproject.toml").write_text(
         f'[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = {dbu}\n'
     )

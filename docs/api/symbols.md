@@ -10,7 +10,7 @@
 def floorplan_with_block_letters(component: Component, copy_layers: LayerSpecs = ('WG',), text_layer: LayerSpec = (2, 0), bbox_layer: LayerSpec = (90, 0)) -> Component
 ```
 
-*Source: [`python/gdsfactory/symbols.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L42)*
+*Source: [`python/gdsfactory/symbols.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L44)*
 
 A symbol keeping the component floorplan, as gdsfactory9's.
 
@@ -42,7 +42,7 @@ sym.plot()
 def symbol_from_cell(func: _F, to_symbol: ToSymbol) -> _F
 ```
 
-*Source: [`python/gdsfactory/symbols.py:104`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L104)*
+*Source: [`python/gdsfactory/symbols.py:106`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L106)*
 
 A symbol function for a component function, as gdsfactory9's.
 

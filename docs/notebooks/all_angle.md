@@ -160,8 +160,6 @@ Take three cells: a **child** C, a **parent** P that places C, and a **grandpare
 C is either an ordinary straight (`grid`) or a 37° all-angle bend (`exact`). P may **export** C's ports.
 
 ```gdsf
-from typing import Any
-
 MODES = ["grid", "snap", "exact", "rot30"]
 
 
@@ -300,7 +298,9 @@ LAYER = (1, 0)
 CRACK_DBU = 5  # spaces narrower than 5 dbu count as cracks
 
 
-def _seg_dist(points: Any, a: Any, b: Any) -> Any:
+def _seg_dist(
+    points: "np.ndarray", a: "np.ndarray", b: "np.ndarray"
+) -> "tuple[float, np.ndarray]":
     # Smallest distance from any of `points` to the segments a[i] -> b[i].
     ab = b - a
     t = ((points[:, None, :] - a[None]) * ab[None]).sum(-1)
@@ -311,14 +311,16 @@ def _seg_dist(points: Any, a: Any, b: Any) -> Any:
     return d.min(), points[i]
 
 
-def _gap(p: Any, q: Any) -> Any:
+def _gap(p: "np.ndarray", q: "np.ndarray") -> "tuple[float, np.ndarray]":
     # Edge-to-edge distance between two polygons (dbu) and where it occurs (dbu).
     d1, w1 = _seg_dist(p, q, np.roll(q, -1, 0))
     d2, w2 = _seg_dist(q, p, np.roll(p, -1, 0))
     return (d1, w1) if d1 <= d2 else (d2, w2)
 
 
-def measure(label: str, c: "gf.Component") -> Any:
+def measure(
+    label: str, c: "gf.Component"
+) -> tuple[int, list[tuple[float, tuple[float, ...]]]]:
     path = WORK / f"{c.name}.gds"
     c.write_gds(path)
     polys = gf.import_gds(path).get_polygons_points(merge=True, layer=LAYER)
@@ -402,12 +404,10 @@ for bend, c in bundles.items():
 The same six straights, but no `route_bundle_all_angle`. Each route is a hand-written spine: out of the start port, a corner 15 µm along it, a corner 10 µm back from the end port, then the end port. `place_bends` puts an all-angle bend at each corner, sized by the signed turn, and `place_straights` fills the rest with all-angle straights. Both write exact references (`off_grid=True`), so every joint is exact.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 
-def ends(name: str) -> Any:
+def ends(name: str) -> "tuple[gf.Component, list[tuple[gf.Port, gf.Port]]]":
     c = gf.Component(name)
     pairs = []
     for i in range(3):

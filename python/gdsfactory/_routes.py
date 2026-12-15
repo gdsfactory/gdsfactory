@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    import gdsfactory.typings as gt
-    from gdsfactory._materializers import Spine
-
 import importlib
 import importlib.machinery
 import importlib.util
 import json
 import math
-from collections.abc import Callable, Sequence
-from typing import Any
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -25,6 +19,50 @@ from gdsfactory._gdsf import snap as _snap
 from gdsfactory._materializer import _resolve_materializer
 from gdsfactory._resolve import _as_cross_section, _rehydrate, extrude
 from gdsfactory._session import build
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeIs
+
+    import gdsfactory.typings as gt
+    from gdsfactory._materializer import ConfiguredMaterializer, _Materializer
+    from gdsfactory._materializers import Spine
+
+
+class _Function(TypedDict):
+    name: str
+    params: NotRequired[str]
+
+
+class _Kind(TypedDict, total=False):
+    function: _Function
+    polygons: dict[str, object]
+
+
+def _kind(config: Mapping[str, object]) -> _Kind:
+    kind = config["kind"]
+    if not isinstance(kind, dict):
+        raise TypeError("materializer kind must be a mapping")
+    if "function" in kind:
+        spec = kind["function"]
+        if not isinstance(spec, dict) or not isinstance(spec.get("name"), str):
+            raise ValueError("a materializer function needs a name")
+    return cast(_Kind, kind)
+
+
+if TYPE_CHECKING:
+    _RouteSpec = TypedDict(
+        "_RouteSpec",
+        {
+            "name": str,
+            "config": Mapping[str, object],
+            "points": Sequence[Sequence[float]],
+            "from": NotRequired[gt.CrossSectionSpec],
+            "to": NotRequired[gt.CrossSectionSpec],
+        },
+    )
+
+
+_Placement = tuple[str, tuple[float, float, float, bool]]
 
 
 def _unit(vector: tuple[float, float]) -> tuple[int, int]:
@@ -38,7 +76,7 @@ def _heading_angle(vector: tuple[int, int]) -> float:
     return {(1, 0): 0.0, (0, 1): 90.0, (-1, 0): 180.0, (0, -1): 270.0}[vector]
 
 
-def _same_profile(from_: _gdsf.Port, to: _gdsf.Port) -> bool:
+def _same_profile(from_: gt.CrossSectionSpec, to: gt.CrossSectionSpec) -> bool:
     """Whether the two route ends are the same section: equal by bands, so a
     `builtin.rect` and a named preset with the same section do not force a
     transition (their bend radii may differ). An end is a reference or a
@@ -119,7 +157,7 @@ def _bend_turn_sign(cell: _gdsf.Component) -> float:
 def _route_is_asymmetric(
     straight: gt.ComponentFactory,
     bend: gt.ComponentFactory,
-    from_: _gdsf.Port,
+    from_: gt.CrossSectionSpec,
 ) -> bool:
     """Whether the profile materialized by `straight`/`bend` (or `from_`) is
     asymmetric."""
@@ -141,7 +179,7 @@ def _route_is_asymmetric(
     return False
 
 
-def _bend_at(bend: gt.ComponentFactory, radius: float) -> Any:
+def _bend_at(bend: gt.ComponentFactory, radius: float) -> Component:
     """Build the bend at `radius` when it accepts that keyword (a wire corner
     has no radius), else with its defaults."""
     return bend(radius=radius) if _accepts_radius(bend) else bend()
@@ -153,11 +191,11 @@ def _materialize_bends(
     straight: gt.ComponentFactory,
     bend: gt.ComponentFactory,
     radius: float,
-    transition: Any = None,
-    from_: _gdsf.Port | None = None,
-    to: _gdsf.Port | None = None,
+    transition: gt.ComponentFactory | None = None,
+    from_: gt.CrossSectionSpec | None = None,
+    to: gt.CrossSectionSpec | None = None,
     *,
-    bend_right: Any = None,
+    bend_right: gt.ComponentFactory | None = None,
     start_mirror: bool = False,
 ) -> None:
     """Place `straight` / `bend` along an axis-aligned polyline.
@@ -232,7 +270,7 @@ def _materialize_bends(
             )
         return
 
-    def heading(index: int) -> Any:
+    def heading(index: int) -> tuple[int, int]:
         a, b = spine[index], spine[index + 1]
         return _unit((b[0] - a[0], b[1] - a[1]))
 
@@ -286,10 +324,10 @@ def _materialize_bends(
 
 def _materialize_config(
     component: _gdsf.Component,
-    config: dict[str, Any],
+    config: Mapping[str, object],
     points: np.ndarray | Sequence[tuple[float, float]],
-    from_: _gdsf.Port | None = None,
-    to: _gdsf.Port | None = None,
+    from_: gt.CrossSectionSpec | None = None,
+    to: gt.CrossSectionSpec | None = None,
 ) -> None:
     """Turn one route's polyline into physical form on `component`.
 
@@ -306,8 +344,14 @@ def _materialize_config(
     _materialize_config_spines(component, config, [spine])
 
 
+def _has_placement_pass(
+    value: object,
+) -> TypeIs[_Materializer | ConfiguredMaterializer]:
+    return hasattr(value, "place")
+
+
 def _materialize_config_spines(
-    component: _gdsf.Component, config: dict[str, Any], spines: list[Spine]
+    component: _gdsf.Component, config: Mapping[str, object], spines: list[Spine]
 ) -> None:
     """Materialize a work-list of spines with one serializable config.
 
@@ -317,7 +361,7 @@ def _materialize_config_spines(
     """
     from gdsfactory._materializers import link, require_placed
 
-    kind = config["kind"]
+    kind = _kind(config)
     if "function" in kind:
         # The function is the implementation: resolve the
         # materializer factory and run it over the spines.
@@ -326,7 +370,7 @@ def _materialize_config_spines(
         wrapper = _resolve_materializer(spec["name"])
         # `.place` binds and canonicalizes the config exactly as a direct call
         # would, so the route runs the same realization the store keys.
-        place = getattr(wrapper, "place", wrapper)
+        place = wrapper.place if _has_placement_pass(wrapper) else wrapper
         params = {
             name: _rehydrate(value)
             for name, value in (
@@ -349,7 +393,7 @@ def _materialize_config_spines(
     raise ValueError(f"unknown materializer kind {kind!r}")
 
 
-def _route_modules(routes: Any) -> set:
+def _route_modules(routes: Iterable[_RouteSpec]) -> set[str]:
     """The project modules a batch's route specs name.
 
     Importing them registers the pcells and (non-built-in) cross-sections their
@@ -358,7 +402,7 @@ def _route_modules(routes: Any) -> set:
     modules: set = set()
     for route in routes:
         config = route["config"]
-        kind = config.get("kind", {})
+        kind = _kind(config)
         if "function" in kind:
             # A function materializer is a declared factory: import its module
             # so the wrapper resolves.
@@ -370,12 +414,16 @@ def _route_modules(routes: Any) -> set:
             definition = (
                 reference.get("definition", "") if isinstance(reference, dict) else ""
             )
-            if "." in definition and not definition.startswith("gdsf.builtin."):
+            if (
+                isinstance(definition, str)
+                and "." in definition
+                and not definition.startswith("gdsf.builtin.")
+            ):
                 modules.add(module_of(definition))
     return modules
 
 
-def materialize_routes(routes: Any) -> dict:
+def materialize_routes(routes: Iterable[_RouteSpec]) -> dict[str, list[_Placement]]:
     """Materialize several route specs into content-addressed cells.
 
     `routes` is an iterable of `{"name", "config", "points", "from", "to"}`,
@@ -411,7 +459,7 @@ def materialize_routes(routes: Any) -> dict:
             # returns none: the composer sweeps its spine itself.
             shapes = (
                 _own_shapes_cell(component)
-                if "function" in spec["config"]["kind"]
+                if "function" in _kind(spec["config"])
                 else None
             )
             built.append((spec["name"], component, shapes))
@@ -446,7 +494,7 @@ def _own_shapes_cell(component: _gdsf.Component) -> str | None:
     return _store().remember_cell(shapes)
 
 
-def route_placements(component: _gdsf.Component) -> list:
+def route_placements(component: _gdsf.Component) -> list[_Placement]:
     """A route's cells as `(cell, (x, y, angle, mirror))`, in placement order.
 
     A route materializes **inside its host**: the
@@ -563,7 +611,7 @@ def route_spine(
 
 def _route_ports(
     inst: _gdsf.Instance | _gdsf.Component, domain: str | None = None
-) -> list:
+) -> list[_gdsf.Port]:
     """The ports of a placed route cell that participate in the route chain."""
     ports = list(inst.ports)
     if len(ports) <= 2:
@@ -590,11 +638,11 @@ def _record_route(
     component: _gdsf.Component,
     port1: _gdsf.Port,
     port2: _gdsf.Port,
-    placed: Any,
+    placed: Sequence[_gdsf.Instance],
     *,
     points: np.ndarray | Sequence[tuple[float, float]] | None = None,
     ordered: bool = False,
-    ports_of: Any = None,
+    ports_of: Callable[[_gdsf.Instance], list[_gdsf.Port]] | None = None,
 ) -> None:
     """Record connectivity for a route between `port1` and `port2`.
 
@@ -619,7 +667,7 @@ def _record_route(
     domain = getattr(port1, "domain", None) or getattr(port2, "domain", None)
     if ports_of is None:
 
-        def ports_of(inst: _gdsf.Instance) -> Any:
+        def ports_of(inst: _gdsf.Instance) -> list[_gdsf.Port]:
             return _route_ports(inst, domain)
 
     if ordered:
@@ -744,7 +792,13 @@ def _record_route(
 
 
 def _run_materializer(
-    component: _gdsf.Component, materializer: Callable[..., Any], spines: list[Spine]
+    component: _gdsf.Component,
+    materializer: _Materializer
+    | ConfiguredMaterializer
+    | Callable[..., list[Spine] | None]
+    | Mapping[str, object]
+    | None,
+    spines: list[Spine],
 ) -> None:
     """Materialize the work-list `spines` into `component`, checked.
 
@@ -760,9 +814,9 @@ def _run_materializer(
     if materializer is None:
         # The built-in fallback: sweep the route's own profile.
         materializer = {"kind": {"polygons": {}}}
-    if isinstance(materializer, dict):
+    if isinstance(materializer, Mapping):
         _materialize_config_spines(component, materializer, spines)
-    elif hasattr(materializer, "place"):
+    elif _has_placement_pass(materializer):
         require_placed(materializer.place(component, spines))
     elif callable(materializer):
         place_all(component, materializer, spines)
@@ -786,8 +840,10 @@ def _distance_to_polyline(
 
 
 def _on_spine(
-    placed: Any, points: np.ndarray | Sequence[tuple[float, float]], tol: float = 1e-2
-) -> list:
+    placed: Sequence[_gdsf.Instance],
+    points: np.ndarray | Sequence[tuple[float, float]],
+    tol: float = 1e-2,
+) -> list[tuple[_gdsf.Instance, list[_gdsf.Port]]]:
     """The placed instances on one spine, each with its ports that lie on that
     spine, as `(inst, ports)`. A crossing lies on two spines, and belongs to
     each through the axis on it."""
@@ -806,7 +862,11 @@ def _on_spine(
 def route(
     component: _gdsf.Component,
     spines: Spine | list[Spine],
-    materializer: Callable[..., Any] | dict[str, Any] | None = None,
+    materializer: _Materializer
+    | ConfiguredMaterializer
+    | Callable[..., list[Spine] | None]
+    | Mapping[str, object]
+    | None = None,
 ) -> _gdsf.Component:
     """Materialize spines into `component`.
 

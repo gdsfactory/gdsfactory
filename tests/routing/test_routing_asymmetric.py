@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -23,7 +22,7 @@ def _asymmetric_pad(xs: gf.CrossSection) -> gf.Component:
     )
 
 
-def _assert_two_continuous_conductors(c: gf.Component, *terminals: Any) -> None:
+def _assert_two_continuous_conductors(c: gf.Component, *terminals: gf.Instance) -> None:
     merged = gf.boolean(c, gf.Component(), "or", layer=(4589, 0))
     assert len(merged.get_polygons_points(by="tuple")[(4589, 0)]) == 2
     for terminal in terminals:

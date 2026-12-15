@@ -42,7 +42,6 @@ import pathlib
 import sys
 import tempfile
 import warnings
-from typing import Any
 
 import pytest
 
@@ -58,10 +57,14 @@ if not upstream.available():
         allow_module_level=True,
     )
 
+from collections.abc import Mapping
+from typing import TypedDict
+
 import gdsfactory as gf
 import hypothesis.strategies as st
 import kfactory as kf
 from hypothesis import HealthCheck, given, settings
+from hypothesis.strategies import DataObject, SearchStrategy
 
 kf.config.write_kfactory_settings = False
 from gdsfactory.difftest import classify
@@ -143,13 +146,13 @@ ADVISORY: dict[str, str] = {}
 DIVERGENCES: dict[str, str] = {}
 
 
-def _floats(lo: float, hi: float, places: int = 3) -> Any:
+def _floats(lo: float, hi: float, places: int = 3) -> SearchStrategy[float]:
     return st.floats(
         min_value=lo, max_value=hi, allow_nan=False, allow_infinity=False
     ).map(lambda v: round(v, places))
 
 
-def _specs(*names: Any) -> Any:
+def _specs[T](*names: T) -> SearchStrategy[T]:
     return st.sampled_from(list(names))
 
 
@@ -213,19 +216,19 @@ _CASES = {
 }
 
 
-def _params(name: Any) -> Any:
+def _params(name: str) -> Mapping[str, inspect.Parameter]:
     """The local factory's signature (the mirror guarantees it is gdsfactory9's)."""
     return inspect.signature(getattr(gf.components, name)).parameters
 
 
-def _numeric_params(name: Any) -> Any:
+def _numeric_params(name: str) -> list[tuple[str, float, str]]:
     """The numeric parameters with a nonzero default.
 
     A zero default is a sentinel (``npoints=0`` means "sample the path"), not a
     value to nudge: doubling it would draw 1-2 points, which builds a degenerate
     bend (a huge or empty path) that gdsfactory9 and gdsfactory10 round differently.
     """
-    out = []
+    out: list[tuple[str, float, str]] = []
     for param_name, param in _params(name).items():
         default = param.default
         if isinstance(default, bool):
@@ -237,7 +240,7 @@ def _numeric_params(name: Any) -> Any:
     return out
 
 
-def _draw_kwargs(name: Any, data: dict[str, Any]) -> Any:
+def _draw_kwargs(name: str, data: DataObject) -> dict[str, object]:
     """A few numeric defaults nudged: 0.6x-1.5x for a float, half-to-double for
     an int. Nothing is drawn for a cell with no such parameter."""
     params = _numeric_params(name)
@@ -256,7 +259,7 @@ def _draw_kwargs(name: Any, data: dict[str, Any]) -> Any:
     )
     kwargs = {}
     for param_name, default, kind in picked:
-        if kind == "int":
+        if kind == "int" and isinstance(default, int):
             low, high = max(1, default // 2), max(2, default * 2)
             kwargs[param_name] = data.draw(st.integers(low, high))
         else:
@@ -268,7 +271,17 @@ def _draw_kwargs(name: Any, data: dict[str, Any]) -> Any:
     return kwargs
 
 
-def _ports_up(ports: list[gf.Port]) -> Any:
+class _OraclePort(TypedDict):
+    name: str
+    center: tuple[float, float]
+    orientation: float
+    width: float
+
+
+_Port = tuple[str, float, float, float, float]
+
+
+def _ports_up(ports: list[_OraclePort]) -> list[_Port]:
     out = []
     for port in ports:
         center = port["center"]
@@ -284,14 +297,14 @@ def _ports_up(ports: list[gf.Port]) -> Any:
     return sorted(out)
 
 
-def _ports_local(component: gf.Component) -> Any:
+def _ports_local(component: gf.Component) -> list[_Port]:
     return sorted(
         (p.name, p.x, p.y, float(p.orientation), float(p.width))
         for p in component.ports
     )
 
 
-def _ports_close(up: Any, local: Any) -> bool:
+def _ports_close(up: list[_Port], local: list[_Port]) -> bool:
     if [p[0] for p in up] != [p[0] for p in local]:
         return False
     for a, b in zip(up, local):
@@ -302,14 +315,14 @@ def _ports_close(up: Any, local: Any) -> bool:
     return True
 
 
-def _write_gdsf(component: gf.Component, path: Any) -> None:
+def _write_gdsf(component: gf.Component, path: str | pathlib.Path) -> None:
     from gdsfactory import _store
     from gdsfactory._gdsf import write_gds
 
     write_gds(_store(), [component], str(path))
 
 
-def _translate(name: Any, up_kwargs: Any) -> Any:
+def _translate(name: str, up_kwargs: dict[str, object]) -> dict[str, object]:
     """gdsfactory9 kwargs -> local kwargs, mapping `layer`/`width` to `cross_section`."""
     params = _params(name)
     translated = {k: v for k, v in up_kwargs.items() if k in params}
@@ -327,7 +340,7 @@ def _translate(name: Any, up_kwargs: Any) -> Any:
     return translated
 
 
-def _compare(name: Any, up_kwargs: Any) -> Any:
+def _compare(name: str, up_kwargs: dict[str, object]) -> str:
     local_kwargs = _translate(name, up_kwargs)
     try:
         up = upstream.build(
@@ -356,7 +369,7 @@ def _compare(name: Any, up_kwargs: Any) -> Any:
     max_examples=SWEEP_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
 )
 @given(data=st.data())
-def test_upstream_parity(data: dict[str, Any]) -> None:
+def test_upstream_parity(data: DataObject) -> None:
     """A random cell from the whole library, a few arguments nudged."""
     name = data.draw(st.sampled_from(ALL_CELLS), label="cell")
     up_kwargs = _draw_kwargs(name, data)
@@ -374,7 +387,7 @@ _SPEC_CELLS = tuple(name for name in _CASES if name not in _TIME_DEPENDENT)
     max_examples=TABLE_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
 )
 @given(data=st.data())
-def test_upstream_parity_specs(name: Any, data: dict[str, Any]) -> None:
+def test_upstream_parity_specs(name: str, data: DataObject) -> None:
     """The spec swaps (`bend`, `bend180`, `s_bend`) a numeric draw cannot reach."""
     if SELECTED:
         pytest.skip("GDSF_PARITY_CELLS: only the selected cells are swept")
@@ -384,7 +397,7 @@ def test_upstream_parity_specs(name: Any, data: dict[str, Any]) -> None:
     _record(name, up_kwargs, _compare(name, up_kwargs))
 
 
-def _record(name: Any, up_kwargs: Any, outcome: Any) -> None:
+def _record(name: str, up_kwargs: dict[str, object], outcome: str) -> None:
     if outcome == "diverged":
         SLIVERS.add(name)
     elif outcome in ("both-reject", "upstream-reject"):

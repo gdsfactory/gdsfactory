@@ -9,7 +9,6 @@ import json
 import os
 import tempfile
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import numpy as np
@@ -32,7 +31,7 @@ def _open_store() -> None:
     gf.open_store(os.path.join(tempfile.mkdtemp(), "store.gdsf"))
 
 
-def _widths(component: gf.Component) -> Any:
+def _widths(component: gf.Component) -> list[tuple[float, float]]:
     """`(x, width)` at every polygon vertex column, for the taper checks."""
     out = set()
     for polygons in component.get_polygons_points().values():
@@ -97,7 +96,7 @@ def test_a_width_change_is_a_real_taper() -> None:
         xs1: gf.cross_section.CrossSectionSpec,
         xs2: gf.cross_section.CrossSectionSpec,
         slope: float = 0.2,
-    ) -> Any:
+    ) -> float:
         return abs(xs2.width - xs1.width) / slope
 
     component = gf.Component("taper")
@@ -322,7 +321,7 @@ def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
     assert place_straights(component, leftover, straight) == [spine]
 
 
-def _merged(component: gf.Component) -> Any:
+def _merged(component: gf.Component) -> dict[tuple[int, int], int]:
     """Polygon count per layer after welding the placed cells together."""
     flat = gf.Component("flat")
     flat << component

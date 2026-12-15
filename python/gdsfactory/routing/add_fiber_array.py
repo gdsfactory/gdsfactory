@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorAdded
+import gdsfactory as gf
+from gdsfactory._migration import MirrorAdded, mirrors
+
+from .route_fiber_array import _as_component, _optical, route_fiber_array
 
 if TYPE_CHECKING:
-    from typing import Any, Sequence
+    from typing import Sequence
 
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
@@ -23,11 +26,6 @@ if TYPE_CHECKING:
         Strs,
     )
 
-
-import gdsfactory as gf
-from gdsfactory._migration import mirrors
-
-from .route_fiber_array import _as_component, _optical, route_fiber_array
 
 __all__ = ["add_fiber_array"]
 
@@ -98,11 +96,11 @@ def add_fiber_array(
     mirror_grating_coupler: bool = False,
     pitch: Annotated[float, MirrorAdded] = 127.0,
     with_loopback: Annotated[bool, MirrorAdded] = True,
-    fanout_length: Annotated[Any, MirrorAdded] = None,
+    fanout_length: Annotated[float | None, MirrorAdded] = None,
     bend: Annotated[str, MirrorAdded] = "bend_euler",
     straight: Annotated[str, MirrorAdded] = "straight",
     excluded_ports: Annotated[Sequence[Port] | None, MirrorAdded] = None,
-    max_y0_optical: Annotated[Any, MirrorAdded] = None,
+    max_y0_optical: Annotated[float | None, MirrorAdded] = None,
     with_loopback_inside: Annotated[bool, MirrorAdded] = True,
     straight_separation: Annotated[float, MirrorAdded] = 6.0,
     straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0,

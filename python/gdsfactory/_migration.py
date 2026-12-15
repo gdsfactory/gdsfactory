@@ -38,9 +38,10 @@ from __future__ import annotations
 
 import functools
 import inspect
+import typing
 import warnings
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Mapping
+from typing import Callable, Iterable, Mapping
 
 __all__ = [
     "GdsfDeprecationWarning",
@@ -60,6 +61,8 @@ __all__ = [
 # extension warns without importing the package.
 #
 from gdsfactory._gdsf import GdsfDivergenceWarning
+
+_Result = typing.TypeVar("_Result")
 
 
 class GdsfDeprecationWarning(UserWarning):
@@ -117,7 +120,7 @@ def mirrors(
     review: Iterable[str] | Mapping[str, str] = (),
     type_divergence: Mapping[str, str] | None = None,
     adds: Iterable[str] = (),
-) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+) -> Callable[[Callable[..., _Result]], Callable[..., _Result]]:
     """Mark an implemented callable that mirrors ``gdsfactory_path``.
 
     Any keyword argument the callable does not accept is reported with
@@ -141,7 +144,7 @@ def mirrors(
     type_divergences = dict(type_divergence or {})
     additions = set(adds)
 
-    def decorate(function: Callable[..., Any]) -> Callable[..., Any]:
+    def decorate(function: Callable[..., _Result]) -> Callable[..., _Result]:
         parameters = list(inspect.signature(function).parameters.values())
         if any(p.kind is p.VAR_KEYWORD for p in parameters):
             raise TypeError(
@@ -157,7 +160,7 @@ def mirrors(
         ]
 
         @functools.wraps(function)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
+        def wrapper(*args: object, **kwargs: object) -> _Result:
             for idx, name in positional_refused:
                 if idx < len(args):
                     warnings.warn(

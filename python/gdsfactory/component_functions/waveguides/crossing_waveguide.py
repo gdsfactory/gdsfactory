@@ -1,7 +1,5 @@
 """waveguides.crossing_waveguide: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
@@ -17,7 +15,9 @@ __all__ = [
 
 
 def _crossing_ports(
-    component: gf.Component, half: Any, cross_section: gf.cross_section.CrossSectionSpec
+    component: gf.Component,
+    half: float,
+    cross_section: gf.cross_section.CrossSectionSpec,
 ) -> None:
     """The four ports of a crossing `half` from the centre, named clockwise:
     `o1` west, `o2` north, `o3` east, `o4` south."""
@@ -30,7 +30,7 @@ def _crossing_ports(
         component.add_port(name, x, y, angle, cross_section)
 
 
-def _arms(component: gf.Component, arm: Any) -> None:
+def _arms(component: gf.Component, arm: gf.Component) -> None:
     """Four `arm`s turned a quarter apart, each one's `o2` a port of the
     crossing, named clockwise: `o1` west, `o2` north, `o3` east, `o4` south."""
     arms = {angle: (component << arm).rotate(angle) for angle in (0, 90, 180, 270)}

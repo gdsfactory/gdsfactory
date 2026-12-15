@@ -1,5 +1,4 @@
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -17,7 +16,7 @@ def array(
     centered: bool = False,
     size: tuple[float, float] | None = None,
     auto_rename_ports: bool = False,
-    post_process: Sequence[Callable[..., Any]] | None = None,
+    post_process: Sequence[Callable[..., None]] | None = None,
 ) -> gf.Component:
     """Returns a Component containing a regular array of references.
 

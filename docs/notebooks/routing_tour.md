@@ -77,9 +77,6 @@ A span whose two ends disagree is a transition. `place_tapers` claims it with a
 transition cell built for the width change and hands the uniform spans on.
 
 ```gdsf
-from typing import Any
-
-
 def transition(
     start: "gf.CrossSection", end: "gf.CrossSection", slope: float = 0.1
 ) -> "gf.Component":
@@ -192,8 +189,13 @@ plot_spines([horizontal, vertical], crossing)
 route. Nothing here is a multiple of 45 degrees.
 
 ```gdsf
+from collections.abc import Sequence
+
+
 def spine_from_turns(
-    runs: Any, start: tuple[float, float] = (0.0, 0.0), heading: float = 0.0
+    runs: "Sequence[tuple[float, float]]",
+    start: tuple[float, float] = (0.0, 0.0),
+    heading: float = 0.0,
 ) -> "gf.Spine":
     """A spine from (length, turn_degrees) runs; the turn is applied first."""
     points = [np.asarray(start, float)]
@@ -234,8 +236,6 @@ cells -- `bend_euler(angle=-90)` for a right turn -- and it never reflects, so
 the band stays put.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 

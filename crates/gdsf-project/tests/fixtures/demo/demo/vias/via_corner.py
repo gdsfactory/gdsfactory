@@ -1,5 +1,3 @@
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
@@ -20,7 +18,7 @@ def via_corner(
     ),
     vias: tuple[gt.ComponentSpecOrComponent] = ("via1",),
     layers_labels: tuple[str, ...] = ("m2", "m3"),
-    **kwargs: Any,
+    **kwargs: object,
 ) -> gf.Component:
     """Returns Corner via.
 

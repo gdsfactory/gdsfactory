@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from typing import Any, Sequence
-
-    from numpy.typing import NDArray
-
-    from gdsfactory.typings import Axis, Coordinate
-
-
 from math import cos, pi, sin
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.linalg import norm
 
 from gdsfactory._gdsf import Port
 from gdsfactory._migration import mirrors
+
+if TYPE_CHECKING:
+    from typing import Sequence
+
+    from numpy.typing import NDArray
+
+    from gdsfactory.typings import Axis, Coordinate
+
 
 __all__ = [
     "parse_coordinate",
@@ -30,7 +29,7 @@ __all__ = [
 
 
 @mirrors("gdsfactory.component_layout.parse_coordinate")
-def parse_coordinate(c: Coordinate | Port | NDArray[np.floating[Any]]) -> Coordinate:
+def parse_coordinate(c: Coordinate | Port | NDArray[np.float64]) -> Coordinate:
     """Translate a list, tuple or `Port` to an `(x, y)` coordinate, as gdsfactory9's.
 
     Args:
@@ -59,8 +58,8 @@ def parse_coordinate(c: Coordinate | Port | NDArray[np.floating[Any]]) -> Coordi
 
 @mirrors("gdsfactory.component_layout.parse_move")
 def parse_move(
-    origin: Coordinate | NDArray[np.floating[Any]],
-    destination: Coordinate | NDArray[np.floating[Any]] | None,
+    origin: Coordinate | NDArray[np.float64],
+    destination: Coordinate | NDArray[np.float64] | None,
     axis: Axis | None = None,
 ) -> tuple[float, float]:
     """A move's `(dx, dy)`, as gdsfactory9's.
@@ -121,10 +120,10 @@ def pprint_ports(ports: Sequence[Port]) -> None:
 
 @mirrors("gdsfactory.component_layout.reflect_points")
 def reflect_points(
-    points: NDArray[np.floating[Any]],
+    points: NDArray[np.float64],
     p1: Coordinate = (0, 0),
     p2: Coordinate = (1, 0),
-) -> NDArray[np.floating[Any]]:
+) -> NDArray[np.float64]:
     """Reflect points across the line `p1`-`p2`, as
     `gf.component_layout.reflect_points`.
 
@@ -161,10 +160,10 @@ def reflect_points(
 
 @mirrors("gdsfactory.component_layout.rotate_points")
 def rotate_points(
-    points: NDArray[np.floating[Any]],
+    points: NDArray[np.float64],
     angle: float = 45,
     center: Coordinate = (0, 0),
-) -> NDArray[np.floating[Any]]:
+) -> NDArray[np.float64]:
     """Rotate points around `center`, as `gf.component_layout.rotate_points`.
 
     `points` may be a single point `[1, 2]` or array-like `[N][2]`, and comes

@@ -7,18 +7,21 @@ schema stay in review (those dependencies are outside numpy).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory._migration import MirrorTypeDivergence
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from _typeshed import DataclassInstance
 
+
+if TYPE_CHECKING:
+    pass
 from dataclasses import dataclass, field
-from typing import Any, Union
+from typing import TYPE_CHECKING, Annotated, TypedDict, Union, cast
 
-from gdsfactory._migration import mirrors
+from gdsfactory._gdsf import Component
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 __all__ = [
     "Array",
@@ -62,12 +65,51 @@ Array = Union[OrthogonalGridArray, GridArray]
 """A grid array config, as gdsfactory's `Array`."""
 
 
-def _array_from_dict(value: Any) -> Any:
-    if not isinstance(value, dict):
+class _OrthogonalData(TypedDict, total=False):
+    columns: int
+    rows: int
+    column_pitch: float
+    row_pitch: float
+
+
+class _GridData(TypedDict, total=False):
+    num_a: int
+    num_b: int
+    pitch_a: tuple[float, float]
+    pitch_b: tuple[float, float]
+
+
+class _InstanceData(TypedDict, total=False):
+    component: str
+    settings: dict[str, object]
+    info: dict[str, object]
+    array: Array | _GridData | _OrthogonalData | None
+    virtual: bool
+
+
+class _PlacementData(TypedDict, total=False):
+    anchor: dict[str, str]
+    x: float | str | None
+    y: float | str | None
+    xmin: float | str | None
+    ymin: float | str | None
+    xmax: float | str | None
+    ymax: float | str | None
+    dx: float
+    dy: float
+    orientation: float
+    rotation: float
+    mirror: bool | str | float
+
+
+def _array_from_dict(
+    value: Array | _GridData | _OrthogonalData | None,
+) -> GridArray | OrthogonalGridArray | None:
+    if value is None or isinstance(value, (GridArray, OrthogonalGridArray)):
         return value
     if "columns" in value or "rows" in value:
-        return OrthogonalGridArray(**value)
-    return GridArray(**value)
+        return OrthogonalGridArray(**cast(_OrthogonalData, value))
+    return GridArray(**cast(_GridData, value))
 
 
 @dataclass
@@ -75,13 +117,13 @@ class Instance:
     """An instance of a component, as gdsfactory9's."""
 
     component: str = ""
-    settings: dict[str, Any] = field(default_factory=dict)
-    info: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, object] = field(default_factory=dict)
+    info: dict[str, object] = field(default_factory=dict)
     array: Array | None = None
     virtual: bool = False
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "Instance":
+    def from_dict(cls, value: _InstanceData) -> "Instance":
         return cls(
             component=value.get("component", ""),
             settings=dict(value.get("settings") or {}),
@@ -107,11 +149,11 @@ class Placement:
     rotation: float = 0
     mirror: bool | str | float = False
 
-    def __getitem__(self, key: str) -> Any:
+    def __getitem__(self, key: str) -> float | str | None:
         return getattr(self, key, 0)
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "Placement":
+    def from_dict(cls, value: _PlacementData) -> "Placement":
         anchor = value.get("anchor")
         port = anchor.get("port") if isinstance(anchor, dict) else None
         return cls(
@@ -134,7 +176,7 @@ class Bundle:
     """A routing bundle, as gdsfactory9's."""
 
     links: dict[str, str] = field(default_factory=dict)
-    settings: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, object] = field(default_factory=dict)
     routing_strategy: str = "route_bundle"
 
 
@@ -144,7 +186,7 @@ class Net:
 
     p1: str = ""
     p2: str = ""
-    settings: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, object] = field(default_factory=dict)
     name: str | None = None
 
 
@@ -158,11 +200,11 @@ class Netlist:
     connections: dict[str, str] = field(default_factory=dict)
     routes: dict[str, Bundle] = field(default_factory=dict)
     name: str | None = None
-    info: dict[str, Any] = field(default_factory=dict)
+    info: dict[str, object] = field(default_factory=dict)
     ports: dict[str, str] = field(default_factory=dict)
-    settings: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, object] = field(default_factory=dict)
     nets: list[Net] = field(default_factory=list)
-    warnings: dict[str, Any] = field(default_factory=dict)
+    warnings: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass
@@ -175,7 +217,7 @@ class Link:
     port2: str = ""
 
 
-def _port_ref(value: dict[str, Any]) -> str:
+def _port_ref(value: dict[str, object]) -> str:
     return f"{value.get('instance', '')},{value.get('port', '')}"
 
 
@@ -210,7 +252,7 @@ class Schematic:
         else:
             self.netlist.routes[net.name].links[net.p1] = net.p2
 
-    def from_component(self, component: Any) -> None:
+    def from_component(self, component: Component) -> None:
         """Fill the schematic from a component's Rust circuit.
 
         Reads `component.get_dschematic()` (the Rust `gdsf-dschematic` model) and maps it onto gdsfactory9's shape.
@@ -302,7 +344,9 @@ def to_graphviz(
         )
         all_ports[name] = list(get_component(component).ports)
 
-    def _value(placement: Any, key: str) -> Any:
+    def _value(
+        placement: Placement | dict[str, str | float | None], key: str
+    ) -> float | str | None:
         return getattr(placement, key) if hasattr(placement, key) else placement[key]
 
     lines = [
@@ -334,7 +378,7 @@ def to_graphviz(
 )
 def write_schema(
     model: Annotated[
-        type[Any],
+        type[DataclassInstance],
         MirrorTypeDivergence(
             "gdsfactory10 takes a dataclass type instead of gdsfactory9's pydantic BaseModel"
         ),

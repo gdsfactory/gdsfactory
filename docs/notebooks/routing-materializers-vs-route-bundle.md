@@ -31,7 +31,6 @@ import tempfile
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 import gdsfactory as gf
 import numpy as np
@@ -78,7 +77,7 @@ def port(
 def overlay(
     c: gf.Component,
     spines: "Sequence[gf.Spine | np.ndarray]" = (),
-    leftovers: Any = (),
+    leftovers: "Sequence[gf.Spine]" = (),
     width: float = 0.3,
 ) -> "gf.Component":
     """A copy of `c` with spine centrelines and leftover work drawn on marker
@@ -435,9 +434,6 @@ except UnplacedError as error:
 `place_sbends` claims a *step*: two opposite corners whose middle leg is shorter than `max_offset` (two bends would overlap). It runs **before** the bend pass, because the bend pass would otherwise take one corner of the pair. The adapter takes a **signed** offset and returns the cell, so again nothing is mirrored.
 
 ```gdsf
-from typing import Any
-
-
 def sbend(offset: float) -> "gf.Component":
     return gf.components.bend_s(size=(max(4 * abs(offset), 10.0), offset))
 
@@ -475,9 +471,6 @@ overlay(c, [mixed], width=0.1).plot()
 The spine starts on `XS` (0.5 µm) and ends on `WIDE` (2 µm). The bend pass leaves the last span with mismatched ends, which makes it a *transition*. `place_tapers` claims transitions and `place_straights` claims uniform spans, so together they cover every straight span. The adapter gets the two cross-sections and owns the taper's length. `prefer` keeps the narrow end as straight waveguide.
 
 ```gdsf
-from typing import Any
-
-
 def taper(start: "gf.CrossSection", end: "gf.CrossSection") -> "gf.Component":
     return gf.components.taper(length=10.0, width1=start.width, width2=end.width)
 
@@ -577,8 +570,6 @@ A pass may only **rewrite** the work-list. This one splits every long uniform st
 Each cut is one free `gf.Port`, shared by the pieces on either side. That keeps the netlist continuous: the links the later passes record join up through it.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 
@@ -586,7 +577,7 @@ def widen_long_straights(
     c: "gf.Component",
     spines: "list[gf.Spine]",
     *,
-    wide: Any,
+    wide: "gf.CrossSection",
     min_length: float = 60.0,
     taper_length: float = 10.0,
 ) -> "list[gf.Spine]":
@@ -705,8 +696,6 @@ Wrap a chain in a function shaped `(c, spines, **config)`. Every config paramete
 This one combines everything above and exposes each behaviour as a parameter. It builds its cells for each spine on that spine's own profile.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 
@@ -791,7 +780,7 @@ c.plot()
 
 ```gdsf
 print("partial face (no S-bends, so the 6 µm jog is declined):")
-for s in waveguide.place(gf.Component("declared_partial"), [mixed]):
+for s in waveguide.place(gf.Component("declared_partial"), [mixed]) or []:
     print("  leftover", s.points.tolist())
 ```
 
@@ -826,8 +815,6 @@ c.plot()
 An electrical materializer is declared the same way. `domain="electrical"` means it is only offered for electrical nets. Here a 100 µm pad edge connects to a 10 µm wire. The bottom route uses slope 1, the top route slope 0.5, so its taper is twice as long.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 
@@ -916,8 +903,6 @@ c.plot()
 Finally, a plain bends-and-straights materializer reproduces the old geometry exactly. The difference is internal: the old one reflects a left-turn bend for right turns, while the passes place a cell built for each turn. Compare the flattened layouts with an XOR:
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 

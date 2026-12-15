@@ -1,7 +1,6 @@
 """vias._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import gdsfactory as gf
 
@@ -10,7 +9,7 @@ def _fill(
     c: "gf.Component",
     size_x: float,
     size_y: float,
-    one: Any,
+    one: gf.Component,
     center: tuple[float, float] = (0.0, 0.0),
 ) -> None:
     """A grid of `one` filling `size_x` x `size_y`, as many as fit at the via's

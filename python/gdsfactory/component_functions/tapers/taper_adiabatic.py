@@ -1,7 +1,6 @@
 """tapers.taper_adiabatic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 
@@ -33,7 +32,7 @@ _NEFF_TE1550SOI_220NM = np.array(
 )
 
 
-def neff_TE1550SOI_220nm(w: float) -> Any:
+def neff_TE1550SOI_220nm(w: float) -> float | np.ndarray:
     """Returns the effective index of the fundamental TE mode for a 220nm-thick core with 3.45 index, fully clad with 1.44 index.
 
     Args:
@@ -53,7 +52,7 @@ def taper_adiabatic(
     width1: float = 0.5,
     width2: float = 5.0,
     length: float = 0,
-    neff_w: Callable[..., Any] | None = None,
+    neff_w: Callable[..., float | np.ndarray] | None = None,
     alpha: float = 1,
     wavelength: float = 1.55,
     npoints: int = 200,

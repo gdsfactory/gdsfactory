@@ -14,12 +14,14 @@ import atexit
 import contextlib
 import os
 import tempfile
-from collections.abc import Iterator
-from typing import Any
+import typing
+from collections.abc import Callable, Iterator
 
 from gdsfactory import _gdsf
 from gdsfactory._fingerprints import _fingerprint, _local
 from gdsfactory._gdsf import Session
+
+_T = typing.TypeVar("_T")
 
 
 def _default_store_path() -> str:
@@ -83,7 +85,10 @@ def _frames() -> list:
 
 
 def _observe(
-    session: Any, name: str, params: list[tuple[str, Any]], source_file: str | None
+    session: Session,
+    name: str,
+    params: list[tuple[str, object]],
+    source_file: str | None,
 ) -> bool:
     """Observe the input revisions of `name`'s stored candidates that this
     process has not declared — a factory its body imports lazily, say — by
@@ -104,7 +109,7 @@ def _observe(
     return observed
 
 
-def _recheck_observed(session: Any) -> None:
+def _recheck_observed(session: Session) -> None:
     """Withdraw an observation whose source file has changed since: the
     revision it vouched for is no longer the code on disk."""
     for factory, (path, fingerprint) in list(_observed.items()):
@@ -125,7 +130,12 @@ def _consume(key: int) -> None:
         frames[-1].append(key)
 
 
-def _build(session: Any, lookup: Any, run: Any, publish: bool = True) -> Any:
+def _build(
+    session: Session,
+    lookup: Callable[[], _T | None],
+    run: Callable[[list[int]], _T],
+    publish: bool = True,
+) -> _T:
     """Resolve one factory call inside a build.
 
     `lookup()` asks the build and the store for a current result; on a miss,
@@ -267,7 +277,7 @@ atexit.register(_flush)
 
 
 @contextlib.contextmanager
-def build(*, library: str | None = None, _switch_store: bool = True) -> Iterator[Any]:
+def build(*, library: str | None = None, _switch_store: bool = True) -> Iterator[None]:
     """Build everything called inside the block as **one** build: what it stages is published in a single write transaction when the
     block ends, also when it raises.
 
@@ -323,7 +333,9 @@ def store_path() -> str:
     return _store_path()
 
 
-def definition(name: str) -> Any:
+def definition(
+    name: str,
+) -> tuple[int, list[tuple[str, str]], tuple[str, int] | None] | None:
     """The stored definition for `name`.
 
     Returns `(code_hash, [(param, type)], (file, line))`; the source location is
@@ -333,13 +345,13 @@ def definition(name: str) -> Any:
     return _store().definition(name)
 
 
-def definitions() -> Any:
+def definitions() -> list[tuple[str, str]]:
     """The store's definitions as `(name, kind)`; kind is `cell`, `circuit`,
     `xsection`, `materializer` or `abstract`."""
     return _store().definitions()
 
 
-def factories_by_tag(tag: str) -> Any:
+def factories_by_tag(tag: str) -> list[str]:
     """The names of the definitions carrying `tag`, sorted.
 
     gdsfactory9's `Factories.get_by_tag`, over gdsfactory10's store: `@cell(tags=[...])`

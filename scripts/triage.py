@@ -53,9 +53,17 @@ import urllib.parse
 import urllib.request
 import warnings
 import webbrowser
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, NotRequired, Required, TypedDict
+
+if TYPE_CHECKING:
+    from gdsfactory._gdsf import Component, Port
+    from gdsfactory.difftest import DiffResult
+    from gdsfactory.get_netlist import _Netlist
+
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -83,6 +91,223 @@ _UPSTREAM_GF9_RESOLVERS: dict[Path, "_UpstreamSourceResolver"] = {}
 SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
 SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 CHECK_ORDER = ("gds", "netlist", "parity")
+
+
+class _ParityLog(TypedDict):
+    exists: bool
+    seed: str | None
+    divergences: dict[str, str]
+    slivers: set[str]
+    advisory: dict[str, str]
+
+
+class _ModelPage(TypedDict):
+    slug: str
+    title: str
+    path: str
+    cells: list[str]
+
+
+class _UpstreamSource(TypedDict):
+    tag: str
+    file: str
+    line: int
+    url: str
+    params: list[str]
+    has_var_kw: bool
+    signature: str
+    doc: str
+
+
+class _Mirror(TypedDict):
+    id: str
+    path: str
+    name: str
+    kind: str
+    file: str
+    line: int
+    end_line: int
+    params: list[str]
+    signature: str
+    doc: str
+    example: str | None
+    upstream: _UpstreamSource | None
+    alternative: dict[str, str]
+    pending: list[str]
+    removed: dict[str, str]
+    review: dict[str, str]
+    type_divergence: dict[str, str]
+    adds: list[str]
+    bucket: str
+
+
+type _Argument = (
+    str | int | float | bool | None | dict[str, _Argument] | list[_Argument]
+)
+type _Resolved[T] = (
+    T | str | int | float | bool | None | dict[str, _Resolved[T]] | list[_Resolved[T]]
+)
+
+
+class _Example(TypedDict):
+    ok: bool
+    stdout: str
+    result: str | None
+    images: list[str]
+    error: str | None
+    elapsed_s: float
+
+
+class _Nets(TypedDict):
+    ours: list[dict[str, str]]
+    ref: list[dict[str, str]]
+    ours_total: int
+    ref_total: int
+    truncated: bool
+
+
+class _Comparison(TypedDict, total=False):
+    status: Required[str]
+    reason: str
+    xor_area: float
+    has_ref: bool
+    ref_path: str | None
+    instances_match: bool
+    ports_match: bool
+    nets_match: bool
+    summary: dict[str, int]
+    instances: list[dict[str, int | str]]
+    ports: dict[str, list[str]]
+    nets: _Nets
+
+
+class _Label(TypedDict):
+    text: str
+    layer: str
+    x: float
+    y: float
+    count: int
+    present_in: str
+
+
+class _LabelDiff(TypedDict):
+    differs: bool
+    ref_total: int
+    ours_total: int
+    common_total: int
+    only_ref_total: int
+    only_ours_total: int
+    layers: list[str]
+    items: list[_Label]
+    truncated: bool
+
+
+class _ReferencePort(TypedDict, total=False):
+    name: Required[str]
+    center: Sequence[float]
+    x: float
+    y: float
+    width: float
+    orientation: float
+
+
+class _Fallback(TypedDict, total=False):
+    status: str
+    reason: str
+    gds: str
+    gds_error: str
+    netlist: _Netlist
+    netlist_error: str
+    ports: list[_ReferencePort]
+
+
+class _ParityRun(TypedDict, total=False):
+    cell: str
+    status: str
+    reason: str
+    examples: int
+    seed: int
+    elapsed_s: float
+    repro: str
+    output: str
+
+
+class _Check(TypedDict):
+    status: str
+    reason: str
+    accepted: NotRequired[bool]
+
+
+class _Cell(TypedDict):
+    name: str
+    bucket: str
+    divergence: dict[str, object] | None
+    checks: dict[str, _Check]
+    has_ref_gds: bool
+    has_ref_netlist: bool
+    test_skipped: dict[str, bool]
+    parity_run: _ParityRun | None
+    upstream_available: bool
+    repro: dict[str, str]
+
+
+class _Report(TypedDict):
+    generated_at: str
+    summary: dict[str, int]
+    sources: dict[str, str | int | Mapping[str, object] | None]
+    kinds: dict[str, str]
+    check_names: list[str]
+    model_pages: list[_ModelPage]
+    cells: list[_Cell]
+    other_failures: list[dict[str, str]]
+    api_review: list[dict[str, str]]
+    mirrors: list[_Mirror]
+
+
+class _Port(TypedDict):
+    x: float
+    y: float
+    width: float
+    orientation: float
+
+
+class _PortDiff(TypedDict):
+    name: str
+    status: str
+    ours: _Port | None
+    theirs: _Port | None
+    delta: NotRequired[dict[str, float]]
+
+
+class _Inspection(TypedDict, total=False):
+    upstream_available: bool
+    cell: str
+    source: str
+    ref_label: str
+    available_sources: list[str]
+    error: str
+    has_differences: bool
+    metrics: dict[str, float]
+    layers: list[dict[str, str | float]]
+    labels: _LabelDiff | None
+    ports: list[_PortDiff] | None
+    netlist: _Comparison | None
+    images: dict[str, str | None]
+    cached: bool
+
+
+class _Job(TypedDict):
+    name: str
+    ours_gds: str
+    ref_gds: str | None
+    ref_label: str
+    source: str
+    available_sources: list[str]
+    netlist: _Comparison | None
+    ports: list[_PortDiff] | None
+    img_dir: str
+    cell_json: str
+    no_ref_reason: NotRequired[str | None]
 
 
 def _mkdir_p(path: Path) -> None:
@@ -169,7 +394,7 @@ def _extract_parity_dict(text: str) -> dict[str, str]:
     return out
 
 
-def parse_parity_log_details(log_path: Path) -> dict[str, Any]:
+def parse_parity_log_details(log_path: Path) -> _ParityLog:
     """Parse `target/parity.log` for seed, divergences, slivers, and advisory rejections."""
     if not log_path.exists():
         return {
@@ -233,16 +458,18 @@ def parse_parity_log(log_path: Path) -> tuple[str | None, dict[str, str]]:
     return details["seed"], details["divergences"]
 
 
-def load_model_pages(docs_dir: Path, cells: dict[str, dict]) -> list[dict[str, Any]]:
+def load_model_pages(
+    docs_dir: Path, cells: Mapping[str, Mapping[str, object]]
+) -> list[_ModelPage]:
     """All authored divergence pages under `docs/migration/divergences/`."""
     if not docs_dir.is_dir():
         return []
     cell_page_owners: dict[str, list[str]] = {}
     for cell_name, entry in cells.items():
         slug = entry.get("page")
-        if slug:
+        if isinstance(slug, str) and slug:
             cell_page_owners.setdefault(slug, []).append(cell_name)
-    pages = []
+    pages: list[_ModelPage] = []
     for path in sorted(docs_dir.glob("*.md")):
         if path.name in {"index.md", "cells.md"}:
             continue
@@ -454,7 +681,7 @@ class _UpstreamSourceResolver:
     def __init__(self, src_root: Path) -> None:
         self.src_root = src_root
         self._parsed: dict[Path, tuple[ast.Module | None, list[str]]] = {}
-        self._resolved: dict[str, dict[str, Any] | None] = {}
+        self._resolved: dict[str, _UpstreamSource | None] = {}
 
     def _parse(self, path: Path) -> tuple[ast.Module | None, list[str]]:
         if path not in self._parsed:
@@ -567,7 +794,7 @@ class _UpstreamSourceResolver:
                             return (f, node, lines)
         return None
 
-    def resolve(self, up_path: str) -> dict[str, Any] | None:
+    def resolve(self, up_path: str) -> _UpstreamSource | None:
         if up_path in self._resolved:
             return self._resolved[up_path]
         parts = up_path.split(".")
@@ -588,7 +815,7 @@ class _UpstreamSourceResolver:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
             else ""
         )
-        info = {
+        info: _UpstreamSource = {
             "tag": UPSTREAM_GF9_TAG,
             "file": rel_file,
             "line": lineno,
@@ -625,7 +852,7 @@ def scan_mirrors(
     root: Path = ROOT,
     *,
     upstream_src: Path | None = None,
-) -> list[dict[str, Any]]:
+) -> list[_Mirror]:
     """AST-scan every `@mirrors(...)` decorator under `python/gdsfactory/`."""
     pkg_dir = root / "python/gdsfactory"
     if not pkg_dir.is_dir():
@@ -633,7 +860,7 @@ def scan_mirrors(
 
     up_resolver = _get_upstream_gf9_resolver(root, upstream_src=upstream_src)
 
-    found: list[dict[str, Any]] = []
+    found: list[_Mirror] = []
     for path in sorted(pkg_dir.rglob("*.py")):
         try:
             text = path.read_text(encoding="utf-8")
@@ -786,7 +1013,7 @@ def _format_mirrors_decorator(
 
 
 def update_mirrors_decorator(
-    payload: dict[str, Any],
+    payload: Mapping[str, object],
     *,
     root: Path = ROOT,
 ) -> list[str]:
@@ -815,7 +1042,7 @@ def update_mirrors_decorator(
     ):
         raise ValueError(f"invalid target file: {file_rel!r}")
 
-    def clean_dict(val: Any, label: str) -> dict[str, str]:
+    def clean_dict(val: object, label: str) -> dict[str, str]:
         if val is None:
             return {}
         if not isinstance(val, dict):
@@ -830,7 +1057,7 @@ def update_mirrors_decorator(
             out[ks] = vs
         return out
 
-    def clean_list(val: Any, label: str) -> list[str]:
+    def clean_list(val: object, label: str) -> list[str]:
         if val is None:
             return []
         if not isinstance(val, list):
@@ -842,7 +1069,7 @@ def update_mirrors_decorator(
                 out.append(xs)
         return out
 
-    def clean_review(val: Any) -> dict[str, str]:
+    def clean_review(val: object) -> dict[str, str]:
         if val is None:
             return {}
         if isinstance(val, list):
@@ -1040,7 +1267,7 @@ def ensure_upstream_venv(root: Path = ROOT, timeout_s: int = 600) -> tuple[bool,
 TRIAGE_ARGS_PATH = ROOT / "scripts/triage_args.toml"
 
 
-def load_triage_args(path: Path = TRIAGE_ARGS_PATH) -> dict[str, dict[str, Any]]:
+def load_triage_args(path: Path = TRIAGE_ARGS_PATH) -> dict[str, dict[str, _Argument]]:
     """Default arguments for cells that take a required argument (`triage_args.toml`)."""
     if not path.exists():
         return {}
@@ -1048,18 +1275,23 @@ def load_triage_args(path: Path = TRIAGE_ARGS_PATH) -> dict[str, dict[str, Any]]
         return tomllib.load(f)
 
 
-def resolve_components(value: Any, get_component: Any) -> Any:
+def resolve_components[T](
+    value: _Argument, get_component: Callable[[str], T]
+) -> _Resolved[T]:
     """Replace every `{"__gdsf_component__": name}` in `value` with `get_component(name)`."""
     if isinstance(value, dict):
         if set(value) == {"__gdsf_component__"}:
-            return get_component(value["__gdsf_component__"])
+            name = value["__gdsf_component__"]
+            if not isinstance(name, str):
+                raise ValueError("expected a component name")
+            return get_component(name)
         return {k: resolve_components(v, get_component) for k, v in value.items()}
     if isinstance(value, list):
         return [resolve_components(v, get_component) for v in value]
     return value
 
 
-def upstream_default_params(cell_name: str) -> dict[str, Any]:
+def upstream_default_params(cell_name: str) -> dict[str, object]:
     """JSON-serializable default kwargs for `upstream/worker.py`, matching `build_cell`."""
     return dict(load_triage_args().get(cell_name, {}))
 
@@ -1152,7 +1384,7 @@ sys.stdout.write("\n")
 """
 
 
-def run_example_code(source: str, *, timeout_s: int = 30) -> dict[str, Any]:
+def run_example_code(source: str, *, timeout_s: int = 30) -> _Example:
     """Execute a docstring example in a scratch subprocess and capture stdout/result/PNGs."""
     if not isinstance(source, str) or not source.strip():
         raise ValueError("example source is empty")
@@ -1217,7 +1449,7 @@ def list_library_cells() -> list[str]:
     return sorted(get_cells([gf.components]).keys())
 
 
-def build_cell(cell_name: str) -> Any:
+def build_cell(cell_name: str) -> Component:
     """Build `cell_name`, with its `triage_args.toml` arguments when it has any."""
     import gdsfactory as gf
 
@@ -1226,6 +1458,8 @@ def build_cell(cell_name: str) -> Any:
         raise LookupError(f"gf.components.{cell_name} not found")
 
     params = resolve_components(load_triage_args().get(cell_name, {}), gf.get_component)
+    if not isinstance(params, dict):
+        raise ValueError("expected cell parameters")
     return factory(**params)
 
 
@@ -1271,7 +1505,7 @@ def _netlist_leaf(component: object) -> str:
 
 
 def _netlist_structure(
-    netlist: dict[str, Any],
+    netlist: _Netlist,
 ) -> tuple[dict[str, int], list[str], list[dict[str, str]]]:
     """Extract sorted leaf instance counts, sorted port names, and net pairs."""
     instances = netlist.get("instances") or {}
@@ -1328,11 +1562,11 @@ def _summarize_netlist_diff(
 
 
 def _compare_netlist_dicts(
-    want_nl: dict[str, Any],
-    got_nl: dict[str, Any],
+    want_nl: _Netlist,
+    got_nl: _Netlist,
     *,
     ref_path: str,
-) -> dict[str, Any]:
+) -> _Comparison:
     """Compare two netlist dicts using the structure check of `test_netlists.py`."""
     ref_counts, ref_ports, ref_nets = _netlist_structure(want_nl)
     ours_counts, ours_ports, ours_nets = _netlist_structure(got_nl)
@@ -1406,8 +1640,8 @@ def compare_netlist(
     *,
     root: Path = ROOT,
     ref_dir: Path | None = None,
-    comp: Any | None = None,
-) -> dict[str, Any]:
+    comp: Component | None = None,
+) -> _Comparison:
     """Compare `cell_name`'s netlist against its recorded gdsfactory netlist YAML."""
     if not SAFE_NAME_RE.match(cell_name):
         raise ValueError(f"invalid cell name: {cell_name!r}")
@@ -1446,8 +1680,10 @@ def compare_netlist(
                 }
 
         loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-        want_nl = yaml.load(ref_path.read_text(encoding="utf-8"), Loader=loader) or {}
-        got_nl = (
+        want_nl: _Netlist = (
+            yaml.load(ref_path.read_text(encoding="utf-8"), Loader=loader) or {}
+        )
+        got_nl: _Netlist = (
             comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer)
             or {}
         )
@@ -1464,7 +1700,7 @@ def compare_netlist(
 
 def check_netlist_ref_live(
     cell_names: list[str], *, root: Path = ROOT, ref_dir: Path | None = None
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, _Comparison]:
     """Compare netlists for `cell_names` against recorded reference netlists."""
     return {
         name: compare_netlist(name, root=root, ref_dir=ref_dir) for name in cell_names
@@ -1472,8 +1708,8 @@ def check_netlist_ref_live(
 
 
 def _compare_labels(
-    old_comp: Any, new_comp: Any, *, max_items: int = 200
-) -> dict[str, Any]:
+    old_comp: Component, new_comp: Component, *, max_items: int = 200
+) -> _LabelDiff:
     """Compare flattened text labels between `old_comp` (ref) and `new_comp` (ours)."""
     from gdsfactory.difftest import _labels
 
@@ -1492,8 +1728,10 @@ def _compare_labels(
     common_total = sum(common.values())
     differs = bool(only_ref_total or only_ours_total)
 
-    def _serialize(counter: Any, side: str) -> list[dict[str, Any]]:
-        rows = []
+    def _serialize(
+        counter: Counter[tuple[str, int, int, int, int]], side: str
+    ) -> list[_Label]:
+        rows: list[_Label] = []
         for (text, x_nm, y_nm, layer, datatype), count in sorted(counter.items()):
             rows.append(
                 {
@@ -1522,7 +1760,7 @@ def _compare_labels(
     }
 
 
-def _format_label_diff_summary(label_diff: dict[str, Any]) -> str:
+def _format_label_diff_summary(label_diff: _LabelDiff) -> str:
     """Short human summary for a differing label diff dict."""
     parts: list[str] = []
     if label_diff.get("only_ours_total"):
@@ -1540,7 +1778,7 @@ def _format_label_diff_summary(label_diff: dict[str, Any]) -> str:
 
 
 def _format_gds_diff_reason(
-    diff_res: Any, label_diff: dict[str, Any] | None = None
+    diff_res: DiffResult, label_diff: _LabelDiff | None = None
 ) -> str:
     """Format a concise reason string for a non-empty `gf.difftest.diff` result."""
     if diff_res.layers:
@@ -1560,7 +1798,7 @@ def _format_gds_diff_reason(
     return "non-geometry difference (geometry identical, XOR 0 µm²)"
 
 
-def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
+def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, _Comparison]:
     """Top-level worker for parallel Rust GDS diffing."""
     name, ref_path, out_path = args
     from gdsfactory.difftest import diff, read_top_cell
@@ -1595,11 +1833,11 @@ def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
 
 def check_gds_ref_live(
     cell_names: list[str], ref_dir: Path = REF_GDS_DIR
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, _Comparison]:
     """Run Rust `gf.difftest.diff` for `cell_names` against committed reference GDS."""
     import gdsfactory as gf
 
-    results: dict[str, dict[str, Any]] = {}
+    results: dict[str, _Comparison] = {}
     jobs: list[tuple[str, str, str]] = []
     with tempfile.TemporaryDirectory(prefix="gdsf-triage-live-") as tmp:
         with warnings.catch_warnings():
@@ -1703,7 +1941,7 @@ def fetch_upstream_fallback(
     out_dir: Path,
     root: Path = ROOT,
     timeout_s: int = 180,
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, _Fallback]:
     """Batch-build missing-reference cells in one `upstream/.venv` subprocess."""
     targets = sorted(need_gds | need_netlist)
     if not targets or not upstream_available():
@@ -1754,7 +1992,7 @@ def check_all_live(
     root: Path = ROOT,
     ref_gds_dir: Path | None = None,
     ref_netlist_dir: Path | None = None,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+) -> tuple[dict[str, _Comparison], dict[str, _Comparison]]:
     """Build every cell once, compare netlists, and run parallel Rust GDS diffs.
 
     Cells without a committed reference GDS or recorded netlist fall back to a
@@ -1774,13 +2012,13 @@ def check_all_live(
         else root / "tests/test-data-regression"
     )
 
-    gds_results: dict[str, dict[str, Any]] = {}
-    nl_results: dict[str, dict[str, Any]] = {}
+    gds_results: dict[str, _Comparison] = {}
+    nl_results: dict[str, _Comparison] = {}
     gds_jobs: list[tuple[str, str, str]] = []
     need_up_gds: set[str] = set()
     need_up_nl: set[str] = set()
     built_ours_gds: dict[str, str] = {}
-    built_ours_nl: dict[str, dict[str, Any]] = {}
+    built_ours_nl: dict[str, _Netlist] = {}
 
     with tempfile.TemporaryDirectory(prefix="gdsf-triage-all-") as tmp:
         with warnings.catch_warnings():
@@ -1924,7 +2162,7 @@ def parse_cell_parity_output(
     examples: int,
     seed: int,
     elapsed_s: float,
-) -> dict[str, Any]:
+) -> _ParityRun:
     """Parse stdout/stderr from `test_upstream_parity.py` for a single cell."""
     repro = f"just parity-cell {cell_name} {examples} --hypothesis-seed={seed}"
     trimmed = output[-8000:] if len(output) > 8000 else output
@@ -2016,7 +2254,7 @@ def run_cell_parity(
     seed: int | None = None,
     root: Path = ROOT,
     timeout_s: int = 600,
-) -> dict[str, Any]:
+) -> _ParityRun:
     """Run `ported/tests/components/test_upstream_parity.py` for one cell."""
     if not SAFE_NAME_RE.match(cell_name):
         raise ValueError(f"invalid cell name: {cell_name!r}")
@@ -2109,11 +2347,10 @@ def collect(
     live_netlist: bool | None = None,
     include_all_cells: bool | None = None,
     include_recorded: bool | None = None,
-    cached_live: tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]
-    | None = None,
-    cached_parity: dict[str, dict[str, Any]] | None = None,
+    cached_live: tuple[dict[str, _Comparison], dict[str, _Comparison]] | None = None,
+    cached_parity: dict[str, _ParityRun] | None = None,
     only_cells: set[str] | None = None,
-) -> dict[str, Any]:
+) -> _Report:
     """Gather all divergences, errors, stale entries, skips and API review items."""
     resolved_parity_log = (
         parity_log if parity_log is not None else root / "target/parity.log"
@@ -2152,7 +2389,7 @@ def collect(
     skip_tests = load_skip_tests(root)
 
     # Index observed findings by cell and check.
-    observed: dict[str, dict[str, dict[str, Any]]] = {}
+    observed: dict[str, dict[str, _Check]] = {}
     other_failures: list[dict[str, str]] = []
 
     def put_obs(cell: str, check: str, status: str, reason: str) -> None:
@@ -2195,8 +2432,8 @@ def collect(
     run_live_netlist = live_gds if live_netlist is None else live_netlist
     live_checked = False
     live_netlist_checked = False
-    gds_live_results: dict[str, dict[str, Any]] = {}
-    nl_live_results: dict[str, dict[str, Any]] = {}
+    gds_live_results: dict[str, _Comparison] = {}
+    nl_live_results: dict[str, _Comparison] = {}
 
     if cached_live is not None:
         gds_live_results, nl_live_results = cached_live
@@ -2284,7 +2521,7 @@ def collect(
         else sorted(set(all_cells) | set(observed))
     )
     up_ok = upstream_available()
-    items: list[dict[str, Any]] = []
+    items: list[_Cell] = []
 
     for name in all_cells:
         div = accepted.get(name)
@@ -2293,7 +2530,7 @@ def collect(
         has_ref_gds = (ref_dir / f"{name}.gds").exists()
         has_ref_nl = (netlist_dir / f"test_netlists_{name}_.yml").exists()
 
-        checks: dict[str, dict[str, Any]] = {}
+        checks: dict[str, _Check] = {}
         has_unaccepted = False
         has_stale = False
         has_decomp = False
@@ -2528,10 +2765,15 @@ def collect(
 # ---------------------------------------------------------------------------
 
 
-def _serialize_ports(ports: list[Any], *, is_ours: bool) -> dict[str, dict[str, Any]]:
-    out: dict[str, dict[str, Any]] = {}
+def _serialize_ports(
+    ports: Sequence[Port | _ReferencePort], *, is_ours: bool
+) -> dict[str, _Port]:
+    from gdsfactory._gdsf import Port
+
+    out: dict[str, _Port] = {}
     for p in ports:
         if is_ours:
+            assert isinstance(p, Port)
             out[p.name] = {
                 "x": round(float(p.x), 4),
                 "y": round(float(p.y), 4),
@@ -2539,6 +2781,7 @@ def _serialize_ports(ports: list[Any], *, is_ours: bool) -> dict[str, dict[str, 
                 "orientation": round(float(p.orientation), 2),
             }
         else:
+            assert isinstance(p, dict)
             center = p.get("center", [p.get("x", 0.0), p.get("y", 0.0)])
             out[p["name"]] = {
                 "x": round(float(center[0]), 4),
@@ -2549,10 +2792,8 @@ def _serialize_ports(ports: list[Any], *, is_ours: bool) -> dict[str, dict[str, 
     return out
 
 
-def _compare_ports(
-    ours: dict[str, dict[str, Any]], theirs: dict[str, dict[str, Any]]
-) -> list[dict[str, Any]]:
-    rows = []
+def _compare_ports(ours: dict[str, _Port], theirs: dict[str, _Port]) -> list[_PortDiff]:
+    rows: list[_PortDiff] = []
     for name in sorted(set(ours) | set(theirs)):
         a = ours.get(name)
         b = theirs.get(name)
@@ -2594,7 +2835,7 @@ def inspect_cell(
     refresh: bool = False,
     root: Path = ROOT,
     cache_dir: Path = CACHE_DIR,
-) -> dict[str, Any]:
+) -> _Inspection:
     """Build `cell_name`, diff against ref GDS or gdsfactory9 oracle, and render PNGs."""
     if not SAFE_NAME_RE.match(cell_name):
         raise ValueError(f"invalid cell name: {cell_name!r}")
@@ -2639,7 +2880,7 @@ def inspect_cell(
                             out_dir=str(cell_cache),
                         )
                         if isinstance(up.get("netlist"), dict):
-                            got_nl = (
+                            got_nl: _Netlist = (
                                 build_cell(cell_name).get_netlist(
                                     on_multi_connect="ignore",
                                     instance_namer=legacy_namer,
@@ -2704,9 +2945,9 @@ def inspect_cell(
             "error": f"gdsfactory10 build failed: {type(err).__name__}: {err}",
         }
 
-    netlist_diff = compare_netlist(cell_name, root=root, comp=ours_comp)
+    netlist_diff: _Comparison = compare_netlist(cell_name, root=root, comp=ours_comp)
 
-    port_diff: list[dict[str, Any]] | None = None
+    port_diff: list[_PortDiff] | None = None
     ref_label = "Reference GDS"
     actual_ref_gds: Path
 
@@ -2736,7 +2977,7 @@ def inspect_cell(
                     out_dir=str(cell_cache),
                 )
                 if isinstance(up.get("netlist"), dict):
-                    got_nl = (
+                    got_nl: _Netlist = (
                         ours_comp.get_netlist(
                             on_multi_connect="ignore", instance_namer=legacy_namer
                         )
@@ -2797,7 +3038,7 @@ def inspect_cell(
             if isinstance(up_nl, dict):
                 from gdsfactory.get_netlist import legacy_namer
 
-                got_nl = (
+                got_nl: _Netlist = (
                     ours_comp.get_netlist(
                         on_multi_connect="ignore", instance_namer=legacy_namer
                     )
@@ -2874,7 +3115,7 @@ def inspect_cell(
         for l in diff_res.layers
     ]
 
-    result = {
+    result: _Inspection = {
         "cell": cell_name,
         "source": chosen,
         "ref_label": ref_label,
@@ -2932,7 +3173,7 @@ def _git_short_rev(root: Path = ROOT) -> str | None:
         return None
 
 
-def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def _export_cell_worker(job: _Job) -> tuple[str, _Comparison]:
     """Top-level worker: diff GDS, render PNGs, and write per-cell static JSON."""
     import gdsfactory as gf
     from gdsfactory.difftest import _xor_region, diff, read_top_cell, xor_metrics
@@ -3112,7 +3353,7 @@ def export_static(
     parity_log: Path | None = None,
     include_recorded: bool = False,
     cell_names: list[str] | None = None,
-) -> dict[str, Any]:
+) -> _Report:
     """Export a self-contained, read-only static triage dashboard to `out_dir`."""
     import gdsfactory as gf
     from gdsfactory.get_netlist import legacy_namer
@@ -3139,11 +3380,11 @@ def export_static(
         include_all = False
 
     has_up = upstream_available()
-    gds_results: dict[str, dict[str, Any]] = {}
-    nl_results: dict[str, dict[str, Any]] = {}
+    gds_results: dict[str, _Comparison] = {}
+    nl_results: dict[str, _Comparison] = {}
     built_ours_gds: dict[str, str] = {}
-    built_ours_nl: dict[str, dict[str, Any]] = {}
-    built_ours_ports: dict[str, dict[str, dict[str, Any]]] = {}
+    built_ours_nl: dict[str, _Netlist] = {}
+    built_ours_ports: dict[str, dict[str, _Port]] = {}
     need_up_gds: set[str] = set()
     need_up_nl: set[str] = set()
 
@@ -3244,7 +3485,7 @@ def export_static(
                     ),
                 }
 
-        jobs: list[dict[str, Any]] = []
+        jobs: list[_Job] = []
         for name, ours_gds in sorted(built_ours_gds.items()):
             ref_gds = gds_dir / f"{name}.gds"
             has_ref = ref_gds.exists()
@@ -3323,7 +3564,7 @@ def export_static(
 
 def upsert_divergence(
     cell_name: str,
-    payload: dict[str, Any],
+    payload: Mapping[str, object],
     *,
     root: Path = ROOT,
 ) -> list[str]:
@@ -3331,9 +3572,14 @@ def upsert_divergence(
         raise ValueError(f"invalid cell name: {cell_name!r}")
     div_path = root / "divergences.toml"
     cells = divmod.load(div_path) if div_path.exists() else {}
-    entry: dict[str, Any] = {
+    checks = payload.get("checks", [])
+    if not isinstance(checks, (list, tuple)) or not all(
+        isinstance(check, str) for check in checks
+    ):
+        raise ValueError("checks must be a list of strings")
+    entry: dict[str, object] = {
         "kind": str(payload.get("kind", "")).strip(),
-        "checks": list(payload.get("checks", [])),
+        "checks": list(checks),
         "reason": str(payload.get("reason", "")).strip(),
     }
     page_slug = str(payload.get("page") or "").strip()
@@ -3356,7 +3602,7 @@ def delete_divergence(cell_name: str, *, root: Path = ROOT) -> list[str]:
     return divmod.save_and_sync(cells, root=root)
 
 
-def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str]:
+def create_model_page(payload: Mapping[str, object], *, root: Path = ROOT) -> list[str]:
     slug = str(payload.get("slug", "")).strip().lower()
     title = str(payload.get("title", "")).strip()
     summary = str(payload.get("summary", "")).strip()
@@ -3508,19 +3754,17 @@ class TriageApp:
         )
         self.lock = threading.Lock()
         self._cached_live: (
-            tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None
+            tuple[dict[str, _Comparison], dict[str, _Comparison]] | None
         ) = None
-        self._cached_parity: dict[str, dict[str, Any]] = {}
+        self._cached_parity: dict[str, _ParityRun] = {}
         self.state = self.rescan(live_gds=live_gds)
 
-    def record_parity(self, cell_name: str, result: dict[str, Any]) -> dict[str, Any]:
+    def record_parity(self, cell_name: str, result: _ParityRun) -> _Report:
         with self.lock:
             self._cached_parity[cell_name] = result
         return self.rescan(live_gds=False, reuse_live=True)
 
-    def rescan(
-        self, *, live_gds: bool = False, reuse_live: bool = False
-    ) -> dict[str, Any]:
+    def rescan(self, *, live_gds: bool = False, reuse_live: bool = False) -> _Report:
         with self.lock:
             if live_gds:
                 if self.include_all_cells:
@@ -3573,10 +3817,12 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
     library_cells = {name: name for name in list_library_cells()}
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, fmt: str, *args: Any) -> None:  # quiet unless errors
+        def log_message(
+            self, format: str, *args: object
+        ) -> None:  # quiet unless errors
             pass
 
-        def _send_json(self, code: int, payload: Any) -> None:
+        def _send_json(self, code: int, payload: object) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -3593,7 +3839,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(data)
 
-        def _read_json(self) -> dict[str, Any]:
+        def _read_json(self) -> dict[str, object]:
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length > 0 else b"{}"
             parsed = json.loads(raw.decode("utf-8"))
@@ -3702,8 +3948,13 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
             if m_parity:
                 cell = m_parity.group(1)
                 try:
-                    examples = int(payload.get("examples", 100))
+                    count = payload.get("examples", 100)
                     seed_raw = payload.get("seed")
+                    if not isinstance(count, (int, str)) or (
+                        seed_raw is not None and not isinstance(seed_raw, (int, str))
+                    ):
+                        raise ValueError("examples and seed must be integers")
+                    examples = int(count)
                     seed = int(seed_raw) if seed_raw not in (None, "") else None
                     result = run_cell_parity(
                         cell,

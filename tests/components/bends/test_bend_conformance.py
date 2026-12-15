@@ -23,7 +23,6 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import numpy as np
@@ -77,8 +76,8 @@ class Result:
 
 
 def _two_straights(
-    c: gf.Component, dx: float, dy: float, rotation: float = 90, **kwargs: Any
-) -> tuple[gf.ComponentReference, gf.ComponentReference]:
+    c: gf.Component, dx: float, dy: float, rotation: float = 90, **kwargs: object
+) -> tuple[gf.Instance, gf.Instance]:
     a = c << gf.components.straight(length=10, **kwargs)
     b = c << gf.components.straight(length=10, **kwargs)
     b.rotate(rotation)
@@ -680,7 +679,7 @@ def _check(use: Callable[[ComponentSpec], Result], bend: ComponentSpec) -> None:
 
 def _params(
     bends: dict[str, ComponentSpec], uses: list[Callable[[ComponentSpec], Result]]
-) -> list[Any]:
+) -> list[object]:
     params = []
     for use in uses:
         for name, bend in bends.items():
@@ -693,12 +692,16 @@ def _params(
 
 
 @pytest.mark.parametrize(("use", "bend"), _params(MANHATTAN_BENDS, MANHATTAN_USES))
-def test_manhattan_bend(use: Callable[[ComponentSpec], Result], bend: Any) -> None:
+def test_manhattan_bend(
+    use: Callable[[ComponentSpec], Result], bend: ComponentSpec
+) -> None:
     _check(use, bend)
 
 
 @pytest.mark.parametrize(("use", "bend"), _params(ALL_ANGLE_BENDS, ALL_ANGLE_USES))
-def test_all_angle_bend(use: Callable[[ComponentSpec], Result], bend: Any) -> None:
+def test_all_angle_bend(
+    use: Callable[[ComponentSpec], Result], bend: ComponentSpec
+) -> None:
     _check(use, bend)
 
 

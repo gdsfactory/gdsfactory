@@ -2,23 +2,19 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from typing import Any
-
-    from numpy.typing import NDArray
-
-
 import warnings
 from collections.abc import Sequence
 from functools import partial
-from typing import Union
+from typing import TYPE_CHECKING, Union
 
 import numpy as np
 
 from gdsfactory._gdsf import snap
 from gdsfactory._migration import mirrors
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
 
 __all__ = [
     "Value",
@@ -42,7 +38,22 @@ Value = Union[float, Sequence[float], "np.ndarray"]
 _DBU = 1e-3
 
 
-def snap_to_grid(x: float, nm: Any = None, grid_factor: int = 1) -> Any:
+from typing import overload
+
+
+@overload
+def snap_to_grid(x: float, nm: float | None = None, grid_factor: int = 1) -> float: ...
+
+
+@overload
+def snap_to_grid(
+    x: Sequence[float] | np.ndarray, nm: float | None = None, grid_factor: int = 1
+) -> NDArray[np.float64]: ...
+
+
+def snap_to_grid(
+    x: Value, nm: float | None = None, grid_factor: int = 1
+) -> float | NDArray[np.float64]:
     """Snap `x` to the grid, as `gf.snap.snap_to_grid`.
 
     `nm` is the grid size in nanometres (default the store's 1 nm grid);
@@ -56,10 +67,18 @@ def snap_to_grid(x: float, nm: Any = None, grid_factor: int = 1) -> Any:
     return res
 
 
-@mirrors("gdsfactory.snap.snap_to_grid2x")
+@overload
+def snap_to_grid2x(x: float, nm: float | None = None) -> float: ...
+
+
+@overload
 def snap_to_grid2x(
-    x: Value, nm: int | None = None
-) -> NDArray[np.floating[Any]] | float:
+    x: Sequence[float] | np.ndarray, nm: float | None = None
+) -> NDArray[np.float64]: ...
+
+
+@mirrors("gdsfactory.snap.snap_to_grid2x")
+def snap_to_grid2x(x: Value, nm: float | None = None) -> NDArray[np.float64] | float:
     """Snap a length to the 2x grid, as gdsfactory9's.
 
     Args:
@@ -67,7 +86,7 @@ def snap_to_grid2x(
         nm: Nm.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]] | float`.
+        Result of type `NDArray[np.float64] | float`.
 
     Example:
         ```gdsf
@@ -82,7 +101,7 @@ def snap_to_grid2x(
 @mirrors("gdsfactory.snap.is_on_grid")
 def is_on_grid(
     x: Value,
-    nm: int | None = None,
+    nm: float | None = None,
     grid_factor: int = 1,
 ) -> bool:
     """Whether a length is on the grid, as `gf.snap.is_on_grid`.
@@ -110,7 +129,7 @@ def is_on_grid(
 @mirrors("gdsfactory.snap.assert_on_grid")
 def assert_on_grid(
     x: Value,
-    nm: int | None = None,
+    nm: float | None = None,
     grid_factor: int = 1,
 ) -> None:
     """Raise unless a length is on the grid, as `gf.snap.assert_on_grid`.

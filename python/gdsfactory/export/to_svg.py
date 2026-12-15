@@ -8,7 +8,10 @@ merged polygons directly, without shapely.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import pathlib
+from typing import TYPE_CHECKING
+
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
     import gdsfactory.typings as gt
@@ -17,10 +20,6 @@ if TYPE_CHECKING:
     from gdsfactory.technology.layer_views import LayerViews
     from gdsfactory.typings import LayerSpecs
 
-
-import pathlib
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["to_svg"]
 
@@ -83,7 +82,7 @@ def to_svg(
     height = (ymax - ymin) * scale
     filename = pathlib.Path(filename)
 
-    def color_for(layer: gt.LayerSpec) -> Any:
+    def color_for(layer: gt.LayerSpec) -> str:
         if layer_views is None:
             return "#808080"
         view = getattr(layer_views, "layer_views", {}).get(str(layer))

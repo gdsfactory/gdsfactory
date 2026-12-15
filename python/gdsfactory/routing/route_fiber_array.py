@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, TypedDict, Unpack
 
-from gdsfactory._migration import MirrorTypeDivergence
+import gdsfactory as gf
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
+from gdsfactory._resolve import _rehydrate
+from gdsfactory._session import _store
+
+from ._smart import _Box
+from .route_bundle import get_min_spacing
+from .route_single import _factory, _takes_radius, route_single
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -25,15 +32,6 @@ if TYPE_CHECKING:
     )
 
 
-import gdsfactory as gf
-from gdsfactory._migration import mirrors
-from gdsfactory._resolve import _rehydrate
-from gdsfactory._session import _store
-
-from ._smart import _Box
-from .route_bundle import get_min_spacing
-from .route_single import _factory, _takes_radius, route_single
-
 __all__ = ["route_fiber_array"]
 
 
@@ -44,12 +42,27 @@ def _as_component(spec: gt.ComponentSpecOrComponent) -> gf.Component:
     return gf.get_component(spec)
 
 
+class _BendOptions(TypedDict, total=False):
+    radius: float
+    cross_section: gt.CrossSectionSpec
+
+
+class _BundleOptions(TypedDict, total=False):
+    waypoints: Coordinates | None
+    steps: Sequence[Step] | None
+    start_angles: float | Sequence[float] | None
+    end_angles: float | Sequence[float] | None
+    layer_label: LayerSpec | None
+    show_waypoints: bool
+    layer_marker: LayerSpec | None
+
+
 def _resolve_bend(
     bend: gt.ComponentSpecOrComponent,
     *,
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
     radius: float | None = None,
-) -> Any:
+) -> gf.Component:
     """Resolve a bend spec (name, callable/partial, dict, or Component) to a Component."""
     if isinstance(bend, gf.Component):
         return bend
@@ -65,7 +78,7 @@ def _resolve_bend(
     accepts_kwargs = any(
         p.kind == inspect.Parameter.VAR_KEYWORD for p in parameters.values()
     )
-    bend_kwargs: dict[str, Any] = {}
+    bend_kwargs: _BendOptions = {}
     if radius is not None and _takes_radius(factory):
         bend_kwargs["radius"] = radius
     if cross_section is not None and (accepts_kwargs or "cross_section" in parameters):
@@ -122,10 +135,10 @@ def _route(
     start_straight_length: float,
     end_straight_length: float,
     separation: float = 0.0,
-    bboxes: Any = (),
+    bboxes: Sequence[_Box] = (),
     sort_ports: bool = False,
     auto_taper: bool = False,
-    **bundle: Any,
+    **bundle: Unpack[_BundleOptions],
 ) -> None:
     """Route the pairs as one `route_bundle`, as gdsfactory9's.
 

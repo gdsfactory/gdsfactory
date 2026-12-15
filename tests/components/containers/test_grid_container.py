@@ -16,7 +16,7 @@ def test_grid_with_None_ports(rows: int = 3, columns: int = 4) -> None:
         align_x="xmin",
         align_y="ymin",
     )
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_grid_with_ports(rows: int = 3, columns: int = 4) -> None:

@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorAdded
+from gdsfactory._migration import MirrorAdded, mirrors
 
 if TYPE_CHECKING:
     from typing import Sequence
 
+    import gdsfactory as gf
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBoxes,
@@ -24,12 +25,10 @@ if TYPE_CHECKING:
     )
 
 
-from gdsfactory._migration import mirrors
-
 __all__ = ["add_electrical_pads_top_dc"]
 
 
-def _port_facing(port: _gdsf.Port, orientation: float) -> Any:
+def _port_facing(port: _gdsf.Port, orientation: float) -> gf.Port:
     """A new port at the same centre, facing `orientation` (ports are read-only)."""
     from gdsfactory._gdsf import Component
 

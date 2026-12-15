@@ -10,18 +10,17 @@ labels and the `csvpath` placement file follow gdsfactory9's.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
+
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
     from typing import Sequence
 
+    import gdsfactory as gf
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import Anchor, ComponentSpec, Float2
 
-
-from typing import Any, Protocol
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["TextFunction", "pack"]
 
@@ -31,12 +30,12 @@ _CSV_COLUMNS = ("x", "y", "w", "h")
 class TextFunction(Protocol):
     """Protocol for a text-component factory, as gdsfactory9's."""
 
-    def __call__(self, text: str) -> Any: ...
+    def __call__(self, text: str) -> gf.Component: ...
 
 
 def _shelf_bbox(
     sizes: Sequence[tuple[float, float]], spacing: float, width: float
-) -> Any:
+) -> tuple[float, float]:
     """Width and height of packing `sizes` into rows no wider than `width`.
 
     The same rules as the placement loop in `pack`: a shape that does not fit
@@ -60,8 +59,8 @@ def _shelf_bbox(
 def _row_width(
     sizes: Sequence[tuple[float, float]],
     spacing: float,
-    aspect_ratio: Any,
-    max_width: Any,
+    aspect_ratio: tuple[float, float],
+    max_width: float | None,
 ) -> float:
     """Shelf width whose bounding box is closest to `aspect_ratio`.
 

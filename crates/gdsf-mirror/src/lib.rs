@@ -154,6 +154,8 @@ pub struct Module {
     pub typed_dicts: BTreeMap<String, BTreeSet<String>>,
     /// Each function's `Unpack[TypedDict]` name, when it takes one.
     pub typed_dict_refs: BTreeMap<String, String>,
+    /// Keywords contributed solely by an Unpack annotation.
+    unpacked: BTreeMap<String, BTreeSet<String>>,
     /// Public refused-origin names this module explicitly re-exports, and the
     /// origin each came from.
     pub refused: BTreeMap<String, String>,
@@ -212,11 +214,13 @@ pub fn apply_typed_dicts(modules: &mut BTreeMap<String, Module>) {
     for module in modules.values_mut() {
         for (function, typed_dict) in &module.typed_dict_refs {
             if let Some(fields) = all.get(typed_dict) {
+                let params = module.params.entry(function.clone()).or_default();
                 module
-                    .params
+                    .unpacked
                     .entry(function.clone())
                     .or_default()
-                    .extend(fields.iter().cloned());
+                    .extend(fields.difference(params).cloned());
+                params.extend(fields.iter().cloned());
             }
         }
     }
@@ -293,6 +297,15 @@ fn parse(relative: &str, source: &str) -> Module {
         match stmt {
             Stmt::FunctionDef(function) => {
                 let name = function.name.to_string();
+                // Only the final definition is bound at runtime. In particular,
+                // an @overload can describe legacy keywords accepted by a
+                // decorator without the implementation forwarding **kwargs.
+                var_kwargs.remove(&name);
+                forwards.remove(&name);
+                typed_dict_refs.remove(&name);
+                injected.remove(&name);
+                stubs.remove(&name);
+                mirrors.remove(&name);
                 defined.insert(name.clone());
                 kinds.insert(name.clone(), Kind::Function);
                 params.insert(name.clone(), parameter_names(&function.parameters));
@@ -469,6 +482,7 @@ fn parse(relative: &str, source: &str) -> Module {
         var_kwargs,
         typed_dicts,
         typed_dict_refs,
+        unpacked: BTreeMap::new(),
         refused,
         declared_all,
         bound,
@@ -1058,7 +1072,21 @@ fn check_undecorated(
             // Resolved the same way on both sides, so a callable that forwards
             // `**kwargs` like gdsfactory9's does matches it.
             let accepted = accepted_in(gdsf, relative, function).unwrap_or_else(|| params.clone());
-            if accepted != gdsfactory_params {
+            // Annotating an existing open **kwargs with Unpack does not
+            // introduce new runtime parameters. Still compare explicit names,
+            // missing arguments, and two closed keyword sets normally.
+            let reference = &gdsfactory[relative];
+            let open = reference.var_kwargs.contains(function)
+                && !reference.typed_dict_refs.contains_key(function);
+            let covered = |name: &String| {
+                open && module
+                    .unpacked
+                    .get(function)
+                    .is_some_and(|fields| fields.contains(name))
+            };
+            if !gdsfactory_params.is_subset(&accepted)
+                || !accepted.difference(&gdsfactory_params).all(covered)
+            {
                 issues.push((relative.clone(), function.clone()));
             }
         }

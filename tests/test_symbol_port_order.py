@@ -14,18 +14,18 @@ glyph depicts its entire named interface, including electrical contacts.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
 
 import gdsfactory as gf
 import gdsfactory.components
 import pytest
+from _pytest.mark.structures import ParameterSet
 from gdsfactory.get_factories import is_cell
 
 
-def _cells_declaring_a_symbol() -> Any:
+def _cells_declaring_a_symbol() -> list[ParameterSet]:
     """Every exported `gdsfactory.components` cell with a `symbol=` declaration."""
-    cells = []
+    cells: list[ParameterSet] = []
     for name in gf.components.__all__:
         cell = getattr(gf.components, name)
         if is_cell(
@@ -36,7 +36,9 @@ def _cells_declaring_a_symbol() -> Any:
 
 
 @pytest.mark.parametrize("cell", _cells_declaring_a_symbol())
-def test_a_layouts_ports_follow_its_declared_symbol(cell: Any) -> None:
+def test_a_layouts_ports_follow_its_declared_symbol(
+    cell: Callable[[], gf.Component],
+) -> None:
     gf.validate_layout_vs_symbol_port_order(cell)
 
 
@@ -64,7 +66,7 @@ def test_a_port_on_the_wrong_edge_is_reported() -> None:
     ],
 )
 def test_interfaces_must_match_completely(
-    names: Sequence[str], symbol: Any, message: str
+    names: Sequence[str], symbol: str, message: str
 ) -> None:
     component = gf.Component("interface_mismatch")
     profile = gf.rect((1, 0), 0.5)

@@ -8,8 +8,6 @@ caller.
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 from numpy.typing import NDArray
 
@@ -25,7 +23,7 @@ def route_loopback(
     port1: _gdsf.Port,
     port2: _gdsf.Port,
     radius: float,
-    bend180_radius: Any = None,
+    bend180_radius: float | None = None,
     start_straight: float = 0.0,
     end_straight: float = 0.0,
     d_loop: float = 200.0,

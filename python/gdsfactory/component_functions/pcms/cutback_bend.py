@@ -161,7 +161,7 @@ def cutback_bend90(
 
 def _cutback_bend90(
     name: str,
-    bend: gt.ComponentSpecOrComponent,
+    bend: gf.Component,
     straight: gt.ComponentSpecOrComponent,
     straight_length: float,
     rows: int,
@@ -230,7 +230,7 @@ def cutback_bend180(
 
 def _cutback_bend180(
     name: str,
-    bend: gt.ComponentSpecOrComponent,
+    bend: gf.Component,
     straight: gt.ComponentSpecOrComponent,
     straight_length: float,
     rows: int,

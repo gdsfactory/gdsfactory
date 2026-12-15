@@ -6,6 +6,10 @@ Run in the benchmark environment:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
 import contextlib
 import io
 import json
@@ -13,7 +17,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bench"))
@@ -42,7 +45,7 @@ class ComparisonLabelTests(unittest.TestCase):
         self.assertEqual(labels[names[0]], "a.straight")
 
     def test_comparison_matches_moved_cells(self) -> None:
-        def record(name: str, revision: Any, cold: Any) -> dict[str, Any]:
+        def record(name: str, revision: str, cold: float) -> dict[str, object]:
             return {
                 "revision": revision,
                 "dirty": False,

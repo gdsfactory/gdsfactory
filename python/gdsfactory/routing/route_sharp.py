@@ -4,17 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from gdsfactory._gdsf import Component
-    from gdsfactory.typings import CrossSectionSpec, LayerSpec, Port
-
-
-from typing import Any
-
 import numpy as np
 
 from gdsfactory._migration import mirrors
 from gdsfactory.path import Path, transition
+
+if TYPE_CHECKING:
+    import gdsfactory as gf
+    from gdsfactory._gdsf import Component
+    from gdsfactory.typings import CrossSectionSpec, LayerSpec, Port
+
 
 __all__ = [
     "path_C",
@@ -29,7 +28,7 @@ __all__ = [
 ]
 
 
-def _get_rotated_basis(theta: float) -> Any:
+def _get_rotated_basis(theta: float) -> tuple[np.ndarray, np.ndarray]:
     """Basis vectors rotated CCW by `theta` degrees, as gdsfactory9's."""
     theta = np.radians(theta)
     return np.array([np.cos(theta), np.sin(theta)]), np.array(
@@ -37,7 +36,7 @@ def _get_rotated_basis(theta: float) -> Any:
     )
 
 
-def path_straight(port1: Any, port2: Any) -> Path:
+def path_straight(port1: gf.Port, port2: gf.Port) -> Path:
     """Return waypoint path between port1 and port2 in a straight line.
 
     Useful when ports point directly at each other.
@@ -63,7 +62,7 @@ def path_straight(port1: Any, port2: Any) -> Path:
     return Path(np.array([port1.center, port2.center]))
 
 
-def path_L(port1: Any, port2: Any) -> Path:
+def path_L(port1: gf.Port, port2: gf.Port) -> Path:
     """Return waypoint path between port1 and port2 in an L shape.
 
     Useful when orthogonal ports can be directly connected with one turn.
@@ -88,7 +87,7 @@ def path_L(port1: Any, port2: Any) -> Path:
     return Path(np.array([pt1, pt2, pt3]))
 
 
-def path_U(port1: Any, port2: Any, length1: float = 200) -> Path:
+def path_U(port1: gf.Port, port2: gf.Port, length1: float = 200) -> Path:
     """Return waypoint path between port1 and port2 in a U shape.
 
     Useful when ports face the same direction or toward each other.
@@ -116,7 +115,9 @@ def path_U(port1: Any, port2: Any, length1: float = 200) -> Path:
     return Path(np.array([pt1, pt2, pt3, pt4]))
 
 
-def path_J(port1: Any, port2: Any, length1: float = 200, length2: float = 200) -> Path:
+def path_J(
+    port1: gf.Port, port2: gf.Port, length1: float = 200, length2: float = 200
+) -> Path:
     """Return waypoint path between port1 and port2 in a J shape.
 
     Useful when  orthogonal ports cannot be connected directly with an L shape.
@@ -145,8 +146,8 @@ def path_J(port1: Any, port2: Any, length1: float = 200, length2: float = 200) -
 
 
 def path_C(
-    port1: Any,
-    port2: Any,
+    port1: gf.Port,
+    port2: gf.Port,
     length1: float = 100,
     left1: float = 100,
     length2: float = 100,
@@ -179,7 +180,7 @@ def path_C(
     return Path(np.array([pt1, pt2, pt3, pt4, pt5, pt6]))
 
 
-def path_manhattan(port1: Any, port2: Any, radius: float) -> Path:
+def path_manhattan(port1: gf.Port, port2: gf.Port, radius: float) -> Path:
     """Return waypoint path between port1 and port2 using manhattan routing.
 
     Routing uses straight, L, U, J, or C waypoint path as needed.
@@ -254,7 +255,9 @@ def path_manhattan(port1: Any, port2: Any, radius: float) -> Path:
     return pts
 
 
-def path_Z(port1: Any, port2: Any, length1: float = 100, length2: float = 100) -> Path:
+def path_Z(
+    port1: gf.Port, port2: gf.Port, length1: float = 100, length2: float = 100
+) -> Path:
     """Return waypoint path between port1 and port2 in a Z shape.
 
     Ports can have any relative orientation.
@@ -277,7 +280,7 @@ def path_Z(port1: Any, port2: Any, length1: float = 100, length2: float = 100) -
     return Path(np.array([pt1, pt2, pt3, pt4]))
 
 
-def path_V(port1: Any, port2: Any) -> Path:
+def path_V(port1: gf.Port, port2: gf.Port) -> Path:
     """Return waypoint path between port1 and port2 in a V shape.
 
     Useful when ports point to a single connecting point.

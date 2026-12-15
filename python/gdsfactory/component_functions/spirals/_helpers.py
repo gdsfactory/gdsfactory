@@ -1,7 +1,5 @@
 """spirals._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -16,7 +14,9 @@ def _theta(n_turns: int, angle_resolution: float, start: float = 0.0) -> np.ndar
     )
 
 
-def _edges(theta: np.ndarray, r: np.ndarray, dr: Any, width: float) -> Any:
+def _edges(
+    theta: np.ndarray, r: np.ndarray, dr: float | np.ndarray, width: float
+) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
     """The centre line `r(theta)` offset by half `width` along its normal, to
     the left (`+`) and the right (`-`)."""
     tx = dr * np.cos(theta) - r * np.sin(theta)
@@ -29,7 +29,12 @@ def _edges(theta: np.ndarray, r: np.ndarray, dr: Any, width: float) -> Any:
     return (x + nx * hw, y + ny * hw), (x - nx * hw, y - ny * hw)
 
 
-def _polygon(name: str, layer: "gt.LayerSpec", outer: Any, inner: Any) -> gf.Component:
+def _polygon(
+    name: str,
+    layer: "gt.LayerSpec",
+    outer: tuple[np.ndarray, np.ndarray],
+    inner: tuple[np.ndarray, np.ndarray],
+) -> gf.Component:
     """A polygon along `outer` and back along `inner`."""
     c = gf.Component(name)
     xs = np.concatenate([outer[0], inner[0][::-1]]).tolist()

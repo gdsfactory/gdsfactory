@@ -181,12 +181,15 @@ def test_size() -> None:
     region.insert(kdb.Box(0, 0, 1000, 1000))
 
     result = size(region, offset=0.1)
+    assert isinstance(result, kdb.Region)
     assert result.bbox().width() > region.bbox().width()
 
     result = size(region, offset=-0.1)
+    assert isinstance(result, kdb.Region)
     assert result.bbox().width() < region.bbox().width()
 
     result = size(region, offset=0.1, dbu=2000)
+    assert isinstance(result, kdb.Region)
     assert result.bbox().width() > region.bbox().width()
 
 
@@ -195,6 +198,7 @@ def test_region_copy() -> None:
     region = kdb.Region()
     region.insert(kdb.Box(0, 0, 1000, 1000))
     region_copy = copy(region)
+    assert isinstance(region_copy, kdb.Region)
     assert region_copy.bbox().width() == region.bbox().width()
 
 
@@ -285,6 +289,7 @@ def test_remap_layers_recursive_locked_child() -> None:
     child used to raise `RuntimeError: ... cannot be modified as it is locked`.
     """
     child = gf.components.straight(length=10, width=1)
+    assert hasattr(child, "locked")
     assert child.locked, "expected a cached component to be locked"
 
     c = gf.Component()

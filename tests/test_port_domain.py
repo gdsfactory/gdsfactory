@@ -10,14 +10,20 @@ string `port_type` is a compatibility surface over the domain plus the port's
 from __future__ import annotations
 
 import warnings
-from typing import Any
+from typing import TypedDict, Unpack
 
 import gdsfactory as gf
 import pytest
 
 
+class _PortOverrides(TypedDict, total=False):
+    port_type: str
+    domain: str
+    info: dict[str, object]
+
+
 def _cell(
-    cross_section: gf.cross_section.CrossSectionSpec, **port: Any
+    cross_section: gf.cross_section.CrossSectionSpec, **port: Unpack[_PortOverrides]
 ) -> gf.Component:
     c = gf.Component()
     c.add_port("o1", 0, 0, 180, cross_section, **port)

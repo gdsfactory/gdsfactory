@@ -32,6 +32,17 @@ MACHINERY = [
 
 
 def _allowed(node: ast.stmt) -> bool:
+    if isinstance(node, ast.If) and not node.orelse:
+        # Lazy exports may be imported or declared only for type checkers.
+        if ast.unparse(node.test) == "TYPE_CHECKING":
+            return all(
+                _allowed(item)
+                or (isinstance(item, ast.AnnAssign) and item.value is None)
+                or (isinstance(item, ast.Assign) and isinstance(item.value, ast.Name))
+                for item in node.body
+            )
+        if ast.unparse(node.test) == "not TYPE_CHECKING":
+            return all(_allowed(item) for item in node.body)
     if isinstance(node, (ast.Import, ast.ImportFrom)):
         return True
     if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):

@@ -130,12 +130,12 @@ def ring_crow(
     c.add_port("o1", port=bus["o1"])
     c.add_port("o2", port=bus["o2"])
     y = width / 2
-    for gap, radius, bend, ring_xs, length_y in zip(
+    for gap, ring_radius, bend, ring_xs, length_y in zip(
         gaps, radii, bends, ring_cross_sections, lengths_y
     ):
         gap = gf.snap.snap_to_grid(gap / 2) * 2
         ring = gf.get_cell(ring_asymmetric)(
-            radius=radius,
+            radius=ring_radius,
             length_x=length_x,
             length_y=length_y,
             bend=bend,
@@ -143,7 +143,7 @@ def ring_crow(
         )
         ring_width = gf.get_cross_section(ring_xs).width
         (c << ring).movey(y + gap + ring_width / 2)
-        y += gap + ring_width + 2 * radius + length_y
+        y += gap + ring_width + 2 * ring_radius + length_y
     out = c << gf.get_cell(straight)(
         length=2 * radii[-1] + length_x, cross_section=output_straight_cross_section
     )

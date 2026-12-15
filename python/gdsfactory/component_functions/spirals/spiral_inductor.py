@@ -1,7 +1,6 @@
 """spirals.spiral_inductor: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -48,7 +47,7 @@ def spiral_inductor(
     points = [(0.0, 0.0)]
     heading = 0.0
 
-    def append(segment: Any) -> None:
+    def append(segment: list[tuple[float, float]]) -> None:
         """`segment` points, drawn from the origin heading +x, turned to begin
         at the running `heading` and moved to the path's end."""
         nonlocal points
@@ -66,7 +65,7 @@ def spiral_inductor(
     heading += 90.0
     append(geometry.straight_points(tail))
 
-    def segment_angle(first: Any, second: Any) -> float:
+    def segment_angle(first: tuple[float, float], second: tuple[float, float]) -> float:
         return math.degrees(math.atan2(second[1] - first[1], second[0] - first[0]))
 
     def boundary_angle(index: int) -> float:
@@ -90,7 +89,7 @@ def spiral_inductor(
             ports=None,
         )
 
-    def port_angle(degrees: Any) -> float:
+    def port_angle(degrees: float) -> float:
         """The closing tangent is exactly +x but the accumulated heading leaves
         a float residue, which `% 360` turns into ~360: snap the noise away."""
         return round(degrees, 9) % 360

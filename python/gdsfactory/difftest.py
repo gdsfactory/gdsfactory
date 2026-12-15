@@ -10,11 +10,8 @@ only when it is flat — so `xor` and `diff` show which sliver is whose.
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory._migration import MirrorTypeDivergence
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,13 +19,16 @@ if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
 
 
+if TYPE_CHECKING:
+    pass
 import pathlib
 import tempfile
+from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Annotated
 
 import gdsfactory as gf
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 __all__ = [
     "DiffResult",
@@ -81,7 +81,7 @@ class LayerDiff:
 PathType = str | pathlib.Path
 
 
-def _only(component: gf.Component, layer: Any) -> gf.Component:
+def _only(component: gf.Component, layer: tuple[int, int]) -> gf.Component:
     """A cell holding just `component`'s own polygons on `layer`."""
     piece = gf.Component()
     for polygon in component.polygons(layer):
@@ -89,7 +89,7 @@ def _only(component: gf.Component, layer: Any) -> gf.Component:
     return piece
 
 
-def _hierarchy_names(cell: Any) -> set[str]:
+def _hierarchy_names(cell: gf.Component) -> set[str]:
     """The names of `cell` and every cell it places, at any depth."""
     names = set()
     pending = [cell]
@@ -102,7 +102,7 @@ def _hierarchy_names(cell: Any) -> set[str]:
     return names
 
 
-def _cell_names(path: Any) -> set[str]:
+def _cell_names(path: str | pathlib.Path) -> set[str]:
     """The names of every cell defined in the layout file at `path`.
 
     A GDS file is scanned for its structure names (STRNAME records), so a
@@ -126,7 +126,11 @@ def _cell_names(path: Any) -> set[str]:
     return names
 
 
-def _xor_region(old: Any, new: Any, test_name: Any) -> Any:
+def _xor_region(
+    old: gf.Component,
+    new: gf.Component,
+    test_name: str,
+) -> gf.Component:
     """The per-layer XOR of `old` and `new`, as one cell (`{test_name}_xor`).
 
     Both are flattened first: a placed child's polygons are not
@@ -149,8 +153,13 @@ def _xor_region(old: Any, new: Any, test_name: Any) -> Any:
 
 
 def _comparison(
-    old: Any, new: Any, test_name: Any, *, region: Any, stagger: Any
-) -> Any:
+    old: gf.Component,
+    new: gf.Component,
+    test_name: str,
+    *,
+    region: gf.Component | None,
+    stagger: bool,
+) -> gf.Component:
     """gdsfactory9's `old`/`new`/`xor` comparison cell (`{test_name}_difftest`).
 
     The old layout above, the new one below (`stagger`), the XOR region between
@@ -235,8 +244,14 @@ def read_top_cell(
     },
 )
 def xor(
-    old: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")],
-    new: Annotated[Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")],
+    old: Annotated[
+        gf.Component,
+        MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout"),
+    ],
+    new: Annotated[
+        gf.Component,
+        MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout"),
+    ],
     test_name: str = "",
     ignore_sliver_differences: bool | None = None,
     ignore_cell_name_differences: bool | None = None,
@@ -300,8 +315,10 @@ def xor(
 
 
 def _resolve_ignores(
-    ignore_sliver: Any, ignore_cell_names: Any, ignore_labels: Any
-) -> Any:
+    ignore_sliver: bool | None,
+    ignore_cell_names: bool | None,
+    ignore_labels: bool | None,
+) -> tuple[bool, bool, bool]:
     """gdsfactory9's `CONF.difftest_*` defaults for the `None` spellings.
 
     gdsfactory10's `CONF` is a namespace gdsfactory10 never reads, so `None`
@@ -323,7 +340,9 @@ def _labels(component: gf.Component) -> Counter[tuple[str, int, int, int, int]]:
     )
 
 
-def _is_sliver(region: Any, layer: Any, sliver_tolerance: Any) -> bool:
+def _is_sliver(
+    region: gf.Component, layer: tuple[int, int], sliver_tolerance: float
+) -> bool:
     """Whether an XOR region vanishes when shrunk by `sliver_tolerance` dbu.
 
     gdsfactory9's test: `region_xor.sized(-sliver_tolerance)` is empty. The
@@ -512,14 +531,14 @@ def diff(
 
 
 def _write_or_show(
-    differ: Any,
-    old: Any,
-    new: Any,
-    test_name: Any,
-    xor: Any,
-    stagger: Any,
-    out_file: Any,
-    show: Any,
+    differ: bool,
+    old: gf.Component,
+    new: gf.Component,
+    test_name: str,
+    xor: bool,
+    stagger: bool,
+    out_file: str | pathlib.Path | None,
+    show: bool,
 ) -> None:
     """Write and/or show the comparison cell, when the files differ and asked."""
     if not differ or (out_file is None and not show):
@@ -708,7 +727,24 @@ def difftest(
 SLIVER_IOU = 0.99
 
 
-def xor_metrics(a: Any, b: Any) -> dict[str, Any]:
+class _LayerMetric(TypedDict):
+    layer: int
+    datatype: int
+    xor_area: float
+    union_area: float
+    iou: float
+
+
+class _XorMetrics(TypedDict):
+    xor_area: float
+    union_area: float
+    intersection_area: float
+    iou: float
+    xor_polygons: int
+    layers: list[_LayerMetric]
+
+
+def xor_metrics(a: gf.Component, b: gf.Component) -> _XorMetrics:
     """How far two components are apart: XOR, union and intersection areas.
 
     Returns `xor_area`, `union_area` and `intersection_area` (µm²), `iou` (the
@@ -724,7 +760,12 @@ def xor_metrics(a: Any, b: Any) -> dict[str, Any]:
     return json.loads(component_xor_metrics(a, b))
 
 
-def classify(ref_file: Any, run_file: Any, *, tolerance: float = SLIVER_IOU) -> Any:
+def classify(
+    ref_file: str | pathlib.Path,
+    run_file: str | pathlib.Path,
+    *,
+    tolerance: float = SLIVER_IOU,
+) -> tuple[str, DiffResult]:
     """Bucket a run against a reference.
 
     `identical` is an empty XOR; `diverged` is slivers only — every differing
@@ -747,15 +788,15 @@ def classify(ref_file: Any, run_file: Any, *, tolerance: float = SLIVER_IOU) -> 
 
 
 def report(
-    cases: Any,
-    references: Any,
+    cases: Mapping[str, gf.Component | Callable[[], gf.Component]],
+    references: str | pathlib.Path,
     *,
-    gaps: Sequence[float] | None = None,
+    gaps: Mapping[str, str] | None = None,
     tolerance: float = SLIVER_IOU,
-    oracle: Any = None,
-    phase: Any = None,
-    out: Any = None,
-) -> Any:
+    oracle: Mapping[str, object] | None = None,
+    phase: str | None = None,
+    out: str | pathlib.Path | None = None,
+) -> dict[str, object]:
     """Grade every case against `references` and return the progress ledger.
 
     The acceptance a port reports: `cases` is a name →

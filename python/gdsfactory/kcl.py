@@ -16,12 +16,10 @@ Every other kfactory layout name says where to go instead.
 
 from __future__ import annotations
 
-from typing import Any
-
 from gdsfactory._removed import MigrationError
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> object:
     if name.startswith("__"):
         raise AttributeError(name)
     from gdsfactory import _gdsf

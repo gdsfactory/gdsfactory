@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+import typing
 
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
@@ -23,21 +23,21 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)
 
 
 @mirrors("gdsfactory.read.from_yaml_template.get_default_settings_dict")
 def get_default_settings_dict(
-    default_settings: dict[str, dict[str, Any]],
-) -> dict[str, Any]:
+    default_settings: dict[str, dict[str, object]],
+) -> dict[str, object]:
     """The `value` of each default setting, as gdsfactory9's.
 
     Args:
         default_settings: Default settings.
 
     Returns:
-        Result of type `dict[str, Any]`.
+        Default values keyed by setting name, with lists converted to tuples.
 
     Example:
         ```gdsf

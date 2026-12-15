@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -307,5 +306,5 @@ def via3(
 
 
 @stub(reason="needs: pdk")
-def get_extended_layer_stack(*args: Any, **kwargs: Any) -> None:
+def get_extended_layer_stack(*args: object, **kwargs: object) -> None:
     """gdsfactory9's ``get_extended_layer_stack``; gdsfactory10's generic PDK has no layer stack to extend."""

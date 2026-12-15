@@ -1,7 +1,6 @@
 """rings.ring_single_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -12,7 +11,7 @@ __all__ = ["ring_single_array"]
 def ring_single_array(
     ring: gt.ComponentSpecOrComponent = "ring_single",
     spacing: float = 15.0,
-    list_of_dicts: Sequence[dict[str, Any]] | None = None,
+    list_of_dicts: Sequence[dict[str, object]] | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
     straight: gt.ComponentSpecOrComponent,
@@ -45,15 +44,22 @@ def ring_single_array(
         {"length_x": 10.0, "radius": 5.0},
         {"length_x": 20.0, "radius": 10.0},
     )
-    first = previous = c << gf.get_component(
-        ring, cross_section=cross_section, **settings[0]
-    )
+
+    def build_ring(values: Mapping[str, object]) -> gf.Component:
+        from gdsfactory._resolve import _overrides
+
+        kwargs = dict(values)
+        return gf.get_component(
+            ring, cross_section=cross_section, settings=_overrides(kwargs), **kwargs
+        )
+
+    first = previous = c << build_ring(settings[0])
     wg = gf.get_cell(straight)(length=spacing, cross_section=cross_section)
     for ring_settings in settings[1:]:
-        ring = c << gf.get_component(ring, cross_section=cross_section, **ring_settings)
+        current = c << build_ring(ring_settings)
         link = (c << wg).connect("o1", previous["o2"])
-        ring.connect("o1", link["o2"])
-        previous = ring
+        current.connect("o1", link["o2"])
+        previous = current
     c.add_port("o1", port=first["o1"])
     c.add_port("o2", port=previous["o2"])
     return c

@@ -2,7 +2,7 @@
 
 import math
 from collections.abc import Sequence
-from typing import Any, TypedDict, Unpack
+from typing import TypedDict, Unpack
 
 import numpy as np
 
@@ -59,7 +59,9 @@ def line(
     )
 
 
-def move_polar_rad_copy(pos: Any, angle: float, length: float) -> Any:
+def move_polar_rad_copy(
+    pos: tuple[float, float], angle: float, length: float
+) -> np.ndarray:
     """Returns the points of a position (pos) with angle, shifted by length.
 
     Args:

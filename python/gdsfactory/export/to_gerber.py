@@ -7,25 +7,26 @@ polygons by `(layer, datatype)` (no klayout layer index).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-from gdsfactory import _gdsf
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec
 
 
+if TYPE_CHECKING:
+    pass
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal, Union
+from typing import TYPE_CHECKING, Literal, Union
 
 import numpy as np
 import numpy.typing as npt
 
+from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
 
 __all__ = [
@@ -287,8 +288,11 @@ def _gerber_filename(name: str) -> str:
 
 
 def _job_file(
-    component: _gdsf.Component, gerber_files: Any, options: dict[str, Any], board: Any
-) -> dict[str, Any]:
+    component: _gdsf.Component,
+    gerber_files: Sequence[tuple[str, GerberLayer]],
+    options: GerberOptions,
+    board: BoardOptions | None,
+) -> dict[str, object]:
     board = board or BoardOptions()
     to_mm = _MM[options.layout_unit]
     size = board.size or (component.xsize * to_mm, component.ysize * to_mm)

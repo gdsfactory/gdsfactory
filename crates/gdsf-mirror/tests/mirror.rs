@@ -345,6 +345,37 @@ fn kwargs_forwarding_accepts_the_callees_unfilled_arguments() {
 }
 
 #[test]
+fn typing_an_open_keyword_bag_does_not_add_runtime_parameters() {
+    let reference = TempDir::new().unwrap();
+    write(reference.path(), "m.py", "def f(a, **kwargs): pass\n");
+    let sdk = TempDir::new().unwrap();
+    for (params, expected) in [("a", 0), ("a, b", 1), ("b", 1)] {
+        write(
+            sdk.path(),
+            "m.py",
+            &format!("from typing import TypedDict, Unpack\nclass Opt(TypedDict):\n    x: int\ndef f({params}, **kwargs: Unpack[Opt]): pass\n"),
+        );
+        assert_eq!(
+            check(reference.path(), sdk.path()).undecorated.len(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn overload_kwargs_do_not_leak_into_the_runtime_signature() {
+    let reference = TempDir::new().unwrap();
+    write(reference.path(), "m.py", "def f(a): pass\n");
+    let sdk = TempDir::new().unwrap();
+    write(
+        sdk.path(),
+        "m.py",
+        "from typing import overload\n@overload\ndef f(**legacy): ...\n@mirrors(\"gdsfactory.m.f\")\ndef f(a): pass\n",
+    );
+    assert!(check(reference.path(), sdk.path()).param_issues.is_empty());
+}
+
+#[test]
 fn a_mirrored_gdsf_callable_with_kwargs_is_reported() {
     // No gdsfactory10 callable takes a `**kwargs` pass-through, even
     // when everything it forwards would be classified.

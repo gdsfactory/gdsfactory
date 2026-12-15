@@ -23,7 +23,41 @@ import shutil
 import statistics
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:
+    from bench import BenchmarkRecord
+
+
+class _Record(TypedDict):
+    revision: str
+    short_rev: str
+    date: str
+    machine: str
+    python: str
+    gdsf_version: str
+    storages: list[str]
+    metrics: dict[str, dict[str, float | None]]
+    build: dict[str, int]
+
+
+class _Cell(TypedDict):
+    name: str
+    gdsf_cold_ms: float | None
+    gdsf_hit_ms: float | None
+    gdsf_ram_cold_ms: float | None
+    gdsf_ram_hit_ms: float | None
+
+
+class _History(TypedDict):
+    generated_at: str
+    scenarios: list[dict[str, str]]
+    machines: list[str]
+    default_machine: str
+    records: list[_Record]
+    latest_cells: list[_Cell]
+    latest_build_errors: list[dict[str, str]]
+
 
 ROOT = Path(__file__).resolve().parent.parent
 UI_HTML = Path(__file__).resolve().parent / "bench_site_ui.html"
@@ -39,14 +73,14 @@ SCENARIO_META = [
 ]
 
 
-def _median(values: Any) -> float | None:
+def _median(values: object) -> float | None:
     if not isinstance(values, list):
         return None
     nums = [float(v) for v in values if isinstance(v, (int, float))]
     return round(statistics.median(nums), 4) if nums else None
 
 
-def _sample_ms_median(samples: Any) -> float | None:
+def _sample_ms_median(samples: object) -> float | None:
     if not isinstance(samples, list):
         return None
     nums = [
@@ -57,20 +91,26 @@ def _sample_ms_median(samples: Any) -> float | None:
     return round(statistics.median(nums), 4) if nums else None
 
 
-def _storage_keys(raw: dict[str, Any]) -> tuple[list[str], str, str | None]:
+def _references(value: int | list[float] | list[dict[str, float]] | None) -> int | None:
+    return value if isinstance(value, int) else None
+
+
+def _storage_keys(raw: BenchmarkRecord) -> tuple[list[str], str, str | None]:
     storages = list(raw.get("storages") or ["disk"])
     primary = "disk" if "disk" in storages else storages[0]
     ram = "ram" if "ram" in storages and primary != "ram" else None
     return storages, f"gdsf/{primary}", f"gdsf/{ram}" if ram else None
 
 
-def _extract_record(raw: dict[str, Any], filename: str) -> dict[str, Any]:
-    scenarios = raw.get("scenarios") or {}
+def _extract_record(raw: BenchmarkRecord, filename: str) -> _Record:
+    scenarios = raw["scenarios"]
     storages, disk_key, ram_key = _storage_keys(raw)
 
-    metrics: dict[str, dict[str, Any]] = {}
+    metrics: dict[str, dict[str, float | None]] = {}
 
-    def put(key: str, disk: float | None, ram: float | None, **extra: Any) -> None:
+    def put(
+        key: str, disk: float | None, ram: float | None, **extra: float | None
+    ) -> None:
         if disk is not None or ram is not None:
             metrics[key] = {"gdsf_ms": disk, "gdsf_ram_ms": ram, **extra}
 
@@ -97,14 +137,14 @@ def _extract_record(raw: dict[str, Any], filename: str) -> dict[str, Any]:
         "compose",
         _median(comp.get(disk_key)),
         _median(comp.get(ram_key)) if ram_key else None,
-        references=comp.get("references"),
+        references=_references(comp.get("references")),
     )
     cr = scenarios.get("compose_rerun") or {}
     put(
         "compose_rerun",
         _sample_ms_median(cr.get(disk_key)),
         _sample_ms_median(cr.get(ram_key)) if ram_key else None,
-        references=cr.get("references"),
+        references=_references(cr.get("references")),
     )
 
     cells = scenarios.get("cells") or {}
@@ -144,11 +184,11 @@ def _extract_record(raw: dict[str, Any], filename: str) -> dict[str, Any]:
     }
 
 
-def _extract_latest_cells(raw: dict[str, Any]) -> list[dict[str, Any]]:
-    scenarios = raw.get("scenarios") or {}
+def _extract_latest_cells(raw: BenchmarkRecord) -> list[_Cell]:
+    scenarios = raw["scenarios"]
     _, disk_key, ram_key = _storage_keys(raw)
     cells = scenarios.get("cells") or {}
-    rows: list[dict[str, Any]] = []
+    rows: list[_Cell] = []
     for fqname, entry in sorted(cells.items()):
         if not isinstance(entry, dict):
             continue
@@ -166,7 +206,7 @@ def _extract_latest_cells(raw: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def _extract_build_errors(raw: dict[str, Any]) -> list[dict[str, str]]:
+def _extract_build_errors(raw: BenchmarkRecord) -> list[dict[str, str]]:
     """The latest record's cells that failed to build with their defaults."""
     return [
         {"name": name.rsplit(".", 1)[-1], "reason": str(entry.get("reason", ""))}
@@ -175,9 +215,9 @@ def _extract_build_errors(raw: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def load_benchmark_history(records_dir: Path) -> dict[str, Any]:
+def load_benchmark_history(records_dir: Path) -> _History:
     """Load all benchmark records from `records_dir`, sorted oldest first."""
-    raw_records: list[tuple[str, str, dict[str, Any]]] = []
+    raw_records: list[tuple[str, str, BenchmarkRecord]] = []
     if records_dir.is_dir():
         for path in sorted(records_dir.glob("*.json")):
             if path.name == "latest.json":
@@ -211,7 +251,7 @@ def load_benchmark_history(records_dir: Path) -> dict[str, Any]:
     }
 
 
-def export_benchmarks_site(records_dir: Path, out_dir: Path) -> dict[str, Any]:
+def export_benchmarks_site(records_dir: Path, out_dir: Path) -> _History:
     """Build the self-contained static `/benchmarks/` dashboard into `out_dir`."""
     payload = load_benchmark_history(records_dir)
     out_dir = Path(out_dir)

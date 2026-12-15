@@ -25,7 +25,7 @@ def test_route_south(
     cr = c << gf.components.mmi2x2()
     routes = gf.routing.route_south(c, cr)
 
-    lengths: dict[int, int] = {}
+    lengths: dict[int, float] = {}
     for i, route in enumerate(routes):
         lengths[i] = route.length
     if check:

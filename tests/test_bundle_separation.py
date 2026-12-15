@@ -3,27 +3,25 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import gdsfactory as gf
 import numpy as np
 import pytest
 
 
-def _segments(spine: gf.Spine) -> list[Any]:
+def _segments(spine: gf.Spine) -> list[tuple[np.ndarray, np.ndarray]]:
     points = np.asarray(spine, dtype=float)
     return list(zip(points, points[1:]))
 
 
-def _distance(a: Any, b: Any, c: gf.Component, d: Any) -> Any:
+def _distance(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> float:
     """The shortest distance between segments `ab` and `cd`."""
 
-    def point_segment(p: Any, s: float, e: Any) -> float:
+    def point_segment(p: np.ndarray, s: np.ndarray, e: np.ndarray) -> float:
         v = e - s
         t = 0.0 if not v.any() else np.clip(np.dot(p - s, v) / np.dot(v, v), 0, 1)
         return float(np.hypot(*(p - (s + t * v))))
 
-    def cross(o: Any, p: Any, q: Any) -> Any:
+    def cross(o: np.ndarray, p: np.ndarray, q: np.ndarray) -> float:
         return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
 
     if cross(a, b, c) * cross(a, b, d) < 0 and cross(c, d, a) * cross(c, d, b) < 0:
@@ -36,7 +34,7 @@ def _distance(a: Any, b: Any, c: gf.Component, d: Any) -> Any:
     )
 
 
-def _gap(spine1: Any, spine2: Any) -> Any:
+def _gap(spine1: gf.Spine, spine2: gf.Spine) -> float:
     return min(
         _distance(a, b, c, d)
         for a, b in _segments(spine1)
@@ -44,7 +42,9 @@ def _gap(spine1: Any, spine2: Any) -> Any:
     )
 
 
-def _all_angle_bundle(separation: float) -> Any:
+def _all_angle_bundle(
+    separation: float,
+) -> tuple[list[gf.Spine], list[gf.Port], list[gf.Port]]:
     c = gf.Component(f"all_angle_{separation}")
     w1 = c << gf.components.array(
         gf.components.straight, rows=3, columns=1, row_pitch=10

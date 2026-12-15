@@ -602,7 +602,8 @@ def test_triage_export_static(tmp_path: Path) -> None:
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "window.TRIAGE_STATIC = true;" in index_html
     assert "/issues/new?" in index_html
-    assert state["sources"]["status_url"].endswith("/status/")
+    status_url = state["sources"]["status_url"]
+    assert isinstance(status_url, str) and status_url.endswith("/status/")
 
     saved_state = json.loads((out_dir / "data/state.json").read_text(encoding="utf-8"))
     assert saved_state["summary"] == state["summary"]

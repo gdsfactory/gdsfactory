@@ -1,21 +1,38 @@
 """shapes.bbox: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Protocol
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+if TYPE_CHECKING:
+    from typing_extensions import TypeIs
+
+
 __all__ = ["bbox", "bbox_to_points"]
 
 
+class _Box(Protocol):
+    left: float
+    bottom: float
+    right: float
+    top: float
+
+
+def _is_box(bbox: object) -> "TypeIs[_Box]":
+    return hasattr(bbox, "left")
+
+
 def bbox_to_points(
-    bbox: Any,
+    bbox: _Box
+    | tuple[float, float, float, float]
+    | tuple[tuple[float, float], tuple[float, float]],
     top: float = 0.0,
     bottom: float = 0.0,
     left: float = 0.0,
     right: float = 0.0,
-) -> list[Any]:
+) -> list[tuple[float, float]]:
     """Returns bounding box rectangle with offsets.
 
     Args:
@@ -31,9 +48,9 @@ def bbox_to_points(
         `left`/`bottom`/`right`/`top` (a `kdb.DBox`) or a
         `((xmin, ymin), (xmax, ymax))` / `(xmin, ymin, xmax, ymax)` pair.
     """
-    if hasattr(bbox, "left"):
+    if _is_box(bbox):
         xmin, ymin, xmax, ymax = bbox.left, bbox.bottom, bbox.right, bbox.top
-    elif len(bbox) == 2 and isinstance(bbox[0], (tuple, list)):
+    elif len(bbox) == 2:
         (xmin, ymin), (xmax, ymax) = bbox
     else:
         xmin, ymin, xmax, ymax = bbox

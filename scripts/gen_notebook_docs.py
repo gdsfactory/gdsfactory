@@ -22,7 +22,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTEBOOKS_DIR = ROOT / "notebooks"
@@ -101,7 +101,23 @@ NOTEBOOK_SUMMARIES: dict[str, str] = {
 }
 
 
-def _cell_source(cell: dict[str, Any]) -> str:
+class _Cell(TypedDict, total=False):
+    source: str | list[str]
+    cell_type: str
+
+
+class _Notebook(TypedDict):
+    cells: list[_Cell]
+
+
+class _Meta(TypedDict):
+    title: str
+    code_cells: int
+    assets: list[str]
+    source: str
+
+
+def _cell_source(cell: _Cell) -> str:
     src = cell.get("source", "")
     if isinstance(src, list):
         return "".join(src)
@@ -120,7 +136,7 @@ def _jupyter_slug(heading: str) -> str:
     return re.sub(r"\s+", "-", heading.replace("`", "").strip())
 
 
-def _collect_anchor_map(nb: dict[str, Any]) -> dict[str, str]:
+def _collect_anchor_map(nb: _Notebook) -> dict[str, str]:
     """Map Jupyter-style in-page heading anchors to Python-Markdown `toc` slugs."""
     mapping: dict[str, str] = {}
     for cell in nb.get("cells", []):
@@ -154,7 +170,7 @@ def _rewrite_notebook_links(markdown: str, anchor_map: dict[str, str]) -> str:
     return _LINK_RE.sub(repl, markdown)
 
 
-def _extract_title(nb: dict[str, Any], stem: str) -> tuple[str, bool]:
+def _extract_title(nb: _Notebook, stem: str) -> tuple[str, bool]:
     """Return `(title, has_h1_in_first_markdown)`."""
     for idx, cell in enumerate(nb.get("cells", [])):
         if cell.get("cell_type") != "markdown":
@@ -170,7 +186,7 @@ def _extract_title(nb: dict[str, Any], stem: str) -> tuple[str, bool]:
     return fallback, False
 
 
-def _detect_sidecar_files(nb: dict[str, Any], available_assets: list[str]) -> list[str]:
+def _detect_sidecar_files(nb: _Notebook, available_assets: list[str]) -> list[str]:
     """Return sidecar asset filenames referenced by any code cell in `nb`."""
     if not available_assets:
         return []
@@ -191,7 +207,7 @@ def _code_fence(code: str) -> str:
 
 def render_notebook(
     nb_path: Path,
-    nb: dict[str, Any],
+    nb: _Notebook,
     *,
     available_assets: list[str],
 ) -> tuple[str, str, list[str], int]:
@@ -256,7 +272,7 @@ def render_notebook(
     return title, "\n\n".join(parts).rstrip() + "\n", referenced, code_cells
 
 
-def render_index(meta: dict[str, dict[str, Any]]) -> str:
+def render_index(meta: dict[str, _Meta]) -> str:
     """Render `docs/notebooks/index.md` with grouped cards matching the sidebar."""
     total_cells = sum(item["code_cells"] for item in meta.values())
     lines = [
@@ -323,7 +339,7 @@ def generate(
     out_dir: Path | None = None,
     assets_dir: Path | None = None,
     check: bool = False,
-) -> tuple[list[str], dict[str, dict[str, Any]]]:
+) -> tuple[list[str], dict[str, _Meta]]:
     """Generate `docs/notebooks/*.md` and stage `docs/assets/notebooks/*`.
 
     Returns `(changed_relpaths, notebook_metadata)`.
@@ -342,7 +358,7 @@ def generate(
     available_assets = [p.name for p in sidecars]
 
     expected_md: dict[str, str] = {}
-    meta: dict[str, dict[str, Any]] = {}
+    meta: dict[str, _Meta] = {}
     used_assets: set[str] = set()
 
     for nb_path in sorted(nb_dir.glob("*.ipynb")):

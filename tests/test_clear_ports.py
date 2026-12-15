@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pathlib
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -14,7 +13,7 @@ def _fresh_store(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store"))
 
 
-def _linked() -> Any:
+def _linked() -> tuple[gf.Component, gf.Instance]:
     c = gf.Component("clear_ports_top")
     r = c.add_ref(gf.components.straight(length=10), name="S")
     c.add_port("o1", port=r["o1"])

@@ -119,5 +119,7 @@ def test_ridge_profiles_share_preset_radii(
         taper = gf.c.taper_strip_to_ridge(w_slab1=slab_width, w_slab2=slab_width)
         expected = factory()
         for port in taper.ports:
+            assert hasattr(expected, "radius")
+            assert hasattr(port.cross_section, "radius")
             assert port.cross_section.radius == expected.radius
             assert port.cross_section.radius_min == expected.radius_min

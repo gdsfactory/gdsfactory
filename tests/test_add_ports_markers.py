@@ -12,23 +12,35 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING
 
 import gdsfactory as gf
 import pytest
 from gdsfactory import add_ports as ap
 from gdsfactory._migration import GdsfDivergenceWarning
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    import gdsfactory.typings as gt
+
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error() -> Iterator[Any]:
+def _divergence_is_an_error() -> Iterator[None]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _rect(component: gf.Component, box: Any, layer: Any) -> None:
+_Box = tuple[float, float, float, float]
+
+
+def _rect(
+    component: gf.Component,
+    box: _Box,
+    layer: gt.LayerSpec,
+) -> None:
     x0, y0, x1, y1 = box
     component.add_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], layer=layer)
 
@@ -50,7 +62,7 @@ FUNCTIONS = {
 }
 
 
-def _fixture(markers: Any = MARKERS) -> gf.Component:
+def _fixture(markers: Sequence[_Box] = MARKERS) -> gf.Component:
     component = gf.Component()
     _rect(component, (0, -10, 100, 10), (1, 0))
     for marker in markers:
@@ -58,7 +70,7 @@ def _fixture(markers: Any = MARKERS) -> gf.Component:
     return component
 
 
-def _ports(component: gf.Component) -> list[Any]:
+def _ports(component: gf.Component) -> list[list[str | float | list[int]]]:
     """`[name, x, y, orientation, width, port_type, layer]` per port, in order."""
     return [
         [
@@ -432,7 +444,7 @@ CASES = {
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_marker_ports_match_gdsfactory(
-    case: Any, capsys: pytest.CaptureFixture[str]
+    case: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     function, markers, kwargs, expected = CASES[case]
     component = _fixture(markers)
@@ -448,9 +460,11 @@ def test_no_pin_layer_warns_and_leaves_the_component() -> None:
     assert _ports(component) == []
 
 
-def _with_port(name: Any, **kwargs: Any) -> gf.Component:
+def _with_port(name: str, **kwargs: object) -> gf.Component:
     component = _fixture()
-    port = dict(center=(99.5, 0), width=2, orientation=0, layer=(1, 0))
+    port: dict[str, object] = dict(
+        center=(99.5, 0), width=2, orientation=0, layer=(1, 0)
+    )
     port.update(kwargs)
     component.add_port(name, port_type="optical", **port)
     return component
@@ -487,7 +501,7 @@ COLLISIONS = {
 
 
 @pytest.mark.parametrize("case", list(COLLISIONS))
-def test_collisions_raise_as_gdsfactory(case: Any) -> None:
+def test_collisions_raise_as_gdsfactory(case: str) -> None:
     name, port_kwargs, kwargs, message = COLLISIONS[case]
     component = _with_port(name, **port_kwargs)
     with pytest.raises(ValueError) as error:
@@ -537,11 +551,11 @@ def test_markers_are_read_through_the_hierarchy() -> None:
 
 
 def _auto_detect(
-    extra: Any = (),
+    extra: Sequence[tuple[_Box, tuple[int, int]]] = (),
     function: str = "C",
-    port_layer: tuple[float, float] = (5, 0),
-    **kwargs: Any,
-) -> list[Any]:
+    port_layer: tuple[int, int] = (5, 0),
+    **kwargs: object,
+) -> list[list[int]]:
     component = gf.Component()
     _rect(component, (0, -0.25, 10, 0.25), (1, 0))
     _rect(component, (-1, -3, 11, 3), (111, 0))
@@ -556,7 +570,7 @@ def _auto_detect(
         auto_detect_port_layer=True,
         **kwargs,
     )
-    return [port[-1] for port in _ports(component)]
+    return [list(gf.get_layer_tuple(port.layer)) for port in component.ports]
 
 
 AUTO_DETECT = {
@@ -589,7 +603,7 @@ AUTO_DETECT = {
 
 
 @pytest.mark.parametrize("case", list(AUTO_DETECT))
-def test_auto_detect_port_layer_matches_gdsfactory(case: Any) -> None:
+def test_auto_detect_port_layer_matches_gdsfactory(case: str) -> None:
     extra, function, port_layer, kwargs, expected = AUTO_DETECT[case]
     assert _auto_detect(extra, function, port_layer, **kwargs) == expected
 

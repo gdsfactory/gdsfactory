@@ -9,29 +9,29 @@ apply, and a return annotation ending in `Component` is also recognized.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory._migration import MirrorTypeDivergence
-
-if TYPE_CHECKING:
-    from typing import Callable
-
-    from gdsfactory.typings import ComponentFactory
-
-
 import contextlib
 import functools
+from collections.abc import Callable
 from inspect import getmembers, isfunction, signature
-from typing import Any, Iterable
+from types import ModuleType
+from typing import TYPE_CHECKING, Annotated, Iterable
 
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
+
+if TYPE_CHECKING:
+    import collections.abc
+    from typing import Callable
+
+    import gdsfactory as gf
+    from gdsfactory.typings import ComponentFactory
+
 
 __all__ = ["get_cells", "get_cells_from_dict", "is_cell"]
 
 
-def _is_registered_cell(func: Any) -> bool:
+def _is_registered_cell(func: collections.abc.Callable[..., gf.Component]) -> bool:
     """Whether `func` is a `@cell` the factory registry knows by its name."""
     name = getattr(func, "cell_name", None)
     return isinstance(name, str) and _gdsf.factory(name, "cell") is not None
@@ -39,7 +39,7 @@ def _is_registered_cell(func: Any) -> bool:
 
 @mirrors("gdsfactory.get_factories.is_cell")
 def is_cell(
-    func: Any,
+    func: collections.abc.Callable[..., gf.Component],
     ignore_non_decorated: bool = False,
     ignore_underscored: bool = True,
     ignore_partials: bool = False,
@@ -100,7 +100,7 @@ def is_cell(
     },
 )
 def get_cells(
-    modules: Any,
+    modules: ModuleType | Iterable[ModuleType],
     ignore_non_decorated: bool = False,
     ignore_underscored: bool = True,
     ignore_partials: bool = False,
@@ -150,7 +150,7 @@ def get_cells(
 
 @mirrors("gdsfactory.get_factories.get_cells_from_dict")
 def get_cells_from_dict(
-    cells: dict[str, Callable[..., Any]],
+    cells: dict[str, Callable[..., gf.Component]],
 ) -> dict[str, Callable[..., Component]]:
     """The valid cell functions in a dict, as gdsfactory9's.
 

@@ -81,6 +81,7 @@ def test_temporary_kcl_does_not_unregister_replaced_entry(
     replacement = object()
 
     with _kcl.temporary_kcl("temporary") as kcl:
+        assert isinstance(kcl, _FakeKcl)
         kcl.library = _SuccessfulLibrary()
         _FakeLayout.kcls[kcl.name] = replacement  # type: ignore[assignment]
 

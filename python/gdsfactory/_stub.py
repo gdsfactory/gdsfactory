@@ -21,10 +21,15 @@ from __future__ import annotations
 import abc
 import functools
 import inspect
+import typing
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Callable
 
 __all__ = ["Stub", "StubError", "StubRecord", "registry", "stub", "stub_value"]
+
+
+_T = typing.TypeVar("_T")
+_F = typing.TypeVar("_F", bound=Callable[..., object])
 
 
 class StubError(NotImplementedError):
@@ -86,11 +91,11 @@ class Stub(metaclass=abc.ABCMeta):
 
     __gdsf_stub__ = True
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         raise StubError(_message(_qualified(type(self))))
 
 
-def _raising_init(self: object, *args: Any, **kwargs: Any) -> None:
+def _raising_init(self: object, *args: object, **kwargs: object) -> None:
     raise StubError(_message(_qualified(type(self))))
 
 
@@ -110,22 +115,34 @@ def _mark_class(cls: type, reason: str, outcome: str, diverges: str) -> type:
 
 
 def _mark_function(
-    fn: Callable[..., Any], reason: str, outcome: str, diverges: str
-) -> Callable[..., Any]:
+    fn: Callable[..., _T], reason: str, outcome: str, diverges: str
+) -> Callable[..., _T]:
     name = _qualified(fn)
     _record(fn, "function", reason, outcome, diverges)
 
     @functools.wraps(fn)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
+    def wrapper(*args: object, **kwargs: object) -> typing.Never:
         raise StubError(_message(name))
 
     wrapper.__gdsf_stub__ = True  # type: ignore[attr-defined]
     return wrapper
 
 
+@typing.overload
 def stub(
-    arg: Any = None, /, *, reason: str = "", outcome: str = "", diverges: str = ""
-) -> Any:
+    arg: _F, /, *, reason: str = "", outcome: str = "", diverges: str = ""
+) -> _F: ...
+
+
+@typing.overload
+def stub(
+    arg: None = None, /, *, reason: str = "", outcome: str = "", diverges: str = ""
+) -> Callable[[_F], _F]: ...
+
+
+def stub(
+    arg: _F | None = None, /, *, reason: str = "", outcome: str = "", diverges: str = ""
+) -> _F | Callable[[_F], _F]:
     """Mark a function or class as a stub.
 
     Bare (``@stub``) or called (``@stub(reason="needs: pdk")``). A class is
@@ -133,10 +150,10 @@ def stub(
     working.
     """
 
-    def apply(obj: Any) -> Any:
+    def apply(obj: _F) -> _F:
         if inspect.isclass(obj):
-            return _mark_class(obj, reason, outcome, diverges)
-        return _mark_function(obj, reason, outcome, diverges)
+            return typing.cast(_F, _mark_class(obj, reason, outcome, diverges))
+        return typing.cast(_F, _mark_function(obj, reason, outcome, diverges))
 
     return apply if arg is None else apply(arg)
 
@@ -149,17 +166,17 @@ class _StubValue:
     def __init__(self, name: str) -> None:
         object.__setattr__(self, "_gdsf_name", name)
 
-    def __getattr__(self, item: str) -> Any:
+    def __getattr__(self, item: str) -> typing.Never:
         raise StubError(_message(self._gdsf_name))
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+    def __call__(self, *args: object, **kwargs: object) -> typing.Never:
         raise StubError(_message(self._gdsf_name))
 
     def __repr__(self) -> str:
         return f"<gdsfactory10 stub {self._gdsf_name}>"
 
 
-def stub_value(name: str) -> Any:
+def stub_value(name: str) -> _StubValue:
     """A stub for a module-level value (a global, a logger), so that reading a
     member or calling it raises, not just instantiating."""
     _REGISTRY[name] = StubRecord(name, "value")

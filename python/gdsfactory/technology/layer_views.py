@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Mapping
-from typing import Any
 
 from gdsfactory._gdsf import HatchPattern, LayerView, LayerViews, LineStyle
 from gdsfactory._migration import mirrors
@@ -29,10 +28,10 @@ __all__ = [
 
 PathLike = pathlib.Path | str
 Layer = tuple[int, int]
-IncEx = set[int] | set[str] | Mapping[int, Any] | Mapping[str, Any] | bool
+IncEx = set[int] | set[str] | Mapping[int, object] | Mapping[str, object] | bool
 
 
-def _get_layer_views(self: LayerViews) -> Any:
+def _get_layer_views(self: LayerViews) -> dict[str, LayerView]:
     """The layer views by name (the live mapping)."""
     return self.layer_views
 

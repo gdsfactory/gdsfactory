@@ -1,7 +1,5 @@
 """grating_couplers.grating_coupler_elliptical: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -28,16 +26,16 @@ def _elliptical(
     taper_length: float,
     taper_angle: float,
     wavelength: float,
-    fiber_angle: Any,
-    grating_line_width: Any,
+    fiber_angle: float,
+    grating_line_width: float,
     neff: float,
-    nclad: Any,
+    nclad: float,
     n_periods: int,
-    big_last_tooth: Any,
+    big_last_tooth: bool,
     layer_slab: gt.LayerSpec,
-    slab_xmin: Any,
-    slab_offset: Any,
-    spiked: Any,
+    slab_xmin: float,
+    slab_offset: float,
+    spiked: bool,
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> gf.Component:
     layer, wg_width = core(cross_section)

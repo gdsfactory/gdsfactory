@@ -23,7 +23,7 @@ import inspect
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parent.parent
 API_DIR = ROOT / "docs/api"
@@ -259,13 +259,31 @@ def _page_key(rel_file: str) -> str:
     return rel.parts[0]
 
 
-def collect_api_items(root: Path = ROOT) -> list[dict[str, Any]]:
+class _ApiItem(TypedDict):
+    page: str
+    path: str
+    name: str
+    kind: str
+    file: str
+    line: int
+    signature: str
+    description: str
+    example: str | None
+    alternative: dict[str, str]
+    pending: list[str]
+    removed: dict[str, str]
+    review: dict[str, str]
+    type_divergence: dict[str, str]
+    adds: list[str]
+
+
+def collect_api_items(root: Path = ROOT) -> list[_ApiItem]:
     """Collect every `@mirrors(...)` callable with its docstring and example."""
     pkg_dir = root / "python/gdsfactory"
     if not pkg_dir.is_dir():
         return []
 
-    items: list[dict[str, Any]] = []
+    items: list[_ApiItem] = []
     for path in sorted(pkg_dir.rglob("*.py")):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -320,7 +338,7 @@ def collect_api_items(root: Path = ROOT) -> list[dict[str, Any]]:
     return items
 
 
-def _render_page(page_key: str, items: list[dict[str, Any]]) -> str:
+def _render_page(page_key: str, items: list[_ApiItem]) -> str:
     title = PAGE_TITLES.get(page_key, page_key)
     with_ex = sum(1 for it in items if it["example"])
     lines = [
@@ -386,7 +404,7 @@ def _render_page(page_key: str, items: list[dict[str, Any]]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _render_index(by_page: dict[str, list[dict[str, Any]]]) -> str:
+def _render_index(by_page: dict[str, list[_ApiItem]]) -> str:
     total = sum(len(v) for v in by_page.values())
     with_ex = sum(1 for v in by_page.values() for it in v if it["example"])
     lines = [
@@ -427,11 +445,11 @@ def generate(
     root: Path = ROOT,
     out_dir: Path | None = None,
     check: bool = False,
-) -> tuple[list[str], list[dict[str, Any]]]:
+) -> tuple[list[str], list[_ApiItem]]:
     """Generate `docs/api/*.md`. Returns `(changed_relpaths, all_items)`."""
     api_dir = out_dir if out_dir is not None else root / "docs/api"
     items = collect_api_items(root)
-    by_page: dict[str, list[dict[str, Any]]] = {}
+    by_page: dict[str, list[_ApiItem]] = {}
     for it in items:
         by_page.setdefault(it["page"], []).append(it)
 

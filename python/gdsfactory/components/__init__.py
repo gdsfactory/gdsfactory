@@ -17,7 +17,47 @@ imports the full list.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from types import ModuleType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    from . import analog as analog
+    from . import bends as bends
+    from . import containers as containers
+    from . import couplers as couplers
+    from . import detectors as detectors
+    from . import dies as dies
+    from . import edge_couplers as edge_couplers
+    from . import filters as filters
+    from . import grating_couplers as grating_couplers
+    from . import mems as mems
+    from . import microfluidics as microfluidics
+    from . import mmis as mmis
+    from . import mzis as mzis
+    from . import pads as pads
+    from . import pcms as pcms
+    from . import quantum as quantum
+    from . import rings as rings
+    from . import shapes as shapes
+    from . import spirals as spirals
+    from . import superconductors as superconductors
+    from . import tapers as tapers
+    from . import texts as texts
+    from . import vias as vias
+    from . import waveguides as waveguides
+    from .containers import SequenceGenerator as SequenceGenerator
+    from .containers import line as line
+    from .containers import move_polar_rad_copy as move_polar_rad_copy
+    from .containers import parse_component_name as parse_component_name
+    from .pcms import cutback_loss_spirals as cutback_loss_spirals
+    from .shapes import bbox_to_points as bbox_to_points
+
+    # All other entries in the lazy table are decorated cells.
+    def __getattr__(name: str) -> _Cell[...]: ...
+
 
 _CATEGORIES = (
     "analog",
@@ -426,19 +466,21 @@ _EXPORTS = {
 # fmt: on
 
 
-def __getattr__(name: str) -> Any:
-    """Import the category that declares `name`, as an eager import would have."""
-    import importlib
+if not TYPE_CHECKING:
 
-    if name in _CATEGORIES:
-        return importlib.import_module(f"gdsfactory.components.{name}")
-    category = _EXPORTS.get(name)
-    if category is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    module = importlib.import_module(f"gdsfactory.components.{category}")
-    value = getattr(module, name)
-    globals()[name] = value
-    return value
+    def __getattr__(name: str) -> ModuleType | Callable[..., object]:
+        """Import the category that declares `name`, as an eager import would have."""
+        import importlib
+
+        if name in _CATEGORIES:
+            return importlib.import_module(f"gdsfactory.components.{name}")
+        category = _EXPORTS.get(name)
+        if category is None:
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        module = importlib.import_module(f"gdsfactory.components.{category}")
+        value = getattr(module, name)
+        globals()[name] = value
+        return value
 
 
 def __dir__() -> list[str]:

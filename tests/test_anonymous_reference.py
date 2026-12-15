@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import pathlib
 import warnings
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -44,7 +43,7 @@ def test_the_warning_names_the_child() -> None:
         parent << _bare_child()
 
 
-def _structure_names(path: Any) -> list[str]:
+def _structure_names(path: str | pathlib.Path) -> list[str]:
     return [cell.cell_name() for cell in gf.read_gds(str(path))]
 
 

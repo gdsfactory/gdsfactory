@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -186,7 +185,7 @@ def straight_heater_meander(
                 allow_type_mismatch=True,
             )
 
-        def oriented(ref: gf.Instance, orientation: float) -> list[Any]:
+        def oriented(ref: gf.Instance, orientation: float) -> list[float]:
             if orientation < 0:
                 return list(ref.ports)
             return [

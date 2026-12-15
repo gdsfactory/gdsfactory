@@ -7,11 +7,15 @@ Kept out of `gpdk/__init__.py`, which only re-exports.
 from __future__ import annotations
 
 from functools import cache
-from typing import Any
+from typing import TYPE_CHECKING
 
 from gdsfactory.gpdk.layer_map import LAYER
 from gdsfactory.gpdk.layer_stack import LAYER_STACK
 from gdsfactory.technology.layer_views import LayerViews
+
+if TYPE_CHECKING:
+    import gdsfactory as gf
+
 
 __all__ = [
     "LAYER_CONNECTIVITY",
@@ -61,7 +65,7 @@ LAYER_CONNECTIVITY = [
 
 
 @cache
-def get_generic_pdk() -> Any:
+def get_generic_pdk() -> gf.Pdk:
     """The generic PDK: the demo project's layers and settings, built once."""
     from gdsfactory.cross_section.utils import _library_cross_sections
     from gdsfactory.gpdk.simulation_settings import materials_index

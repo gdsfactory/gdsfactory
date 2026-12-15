@@ -7,8 +7,7 @@ on (1, 0) and electrical `l_e1`..`l_e4`/`r_e1`..`r_e4` on (49, 0)."""
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable, Iterator
-from typing import Any
+from collections.abc import Iterator
 
 import gdsfactory as gf
 import pytest
@@ -17,22 +16,22 @@ from gdsfactory._migration import GdsfDivergenceWarning
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error() -> Iterator[Any]:
+def _divergence_is_an_error() -> Iterator[None]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _heater() -> Any:
+def _heater() -> gf.Component:
     return gf.components.straight_heater_metal()
 
 
-def _ports() -> Any:
+def _ports() -> dict[str, gf.Port]:
     return {port.name: port for port in _heater().ports}
 
 
-def _names(component: gf.Component) -> list[Any]:
+def _names(component: gf.Component) -> list[str]:
     return [port.name for port in component.ports]
 
 
@@ -51,7 +50,7 @@ def test_select_ports_placement_keeps_only_placement_ports() -> None:
 
 @pytest.mark.parametrize("function", ["select_ports_list", "get_ports_list"])
 def test_select_ports_list_forwards_port_type_and_layer(
-    function: Callable[..., Any],
+    function: str,
 ) -> None:
     select = getattr(P, function)
     assert [p.name for p in select(_heater().ports, port_type="optical")] == [

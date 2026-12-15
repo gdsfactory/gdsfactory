@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated, Any
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorAdded
+import gdsfactory as gf
+from gdsfactory._migration import MirrorAdded, mirrors
+
+from .route_fiber_array import _as_component, _optical, route_fiber_array
 
 if TYPE_CHECKING:
-    from typing import Any, Sequence
+    from typing import Sequence
 
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
@@ -24,24 +27,19 @@ if TYPE_CHECKING:
     )
 
 
-import gdsfactory as gf
-from gdsfactory._migration import mirrors
-
-from .route_fiber_array import _as_component, _optical, route_fiber_array
-
 __all__ = ["add_fiber_single"]
 
 
 def _fiber_single_first(
     component: gf.Component,
     grating_coupler: gt.ComponentSpecOrComponent,
-    gc_port_name: Any,
+    gc_port_name: str,
     cross_section: gf.cross_section.CrossSectionSpec,
     pitch: float,
     port_names: Sequence[str],
-    select_ports: Any,
-    **kwargs: Any,
-) -> Any:
+    select_ports: Callable[..., Sequence[gf.Port]],
+    **kwargs: object,
+) -> gf.Component:
     """The first pass of `add_fiber_single`: the component turned a quarter and
     one grating row, routed to `port_names`."""
     c1 = gf.Component("add_fiber_single_first")
@@ -129,7 +127,7 @@ def add_fiber_single(
     mirror_grating_coupler: bool = False,
     bend: Annotated[ComponentSpec, MirrorAdded] = "bend_euler",
     fanout_length: Annotated[float | None, MirrorAdded] = None,
-    max_y0_optical: Annotated[Any, MirrorAdded] = None,
+    max_y0_optical: Annotated[float | None, MirrorAdded] = None,
     with_loopback_inside: Annotated[bool, MirrorAdded] = True,
     straight_separation: Annotated[float, MirrorAdded] = 6.0,
     straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0,

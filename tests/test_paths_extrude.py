@@ -12,7 +12,7 @@ from scipy.integrate import quad
 def test_path_near_collinear() -> None:
     p = gf.path.smooth(points=np.array([(0, 0), (0, 1000), (1, 10000)]))
     c = p.extrude(cross_section="strip")
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_path_port_types() -> None:
@@ -270,7 +270,7 @@ def test_extrude_component_along_path() -> None:
     # Combine the path with the cross-section
     c = gf.path.extrude(p, cross_section=x)
     c << gf.path.along_path(p=p, component=via, spacing=5, padding=2)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_extrude_component_along_path_deterministic_name() -> None:
@@ -303,7 +303,7 @@ def test_extrude_cross_section_list_of_sections() -> None:
     s = ("WG", 0.25, 0.75)
     xs = gf.cross_section.strip(width=None, sections=(s,))
     c = gf.c.straight(cross_section=xs)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_extrude_cross_section_width() -> None:

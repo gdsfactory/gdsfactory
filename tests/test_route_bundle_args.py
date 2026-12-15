@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Iterator
-from typing import Any
 
 import gdsfactory as gf
 import numpy as np
@@ -17,13 +16,13 @@ from gdsfactory.routing.route_bundle import get_min_spacing
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error() -> Iterator[Any]:
+def _divergence_is_an_error() -> Iterator[None]:
     with warnings.catch_warnings():
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _mmis() -> Any:
+def _mmis() -> tuple[gf.Component, list[gf.Port], list[gf.Port]]:
     c = gf.Component()
     a = c << gf.components.mmi1x2()
     b = c << gf.components.mmi1x2()
@@ -32,7 +31,7 @@ def _mmis() -> Any:
     return c, [a.ports["o2"], a.ports["o3"]], [b.ports["o2"], b.ports["o3"]]
 
 
-def _pads() -> Any:
+def _pads() -> tuple[gf.Component, list[gf.Port], list[gf.Port]]:
     c = gf.Component()
     p1 = c << gf.components.pad_array(columns=2)
     p2 = c << gf.components.pad_array(columns=2)
@@ -91,7 +90,7 @@ def test_angles_need_one_value_per_port() -> None:
 
 
 @pytest.mark.parametrize("electrical", [False, True])
-def test_layer_label_marks_each_route_with_its_length(electrical: Any) -> None:
+def test_layer_label_marks_each_route_with_its_length(electrical: bool) -> None:
     if electrical:
         c, ports1, ports2 = _pads()
         routes = gf.routing.route_bundle_electrical(
@@ -108,7 +107,7 @@ def test_layer_label_marks_each_route_with_its_length(electrical: Any) -> None:
 
 
 @pytest.mark.parametrize("electrical", [False, True])
-def test_layer_marker_places_a_square_per_waypoint(electrical: Any) -> None:
+def test_layer_marker_places_a_square_per_waypoint(electrical: bool) -> None:
     if electrical:
         c, ports1, ports2 = _pads()
         before = len(c.insts)
@@ -147,19 +146,15 @@ def test_show_waypoints_needs_a_marker_layer() -> None:
 
 @pytest.mark.parametrize("electrical", [False, True])
 def test_bboxes_reach_the_planner_in_dbu(
-    monkeypatch: pytest.MonkeyPatch, electrical: Any
+    monkeypatch: pytest.MonkeyPatch, electrical: bool
 ) -> None:
     import importlib
 
     module = importlib.import_module("gdsfactory.routing.route_bundle")
 
-    seen = []
-    real = module.route_smart
+    from unittest.mock import Mock
 
-    def spy(*args: Any, **kwargs: Any) -> Any:
-        seen.extend(kwargs["bboxes"])
-        return real(*args, **kwargs)
-
+    spy = Mock(wraps=module.route_smart)
     monkeypatch.setattr(module, "route_smart", spy)
     if electrical:
         c, ports1, ports2 = _pads()
@@ -169,7 +164,7 @@ def test_bboxes_reach_the_planner_in_dbu(
     else:
         c, ports1, ports2 = _mmis()
         gf.routing.route_bundle(c, ports1, ports2, bboxes=[(-50, 150, 300, 250)])
-    (box,) = seen
+    (box,) = [box for call in spy.call_args_list for box in call.kwargs["bboxes"]]
     assert (box.x0, box.y0, box.x1, box.y1) == (-50_000, 150_000, 300_000, 250_000)
 
 

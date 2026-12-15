@@ -1,5 +1,4 @@
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -14,7 +13,7 @@ def text_rectangular(
     justify: str = "left",
     layer: gt.LayerSpec = "WG",
     layers: Sequence[gt.LayerSpec] | None = None,
-    font: Any = None,
+    font: Callable[[], dict[str, list[str]]] | None = None,
 ) -> gf.Component:
     """Pixel based font, guaranteed to be manhattan, without acute angles.
 

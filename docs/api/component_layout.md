@@ -7,10 +7,10 @@
 ## `gdsfactory.component_layout.parse_coordinate`
 
 ```python
-def parse_coordinate(c: Coordinate | Port | NDArray[np.floating[Any]]) -> Coordinate
+def parse_coordinate(c: Coordinate | Port | NDArray[np.float64]) -> Coordinate
 ```
 
-*Source: [`python/gdsfactory/component_layout.py:32`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L32)*
+*Source: [`python/gdsfactory/component_layout.py:31`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L31)*
 
 Translate a list, tuple or `Port` to an `(x, y)` coordinate, as gdsfactory9's.
 
@@ -31,10 +31,10 @@ parse_coordinate(c.ports["o2"])
 ## `gdsfactory.component_layout.parse_move`
 
 ```python
-def parse_move(origin: Coordinate | NDArray[np.floating[Any]], destination: Coordinate | NDArray[np.floating[Any]] | None, axis: Axis | None = None) -> tuple[float, float]
+def parse_move(origin: Coordinate | NDArray[np.float64], destination: Coordinate | NDArray[np.float64] | None, axis: Axis | None = None) -> tuple[float, float]
 ```
 
-*Source: [`python/gdsfactory/component_layout.py:60`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L60)*
+*Source: [`python/gdsfactory/component_layout.py:59`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L59)*
 
 A move's `(dx, dy)`, as gdsfactory9's.
 
@@ -58,7 +58,7 @@ tuple(float(v) for v in parse_move((1.0, 2.0), (4.0, 6.0)))
 def pprint_ports(ports: Sequence[Port]) -> None
 ```
 
-*Source: [`python/gdsfactory/component_layout.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L96)*
+*Source: [`python/gdsfactory/component_layout.py:95`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L95)*
 
 Print the ports as a table, as gdsfactory9's.
 
@@ -81,10 +81,10 @@ pprint_ports(gf.components.straight(length=10).ports)
 ## `gdsfactory.component_layout.reflect_points`
 
 ```python
-def reflect_points(points: NDArray[np.floating[Any]], p1: Coordinate = (0, 0), p2: Coordinate = (1, 0)) -> NDArray[np.floating[Any]]
+def reflect_points(points: NDArray[np.float64], p1: Coordinate = (0, 0), p2: Coordinate = (1, 0)) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/component_layout.py:122`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L122)*
+*Source: [`python/gdsfactory/component_layout.py:121`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L121)*
 
 Reflect points across the line `p1`-`p2`, as
 `gf.component_layout.reflect_points`.
@@ -109,10 +109,10 @@ reflect_points([[1.0, 2.0], [3.0, 4.0]], p1=(0, 0), p2=(1, 0)).round(3).tolist()
 ## `gdsfactory.component_layout.rotate_points`
 
 ```python
-def rotate_points(points: NDArray[np.floating[Any]], angle: float = 45, center: Coordinate = (0, 0)) -> NDArray[np.floating[Any]]
+def rotate_points(points: NDArray[np.float64], angle: float = 45, center: Coordinate = (0, 0)) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/component_layout.py:162`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L162)*
+*Source: [`python/gdsfactory/component_layout.py:161`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component_layout.py#L161)*
 
 Rotate points around `center`, as `gf.component_layout.rotate_points`.
 

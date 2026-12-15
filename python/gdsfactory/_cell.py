@@ -8,23 +8,15 @@ compared with gdsfactory9's signature.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory._migration import MirrorAdded
-
-if TYPE_CHECKING:
-    from typing import Callable
-
-
 import functools
 import inspect
 import os
 import sys
 import warnings
 import weakref
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from types import FunctionType
-from typing import Any, ParamSpec, Protocol, cast
+from typing import Annotated, ParamSpec, Protocol, TypedDict, Unpack, cast, overload
 
 from gdsfactory import _gdsf, _progress
 from gdsfactory._fingerprints import (
@@ -35,7 +27,7 @@ from gdsfactory._fingerprints import (
     _source_line,
 )
 from gdsfactory._gdsf import Component
-from gdsfactory._migration import GdsfDivergenceWarning, mirrors
+from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
     _canonical_arguments,
     _Default,
@@ -65,28 +57,112 @@ def _completed_cell(name: str, built: bool) -> None:
 class ComponentFunc(Protocol):
     """Protocol for a cell factory, as gdsfactory9's."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any: ...
+    def __call__(self, *args: object, **kwargs: object) -> Component: ...
 
 
 class ComponentAllAngleFunc(Protocol):
     """Protocol for an all-angle cell factory, as gdsfactory9's."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any: ...
+    def __call__(self, *args: object, **kwargs: object) -> Component: ...
 
 
 ComponentParams = ParamSpec("ComponentParams")
 """The parameters of a cell factory, as gdsfactory's."""
 
 
+class _CellOptions(TypedDict, total=False):
+    check_ports: bool
+    symbol: str | None
+    schematic: str | os.PathLike[str] | None
+    check_instances: str | bool | None
+    basename: str | None
+    register_factory: bool
+    post_process: Iterable[Callable[[Component], None]] | None
+    tags: Sequence[str]
+    ports: dict[str, list[str]] | None
+
+
+_Factory = Callable[..., Component]
+
+
 class _LazyCellWithModuleName:
     """gdsfactory9's `cell_with_module_name`; gdsfactory10's `cell` already qualifies."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+    @overload
+    def __call__(self, func: _Factory, /) -> _Cell: ...
+    @overload
+    def __call__(
+        self, **kwargs: Unpack[_CellOptions]
+    ) -> Callable[[_Factory], _Cell]: ...
+    def __call__(
+        self, *args: _Factory, **kwargs: Unpack[_CellOptions]
+    ) -> _Cell | Callable[[_Factory], _Cell]:
+        if not args:
+            return cell(**kwargs)
         return cell(*args, **kwargs)
 
 
 cell_with_module_name = _LazyCellWithModuleName()
 """gdsfactory's `cell_with_module_name`, forwarding to `cell`."""
+
+
+class _Cell(Protocol[ComponentParams]):
+    cell_name: str
+    code_hash: int
+    symbol: str | None
+    schematic: str | os.PathLike[str] | None
+    tags: tuple[str, ...]
+    __name__: str
+
+    def __call__(
+        self, *args: ComponentParams.args, **kwargs: ComponentParams.kwargs
+    ) -> Component: ...
+
+
+class _SchematicCell(_Cell[...], Protocol):
+    is_gf_schematic_cell: bool
+
+
+@overload
+def cell(
+    _func: Callable[ComponentParams, Component],
+    /,
+    *,
+    check_ports: bool = True,
+    symbol: Annotated[str | None, MirrorAdded] = None,
+    schematic: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None,
+    check_instances: str | bool | None = None,
+    basename: str | None = None,
+    register_factory: bool = True,
+    post_process: Iterable[Callable[[Component], None]] | None = None,
+    tags: Sequence[str] | None = (),
+    ports: dict[str, list[str]] | None = None,
+    **legacy: object,
+) -> _Cell[ComponentParams]: ...
+
+
+@overload
+def cell(
+    _func: None = None,
+    /,
+    *,
+    check_ports: bool = True,
+    symbol: Annotated[str | None, MirrorAdded] = None,
+    schematic: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None,
+    check_instances: str | bool | None = None,
+    basename: str | None = None,
+    register_factory: bool = True,
+    post_process: Iterable[Callable[[Component], None]] | None = None,
+    tags: Sequence[str] | None = (),
+    ports: dict[str, list[str]] | None = None,
+    **legacy: object,
+) -> Callable[[Callable[ComponentParams, Component]], _Cell[ComponentParams]]: ...
+
+
+# The migration wrapper accepts arbitrary legacy keywords, warns, then
+# drops them before binding the declared arguments.
+@overload
+def cell(**legacy: object) -> Callable[[_Factory], _Cell]: ...
 
 
 @mirrors(
@@ -113,13 +189,13 @@ def cell(
     /,
     *,
     check_ports: bool = True,
-    symbol: Annotated[Any, MirrorAdded] = None,
-    schematic: Annotated[Any, MirrorAdded] = None,
-    check_instances: Any | None = None,
+    symbol: Annotated[str | None, MirrorAdded] = None,
+    schematic: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None,
+    check_instances: str | bool | None = None,
     basename: str | None = None,
     register_factory: bool = True,
     post_process: Iterable[Callable[[Component], None]] | None = None,
-    tags: Sequence[str] = (),
+    tags: Sequence[str] | None = (),
     ports: dict[str, list[str]] | None = None,
 ) -> (
     Callable[..., Component]
@@ -239,7 +315,7 @@ def cell(
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
 
-    def _ensure_declared(session: Any) -> None:
+    def _ensure_declared(session: _gdsf.Session) -> None:
         path = session.path
         if path in declared_stores:
             return
@@ -255,7 +331,7 @@ def cell(
         declared_stores.add(path)
 
     @functools.wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> _gdsf.Component:
+    def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
@@ -319,7 +395,7 @@ def cell(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
 
-            def lookup() -> Any:
+            def lookup() -> tuple[Component, int] | None:
                 # A lookup, not a re-keying: the stored artifact whose recorded
                 # inputs are this process's revisions, or none. Nothing is called
                 # and nothing is written.
@@ -332,7 +408,7 @@ def cell(
 
             built = False
 
-            def run(consumed: Any) -> Any:
+            def run(consumed: list[int]) -> tuple[Component, int]:
                 nonlocal built
                 built = True
                 # The **innermost** cell of the build is the caller:
@@ -468,7 +544,7 @@ def _check_duplicate_ports(component: Component) -> None:
         )
 
 
-def _side(port: Any) -> str:
+def _side(port: _gdsf.Port) -> str:
     return _SIDES[round((port.orientation or 0) / 90) % 4]
 
 
@@ -507,12 +583,20 @@ class _LazySchematicCell:
     (it is `gdsfactory.cell` marked `is_gf_schematic_cell`)."""
 
     @staticmethod
-    def _decorate(func: Any, **kwargs: Any) -> Any:
-        wrapped = cell(func, **kwargs)
+    def _decorate(func: _Factory, **kwargs: Unpack[_CellOptions]) -> _SchematicCell:
+        wrapped = cast(_SchematicCell, cell(func, **kwargs))
         wrapped.is_gf_schematic_cell = True
         return wrapped
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+    @overload
+    def __call__(self, func: _Factory, /) -> _SchematicCell: ...
+    @overload
+    def __call__(
+        self, **kwargs: Unpack[_CellOptions]
+    ) -> Callable[[_Factory], _SchematicCell]: ...
+    def __call__(
+        self, *args: _Factory, **kwargs: Unpack[_CellOptions]
+    ) -> _SchematicCell | Callable[[_Factory], _SchematicCell]:
         if args and callable(args[0]) and len(args) == 1 and not kwargs:
             return self._decorate(args[0])
         # The decorator form forwards its arguments to `cell` (they were
@@ -530,7 +614,7 @@ class _LazyVcell:
     `GdsfDivergenceWarning` saying to use `@gf.cell`."""
 
     @staticmethod
-    def _decorate(func: Any, **kwargs: Any) -> Any:
+    def _decorate(func: _Factory, **kwargs: Unpack[_CellOptions]) -> _Cell:
         warnings.warn(
             "gdsfactory10 has no virtual cells; `vcell` is `cell`, use `@gf.cell`",
             GdsfDivergenceWarning,
@@ -538,7 +622,15 @@ class _LazyVcell:
         )
         return cell(func, **kwargs)
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+    @overload
+    def __call__(self, func: _Factory, /) -> _Cell: ...
+    @overload
+    def __call__(
+        self, **kwargs: Unpack[_CellOptions]
+    ) -> Callable[[_Factory], _Cell]: ...
+    def __call__(
+        self, *args: _Factory, **kwargs: Unpack[_CellOptions]
+    ) -> _Cell | Callable[[_Factory], _Cell]:
         if args and callable(args[0]) and len(args) == 1 and not kwargs:
             return self._decorate(args[0])
         # The decorator form forwards its arguments to `cell` (they were

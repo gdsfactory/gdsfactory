@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import re
+import typing
+import warnings
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Protocol
 
 from gdsfactory import _gdsf
-
-if TYPE_CHECKING:
-    from pathlib import Path
-    from typing import IO, Callable
-
-    import gdsfactory.typings as gt
-    from gdsfactory._gdsf import Component
-    from gdsfactory.typings import InstanceOrVInstance, RoutingStrategies
-
-
-import re
-import warnings
-from typing import Any, Protocol
-
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 from gdsfactory._resolve import _resolve_cell_name
 from gdsfactory._session import _store
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
+    from typing import IO, Callable
+
+    import gdsfactory as gf
+    import gdsfactory.typings as gt
+    from gdsfactory._gdsf import Component
+    from gdsfactory.typings import InstanceOrVInstance, RoutingStrategies
+
 
 __all__ = [
     "ConnectionsByTransformedInst",
@@ -80,9 +81,9 @@ class LabelInstanceFunction(Protocol):
 
     def __call__(
         self,
-        component: Any,
-        reference: Any,
-        layer: Any = None,
+        component: gf.Component,
+        reference: gf.Instance,
+        layer: gt.LayerSpec | None = None,
         instance_name: str | None = None,
     ) -> None: ...
 
@@ -95,7 +96,7 @@ PlacementConf = dict[str, dict[str, int | float | str]]
     "gdsfactory.read.from_yaml.cell_from_yaml",
 )
 def cell_from_yaml(
-    yaml_str: str | Path | IO[Any] | dict[str, Any],
+    yaml_str: str | Path | IO[str] | dict[str, object],
     routing_strategies: RoutingStrategies | None = None,
     label_instance_function: LabelInstanceFunction | None = None,
     name: str | None = None,
@@ -130,7 +131,7 @@ def cell_from_yaml(
         ```
     """
 
-    def factory() -> Any:
+    def factory() -> gf.Component:
         return from_yaml(
             yaml_str=yaml_str,
             routing_strategies=routing_strategies,
@@ -145,7 +146,7 @@ def cell_from_yaml(
     "gdsfactory.read.from_yaml.from_yaml",
 )
 def from_yaml(
-    yaml_str: str | Path | IO[Any] | dict[str, Any],
+    yaml_str: str | Path | IO[str] | dict[str, object],
     routing_strategies: RoutingStrategies | None = None,
     label_instance_function: LabelInstanceFunction | None = None,
     name: str | None = None,
@@ -312,7 +313,9 @@ def from_yaml(
 
 
 def _label_instances(
-    component: _gdsf.Component, instance_names: Any, label_instance_function: Any = None
+    component: _gdsf.Component,
+    instance_names: Sequence[str],
+    label_instance_function: LabelInstanceFunction | None = None,
 ) -> None:
     """Name the composed instances after the netlist and label each, as
     gdsfactory9's `from_yaml` does.
@@ -340,10 +343,13 @@ def _label_instances(
 
 def _run_routes(
     component: _gdsf.Component,
-    instance_names: Any,
-    yaml_str: Any,
-    routing_strategies: Any = None,
-) -> Any:
+    instance_names: Sequence[str],
+    yaml_str: str | IO[str],
+    routing_strategies: Mapping[str, Callable[..., object]] | None = None,
+) -> tuple[
+    dict[str, list[tuple[gf.Component, tuple[float, float, float, bool]]]],
+    dict[str, object],
+]:
     """Run a netlist's route bundles and materialize each bundle as a cell.
 
     gdsfactory9's `from_yaml` runs each bundle's strategy on the composed cell;
@@ -439,7 +445,7 @@ def _run_routes(
     return cells, routes
 
 
-def _port_names(spec: gt.ComponentSpecOrComponent) -> list[Any]:
+def _port_names(spec: str) -> list[str]:
     """The port names a `.pic.yml` terminal's port part names.
 
     gdsfactory9's rule: at most one `-`, an inclusive **directional** range —
@@ -464,8 +470,11 @@ def _port_names(spec: gt.ComponentSpecOrComponent) -> list[Any]:
 
 
 def _terminals(
-    by_name: Any, terminal: Any, staging: Any, cross_section: gt.CrossSectionSpec
-) -> list[Any]:
+    by_name: Mapping[str, gf.Instance],
+    terminal: str,
+    staging: gf.Component,
+    cross_section: gt.CrossSectionSpec,
+) -> list[gf.Port]:
     """The ports a terminal names: one, or a **bundle** when its port part is a
     range."""
     instance, _, ports = terminal.partition(",")
@@ -476,8 +485,11 @@ def _terminals(
 
 
 def _terminal(
-    by_name: Any, terminal: Any, staging: Any, cross_section: gt.CrossSectionSpec
-) -> Any:
+    by_name: Mapping[str, gf.Instance],
+    terminal: str,
+    staging: gf.Component,
+    cross_section: gt.CrossSectionSpec,
+) -> gf.Port:
     """A route terminal `instance,port`, as a port of the staging component.
 
     Re-modeled: a composed cell's references carry no placed ports
@@ -501,7 +513,7 @@ def _terminal(
     local = reference.cell.ports[port]
     transform = reference.dtrans
     x, y = local.center
-    if column is not None:
+    if column is not None and row is not None:
         _, _, column_pitch, row_pitch = reference.array
         x += column * column_pitch
         y += row * row_pitch
@@ -668,7 +680,9 @@ valid_top_level_keys = [
 """The recognized top-level keys."""
 
 
-def _parse_maybe_arrayed_instance(inst_spec: Any) -> Any:
+def _parse_maybe_arrayed_instance(
+    inst_spec: str,
+) -> tuple[str, int | None, int | None]:
     """Parse an instance specifier that may or may not be arrayed."""
     left = inst_spec.find("<")
     if left == -1 or not inst_spec.endswith(">"):
@@ -710,7 +724,7 @@ def transform_connections_dict(
     """
     if not connections_conf:
         return {}
-    attrs_by_src_inst = {}
+    attrs_by_src_inst: dict[str, dict[str, str | int | None]] = {}
     for port_src_string, port_dst_string in connections_conf.items():
         instance_src_name, port_src_name = port_src_string.split(",")
         instance_dst_name, port_dst_name = port_dst_string.split(",")
@@ -1573,5 +1587,5 @@ placements:
 """
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)

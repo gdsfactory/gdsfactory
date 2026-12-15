@@ -22,7 +22,7 @@ import select
 import subprocess
 import sys
 import threading
-from typing import Any
+import typing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "upstream"
@@ -145,7 +145,7 @@ def _get_worker(python: pathlib.Path) -> subprocess.Popen[str]:
     return _WORKER_PROC
 
 
-def _read_line_timeout(stream: Any, timeout: float) -> str:
+def _read_line_timeout(stream: typing.IO[str], timeout: float) -> str:
     if sys.platform != "win32":
         ready, _, _ = select.select([stream], [], [], timeout)
         if not ready:

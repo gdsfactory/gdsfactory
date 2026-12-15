@@ -1,5 +1,4 @@
 import pathlib
-from typing import Any
 
 import gdsfactory as gf
 import numpy as np
@@ -228,7 +227,7 @@ def test_container() -> None:
     c = gf.Component()
     c.info["test_info"] = "test_value"
 
-    def test_function(component: gf.Component, **kwargs: Any) -> None:
+    def test_function(component: gf.Component, **kwargs: object) -> None:
         component.info["new_info"] = kwargs.get("value", "new_value")
 
     result = container(c, function=test_function, value="custom_value")

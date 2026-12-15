@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import json
+from functools import partial
+from typing import TYPE_CHECKING
 
 from gdsfactory import _gdsf
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec
 
-
-import json
-from functools import partial
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["add_label_json", "add_label_yaml"]
 
@@ -24,7 +20,7 @@ __all__ = ["add_label_json", "add_label_yaml"]
 _ANCHORS = ("n", "s", "e", "w", "ne", "nw", "se", "sw", "c", "center")
 
 
-def _anchor_point(component: _gdsf.Component, anchor: Any) -> Any:
+def _anchor_point(component: _gdsf.Component, anchor: str) -> tuple[float, float]:
     """The `(x, y)` of an anchor on the component's bbox."""
     (xmin, ymin), (xmax, ymax) = component.bbox
     xs = {"w": xmin, "e": xmax, "c": (xmin + xmax) / 2, "center": (xmin + xmax) / 2}
@@ -41,9 +37,9 @@ def add_label_yaml(
     component: Component,
     layer: LayerSpec = "TEXT",
     measurement: str | None = None,
-    measurement_settings: dict[str, Any] | None = None,
+    measurement_settings: dict[str, object] | None = None,
     analysis: str | None = None,
-    analysis_settings: dict[str, Any] | None = None,
+    analysis_settings: dict[str, object] | None = None,
     doe: str | None = None,
     with_yaml_format: bool = True,
     anchor: str = "sw",

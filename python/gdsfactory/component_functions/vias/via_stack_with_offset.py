@@ -2,7 +2,6 @@
 
 import warnings
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -22,14 +21,14 @@ def _offset_stack(
     size_x: float,
     size_y: float,
     layers: Sequence[gt.LayerSpec],
-    vias: Any,
+    vias: Sequence[gt.ComponentSpecOrComponent | None],
     layer_to_port_orientations: dict[str, list[int]] | None = None,
     port_orientations: Sequence[int] = (180, 90, 0, 270),
     sizes: Sequence[tuple[float, float]] | None = None,
     layer_offsets: Sequence[float] | None = None,
     offsets: Sequence[float] | None = None,
     *,
-    compass: Any,
+    compass: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """`layers` stacked at `y0`, each a `compass` plate grown by its
     `layer_offsets` entry (positive grows, negative shrinks), joined by the

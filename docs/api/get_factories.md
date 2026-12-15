@@ -7,7 +7,7 @@
 ## `gdsfactory.get_factories.get_cells`
 
 ```python
-def get_cells(modules: Any, ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False) -> Annotated[dict[str, ComponentFactory], MirrorTypeDivergence('gdsfactory10 returns dict[str, ComponentFactory] (no separate ComponentAllAngleFactory)')]
+def get_cells(modules: ModuleType | Iterable[ModuleType], ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False) -> Annotated[dict[str, ComponentFactory], MirrorTypeDivergence('gdsfactory10 returns dict[str, ComponentFactory] (no separate ComponentAllAngleFactory)')]
 ```
 
 *Source: [`python/gdsfactory/get_factories.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L96)*
@@ -36,7 +36,7 @@ len(get_cells([gf.components]))
 ## `gdsfactory.get_factories.get_cells_from_dict`
 
 ```python
-def get_cells_from_dict(cells: dict[str, Callable[..., Any]]) -> dict[str, Callable[..., Component]]
+def get_cells_from_dict(cells: dict[str, Callable[..., gf.Component]]) -> dict[str, Callable[..., Component]]
 ```
 
 *Source: [`python/gdsfactory/get_factories.py:151`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L151)*
@@ -62,7 +62,7 @@ list(get_cells_from_dict({"custom_wg": custom_wg, "other": 42}))
 ## `gdsfactory.get_factories.is_cell`
 
 ```python
-def is_cell(func: Any, ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False, name: str = '') -> bool
+def is_cell(func: collections.abc.Callable[..., gf.Component], ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False, name: str = '') -> bool
 ```
 
 *Source: [`python/gdsfactory/get_factories.py:40`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L40)*

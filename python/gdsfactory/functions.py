@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import typing
+import warnings
 from collections.abc import Sequence
+from functools import partial
+from math import pi
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
+import numpy as np
+
+from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence, mirrors
+from gdsfactory._removed import module_getattr, removed
 
 if TYPE_CHECKING:
     from typing import Literal, Sequence
@@ -16,16 +23,6 @@ if TYPE_CHECKING:
     from gdsfactory.component import Instance
     from gdsfactory.typings import LayerSpec, LayerSpecs
 
-
-import warnings
-from functools import partial
-from math import pi
-from typing import Any
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
-from gdsfactory._removed import module_getattr, removed
 
 __all__ = [
     "DEG2RAD",
@@ -66,21 +63,21 @@ DEG2RAD = pi / 180.0
 # A component's polygons per layer, as gdsfactory's `GetPolygonsResult`.
 # gdsfactory keys by a layer spec and holds kfactory `kdb.Polygon`s; gdsfactory10 keys
 # by a `(layer, datatype)` pair and holds point arrays.
-GetPolygonsResult = dict[Any, list[Any]]
+GetPolygonsResult = dict[int | str | tuple[int, int], list[np.ndarray]]
 
 
 RAD2DEG = 180.0 / pi
 
 
 @mirrors("gdsfactory.functions.angles_deg")
-def angles_deg(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
+def angles_deg(pts: NDArray[np.float64]) -> NDArray[np.float64]:
     """The angles (degrees) between each point and the next, as gdsfactory9's.
 
     Args:
         pts: Pts.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -94,14 +91,14 @@ def angles_deg(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
 
 
 @mirrors("gdsfactory.functions.angles_rad")
-def angles_rad(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
+def angles_rad(pts: NDArray[np.float64]) -> NDArray[np.float64]:
     """The angles (radians) between each point and the next, as gdsfactory9's.
 
     Args:
         pts: Pts.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -116,7 +113,7 @@ def angles_rad(pts: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
 
 
 @mirrors("gdsfactory.functions.area")
-def area(pts: NDArray[np.floating[Any]]) -> float:
+def area(pts: NDArray[np.float64]) -> float:
     """The area of a polygon from its points, as `gf.functions.area`.
 
     Args:
@@ -140,14 +137,14 @@ def area(pts: NDArray[np.floating[Any]]) -> float:
 
 
 @mirrors("gdsfactory.functions.centered_diff")
-def centered_diff(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
+def centered_diff(a: NDArray[np.float64]) -> NDArray[np.float64]:
     """A centered first difference over axis 0, as gdsfactory9's.
 
     Args:
         a: A.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -161,14 +158,14 @@ def centered_diff(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
 
 
 @mirrors("gdsfactory.functions.centered_diff2")
-def centered_diff2(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
+def centered_diff2(a: NDArray[np.float64]) -> NDArray[np.float64]:
     """A centered second difference over axis 0, as gdsfactory9's.
 
     Args:
         a: A.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -183,9 +180,9 @@ def centered_diff2(a: NDArray[np.floating[Any]]) -> NDArray[np.floating[Any]]:
 
 @mirrors("gdsfactory.functions.curvature")
 def curvature(
-    points: NDArray[np.floating[Any]],
-    t: NDArray[np.floating[Any]],
-) -> NDArray[np.floating[Any]]:
+    points: NDArray[np.float64],
+    t: NDArray[np.float64],
+) -> NDArray[np.float64]:
     """The curvature at each interior point, as `gf.functions.curvature`.
 
     `points` is `(n, 2)` and `t` the tangent size `n`; the first and last point
@@ -196,7 +193,7 @@ def curvature(
         t: T.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -271,14 +268,14 @@ def extract(
 
 @mirrors("gdsfactory.functions.extrude_path")
 def extrude_path(
-    points: NDArray[np.floating[Any]],
+    points: NDArray[np.float64],
     width: float,
     with_manhattan_facing_angles: bool = True,
     spike_length: np.float64 | int | float = 0,
     start_angle: int | None = None,
     end_angle: int | None = None,
     grid: float | None = None,
-) -> NDArray[np.floating[Any]]:
+) -> NDArray[np.float64]:
     """Extrude a path of `width` along `points`, as gdsfactory9's.
 
     Re-modeled: the default grid is the 1 nm store grid (gdsfactory9 reads the
@@ -379,7 +376,7 @@ def get_point_inside(
         ),
     ],
     layer: LayerSpec,
-) -> NDArray[np.floating[Any]]:
+) -> NDArray[np.float64]:
     """A point inside a component's geometry on `layer`, as gdsfactory9's.
 
     Args:
@@ -387,7 +384,7 @@ def get_point_inside(
         layer: to find a point inside.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -495,7 +492,7 @@ def get_polygons_points(
     scale: float | None = None,
     by: Literal["index", "name", "tuple"] = "index",
     layers: LayerSpecs | None = None,
-) -> dict[int | str | tuple[int, int], list[NDArray[np.floating[Any]]]]:
+) -> dict[int | str | tuple[int, int], list[NDArray[np.float64]]]:
     """A dict with a list of point arrays per layer, as gdsfactory9's.
 
     Args:
@@ -506,7 +503,7 @@ def get_polygons_points(
         layers: list of layer specs to extract the polygons from. If None, extracts all layers.
 
     Returns:
-        Result of type `dict[int | str | tuple[int, int], list[NDArray[np.floating[Any]]]]`.
+        Result of type `dict[int | str | tuple[int, int], list[NDArray[np.float64]]]`.
 
     Example:
         ```gdsf
@@ -533,7 +530,7 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)
 
 
@@ -695,7 +692,7 @@ def move_to_center(
 
 
 @mirrors("gdsfactory.functions.path_length")
-def path_length(points: NDArray[np.floating[Any]]) -> float:
+def path_length(points: NDArray[np.float64]) -> float:
     """The length of a point path, as `gf.functions.path_length`.
 
     Args:
@@ -719,9 +716,9 @@ def path_length(points: NDArray[np.floating[Any]]) -> float:
 
 @mirrors("gdsfactory.functions.radius_of_curvature")
 def radius_of_curvature(
-    points: NDArray[np.floating[Any]],
-    t: NDArray[np.floating[Any]],
-) -> NDArray[np.floating[Any]]:
+    points: NDArray[np.float64],
+    t: NDArray[np.float64],
+) -> NDArray[np.float64]:
     """The radius of curvature at each interior point, as gdsfactory9's.
 
     Args:
@@ -729,7 +726,7 @@ def radius_of_curvature(
         t: T.
 
     Returns:
-        Result of type `NDArray[np.floating[Any]]`.
+        Result of type `NDArray[np.float64]`.
 
     Example:
         ```gdsf
@@ -744,7 +741,7 @@ def radius_of_curvature(
     return 1 / curvature(points, t)
 
 
-def _bbox(polygon: Sequence[tuple[float, float]]) -> Any:
+def _bbox(polygon: Sequence[tuple[float, float]]) -> tuple[float, float, float, float]:
     points = np.asarray(polygon, dtype=float)
     return (
         points[:, 0].min(),
@@ -754,7 +751,9 @@ def _bbox(polygon: Sequence[tuple[float, float]]) -> Any:
     )
 
 
-def _intersects(a: Any, b: Any) -> bool:
+def _intersects(
+    a: tuple[float, float, float, float], b: tuple[float, float, float, float]
+) -> bool:
     return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
 
 
@@ -900,7 +899,7 @@ rotate270 = partial(rotate, angle=270)
 
 
 @mirrors("gdsfactory.functions.sign_shape")
-def sign_shape(pts: NDArray[np.floating[Any]]) -> float:
+def sign_shape(pts: NDArray[np.float64]) -> float:
     """The orientation sign of a polygon, as `gf.functions.sign_shape`.
 
     Args:
@@ -952,13 +951,20 @@ def snap_angle(a: float) -> float:
     return 0
 
 
-def _clip_polygon(subject: Any, clip: Any) -> list[tuple[float, float]]:
+def _clip_polygon(subject: np.ndarray, clip: np.ndarray) -> list[tuple[float, float]]:
     """Sutherland–Hodgman clip of a polygon against a convex `clip` polygon."""
 
-    def inside(p: Any, a: Any, b: Any) -> bool:
+    def inside(
+        p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]
+    ) -> bool:
         return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-12
 
-    def intersect(p: Any, q: Any, a: Any, b: Any) -> Any:
+    def intersect(
+        p: tuple[float, float],
+        q: tuple[float, float],
+        a: tuple[float, float],
+        b: tuple[float, float],
+    ) -> tuple[float, float]:
         # line p-q against the clip edge a-b
         denom = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0])
         if abs(denom) < 1e-18:

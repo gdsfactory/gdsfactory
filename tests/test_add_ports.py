@@ -94,13 +94,13 @@ def test_add_ports_from_labels() -> None:
 
 class TestAddPortWithKwargs:
     @pytest.fixture
-    def component_and_ref(self) -> tuple[gf.Component, gf.ComponentReference]:
+    def component_and_ref(self) -> tuple[gf.Component, gf.Instance]:
         c = gf.Component()
         straight_ref = c << gf.components.straight()
         return c, straight_ref
 
     def test_port_type(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         c.add_port(port=straight_ref.ports["o1"], name="o1", port_type="placement")
@@ -109,7 +109,7 @@ class TestAddPortWithKwargs:
         )
 
     def test_electrical_to_optical(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, _ = component_and_ref
         c.add_port(
@@ -121,7 +121,7 @@ class TestAddPortWithKwargs:
         )
 
     def test_preserve_defaults(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         original_port_type = straight_ref.ports["o1"].port_type
@@ -130,16 +130,12 @@ class TestAddPortWithKwargs:
             f"Port type should be preserved as {original_port_type}"
         )
 
-    def test_width(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
-    ) -> None:
+    def test_width(self, component_and_ref: tuple[gf.Component, gf.Instance]) -> None:
         c, straight_ref = component_and_ref
         c.add_port(port=straight_ref.ports["o1"], name="o1", width=2.5)
         assert c.ports["o1"].width == 2.5, "Port width should be changed to 2.5"
 
-    def test_center(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
-    ) -> None:
+    def test_center(self, component_and_ref: tuple[gf.Component, gf.Instance]) -> None:
         c, straight_ref = component_and_ref
         new_center = (10.0, 20.0)
         c.add_port(port=straight_ref.ports["o1"], name="o1", center=new_center)
@@ -148,7 +144,7 @@ class TestAddPortWithKwargs:
         )
 
     def test_orientation(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         c.add_port(port=straight_ref.ports["o1"], name="o1", orientation=90)
@@ -156,15 +152,13 @@ class TestAddPortWithKwargs:
             "Port orientation should be changed to 90"
         )
 
-    def test_layer(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
-    ) -> None:
+    def test_layer(self, component_and_ref: tuple[gf.Component, gf.Instance]) -> None:
         c, straight_ref = component_and_ref
         c.add_port(port=straight_ref.ports["o1"], name="o1", layer=(2, 0))
         assert c.ports["o1"].layer.layer == 2, "Port layer should be changed to layer 2"
 
     def test_multiple_properties(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         c.add_port(

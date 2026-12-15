@@ -4,23 +4,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from gdsfactory._migration import mirrors
+
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
 
+    import gdsfactory as gf
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec, PathType
 
-
-from typing import Any
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["compute_area_signed", "from_image", "from_np"]
 
 
 @mirrors("gdsfactory.read.from_np.compute_area_signed")
-def compute_area_signed(pr: NDArray[np.floating[Any]]) -> float:
+def compute_area_signed(pr: NDArray[np.float64]) -> float:
     """The signed area of a ring (>= 0 is counter-clockwise), as gdsfactory9's.
 
     Args:
@@ -83,7 +82,7 @@ def from_image(
 
 @mirrors("gdsfactory.read.from_np.from_np")
 def from_np(
-    ndarray: NDArray[np.floating[Any]],
+    ndarray: NDArray[np.float64],
     nm_per_pixel: int = 20,
     layer: tuple[int, int] = (1, 0),
     threshold: float = 0.99,
@@ -143,7 +142,7 @@ def from_np(
 
         return merge(c, layer=layer)
 
-    def one(contour: Any) -> Any:
+    def one(contour: np.ndarray) -> gf.Component:
         part = Component()
         part.add_polygon((contour * scale).tolist(), layer=layer)
         return part

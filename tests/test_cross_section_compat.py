@@ -103,7 +103,7 @@ def test_legacy_ignored_arguments_warn(tmp_path: pathlib.Path) -> None:
     with pytest.warns(GdsfDivergenceWarning):
         gf.cross_section.cross_section(
             components_along_path=(
-                gf.ComponentAlongPath(component=object(), spacing=5.0),
+                gf.ComponentAlongPath(component="straight", spacing=5.0),
             ),
         )
     with pytest.warns(GdsfDivergenceWarning):
@@ -155,7 +155,9 @@ def test_library_presets_are_store_factories(tmp_path: pathlib.Path) -> None:
     assert strip.cross_section_name == "gdsfactory.cross_section.presets.strip"
     # Named as gdsfactory names it; the qualified name is the store key.
     assert strip().name == "strip"
-    assert strip().reference["definition"] == "gdsfactory.cross_section.presets.strip"
+    reference = strip().reference
+    assert reference is not None
+    assert reference["definition"] == "gdsfactory.cross_section.presets.strip"
     assert (
         "gdsfactory.cross_section.presets.strip",
         "xsection",

@@ -2,7 +2,6 @@
 
 import pathlib
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -15,7 +14,7 @@ def text_freetype(
     text: str = "a",
     size: float = 10.0,
     justify: str = "left",
-    font: Any = None,
+    font: str | pathlib.Path | None = None,
     layer: gt.LayerSpec = "WG",
     layers: Sequence[gt.LayerSpec] | None = None,
 ) -> gf.Component:

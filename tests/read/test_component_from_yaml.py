@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
 
 import pytest
 from gdsfactory.difftest import difftest
@@ -261,7 +261,7 @@ yaml_strings = dict(
 def test_gds_and_settings(
     yaml_key: str,
     data_regression: DataRegressionFixture,
-    gds_ref: Any,
+    gds_ref: Callable[..., None],
     check: bool = True,
 ) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""

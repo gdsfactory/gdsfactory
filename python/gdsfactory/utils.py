@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, TypeGuard
 
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._gdsf import Component
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
     import numpy as np
@@ -13,16 +14,11 @@ if TYPE_CHECKING:
     from gdsfactory.typings import ComponentSpec, Coordinates
 
 
-from typing import Any, TypeGuard
-
-from gdsfactory._gdsf import Component
-from gdsfactory._migration import mirrors
-
 __all__ = ["is_component_spec", "to_kdb_dpoints"]
 
 
 @mirrors("gdsfactory.utils.is_component_spec")
-def is_component_spec(obj: Any) -> TypeGuard[ComponentSpec]:
+def is_component_spec(obj: object) -> TypeGuard[ComponentSpec]:
     """Whether `obj` names, builds or is a component, as gdsfactory9's.
 
     Re-modeled: a gdsfactory10 `Component` is a spec; klayout's cell is not a concern.
@@ -51,7 +47,7 @@ def is_component_spec(obj: Any) -> TypeGuard[ComponentSpec]:
     },
 )
 def to_kdb_dpoints(
-    points: Coordinates | NDArray[np.floating[Any]],
+    points: Coordinates | NDArray[np.float64],
 ) -> Annotated[
     list[tuple[float, float]],
     MirrorTypeDivergence(

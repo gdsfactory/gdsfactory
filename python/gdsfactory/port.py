@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Annotated
+import csv
+import warnings
+from collections.abc import Callable, Iterable
+from functools import partial
+from typing import TYPE_CHECKING, Annotated, TypedDict
+
+import numpy as np
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
+from gdsfactory._gdsf import Port
+from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
-    from typing import Callable, Sequence
+    from collections.abc import Sequence
 
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
@@ -27,16 +34,6 @@ if TYPE_CHECKING:
         TPort,
     )
 
-
-import csv
-import warnings
-from functools import partial
-from typing import Any, TypedDict
-
-import numpy as np
-
-from gdsfactory._gdsf import Port
-from gdsfactory._migration import mirrors
 
 __all__ = [
     "Port",
@@ -81,7 +78,7 @@ class PortKwargs(TypedDict, total=False):
 
     layer: int
     port_type: str
-    cross_section: Any
+    cross_section: gt.CrossSectionSpec
     info: dict
 
 
@@ -213,10 +210,10 @@ def select_ports(
 
 
 def _select_by_cross_section(
-    ports: list[_gdsf.Port],
+    ports: _gdsf.Ports | list[_gdsf.Port],
     cross_section: gt.CrossSectionSpec | None = None,
-    **kwargs: Any,
-) -> Any:
+    **kwargs: object,
+) -> list[gf.Port]:
     """`select_ports` then filter by cross-section name, if given.
 
     The `select_ports_optical`/`_electrical`/`_placement` partials select by
@@ -247,7 +244,9 @@ select_ports_placement = partial(_select_by_cross_section, port_type="placement"
 """The placement ports, as gdsfactory's `partial(select_ports, port_type="placement")`."""
 
 
-def _renamed_copy(component: _gdsf.Component, renames: Any) -> _gdsf.Component:
+def _renamed_copy(
+    component: _gdsf.Component, renames: dict[str, str]
+) -> _gdsf.Component:
     """A copy of `component` with ports renamed by `{original: new}`.
 
     gdsfactory10 ports are read-only views, so a renamer returns a
@@ -280,7 +279,19 @@ class _RenamedPort:
         self.name = port.name
         self.name_original = port.name
 
-    def __getattr__(self, attribute: str) -> Any:
+    @property
+    def x(self) -> float:
+        return self.port.x
+
+    @property
+    def y(self) -> float:
+        return self.port.y
+
+    @property
+    def orientation(self) -> float:
+        return self.port.orientation
+
+    def __getattr__(self, attribute: str) -> object:
         return getattr(self.port, attribute)
 
 
@@ -290,7 +301,7 @@ def _direction_ports(ports: list[_gdsf.Port]) -> dict[str, list[_RenamedPort]]:
 
 
 def _rename_mapping(
-    ports: list[_gdsf.Port], function: Callable[..., Any], **kwargs: Any
+    ports: list[_gdsf.Port], function: Callable[..., None], **kwargs: object
 ) -> dict[str, str]:
     """`{original: new}` from `function(direction_ports, **kwargs)`, as
     gdsfactory9's renamers name the ports, without mutating a port."""
@@ -410,7 +421,7 @@ def _layer_tuple(layer: gt.LayerSpec) -> tuple[int, int]:
     return tuple(get_layer(layer))
 
 
-def _filters(**kwargs: Any) -> dict[str, Any]:
+def _filters(**kwargs: object) -> dict[str, object]:
     """The `select_ports` criteria actually given (gdsfactory9 forwards only
     what its caller passed, so a custom selector never sees the rest)."""
     return {name: value for name, value in kwargs.items() if value is not None}
@@ -418,16 +429,15 @@ def _filters(**kwargs: Any) -> dict[str, Any]:
 
 def _selected_renames(
     component: _gdsf.Component,
-    select_ports: Any,
-    function: Callable[..., Any],
+    select_ports: Callable[..., Sequence[gf.Port]] | None,
+    function: Callable[..., None],
     prefix: str,
-    layers_excluded: Any = None,
-    **kwargs: Any,
+    layers_excluded: Sequence[gt.LayerSpec] | None = None,
+    **kwargs: object,
 ) -> dict[str, str]:
     """`{original: new}` for `rename_ports_by_orientation`'s selection."""
-    if select_ports is None:
-        select_ports = globals()["select_ports"]
-    ports = list(select_ports(component.ports, **_filters(**kwargs)))
+    selector = globals()["select_ports"] if select_ports is None else select_ports
+    ports = list(selector(component.ports, **_filters(**kwargs)))
     if layers_excluded:
         excluded = {_layer_tuple(layer) for layer in layers_excluded}
         ports = [
@@ -509,8 +519,8 @@ def rename_ports_by_orientation(
 
 
 def _select_ports_optical_or_unspecified(
-    ports: list[_gdsf.Port], **kwargs: Any
-) -> list[Any]:
+    ports: list[_gdsf.Port], **kwargs: object
+) -> list[gf.Port]:
     """`select_ports_optical`, counting an `unspecified` port as optical."""
     return [
         port
@@ -592,8 +602,7 @@ def auto_rename_ports(
         [p.name for p in c.ports]
         ```
     """
-    criteria = dict(
-        layers_excluded=layers_excluded,
+    criteria: dict[str, object] = dict(
         layer=layer,
         suffix=suffix,
         orientation=orientation,
@@ -616,7 +625,9 @@ def auto_rename_ports(
     renames: dict[str, str] = {}
     for selector, group_prefix in groups:
         renames.update(
-            _selected_renames(component, selector, function, group_prefix, **criteria)
+            _selected_renames(
+                component, selector, function, group_prefix, layers_excluded, **criteria
+            )
         )
     return _renamed_copy(component, renames)
 
@@ -641,7 +652,9 @@ def _layer_prefix(layer: gt.LayerSpec, port: _gdsf.Port) -> str:
     return f"{layer[0]}_{layer[1]}_"
 
 
-def _renames_by_layer(ports: list[_gdsf.Port], function: Callable[..., Any]) -> Any:
+def _renames_by_layer(
+    ports: list[_gdsf.Port], function: Callable[..., None]
+) -> dict[str, str]:
     """`{original: new}` named per layer, `function` prefixing `<layer>_<datatype>_`."""
     by_layer: dict = {}
     for port in ports:
@@ -767,7 +780,7 @@ def deco_rename_ports(component_factory: ComponentFactory) -> ComponentFactory:
     import functools
 
     @functools.wraps(component_factory)
-    def auto_named_component_factory(*args: Any, **kwargs: Any) -> Any:
+    def auto_named_component_factory(*args: object, **kwargs: object) -> gf.Component:
         return auto_rename_ports(component_factory(*args, **kwargs))
 
     return auto_named_component_factory
@@ -873,9 +886,11 @@ def get_ports_facing(ports: Sequence[Port], direction: str = "W") -> list[Port]:
     return direction_ports[direction]
 
 
-def _orientation_buckets(ports: list[_gdsf.Port]) -> Any:
+def _orientation_buckets[P: _gdsf.Port | _RenamedPort](
+    ports: list[P],
+) -> dict[str, list[P]]:
     """Ports bucketed by the direction they face (E/N/W/S)."""
-    buckets = {"E": [], "N": [], "W": [], "S": []}
+    buckets: dict[str, list[P]] = {"E": [], "N": [], "W": [], "S": []}
     for port in ports:
         angle = port.orientation % 360
         if angle <= 45 or angle >= 315:
@@ -889,7 +904,7 @@ def _orientation_buckets(ports: list[_gdsf.Port]) -> Any:
     return buckets
 
 
-def _port_values(ports: list[_gdsf.Port]) -> Any:
+def _port_values(ports: Iterable[_gdsf.Port] | dict[str, _gdsf.Port]) -> list[gf.Port]:
     return list(ports.values()) if isinstance(ports, dict) else list(ports)
 
 
@@ -1073,7 +1088,7 @@ def port_array(
     layer: LayerSpec | None = None,
     port_type: str | None = None,
     cross_section: CrossSectionSpec | None = None,
-    info: Any = None,
+    info: dict[str, object] | None = None,
 ) -> list[Port]:
     """A list of ports placed in an array, as gdsfactory9's.
 
@@ -1229,14 +1244,14 @@ def select_ports_list(
     layer: LayerSpec | None = None,
     prefix: Annotated[str | None, MirrorAdded] = None,
     suffix: Annotated[str | None, MirrorAdded] = None,
-    orientation: Annotated[Any, MirrorAdded] = None,
+    orientation: Annotated[float | None, MirrorAdded] = None,
     width: Annotated[float | None, MirrorAdded] = None,
     layers_excluded: Sequence[tuple[int, int]] | None = None,
     port_type: str | None = None,
-    names: Annotated[Any, MirrorAdded] = None,
+    names: Annotated[Sequence[str] | None, MirrorAdded] = None,
     sort_ports: Annotated[bool, MirrorAdded] = False,
     clockwise: Annotated[bool, MirrorAdded] = True,
-) -> Ports:
+) -> list[_gdsf.Port]:
     """The selected ports, as `gf.port.select_ports_list`.
 
     gdsfactory9 forwards `**kwargs` to `select_ports`; gdsfactory10 names every
@@ -1377,12 +1392,12 @@ def sort_ports_counter_clockwise(ports: Sequence[TPort]) -> list[TPort]:
 )
 def to_dict(
     port: Annotated[
-        Any,
+        gf.Port,
         MirrorTypeDivergence(
             "gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])"
         ),
     ],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """A port as a dict, as `gf.port.to_dict`.
 
     Re-modeled: a gdsfactory10 port carries a cross-section, not a `layer`, so that
@@ -1393,7 +1408,7 @@ def to_dict(
         port: [type_divergence: gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])] Port to inspect or transform.
 
     Returns:
-        Result of type `dict[str, Any]`.
+        Port name, center, width, orientation, type and cross-section name.
 
     Example:
         ```gdsf

@@ -15,7 +15,6 @@
 import json
 import pathlib
 from pathlib import Path
-from typing import Any
 
 import klayout.db as db
 
@@ -139,7 +138,7 @@ def shapes() -> bytes:
     return data
 
 
-def dump(path: str | pathlib.Path) -> Any:
+def dump(path: str | pathlib.Path) -> object:
     layout = db.Layout()
     layout.read(str(path))
     rows = []

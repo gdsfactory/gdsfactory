@@ -206,6 +206,7 @@ def test_taper_cross_section_instance_matches_name() -> None:
         return gf.components.taper(width2=10, cross_section="_xs_4588")
 
     pdk = gf.get_active_pdk()
+    assert isinstance(pdk.cross_sections, dict)
     previous = pdk.cross_sections.get("_xs_4588")
     pdk.cross_sections["_xs_4588"] = _xs_4588
     try:

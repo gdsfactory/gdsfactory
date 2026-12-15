@@ -3,7 +3,6 @@
 import math
 import warnings
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -50,10 +49,10 @@ def _add_layer_ports(
     layers: Sequence[gt.LayerSpec],
     layer_to_port_orientations: dict[str, list[int]] | None = None,
     port_orientations: Sequence[int] | None = None,
-    layer_centres: Any = None,
-    layer_sizes: Any = None,
-    visited_layers: Any = None,
-    layer_refs: Any = None,
+    layer_centres: dict[tuple[int, int], float] | None = None,
+    layer_sizes: dict[tuple[int, int], tuple[float, float]] | None = None,
+    visited_layers: set[tuple[int, int]] | None = None,
+    layer_refs: dict[tuple[int, int], gf.Instance] | None = None,
 ) -> None:
     """Add `e1`..`eN` on each layer named in `layer_to_port_orientations`
     (suffixed with the layer when several layers carry ports), or the top
@@ -120,7 +119,9 @@ def _add_layer_ports(
         c.add_pin("pad", names)
 
 
-def _via_geometry(via_name: Any) -> Any:
+def _via_geometry(
+    via_name: gt.ComponentSpecOrComponent,
+) -> tuple[float, float, float]:
     """The `(xsize, ysize, enclosure)` a built via records, for a size check."""
     one = gf.get_cell(via_name)()
     return one.info["xsize"], one.info["ysize"], one.info["enclosure"]
@@ -130,9 +131,9 @@ def _fill_stack_via(
     c: gf.Component,
     width: float,
     height: float,
-    via_name: Any,
-    slot_horizontal: Any,
-    slot_vertical: Any,
+    via_name: gt.ComponentSpecOrComponent,
+    slot_horizontal: bool,
+    slot_vertical: bool,
 ) -> None:
     """Fill a `width` x `height` region with `via_name`, as gdsfactory9's
     `via_stack`: a grid of the via, or one slot per row/column when
@@ -165,15 +166,15 @@ def _stack(
     size_x: float,
     size_y: float,
     layers: Sequence[gt.LayerSpec],
-    vias: Any,
+    vias: Sequence[gt.ComponentSpecOrComponent | None],
     layer_to_port_orientations: dict[str, list[int]] | None = None,
-    port_orientations: Sequence[int] = (180, 90, 0, 270),
+    port_orientations: Sequence[int] | None = (180, 90, 0, 270),
     layer_offsets: Sequence[float] | None = None,
     correct_size: bool = False,
     slot_horizontal: bool = False,
     slot_vertical: bool = False,
     *,
-    compass: Any,
+    compass: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """A stack of `layers`, each a `compass` plate grown by its
     `layer_offsets` entry, joined by the `vias` at the same indices (`None`
@@ -255,7 +256,7 @@ def via_stack(
     correct_size: bool = False,
     slot_horizontal: bool = False,
     slot_vertical: bool = False,
-    port_orientations: Sequence[int] = (180, 90, 0, 270),
+    port_orientations: Sequence[int] | None = (180, 90, 0, 270),
     *,
     compass: gt.ComponentSpecOrComponent,
 ) -> gf.Component:

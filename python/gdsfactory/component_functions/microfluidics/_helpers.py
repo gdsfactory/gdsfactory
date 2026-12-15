@@ -1,6 +1,6 @@
 """microfluidics._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -12,7 +12,7 @@ from gdsfactory.component_functions.layers import get_layer
 
 def _ports(
     c: gf.Component,
-    lay: Any,
+    lay: gt.LayerSpec,
     ports: list[tuple[float, float, float, float]],
     port_type: str | None,
 ) -> None:
@@ -25,7 +25,11 @@ def _ports(
 
 
 def _reservoirs(
-    c: gf.Component, lay: Any, centres: Any, radius: float, n_points: int
+    c: gf.Component,
+    lay: gt.LayerSpec,
+    centres: Sequence[tuple[float, float]],
+    radius: float,
+    n_points: int,
 ) -> None:
     if radius <= 0:
         return
@@ -44,15 +48,15 @@ def _reservoirs(
 
 def _junction(
     name: str,
-    main_width: Any,
-    branch_width: Any,
-    main_length: Any,
-    branch_length: Any,
-    reservoir_radius: Any,
+    main_width: float,
+    branch_width: float,
+    main_length: float,
+    branch_length: float,
+    reservoir_radius: float,
     n_reservoir_points: int,
     layer: "gt.LayerSpec",
     port_type: str | None,
-    branches: Any,
+    branches: Sequence[int],
 ) -> gf.Component:
     """A main channel centred on the origin with branches up (`branches`
     including 1) and down (-1)."""

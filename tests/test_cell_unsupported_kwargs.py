@@ -7,13 +7,13 @@ call. Runs under `just python-test`.
 
 import pathlib
 import warnings
-from typing import Any
+from collections.abc import Callable
 
 import gdsfactory as gf
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
-def _cell(**kwargs: Any) -> Any:
+def _cell(**kwargs: object) -> Callable[..., gf.Component]:
     @gf.cell(**kwargs)
     def made(length: "float" = 1.0) -> gf.Component:
         component = gf.Component("made")
@@ -71,8 +71,8 @@ def test_honored_arguments_do_not_warn(tmp_path: pathlib.Path) -> None:
         warnings.simplefilter("always")
 
         @gf.cell
-        def bare(length: "float" = 1.0) -> None:
-            return None
+        def bare(length: "float" = 1.0) -> gf.Component:
+            return gf.Component()
 
         @gf.cell(
             symbol="straight",
@@ -80,8 +80,8 @@ def test_honored_arguments_do_not_warn(tmp_path: pathlib.Path) -> None:
             tags=("bends",),
             basename="b",
         )
-        def full(length: "float" = 1.0) -> None:
-            return None
+        def full(length: "float" = 1.0) -> gf.Component:
+            return gf.Component()
 
     assert [str(w.message) for w in caught] == []
     assert bare is not None and full is not None

@@ -4,7 +4,6 @@ import pathlib
 import re
 from collections.abc import Callable
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -51,7 +50,7 @@ skip_test = {
 cells_to_test = sorted(set(cells.keys()) - skip_test)
 
 
-default_container_arguments: dict[str, dict[str, Any]] = dict(
+default_container_arguments: dict[str, dict[str, object]] = dict(
     bbox=dict(component="mmi1x2", layer="SLAB90"),
     pack_doe=dict(doe="mmi1x2", settings=dict(length_mmi=(100, 200))),
     pack_doe_grid=dict(doe="mmi1x2", settings=dict(length_mmi=(100, 200))),
@@ -69,14 +68,14 @@ default_container_arguments: dict[str, dict[str, Any]] = dict(
 )
 
 # Arguments that are components, so they are built once the PDK is active.
-default_component_arguments: dict[str, Callable[[], dict[str, Any]]] = dict(
+default_component_arguments: dict[str, Callable[[], dict[str, object]]] = dict(
     bendu_double=lambda: dict(component=gf.c.mmi2x2()),
     straight_double=lambda: dict(component=gf.c.mmi2x2()),
 )
 
 
 @pytest.fixture(params=cells_to_test)
-def component_name(request: pytest.FixtureRequest) -> Any:
+def component_name(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
@@ -166,7 +165,7 @@ def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
 _ADDRESS = re.compile(r"@[0-9a-f]{16,}")
 
 
-def _canonical_settings(value: Any) -> Any:
+def _canonical_settings(value: object) -> object:
     """Settings compared without a child's content address.
 
     A child a factory realizes is named by its factory and parameters now, where
@@ -204,4 +203,5 @@ def test_settings(component_name: str, data_regression: DataRegressionFixture) -
         expected = yaml.safe_load(recorded.read_text()) or {}
         if _canonical_settings(expected) == _canonical_settings(settings):
             return
+    assert isinstance(settings, dict)
     data_regression.check(settings)

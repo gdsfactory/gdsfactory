@@ -9,6 +9,8 @@ import pytest
 def test_schematic_cell() -> None:
     def my_straight_schematic(width: float = 1.1, length: float = 3.5) -> gf.Schematic:
         s = gf.Schematic()
+        assert hasattr(s, "info") and isinstance(s.info, dict)
+        assert hasattr(s, "create_port") and callable(s.create_port)
         s.info["c"] = 5
         s.create_port("o1", "strip", x=0, y=0, orientation=180)
         s.create_port("o2", "strip", x=length, y=0, orientation=0)
@@ -28,6 +30,7 @@ def test_schematic_cell() -> None:
     c = my_straight(1.1, 5)
     # bug in kfactory
     # assert schematic == c.schematic
+    assert hasattr(c, "cell_index") and callable(c.cell_index)
     assert c.cell_index() == gf.kcl.layout.cell("my_straight_W1p1_L5").cell_index()
 
 

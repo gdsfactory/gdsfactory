@@ -1,7 +1,5 @@
 """mmis.mmi1x2_with_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import numpy as np
 
 import gdsfactory as gf
@@ -12,7 +10,7 @@ from gdsfactory.component_functions._geometry import straight_points, sweep_vary
 __all__ = ["mmi1x2_with_sbend", "mmi_widths"]
 
 
-def _mmi_widths() -> tuple[Any, ...]:
+def _mmi_widths() -> tuple[float, ...]:
     """The `mmi1x2_with_sbend` core profile: gdsfactory9's cubic interpolation of
     its 13 widths, sampled at 100 points."""
     base = np.array([0.5, 0.5, 0.6, 0.7, 0.9, 1.26, 1.4, 1.4, 1.4, 1.4, 1.31, 1.2, 1.2])

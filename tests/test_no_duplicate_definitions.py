@@ -72,6 +72,7 @@ def test_preset_profile_is_named_after_its_function() -> None:
     assert profile.name == "strip"
     assert gf.cross_section.strip(name="custom").name == "custom"
     # The qualified name stays the store key the profile is referenced by.
+    assert profile.reference is not None
     assert profile.reference["definition"] == "gdsfactory.cross_section.presets.strip"
 
 

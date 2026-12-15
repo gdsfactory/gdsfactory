@@ -1,7 +1,6 @@
 """mzis.mzi_lattice: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -64,7 +63,7 @@ def mzi_lattice(
     def stage(
         splitter: gt.ComponentSpecOrComponent,
         combiner: gt.ComponentSpecOrComponent,
-        with_splitter: Any,
+        with_splitter: bool,
         delta_length: float,
     ) -> gf.Component:
         return gf.get_component(
@@ -197,9 +196,9 @@ def mzi_lattice_mmi(
         )
 
     def stage(
-        splitter_component: Any,
+        splitter_component: gt.ComponentSpecOrComponent,
         combiner: gt.ComponentSpecOrComponent,
-        with_splitter: Any,
+        with_splitter: bool,
         delta_length: float,
     ) -> gf.Component:
         return gf.get_component(

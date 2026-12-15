@@ -11,7 +11,7 @@ from __future__ import annotations
 import functools
 import inspect
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, overload
 
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component, CrossSection
@@ -19,8 +19,13 @@ from gdsfactory._session import _store
 from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
 from gdsfactory.typings import LayerSpec as _LayerSpec
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
-def _canonical_arguments(bound: inspect.BoundArguments, param_specs: Any) -> None:
+
+def _canonical_arguments(
+    bound: inspect.BoundArguments, param_specs: Sequence[tuple[str, str, bool, object]]
+) -> None:
     """Give the body the values its call key names:
     `10.0` for a float parameter given `10`, `10` for an int one given
     `10.0`, as the store canonicalizes them."""
@@ -132,13 +137,13 @@ class _Default:
     __slots__ = ("factory", "args", "keywords")
 
     def __init__(
-        self, factory: Callable[..., Any], *args: Any, **keywords: Any
+        self, factory: Callable[..., object], *args: object, **keywords: object
     ) -> None:
         self.factory = factory
         self.args = args
         self.keywords = keywords
 
-    def resolve(self) -> Any:
+    def resolve(self) -> object:
         return self.factory(*self.args, **self.keywords)
 
     def __repr__(self) -> str:
@@ -147,7 +152,15 @@ class _Default:
         return f"<default {name}{tail}>"
 
 
-def _param(value: Any) -> Any:
+@overload
+def _param(value: Component | CrossSection) -> dict[str, object]: ...
+
+
+@overload
+def _param(value: object) -> object: ...
+
+
+def _param(value: object) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
@@ -289,7 +302,7 @@ class Range:
     def __repr__(self) -> str:
         return f"gdsfactory.Range({self.min}, {self.max})"
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         return (
             isinstance(other, Range) and self.min == other.min and self.max == other.max
         )
@@ -300,7 +313,7 @@ class Range:
         return hash((self.min, self.max))
 
 
-def _annotation_type(annotation: Any) -> str | None:
+def _annotation_type(annotation: object) -> str | None:
     """The base type an annotation names, unwrapping ``Annotated[...]``.
 
     The bounds an ``Annotated`` carries are the scanner's to read; the runtime

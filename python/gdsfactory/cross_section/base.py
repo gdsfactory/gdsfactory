@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING
 
 from gdsfactory._gdsf import CrossSection, LayerValue
 from gdsfactory.kf import AsymmetricCrossSection, SymmetricCrossSection
+
+if TYPE_CHECKING:
+    import numpy as np
+
+    import gdsfactory.typings as gt
+
 
 __all__ = [
     "AsymmetricCrossSection",
@@ -37,9 +43,8 @@ __all__ = [
 # `(LayerSpec, min, max)` tuple, where the layer is a PDK name.
 # A band accepts a layer spec on input and stores a resolved pair.
 SectionSpec = tuple[tuple[int, int] | str | int | LayerValue, float, float]
-Sections = Sequence[SectionSpec]
 CrossSectionFactory = Callable[..., CrossSection]
-CrossSectionSpec = CrossSection | str | dict[str, Any] | CrossSectionFactory
+CrossSectionSpec = CrossSection | str | dict[str, object] | CrossSectionFactory
 
 
 @dataclass(frozen=True)
@@ -60,15 +65,18 @@ class Section:
     width: float = 0.0
     offset: float = 0.0
     insets: tuple[float, float] | None = None
-    layer: Any = "WG"
-    port_names: tuple[Any, Any] = (None, None)
+    layer: gt.LayerSpec = "WG"
+    port_names: tuple[str | None, str | None] = (None, None)
     port_types: tuple[str, str] | None = None
     name: str | None = None
     hidden: bool = False
     simplify: float | None = None
     skip_transition: bool = False
-    width_function: Any = None
-    offset_function: Any = None
+    width_function: Callable[[float], float] | None = None
+    offset_function: Callable[[float], float] | None = None
+
+
+Sections = Sequence[Section | SectionSpec]
 
 
 @dataclass(frozen=True)
@@ -81,7 +89,7 @@ class ComponentAlongPath:
 
     """
 
-    component: Any
+    component: gt.ComponentSpecOrComponent
     spacing: float
     padding: float = 0.0
     offset: float = 0.0
@@ -91,22 +99,22 @@ class ComponentAlongPath:
 class Transition:
     """Waveguide information to extrude a path between two cross-sections."""
 
-    cross_section1: Any = None
-    cross_section2: Any = None
-    width_type: Any = "sine"
-    offset_type: Any = "sine"
+    cross_section1: gt.CrossSectionSpec | None = None
+    cross_section2: gt.CrossSectionSpec | None = None
+    width_type: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    offset_type: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
 
 
 @dataclass
 class TransitionAsymmetric:
     """A transition with independent lower/upper edge width and offset types."""
 
-    cross_section1: Any = None
-    cross_section2: Any = None
-    width_type1: Any = "sine"
-    width_type2: Any = "sine"
-    offset_type1: Any = "sine"
-    offset_type2: Any = "sine"
+    cross_section1: gt.CrossSectionSpec | None = None
+    cross_section2: gt.CrossSectionSpec | None = None
+    width_type1: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    width_type2: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    offset_type1: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
+    offset_type2: str | Callable[[np.ndarray, float, float], np.ndarray] = "sine"
 
 
 # gdsfactory's extrusion-time cladding defaults: none at the cross-section

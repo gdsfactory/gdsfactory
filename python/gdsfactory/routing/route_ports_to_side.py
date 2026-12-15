@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
+
+import numpy as np
+from numpy.typing import NDArray
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
+from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence, mirrors
+
+from .route_bundle import route_bundle
 
 if TYPE_CHECKING:
-    from typing import Any, Literal, Sequence
+    from typing import Literal, Sequence
 
     from gdsfactory._gdsf import Component
-    from gdsfactory._materializers import Spine
+    from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import (
         ComponentSpec,
         Coordinates,
@@ -20,13 +25,6 @@ if TYPE_CHECKING:
         Ports,
     )
 
-
-import numpy as np
-from numpy.typing import NDArray
-
-from gdsfactory._migration import mirrors
-
-from .route_bundle import route_bundle
 
 __all__ = [
     "route_ports_to_side",
@@ -126,20 +124,20 @@ def route_ports_to_side(
     extend_top: Annotated[float, MirrorAdded] = 0.0,
     extend_left: Annotated[float, MirrorAdded] = 0.0,
     extend_right: Annotated[float, MirrorAdded] = 0.0,
-    y0_bottom: Annotated[Any, MirrorAdded] = None,
-    y0_top: Annotated[Any, MirrorAdded] = None,
-    x0_left: Annotated[Any, MirrorAdded] = None,
-    x0_right: Annotated[Any, MirrorAdded] = None,
+    y0_bottom: Annotated[float | None, MirrorAdded] = None,
+    y0_top: Annotated[float | None, MirrorAdded] = None,
+    x0_left: Annotated[float | None, MirrorAdded] = None,
+    x0_right: Annotated[float | None, MirrorAdded] = None,
     backward_port_side_split_index: Annotated[int, MirrorAdded] = 0,
     start_straight_length: Annotated[float, MirrorAdded] = 0.01,
-    dx_start: Annotated[Any, MirrorAdded] = None,
-    dy_start: Annotated[Any, MirrorAdded] = None,
+    dx_start: Annotated[float | None, MirrorAdded] = None,
+    dy_start: Annotated[float | None, MirrorAdded] = None,
     bend: Annotated[ComponentSpec | None, MirrorAdded] = None,
     straight: Annotated[ComponentSpec | None, MirrorAdded] = None,
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
     bboxes: Annotated[tuple[float, ...], MirrorAdded] = (),
     sort_ports: Annotated[bool, MirrorAdded] = False,
-    config: Annotated[Any, MirrorAdded] = None,
+    config: Annotated[dict[str, object] | None, MirrorAdded] = None,
     waypoints: Coordinates | None = None,
     steps: Sequence[dict[str, float]] | None = None,
     start_angles: float | Sequence[float] | None = None,
@@ -148,7 +146,7 @@ def route_ports_to_side(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Annotated[
-    tuple[list[Spine], NDArray[np.float64]],
+    tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
         "gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]"
     ),
@@ -359,7 +357,7 @@ def route_ports_to_x(
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
     bboxes: Annotated[tuple[float, ...], MirrorAdded] = (),
     sort_ports: Annotated[bool, MirrorAdded] = False,
-    config: Annotated[Any, MirrorAdded] = None,
+    config: Annotated[dict[str, object] | None, MirrorAdded] = None,
     waypoints: Coordinates | None = None,
     steps: Sequence[dict[str, float]] | None = None,
     start_angles: float | Sequence[float] | None = None,
@@ -368,7 +366,7 @@ def route_ports_to_x(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Annotated[
-    tuple[list[Spine], NDArray[np.float64]],
+    tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
@@ -492,7 +490,9 @@ def route_ports_to_x(
     routes = []
     new_ports = []
 
-    def add_port(port: _gdsf.Port, y: float, ssl: Any = start_straight_length) -> None:
+    def add_port(
+        port: _gdsf.Port, y: float, ssl: float = start_straight_length
+    ) -> None:
         if side == "west":
             new_angle = 0
         elif side == "east":
@@ -621,7 +621,7 @@ def route_ports_to_y(
     end_straight_length: Annotated[float, MirrorAdded] = 0.0,
     bboxes: Annotated[tuple[float, ...], MirrorAdded] = (),
     sort_ports: Annotated[bool, MirrorAdded] = False,
-    config: Annotated[Any, MirrorAdded] = None,
+    config: Annotated[dict[str, object] | None, MirrorAdded] = None,
     waypoints: Coordinates | None = None,
     steps: Sequence[dict[str, float]] | None = None,
     start_angles: float | Sequence[float] | None = None,
@@ -630,7 +630,7 @@ def route_ports_to_y(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Annotated[
-    tuple[list[Spine], NDArray[np.float64]],
+    tuple[list[PlacedRoute], NDArray[np.float64]],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
@@ -767,7 +767,9 @@ def route_ports_to_y(
     routes = []
     new_ports = []
 
-    def add_port(port: _gdsf.Port, x: float, ssl: Any = start_straight_length) -> None:
+    def add_port(
+        port: _gdsf.Port, x: float, ssl: float = start_straight_length
+    ) -> None:
         if side == "south":
             new_angle = 90
         elif side == "north":

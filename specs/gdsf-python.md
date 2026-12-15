@@ -2092,6 +2092,13 @@ not every import used internally. Migration-only modules export nothing;
 explicit lookups still explain removed names. The export regression imports
 each public module and resolves every listed name.
 
+The `cell` and `xsection` decorator overloads use parameter specifications
+to carry the factory's arguments and protocols to describe the metadata
+attached by the decorator. A directly imported factory therefore retains its
+signature. The lazy `gf.c` lookup exposes a common cell protocol for dynamically
+named factories, not per-name argument lists. Categories and non-cell helpers
+have explicit type-only imports so they do not force eager runtime imports.
+
 From the repository root:
 
 ```sh

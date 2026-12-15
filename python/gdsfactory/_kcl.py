@@ -8,7 +8,7 @@ drops the Rust fingerprint cache.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Annotated, Any, Iterator
+from typing import Annotated, Iterator
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import MirrorTypeDivergence, mirrors
@@ -26,7 +26,7 @@ __all__ = ["clear_cache", "kcl", "temporary_kcl"]
 def temporary_kcl(
     name: str,
 ) -> Annotated[
-    Iterator[Any],
+    Iterator[_gdsf.Session],
     MirrorTypeDivergence(
         "gdsfactory10 yields a lightweight stub context instead of gdsfactory9's Iterator[kf.KCLayout]"
     ),
@@ -40,7 +40,7 @@ def temporary_kcl(
         name: Optional component or cell name.
 
     Yields:
-        [type_divergence: gdsfactory10 yields a lightweight stub context instead of gdsfactory9's Iterator[kf.KCLayout]] Yielded `Iterator[Any]` context.
+        [type_divergence: gdsfactory10 yields a lightweight stub context instead of gdsfactory9's Iterator[kf.KCLayout]] Yielded `Iterator[Session]` context.
 
     Example:
         ```gdsf
@@ -70,7 +70,8 @@ def temporary_kcl(
 )
 def clear_cache(
     kcl: Annotated[
-        Any, MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout")
+        _gdsf.KCLayout | _gdsf.Session | None,
+        MirrorTypeDivergence("gdsfactory10 has no kfactory KCLayout"),
     ] = None,
 ) -> None:
     """Drop gdsfactory10's in-process caches, as gdsfactory9's `clear_cache`.

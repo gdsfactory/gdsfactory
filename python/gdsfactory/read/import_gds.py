@@ -8,22 +8,20 @@ resolution options that cannot fire there; gdsfactory10 reads each file on its o
 from __future__ import annotations
 
 import pathlib
+import typing
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorRemoved
+from gdsfactory._gdsf import read_gds
+from gdsfactory._migration import MirrorRemoved, mirrors
+from gdsfactory._removed import module_getattr, removed
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import gdsfactory as gf
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import PostProcesses
 
-
-from typing import Any
-
-from gdsfactory._gdsf import read_gds
-from gdsfactory._migration import mirrors
-from gdsfactory._removed import module_getattr, removed
 
 __all__ = [
     "import_gds",
@@ -135,7 +133,9 @@ def import_gds(
     return component
 
 
-def import_oas(oaspath: Any, cellname: str | None = None) -> Any:
+def import_oas(
+    oaspath: str | pathlib.Path, cellname: str | None = None
+) -> gf.Component:
     """Read an OASIS file and return a cell (a gdsfactory10 addition: gdsfactory9 has
     no OASIS-named reader).
 
@@ -243,5 +243,5 @@ removed(
 )
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> typing.Never:
     return module_getattr(__name__, name)

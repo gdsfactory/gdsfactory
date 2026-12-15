@@ -8,12 +8,14 @@ one transform model.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, overload
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
 
-from gdsfactory import _gdsf
 
 # Database units of a micron: the default 1 nm grid.
 _NM = 1000
@@ -55,7 +57,13 @@ class _Trans:
     def disp(self) -> tuple[int, int]:
         return (self.x, self.y)
 
-    def __mul__(self, other: Any) -> Any:
+    @overload
+    def __mul__(self, other: _Trans) -> _Trans: ...
+
+    @overload
+    def __mul__(self, other: tuple[int, int]) -> tuple[int, int]: ...
+
+    def __mul__(self, other: _Trans | tuple[int, int]) -> _Trans | tuple[int, int]:
         if isinstance(other, _Trans):
             x, y = _rotate(self.angle, other.x, other.y)
             return _Trans(self.x + x, self.y + y, (self.angle + other.angle) % 4)
@@ -73,12 +81,14 @@ class _Trans:
 
 
 def _is_placement_port(
-    value: _gdsf.Port | tuple[float, float, float],
-) -> TypeIs[_gdsf.Port]:
+    value: _gdsf.Port | SimpleNamespace | tuple[float, float, float],
+) -> TypeIs[_gdsf.Port | SimpleNamespace]:
     return hasattr(value, "x") and hasattr(value, "y")
 
 
-def _trans_of(port: _gdsf.Port | _Trans | tuple[float, float, float]) -> _Trans:
+def _trans_of(
+    port: _gdsf.Port | SimpleNamespace | _Trans | tuple[float, float, float],
+) -> _Trans:
     """A port's transform in dbu: a `Port`/placement port, `(x, y, angle)`, or a `_Trans`."""
     if isinstance(port, _Trans):
         return port

@@ -19,8 +19,10 @@ Pre-commit runs `ruff check` and `ruff format` on Python files, type stubs and
 notebooks. Both exclude `vendor/` and `python/gdsfactory/_gdsf.pyi` so that the
 committed extension stub matches its generator. Ruff checks syntax, Pyflakes,
 import order, unused `noqa` directives and function annotations, including tests
-and fixtures. Explicit
-`Any` is allowed for dynamic APIs. A test of inference without an annotation
+and fixtures. Explicit `Any` is confined to the generated extension stub and
+the `kdb.py` and `kf.py` compatibility stubs. Ruff checks signatures with `ANN401`
+and bans `typing.Any` and `typing_extensions.Any` with `TID251` so aliases
+and nested annotations cannot bypass the signature rule. A test of inference without an annotation
 leaves its input unannotated on purpose.
 
 The Python 3.12 job also runs `uv run --locked ty check` with the SDK's locked

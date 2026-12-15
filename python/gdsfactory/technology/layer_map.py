@@ -17,15 +17,15 @@ any object, so a class statement yields a map.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
+from typing import TYPE_CHECKING
 
 from gdsfactory._gdsf import LayerMap as _LayerMap
 from gdsfactory._gdsf import LayerValue
 from gdsfactory._migration import mirrors
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
 
 __all__ = ["Layer", "LayerMap", "LayerValue", "lyp_to_dataclass"]
 
@@ -61,8 +61,8 @@ class _LayerMapMeta(type):
         mcls: type[_LayerMapMeta],
         name: str,
         bases: tuple[type, ...],
-        namespace: dict[str, Any],
-        **kwargs: Any,
+        namespace: dict[str, object],
+        **kwargs: object,
     ) -> type | _LayerMap:
         if bases:
             return _LayerMap(name, **_layer_pairs(namespace))
@@ -73,7 +73,7 @@ class _LayerMapMeta(type):
     def __call__(cls, *args: str, **kwargs: Layer) -> _LayerMap:
         return _LayerMap(*args, **kwargs)
 
-    def __instancecheck__(cls, instance: Any) -> bool:
+    def __instancecheck__(cls, instance: object) -> bool:
         return isinstance(instance, _LayerMap)
 
 

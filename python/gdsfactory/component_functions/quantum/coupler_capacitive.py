@@ -1,7 +1,5 @@
 """quantum.coupler_capacitive: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
@@ -13,15 +11,15 @@ __all__ = ["coupler_capacitive", "coupler_interdigital", "coupler_tunable"]
 
 def _pads_and_feeds(
     c: gf.Component,
-    pad_width: Any,
-    pad_height: Any,
+    pad_width: float,
+    pad_height: float,
     gap: float,
-    feed_width: Any,
-    feed_length: Any,
+    feed_width: float,
+    feed_length: float,
     layer: gt.LayerSpec,
     port_type: str = "electrical",
     *,
-    rectangle: Any,
+    rectangle: gt.ComponentSpecOrComponent,
 ) -> None:
     """Two pads `gap` apart about the origin, each fed from outside; ports
     `left` and `right` at the feeds' ends."""

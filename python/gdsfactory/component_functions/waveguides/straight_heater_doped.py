@@ -1,7 +1,5 @@
 """waveguides.straight_heater_doped: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
-
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions.xsections import (
@@ -109,7 +107,7 @@ def straight_heater_doped_rib(
         and the flatten only changes the hierarchy.
     """
 
-    def snap(value: Any) -> Any:
+    def snap(value: float) -> float:
         return round(value * 1000) / 1000
 
     c = gf.Component("straight_heater_doped_rib")

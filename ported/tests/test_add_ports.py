@@ -34,7 +34,7 @@ def test_add_ports_from_pins() -> None:
 
 class TestAddPortWithKwargs:
     @pytest.fixture
-    def component_and_ref(self) -> tuple[gf.Component, gf.ComponentReference]:
+    def component_and_ref(self) -> tuple[gf.Component, gf.Instance]:
         c = gf.Component()
         straight_ref = c << gf.components.straight()
         return c, straight_ref
@@ -46,7 +46,7 @@ class TestAddPortWithKwargs:
         "layer+width reference"
     )
     def test_cross_section(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         xs = gf.cross_section.strip()
@@ -65,7 +65,7 @@ class TestAddPortWithKwargs:
         "layer+width reference"
     )
     def test_port_type_and_cross_section(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         c, straight_ref = component_and_ref
         xs = gf.cross_section.metal1()
@@ -89,7 +89,7 @@ class TestAddPortWithKwargs:
         "layer+width reference"
     )
     def test_preserves_cross_section_spec_string(
-        self, component_and_ref: tuple[gf.Component, gf.ComponentReference]
+        self, component_and_ref: tuple[gf.Component, gf.Instance]
     ) -> None:
         """Regression test for #4459.
 

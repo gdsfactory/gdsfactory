@@ -7,7 +7,6 @@ import os
 import pathlib
 import warnings
 from collections.abc import Iterator
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -23,7 +22,7 @@ from gdsfactory.read.import_gds import import_gds, import_gds_multiple_top_cells
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error() -> Iterator[Any]:
+def _divergence_is_an_error() -> Iterator[None]:
     with warnings.catch_warnings():
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
@@ -77,7 +76,9 @@ def test_a_shared_net_is_not_policed() -> None:
 
 
 @pytest.mark.parametrize("namer", [SmartNamer, CountedNamer])
-def test_instance_namer_names_as_gdsfactory(namer: Any) -> None:
+def test_instance_namer_names_as_gdsfactory(
+    namer: type[SmartNamer] | type[CountedNamer],
+) -> None:
     netlist = get_netlist(
         _chain(3), instance_namer=namer(function_namer), on_dangling_port="ignore"
     )
@@ -98,11 +99,16 @@ def test_component_namer_function_namer_gives_the_leaf() -> None:
 
 
 def test_serialization_max_digits_rounds_settings() -> None:
-    def lengths(length: float, **kwargs: Any) -> list[Any]:
+    def lengths(length: float, **kwargs: object) -> list[float]:
         c = gf.Component()
         c << gf.components.straight(length=length)
         netlist = get_netlist(c, on_dangling_port="ignore", **kwargs)
-        return [inst["settings"]["length"] for inst in netlist["instances"].values()]
+        result = []
+        for inst in netlist["instances"].values():
+            settings = inst["settings"]
+            assert isinstance(settings, dict)
+            result.append(settings["length"])
+        return result
 
     # A deliberate divergence: the default (None) keeps every digit; 9.51's
     # default of 3 digits gives [1.235].
@@ -194,7 +200,7 @@ def test_import_gds_runs_post_process(tmp_path: pathlib.Path) -> None:
 
 @pytest.mark.parametrize("name", ["rename_duplicated_cells", "skip_new_cells"])
 def test_import_gds_drops_the_klayout_conflict_options(
-    tmp_path: pathlib.Path, name: Any
+    tmp_path: pathlib.Path, name: str
 ) -> None:
     path = _two_top_cells(tmp_path)
     top = sorted(import_gds_multiple_top_cells(path))[0]

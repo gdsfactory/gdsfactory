@@ -2,31 +2,32 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any, Literal, overload
+import json
+import os
+import tempfile
+import typing
+from typing import TYPE_CHECKING, Annotated, Literal, overload
 
-from gdsfactory import _gdsf
+from gdsfactory import _gdsf, _session
+from gdsfactory._gdsf import klayout_sync as _klayout_sync
+from gdsfactory._gdsf import render_png as _render_png
 from gdsfactory._migration import (
     GdsfDivergenceWarning,
     MirrorAdded,
     MirrorTypeDivergence,
+    mirrors,
 )
-
-if TYPE_CHECKING:
-    import gdsfactory.typings as gt
-    from gdsfactory.technology.layer_stack import LayerStack
-
-
-import json
-import os
-import tempfile
-
-from gdsfactory import _session
-from gdsfactory._gdsf import klayout_sync as _klayout_sync
-from gdsfactory._gdsf import render_png as _render_png
-from gdsfactory._migration import mirrors
 from gdsfactory._session import _store
 from gdsfactory._version import __version__
 from gdsfactory._write import _write_layout, write_gds
+
+if TYPE_CHECKING:
+    import collections.abc
+    import socket
+
+    import gdsfactory.typings as gt
+    from gdsfactory.technology import LayerStack, LayerViews
+
 
 _KLAYOUT_ONLY = ("lyrdb", "l2n", "technology", "file_format")
 
@@ -51,7 +52,7 @@ def show(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
     target: Annotated[Literal["gdsf", "klayout", "matplotlib"], MirrorAdded] = "gdsf",
-    layer_stack: Annotated[LayerStack | None, MirrorAdded] = None,
+    layer_stack: Annotated[str | os.PathLike[str] | None, MirrorAdded] = None,
     wait: Annotated[bool, MirrorAdded] = False,
     connectivity: Annotated[bool | None, MirrorAdded] = None,
     lyrdb: Annotated[
@@ -172,9 +173,9 @@ def show(
 def _show_gdsf(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
-    layer_stack: Any = None,
+    layer_stack: str | os.PathLike[str] | None = None,
     wait: bool = False,
-    connectivity: Any = None,
+    connectivity: bool | dict[str, object] | None = None,
 ) -> str:
     """The `"gdsf"` target: a running host on the same project, else the viewer."""
     cell = _stored_cell_name(component)
@@ -215,7 +216,7 @@ def _stored_cell_name(
     return component.cell_name()
 
 
-def _store_holds(key: int, store_path: Any = None) -> bool:
+def _store_holds(key: int, store_path: str | None = None) -> bool:
     """Whether the store `store_path` (the current store when `None`) holds `key`.
 
     A component built from another library (`gf.c.*` in a project whose
@@ -244,9 +245,9 @@ def _store_holds(key: int, store_path: Any = None) -> bool:
 def _show_standalone(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
-    layer_stack: Any = None,
+    layer_stack: str | os.PathLike[str] | None = None,
     wait: bool = False,
-    connectivity: Any = None,
+    connectivity: bool | dict[str, object] | None = None,
 ) -> str:
     """Open `component` in the `gdsf-viewer` binary."""
     from ._viewer_connectivity import viewer_connectivity
@@ -305,7 +306,7 @@ def _app_show_realization(cell: str, *, store_path: str | None = None) -> bool:
     port = app.get("port")
     if not isinstance(port, int):
         return False
-    args: dict[str, Any] = {"realization": cell}
+    args: dict[str, object] = {"realization": cell}
     if library:
         args["library"] = library
     try:
@@ -316,7 +317,19 @@ def _app_show_realization(cell: str, *, store_path: str | None = None) -> bool:
     return True
 
 
-def _mcp_tool_call(stream: Any, name: str, arguments: dict[str, Any]) -> Any:
+class _ToolResult(typing.TypedDict, total=False):
+    content: list[dict[str, str]]
+    isError: bool
+
+
+class _Reply(typing.TypedDict, total=False):
+    result: _ToolResult
+    error: dict[str, str]
+
+
+def _mcp_tool_call(
+    stream: socket.socket, name: str, arguments: dict[str, object]
+) -> _ToolResult | None:
     """One MCP `tools/call` over a newline-delimited JSON-RPC stream.
 
     The host serves an MCP server on the socket;
@@ -324,10 +337,10 @@ def _mcp_tool_call(stream: Any, name: str, arguments: dict[str, Any]) -> Any:
     """
     buffer = b""
 
-    def send(message: dict[str, Any]) -> None:
+    def send(message: dict[str, object]) -> None:
         stream.sendall((json.dumps(message) + "\n").encode("utf-8"))
 
-    def receive() -> Any:
+    def receive() -> _Reply:
         nonlocal buffer
         while b"\n" not in buffer:
             chunk = stream.recv(65536)
@@ -375,7 +388,7 @@ def _mcp_tool_call(stream: Any, name: str, arguments: dict[str, Any]) -> Any:
     return result
 
 
-def _tool_error_message(result: Any) -> str:
+def _tool_error_message(result: _ToolResult) -> str:
     """The text of an MCP tool-error result, else a generic refusal."""
     for block in result.get("content") or ():
         if (
@@ -512,6 +525,11 @@ _LAYOUT_MIME = "application/vnd.gdsf.layout+json"
 _LAYOUT_LIMIT = 4 * 1024 * 1024
 
 
+class _Layout(typing.TypedDict):
+    gds: str
+    options: dict[str, str | float]
+
+
 class _DisplayPng(_Png):
     """A `_Png` that renders itself as a notebook's rich output.
 
@@ -525,7 +543,7 @@ class _DisplayPng(_Png):
     a layer selector; other front ends ignore it.
     """
 
-    _layout: dict | None
+    _layout: _Layout | None
 
     def _repr_png_(self) -> bytes:
         return bytes(self)
@@ -537,8 +555,10 @@ class _DisplayPng(_Png):
         return f'<img src="data:image/png;base64,{encoded}" alt="layout" />'
 
     def _repr_mimebundle_(
-        self, include: Any = None, exclude: Any = None
-    ) -> dict[str, Any] | None:
+        self,
+        include: collections.abc.Iterable[str] | None = None,
+        exclude: collections.abc.Iterable[str] | None = None,
+    ) -> dict[str, _Layout] | None:
         layout = getattr(self, "_layout", None)
         if layout is None:
             return None
@@ -548,7 +568,7 @@ class _DisplayPng(_Png):
         """The whole rich bundle, for an object that displays as this plot."""
         import base64
 
-        bundle = {
+        bundle: dict[str, str | _Layout] = {
             "image/png": base64.b64encode(self).decode("ascii"),
             "text/html": self._repr_html_(),
         }
@@ -556,7 +576,7 @@ class _DisplayPng(_Png):
         return bundle
 
 
-def _layout_payload(layout: str, options: dict) -> dict | None:
+def _layout_payload(layout: str, options: dict[str, str | float]) -> _Layout | None:
     """The `application/vnd.gdsf.layout+json` entry for a drawn layout, or
     `None` when the file is too large to ride in a notebook."""
     import base64
@@ -576,8 +596,8 @@ def plot(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
     out: None = None,
-    layer_views: Any = None,
-    layer_stack: Any = None,
+    layer_views: LayerViews | None = None,
+    layer_stack: LayerStack | None = None,
     width: float | None = None,
     height: float | None = None,
     pixel_size: float | None = None,
@@ -593,8 +613,8 @@ def plot(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
     out: str | os.PathLike[str] | None = None,
-    layer_views: Any = None,
-    layer_stack: Any = None,
+    layer_views: LayerViews | None = None,
+    layer_stack: LayerStack | None = None,
     width: float | None = None,
     height: float | None = None,
     pixel_size: float | None = None,
@@ -609,8 +629,8 @@ def plot(
     component: _gdsf.Component | str | os.PathLike[str],
     *,
     out: str | os.PathLike[str] | None = None,
-    layer_views: Any = None,
-    layer_stack: Any = None,
+    layer_views: LayerViews | None = None,
+    layer_stack: LayerStack | None = None,
     width: float | None = None,
     height: float | None = None,
     pixel_size: float | None = None,
@@ -642,7 +662,7 @@ def plot(
     else:
         layout = os.path.join(tempfile.gettempdir(), f"gdsf-plot-{os.getpid()}.gds")
         write_gds([component], layout)
-    options: dict[str, Any] = {"theme": theme}
+    options: dict[str, str | float] = {"theme": theme}
     for key, value in (
         ("width", width),
         ("height", height),
@@ -679,7 +699,7 @@ def plot(
     return _Png(png)
 
 
-def _json_document(value: Any) -> str:
+def _json_document(value: object) -> str:
     """A `LayerViews`/`LayerStack` value as a JSON document string."""
     if isinstance(value, (str, os.PathLike)):
         text = os.fspath(value)
@@ -702,7 +722,9 @@ def _json_document(value: Any) -> str:
     return json.dumps(value)
 
 
-def _resolve_stack_layer(spec: gt.LayerSpec) -> Any:
+def _resolve_stack_layer(
+    spec: gt.LayerSpec,
+) -> gt.LayerSpec | list[int] | dict[str, object]:
     """Resolve named layer specs (e.g. 'VIAC') to `[layer, datatype]` via the active PDK."""
     if isinstance(spec, str):
         try:
@@ -722,7 +744,7 @@ def _resolve_stack_layer(spec: gt.LayerSpec) -> Any:
     return spec
 
 
-def _layer_stack_json(value: Any) -> str:
+def _layer_stack_json(value: object) -> str:
     """Serialize a `LayerStack` as JSON with named layers resolved to `[layer, datatype]`."""
     raw = _json_document(value)
     try:

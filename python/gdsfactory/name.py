@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+import hashlib
+import re
+from collections.abc import Container
+from typing import TYPE_CHECKING, Annotated, Protocol
 
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
+from gdsfactory.serialization import clean_value_json
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import LayerSpec
 
-
-import hashlib
-import re
-from typing import Any
-
-from gdsfactory._migration import mirrors
-from gdsfactory.serialization import clean_value_json
 
 __all__ = [
     "assert_first_letters_are_different",
@@ -36,7 +33,7 @@ __all__ = [
 ]
 
 
-def assert_first_letters_are_different(**kwargs: Any) -> None:
+def assert_first_letters_are_different(**kwargs: object) -> None:
     """Raise if two kwargs share a first-letters shortening, as gdsfactory9's.
 
     Avoids different args that start with the same first letter getting the
@@ -107,7 +104,7 @@ def clean_name(
     )
 
 
-def clean_value(value: Any) -> str:
+def clean_value(value: object) -> str:
     """A value's cleaned, string form, as gdsfactory9's."""
     return str(clean_value_json(value))
 
@@ -115,9 +112,11 @@ def clean_value(value: Any) -> str:
 component_type_to_name = {"phidl": "phidl"}
 
 
-def dict2hash(**kwargs: Any) -> str:
+def dict2hash(**kwargs: object) -> str:
     """A hash of the kwargs' names and cleaned values, as gdsfactory9's."""
     ignore_from_name = kwargs.pop("ignore_from_name", [])
+    if not isinstance(ignore_from_name, Container):
+        raise TypeError("ignore_from_name must contain parameter names")
     digest = hashlib.sha256()
     for key in sorted(kwargs):
         if key not in ignore_from_name:
@@ -125,9 +124,11 @@ def dict2hash(**kwargs: Any) -> str:
     return digest.hexdigest()
 
 
-def dict2name(prefix: str = "", **kwargs: Any) -> str:
+def dict2name(prefix: str = "", **kwargs: object) -> str:
     """A name from a dict, as gdsfactory9's."""
     ignore_from_name = kwargs.pop("ignore_from_name", [])
+    if not isinstance(ignore_from_name, Container):
+        raise TypeError("ignore_from_name must contain parameter names")
     kv = []
     kwargs = kwargs.copy()
     kwargs.pop("layer_to_inclusion", "")
@@ -139,13 +140,15 @@ def dict2name(prefix: str = "", **kwargs: Any) -> str:
     return clean_name(prefix + "_".join(kv))
 
 
-def get_component_name(component_type: Any, *args: Any, **kwargs: Any) -> str:
+def get_component_name(
+    component_type: str, *args: object, prefix: str | None = None, **kwargs: object
+) -> str:
     """A concatenated `Key_Value` name, as gdsfactory9's."""
     name = component_type + "_".join([clean_value(a) for a in args])
     for key, value in component_type_to_name.items():
         name = name.replace(key, value)
-    if kwargs:
-        name += f"_{dict2name(**kwargs)}"
+    if kwargs or prefix is not None:
+        name += "_" + dict2name(prefix or "", **kwargs)
     return name
 
 
@@ -232,7 +235,14 @@ def get_instance_name_from_label(
     name = getattr(reference, "name", None) or reference.cell.name
     text = clean_name(f"{name}_{x}_{y}")
 
-    def parts(label: str) -> Any:
+    class Label(Protocol):
+        text: str
+        dposition: tuple[float, float]
+        layer: tuple[int, int]
+
+    def parts(
+        label: Label | tuple[str, float, float, int, int],
+    ) -> tuple[str, tuple[float, float], tuple[int, int]]:
         if isinstance(label, tuple):
             label_text, lx, ly, label_layer, datatype = label
             return str(label_text), (lx, ly), (label_layer, datatype)
@@ -296,7 +306,7 @@ def join_first_letters(name: str) -> str:
     return "".join([word[0] for word in name.split("_") if word])
 
 
-def print_first_letters_warning(**kwargs: Any) -> None:
+def print_first_letters_warning(**kwargs: object) -> None:
     """Print kwargs that share a first-letters shortening, as gdsfactory9's.
 
     It inspects `kwargs`, so it takes no `@mirrors`.

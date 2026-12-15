@@ -7,24 +7,23 @@ logical pins via ``Component.add_pin`` / ``create_pin``.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Annotated
+from functools import partial
+from typing import TYPE_CHECKING, Annotated, Protocol, overload
+
+import numpy as np
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
+from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import InstanceOrVInstance, LayerSpec, LayerSpecs, Port
 
-
-from functools import partial
-from typing import Any, Protocol
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
 
 __all__ = [
     "AddInstanceLabelFunction",
@@ -41,12 +40,22 @@ nm = 1e-3
 """One nanometer, in the micron units gdsfactory10 geometry uses."""
 
 
-def _rotate(vector: tuple[float, float], rotation_matrix: Any) -> tuple[float, float]:
+def _rotate(
+    vector: tuple[float, float], rotation_matrix: np.ndarray
+) -> tuple[float, float]:
     """Rotate a vector by a rotation matrix."""
     return rotation_matrix @ vector
 
 
-def _layer(component: _gdsf.Component, layer: gt.LayerSpec) -> Any:
+@overload
+def _layer(component: _gdsf.Component, layer: None) -> None: ...
+@overload
+def _layer(component: _gdsf.Component, layer: gt.LayerSpec) -> tuple[int, int]: ...
+
+
+def _layer(
+    component: _gdsf.Component, layer: gt.LayerSpec | None
+) -> tuple[int, int] | None:
     """A layer as a `(layer, datatype)` pair."""
     if layer is None:
         return None
@@ -65,7 +74,7 @@ def _add_label(
 
 
 def _rect_polygon(
-    port: _gdsf.Port, half_length: Any, width: float
+    port: _gdsf.Port, half_length: float, width: float
 ) -> list[tuple[float, float]]:
     """The four corners of a rectangle centred on `port` and facing its way."""
     angle = port.orientation * np.pi / 180
@@ -125,7 +134,9 @@ def add_bbox(
     return component
 
 
-def get_pin_triangle_polygon_tip(port: _gdsf.Port) -> Any:
+def get_pin_triangle_polygon_tip(
+    port: _gdsf.Port,
+) -> tuple[np.ndarray, tuple[float, float]]:
     """The triangle polygon and tip for a port, as gdsfactory9's."""
     p = port
     orientation_rad = p.orientation * (np.pi / 180)
@@ -270,11 +281,11 @@ class AddPinPathFunction(Protocol):
 
     def __call__(
         self,
-        component: Any,
-        port: Any,
+        component: gf.Component,
+        port: gf.Port,
         pin_length: float = ...,
-        layer: Any = ...,
-        layer_label: Any = ...,
+        layer: gt.LayerSpec = ...,
+        layer_label: gt.LayerSpec = ...,
     ) -> None: ...
 
 
@@ -336,7 +347,7 @@ def add_outline(
     component: _gdsf.Component,
     reference: _gdsf.Instance | None = None,
     layer: gt.LayerSpec = "DEVREC",
-    **kwargs: Any,
+    **kwargs: object,
 ) -> None:
     """Add the device outline bbox on a layer, as gdsfactory9's."""
     from gdsfactory.add_padding import get_padding_points
@@ -348,11 +359,11 @@ def add_outline(
 
 def add_pins_siepic(
     component: _gdsf.Component,
-    function: Callable[..., Any] = add_pin_path,
+    function: Callable[..., None] = add_pin_path,
     port_type: str = "optical",
     layer: gt.LayerSpec = "PORT",
-    pin_length: Any = 10 * nm,
-    **kwargs: Any,
+    pin_length: float | Callable[..., float] = 10 * nm,
+    **kwargs: object,
 ) -> _gdsf.Component:
     """Add SiEPIC pins to a component, as gdsfactory9's.
 
@@ -384,15 +395,17 @@ add_pins_siepic_electrical = partial(
 class AddPinFunction(Protocol):
     """Protocol for a per-port pin function."""
 
-    def __call__(self, component: Any, port: Any, **kwargs: Any) -> Any: ...
+    def __call__(
+        self, component: gf.Component, port: gf.Port, **kwargs: object
+    ) -> None: ...
 
 
 def add_pins(
     component: _gdsf.Component,
     port_type: str | None = None,
-    function: Callable[..., Any] = add_pin_rectangle_inside,
-    skip_cross_sections: Any = None,
-    **kwargs: Any,
+    function: Callable[..., None] = add_pin_rectangle_inside,
+    skip_cross_sections: Sequence[str] | None = None,
+    **kwargs: object,
 ) -> None:
     """Add pin markers to a component's ports, as gdsfactory9's.
 
@@ -501,13 +514,17 @@ def add_settings_label(
 class AddInstanceLabelFunction(Protocol):
     """Protocol for a per-instance label function."""
 
-    def __call__(self, component: Any, reference: Any = None) -> None: ...
+    def __call__(
+        self, component: gf.Component, reference: gf.Instance | None = None
+    ) -> None: ...
 
 
 class AddPinsFunction(Protocol):
     """Protocol for a per-instance pin function."""
 
-    def __call__(self, component: Any, reference: Any = None) -> None: ...
+    def __call__(
+        self, component: gf.Component, reference: gf.Instance | None = None
+    ) -> None: ...
 
 
 @mirrors(

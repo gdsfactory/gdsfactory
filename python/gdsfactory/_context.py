@@ -46,9 +46,17 @@ import contextvars
 import functools
 import os
 import sys
-from typing import Any
+import typing
+from typing import TYPE_CHECKING, TypedDict
 
+from gdsfactory import _gdsf
 from gdsfactory._session import _store
+
+if TYPE_CHECKING:
+    import types
+
+    from gdsfactory.pdk import Pdk
+
 
 __all__ = [
     "context_id",
@@ -80,6 +88,13 @@ _GDSF_DIR = os.path.dirname(os.path.abspath(__file__))
 _BUILD: contextvars.ContextVar[tuple[str, str | None] | None] = contextvars.ContextVar(
     "gdsf_build_context", default=None
 )
+
+
+_ContextToken = tuple[
+    contextvars.Token[tuple[str, str | None] | None],
+    tuple[_gdsf.Session | None, str | None, str | None, str | None] | None,
+]
+_T = typing.TypeVar("_T")
 
 
 @functools.cache
@@ -414,7 +429,7 @@ def current_library() -> str:
     return _store_library_for_module(module)
 
 
-def enter(module_name: str | None = None) -> Any:
+def enter(module_name: str | None = None) -> _ContextToken | None:
     """Enter a build's context and activate its owning library store, if the
     build has not entered one yet."""
     if _BUILD.get() is not None:
@@ -432,7 +447,7 @@ def enter(module_name: str | None = None) -> Any:
     return (build_token, store_token)
 
 
-def enter_library(library: str, *, switch_store: bool = True) -> Any:
+def enter_library(library: str, *, switch_store: bool = True) -> _ContextToken:
     """Explicitly enter a library's tech context and optionally its target store.
 
     Used by `with gf.build(library=...)` and CLI `--library <id>` when a
@@ -471,7 +486,7 @@ def enter_library(library: str, *, switch_store: bool = True) -> Any:
     return (build_token, store_token)
 
 
-def leave(token: Any) -> None:
+def leave(token: _ContextToken | None) -> None:
     """Leave the build's context and restore the prior active store."""
     if token is None:
         return
@@ -589,7 +604,7 @@ def _flavor_module(module_name: str) -> str | None:
 
 
 @functools.cache
-def _flavor_declaration(module_name: str, kind: str, klass: type) -> Any:
+def _flavor_declaration(module_name: str, kind: str, klass: type[_T]) -> _T | None:
     """The value of `kind` as `module_name`'s flavor declares it, or `None`."""
     declared = _flavor_structure(module_name, kind)
     if declared is None:
@@ -676,7 +691,12 @@ def _declared_contexts() -> dict:
     return {}
 
 
-def _layer_map_dict(layers: Any) -> dict:
+class _LayerMapData(TypedDict):
+    name: str
+    layers: dict[str, list[int]]
+
+
+def _layer_map_dict(layers: _gdsf.LayerMap) -> _LayerMapData:
     """A `LayerMap` as the interchange the store holds: name and pairs."""
     return {
         "name": getattr(layers, "name", ""),
@@ -684,7 +704,7 @@ def _layer_map_dict(layers: Any) -> dict:
     }
 
 
-def _process_data(value: Any) -> Any:
+def _process_data(value: object) -> object:
     """A structure's value as JSON data.
 
     Every structure is content-addressed, so its bytes must be the same in
@@ -696,8 +716,9 @@ def _process_data(value: Any) -> Any:
     """
     import dataclasses
 
-    if hasattr(value, "to_dict"):
-        return _process_data(value.to_dict())
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return _process_data(to_dict())
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
             field.name: _process_data(getattr(value, field.name))
@@ -729,7 +750,7 @@ def _process_entries(module_name: str, flavor: str) -> list[tuple[str, str]]:
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
 
-    def encode(value: Any) -> str:
+    def encode(value: object) -> str:
         return json.dumps(_process_data(value), sort_keys=True)
 
     generic = get_generic_pdk()
@@ -854,7 +875,7 @@ def _package_dir(root: str, package: str) -> str | None:
     return None
 
 
-def _layer_map_instances(module: Any) -> list[Any]:
+def _layer_map_instances(module: types.ModuleType) -> list[_gdsf.LayerMap]:
     """The module-level `LayerMap` instances a module holds, by name."""
     from gdsfactory.technology.layer_map import LayerMap
 
@@ -865,7 +886,7 @@ def _layer_map_instances(module: Any) -> list[Any]:
     ]
 
 
-def _instances(module: Any, klass: type) -> list[tuple[str, Any]]:
+def _instances(module: types.ModuleType, klass: type[_T]) -> list[tuple[str, _T]]:
     """The module-level instances of `klass` a module holds, `(name, value)`."""
     return [
         (name, value)
@@ -875,8 +896,8 @@ def _instances(module: Any, klass: type) -> list[tuple[str, Any]]:
 
 
 def _declared_structure(
-    package: str, root: str, klass: type
-) -> tuple[str, str, str, Any] | None:
+    package: str, root: str, klass: type[_T]
+) -> tuple[str, str, str, _T] | None:
     """Where a project **declares** a structure: `(module, file, name, value)`.
 
     The same walk [`_declared_layers`] makes for a layer map, generalised to the
@@ -892,7 +913,7 @@ def _declared_structure(
         return None
     import importlib
 
-    def look(module_name: str) -> tuple[str, str, str, Any] | None:
+    def look(module_name: str) -> tuple[str, str, str, _T] | None:
         module = sys.modules.get(module_name)
         if module is None:
             return None
@@ -913,7 +934,7 @@ def _declared_structure(
     # A module that *makes* the declaration wins over one that only re-exports
     # it - the package's `__init__` usually re-exports what a sibling defines,
     # and it is the sibling an edit belongs in.
-    exposed: tuple[str, str, str, Any] | None = None
+    exposed: tuple[str, str, str, object] | None = None
     for name in loaded():
         found = look(name)
         if found is None:
@@ -977,7 +998,7 @@ def _assigns(file: str, name: str) -> bool:
     return bool(file) and bool(name) and source.assigns(file, name)
 
 
-def _declared_layers(package: str, root: str) -> Any | None:
+def _declared_layers(package: str, root: str) -> _gdsf.LayerMap | None:
     """A project's layer map, as the `LayerMap` its package defines.
 
     The modules the process already imported are asked first — a module-level
@@ -1054,7 +1075,7 @@ def _declared_layers(package: str, root: str) -> Any | None:
 
 
 @functools.cache
-def _layers_of(root: str) -> Any:
+def _layers_of(root: str) -> _gdsf.LayerMap:
     """The layer map a project resolves layer names in."""
     if os.path.abspath(root) == gdsf_project():
         from gdsfactory.component_functions.layers import LAYERS
@@ -1070,7 +1091,7 @@ def _layers_of(root: str) -> Any:
 
 
 @functools.cache
-def _layers_of_flavor(module_name: str) -> Any:
+def _layers_of_flavor(module_name: str) -> _gdsf.LayerMap:
     """The layer map a process resolves names in, by its declaring module."""
     import importlib
 
@@ -1088,7 +1109,7 @@ def _layers_of_flavor(module_name: str) -> Any:
     return _layers_of(gdsf_project())
 
 
-def layers() -> Any:
+def layers() -> _gdsf.LayerMap:
     """The current build's layer map."""
     context = current_context()
     if context is None:
@@ -1097,7 +1118,7 @@ def layers() -> Any:
 
 
 @functools.cache
-def _pdk_of(root: str) -> Any:
+def _pdk_of(root: str) -> Pdk:
     """The current build's PDK, as the **legacy view** gdsfactory9 code expects.
 
     A `Pdk` is a value a project holds, not something anything resolves through: this one binds the build's prefix, layer map and
@@ -1134,7 +1155,7 @@ def _pdk_of(root: str) -> Any:
 
 
 @functools.cache
-def _pdk_of_flavor(module_name: str) -> Any:
+def _pdk_of_flavor(module_name: str) -> Pdk:
     """The `Pdk` view of one flavor's process."""
     from gdsfactory.gpdk import get_generic_pdk
     from gdsfactory.pdk import Pdk
@@ -1160,7 +1181,7 @@ def _pdk_of_flavor(module_name: str) -> Any:
     )
 
 
-def current_pdk() -> Any:
+def current_pdk() -> Pdk:
     """The legacy `Pdk` view of the current build's context."""
     context = current_context()
     if context is None:

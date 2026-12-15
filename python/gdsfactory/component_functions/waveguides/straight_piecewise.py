@@ -1,7 +1,6 @@
 """waveguides.straight_piecewise: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -15,7 +14,7 @@ def straight_piecewise(
     x: tuple[float, ...] = (0.0, 1.0, 2.0),
     widths: Sequence[float] = (0.5, 1.0, 0.5),
     layer: gt.LayerSpec = "WG",
-    sections: Any = None,
+    sections: Sequence[tuple[gt.LayerSpec, float, float]] | None = None,
     port_names: tuple[str | None, str | None] = ("o1", "o2"),
     name: str = "core",
 ) -> gf.Component:

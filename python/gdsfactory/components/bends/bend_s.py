@@ -1,5 +1,4 @@
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
@@ -116,7 +115,7 @@ def bezier(
     start_angle: int | None = None,
     end_angle: int | None = None,
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
-    bend_radius_error_type: Any = None,
+    bend_radius_error_type: str | None = None,
     allow_min_radius_violation: bool = False,
     width: float | None = None,
     width_function: Callable[[float], float]

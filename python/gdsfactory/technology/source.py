@@ -17,7 +17,7 @@ import ast
 import dataclasses
 import pathlib
 import re
-from typing import Any
+from typing import TypedDict
 
 __all__ = ["binding_line", "literal", "origin_of", "write"]
 
@@ -38,7 +38,7 @@ MODULES = {
 }
 
 
-def _call(name: str, arguments: list[tuple[str, Any]], indent: int) -> str:
+def _call(name: str, arguments: list[tuple[str, object]], indent: int) -> str:
     """`Name(...)`, inline while that stays readable, else one argument a line.
 
     A wrapper like `LogicalLayer(layer=(1, 0))` reads as a hand-written
@@ -54,7 +54,7 @@ def _call(name: str, arguments: list[tuple[str, Any]], indent: int) -> str:
     return f"{name}(\n" + "".join(line + "\n" for line in lines) + " " * indent + ")"
 
 
-def literal(value: Any, indent: int = 0) -> str:
+def literal(value: object, indent: int = 0) -> str:
     """`value` as Python source, the way a project would declare it.
 
     A dataclass becomes the call that builds it, with the fields that are not at
@@ -123,7 +123,10 @@ def literal(value: Any, indent: int = 0) -> str:
     # Not a dataclass but with an opinion about its own source: a `LayerMap` is
     # built from keyword pairs rather than fields, so it renders its own call.
     if hasattr(value, "to_source") and callable(value.to_source):
-        return value.to_source()
+        source = value.to_source()
+        if not isinstance(source, str):
+            raise TypeError("to_source must return Python source text")
+        return source
     return repr(value)
 
 
@@ -292,7 +295,15 @@ def assigns(path: str | pathlib.Path, name: str) -> bool:
     return False
 
 
-def write(path: str | pathlib.Path, name: str, value: Any) -> dict[str, Any]:
+class _WriteResult(TypedDict):
+    file: str
+    name: str
+    replaced: str | None
+    computed: list[str]
+    added_imports: list[str]
+
+
+def write(path: str | pathlib.Path, name: str, value: object) -> _WriteResult:
     """Bind `name` to `value` in the module at `path`, and report what changed.
 
     The binding's own statement is rewritten when the module has one — only its

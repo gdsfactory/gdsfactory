@@ -10,7 +10,7 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
-from typing import Any
+from collections.abc import Callable
 
 from gdsfactory import _gdsf, _session
 from gdsfactory._gdsf import Component, module_of
@@ -21,7 +21,7 @@ from gdsfactory._session import _store
 
 
 def validate_layout_vs_symbol_port_order(
-    component: _gdsf.Component, symbol: Any = None
+    component: Component | Callable[[], Component], symbol: str | None = None
 ) -> None:
     """Raise if a layout's ports are not in its declared symbol's order.
 
@@ -68,7 +68,7 @@ def validate_layout_vs_symbol_port_order(
     _validate_layout_vs_symbol_port_order(component, symbol, svg)
 
 
-def get_kfnetlist(component: _gdsf.Component) -> Any:
+def get_kfnetlist(component: _gdsf.Component) -> dict[str, object]:
     """The kfnetlist structural netlist for a component's circuit, as a dict.
 
     Flat: `instances` (a `{kcl, component, settings, array}` map), `nets` (a
@@ -78,7 +78,7 @@ def get_kfnetlist(component: _gdsf.Component) -> Any:
     return component.get_kfnetlist()
 
 
-def get_dschematic(component: _gdsf.Component) -> Any:
+def get_dschematic(component: _gdsf.Component) -> dict[str, object]:
     """The kfactory `Schematic`/`DSchematic` for a component's circuit, as a
     dict.
 
@@ -88,7 +88,7 @@ def get_dschematic(component: _gdsf.Component) -> Any:
     return component.get_dschematic()
 
 
-def read_circuit(name: str) -> Any:
+def read_circuit(name: str) -> _gdsf.Circuit:
     """Read a project circuit file into a `Circuit`.
 
     Its file is `<project root>/<name>.json`. `get_netlist`,
@@ -101,7 +101,7 @@ def read_circuit(name: str) -> Any:
     return _store().read_circuit(_session._PROJECT_ROOT, name)
 
 
-def realize_circuit(name: str) -> Any:
+def realize_circuit(name: str) -> Component:
     """Realize a project circuit into a component, for a pcell to return.
 
     The circuit's file is `<project root>/<name>.json`; every instance it
@@ -128,7 +128,7 @@ def realize_circuit(name: str) -> Any:
 _rust_circuit_get_netlist = _gdsf.Circuit.get_netlist
 
 
-def _circuit_get_netlist(self: _gdsf.Circuit) -> Any:
+def _circuit_get_netlist(self: _gdsf.Circuit) -> dict[str, object]:
     """The circuit file's `.pic.yml` netlist,
     with gdsfactory9's always-present `nets`, as `Component.get_netlist()`."""
     netlist = _rust_circuit_get_netlist(self)

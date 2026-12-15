@@ -1,7 +1,6 @@
 """rings.ring_pn: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -66,16 +65,16 @@ def _pn_ring(
     pn_cross_section: str = "pn_with_contacts",
     pn_vias: str = "via_stack_slab_m3",
     *,
-    _ring_arc: Any,
+    _ring_arc: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """The ring of `ring_single_pn`: a `pn_cross_section` arc joined to a `rib`
     arc (its slab simplified), a `pn_vias` stack on each contact. Ports
     `sig`/`gnd` are those stacks' north ports."""
-    pn_cross_section = gf.get_cross_section(pn_cross_section)
+    pn_profile = gf.get_cross_section(pn_cross_section)
     undoping_angle = 360 - doping_angle
     r = gf.Component("_pn_ring")
     doped = r << gf.get_cell(_ring_arc)(
-        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+        radius=radius, angle=-doping_angle, cross_section=pn_profile
     )
     undoped = r << gf.get_cell(_ring_arc)(
         radius=radius,
@@ -104,21 +103,21 @@ def _pn_ring_double(
     cross_section: gf.cross_section.CrossSectionSpec = "rib",
     pn_cross_section: str = "pn_with_contacts",
     *,
-    _ring_arc: Any,
+    _ring_arc: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """The ring of `ring_double_pn`: two doped `pn_cross_section` arcs and two
     undoped `cross_section` arcs (gdsfactory9 extrudes both from the arguments
     of `ring_double_pn`), the doped ones joining the undoped ones around the
     circle."""
     cross_section = gf.get_cross_section(cross_section)
-    pn_cross_section = gf.get_cross_section(pn_cross_section)
+    pn_profile = gf.get_cross_section(pn_cross_section)
     undoping_angle = 180 - doping_angle
     r = gf.Component("_pn_ring_double")
     left = r << gf.get_cell(_ring_arc)(
-        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+        radius=radius, angle=-doping_angle, cross_section=pn_profile
     )
     right = r << gf.get_cell(_ring_arc)(
-        radius=radius, angle=-doping_angle, cross_section=pn_cross_section
+        radius=radius, angle=-doping_angle, cross_section=pn_profile
     )
     bottom = r << gf.get_cell(_ring_arc)(
         radius=radius, angle=undoping_angle, cross_section=cross_section
@@ -176,11 +175,11 @@ def ring_double_pn(
         Ports `o1`/`o2` (add), `o3`/`o4` (drop) and `htr_*` on the heater.
     """
     cross_section = gf.get_cross_section(cross_section)
-    pn_cross_section = gf.get_cross_section(pn_cross_section)
+    pn_profile = gf.get_cross_section(pn_cross_section)
     add_gap = snap2(add_gap)
     drop_gap = snap2(drop_gap)
     undoping_angle = 180 - doping_angle
-    _, pn_width = core(pn_cross_section)
+    _, pn_width = core(pn_profile)
     c = gf.Component("ring_double_pn")
     length = 2 * radius * math.sin(math.radians(undoping_angle / 2))
 
@@ -192,7 +191,7 @@ def ring_double_pn(
         radius=radius,
         doping_angle=doping_angle,
         cross_section=cross_section,
-        pn_cross_section=pn_cross_section,
+        pn_cross_section=pn_profile,
     )
     ring.center = (0, 0)
 
@@ -299,11 +298,11 @@ def ring_single_pn(
         accepted as `diverges`.
     """
     cross_section = gf.get_cross_section(cross_section)
-    pn_cross_section = gf.get_cross_section(pn_cross_section)
+    pn_profile = gf.get_cross_section(pn_cross_section)
     gap = snap2(gap)
     undoping_angle = 360 - doping_angle
     _, bus_width = core(cross_section)
-    _, pn_width = core(pn_cross_section)
+    _, pn_width = core(pn_profile)
     c = gf.Component("ring_single_pn")
     bus = c << gf.get_cell(straight)(
         length=2 * radius * math.sin(math.radians(undoping_angle / 2)),
@@ -315,7 +314,7 @@ def ring_single_pn(
         radius=radius,
         doping_angle=doping_angle,
         pn_vias_width=pn_vias_width,
-        pn_cross_section=pn_cross_section,
+        pn_cross_section=pn_profile,
         pn_vias=pn_vias,
     )
     ring.center = (0, 0)

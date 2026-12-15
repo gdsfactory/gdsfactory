@@ -6,10 +6,13 @@ Expected values were taken from gdsfactory 9.51 with the same calls.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
 import pathlib
 import warnings
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -19,15 +22,17 @@ from gdsfactory.difftest import GeometryDifference, diff, difftest
 from gdsfactory.functions import get_polygons, remove_shapes_near_exclusion
 from gdsfactory.gpdk.simulation_settings import si, sin, sio2
 
+_Box = tuple[float, float, float, float]
 
-def _boxes(c: gf.Component) -> list[Any]:
+
+def _boxes(c: gf.Component) -> list[_Box]:
     return [
         (round(r.xmin, 3), round(r.ymin, 3), round(r.xmax, 3), round(r.ymax, 3))
         for r in c.insts
     ]
 
 
-def _rect(w: Any, h: Any) -> Any:
+def _rect(w: float, h: float) -> gf.Component:
     return gf.components.rectangle(size=(w, h))
 
 
@@ -35,14 +40,16 @@ def _rect(w: Any, h: Any) -> Any:
 
 
 @pytest.fixture
-def sliver_pair(tmp_path: pathlib.Path) -> Any:
+def sliver_pair(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     a, b = tmp_path / "a.gds", tmp_path / "b.gds"
     gf.components.straight(length=10).write_gds(str(a))
     gf.components.straight(length=10.002).write_gds(str(b))
     return a, b
 
 
-def test_diff_counts_slivers_unless_ignored(sliver_pair: Any) -> None:
+def test_diff_counts_slivers_unless_ignored(
+    sliver_pair: tuple[pathlib.Path, pathlib.Path],
+) -> None:
     a, b = sliver_pair
     result = diff(a, b, test_name="d1")
     assert result
@@ -229,7 +236,9 @@ _SIZES = [(2, 8), (12, 2), (4, 4), (6, 6), (3, 1)]
         ),
     ],
 )
-def test_grid_matches_gdsfactory(kwargs: Any, expected: Any) -> None:
+def test_grid_matches_gdsfactory(
+    kwargs: dict[str, object], expected: list[_Box]
+) -> None:
     assert _boxes(gf.grid([_rect(*s) for s in _SIZES], **kwargs)) == expected
 
 
@@ -273,7 +282,9 @@ def test_material_overrides_and_range() -> None:
 @pytest.mark.parametrize(
     ("yaml_format", "prefix"), [(False, "settings={"), (True, "length: 10")]
 )
-def test_settings_label_reads_the_reference_cell(yaml_format: Any, prefix: str) -> None:
+def test_settings_label_reads_the_reference_cell(
+    yaml_format: bool, prefix: str
+) -> None:
     c = gf.Component()
     ref = c << gf.components.straight(length=10)
     ref.dmove((5, 3))
@@ -313,7 +324,9 @@ def _exclusion_case() -> gf.Component:
     return c
 
 
-def _bboxes(c: gf.Component, layer: Any) -> Any:
+def _bboxes(
+    c: gf.Component, layer: tuple[int, int]
+) -> list[tuple[float, float, float, float]]:
     flat = gf.Component()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -346,7 +359,7 @@ def test_remove_shapes_near_exclusion_clips() -> None:
 
 
 @pytest.mark.parametrize(("flatten", "kept"), [(True, []), (False, [(0, 0, 1, 1)])])
-def test_remove_shapes_near_exclusion_flatten(flatten: Any, kept: Any) -> None:
+def test_remove_shapes_near_exclusion_flatten(flatten: bool, kept: list[_Box]) -> None:
     sub = gf.Component()
     sub.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
     c = gf.Component()
@@ -366,7 +379,7 @@ def test_get_polygons_smooth_warns_removed() -> None:
 
 
 @pytest.mark.parametrize("arg", ["all_angle", "register_cross_section"])
-def test_extrude_removed_args_warn(arg: Any) -> None:
+def test_extrude_removed_args_warn(arg: str) -> None:
     p = gf.path.straight(length=5)
     with pytest.warns(GdsfDivergenceWarning, match=arg):
         gf.path.extrude(p, cross_section="strip", **{arg: True})

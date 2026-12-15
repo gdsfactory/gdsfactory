@@ -18,7 +18,6 @@ import tempfile
 from argparse import ArgumentParser
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any
 
 import nbformat
 from nbclient import NotebookClient
@@ -54,7 +53,7 @@ def kernel_argv(python: Path | None) -> list[str]:
     ]
 
 
-def validate(path: Path, book: Any) -> None:
+def validate(path: Path, book: nbformat.NotebookNode) -> None:
     """Structure, an import of `gdsfactory`, clean outputs, syntax, local links."""
     nbformat.validate(book)
     imports = set()

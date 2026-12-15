@@ -47,7 +47,7 @@ def cdsem_straight_density(
         ref = c << tooth
         ref.ymin = ymin
         ymin += width + gap
-    if ref is not None:
+    if ref is not None and text is not None:
         marker = c << gf.get_cell(text)(text=label, size=text_size)
         marker.xmin = ref.xmax + 5
     return c

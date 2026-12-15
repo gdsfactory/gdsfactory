@@ -20,8 +20,10 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
+from enum import Enum
 from types import CodeType, FunctionType, ModuleType
-from typing import Any
+from typing import Literal
 
 from gdsfactory import _gdsf
 
@@ -40,11 +42,15 @@ _local = threading.local()
 # Project modules `_refresh_project` forgot, with the declaration counter at
 # that moment: a wrapper from one of them declared before it, and not imported
 # again, is stale.
-_purged: dict = {}
+_purged: dict[str, int] = {}
 
 # Declarations in order: a wrapper made later (by a reload) supersedes one
 # made earlier under the same name.
 _generation = 0
+
+
+_Snapshot = tuple[int, tuple[tuple[str, int, tuple[int, ...]], ...]]
+_SourceState = tuple[CodeType, tuple[tuple[str, _Snapshot], ...]]
 
 
 def _next_generation() -> int:
@@ -57,17 +63,25 @@ def _next_generation() -> int:
 # import hook below, by comparing its running code with a compile of the file
 # (`_verify_frames`, `_record_loaded`), or `_FOREIGN` when what ran is not, or
 # cannot be shown to be, the file.
-_executed: dict[str, dict[str, object]] = {}
-_FOREIGN = object()
+_executed: dict[str, dict[str, int | Literal[_Source.FOREIGN]]] = {}
+
+
+class _Source(Enum):
+    FOREIGN = 0
+    UNFINGERPRINTABLE = 1
+
+
+_FOREIGN = _Source.FOREIGN
 # The code objects each verified module loaded, by (path, module name), keyed
 # by qualified name and first line: a factory's function must be one of them.
-_loaded_code: dict[tuple, dict] = {}
+_CodeIndex = dict[tuple[str, int], list[CodeType]]
+_loaded_code: dict[tuple[str, str], _CodeIndex] = {}
 
 
-def _code_index(module_code: Any) -> dict:
+def _code_index(module_code: CodeType) -> _CodeIndex:
     """Every code object nested in a module's code, by (qualified name, first
     line)."""
-    index: dict = {}
+    index: _CodeIndex = {}
     stack = [module_code]
     while stack:
         code = stack.pop()
@@ -138,7 +152,7 @@ def _get_code(
     Python's limit, not checked here."""
     code = _source_get_code(self, fullname)
     path = os.path.abspath(self.get_filename(fullname))
-    if _project_file(path):
+    if code is not None and _project_file(path):
         try:
             _executed.setdefault(path, {})[fullname] = _digest(self.get_data(path))
         except OSError:
@@ -182,7 +196,7 @@ def _exec_module(
 importlib.machinery.SourceFileLoader.exec_module = _exec_module
 
 
-def _compiled(path: str) -> Any:
+def _compiled(path: str) -> tuple[bytes, CodeType] | None:
     """The file's bytes and their compile, as a loader compiles them, or
     `None` when it cannot be read or compiled."""
     try:
@@ -232,7 +246,12 @@ def _verify_frames() -> None:
         frame = frame.f_back
 
 
-def _same_definitions(module: Any, name: str, path: str, compiled: Any) -> bool:
+def _same_definitions(
+    module: ModuleType,
+    name: str,
+    path: str,
+    compiled: CodeType,
+) -> bool:
     """Whether every function and class `module` defines in `path` is the
     compile's: its code objects, by qualified name and first line, are equal."""
     index = {}
@@ -398,7 +417,9 @@ def _live_runs(path: str) -> tuple:
     return tuple(sorted(runs))
 
 
-def _snapshot(absolute: str, fingerprint: Any = _FOREIGN) -> Any:
+def _snapshot(
+    absolute: str, fingerprint: int | Literal[_Source.FOREIGN] | None = _FOREIGN
+) -> _Snapshot | None:
     """A project file's code as this process holds it: its fingerprint, and
     for each file of its closure the fingerprinted hash and what the modules
     loaded from it ran. `None` outside a project. `fingerprint`, when given,
@@ -413,7 +434,9 @@ def _snapshot(absolute: str, fingerprint: Any = _FOREIGN) -> Any:
     )
 
 
-def _ran_the_files(absolute: str, fingerprint: Any = _FOREIGN) -> bool:
+def _ran_the_files(
+    absolute: str, fingerprint: int | Literal[_Source.FOREIGN] | None = _FOREIGN
+) -> bool:
     """Whether every loaded module of the file's closure ran exactly the
     fingerprinted bytes. `fingerprint`, when given, is the file's, just
     computed."""
@@ -425,7 +448,7 @@ def _ran_the_files(absolute: str, fingerprint: Any = _FOREIGN) -> bool:
     )
 
 
-def _code_changes(state: Any, func: FunctionType) -> str | None:
+def _code_changes(state: _SourceState, func: FunctionType) -> str | None:
     """Why a factory cannot run against the store now, or `None`: its function's code was replaced in place, or a file its
     revision depends on — its own module's closure, a module it captures or
     (declared without a file) reads from its globals — changed on disk or was
@@ -456,17 +479,21 @@ def _code_changes(state: Any, func: FunctionType) -> str | None:
     return None
 
 
-def _refuse_if_stale(wrapper: Any, func: FunctionType, name: str) -> None:
+def _refuse_if_stale(
+    wrapper: Callable[..., object], func: FunctionType, name: str
+) -> None:
     """Refuse a wrapper that cannot run against the store: one from before a
     reload (`_refuse_if_reloaded`, for its message), and above all one whose
     code is not the code its revision names (`_code_changes`)."""
     _refuse_if_reloaded(wrapper, func, name)
-    stale = _code_changes(wrapper._gdsf_code, func)
+    stale = _code_changes(getattr(wrapper, "_gdsf_code"), func)
     if stale:
         raise RuntimeError(f"{name} cannot run against the store: {stale}")
 
 
-def _refuse_if_reloaded(wrapper: Any, func: FunctionType, name: str) -> None:
+def _refuse_if_reloaded(
+    wrapper: Callable[..., object], func: FunctionType, name: str
+) -> None:
     """Refuse a wrapper whose module has been re-executed since it was made: after a reload the module has a new import spec
     (or its global names another wrapper of the same factory), and this one
     would run old code against the new module globals, which no revision
@@ -606,7 +633,7 @@ def _source_file(func: FunctionType) -> str:
     )
 
 
-def _declare_code(func: FunctionType, source_file: Any) -> Any:
+def _declare_code(func: FunctionType, source_file: str) -> tuple[int, _SourceState]:
     """A factory's revision and the code state its calls
     check (`_code_changes`). The revision is its module's fingerprint — the
     module and the project modules it imports, transitively, the value the
@@ -657,8 +684,7 @@ def _declare_code(func: FunctionType, source_file: Any) -> Any:
                 f"{unwrapped.__qualname__} captures {name!r} ({type(value).__name__}), which "
                 "cannot be fingerprinted; pass it as a parameter or define it at module level"
             )
-        if text is not None:
-            texts.append(f"{name}={text}\0")
+        texts.append(f"{name}={text}\0")
         captured.append(value)
     # The files whose code it runs, checked at each call: its own module's,
     # each module it captures, and, declared without a verified file, each
@@ -717,7 +743,7 @@ def _declare_code(func: FunctionType, source_file: Any) -> Any:
     return int.from_bytes(hasher.digest(), "little"), state
 
 
-def _module_file(value: Any) -> str | None:
+def _module_file(value: object) -> str | None:
     """The source file of a module, or of the module defining a module-level
     function or class; `None` for anything else."""
     if inspect.ismodule(value):
@@ -749,7 +775,7 @@ def _global_values(function: FunctionType) -> list:
     return [scope[name] for name in sorted(names) if name in scope]
 
 
-_UNFINGERPRINTABLE = object()
+_UNFINGERPRINTABLE = _Source.UNFINGERPRINTABLE
 # This process, for the revisions of factories no project file describes.
 _PROCESS = os.urandom(8)
 
@@ -769,7 +795,7 @@ def _code_text(code: CodeType) -> str:
     return hashlib.blake2b(text.encode("utf-8"), digest_size=8).hexdigest()
 
 
-def _closure_text(value: Any) -> str | object:
+def _closure_text(value: object) -> str | Literal[_Source.UNFINGERPRINTABLE]:
     """A captured value as deterministic fingerprint text: a
     gdsfactory10 factory by name and revision; `None`, `bool`, `int`, `float`, `str`,
     `bytes` by `repr`; tuples and (sorted) frozensets of those — not a list or
@@ -788,9 +814,12 @@ def _closure_text(value: Any) -> str | object:
     if value is None or isinstance(value, (bool, int, float, str, bytes)):
         return repr(value)
     if isinstance(value, (tuple, frozenset)):
-        items = [_closure_text(item) for item in value]
-        if any(item is _UNFINGERPRINTABLE or item is None for item in items):
-            return _UNFINGERPRINTABLE
+        items: list[str] = []
+        for item in value:
+            text = _closure_text(item)
+            if text is _UNFINGERPRINTABLE:
+                return _UNFINGERPRINTABLE
+            items.append(text)
         if isinstance(value, frozenset):
             items = sorted(items)
         return f"{type(value).__name__}({', '.join(items)})"
@@ -806,7 +835,7 @@ def _closure_text(value: Any) -> str | object:
     return _UNFINGERPRINTABLE
 
 
-def _file_fingerprint(file: Any) -> int:
+def _file_fingerprint(file: str | None) -> int:
     """A module file's fingerprint, or 0 outside a project (or with no file)."""
     if not file or not os.path.isfile(file):
         return 0
@@ -853,7 +882,7 @@ def _fingerprint_root_of(absolute: str) -> tuple[str, bool]:
     return _import_root(absolute), False
 
 
-def _root_from_module(absolute: str, name: str, module: Any) -> str | None:
+def _root_from_module(absolute: str, name: str, module: ModuleType) -> str | None:
     if name == "__main__":
         return None
     file = getattr(module, "__file__", None)

@@ -6,11 +6,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
-    from typing import Any, Sequence
+    from collections.abc import Sequence
 
+    import gdsfactory as gf
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBoxes,
@@ -23,12 +27,12 @@ if TYPE_CHECKING:
     )
 
 
-from gdsfactory._migration import mirrors
-
 __all__ = ["add_pads_bot", "add_pads_top"]
 
 
-def _pin_route_ports(pad_component: Any) -> Any:
+def _pin_route_ports(
+    pad_component: gf.Component,
+) -> tuple[str, str] | None:
     """A pin pad's ``(route port, fiber port)`` names, or ``None``.
 
     ``add_pads_bot`` places a bottom pad below the component, so the pin's port
@@ -43,7 +47,7 @@ def _pin_route_ports(pad_component: Any) -> Any:
     if not ports:
         return None
 
-    def facing(angle: float) -> Any:
+    def facing(angle: float) -> gf.Port | None:
         return next(
             (port for port in ports if int(port.orientation) % 360 == angle),
             None,
@@ -94,21 +98,21 @@ def add_pads_bot(
     avoid_component_bbox: bool = False,
     auto_taper: bool = True,
     straight: str = "straight",
-    max_y0_optical: Any = None,
+    max_y0_optical: float | None = None,
     with_loopback_inside: bool = True,
     straight_to_grating_spacing: float = 5.0,
     nb_optical_ports_lines: int = 1,
     force_manhattan: bool = False,
     excluded_ports: Sequence[Port] | None = None,
-    grating_indices: Any = None,
+    grating_indices: Sequence[int] | None = None,
     gc_rotation: int = -90,
     x_grating_offset: float = 0.0,
     radius: float | None = None,
-    radius_loopback: Any = None,
+    radius_loopback: float | None = None,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
-    waypoints: Any = None,
-    steps: Any = None,
+    waypoints: Sequence[tuple[float, float]] | None = None,
+    steps: Sequence[gt.Step] | None = None,
     start_angles: float | Sequence[float] | None = None,
     end_angles: float | Sequence[float] | None = None,
     layer_label: LayerSpec | None = None,
@@ -316,21 +320,21 @@ def add_pads_top(
     avoid_component_bbox: bool = False,
     auto_taper: bool = True,
     straight: str = "straight",
-    max_y0_optical: Any = None,
+    max_y0_optical: float | None = None,
     with_loopback_inside: bool = True,
     straight_to_grating_spacing: float = 5.0,
     nb_optical_ports_lines: int = 1,
     force_manhattan: bool = False,
     excluded_ports: Sequence[Port] | None = None,
-    grating_indices: Any = None,
+    grating_indices: Sequence[int] | None = None,
     gc_rotation: int = -90,
     x_grating_offset: float = 0.0,
     radius: float | None = None,
-    radius_loopback: Any = None,
+    radius_loopback: float | None = None,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
-    waypoints: Any = None,
-    steps: Any = None,
+    waypoints: Sequence[tuple[float, float]] | None = None,
+    steps: Sequence[gt.Step] | None = None,
     start_angles: float | Sequence[float] | None = None,
     end_angles: float | Sequence[float] | None = None,
     layer_label: LayerSpec | None = None,

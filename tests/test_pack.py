@@ -20,7 +20,7 @@ def test_pack() -> None:
         sort_by_area=True,  # Pre-sorts the shapes by area
     )
     c = components_packed_list[0]  # Only one bin was created, so we plot that
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_pack_square_aspect_ratio() -> None:
@@ -67,4 +67,4 @@ def test_pack_with_settings() -> None:
         sort_by_area=True,  # Pre-sorts the shapes by area
         precision=1e-3,
     )
-    assert components_packed_list[0]
+    assert isinstance(components_packed_list[0], gf.Component)

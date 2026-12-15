@@ -2,19 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
-
-from gdsfactory._migration import MirrorAdded
-
-if TYPE_CHECKING:
-    from typing import Callable
-
-
 import functools
 import inspect
 import sys
 from types import FunctionType
-from typing import cast
+from typing import TYPE_CHECKING, Annotated, Protocol, cast, overload
 
 from gdsfactory import _gdsf
 from gdsfactory._fingerprints import (
@@ -25,7 +17,7 @@ from gdsfactory._fingerprints import (
     _source_line,
 )
 from gdsfactory._gdsf import CrossSection
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory._params import (
     _canonical_arguments,
     _param,
@@ -43,6 +35,35 @@ from gdsfactory._session import (
     _store,
 )
 
+if TYPE_CHECKING:
+    from typing import Callable
+
+
+class _ProfileFactory[**P](Protocol):
+    __name__: str
+    cross_section_name: str
+    code_hash: int
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> CrossSection: ...
+
+
+@overload
+def xsection[**P](
+    func: Callable[P, CrossSection],
+    *,
+    name: Annotated[str | None, MirrorAdded] = None,
+    **legacy: object,
+) -> _ProfileFactory[P]: ...
+
+
+@overload
+def xsection[**P](
+    func: None = None,
+    *,
+    name: Annotated[str | None, MirrorAdded] = None,
+    **legacy: object,
+) -> Callable[[Callable[P, CrossSection]], _ProfileFactory[P]]: ...
+
 
 @mirrors(
     "gdsfactory.cross_section.utils.xsection",
@@ -56,7 +77,7 @@ def xsection(
     func: Callable[..., CrossSection] | None = None,
     *,
     name: Annotated[str | None, MirrorAdded] = None,
-) -> Callable[..., CrossSection]:
+) -> _ProfileFactory | Callable[[Callable[..., CrossSection]], _ProfileFactory]:
     """Declare a cross-section factory.
 
     Use `@gdsfactory.xsection` on a function that returns a `gdsfactory.CrossSection`.
@@ -129,7 +150,7 @@ def xsection(
             adds=mirrored["adds"],
         )(inner)
         _gdsf.register_factory("xsection", qualified, outer)
-        return outer
+        return cast(_ProfileFactory, outer)
     signature = inspect.signature(func)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
@@ -142,7 +163,7 @@ def xsection(
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
 
-    def _ensure_declared(session: Any) -> None:
+    def _ensure_declared(session: _gdsf.Session) -> None:
         path = session.path
         if path in declared_stores:
             return
@@ -150,7 +171,7 @@ def xsection(
         declared_stores.add(path)
 
     @functools.wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> _gdsf.CrossSection:
+    def wrapper(*args: object, **kwargs: object) -> _gdsf.CrossSection:
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
@@ -185,7 +206,7 @@ def xsection(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
 
-            def lookup() -> Any:
+            def lookup() -> tuple[_gdsf.CrossSection, int] | None:
                 if _observed:
                     _recheck_observed(session)
                 found = session.lookup_cross_section(
@@ -197,7 +218,7 @@ def xsection(
                     )
                 return found
 
-            def run(consumed: Any) -> Any:
+            def run(consumed: list[int]) -> tuple[_gdsf.CrossSection, int]:
                 profile = func(*bound.args, **bound.kwargs)
                 if not isinstance(profile, CrossSection):
                     raise TypeError(
@@ -246,4 +267,4 @@ def xsection(
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.
     _require_defaults(signature, "xsection", qualified)
-    return wrapper
+    return cast(_ProfileFactory, wrapper)

@@ -15,8 +15,21 @@ from __future__ import annotations
 
 import json
 import pathlib
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
-from typing import Any
+from typing import TypedDict, cast
+
+
+class _MaterialFields(TypedDict, total=False):
+    n: float
+    k: float
+    wavelength: float
+    thermal_conductivity: float
+    dielectric_constant: float | None
+    conductivity: float | None
+    aliases: list[str]
+    note: str
+
 
 __all__ = ["LibraryMaterial", "MaterialLibrary"]
 
@@ -62,12 +75,15 @@ class MaterialLibrary:
                 return material
         return None
 
-    def to_dict(self) -> dict[str, dict[str, Any]]:
+    def to_dict(self) -> dict[str, _MaterialFields]:
         """Each entry as a plain dict, keyed by name."""
-        return {name: asdict(material) for name, material in self.materials.items()}
+        return {
+            name: cast(_MaterialFields, asdict(material))
+            for name, material in self.materials.items()
+        }
 
     @classmethod
-    def from_dict(cls, materials: dict[str, dict[str, Any]]) -> MaterialLibrary:
+    def from_dict(cls, materials: Mapping[str, object]) -> MaterialLibrary:
         """The library `to_dict` describes; an unknown field or a malformed
         entry is a `ValueError`."""
         known = {f.name for f in fields(LibraryMaterial)}
@@ -91,7 +107,7 @@ class MaterialLibrary:
                 raise ValueError(
                     f"material {name!r}: aliases must be a list of strings"
                 )
-            out[name] = LibraryMaterial(**entry)
+            out[name] = LibraryMaterial(**cast(_MaterialFields, entry))
         return cls(materials=out)
 
     @classmethod

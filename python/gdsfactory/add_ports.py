@@ -8,10 +8,14 @@ placement, 2 nm width snapping, clockwise registration and renaming.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+import numpy as np
 
 from gdsfactory import _gdsf
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -20,12 +24,6 @@ if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import AngleInDegrees, LayerSpec
 
-
-import warnings
-
-import numpy as np
-
-from gdsfactory._migration import mirrors
 
 __all__ = [
     "add_ports_from_boxes",
@@ -44,9 +42,9 @@ _SNAP_WIDTH = 0.002
 def _should_skip_marker(
     dx: float,
     dy: float,
-    min_pin_area_um2: Any,
-    max_pin_area_um2: Any,
-    skip_square_ports: Any,
+    min_pin_area_um2: float | None,
+    max_pin_area_um2: float | None,
+    skip_square_ports: bool,
     debug: bool = False,
 ) -> bool:
     """True when a marker is filtered out by area or shape, as gdsfactory9's."""
@@ -149,7 +147,12 @@ def _snap_port_width(width: float, pin_extra_width: float) -> float:
 
 
 def _segment_touches_box(
-    a: Any, b: Any, x0: float, y0: float, x1: float, y1: float
+    a: tuple[float, float],
+    b: tuple[float, float],
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
 ) -> bool:
     """True when segment `a`-`b` meets the closed box `[x0, x1] x [y0, y1]`."""
     (ax, ay), (bx, by) = a, b
@@ -175,7 +178,9 @@ def _inside_polygon(
     return inside
 
 
-def _edges(points: Sequence[tuple[float, float]]) -> list[Any]:
+def _edges(
+    points: Sequence[tuple[float, float]],
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     return [(points[i], points[(i + 1) % len(points)]) for i in range(len(points))]
 
 
@@ -186,7 +191,7 @@ def _layer_order(layers: Sequence[gt.LayerSpec]) -> list[gt.LayerSpec]:
 
     rank = {}
     try:
-        for position, layer in enumerate(get_active_pdk().layers):
+        for position, layer in enumerate(get_active_pdk()._layer_map()):
             rank.setdefault(get_layer_tuple(layer), position)
     except Exception:  # a PDK without an iterable layer map
         rank = {}
@@ -198,10 +203,10 @@ def _auto_detect_port_layer(
     x: float,
     y: float,
     width: float,
-    dbu: Any,
-    default_layer: Any,
-    pin_layer: Any,
-) -> Any:
+    dbu: float,
+    default_layer: gt.LayerSpec,
+    pin_layer: gt.LayerSpec,
+) -> gt.LayerSpec:
     """The port layer found at `(x, y)`, as gdsfactory9's.
 
     `default_layer` when one of its (merged) polygon edges passes within 1 nm
@@ -213,7 +218,9 @@ def _auto_detect_port_layer(
     box = (x - tol, y - tol, x + tol, y + tol)
     polygons = component.get_polygons(merge=True, by="tuple")
 
-    def touching_edges(layer: gt.LayerSpec) -> list[Any]:
+    def touching_edges(
+        layer: gt.LayerSpec,
+    ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
         return [
             edge
             for polygon in polygons.get(layer, [])
@@ -275,7 +282,7 @@ class _MarkerPort:
         self.port_type = port_type
 
 
-def _same_port(port: _gdsf.Port, candidate: Any, dbu: Any) -> bool:
+def _same_port(port: _gdsf.Port, candidate: _gdsf.Port, dbu: float) -> bool:
     """True when an existing port sits where the candidate would, facing the
     same way: gdsfactory 9.51 refuses those whatever their width, layer or
     type."""
@@ -312,7 +319,7 @@ def _rename_ports_in_place(component: _gdsf.Component) -> None:
 def _register_ports(
     component: _gdsf.Component,
     ports: list[_gdsf.Port],
-    auto_rename_ports: Any,
+    auto_rename_ports: bool,
     allow_none_names: bool = False,
 ) -> _gdsf.Component:
     """Add `ports` clockwise, refusing a name or port already there, then
@@ -364,22 +371,22 @@ def _is_box(points: Sequence[tuple[float, float]]) -> bool:
 
 def _markers_center(
     component: _gdsf.Component,
-    pin_layer: Any,
-    port_layer: Any,
-    inside: Any,
-    tol: Any,
-    pin_extra_width: Any,
-    min_pin_area_um2: Any,
-    max_pin_area_um2: Any,
-    skip_square_ports: Any,
-    xcenter: Any,
-    ycenter: Any,
-    port_name_prefix: Any,
+    pin_layer: gt.LayerSpec,
+    port_layer: gt.LayerSpec | None,
+    inside: bool,
+    tol: float,
+    pin_extra_width: float,
+    min_pin_area_um2: float | None,
+    max_pin_area_um2: float | None,
+    skip_square_ports: bool,
+    xcenter: float | None,
+    ycenter: float | None,
+    port_name_prefix: str | None,
     port_type: str,
-    ports_on_short_side: Any,
-    auto_rename_ports: Any,
-    auto_detect_port_layer: Any,
-    debug: Any,
+    ports_on_short_side: bool,
+    auto_rename_ports: bool,
+    auto_detect_port_layer: bool,
+    debug: bool,
 ) -> _gdsf.Component:
     """gdsfactory 9.51's `add_ports_from_markers_center` body."""
     from gdsfactory.pdk import get_layer_tuple

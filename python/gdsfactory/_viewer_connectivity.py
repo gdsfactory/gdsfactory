@@ -1,28 +1,35 @@
 """Normalize Python PDK connectivity for the native viewer's JSON boundary."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping, Sequence
 from numbers import Integral
-from typing import Any
+from typing import TYPE_CHECKING
 
 import gdsfactory.typings as gt
 
+if TYPE_CHECKING:
+    from gdsfactory.pdk import Pdk
 
-def viewer_connectivity(connectivity: Any) -> dict[str, Any]:
+
+def viewer_connectivity(
+    connectivity: bool | Mapping[str, object] | Sequence[object] | None,
+) -> dict[str, object]:
     from .pdk import get_active_pdk
 
     pdk = None
 
-    def active_pdk() -> Any:
+    def active_pdk() -> Pdk:
         nonlocal pdk
         if pdk is None:
             pdk = get_active_pdk()
         return pdk
 
-    def layer_pair(layer: "gt.LayerSpec") -> Any:
+    def layer_pair(layer: "gt.LayerSpec") -> tuple[int, int]:
         if isinstance(layer, str):
             layer = active_pdk().get_layer(layer)
         if isinstance(layer, Integral):
-            layer = (layer, 0)
+            layer = (int(layer), 0)
         if not isinstance(layer, (tuple, list)) or len(layer) != 2:
             raise TypeError(
                 "connectivity layers need a number or a [layer, datatype] pair"
@@ -35,9 +42,9 @@ def viewer_connectivity(connectivity: Any) -> dict[str, Any]:
         pair = tuple(int(value) for value in layer)
         if any(not -32768 <= value <= 32767 for value in pair):
             raise ValueError("connectivity layer and datatype must fit i16")
-        return pair
+        return pair[0], pair[1]
 
-    def expression(layer: "gt.LayerSpec") -> Any:
+    def expression(layer: "gt.LayerSpec") -> str | dict[str, object]:
         if isinstance(layer, str):
             return layer
         number, datatype = layer_pair(layer)
@@ -52,7 +59,7 @@ def viewer_connectivity(connectivity: Any) -> dict[str, Any]:
         rules = connectivity.get("rules", ())
     else:
         pdk = active_pdk()
-        symbols = {name: pdk.get_layer(name) for name, _ in pdk.layers.items()}
+        symbols = {name: pdk.get_layer(name) for name, _ in pdk._layer_map().items()}
         rules = connectivity
     if not isinstance(symbols, Mapping) or any(
         not isinstance(name, str) for name in symbols

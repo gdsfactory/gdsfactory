@@ -26,8 +26,6 @@ from collections.abc import Callable
 
 # The *taper adapter*: the length of a bounded, fixed-slope taper. The pass
 # asks for the length; the adapter owns the slope rule.
-from typing import Any
-
 import gdsfactory as gf
 
 
@@ -48,7 +46,7 @@ def place_electrical(
     spine: "gf.Spine | list[gf.Spine]",
     taper: "Callable[[gf.CrossSection, gf.CrossSection], float]",
     *,
-    prefer: Any = prefer_narrower,
+    prefer: "Callable[[gf.CrossSection], float]" = prefer_narrower,
     at: str = "start",
 ) -> "list[gf.Spine]":
     # Pass 1 -- a bounded taper where the two ends differ, as a polygon.
@@ -72,8 +70,6 @@ plot_spines(wire, c)
 `(x, width)` at every polygon vertex column: the taper goes 0.5 -> 1.0 over its own length, and the rest is the uniform width it prefers.
 
 ```gdsf
-from typing import Any
-
 import gdsfactory as gf
 
 

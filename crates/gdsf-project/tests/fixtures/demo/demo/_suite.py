@@ -10,10 +10,13 @@ import importlib
 import inspect
 import pkgutil
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import gdsfactory as gf
 
 
-def _has_required_arguments(function: Callable[..., Any]) -> bool:
+def _has_required_arguments(function: Callable[..., gf.Component]) -> bool:
     """Whether `function` cannot be called with no settings.
 
     The suite builds every cell with no arguments, so a cell that **requires**

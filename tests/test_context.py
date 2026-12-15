@@ -10,18 +10,21 @@ project-wide.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
 import os
 import pathlib
 import sys
 import types
-from typing import Any
 
 import gdsfactory.typings as gt
 import pytest
 from gdsfactory import _context
 
 
-def _project(tmp_path: pathlib.Path, *flavors: Any) -> Any:
+def _project(tmp_path: pathlib.Path, *flavors: str) -> pathlib.Path:
     """A project whose package declares one layer map per flavor."""
     root = tmp_path
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "pkg"\n')
@@ -38,7 +41,7 @@ def _project(tmp_path: pathlib.Path, *flavors: Any) -> Any:
     return root
 
 
-def _register(module_name: str, file: Any) -> Any:
+def _register(module_name: str, file: str | pathlib.Path) -> types.ModuleType:
     """A module in `sys.modules` named `module_name` and living at `file`."""
     module = types.ModuleType(module_name)
     module.__file__ = str(file)

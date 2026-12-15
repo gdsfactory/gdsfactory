@@ -7,13 +7,15 @@ component, since a gdsfactory10 `Port` is an attached view).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from functools import partial
+from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
     from typing import Sequence
 
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory._materializers import Spine
@@ -21,16 +23,12 @@ if TYPE_CHECKING:
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, SelectPorts, Strs
 
 
-from functools import partial
-
-from gdsfactory._migration import mirrors
-
 __all__ = ["route_south"]
 
 
 def _temp_port(
     name: str, x: float, y: float, width: float, cross_section: gt.CrossSectionSpec
-) -> Any:
+) -> gf.Port:
     """A port at `(x, y)` facing north, built on a throwaway component."""
     from gdsfactory._gdsf import Component
 

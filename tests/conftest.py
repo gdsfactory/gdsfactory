@@ -14,7 +14,6 @@ import os
 import pathlib
 import tempfile
 from collections.abc import Iterator
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -36,7 +35,7 @@ if _WORKER:
 
 
 @pytest.fixture(autouse=True)
-def _restore_store() -> Iterator[Any]:
+def _restore_store() -> Iterator[None]:
     """Restore the active store when a test opens a temporary or project store.
 
     Tests that call `gf.open_store(...)` inside a temporary directory with a

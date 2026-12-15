@@ -1,5 +1,8 @@
 """Test Component.plot() pixel buffer options functionality."""
 
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
+
 import gdsfactory as gf
 import pytest
 from gdsfactory.component import Component
@@ -10,6 +13,11 @@ _skip_matplotlib_fig = pytest.mark.accepted_divergence(
     "returning PNG bytes, not a matplotlib figure, so there is "
     "no figure or axes to inspect"
 )
+
+
+@runtime_checkable
+class _Figure(Protocol):
+    def get_size_inches(self) -> Sequence[float]: ...
 
 
 class TestComponentPlot:
@@ -34,7 +42,7 @@ class TestComponentPlot:
         """Test plot() with custom width and height."""
         options: PixelBufferOptions = {"width": 1600, "height": 1200}
         fig = component_under_test.plot(pixel_buffer_options=options, return_fig=True)
-        assert fig is not None
+        assert isinstance(fig, _Figure)
 
         # Figure size should be proportional to pixel dimensions
         size = fig.get_size_inches()
@@ -47,6 +55,7 @@ class TestComponentPlot:
         """Test that different resolutions actually affect output."""
         # Default resolution
         fig_default = component_under_test.plot(return_fig=True)
+        assert isinstance(fig_default, _Figure)
         default_size = fig_default.get_size_inches()
 
         # High resolution
@@ -54,6 +63,7 @@ class TestComponentPlot:
         fig_high = component_under_test.plot(
             pixel_buffer_options=options_high, return_fig=True
         )
+        assert isinstance(fig_high, _Figure)
         high_size = fig_high.get_size_inches()
 
         # Low resolution
@@ -61,6 +71,7 @@ class TestComponentPlot:
         fig_low = component_under_test.plot(
             pixel_buffer_options=options_low, return_fig=True
         )
+        assert isinstance(fig_low, _Figure)
         low_size = fig_low.get_size_inches()
 
         # Sizes should be different

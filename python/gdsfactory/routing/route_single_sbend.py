@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, TypedDict, Unpack
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import MirrorTypeDivergence
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 if TYPE_CHECKING:
+    import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, Port
 
 
-from gdsfactory._migration import mirrors
-
 __all__ = ["add_straight", "route_bundle_sbend", "route_single_sbend"]
+
+
+class _ConnectOptions(TypedDict, total=False):
+    mirror: bool
+    other_port_name: str | None
+    allow_width_mismatch: bool | None
+    allow_type_mismatch: bool | None
+    allow_layer_mismatch: bool | None
 
 
 def add_straight(
@@ -26,8 +33,8 @@ def add_straight(
     port_index: int,
     cross_section: gt.CrossSectionSpec,
     width: float | None = None,
-    **connect_kwargs: Any,
-) -> Any:
+    **connect_kwargs: Unpack[_ConnectOptions],
+) -> gf.Port:
     """Add a straight of `length` to a port and return its far port, as gdsfactory9's."""
     if not length:
         return port

@@ -14,17 +14,27 @@ import pathlib
 import tempfile
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from types import ModuleType
+from typing import TYPE_CHECKING, Protocol
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
 import numpy as np
 import pytest
 
+if TYPE_CHECKING:
+    from gdsfactory._routes import _RouteSpec
 
-def _cli_command(operation: Any, *args: Any) -> list[Any]:
+
+class _LocalCell(Protocol):
+    code_hash: int
+
+    def __call__(self, n: int = 1) -> gf.Component: ...
+
+
+def _cli_command(operation: str, *args: str | os.PathLike[str]) -> list[str]:
     """The command that runs an open SDK operation in a fresh interpreter.
 
     The `gdsf` command line ships in a separate distribution, so these tests drive the open Python functions the command line
@@ -135,7 +145,9 @@ def _run() -> None:
     # A cell registers its schema when it is defined, not only when it is
     # realized -- the body must not run.
     @gf.cell
-    def defined_but_never_called(length: "float" = 1.0, width: "float" = 0.5) -> None:
+    def defined_but_never_called(
+        length: "float" = 1.0, width: "float" = 0.5
+    ) -> gf.Component:
         raise AssertionError("the body must not run")
 
     registered = gf.definition(defined_but_never_called.cell_name)
@@ -263,7 +275,7 @@ def _run() -> None:
     _circuit_checks()
 
 
-def _port_specs(component: gf.Component) -> list[Any]:
+def _port_specs(component: gf.Component) -> list[tuple[str, str]]:
     """A component's ports as `(name, cross-section summary)` pairs."""
     return [(port.name, port.cross_section_name) for port in component.ports]
 
@@ -1055,6 +1067,7 @@ def test_show_writes_a_layout_and_launches_the_viewer() -> None:
         else:
             os.environ["GDSF_VIEWER"] = previous
 
+    assert isinstance(layout, str)
     assert layout.endswith(".gds") and os.path.isfile(layout)
     written = {component.cell_name() for component in gf.read_gds(layout)}
     # `show` writes a parameterized name by default; there is
@@ -1095,6 +1108,7 @@ def test_klayout_sync_streams_a_layout_to_a_listener() -> None:
 
     assert message["keep_position"] is True
     assert message["gds"] == os.path.realpath(layout)
+    assert isinstance(layout, str)
     assert layout.endswith(".gds") and os.path.isfile(layout)
     assert "lyrdb" not in message and "technology" not in message
 
@@ -1483,7 +1497,7 @@ def test_info_and_settings() -> None:
     else:
         raise AssertionError("a missing setting is an AttributeError")
     try:
-        component.settings["width"] = 3.0
+        component.settings["width"] = 3.0  # ty: ignore[invalid-assignment] - verify runtime immutability
     except TypeError:
         pass
     else:
@@ -1703,7 +1717,7 @@ def test_editing_a_child_rebuilds_its_parent_and_a_revert_hits_again() -> None:
     )
     store = os.path.join(root, "edit.gdsf")
 
-    def realize(width: float) -> Any:
+    def realize(width: float) -> str:
         with open(os.path.join(root, "edit_mod.py"), "w") as handle:
             # The edit is inside `leaf`'s body, so only its fingerprint moves.
             handle.write(source.replace("WIDTH", str(width)))
@@ -1831,6 +1845,7 @@ def test_reference_parameter() -> None:
     default = waveguide(length=1.0)
     # The parameter is typed `cross_section` in the stored schema.
     stored = gf.definition(waveguide.cell_name)
+    assert stored is not None
     assert dict(stored[1]) == {"length": "float", "xs": "cross_section"}
     assert _port_specs(default) == [
         ("o1", "refs.demo_strip(width=0.5)"),
@@ -2022,8 +2037,8 @@ def _bends_and_straights_config(
     straight: "gt.ComponentSpecOrComponent",
     bend: "gt.ComponentSpecOrComponent",
     radius: float,
-    transition: Any = None,
-) -> dict[str, Any]:
+    transition: gt.ComponentSpecOrComponent | None = None,
+) -> dict[str, dict[str, dict[str, str]]]:
     """An encoded `gdsf.builtin.bends_and_straights` config, for the tests."""
     import json
 
@@ -2481,7 +2496,7 @@ def test_materialize_routes() -> None:
         "handles_junctions": True,
     }
     reference = gf._cross_section_reference(gf.rect((1, 0), 0.5))
-    route = {
+    route: _RouteSpec = {
         "name": "route.a",
         "config": config,
         "points": [[0, 0], [2.0, 0]],
@@ -2509,7 +2524,7 @@ def test_materialize_routes_keeps_a_materializers_own_polygons() -> None:
     swept_metal.configure()
     config = dict(gf._store().materializers())["test_gdsf.swept_metal"]
     reference = gf._cross_section_reference(gf.rect((49, 0), 10.0))
-    route = {
+    route: _RouteSpec = {
         "name": "route.metal",
         "config": config,
         "points": [[0, 0], [0, 100.0], [50.0, 100.0]],
@@ -2802,7 +2817,7 @@ def test_editing_a_helper_module_rebuilds_its_importers() -> None:
         )
     store = os.path.join(root, "helped.gdsf")
 
-    def realize(name: str) -> Any:
+    def realize(name: str) -> str:
         result = subprocess.run(
             _cli_command("realize", root, store, name, json.dumps({"n": 2})),
             capture_output=True,
@@ -2892,7 +2907,7 @@ def test_cli_cleanup_removes_what_no_current_result_reaches() -> None:
     module = os.path.join(root, "kept_mod.py")
     store = os.path.join(root, "kept.gdsf")
 
-    def realize(width: float) -> Any:
+    def realize(width: float) -> str:
         with open(module, "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.cell\ndef kept(n=1):\n    c = gdsfactory.Component('kept')\n"
@@ -3145,7 +3160,7 @@ def test_closures_over_different_values_are_different_revisions() -> None:
     not share results."""
     gf.open_store(os.path.join(tempfile.mkdtemp(), "closure.gdsf"))
 
-    def make(width: float) -> Any:
+    def make(width: float) -> _LocalCell:
         @gf.cell
         def made(n: "int" = 1) -> gf.Component:
             c = gf.Component("made")
@@ -3328,7 +3343,7 @@ def test_a_long_lived_interpreter_realizes_the_edited_code() -> None:
 
     store = os.path.join(root, "pyo.gdsf")
 
-    def realize() -> Any:
+    def realize() -> str:
         return gf.realize(root, store, "pyo_mod.wire", {"n": 2})
 
     try:
@@ -3384,7 +3399,7 @@ def test_a_lazy_import_does_not_consume_declaration_builds() -> None:
             )
         )
 
-    def key(eager: Any) -> Any:
+    def key(eager: bool) -> str:
         store = os.path.join(tempfile.mkdtemp(), "order.gdsf")
         script = (
             f"import sys, gdsfactory; sys.path.insert(0, {root!r}); gdsfactory.open_store({store!r}); "
@@ -3428,7 +3443,7 @@ def test_a_body_reading_another_modules_default_is_not_stale() -> None:
         )
     store = os.path.join(root, "reader.gdsf")
 
-    def realize(n: int) -> Any:
+    def realize(n: int) -> str:
         result = subprocess.run(
             _cli_command("realize", root, store, "reader.top", json.dumps({"n": n})),
             capture_output=True,
@@ -3600,7 +3615,7 @@ def test_a_stale_declaration_leftover_does_not_fail_the_next_build() -> None:
     with open(os.path.join(root, "pyproject.toml"), "w") as handle:
         handle.write('[project]\nname = "left"\nversion = "0.0.0"\n')
 
-    def write_strip(width: float, root: Any = root) -> None:
+    def write_strip(width: float, root: str = root) -> None:
         with open(os.path.join(root, "left_s.py"), "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.xsection\ndef demo_strip(width=0.5):\n"
@@ -3867,7 +3882,7 @@ def _code_project(name: str, files: dict) -> str:
     return root
 
 
-def _drop_project(root: str, modules: Any) -> None:
+def _drop_project(root: str, modules: Iterable[str]) -> None:
     import sys
 
     sys.path.remove(root)
@@ -3875,7 +3890,7 @@ def _drop_project(root: str, modules: Any) -> None:
         sys.modules.pop(name, None)
 
 
-def _rebuilt_locally(factory: Callable[..., Any], file: str, elements: int) -> None:
+def _rebuilt_locally(factory: _LocalCell, file: str, elements: int) -> None:
     """The factory runs the code loaded (`elements` rectangles) under a
     revision of this process, not under the file's fingerprint."""
     assert factory.code_hash != gf._fingerprint(os.path.abspath(file)), (
@@ -3884,7 +3899,7 @@ def _rebuilt_locally(factory: Callable[..., Any], file: str, elements: int) -> N
     assert factory().element_count() == elements
 
 
-def _refused(call: Any, phrase: str) -> None:
+def _refused(call: Callable[[], object], phrase: str) -> None:
     try:
         call()
     except RuntimeError as error:
@@ -4014,7 +4029,7 @@ def test_a_captured_list_is_refused() -> None:
     """A list could change after it was folded."""
     sizes = [1]
 
-    def make() -> Any:
+    def make() -> _LocalCell:
         @gf.cell
         def listed(n: "int" = 1) -> gf.Component:
             return _lambda_box(len(sizes))
@@ -4048,7 +4063,7 @@ def test_an_argument_from_a_redeclared_factory_is_refused() -> None:
     """The store resolves a reference at the declared revision; an object
     from another one is refused rather than used."""
 
-    def strip_factory(width: float) -> Any:
+    def strip_factory(width: float) -> Callable[[], gf.CrossSection]:
         @gf.xsection(name="cstale.demo_strip")
         def stale_xs(w: "float" = 0.5) -> gf.CrossSection:
             return gf.CrossSection("demo_strip", [((1, 0), -width / 2, width / 2)])
@@ -4193,17 +4208,22 @@ def test_a_notebook_factory_is_refused_after_a_helper_it_reads_is_reloaded() -> 
     root = _code_project("nbr", {"nbr_h.py": "W = 1\n"})
     try:
         helper = importlib.import_module("nbr_h")
-        namespace = {"gdsfactory": gf, "nbr_h": helper}
+        namespace: dict[str, ModuleType | _LocalCell] = {
+            "gdsfactory": gf,
+            "nbr_h": helper,
+        }
         source = (
             "@gdsfactory.cell\ndef nb_box(n=1):\n    c = gdsfactory.Component('nb')\n"
             "    for i in range(nbr_h.W):\n        c.add_rectangle((1, 0), i, 0, i + 1, 1)\n    return c\n"
         )
         exec(compile(source, "<cell-7>", "exec"), namespace)
-        assert namespace["nb_box"]().element_count() == 1
+        box = namespace["nb_box"]
+        assert not isinstance(box, ModuleType)
+        assert box().element_count() == 1
         with open(os.path.join(root, "nbr_h.py"), "w") as handle:
             handle.write("W = 2\n")
         importlib.reload(helper)
-        _refused(namespace["nb_box"], "since it was declared")
+        _refused(box, "since it was declared")
     finally:
         _drop_project(root, ("nbr_h",))
 
@@ -4221,7 +4241,7 @@ def test_a_captured_module_edited_after_import_is_rebuilt_then_refused() -> None
             # same-size edit made within the same second (Python's limit).
             handle.write("def size():\n    return 3  # edited\n")
 
-        def make(fn: Callable[..., Any]) -> Any:
+        def make(fn: Callable[[], int]) -> _LocalCell:
             @gf.cell
             def capt(n: "int" = 1) -> gf.Component:
                 return _lambda_box(fn())
@@ -4375,7 +4395,7 @@ def test_an_ide_run_cell_is_rebuilt_locally_not_filed_under_the_file() -> None:
         _drop_project(root, ("rc_cells",))
 
 
-def _child() -> Any:
+def _child() -> gf.Component:
     """The child gdsf-sdk's reference tests use, with gdsfactory's numbers:
     a 10 x 6 um box from (0, -1), o1 at the origin facing 180, o2 at (10, 5)
     facing 90."""
@@ -4387,7 +4407,7 @@ def _child() -> Any:
     return child
 
 
-def _placed(reference: Any) -> list[Any]:
+def _placed(reference: gf.Instance) -> list[tuple[str, float, float, float]]:
     return [(p.name, round(p.x, 3), round(p.y, 3), p.angle) for p in reference.ports]
 
 
@@ -4707,7 +4727,9 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     layout = mime["application/vnd.gdsf.layout+json"]
     # The active PDK's layer stack rides along for the `mesh_order` draw order.
     options = dict(layout["options"])
-    assert json.loads(options.pop("layer_stack"))["layers"]
+    layer_stack = options.pop("layer_stack")
+    assert isinstance(layer_stack, str)
+    assert json.loads(layer_stack)["layers"]
     assert options == {"theme": "light", "width": 320, "height": 200}
     gds = base64.b64decode(layout["gds"])
     assert gds[2:4] == b"\x00\x02", "a GDS HEADER record"
@@ -4730,9 +4752,10 @@ def test_a_bare_component_displays_as_its_plot(
     component = gf.Component("bare_repr")
     component.add_rectangle((1, 0), 0, 0, 2.0, 1.0)
     bundle = component._repr_mimebundle_()
+    assert bundle is not None
     assert set(bundle) == {"image/png", "text/html", "application/vnd.gdsf.layout+json"}
 
-    def broken(*args: Any, **kwargs: Any) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
         raise RuntimeError("no renderer")
 
     monkeypatch.setattr(_show, "_render_png", broken)
@@ -4809,6 +4832,7 @@ def test_show_passes_klayout_options_as_gdsfactory(
         file_format="oas",
     )
     path, keep_position, extra = sent[-1]
+    assert isinstance(layout, str)
     assert path == layout and layout.endswith(".oas") and os.path.isfile(layout)
     assert keep_position is False
     assert json.loads(extra) == {"lyrdb": os.path.realpath(rdb), "technology": "tech"}
@@ -4874,6 +4898,7 @@ def test_a_component_in_another_library_store_is_named(
         component = demo_straight(length=1.25)
     finally:
         _session._restore_library_store(token)
+    assert component.store_path is not None
     assert component.store_path.endswith(os.path.join("stores", "other"))
     assert not _session._store().path.endswith("other")
     assert gf._stored_cell_name(component) == component.cell_name()
@@ -5042,10 +5067,16 @@ def test_matplotlib_target_needs_matplotlib(
 
     real_import = builtins.__import__
 
-    def refuse(name: str, *args: Any, **kwargs: Any) -> Any:
+    def refuse(
+        name: str,
+        globals: dict[str, object] | None = None,
+        locals: Mapping[str, object] | None = None,
+        fromlist: Sequence[str] = (),
+        level: int = 0,
+    ) -> ModuleType:
         if name.startswith("matplotlib"):
             raise ImportError("no matplotlib")
-        return real_import(name, *args, **kwargs)
+        return real_import(name, globals, locals, fromlist, level)
 
     monkeypatch.setattr(builtins, "__import__", refuse)
     with pytest.raises(ImportError, match="matplotlib"):
@@ -5064,7 +5095,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
     """
     import pytest
 
-    def length(component: gf.Component) -> Any:
+    def length(component: gf.Component) -> float:
         return component.settings.model_dump()["length"]
 
     # a cross-section spec: the name is required, and the settings are nested
@@ -5073,7 +5104,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
     with pytest.raises(ValueError, match="cross_section name is required"):
         gf.get_cross_section({"settings": {"width": 1}})
     with pytest.raises(ValueError, match="expects a CrossSectionSpec"):
-        gf.get_cross_section(42)
+        gf.get_cross_section(42)  # ty: ignore[invalid-argument-type] - exercise runtime rejection
 
     # a profile replaces its width and nothing else
     profile = gf.cross_section.cross_section(width=1.0, layer=999)
@@ -5083,7 +5114,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
 
     # a component spec: `kwargs` beat the spec's settings, the `settings`
     # argument beats both, and the spec is not written back into
-    spec = {"component": "straight", "settings": {"length": 5}}
+    spec: dict[str, object] = {"component": "straight", "settings": {"length": 5}}
     assert length(gf.get_component(spec)) == 5
     assert length(gf.get_component(spec, length=20)) == 20
     assert length(gf.get_component(spec, settings={"length": 7}, length=20)) == 7
@@ -5095,7 +5126,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
         gf.get_component({"settings": {"length": 1}})
 
     # a dotted path resolves, and a foreign namespace falls back to its leaf
-    dotted = {
+    dotted: dict[str, object] = {
         "function": "gdsfactory.components.waveguides.straight.straight",
         "settings": {"length": 3},
     }
@@ -5132,10 +5163,10 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
         component.add_rectangle((1, 0), 0, -0.25, length, 0.25)
         return component
 
-    def length(component: gf.Component) -> Any:
+    def length(component: gf.Component) -> float:
         return component.settings.model_dump()["length"]
 
-    reference = {
+    reference: dict[str, object] = {
         "kind": "cell",
         "definition": child.cell_name,
         "params": {"length": 2.0},
@@ -5153,6 +5184,7 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
     anonymous = gf.Component("anonymous")
     anonymous.add_rectangle((2, 0), 0, -1.0, 1.0, 1.0)
     bare = gf._param(anonymous)
+    assert isinstance(bare["definition"], str)
     assert bare["kind"] == "cell" and bare["definition"].count("@") == 1
     assert gf.get_component(bare).area() == anonymous.area()
     with pytest.raises(ValueError, match="anonymous cell"):
@@ -5214,7 +5246,7 @@ def test_the_netlist_writes_fqns_and_a_lossy_leaf() -> None:
         component.get_netlist(component_names="bogus")
 
 
-def _canonical_netlist(netlist: Any) -> Any:
+def _canonical_netlist(netlist: dict[str, object]) -> dict[str, object]:
     """A netlist with each net unordered, and the net list sorted.
 
     The two ends of a net are a **set**, and the list of nets is not ordered: a
@@ -5227,6 +5259,7 @@ def _canonical_netlist(netlist: Any) -> Any:
     canonical = copy.deepcopy(netlist)
     nets = canonical.get("nets")
     if nets is not None:
+        assert isinstance(nets, (tuple, list))
         # A net is a **set** of instance terminals, and the list is not ordered:
         # order each pair's two ends and sort the list, so the same connectivity
         # written in another walk order compares equal.
@@ -5353,7 +5386,7 @@ def test_mapping_parameter_declarations_are_distinct_from_sequences() -> None:
     from gdsfactory._params import _canonical_arguments
 
     def factory(
-        symbols: dict[str, Any] = {"a": 1.0},
+        symbols: dict[str, float] = {"a": 1.0},
         aliases: dict[str, str] = None,
         points: tuple[float, float] = (1.0, 2.0),
     ) -> None:
@@ -5405,7 +5438,7 @@ def test_a_mapping_parameter_records_its_values() -> None:
     import gdsfactory as gf
 
     @gf.cell
-    def pick(symbols: "dict[str, Any]" = {"a": 1.0}) -> gf.Component:
+    def pick(symbols: "dict[str, float]" = {"a": 1.0}) -> gf.Component:
         component = gf.Component()
         component.add_polygon([(0, 0), (0, symbols["a"]), (10, 10)], layer=(1, 0))
         return component
@@ -5641,9 +5674,11 @@ def test_recorded_child_keeps_nested_references_and_literal_maps() -> None:
     literal = {"kind": "map", "entries": {"x": 1}}
     component = child(xs=nested_profile(), settings=literal)
     recorded = component.reference
+    assert recorded is not None
     assert recorded["params"]["xs"]["kind"] == "cross_section"
     assert recorded["params"]["settings"] == {"kind": "map", "entries": literal}
     result = parent(component=component)
+    assert result.reference is not None
     assert result.reference["params"]["component"] == recorded
     rebuilt = gf._rehydrate(result.reference)
     assert rebuilt.key == result.key

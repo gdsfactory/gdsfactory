@@ -6,7 +6,6 @@ Runs under `just python-test`.
 
 import pathlib
 import warnings
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -206,7 +205,7 @@ def test_snap_ports_still_warns() -> None:
         {"schematic_function": lambda: None},
     ],
 )
-def test_removed_arguments_warn_and_are_dropped(argument: Any) -> None:
+def test_removed_arguments_warn_and_are_dropped(argument: dict[str, object]) -> None:
     (name,) = argument
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

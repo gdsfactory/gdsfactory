@@ -1,11 +1,12 @@
 """containers.pack_doe: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import itertools
-from collections.abc import Callable, Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import TypedDict, Unpack
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._resolve import _is_component_spec
 from gdsfactory._stub import stub
 from gdsfactory.component_functions.containers._helpers import _as_component
 
@@ -13,11 +14,11 @@ __all__ = ["ANCHORS", "generate_doe", "pack_doe", "pack_doe_grid"]
 
 
 def _generate_doe(
-    doe: Any,
-    settings: dict[str, Any],
+    doe: gt.ComponentSpecOrComponent,
+    settings: Mapping[str, Sequence[object]],
     do_permutations: bool = False,
-    function: Callable[..., Any] | None = None,
-) -> tuple[list[gf.Component], list[dict[str, Any]]]:
+    function: gt.ComponentSpecOrComponent | None = None,
+) -> tuple[list[gf.Component], list[dict[str, object]]]:
     """A DOE's components and their settings: `settings` zipped column-wise, or
     its product when `do_permutations`. `function`, when given, wraps each
     component."""
@@ -30,14 +31,26 @@ def _generate_doe(
         settings_list = [
             dict(zip(settings, values)) for values in zip(*settings.values())
         ]
-    if function is None:
-        component_list = [gf.get_component(doe, **values) for values in settings_list]
-    else:
-        component_list = [
-            gf.get_component(function, gf.get_component(doe, **values))
-            for values in settings_list
-        ]
+
+    def build(**values: object) -> gf.Component:
+        # `settings` is a keyword of get_component itself, not a cell parameter.
+        overrides = values.pop("settings", None)
+        if overrides is not None and not isinstance(overrides, dict):
+            raise TypeError("DOE settings overrides must be a dictionary")
+        cell = gf.get_component(doe, settings=overrides, **values)
+        return cell if function is None else gf.get_component(function, cell)
+
+    component_list = [build(**values) for values in settings_list]
     return component_list, settings_list
+
+
+class _GridOptions(TypedDict, total=False):
+    spacing: tuple[float, float]
+    shape: tuple[int, int] | None
+    align_x: str
+    align_y: str
+    rotation: int
+    mirror: bool
 
 
 def _grid_refs(
@@ -80,6 +93,8 @@ def _grid_refs(
                 row_refs.append(None)
                 row_boxes.append(None)
                 continue
+            if not _is_component_spec(spec):
+                raise TypeError(f"invalid grid component: {spec!r}")
             ref = c << _as_component(spec)
             if rotation:
                 ref.rotate(rotation)
@@ -130,7 +145,7 @@ def _grid_refs(
 
 
 def _grid(
-    components: Sequence[gt.ComponentSpecOrComponent], **kwargs: Any
+    components: Sequence[gt.ComponentSpecOrComponent], **kwargs: Unpack[_GridOptions]
 ) -> gf.Component:
     """`_grid_refs` with each component's ports prefixed by its index."""
     c, refs = _grid_refs(components, **kwargs)
@@ -158,7 +173,9 @@ ANCHORS = {
 }
 
 
-def _anchor(box: Any, anchor: Any) -> tuple[float, float]:
+def _anchor(
+    box: tuple[tuple[float, float], tuple[float, float]], anchor: str
+) -> tuple[float, float]:
     """The point on a bounding box gdsfactory9's `size_info` anchor names."""
     (left, bottom), (right, top) = box
     fx, fy = ANCHORS[anchor]
@@ -174,7 +191,7 @@ def _grid_with_text(
     text_mirror: bool = False,
     text_rotation: int = 0,
     labels: Sequence[str] | None = None,
-    **kwargs: Any,
+    **kwargs: Unpack[_GridOptions],
 ) -> gf.Component:
     """`_grid` with a text label placed on each component (gdsfactory9's
     `grid_with_text`)."""
@@ -208,9 +225,9 @@ def _grid_with_text(
 
 def pack_doe_grid(
     doe: gt.ComponentSpecOrComponent | None = "straight",
-    settings: dict[str, Any] = {"length": (5.0,)},
+    settings: Mapping[str, Sequence[object]] = {"length": (5.0,)},
     do_permutations: bool = False,
-    function: str = "",
+    function: gt.ComponentSpec = "",
     with_text: bool = False,
     spacing: tuple[float, float] = (5.0, 5.0),
     shape: tuple[int, int] | tuple[()] = (),
@@ -270,6 +287,8 @@ def pack_doe_grid(
         optionally labelled (`with_text`). Records the component names and
         settings in `info`.
     """
+    if doe is None:
+        raise TypeError("DOE requires a component specification")
     settings = dict(settings) or {"length": (5.0,)}
     component_list, settings_list = _generate_doe(
         doe, settings, do_permutations, function or None
@@ -310,7 +329,7 @@ generate_doe = _generate_doe
 
 
 @stub(reason="needs: port")
-def pack_doe(*args: Any, **kwargs: Any) -> None:
+def pack_doe(*args: object, **kwargs: object) -> None:
     """Packs a component DOE (Design of Experiment) using pack.
 
     Args:

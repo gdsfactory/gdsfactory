@@ -2,36 +2,19 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
-
-from gdsfactory._migration import (
-    MirrorAdded,
-    MirrorAlternative,
-    MirrorRemoved,
-)
-
-if TYPE_CHECKING:
-    from gdsfactory.typings import (
-        Floats,
-        IOPorts,
-        LayerSpec,
-        LayerSpecs,
-        OffsetFunction,
-        PathType,
-        WidthFunction,
-    )
-
-
 import warnings
 from collections.abc import Mapping, Sequence
 from inspect import signature
 from types import ModuleType
-from typing import Any, ParamSpec, Protocol
+from typing import TYPE_CHECKING, Annotated, ParamSpec, Protocol
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import (
     GdsfDeprecationWarning,
     GdsfDivergenceWarning,
+    MirrorAdded,
+    MirrorAlternative,
+    MirrorRemoved,
     mirrors,
 )
 from gdsfactory._xsection import xsection
@@ -44,6 +27,22 @@ from .base import (
     Sections,
     SectionSpec,
 )
+
+if TYPE_CHECKING:
+    import collections.abc
+
+    import gdsfactory as gf
+    import gdsfactory.typings as gt
+    from gdsfactory.typings import (
+        Floats,
+        IOPorts,
+        LayerSpec,
+        LayerSpecs,
+        OffsetFunction,
+        PathType,
+        WidthFunction,
+    )
+
 
 # gdsfactory 9's profile-level port names and main-section name, which every
 # profile factory accepts and gdsfactory10 answers the same way.
@@ -102,7 +101,7 @@ class _RegisteredCrossSections(Mapping):
             key = matches[0]
         return _gdsf.factory(key, "xsection")
 
-    def __iter__(self) -> Any:
+    def __iter__(self) -> collections.abc.Iterator[str]:
         return iter(self._names())
 
     def __len__(self) -> int:
@@ -178,7 +177,7 @@ def cross_section(
     ] = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Annotated[Any, MirrorAdded] = None,
+    kcl: Annotated[_gdsf.KCLayout | None, MirrorAdded] = None,
     domain: Annotated[str | None, MirrorAdded] = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
@@ -327,10 +326,12 @@ def cross_section(
 
 
 def _warn_ignored(
-    components_along_path: Any = None,
-    radius: Any = None,
-    bbox_layers: Any = None,
-    bbox_offsets: Any = None,
+    components_along_path: Sequence[gf.cross_section.ComponentAlongPath]
+    | PathType
+    | None = None,
+    radius: float | None = None,
+    bbox_layers: Sequence[gt.LayerSpec] | None = None,
+    bbox_offsets: Sequence[float] | None = None,
 ) -> None:
     """Warn for the gdsfactory9 arguments gdsfactory10 drops.
 
@@ -419,7 +420,7 @@ def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
 
 
 def _reduce_sections(
-    sections: Sequence[Any], keeps_simplify: bool = False
+    sections: Sections, keeps_simplify: bool = False
 ) -> list[SectionSpec]:
     """Reduce gdsfactory9 `Section`s (or band tuples) to bands.
 
@@ -451,12 +452,12 @@ def _reduce_sections(
 
 def _legacy_bands(
     name: str | None,
-    sections: Any,
-    components_along_path: Any,
-    radius: Any,
+    sections: Sections,
+    components_along_path: Sequence[gf.cross_section.ComponentAlongPath] | PathType,
+    radius: float,
     radius_min: float,
-    bbox_layers: Any,
-    bbox_offsets: Any,
+    bbox_layers: Sequence[gt.LayerSpec],
+    bbox_offsets: Sequence[float],
 ) -> tuple[str, list[SectionSpec], list[int], float, list[str] | None]:
     """Reduce gdsfactory9's `CrossSection` arguments to a canonical profile.
 
@@ -488,7 +489,7 @@ def _legacy_bands(
 def get_port_cross_section(
     width: float,
     layer: LayerSpec,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     *,
     offset: float = 0,
 ) -> CrossSection:
@@ -519,7 +520,7 @@ def get_port_cross_section(
 @mirrors("gdsfactory.cross_section.utils.is_cross_section")
 def is_cross_section(
     name: str,
-    obj: Any,
+    obj: object,
     verbose: bool = False,
 ) -> bool:
     """Whether an object is a cross-section factory, as gdsfactory9's.
@@ -591,7 +592,9 @@ def get_cross_sections(
 
 
 @mirrors("gdsfactory.cross_section.utils.section_cross_section")
-def section_cross_section(section: Any, kcl: Any = None) -> tuple[CrossSection, float]:
+def section_cross_section(
+    section: SectionSpec, kcl: _gdsf.KCLayout | None = None
+) -> tuple[CrossSection, float]:
     """A strip's own profile and transverse origin, as gdsfactory9's.
 
     Re-modeled: `section` is a `(layer, min, max)` band in microns (no klayout

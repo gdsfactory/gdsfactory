@@ -1,6 +1,6 @@
 """mmis._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-from typing import Any
+from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -9,8 +9,8 @@ from gdsfactory.component_functions.tapers._helpers import core
 
 def _mmi(
     name: str,
-    ins: Any,
-    outs: Any,
+    ins: Sequence[float],
+    outs: Sequence[float],
     width: float,
     width_taper: float,
     length_taper: float,

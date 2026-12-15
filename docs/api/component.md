@@ -10,7 +10,7 @@
 def boolean_and(component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")], component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")]) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:64`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L64)*
+*Source: [`python/gdsfactory/component.py:56`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L56)*
 
 The intersection of two components, as gdsfactory9's.
 
@@ -46,7 +46,7 @@ boolean_and(a, b).plot()
 def boolean_not(component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")], component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")]) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:125`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L125)*
+*Source: [`python/gdsfactory/component.py:117`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L117)*
 
 `component1` minus `component2`, as gdsfactory9's.
 
@@ -80,7 +80,7 @@ boolean_not(a, b).plot()
 def boolean_or(component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")], component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")]) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:193`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L193)*
+*Source: [`python/gdsfactory/component.py:185`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L185)*
 
 The union of two components, as gdsfactory9's.
 
@@ -116,7 +116,7 @@ boolean_or(a, b).plot()
 def boolean_xor(component1: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")], component2: Annotated[Component, MirrorTypeDivergence("gdsfactory10 takes Component instead of gdsfactory9's kdb.Region")]) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns Component instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:257`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L257)*
+*Source: [`python/gdsfactory/component.py:249`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L249)*
 
 The symmetric difference of two components, as gdsfactory9's.
 
@@ -150,7 +150,7 @@ len(boolean_xor(a, b).get_polygons()[(1, 0)])
 def copy(region: Annotated[Sequence[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")]) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:388`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L388)*
+*Source: [`python/gdsfactory/component.py:390`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L390)*
 
 A copy of a region (a sequence of polygons), as gdsfactory9's `copy`.
 
@@ -176,10 +176,10 @@ len(copy(region))
 ## `gdsfactory.component.ensure_tuple_of_tuples`
 
 ```python
-def ensure_tuple_of_tuples(points: Any) -> tuple[tuple[float, float], ...]
+def ensure_tuple_of_tuples(points: np.ndarray | Sequence[Sequence[float]]) -> Sequence[Sequence[float]]
 ```
 
-*Source: [`python/gdsfactory/component.py:430`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L430)*
+*Source: [`python/gdsfactory/component.py:432`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L432)*
 
 Points as a tuple of `(x, y)` tuples, as gdsfactory9's.
 
@@ -199,10 +199,10 @@ ensure_tuple_of_tuples(np.array([[0, 0], [10, 5]]))
 ## `gdsfactory.component.nets_to_connections`
 
 ```python
-def nets_to_connections(nets: list[dict[str, Any]], connections: dict[str, Any]) -> dict[str, str]
+def nets_to_connections(nets: list[dict[str, str]], connections: dict[str, str]) -> dict[str, str]
 ```
 
-*Source: [`python/gdsfactory/component.py:456`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L456)*
+*Source: [`python/gdsfactory/component.py:460`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L460)*
 
 Merge a netlist's nets into a connections dict, as gdsfactory9's.
 
@@ -227,7 +227,7 @@ nets_to_connections([{"p1": "a,o2", "p2": "b,o1"}], {})
 def points_to_polygon(points: Coordinates) -> Annotated[NDArray[np.float64], MirrorTypeDivergence("gdsfactory10 returns NDArray[np.float64] instead of gdsfactory9's kdb.Polygon | kdb.DPolygon | kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:511`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L511)*
+*Source: [`python/gdsfactory/component.py:515`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L515)*
 
 A polygon from points, as gdsfactory9's.
 
@@ -255,7 +255,7 @@ points_to_polygon([(0, 0), (5, 0), (5, 2), (0, 2)]).shape
 def size(region: Annotated[Sequence[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 takes Sequence[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")], offset: float, dbu: float = 1000.0) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[NDArray[np.float64]] instead of gdsfactory9's kdb.Region")]
 ```
 
-*Source: [`python/gdsfactory/component.py:546`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L546)*
+*Source: [`python/gdsfactory/component.py:550`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/component.py#L550)*
 
 Grow a region by `offset`, as gdsfactory9's `size`.
 

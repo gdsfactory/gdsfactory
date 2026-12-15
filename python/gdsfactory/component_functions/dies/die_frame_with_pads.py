@@ -1,7 +1,6 @@
 """dies.die_frame_with_pads: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -19,7 +18,12 @@ __all__ = [
 
 
 def _frame(
-    name: str, size_x: float, size_y: float, layer_floorplan: Any, *, rectangle: Any
+    name: str,
+    size_x: float,
+    size_y: float,
+    layer_floorplan: gt.LayerSpec,
+    *,
+    rectangle: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     c = gf.Component(name)
     c << gf.get_cell(rectangle)(
@@ -141,51 +145,51 @@ def die_frame_with_pads(
 
 def _die_frame_phix(
     name: str,
-    die_frame: Any,
-    nfibers: Any,
-    npads: Any,
-    npads_rf: Any,
-    fiber_pitch: Any,
-    pad_pitch: Any,
-    pad_pitch_gsg: Any,
-    edge_coupler: Any,
+    die_frame: gt.ComponentSpecOrComponent,
+    nfibers: int,
+    npads: int,
+    npads_rf: int,
+    fiber_pitch: float,
+    pad_pitch: float,
+    pad_pitch_gsg: float,
+    edge_coupler: gt.ComponentSpecOrComponent | None,
     grating_coupler: gt.ComponentSpecOrComponent,
     cross_section: gf.cross_section.CrossSectionSpec,
     pad: gt.ComponentSpecOrComponent,
-    pad_gsg: Any,
-    edge_to_pad_distance: Any,
-    edge_to_pad_distance_left: Any,
-    pad_port_name_top: Any,
-    pad_port_name_bot: Any,
-    pad_port_name_rf: Any,
-    layer_fiducial: Any,
-    fiducial_top_left: Any,
-    fiducial_top_right: Any,
-    fiducial_bottom_left: Any,
-    fiducial_bottom_right: Any,
-    layer_ruler: Any,
-    ruler_yoffset: Any,
-    ruler_xoffset: Any,
-    fiber_coupler_xoffset: Any,
-    with_right_fiber_coupler: Any,
-    with_left_fiber_coupler: Any,
-    text_offset: Any,
+    pad_gsg: gt.ComponentSpecOrComponent,
+    edge_to_pad_distance: float,
+    edge_to_pad_distance_left: float | None,
+    pad_port_name_top: str,
+    pad_port_name_bot: str,
+    pad_port_name_rf: str,
+    layer_fiducial: gt.LayerSpec,
+    fiducial_top_left: gt.ComponentSpecOrComponent | None,
+    fiducial_top_right: gt.ComponentSpecOrComponent | None,
+    fiducial_bottom_left: gt.ComponentSpecOrComponent | None,
+    fiducial_bottom_right: gt.ComponentSpecOrComponent | None,
+    layer_ruler: gt.LayerSpec,
+    ruler_yoffset: float,
+    ruler_xoffset: float,
+    fiber_coupler_xoffset: float,
+    with_right_fiber_coupler: bool,
+    with_left_fiber_coupler: bool,
+    text_offset: tuple[float, float],
     text: str,
-    pad_side_distance: Any,
-    xoffset_rf_pads: Any,
-    pad_rotation_dc_north: Any,
-    pad_rotation_dc_south: Any,
-    pad_rotation_rf: Any,
-    with_loopback: Any,
+    pad_side_distance: float,
+    xoffset_rf_pads: float,
+    pad_rotation_dc_north: float,
+    pad_rotation_dc_south: float,
+    pad_rotation_rf: float,
+    with_loopback: bool,
     ruler_bbox_layers: Sequence[gt.LayerSpec] | None = None,
     ruler_bbox_offset: float = 3.0,
     *,
-    circle: Any,
-    cross: Any,
-    edge_coupler_array: Any,
-    edge_coupler_array_with_loopback: Any,
-    grating_coupler_array: Any,
-    ruler: Any,
+    circle: gt.ComponentSpecOrComponent,
+    cross: gt.ComponentSpecOrComponent,
+    edge_coupler_array: gt.ComponentSpecOrComponent,
+    edge_coupler_array_with_loopback: gt.ComponentSpecOrComponent,
+    grating_coupler_array: gt.ComponentSpecOrComponent,
+    ruler: gt.ComponentSpecOrComponent,
 ) -> gf.Component:
     """A PHIX die frame: edge-coupler arrays, corner rulers, fiducials and pads."""
     if npads > 60:

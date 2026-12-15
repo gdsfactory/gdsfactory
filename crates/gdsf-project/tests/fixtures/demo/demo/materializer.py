@@ -10,8 +10,6 @@ uses the checked face).
 
 """
 
-from typing import Any
-
 import gdsfactory as gf
 
 from demo.bends import bend_euler, bend_s
@@ -52,7 +50,7 @@ def smooth(
     spines: list[gf.Spine],
     radius: float = 10.0,
     taper_slope: float = 0.1,
-    max_sbend: Any = None,
+    max_sbend: float | None = None,
 ) -> list[gf.Spine]:
     """S-bends, bends, real tapers and straights, composed from the SDK passes.
 

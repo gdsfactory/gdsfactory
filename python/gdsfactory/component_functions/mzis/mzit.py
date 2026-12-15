@@ -1,7 +1,6 @@
 """mzis.mzit: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -90,7 +89,7 @@ def mzit(
         raise ValueError(f"delta_length={delta_length} must be at least {4 * dy}")
     c = gf.Component("mzit")
 
-    def tapered(width1: float, width2: float) -> Any:
+    def tapered(width1: float, width2: float) -> gf.Instance:
         return c << gf.get_component(
             taper,
             width1=width1,
@@ -99,7 +98,7 @@ def mzit(
             cross_section=cross_section,
         )
 
-    def run(width: float, run_length: Any) -> Any:
+    def run(width: float, run_length: float) -> gf.Instance:
         return c << gf.get_component(
             straight, length=run_length, cross_section=strip(width=width)
         )

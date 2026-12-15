@@ -7,7 +7,6 @@ import contextlib
 import inspect
 from collections.abc import Callable, Iterator
 from functools import partial
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -32,9 +31,26 @@ def restore_pdk() -> Iterator[None]:
         PDK.activate(force=True)
 
 
-def _activate_pdk(name: str, cells: dict[str, Callable[..., Any]]) -> None:
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class _CopyablePdk(Protocol):
+    def model_copy(self, *, update: dict[str, object]) -> gf.Pdk: ...
+
+
+def _activate_pdk(name: str, cells: dict[str, Callable[..., gf.Component]]) -> None:
     gf.clear_cache()
+    assert isinstance(PDK, _CopyablePdk)
     PDK.model_copy(update={"name": name, "cells": cells}).activate(force=True)
+
+
+def _marked(
+    factory: Callable[..., gf.Component], /, **settings: object
+) -> gf.Component:
+    c = factory(**settings)
+    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
+    return c
 
 
 @gf.cell(basename="marked_straight", register_factory=False)
@@ -43,7 +59,7 @@ def marked_straight(
     npoints: int = 2,
     cross_section: CrossSectionSpec = "strip",
     width: float | None = None,
-    **kwargs: Any,
+    **kwargs: str | None,
 ) -> gf.Component:
     c = cf.straight(
         length=length,
@@ -80,10 +96,8 @@ def marked_taper(
 
 
 @gf.cell(basename="marked_edge_coupler_array", register_factory=False)
-def marked_edge_coupler_array(**kwargs: Any) -> gf.Component:
-    c = cf.edge_coupler_array(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_edge_coupler_array(**kwargs: object) -> gf.Component:
+    return _marked(cf.edge_coupler_array, **kwargs)
 
 
 @gf.cell(basename="marked_bezier", register_factory=False)
@@ -207,80 +221,58 @@ def marked_via(
 
 
 @gf.cell(basename="marked_grating_coupler_elliptical_arbitrary", register_factory=False)
-def marked_grating_coupler_elliptical_arbitrary(**kwargs: Any) -> gf.Component:
-    c = cf.grating_coupler_elliptical_arbitrary(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_grating_coupler_elliptical_arbitrary(**kwargs: object) -> gf.Component:
+    return _marked(cf.grating_coupler_elliptical_arbitrary, **kwargs)
 
 
 @gf.cell(basename="marked_straight_array", register_factory=False)
-def marked_straight_array(**kwargs: Any) -> gf.Component:
-    c = cf.straight_array(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_straight_array(**kwargs: object) -> gf.Component:
+    return _marked(cf.straight_array, **kwargs)
 
 
 @gf.cell(basename="marked_free_propagation_region", register_factory=False)
-def marked_free_propagation_region(**kwargs: Any) -> gf.Component:
-    c = cf.free_propagation_region(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_free_propagation_region(**kwargs: object) -> gf.Component:
+    return _marked(cf.free_propagation_region, **kwargs)
 
 
 @gf.cell(basename="marked_dbr_cell", register_factory=False)
-def marked_dbr_cell(**kwargs: Any) -> gf.Component:
-    c = cf.dbr_cell(**kwargs)
-    c.add_polygon([(0, 0), (0.1, 0), (0.1, 0.1), (0, 0.1)], layer=MARKER)
-    return c
+def marked_dbr_cell(**kwargs: object) -> gf.Component:
+    return _marked(cf.dbr_cell, **kwargs)
 
 
 @gf.cell(basename="marked_circle", register_factory=False)
-def marked_circle(**kwargs: Any) -> gf.Component:
-    c = cf.circle(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_circle(**kwargs: object) -> gf.Component:
+    return _marked(cf.circle, **kwargs)
 
 
 @gf.cell(basename="marked_rectangle", register_factory=False)
-def marked_rectangle(**kwargs: Any) -> gf.Component:
-    c = cf.rectangle(**kwargs)
-    c.add_polygon([(0, 0), (0.1, 0), (0.1, 0.1), (0, 0.1)], layer=MARKER)
-    return c
+def marked_rectangle(**kwargs: object) -> gf.Component:
+    return _marked(cf.rectangle, **kwargs)
 
 
 @gf.cell(basename="marked_text", register_factory=False)
-def marked_text(**kwargs: Any) -> gf.Component:
-    c = cf.text(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_text(**kwargs: object) -> gf.Component:
+    return _marked(cf.text, **kwargs)
 
 
 @gf.cell(basename="marked_array", register_factory=False)
-def marked_array(**kwargs: Any) -> gf.Component:
-    c = cf.array(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_array(**kwargs: object) -> gf.Component:
+    return _marked(cf.array, **kwargs)
 
 
 @gf.cell(basename="marked_grating_coupler_array", register_factory=False)
-def marked_grating_coupler_array(**kwargs: Any) -> gf.Component:
-    c = cf.grating_coupler_array(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_grating_coupler_array(**kwargs: object) -> gf.Component:
+    return _marked(cf.grating_coupler_array, **kwargs)
 
 
 @gf.cell(basename="marked_die_frame_phix", register_factory=False)
-def marked_die_frame_phix(**kwargs: Any) -> gf.Component:
-    c = cf.die_frame_phix(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_die_frame_phix(**kwargs: object) -> gf.Component:
+    return _marked(cf.die_frame_phix, **kwargs)
 
 
 @gf.cell(basename="marked_taper_cross_section", register_factory=False)
-def marked_taper_cross_section(**kwargs: Any) -> gf.Component:
-    c = cf.taper_cross_section(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_taper_cross_section(**kwargs: object) -> gf.Component:
+    return _marked(cf.taper_cross_section, **kwargs)
 
 
 @gf.cell(basename="marked_bend_euler", register_factory=False)
@@ -360,25 +352,21 @@ def marked_pixel(size: int = 1, layer: LayerSpec = "WG") -> gf.Component:
 
 
 @gf.cell(basename="marked_via3", register_factory=False)
-def marked_via3(**kwargs: Any) -> gf.Component:
-    c = cf.via3(**kwargs)
+def marked_via3(**kwargs: object) -> gf.Component:
+    c = _marked(cf.via3, **kwargs)
     # Inside the via, so the via bbox (used to place the via array) is unchanged.
     c.add_polygon([(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1)], layer=MARKER)
     return c
 
 
 @gf.cell(basename="marked_inductor", register_factory=False)
-def marked_inductor(**kwargs: Any) -> gf.Component:
-    c = cf.inductor(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_inductor(**kwargs: object) -> gf.Component:
+    return _marked(cf.inductor, **kwargs)
 
 
 @gf.cell(basename="marked_transformer_concentric_secondary", register_factory=False)
-def marked_transformer_concentric_secondary(**kwargs: Any) -> gf.Component:
-    c = cf.transformer_concentric_secondary(**kwargs)
-    c.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=MARKER)
-    return c
+def marked_transformer_concentric_secondary(**kwargs: object) -> gf.Component:
+    return _marked(cf.transformer_concentric_secondary, **kwargs)
 
 
 def _has_marker(c: gf.Component) -> bool:
@@ -788,6 +776,7 @@ def test_cell_alias_matches_partial() -> None:
 def test_cell_alias_of_alias_is_flattened() -> None:
     alias = cf.CellAlias(gf.components.via1, size=(1, 1))
     assert alias.func is gf.components.via
+    assert isinstance(gf.components.via1, partial)
     assert alias.keywords == {**gf.components.via1.keywords, "size": (1, 1)}
 
 
@@ -1000,7 +989,7 @@ def test_doe_of_cell_with_settings_parameter(name: str) -> None:
     "uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10"
 )
 def test_pdk_override_applies_inside_filters(restore_pdk: None) -> None:
-    overrides: dict[str, tuple[Callable[..., Any], list[str]]] = {
+    overrides: dict[str, tuple[Callable[..., gf.Component], list[str]]] = {
         "straight": (
             marked_straight,
             ["dbr", "dbr_cell", "dbr_tapered", "loop_mirror"],
@@ -1286,6 +1275,12 @@ def test_pdk_override_applies_inside_pcms(restore_pdk: None) -> None:
 )
 def test_pdk_override_applies_inside_analog(restore_pdk: None) -> None:
     analog = gf.components.analog
+    assert hasattr(analog.inductors, "symmetric_inductor") and callable(
+        analog.inductors.symmetric_inductor
+    )
+    assert hasattr(analog.transformers, "transformer_concentric") and callable(
+        analog.transformers.transformer_concentric
+    )
     # gf.components.spiral_inductor is the spirals cell, and symmetric_inductor
     # and transformer_concentric are not exported from gf.components.
     components: dict[str, Callable[[], gf.Component]] = {
@@ -1416,6 +1411,8 @@ def test_pdk_override_applies_inside_dies(restore_pdk: None) -> None:
 
     # array is a container, so it is overridden in the PDK containers.
     gf.clear_cache()
+    assert isinstance(PDK, _CopyablePdk)
+    assert hasattr(PDK, "containers") and isinstance(PDK.containers, dict)
     PDK.model_copy(
         update={
             "name": "override_array",

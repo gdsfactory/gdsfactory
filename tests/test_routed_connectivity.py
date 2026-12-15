@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pathlib
 from collections import defaultdict, deque
-from typing import Any
+from collections.abc import Callable
 
 import gdsfactory as gf
 import pytest
@@ -214,7 +214,9 @@ def test_route_passes_record_the_chain_out_of_spine_order() -> None:
     records the route's chain: each pass links what it places."""
     from gdsfactory._materializers import place_bends_at_corners, place_straights
 
-    def bends_then_straights(component: gf.Component, spines: list[gf.Spine]) -> Any:
+    def bends_then_straights(
+        component: gf.Component, spines: list[gf.Spine]
+    ) -> list[gf.Spine]:
         spines = place_bends_at_corners(
             component, spines, gf.components.bend_euler(radius=10)
         )
@@ -421,7 +423,9 @@ def test_routing_to_coordinate_tuples_or_foreign_ports_records_no_unknown_target
     assert report2["stale_nets"] == []
 
 
-def _crossing_materializer() -> Any:
+def _crossing_materializer() -> Callable[
+    [gf.Component, list[gf.Spine]], list[gf.Spine] | None
+]:
     """Crossings, then bends, then straights: a chain that reads across spines."""
     from functools import partial
 
@@ -450,7 +454,7 @@ def test_route_materializes_several_routes_in_one_call() -> None:
     seen = []
     crossed = _crossing_materializer()
 
-    def materializer(c: gf.Component, spines: list[gf.Spine]) -> Any:
+    def materializer(c: gf.Component, spines: list[gf.Spine]) -> list[gf.Spine] | None:
         seen.append(len(spines))
         return crossed(c, spines)
 
@@ -512,7 +516,9 @@ def test_route_bundle_hands_the_whole_bundle_to_a_materializer() -> None:
     _COUNTED.clear()
 
     @gf.materializer(name="test_routed_connectivity.counting")
-    def counting(c: gf.Component, spines: list[gf.Spine], radius: float = 10.0) -> Any:
+    def counting(
+        c: gf.Component, spines: list[gf.Spine], radius: float = 10.0
+    ) -> list[gf.Spine]:
         _COUNTED.append(len(spines))
         xs = spines[0].start.cross_section
         return place(
@@ -725,12 +731,12 @@ def test_sbend_on_width_changing_spine_records_connectivity() -> None:
     narrow = gf.cross_section.strip(width=0.5)
     wide = gf.cross_section.strip(width=2.0)
 
-    def sbend(offset: float) -> Any:
+    def sbend(offset: float) -> gf.Component:
         return gf.components.bend_s(
             size=(max(4.0 * abs(offset), 10.0), offset), cross_section=narrow
         )
 
-    def transition(a: Any, b: Any) -> Any:
+    def transition(a: gf.CrossSection, b: gf.CrossSection) -> gf.Component:
         return gf.components.taper_cross_section(
             cross_section1=a, cross_section2=b, length=10.0
         )

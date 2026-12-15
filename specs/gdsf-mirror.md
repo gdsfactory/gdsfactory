@@ -83,10 +83,14 @@ What a callable **accepts** is resolved statically, in both trees, from its
   positionally or by an explicit keyword in that call. A callee that is itself
   one of the function's parameters is not followed.
 
+When a function has multiple declarations, only the last definition supplies
+the runtime signature; `@overload` variants do not contribute extra keywords.
 A name the trees do not define (a kfactory or klayout origin) is not resolved,
 so its callable is not checked. A gdsfactory10 callable never forwards `**kwargs`, so a
 gdsfactory10 parameter is compared by its own name only; the `undecorated` check
-resolves both sides the same way. The component trees use the same resolution, so a
+resolves both sides the same way. When gdsfactory9 has open `**kwargs`,
+fields contributed solely by annotating that bag with `Unpack` are not new
+runtime parameters. Explicit names and missing arguments still count. The component trees use the same resolution, so a
 `CellAlias` component is compared with the arguments of its target.
 
 

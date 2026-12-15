@@ -6,23 +6,28 @@ sequence works), so a bare `Port` is accepted too.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import math
+from typing import TYPE_CHECKING
+
+from gdsfactory._gdsf import Port
+from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
-    from gdsfactory.typings import Pin, Port
+    import gdsfactory as gf
+    from gdsfactory.typings import Pin
 
-
-import math
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["resolve_pin_pair", "resolve_pins"]
 
 
-def _ports_of(pin: Any) -> Any:
+def _ports_of(pin: gf.Port | Pin) -> list[gf.Port]:
     """A pin's ports, or the single port when a bare `Port` was given."""
     ports = getattr(pin, "ports", None)
-    return list(ports) if ports is not None else [pin]
+    if ports is not None:
+        return list(ports)
+    if not isinstance(pin, Port):
+        raise TypeError("expected a port or a pin with ports")
+    return [pin]
 
 
 @mirrors("gdsfactory.routing.resolve_pins.resolve_pin_pair")
@@ -52,9 +57,9 @@ def resolve_pin_pair(pin_a: Pin, pin_b: Pin) -> tuple[Port, Port]:
     ports_a = _ports_of(pin_a)
     ports_b = _ports_of(pin_b)
     if not ports_a:
-        raise ValueError(f"Pin {pin_a.name!r} has no ports.")
+        raise ValueError(f"Pin {getattr(pin_a, 'name', None)!r} has no ports.")
     if not ports_b:
-        raise ValueError(f"Pin {pin_b.name!r} has no ports.")
+        raise ValueError(f"Pin {getattr(pin_b, 'name', None)!r} has no ports.")
 
     best_dist = math.inf
     best_pair = None

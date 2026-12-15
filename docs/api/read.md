@@ -59,10 +59,10 @@ c.plot()
 ## `gdsfactory.read.from_np.compute_area_signed`
 
 ```python
-def compute_area_signed(pr: NDArray[np.floating[Any]]) -> float
+def compute_area_signed(pr: NDArray[np.float64]) -> float
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:22`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L22)*
+*Source: [`python/gdsfactory/read/from_np.py:21`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L21)*
 
 The signed area of a ring (>= 0 is counter-clockwise), as gdsfactory9's.
 
@@ -85,7 +85,7 @@ compute_area_signed(np.array([[0, 0], [4, 0], [4, 2], [0, 2]], dtype=float))
 def from_image(image_path: PathType, nm_per_pixel: int = 20, layer: LayerSpec = (1, 0), threshold: float = 0.99, invert: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:46`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L46)*
+*Source: [`python/gdsfactory/read/from_np.py:45`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L45)*
 
 A component from an image file, as gdsfactory9's `from_image`.
 
@@ -106,10 +106,10 @@ Returns:
 ## `gdsfactory.read.from_np.from_np`
 
 ```python
-def from_np(ndarray: NDArray[np.floating[Any]], nm_per_pixel: int = 20, layer: tuple[int, int] = (1, 0), threshold: float = 0.99, invert: bool = True) -> Component
+def from_np(ndarray: NDArray[np.float64], nm_per_pixel: int = 20, layer: tuple[int, int] = (1, 0), threshold: float = 0.99, invert: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:84`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L84)*
+*Source: [`python/gdsfactory/read/from_np.py:83`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L83)*
 
 A component from a 2D ndarray, as gdsfactory9's `from_np`.
 
@@ -143,10 +143,10 @@ except ModuleNotFoundError as err:
 ## `gdsfactory.read.from_yaml.cell_from_yaml`
 
 ```python
-def cell_from_yaml(yaml_str: str | Path | IO[Any] | dict[str, Any], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Callable[[], Component]
+def cell_from_yaml(yaml_str: str | Path | IO[str] | dict[str, object], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Callable[[], Component]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:94`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L94)*
+*Source: [`python/gdsfactory/read/from_yaml.py:95`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L95)*
 
 A component factory from a `.pic.yml` netlist, as gdsfactory9's `cell_from_yaml`.
 
@@ -179,10 +179,10 @@ factory().plot()
 ## `gdsfactory.read.from_yaml.from_yaml`
 
 ```python
-def from_yaml(yaml_str: str | Path | IO[Any] | dict[str, Any], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Component
+def from_yaml(yaml_str: str | Path | IO[str] | dict[str, object], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:144`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L144)*
+*Source: [`python/gdsfactory/read/from_yaml.py:145`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L145)*
 
 A component from a `.pic.yml` netlist, as gdsfactory9's `from_yaml`.
 
@@ -229,7 +229,7 @@ from_yaml(yaml_str).plot()
 def make_connection(instance_src_name: str, port_src_name: str, instance_dst_name: str, port_dst_name: str, instances: dict[str, InstanceOrVInstance], src_ia: int | None = None, src_ib: int | None = None, dst_ia: int | None = None, dst_ib: int | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:531`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L531)*
+*Source: [`python/gdsfactory/read/from_yaml.py:543`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L543)*
 
 Connect one instance's port to another's, as gdsfactory9's `make_connection`.
 
@@ -269,7 +269,7 @@ c.plot()
 def transform_connections_dict(connections_conf: dict[str, str]) -> dict[str, dict[str, str | int | None]]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:692`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L692)*
+*Source: [`python/gdsfactory/read/from_yaml.py:706`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L706)*
 
 A `{source instance: connection}` dict, as gdsfactory9's.
 
@@ -288,7 +288,7 @@ transform_connections_dict({"b,o1": "s,o2"})
 ## `gdsfactory.read.from_yaml_template.get_default_settings_dict`
 
 ```python
-def get_default_settings_dict(default_settings: dict[str, dict[str, Any]]) -> dict[str, Any]
+def get_default_settings_dict(default_settings: dict[str, dict[str, object]]) -> dict[str, object]
 ```
 
 *Source: [`python/gdsfactory/read/from_yaml_template.py:30`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml_template.py#L30)*
@@ -299,7 +299,7 @@ Args:
     default_settings: Default settings.
 
 Returns:
-    Result of type `dict[str, Any]`.
+    Default values keyed by setting name, with lists converted to tuples.
 
 ```gdsf
 from gdsfactory.read.from_yaml_template import get_default_settings_dict
@@ -339,7 +339,7 @@ main, settings = split_default_settings_from_yaml(lines)
 def import_gds(gdspath: str | Path, cellname: str | None = None, post_process: PostProcesses | None = None, rename_duplicated_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False, skip_new_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:75`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L75)*
+*Source: [`python/gdsfactory/read/import_gds.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L73)*
 
 Read a layout file and return a cell, as gdsfactory9's ``import_gds``.
 

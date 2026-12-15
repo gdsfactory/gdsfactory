@@ -9,9 +9,13 @@ source rendering stay here; the model does not.
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from gdsfactory._gdsf import DerivedLayer, LayerLevel, LayerStack, LogicalLayer
+
+if TYPE_CHECKING:
+    import gdsfactory as gf
+
 
 __all__ = [
     "AbstractLayer",
@@ -33,7 +37,9 @@ T = TypeVar("T", bound="AbstractLayer")
 BroadLayer = "LogicalLayer | DerivedLayer | int | str | tuple[int, int]"
 
 
-def _get_shapes(self: Any, component: Any) -> Any:
+def _get_shapes(
+    self: LogicalLayer | DerivedLayer, component: gf.Component
+) -> gf.Component:
     """The layer's geometry in a component, as a `Component`.
 
     A `LogicalLayer` reads its base layer's polygons; a `DerivedLayer`
@@ -69,11 +75,11 @@ def _get_shapes(self: Any, component: Any) -> Any:
 
 
 def _sized(
-    self: Any,
+    self: LogicalLayer | DerivedLayer,
     xoffset: int | tuple[int, ...],
     yoffset: int | tuple[int, ...] | None = None,
     mode: int | tuple[int, ...] | None = None,
-) -> Any:
+) -> LogicalLayer | DerivedLayer:
     """Accumulate sizing operations (in dbu) on a copy of the layer."""
     x = [xoffset] if isinstance(xoffset, int) else list(xoffset)
     if isinstance(yoffset, tuple):
@@ -108,7 +114,9 @@ LogicalLayer.sized = _sized
 DerivedLayer.sized = _sized
 
 
-def get_component_with_derived_layers(component: Any, layer_stack: LayerStack) -> Any:
+def get_component_with_derived_layers(
+    component: gf.Component, layer_stack: LayerStack
+) -> gf.Component:
     """A component with its derived layers, as gdsfactory9's.
 
     Each level's geometry is placed on the derived layer (the level's

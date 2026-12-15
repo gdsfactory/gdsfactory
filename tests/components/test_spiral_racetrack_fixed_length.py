@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import warnings
-from typing import Any
 
 import gdsfactory as gf
 import pytest
@@ -35,7 +34,9 @@ def test_spiral_racetrack_fixed_length_out_of_range(length: float) -> None:
         {"in_out_port_spacing": 180.0},
     ],
 )
-def test_spiral_racetrack_fixed_length_extended_range(kwargs: dict[str, Any]) -> None:
+def test_spiral_racetrack_fixed_length_extended_range(
+    kwargs: dict[str, object],
+) -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         c = gf.components.spiral_racetrack_fixed_length(length=1700, **kwargs)

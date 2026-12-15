@@ -8,18 +8,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from gdsfactory._migration import MirrorAdded
-
-if TYPE_CHECKING:
-    from gdsfactory.typings import Floats, IOPorts, LayerSpec, LayerSpecs, PathType
-
-
-from typing import Any
-
-from gdsfactory._migration import mirrors
+from gdsfactory import _gdsf
+from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory._stub import stub
 from gdsfactory.cross_section.base import (
     CrossSection,
+    Section,
     Sections,
     SectionSpec,
 )
@@ -29,6 +23,14 @@ from gdsfactory.cross_section.utils import (
     cross_section,
     xsection,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    import gdsfactory as gf
+    import gdsfactory.typings as gt
+    from gdsfactory.typings import Floats, IOPorts, LayerSpec, LayerSpecs, PathType
+
 
 __all__ = [
     "gs",
@@ -71,18 +73,18 @@ def strip(
     radius: float = 10.0,
     radius_min: float = 3.5,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Strip cross_section.
@@ -145,16 +147,16 @@ def rib(
     cladding_layers: LayerSpecs = ("SLAB90",),
     cladding_offsets: Floats = (3,),
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
-    cladding_centers: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = (0.05,),
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
@@ -217,16 +219,16 @@ def rib_bbox(
     bbox_layers: LayerSpecs = ("SLAB90",),
     bbox_offsets: Floats = (3,),
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
@@ -291,15 +293,15 @@ def rib2(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib cross_section.
@@ -363,18 +365,18 @@ def nitride(
     radius: float = radius_nitride,
     radius_min: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Strip cross_section.
@@ -439,15 +441,15 @@ def strip_rib_tip(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Rib tip cross_section.
@@ -515,15 +517,15 @@ def strip_nitride_tip(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return the end of the nitride tip.
@@ -595,15 +597,15 @@ def slot(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection Slot (with an etched region in the center).
@@ -649,7 +651,7 @@ def slot(
     rail_width = (width - slot_width) / 2
     rail_offset = (rail_width + slot_width) / 2
 
-    section_list: list[SectionSpec] = list(sections or [])
+    section_list: list[SectionSpec | Section] = list(sections or [])
     section_list.extend(
         [
             (
@@ -704,18 +706,18 @@ def rib_with_trenches(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     simplify_slab: float | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection of rib waveguide defined by trenches.
@@ -769,7 +771,7 @@ def rib_with_trenches(
         width_slab = width + 2 * width_trench + 2 * slab_offset
 
     trench_offset = width / 2 + width_trench / 2
-    section_list: list[SectionSpec] = list(sections or ())
+    section_list: list[SectionSpec | Section] = list(sections or ())
     assert width_slab is not None
     # The slab lands after the main band and the caller's sections.
     slab = 1 + len(section_list)
@@ -819,17 +821,17 @@ def l_with_trenches(
     offset: int = 0,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius: float | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[Any, MirrorAdded] = None,
+    port_types: Annotated[tuple[str, str] | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return CrossSection of l waveguide defined by trenches.
@@ -874,7 +876,7 @@ def l_with_trenches(
     """
     mult = 1 if mirror else -1
     trench_offset = mult * (width / 2 + width_trench / 2)
-    section_list: list[SectionSpec] = list(sections or ())
+    section_list: list[SectionSpec | Section] = list(sections or ())
     section_list += [
         (
             layer_slab,
@@ -922,17 +924,17 @@ def metal1(
     layer: LayerSpec = "M1",
     radius: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
@@ -995,17 +997,17 @@ def metal2(
     layer: LayerSpec = "M2",
     radius: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
@@ -1068,17 +1070,17 @@ def metal3(
     layer: LayerSpec = "M3",
     radius: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
@@ -1130,18 +1132,18 @@ def metal3(
 
 
 @stub(reason="needs: port")
-def strip_no_ports(*args: Any, **kwargs: Any) -> None:
+def strip_no_ports(*args: object, **kwargs: object) -> None:
     """gdsfactory9's ``strip_no_ports``; a gdsfactory10 profile carries no port names (they belong to ``extrude``)."""
 
 
 @xsection
 def gs(
     trace_width: float = 140,
-    layer: Any = "M3",
+    layer: gt.LayerSpec = "M3",
     gap: float = 120,
-    layer_port: Any = "M3_ABSTRACT",
+    layer_port: gt.LayerSpec = "M3_ABSTRACT",
     radius: float | None = None,
-    **kwargs: Any,
+    **kwargs: object,
 ) -> CrossSection:
     """Return Ground-Signal-Ground cross_section.
 
@@ -1177,7 +1179,7 @@ def gs(
 @xsection
 def gsg(
     trace_width: float = 140,
-    layer: Any = "M3",
+    layer: gt.LayerSpec = "M3",
     gap: float = 100,
     radius: float | None = None,
 ) -> CrossSection:
@@ -1218,17 +1220,17 @@ def heater_metal(
     layer: LayerSpec = "HEATER",
     radius: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
@@ -1291,17 +1293,17 @@ def npp(
     layer: LayerSpec = "NPP",
     radius: float | None = None,
     offset: int = 0,
-    sections: Any = None,
+    sections: gf.cross_section.Sections | None = None,
     components_along_path: Annotated[PathType | None, MirrorAdded] = None,
     bbox_layers: LayerSpecs | None = None,
-    bbox_offsets: Any = None,
+    bbox_offsets: Sequence[float] | None = None,
     cladding_layers: LayerSpecs | None = None,
-    cladding_offsets: Any = None,
-    cladding_centers: Any = None,
+    cladding_offsets: Sequence[float] | None = None,
+    cladding_centers: Sequence[float] | None = None,
     cladding_simplify: float | Floats | None = None,
     radius_min: float | None = None,
     name: str | None = None,
-    kcl: Any = None,
+    kcl: _gdsf.KCLayout | None = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
     port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",

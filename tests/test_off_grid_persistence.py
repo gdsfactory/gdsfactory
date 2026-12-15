@@ -21,7 +21,6 @@ import math
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
@@ -142,7 +141,7 @@ def _leaf(kind: str) -> gf.Component:
     return gf.components.bend_euler_all_angle(angle=37)
 
 
-def _place(holder: gf.Component, child: gf.Component, mode: str) -> Any:
+def _place(holder: gf.Component, child: gf.Component, mode: str) -> gf.Instance:
     if mode == "grid":
         return holder.add_ref(child)
     if mode == "snap":
@@ -272,8 +271,8 @@ def test_all_angle_materializer_bundle_crack_free(
         pairs.append((a.ports["o2"], b.ports["o1"]))
 
     def spine(
-        p1: tuple[float, float],
-        p2: tuple[float, float],
+        p1: gf.Port,
+        p2: gf.Port,
         out: float = 15.0,
         back: float = 10.0,
     ) -> Spine:
@@ -349,7 +348,7 @@ def test_four_level_cached_off_grid_hierarchy_is_crack_free(tmp_path: Path) -> N
     ],
 )
 def test_off_grid_rotation_preserves_t_junction_continuity(
-    tmp_path: Path, name: str, factory: Callable[..., Any]
+    tmp_path: Path, name: str, factory: Callable[..., gf.Component]
 ) -> None:
     """Baking a rotated hierarchical cell must not open cracks at internal T-junctions."""
     gf.open_store(str(tmp_path / "store.gdsf"))
