@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.routing.add_pads import add_pads_bot
 from gdsfactory.routing.route_bundle import route_bundle
 
@@ -87,12 +86,7 @@ def test_route_bundle_pins_type_mismatch_raises() -> None:
     """Mixing Pins and Ports should raise TypeError."""
     c = gf.Component(name="test_rb_pins_mismatch")
     pin1 = _make_pin(c, "src", (0, 0), ["E"])
-    port2 = gf.Port(
-        name="p2",
-        center=(200, 0),
-        cross_section=gf.cross_section.strip(width=0.5),
-        orientation=180,
-    )
+    port2 = gf.Port(name="p2", center=(200, 0), width=0.5, orientation=180, layer=1)
     with pytest.raises(TypeError):
         route_bundle(c, [pin1], [port2], cross_section="strip")
 
@@ -100,25 +94,12 @@ def test_route_bundle_pins_type_mismatch_raises() -> None:
 def test_route_bundle_ports_still_works() -> None:
     """Existing Port-based routing is unaffected."""
     c = gf.Component(name="test_rb_ports_compat")
-    port1 = gf.Port(
-        name="p1",
-        center=(0, 0),
-        cross_section=gf.cross_section.strip(width=0.5),
-        orientation=0,
-    )
-    port2 = gf.Port(
-        name="p2",
-        center=(200, 0),
-        cross_section=gf.cross_section.strip(width=0.5),
-        orientation=180,
-    )
+    port1 = gf.Port(name="p1", center=(0, 0), width=0.5, orientation=0, layer=1)
+    port2 = gf.Port(name="p2", center=(200, 0), width=0.5, orientation=180, layer=1)
     routes = route_bundle(c, [port1], [port2], cross_section="strip")
     assert len(routes) == 1
 
 
-@pytest.mark.xfail(
-    reason="route_fiber_array needs Pin-aware port selection — future work"
-)
 def test_add_pads_bot_with_pin_pad() -> None:
     """add_pads_bot works when pad component exposes Pins."""
 

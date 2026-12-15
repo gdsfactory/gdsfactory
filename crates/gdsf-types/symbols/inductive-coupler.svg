@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Inductive coupler" data-category="Quantum">
+  <title>Inductive coupler</title>
+  <g fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="1" stroke="black" fill="none" d="M5 25H25C25 5 45 5 45 25C45 5 65 5 65 25C65 5 85 5 85 25H115M5 58H25C25 78 45 78 45 58C45 78 65 78 65 58C65 78 85 78 85 58H115" />
+  </g>
+  <path stroke-width="1" d="M5 60V58M115 58V60" fill="none" stroke="black" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="5" y1="25" x2="1" y2="25" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="115" y1="25" x2="119" y2="25" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="s1" x1="5" y1="60" x2="1" y2="60" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="s2" x1="115" y1="60" x2="119" y2="60" />
+</svg>

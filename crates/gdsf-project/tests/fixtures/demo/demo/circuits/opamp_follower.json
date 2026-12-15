@@ -1,0 +1,370 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            -160,
+            260
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "o2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            420,
+            380
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "GND",
+      "definition": "demo.models.circulox.ground",
+      "schematic": {
+        "text_offsets": {
+          "labels": {
+            "name": [
+              11.40255136213392,
+              -182.33188564224557
+            ]
+          },
+          "ports": {}
+        },
+        "placement": {
+          "origin": [
+            300,
+            320
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 270.0
+          }
+        }
+      }
+    },
+    {
+      "name": "VIN",
+      "definition": "demo.models.circulox.voltage_source",
+      "params": {
+        "V": 1.0,
+        "delay": 0.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            0
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "U1",
+      "definition": "demo.models.circulox.opamp",
+      "params": {
+        "A": 1000000.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            180,
+            60
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "o1",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "VIN",
+            "port": "p1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "U1",
+            "port": "in_p"
+          }
+        }
+      ]
+    },
+    {
+      "name": "o2",
+      "terminals": [
+        {
+          "Interface": "o2"
+        },
+        {
+          "Port": {
+            "instance": "U1",
+            "port": "out_p"
+          }
+        },
+        {
+          "Port": {
+            "instance": "U1",
+            "port": "in_m"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gnd",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "VIN",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "U1",
+            "port": "out_m"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "gnd": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "U1",
+                  "port": "out_m"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                130,
+                40
+              ],
+              [
+                130,
+                90
+              ],
+              [
+                0,
+                90
+              ],
+              [
+                0,
+                280
+              ],
+              [
+                310,
+                280
+              ],
+              [
+                310,
+                130
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "o1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "U1",
+                  "port": "in_p"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                -10,
+                40
+              ],
+              [
+                -10,
+                -10
+              ],
+              [
+                140,
+                -10
+              ],
+              [
+                140,
+                90
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "VIN",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "o2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "U1",
+                  "port": "out_p"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "U1",
+                  "port": "in_m"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                320,
+                90
+              ],
+              [
+                320,
+                170
+              ],
+              [
+                170,
+                170
+              ],
+              [
+                170,
+                130
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o2"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "U1",
+                  "port": "out_p"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

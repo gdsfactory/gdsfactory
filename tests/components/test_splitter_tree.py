@@ -1,6 +1,5 @@
-import numpy as np
-
 import gdsfactory as gf
+import numpy as np
 
 
 def test_splitter_tree_ports() -> None:

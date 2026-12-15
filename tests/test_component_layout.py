@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-
 from gdsfactory.component_layout import (
     parse_coordinate,
     parse_move,

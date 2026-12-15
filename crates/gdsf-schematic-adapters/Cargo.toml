@@ -1,0 +1,21 @@
+[package]
+name = "gdsf-schematic-adapters"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_schematic_adapters"
+crate-type = ["rlib"]
+
+[dependencies]
+indexmap = { version = "2", features = ["serde"] }
+gdsf-netlist = { path = "../gdsf-netlist" }
+gdsf-picyml = { path = "../gdsf-picyml" }
+gdsf-types = { path = "../gdsf-types" }
+gdsf-dschematic = { path = "../gdsf-dschematic" }
+serde_json = "1"
+serde_yaml = "0.9"
+serde = { version = "1", features = ["derive"] }
+gdsf-gsch = { path = "../gdsf-gsch" }

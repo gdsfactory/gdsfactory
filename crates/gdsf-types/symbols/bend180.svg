@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="U-bend" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 65 H55 C95 65 95 15 55 15 H0"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="65" x2="-8" y2="65"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="15" x2="-8" y2="15"/>
+  </g>
+</svg>

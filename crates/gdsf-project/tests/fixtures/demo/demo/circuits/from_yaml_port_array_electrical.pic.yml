@@ -1,0 +1,30 @@
+
+instances:
+  t:
+    component: pad_array
+    settings:
+      port_orientation: 270
+      columns: 10
+      auto_rename_ports: True
+  b:
+    component: pad_array
+    settings:
+      port_orientation: 90
+      columns: 10
+      auto_rename_ports: True
+
+placements:
+  t:
+    x: 500
+    y: 900
+
+routes:
+  electrical:
+    settings:
+      start_straight_length: 150
+      end_straight_length: 150
+      cross_section: metal_routing
+      allow_width_mismatch: True
+      sort_ports: True
+    links:
+      t,e10-1: b,e1-10

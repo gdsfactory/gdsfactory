@@ -1,14 +1,8 @@
-info: {}
-name: via_stack_with_offset_gdsfactorypcomponentspviaspvia_st_aa50dc00
+info:
+  xsize: 10
+  ysize: 10
+name: via_stack_with_offset_m1_m3_S10_10
 settings:
-  layers:
-  - M1
-  - M2
-  - MTOP
   size:
   - 10
   - 10
-  vias:
-  - null
-  - via1
-  - via2

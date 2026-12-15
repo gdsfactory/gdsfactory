@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Waveguide heater, north contacts" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 100 H240 M30 20 V50 H65 M210 20 V50 H175"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="65" y="45" width="110" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="100" x2="-8" y2="100"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="100" x2="248" y2="100"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e2" data-domain="electrical" x1="30" y1="20" x2="30" y2="12"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e2" data-domain="electrical" x1="210" y1="20" x2="210" y2="12"/>
+  </g>
+</svg>

@@ -1,0 +1,362 @@
+{
+  "gdsf": "testbench",
+  "name": "Step response",
+  "dut": "DUT",
+  "circuit": {
+    "schematic": {
+      "notes": [
+        {
+          "id": "bench",
+          "text": "RLC step testbench\nVIN: 0 to 1 V at 0.25 ns\nDUT: unchanged rlc_step",
+          "position": [
+            260,
+            -160
+          ]
+        }
+      ],
+      "networks": {
+        "input": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "VIN",
+                    "port": "p1"
+                  }
+                }
+              },
+              "waypoints": [
+                [
+                  -60,
+                  -100
+                ]
+              ],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            },
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o1"
+                  }
+                }
+              },
+              "waypoints": [
+                [
+                  -300,
+                  0
+                ]
+              ],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "output": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o2"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o2"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "return": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Port": {
+                    "instance": "VIN",
+                    "port": "p2"
+                  }
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "GND",
+                    "port": "p1"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        }
+      }
+    },
+    "interface": [
+      {
+        "name": "o1",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              -300,
+              -100
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      },
+      {
+        "name": "o2",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              1200,
+              120
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      }
+    ],
+    "instances": [
+      {
+        "name": "DUT",
+        "definition": "demo.circuits.rlc_step",
+        "schematic": {
+          "placement": {
+            "origin": [
+              260,
+              0
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": 0.0
+            }
+          }
+        }
+      },
+      {
+        "name": "VIN",
+        "definition": "demo.models.circulox.voltage_source",
+        "params": {
+          "V": 1.0,
+          "delay": 2.5e-10
+        },
+        "schematic": {
+          "placement": {
+            "origin": [
+              -100,
+              100
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": 90.0
+            }
+          }
+        }
+      },
+      {
+        "name": "GND",
+        "definition": "demo.models.circulox.ground",
+        "schematic": {
+          "placement": {
+            "origin": [
+              -90,
+              300
+            ],
+            "strans": {
+              "reflection": false,
+              "abs_mag": false,
+              "abs_angle": false,
+              "mag": 1.0,
+              "angle": -90.0
+            }
+          }
+        }
+      }
+    ],
+    "nets": [
+      {
+        "name": "input",
+        "terminals": [
+          {
+            "Interface": "o1"
+          },
+          {
+            "Port": {
+              "instance": "VIN",
+              "port": "p1"
+            }
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "output",
+        "terminals": [
+          {
+            "Interface": "o2"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o2"
+            }
+          }
+        ]
+      },
+      {
+        "name": "return",
+        "terminals": [
+          {
+            "Port": {
+              "instance": "VIN",
+              "port": "p2"
+            }
+          },
+          {
+            "Port": {
+              "instance": "GND",
+              "port": "p1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "analysis": {
+    "kind": "transient",
+    "time": {
+      "start_s": 0.0,
+      "stop_s": 3e-9,
+      "initial_step_s": 1e-12,
+      "samples": 40,
+      "policy": null
+    },
+    "carrier_wavelength_m": null,
+    "sources": [],
+    "probes": [
+      {
+        "id": "input",
+        "target": {
+          "kind": "port",
+          "port": {
+            "port": "o1",
+            "mode": null
+          }
+        },
+        "quantity": "voltage"
+      },
+      {
+        "id": "o2",
+        "target": {
+          "kind": "port",
+          "port": {
+            "port": "o2",
+            "mode": null
+          }
+        },
+        "quantity": "voltage"
+      }
+    ]
+  },
+  "measurements": {
+    "minimum_output": {
+      "function": "min",
+      "trace": "o2"
+    },
+    "peak_output": {
+      "function": "max",
+      "trace": "o2"
+    },
+    "mean_output": {
+      "function": "mean",
+      "trace": "o2"
+    },
+    "rms_output": {
+      "function": "rms",
+      "trace": "o2"
+    }
+  },
+  "checks": [
+    {
+      "name": "No negative output",
+      "measurement": "minimum_output",
+      "op": ">=",
+      "value": -0.001,
+      "unit": "volt"
+    },
+    {
+      "name": "Output overshoot",
+      "measurement": "peak_output",
+      "op": "<=",
+      "value": 1.5,
+      "unit": "volt"
+    }
+  ]
+}

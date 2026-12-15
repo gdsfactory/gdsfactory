@@ -1,13 +1,12 @@
 import json
+from pathlib import Path
 
 import jsonschema
 import yaml
 
-from gdsfactory.config import PATH
-
 
 def test_schematic() -> None:
-    schema_path_json = PATH.schema_netlist
+    schema_path_json = Path(__file__).parent / "schemas" / "netlist.json"
     schema_dict = json.loads(schema_path_json.read_text())
 
     yaml_text = """

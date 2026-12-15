@@ -1,12 +1,11 @@
 info: {}
-name: pad_array_gdsfactorypcomponentsppadsppad_Ppad_C6_R1_CP1_4ce3fbcf
+name: pad_array270_C6_R1_CP150_RP150_S100_100_LMTOP
 settings:
-  auto_rename_ports: false
-  centered_ports: false
   column_pitch: 150
   columns: 6
   layer: MTOP
-  pad: pad
-  port_orientation: 270
   row_pitch: 150
   rows: 1
+  size:
+  - 100
+  - 100

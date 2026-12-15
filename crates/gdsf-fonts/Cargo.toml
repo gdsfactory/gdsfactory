@@ -1,0 +1,15 @@
+[package]
+name = "gdsf-fonts"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_fonts"
+path = "src/lib.rs"
+
+[dependencies]
+# Google's pure-Rust OpenType scaler. It gives FreeType-compatible embedded
+# hinting; `read-fonts` is re-exported as `skrifa::raw`.
+skrifa = "0.40"

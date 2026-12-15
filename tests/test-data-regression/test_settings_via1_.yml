@@ -4,12 +4,9 @@ info:
   row_pitch: 2
   xsize: 0.7
   ysize: 0.7
-name: via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e
+name: via1_S0p7_0p7_LVIA1
 settings:
-  bbox_offset: 0
-  enclosure: 1
   layer: VIA1
-  pitch: 2
   size:
   - 0.7
   - 0.7

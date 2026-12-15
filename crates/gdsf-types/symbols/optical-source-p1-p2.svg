@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical">
+  <path d="M0 40 H36 M84 40 H120" stroke="black" stroke-width="1" fill="none"/>
+  <circle cx="60" cy="40" r="24" stroke="black" stroke-width="1" fill="none"/>
+  <path d="M41 42 C45 25 49 25 53 42 S61 59 65 42 M68 30 L78 22 M72 22 H78 V28" stroke="black" stroke-width="1" fill="none"/>
+  <line class="port" data-name="p1" x1="0" y1="40" x2="-8" y2="40" stroke="black" stroke-width="1" fill="none"/>
+  <line class="port" data-name="p2" x1="120" y1="40" x2="128" y2="40" stroke="black" stroke-width="1" fill="none"/>
+</svg>

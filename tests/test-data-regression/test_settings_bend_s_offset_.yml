@@ -1,9 +1,11 @@
 info:
   length: 65.429
-name: bend_s_offset_gdsfactorypcomponentspbendspbend_s_O40_R1_3dc2bc74
+name: bend_s_offset_O40_R0_CSstrip_W0_P1_WAFFalse_N0_ASNone_WENone
 settings:
   cross_section: strip
+  npoints: 0
   offset: 40
   p: 1
-  radius: 10
+  radius: 0
+  width: 0
   with_arc_floorplan: false

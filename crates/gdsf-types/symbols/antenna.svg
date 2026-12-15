@@ -1,0 +1,4 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Antenna" data-category="RF">
+<path stroke-width="1" stroke="black" fill="none" d="M50 60 V16 M28 6 L50 28 L72 6 M28 6 V21 M72 6 V21"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="feed" x1="50" y1="60" x2="50.0" y2="64.0"/>
+</svg>

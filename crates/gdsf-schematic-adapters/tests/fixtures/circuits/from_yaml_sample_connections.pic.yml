@@ -1,0 +1,15 @@
+
+name: sample_connections
+
+instances:
+    wgw:
+      component: straight
+      settings:
+        length: 1
+    wgn:
+      component: straight
+      settings:
+        length: 0.5
+
+connections:
+    wgw,o1: wgn,o2

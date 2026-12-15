@@ -19,8 +19,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_left_bend_ring_1:
@@ -43,8 +41,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_left_bend_ring_2:
@@ -67,8 +63,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_right_bend_ring_0:
@@ -91,8 +85,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_right_bend_ring_1:
@@ -115,8 +107,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   bot_right_bend_ring_2:
@@ -139,15 +129,13 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   coupler_gdsfactorypcomponentspcouplerspcoupler_G0p236_L_75dd060a_0_0:
     component: coupler
     info:
       min_bend_radius: 11.857
-      path_length: 40.373
+      path_length: 40.372
     settings:
       allow_min_radius_violation: false
       bend: bend_s
@@ -160,7 +148,7 @@ instances:
     component: coupler
     info:
       min_bend_radius: 11.857
-      path_length: 40.373
+      path_length: 40.372
     settings:
       allow_min_radius_violation: false
       bend: bend_s
@@ -173,7 +161,7 @@ instances:
     component: coupler
     info:
       min_bend_radius: 11.857
-      path_length: 40.373
+      path_length: 40.372
     settings:
       allow_min_radius_violation: false
       bend: bend_s
@@ -186,7 +174,7 @@ instances:
     component: coupler
     info:
       min_bend_radius: 11.857
-      path_length: 40.373
+      path_length: 40.372
     settings:
       allow_min_radius_violation: false
       bend: bend_s
@@ -215,8 +203,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_left_bend_ring_1:
@@ -239,8 +225,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_left_bend_ring_2:
@@ -263,8 +247,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_right_bend_ring_0:
@@ -287,8 +269,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_right_bend_ring_1:
@@ -311,8 +291,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
   top_right_bend_ring_2:
@@ -335,8 +313,6 @@ instances:
       cross_section: strip
       layer: null
       npoints: null
-      radial_offset: null
-      radial_offset_layers: null
       radius: 10
       width: null
 nets:

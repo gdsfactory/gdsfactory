@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 80" fill="none" stroke="black" data-port-domain="optical" data-label="Optical fiber" data-category="Photonics">
+  <!-- A length of fiber wound on a flanged spool. -->
+  <path stroke-width="1" stroke="black" fill="none" d="M0 40 H12 M38 40 H50"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="12" y="12" width="26" height="56"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M6 12 H44 M6 68 H44"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M12 18 L38 22 M12 24 L38 28 M12 30 L38 34 M12 36 L38 40 M12 42 L38 46 M12 48 L38 52 M12 54 L38 58 M12 60 L38 64"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="40" x2="-4" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="50" y1="40" x2="54" y2="40"/>
+</svg>

@@ -1,40 +1,33 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: ''
-labels: 'bug'
-assignees: ''
-
+about: Report a reproducible problem in gdsfactory
+labels: bug
 ---
 
-**Describe the bug**
-What's the bug?
+<!-- Report security issues privately to security@gdsfactory.com instead. -->
 
-**To Reproduce**
-What's the code to reproduce the behavior? What commands or code did you write to get the error?
-Make sure you include the all code needed for others to reproduce your issue.
+**What happened, and what did you expect?**
 
-**Expected behavior**
-What would you like to happen?
+**Minimal reproduction**
 
-**Suggested fix**
-How could we fix the bug? As an open-source project, we welcome your suggestions and PRs.
+Include runnable code, the command you ran and the complete traceback. For
+geometry differences, include the expected and actual dimensions or screenshots.
+If using a custom PDK, try reproducing with the generic PDK. Do not attach
+proprietary layouts or credentials.
 
+**Environment**
 
-**Environment (please complete the following information):**
-
-- [ ] I have reviewed the documentation, discussions and issues and found no relevant solution.
-- [ ] I understand that this is an open-source project, and maintainers may not have the resources to address every issue. I am prepared to contribute by fixing the issue myself or hiring someone to do so, if needed, and accept that the issue may not be resolved otherwise.
-- [ ] I am using the latest version of GDSFactory, with Python 3.12, 3.13, or 3.14.
-
-Please provide the output for the following code:
-
+Include your installation command, PDK version and the output of:
 
 ```python
+import platform
 import sys
-print(sys.version)
-print(sys.executable)
+from importlib.metadata import version
 
-import gdsfactory as gf
-gf.config.print_version_plugins()
+print(platform.platform(), platform.machine())
+print(sys.version, sys.executable)
+print("gdsfactory", version("gdsfactory"))
 ```
+
+**Regression?** Which version last worked? If migrating from gdsfactory9,
+please mention whether the same example works there.

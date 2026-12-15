@@ -1,0 +1,102 @@
+name: null
+instances:
+  pad1:
+    component: pad
+    settings:
+      layer: M1
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  pad2:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  pad3:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  pad4:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  via:
+    component: via1
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  pad1:
+    mirror: false
+    x: 0
+    dx: 437.67
+    y: 0
+    dy: 26.62
+    orientation: 0.0
+    anchor: null
+  pad2:
+    mirror: false
+    x: 0
+    dx: -74.566
+    y: 0
+    dy: 328.078
+    orientation: 0.0
+    anchor: null
+  pad3:
+    mirror: false
+    x: 0
+    dx: 4.157782554626465
+    y: 0
+    dy: -99.9135284423828
+    orientation: 0
+    anchor: null
+  pad4:
+    mirror: false
+    x: 0
+    dx: 632.702
+    y: 0
+    dy: 352.855
+    orientation: 0.0
+    anchor: null
+  via:
+    mirror: false
+    x: 100
+    dx: 0
+    y: 230
+    dy: 0
+    orientation: 0
+    anchor: null
+nets:
+- net:
+  - instance: pad1
+    port: e3
+  - instance: pad2
+    port: e1
+  route: bundle1
+- net:
+  - instance: pad3
+    port: e3
+  - instance: pad4
+    port: e1
+  route: bundle3
+routes:
+  bundle1:
+    routing_strategy: route_bundle_electrical
+    settings:
+      auto_taper: false
+      allow_layer_mismatch: false
+  bundle3:
+    routing_strategy: route_bundle_electrical
+    settings:
+      auto_taper: false
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

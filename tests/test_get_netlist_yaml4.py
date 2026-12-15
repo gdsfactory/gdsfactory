@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gdsfactory as gf
-from gdsfactory.config import PATH
+
+_NETLISTS = Path(__file__).parent / "netlists"
 
 
 def test_netlist_read_translated_rotated() -> None:
-    filepath = PATH.netlists / "bend_translated_rotated.yml"
+    filepath = _NETLISTS / "bend_translated_rotated.yml"
     c = gf.read.from_yaml(filepath)
     assert len(c.insts) == 2, len(c.insts)
 
@@ -19,6 +22,6 @@ def regenerate_regression_test() -> None:
     ref.dmovex(10)
     ref.dmirror()
     ref.rotate(180)
-    filepath = PATH.netlists / "bend_translated_rotated.yml"
+    filepath = _NETLISTS / "bend_translated_rotated.yml"
     n = c.get_netlist()
     c.write_netlist(n, filepath)

@@ -1,0 +1,9 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Bend" data-category="Photonics">
+  <!-- Bend: horizontal into a quarter arc curving up (a square 2x2 corner),
+       matching the component's +x to +y turn. -->
+  <path stroke-width="1" stroke="black" d="M0,40 H20 Q40,40 40,20 V0" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="40" y1="0" x2="40" y2="-8" data-name="o2"/>
+  </g>
+</svg>

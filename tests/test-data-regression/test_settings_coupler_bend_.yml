@@ -1,5 +1,5 @@
 info: {}
-name: coupler_bend_gdsfactorypcomponentspringspring_single_be_33d3cd75
+name: coupler_bend_R0_CG0p2_CAC120_CSIstrip_CSOstrip_Bbend_circular_all_angle_BObend_euler
 settings:
   bend: bend_circular_all_angle
   bend_output: bend_euler
@@ -7,3 +7,4 @@ settings:
   coupling_angle_coverage: 120
   cross_section_inner: strip
   cross_section_outer: strip
+  radius: 0

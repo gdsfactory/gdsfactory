@@ -1,36 +1,55 @@
-# Contributing
+# Contributing to gdsfactory
 
-We welcome your skills and enthusiasm at the gdsfactory project! There are numerous opportunities to contribute beyond writing code.
-All contributions, including bug reports, bug fixes, documentation improvements, enhancement suggestions, and other ideas are welcome.
+Bug reports, examples, documentation improvements, PDK feedback and code
+changes are welcome. Ask questions in [Discussions](https://github.com/gdsfactory/gdsfactory/discussions)
+or [open an issue](https://github.com/gdsfactory/gdsfactory/issues/new/choose).
+Please follow the [code of conduct](code_of_conduct.md). Report vulnerabilities
+privately using the [security policy](https://github.com/gdsfactory/gdsfactory/security/policy).
 
-If you have any questions on the process or how to fix something feel free to ask us!
-The recommended place to ask a question is on [GitHub Discussions](https://github.com/gdsfactory/gdsfactory/discussions), but we also have a [gitter matrix channel](https://matrix.to/#/#gdsfactory-dev_community:gitter.im) that you can use with any matrix client (such as [element](https://element.io/download)) and a [mailing list](https://groups.google.com/g/gdsfactory)
+## Set up a checkout
 
-## Where to start?
+Fork the repository, then clone your fork with the public regression data.
+Install [Rust via rustup](https://rustup.rs/), [uv](https://docs.astral.sh/uv/),
+[just](https://just.systems/) and [pre-commit](https://pre-commit.com/).
 
-You can fork the repo, work on a feature, and then [create a Pull Request](https://github.com/gdsfactory/gdsfactory/compare) to merge your feature into the `main` branch.
-This will benefit other project community members and make you famous :).
+```sh
+git clone --recurse-submodules https://github.com/YOUR-USERNAME/gdsfactory.git
+cd gdsfactory
+git switch -c my-change
+rustup show
+uv sync --locked
+pre-commit install
+uv run python -c "import gdsfactory as gf; print(gf.c.straight())"
+```
 
-Take a look at the [open issues](https://github.com/gdsfactory/gdsfactory/issues) to find issues that interest you. Some issues are particularly suited for new contributors by the [good first issue label](https://github.com/gdsfactory/gdsfactory/labels/good_first_issue) where you could start out. These are well documented issues, that do not require a deep understanding of the internals of gdsfactory.
+If you already cloned the repository, run `git submodule update --init --recursive`.
+The first build compiles the native extension. Python changes under
+`python/gdsfactory/` take effect immediately. Rebuild after editing Rust.
 
-Here are some other ideas for possible contributions:
+## Test a change
 
-- Documentation, tutorials or code improvements. Just find a typo and submit a PR!
-- Design/verification/validation improvements.
-- A new device that you found on a paper so you can use it on your next tapeout. It helps get citations as other people start using or building on top of the work from the paper.
+Start with a small regression test for the behavior you want to change.
+For example:
 
-The workflow is:
+```sh
+uv run pytest tests/test_path_core.py
+cargo test -p gdsf-sdk
+uv run --reinstall-package gdsfactory pytest
+```
 
-- Fork the repo. This creates a copy into your GitHub account namespace. `git clone` it into your computer and [install](developer.md#installation-for-contributors) it.
-- `git add`, `git commit`, `git push` your work as many times as needed. Make sure [GitHub Actions](https://github.com/gdsfactory/gdsfactory/actions) pass so it all keeps working correctly.
-- Make sure **pre-commit hooks pass** before pushing. You can run `pre-commit run --all-files` to check.
-- Make sure **tests pass** by running `pytest`.
-- If your changes affect component geometry, regenerate the test regression data by running `pytest --force-regen -s tests/`.
-- Open a Pull request (PR) to merge your improvements to the main repository.
+Use `just test` for changes spanning crates. When geometry changes, inspect
+the difference before updating any reference. Do not regenerate snapshots
+just to make a test pass. See [Testing](https://github.com/gdsfactory/gdsfactory/blob/main/TESTING.md)
+for the regression data, compatibility suites and notebook checks.
 
-![git flow](images/git_flow.png)
+## Submit a pull request
 
+- Update the relevant file in `specs/` when behavior changes. For documentation
+  or API updates run `just docs-gen` and commit regenerated pages.
+- Run `pre-commit run --all-files` and `uv run --locked ty check`.
+- Push the branch to your fork and open a pull request against `main`. Explain
+  what changed, why, and which tests you ran. Mention any migration impact.
 
-## Code of Conduct
-
-This project is a community effort, and everyone is welcome to contribute. Everyone within the community is expected to abide by our [code of conduct](code_of_conduct.md)
+For the crate map and development conventions, read the
+[repository overview](https://github.com/gdsfactory/gdsfactory#readme)
+and [contributor instructions](https://github.com/gdsfactory/gdsfactory/blob/main/AGENTS.md).

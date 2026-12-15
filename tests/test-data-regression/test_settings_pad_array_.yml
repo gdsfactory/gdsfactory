@@ -1,12 +1,11 @@
 info: {}
-name: pad_array_gdsfactorypcomponentsppadsppad_Ppad_C6_R1_CP1_7cada612
+name: pad_array_C6_R1_CP150_RP150_PO0_SNone_LMTOP_PNone_CPFalse_ARPFalse
 settings:
   auto_rename_ports: false
   centered_ports: false
   column_pitch: 150
   columns: 6
   layer: MTOP
-  pad: pad
   port_orientation: 0
   row_pitch: 150
   rows: 1

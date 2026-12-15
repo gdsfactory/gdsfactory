@@ -1,4 +1,9 @@
 info: {}
-name: triangle2_gdsfactorypcomponentspshapesptriangles_S3
+name: triangle2_S3_X10_X0_Y20_Y0_LWG
 settings:
+  layer: WG
   spacing: 3
+  x: 10
+  xtop: 0
+  y: 20
+  ybot: 0

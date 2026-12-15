@@ -1,7 +1,6 @@
 import pathlib
 
 import pytest
-
 from gdsfactory.technology.layer_map import lyp_to_dataclass
 
 
@@ -36,6 +35,9 @@ def test_lyp_to_dataclass(tmp_path: pathlib.Path) -> None:
     assert "class LayerMapFab(LayerMap):" in script
 
     py_file = lyp_file.with_suffix(".py")
+    import runpy
+
+    assert runpy.run_path(str(py_file))["LAYER"].M1 == (1, 0)
     py_file.write_text("existing content")
     with pytest.raises(FileExistsError):
         lyp_to_dataclass(lyp_file, overwrite=False)

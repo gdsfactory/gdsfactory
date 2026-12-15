@@ -1,7 +1,7 @@
 info: {}
-name: terminator_gdsfactorypcomponentspfilterspterminator_L50_a505b160
+name: terminator_L50_TW0p2_DLNPP_DO1_CSstrip_CSINone_CSTNone
 settings:
-  cross_section_input: strip
+  cross_section: strip
   doping_layers:
   - NPP
   doping_offset: 1

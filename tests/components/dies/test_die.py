@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize("draw_corners", [True, False])

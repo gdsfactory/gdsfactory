@@ -1,0 +1,12 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Modulator" data-category="Photonics">
+  <!-- Modulator: a waveguide with a raised electrode. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="120" y2="40"/>
+  <rect stroke-width="1" stroke="black" x="40" y="14" width="40" height="14" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="28" x2="60" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="0" x2="60" y2="14"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="o1" data-domain="optical"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="40" x2="128" y2="40" data-name="o2" data-domain="optical"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="60" y1="0" x2="60" y2="-8" data-name="e1"/>
+  </g>
+</svg>

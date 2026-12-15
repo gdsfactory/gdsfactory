@@ -1,9 +1,10 @@
 info: {}
-name: spiral_racetrack_heater_doped_gdsfactorypcomponentspspi_fbc193ed
+name: spiral_racetrack_heater_doped_MR10_SL30_S2_N8_Sstraight_Bbend_euler_BSbend_s_WCSstrip_HCSnpp
 settings:
   bend: bend_euler
   bend_s: bend_s
   heater_cross_section: npp
+  min_radius: 10
   num: 8
   spacing: 2
   straight: straight

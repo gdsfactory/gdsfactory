@@ -1,0 +1,58 @@
+name: null
+instances:
+  mmi_long:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi_short:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 5
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi_long:
+    mirror: false
+    x: 100
+    dx: 0
+    y: 100
+    dy: 0
+    orientation: 190.0
+    anchor: null
+nets:
+- net:
+  - instance: mmi_short
+    port: o2
+  - instance: mmi_long
+    port: o3
+  route: optical
+- net:
+  - instance: mmi_short
+    port: o3
+  - instance: mmi_long
+    port: o2
+  route: optical
+routes:
+  optical:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - ds: 50
+        exit_angle: 90
+ports:
+  o2:
+    instance: mmi_short
+    port: o1
+  o1:
+    instance: mmi_long
+    port: o1
+pins: {}
+constraints: []
+unit: um
+info: {}

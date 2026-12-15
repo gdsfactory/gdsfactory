@@ -1,5 +1,5 @@
 info: {}
-name: die_with_pads_gdsfactorypcomponentspdiespdie_with_pads__650efb91
+name: die_with_pads_S11470_4900_N14_N31_GP250_PP300_GCgrating_coupler_te_CSstrip_Ppad_LFFLOORPLAN_ETPD150_ETGD150_WLTrue_LR0_PPNTe4_PPNBe2
 settings:
   cross_section: strip
   edge_to_grating_distance: 150
@@ -7,6 +7,7 @@ settings:
   grating_coupler: grating_coupler_te
   grating_pitch: 250
   layer_floorplan: FLOORPLAN
+  loopback_radius: 0
   ngratings: 14
   npads: 31
   pad: pad

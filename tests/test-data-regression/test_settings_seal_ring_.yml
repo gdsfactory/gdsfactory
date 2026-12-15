@@ -1,5 +1,5 @@
 info: {}
-name: seal_ring_gdsfactorypcomponentspdiespseal_ring_S500_500_540c1ebf
+name: seal_ring_S500_500_Svia_stack_W10_P10_WNTrue_WSTrue_WETrue_WWTrue
 settings:
   padding: 10
   seal: via_stack

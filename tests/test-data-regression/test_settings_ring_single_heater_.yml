@@ -1,17 +1,11 @@
 info: {}
-name: ring_double_heater_gdsfactorypcomponentspringspring_hea_e0cb8182
+name: ring_single_heater_G0p2_GT0_GB0_R10_LX1_LY0p01_LE0_CSstrip
 settings:
-  bend: bend_euler
-  coupler_ring: coupler_ring
   cross_section: strip
-  cross_section_heater: heater_metal
-  cross_section_waveguide_heater: strip_heater_metal
   gap: 0.2
+  gap_bot: 0
+  gap_top: 0
+  length_extension: 0
   length_x: 1
   length_y: 0.01
-  straight: straight
-  via_stack: via_stack_heater_mtop_mini
-  via_stack_offset:
-  - 1
-  - 0
-  with_drop: false
+  radius: 10

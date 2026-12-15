@@ -1,0 +1,10 @@
+
+instances:
+  a:
+    component: bend_circular
+
+placements:
+  a:
+    # rotation: 180
+    mirror: True
+    # mirror: False

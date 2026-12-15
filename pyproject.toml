@@ -1,306 +1,95 @@
-# https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html
-
 [build-system]
-build-backend = "flit_core.buildapi"
-requires = ["flit_core>=3.2,<5"]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
 
 [project]
+name = "gdsfactory"
 authors = [{ name = "gdsfactory community", email = "contact@gdsfactory.com" }]
+version = "10.0.0rc2"
+description = "A Python SDK for chip layout design with a Rust core"
+# The package's own minimal page; the repository root README (which describes
+# the whole workspace) is deliberately not used.
+readme = "python/README.md"
+license = "MIT"
+requires-python = ">=3.12"
 classifiers = [
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
-  "Operating System :: OS Independent"
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
 ]
 dependencies = [
-  "jinja2<4",
-  "loguru<1",
-  "matplotlib<4",
-  "numpy",
-  "orjson<4",
-  "pandas",
-  "pydantic>=2",
-  "pydantic-settings<3",
-  "pydantic-extra-types<3",
-  "pdk-schema",
-  "pyyaml",
-  "qrcode",
-  "rectpack<1",
-  "rich<16",
-  "scipy<2",
-  "shapely<3",
-  "toolz<2",
-  "types-PyYAML",
-  "typer<1",
-  "kfactory[ipy]>=3.5.0,<4",
-  "watchdog<7",
-  "freetype-py",
-  "mapbox_earcut",
-  "networkx",
-  "scikit-image",
-  "trimesh>=4.4.1",
-  "ipykernel",
-  "attrs",
-  "graphviz",
-  "pyglet<3",
-  "typing-extensions",
-  "pygit2",
-  "natsort"
+    "numpy>=1.26",
+    # `LayerViews.from_yaml`/`to_yaml` import it; both are public API, and the
+    # root venv only had it because gdsfactory pulls PyYAML in.
+    "pyyaml>=6.0",
 ]
-description = "python library to generate GDS layouts"
-keywords = ["eda", "photonics", "python"]
-license = { file = "LICENSE" }
-name = "gdsfactory"
-readme = "README.md"
-requires-python = ">=3.12,<3.15"
-version = "10.0.0rc1"
 
-[project.optional-dependencies]
-bench = ["asv>=0.6,<1"]
-cad = ["kweb>=1.1.9,<2.1"]
+[project.urls]
+Documentation = "https://gdsfactory.github.io/gdsfactory/"
+Source = "https://github.com/gdsfactory/gdsfactory"
+Issues = "https://github.com/gdsfactory/gdsfactory/issues"
+Migration = "https://gdsfactory.github.io/gdsfactory/migration/gdsfactory9-to-gdsfactory10/"
+
+[dependency-groups]
 dev = [
-  "hypothesis",
-  "ipykernel",
-  "jupyterlab",
-  "jsondiff",
-  "jsonschema",
-  "pre-commit",
-  "pylsp-mypy",
-  "pytest",
-  "pytest-cov",
-  "pytest_regressions",
-  "types-PyYAML",
-  "types-cachetools",
-  "pytest-github-actions-annotate-failures",
-  "pytest-randomly",
-  "pytest-xdist",
-  "ty"
-]
-docs = [
-  "jupyter",
-  "jupytext",
-  "nbconvert",
-  "mkdocstrings[python]>=1.0.4",
-  "plotly",
-  "zensical>=0.0.46,<0.1.0"
-]
-full = [
-  "gplugins[devsim,femwell,meow,sax,schematic,tidy3d]>=1.1,<3.0",
-  "scikit-rf",
-  "omegaconf",
-  "autograd"
-]
-maintainer = [
-  "ruff>=0.8.3",
-  "doc8",
-  "xdoctest",
-  "mypy",
-  "tbump",
-  "autotyping"
+    "attrs>=23",
+    "hypothesis>=6",
+    "ipykernel>=7.4.0",
+    "jsonschema>=4",
+    "mapbox-earcut>=1",
+    "maturin>=1.15",
+    "pydantic>=2",
+    "pytest>=8",
+    "pytest-cov>=6",
+    "pytest-regressions>=2",
+    # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
+    # gives each worker its own store.
+    "pytest-xdist>=3",
+    "ruff==0.17.7",
+    "scikit-image>=0.24",
+    "scipy>=1.13",
+    "shapely>=2",
+    "toolz>=0.12",
+    "trimesh>=4",
+    "ty==1.4.0",
 ]
 
-[project.scripts]
-gf = "gdsfactory.cli:app"
-
-[tool.codespell]
-ignore-words-list = "te, te/tm, te, ba, fpr, fpr_spacing, ro, nd, donot, schem"
-
-[tool.gdsfactoryplus.pdk]
-name = "gpdk"
-
-[tool.mypy]
-disable_error_code = ["import-untyped", "has-type", "no-untyped-call"]
-exclude = [
-  "gdsfactory/export/to_svg.py",
-  "test-data-gds/.",
-  "gdsfactory/samples/demo/layers_sky130.py",
-  "docs/notebooks/*"
-]
-explicit_package_bases = true
-python_version = "3.12"
-strict = true
-
-[tool.pylsp-mypy]
-enabled = true
-live_mode = true
-strict = true
-
-[tool.pyright]
-exclude = ["gdsfactory/samples", "notebooks", "docs"]
-pythonVersion = "3.12"
-reportArgumentType = false
-reportAttributeAccessIssue = false
-reportCallIssue = false
-reportFunctionMemberAccess = false
-reportGeneralTypeIssues = false
-reportIndexIssue = false
-reportMissingImports = false
-reportMissingModuleSource = false
-reportOperatorIssue = false
-reportOptionalMemberAccess = false
-reportOverlappingOverload = false
-reportPossiblyUnboundVariable = false
-reportReturnType = false
-reportUnusedExpression = false
-
-[tool.pytest.ini_options]
-# addopts = --tb=no
-addopts = '--tb=short --ignore=gdsfactory/schematic_editor.py --ignore=gdsfactory/klayout_tech.py --ignore=gdsfactory/geometry/maskprep_flat.py --ignore=gdsfactory/fill_klayout.py --ignore=tests/test_samples.py'
-norecursedirs = [
-  "gdsfactory/geometry",
-  "gdsfactory/plugins",
-  "gdsfactory/simulation",
-  "extra",
-  "gdsfactory/watch.py",
-  "gdsfactory/schematic_editor.py",
-  "gdsfactory/gpdk/klayout",
-  "gdsfactory/generic_tech/klayout",
-  "docs"
-]
-python_files = ["gdsfactory/*.py", "tests/*.py"]
-testpaths = ["gdsfactory", "tests"]
+[tool.maturin]
+module-name = "gdsfactory._gdsf"
+python-source = "python"
+features = ["pyo3/extension-module"]
 
 [tool.ruff]
-extend-exclude = ['docs/notebooks/']
-fix = true
+# Keep local formatting consistent with the pre-commit hook.
+extend-exclude = ["vendor", "python/gdsfactory/_gdsf.pyi"]
 
 [tool.ruff.lint]
-ignore = [
-  "ANN401",  # typing.Any is not allowed
-  "ARG001",  # unused function argument (common in callbacks/overrides)
-  "ARG002",  # unused method argument
-  "B008",  # do not perform function calls in argument defaults
-  "B904",
-  "C408",  # C408 Unnecessary `dict` call (rewrite as a literal)
-  "C901",  # too complex
-  "E501",  # line too long
-  "LOG015",  # root logger call (loguru is used)
-  "PLC0415",  # import outside top-level (used for optional deps)
-  "PLW0602",  # global variable not assigned
-  "PLW0603",  # global statement
-  "PLW2901",  # redefined loop name
-  "PT011",  # pytest.raises too broad
-  "PT012",  # pytest.raises with multiple statements
-  "PT018",  # pytest composite assertion
-  "PT028",  # pytest.mark.parametrize with default values
-  "PT030",  # pytest.warns too broad
-  "PTH",  # prefer pathlib (too noisy for existing codebase)
-  "RET504",  # unnecessary assign before return
-  "RUF005",  # Consider {expression} instead of concatenation
-  "SIM102",  # collapsible if
-  "SIM105",  # use contextlib.suppress
-  "SIM108",  # use ternary instead of if-else
-  "SIM117",  # multiple with statements
-  "T201",  # print found (used intentionally for user feedback)
-  "TRY003",  # long message in exception class
-  "TRY004",  # prefer TypeError for type checks
-  "D100",  # Missing docstring in public module
-  "D101",  # Missing docstring in public class
-  "D102",  # Missing docstring in public method
-  "D103",  # Missing docstring in public function
-  "D104",  # Missing docstring in public package
-  "D107"  # Missing docstring in __init__
-]
-select = [
-  "A",  # flake8-builtins
-  "ANN",  # flake8-annotations
-  "ARG",  # flake8-unused-arguments
-  "B",  # flake8-bugbear
-  "C",  # flake8-comprehensions
-  "D",  # pydocstyle
-  "E",  # pycodestyle errors
-  "F",  # pyflakes
-  "FA",  # flake8-future-annotations
-  "FLY",  # flynt (string formatting)
-  "FURB",  # refurb (modern Python)
-  "I",  # isort
-  "LOG",  # flake8-logging
-  "PERF",  # performance improvements
-  "PIE",  # flake8-pie
-  "PLC",  # pylint convention
-  "PLE",  # pylint error
-  "PLW",  # pylint warning
-  "PT",  # flake8-pytest-style
-  "PTH",  # flake8-use-pathlib
-  "RET",  # flake8-return
-  "RSE",  # flake8-raise
-  "RUF",  # ruff
-  "SIM",  # flake8-simplify
-  "T10",  # flake8-debugger
-  "T20",  # flake8-print
-  "TRY",  # tryceratops
-  "UP",  # pyupgrade
-  "W",  # pycodestyle warnings
-  "YTT"  # flake8-2020 (sys.version checks)
-]
+select = ["E9", "F", "I", "ANN", "RUF100", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Use a domain type, protocol or generic outside stubs."
+"typing_extensions.Any".msg = "Use a domain type, protocol or generic outside stubs."
 
 [tool.ruff.lint.per-file-ignores]
-"docs/notebooks/*.py" = ["F821", "E402", "F405", "F403", "D103"]
-"gdsfactory/component_functions/*.py" = ["F403", "F405"]  # import *
-"gdsfactory/components/*.py" = ["F403", "F405"]  # import *
-"gdsfactory/generic_tech/*.py" = ["F403", "F405"]  # import *
-"gdsfactory/samples/*.py" = ["N999"]  # module name
-"gdsfactory/typings.py" = ["UP035"]
-"tests/*.py" = ["D103"]  # docstring
+# Dynamic compatibility stubs for the removed KLayout and kfactory APIs.
+"python/gdsfactory/kdb.py" = ["ANN401", "TID251"]
+"python/gdsfactory/kf.py" = ["ANN401", "TID251"]
 
-[tool.ruff.lint.pydocstyle]
-convention = "google"
+[tool.ty]
+# Track individual outstanding diagnostics rather than switching off rules.
+baseline = "ty-baseline.json"
 
-[tool.setuptools.package-data]
-mypkg = [
-  "*.gds",
-  "*.lym",
-  "*.lyp",
-  "*.lyt",
-  "*.csv",
-  "*.yaml",
-  "*.md",
-  "LICENSE"
-]
-
-[tool.setuptools.packages]
-find = {}
-
-[[tool.tbump.file]]
-src = "README.md"
-
-[[tool.tbump.file]]
-src = "pyproject.toml"
-
-[[tool.tbump.file]]
-src = "gdsfactory/config.py"
-
-[[tool.tbump.file]]
-src = "docs/notebooks/08_pdk.py"
-
-[[tool.tbump.file]]
-src = "gdsfactory/generic_tech/klayout/grain.xml"
-
-[[tool.tbump.file]]
-src = "gdsfactory/generic_tech/klayout/pymacros/set_menus.lym"
-
-[tool.tbump.git]
-message_template = "Bump to {new_version}"
-tag_template = "v{new_version}"
-
-[tool.tbump.version]
-current = "10.0.0rc1"
-regex = '''
-  (?P<major>\d+)
-  \.
-  (?P<minor>\d+)
-  \.
-  (?P<patch>\d+)
-  (?:
-    (?P<pre>(a|b|rc)\d+)
-  )?
-  (?:
-    \.post(?P<post>\d+)
-  )?
-  (?:
-    \.dev(?P<dev>\d+)
-  )?
-  '''
+[tool.ty.environment]
+root = ["python", "bench", "scripts", "upstream", "crates/gdsf-project/tests/fixtures/demo", "."]
+python-version = "3.12"
 
 [tool.ty.src]
-exclude = ["gdsfactory/samples"]
+exclude = ["vendor"]
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["python/gdsfactory"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

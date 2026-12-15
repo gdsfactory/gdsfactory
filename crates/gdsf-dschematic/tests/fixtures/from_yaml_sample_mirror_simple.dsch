@@ -1,0 +1,36 @@
+name: sample_mirror_simple
+instances:
+  s:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  b:
+    component: bend_circular
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  b:
+    mirror: true
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+nets:
+- net:
+  - instance: b
+    port: o1
+  - instance: s
+    port: o2
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

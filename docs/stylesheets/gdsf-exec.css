@@ -1,0 +1,118 @@
+/* Styling for executable `gdsf` code blocks (docs/javascripts/gdsf-exec.js). */
+
+.gdsf-block {
+  margin: 1em 0;
+}
+
+.gdsf-block > pre.gdsf-exec,
+.gdsf-block > .highlight {
+  margin-top: 0;
+}
+
+/* The CodeMirror editor that replaces an executable `<pre>`: highlighted and
+ * editable. It falls back to the `<pre>` when the editor CDN is unreachable. */
+.gdsf-editor {
+  margin-top: 0;
+  border: 1px solid var(--md-default-fg-color--lightest, #ddd);
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+
+.gdsf-editor .cm-editor {
+  background: var(--md-code-bg-color, #f5f5f5);
+  font-size: 0.7rem;
+}
+
+.gdsf-editor .cm-scroller {
+  font-family: var(--md-code-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+/* No line numbers: a block is a short snippet, and the gutter only costs
+ * horizontal room in a block that scrolls rather than wraps. */
+.gdsf-editor .cm-gutters {
+  display: none;
+}
+
+.gdsf-editor .cm-content {
+  padding: 0.6rem 0;
+}
+
+.gdsf-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.gdsf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.7rem;
+}
+
+.gdsf-run {
+  cursor: pointer;
+  border: 1px solid var(--md-primary-fg-color, #4051b5);
+  border-radius: 0.4rem;
+  background: var(--md-primary-fg-color, #4051b5);
+  color: var(--md-primary-bg-color, #fff);
+  font: inherit;
+  font-weight: 600;
+  padding: 0.2rem 0.7rem;
+}
+
+.gdsf-run:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.gdsf-block .gdsf-status {
+  color: var(--md-default-fg-color--light, #666);
+}
+
+.gdsf-output {
+  margin-top: 0.4rem;
+}
+
+.gdsf-output:empty {
+  display: none;
+}
+
+.gdsf-output pre {
+  border-radius: 0.4rem;
+  margin: 0.3rem 0;
+  padding: 0.6rem 0.8rem;
+  overflow: auto;
+}
+
+.gdsf-output .gdsf-stdout {
+  background: color-mix(in srgb, var(--md-code-bg-color, #eee) 80%, transparent);
+}
+
+.gdsf-output .gdsf-result {
+  background: transparent;
+  color: var(--md-default-fg-color--light, #666);
+  font-style: italic;
+}
+
+.gdsf-output .gdsf-error {
+  background: #fdecea;
+  color: #b71c1c;
+  white-space: pre-wrap;
+}
+
+.gdsf-block .gdsf-image {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--md-default-fg-color--lightest, #ddd);
+  border-radius: 0.4rem;
+  margin: 0.4rem 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gdsf-output .gdsf-error {
+    background: #3a1d1d;
+    color: #ffb4ab;
+  }
+}

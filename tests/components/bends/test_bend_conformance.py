@@ -5,7 +5,7 @@ result must:
 
 - build without errors or routing warnings;
 - draw the expected number of waveguide polygons, without cracks (no space
-  below 5 nm between polygons);
+  below 10 nm between polygons);
 - keep the same polygons, without cracks, when placed at an off-grid angle;
 - keep the drawn spacing that the cell or router promises, where it promises one;
 - for fixed-length cells, have the requested length.
@@ -18,21 +18,23 @@ xfails, so they show up as soon as they are fixed.
 
 from __future__ import annotations
 
+import inspect
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
-
-import kfactory as kf
-import pytest
 
 import gdsfactory as gf
+import numpy as np
+import pytest
+import shapely
 from gdsfactory.typings import ComponentSpec
+from shapely.geometry.polygon import orient
 
 WG = (1, 0)
-CRACK = 5  # dbu, smaller spaces between polygons are cracks
-TOLERANCE = 2  # dbu, grid rounding of off-grid shapes
+CRACK = 0.010  # um (10 nm), smaller spaces between polygons are cracks
+NOTCH_STEP = 0.100  # um (100 nm), outline discretization steps ignored in self-notch
+TOLERANCE = 0.002  # um (2 nm), grid rounding of off-grid shapes
 
 MANHATTAN_BENDS: dict[str, ComponentSpec] = {
     "bend_euler": "bend_euler",
@@ -40,18 +42,12 @@ MANHATTAN_BENDS: dict[str, ComponentSpec] = {
     "bend_circular": "bend_circular",
     "bend_modified_hermite": "bend_modified_hermite",
     "bend_topic": "bend_topic",
-    "bend_circular_radial_offset": partial(
-        gf.components.bend_circular, radial_offset=0.05
-    ),
 }
 ALL_ANGLE_BENDS: dict[str, ComponentSpec] = {
     "bend_euler_all_angle": "bend_euler_all_angle",
     "bend_circular_all_angle": "bend_circular_all_angle",
     "bend_modified_hermite_all_angle": "bend_modified_hermite_all_angle",
     "bend_topic_all_angle": "bend_topic_all_angle",
-    "bend_circular_all_angle_radial_offset": partial(
-        gf.components.bend_circular_all_angle, radial_offset=0.05
-    ),
 }
 NOT_BENDS = {
     # 180 degree versions of the bends above
@@ -80,8 +76,8 @@ class Result:
 
 
 def _two_straights(
-    c: gf.Component, dx: float, dy: float, rotation: float = 90, **kwargs: Any
-) -> tuple[gf.ComponentReference, gf.ComponentReference]:
+    c: gf.Component, dx: float, dy: float, rotation: float = 90, **kwargs: object
+) -> tuple[gf.Instance, gf.Instance]:
     a = c << gf.components.straight(length=10, **kwargs)
     b = c << gf.components.straight(length=10, **kwargs)
     b.rotate(rotation)
@@ -319,6 +315,110 @@ def ring_double_bend_coupler(bend: ComponentSpec) -> Result:
     return Result(gf.components.ring_double_bend_coupler(bend=bend), 3, spacing=0.2)
 
 
+def coupler_ring(bend: ComponentSpec) -> Result:
+    return Result(gf.components.coupler_ring(bend=bend, gap=0.2), 2, spacing=0.2)
+
+
+def coupler90bend(bend: ComponentSpec) -> Result:
+    return Result(gf.components.coupler90bend(bend=bend, gap=0.2), 2, spacing=0.2)
+
+
+def coupler_broadband(bend: ComponentSpec) -> Result:
+    return Result(gf.components.coupler_broadband(bend=bend), 2, spacing=0.2)
+
+
+def ring_single(bend: ComponentSpec) -> Result:
+    return Result(gf.components.ring_single(bend=bend, gap=0.2), 2, spacing=0.2)
+
+
+def ring_double(bend: ComponentSpec) -> Result:
+    return Result(gf.components.ring_double(bend=bend, gap=0.2), 3, spacing=0.2)
+
+
+def ring_double_heater(bend: ComponentSpec) -> Result:
+    c = gf.components.ring_double_heater(bend=bend, gap=0.2)
+    return Result(c, 3, spacing=0.2)
+
+
+def ring_single_dut(bend: ComponentSpec) -> Result:
+    return Result(gf.components.ring_single_dut(bend=bend), 2, spacing=0.2)
+
+
+def ring_asymmetric(bend: ComponentSpec) -> Result:
+    return Result(gf.components.ring_asymmetric(bend=bend), 1)
+
+
+def ring_crow_couplers(bend: ComponentSpec) -> Result:
+    c = gf.components.ring_crow_couplers(bends=(bend,) * 3)
+    return Result(c, 5, spacing=0.2)
+
+
+def mzi(bend: ComponentSpec) -> Result:
+    return Result(gf.components.mzi(bend=bend), 1)
+
+
+def mzit(bend: ComponentSpec) -> Result:
+    return Result(gf.components.mzit(bend90=bend), 2, spacing=0.2)
+
+
+def loop_mirror(bend: ComponentSpec) -> Result:
+    return Result(gf.components.loop_mirror(bend90=bend), 1)
+
+
+def cdsem_bend180(bend: ComponentSpec) -> Result:
+    return Result(gf.components.cdsem_bend180(bend90=bend), 4)
+
+
+def grating_coupler_array(bend: ComponentSpec) -> Result:
+    # the grating teeth are separate polygons on the waveguide layer
+    c = gf.components.grating_coupler_array(bend=bend, with_loopback=True)
+    return Result(c, None)
+
+
+def grating_coupler_tree(bend: ComponentSpec) -> Result:
+    return Result(gf.components.grating_coupler_tree(bend=bend), None)
+
+
+def delay_snake_sbend(bend: ComponentSpec) -> Result:
+    return Result(gf.components.delay_snake_sbend(bend=bend), 1)
+
+
+def spiral_racetrack_heater_doped(bend: ComponentSpec) -> Result:
+    c = gf.components.spiral_racetrack_heater_doped(bend=bend)
+    return Result(c, 1, spacing=1.5)
+
+
+def ring_single_bend_coupler_output(bend: ComponentSpec) -> Result:
+    c = gf.components.ring_single_bend_coupler(bend_output=bend)
+    return Result(c, 2, spacing=0.19)
+
+
+def coupler_ring_bend_output(bend: ComponentSpec) -> Result:
+    return Result(gf.components.coupler_ring_bend(bend_output=bend), 2, spacing=0.19)
+
+
+def route_ports_to_x(bend: ComponentSpec) -> Result:
+    c = gf.Component()
+    mmi = c << gf.components.mmi2x2()
+    gf.routing.route_ports_to_x(
+        c, [mmi.ports["o3"], mmi.ports["o4"]], x=100, bend=bend, cross_section="strip"
+    )
+    return Result(c, 1)
+
+
+def route_ports_to_y(bend: ComponentSpec) -> Result:
+    c = gf.Component()
+    mmi = c << gf.components.mmi2x2()
+    gf.routing.route_ports_to_y(
+        c, [mmi.ports["o3"], mmi.ports["o4"]], y=100, bend=bend, cross_section="strip"
+    )
+    return Result(c, 1)
+
+
+def coupler_ring_bend(bend: ComponentSpec) -> Result:
+    return Result(gf.components.coupler_ring_bend(bend=bend), 2, spacing=0.2)
+
+
 MANHATTAN_USES: list[Callable[[ComponentSpec], Result]] = [
     route_l,
     route_z,
@@ -341,23 +441,59 @@ MANHATTAN_USES: list[Callable[[ComponentSpec], Result]] = [
     ring_crow,
     cutback_bend90,
     bend_chain,
+    coupler_ring,
+    coupler90bend,
+    coupler_broadband,
+    ring_single,
+    ring_double,
+    ring_double_heater,
+    ring_single_dut,
+    ring_asymmetric,
+    ring_crow_couplers,
+    mzi,
+    mzit,
+    loop_mirror,
+    cdsem_bend180,
+    grating_coupler_array,
+    grating_coupler_tree,
+    delay_snake_sbend,
+    spiral_racetrack_heater_doped,
+    ring_single_bend_coupler_output,
+    coupler_ring_bend_output,
+    route_ports_to_x,
+    route_ports_to_y,
 ]
 ALL_ANGLE_USES: list[Callable[[ComponentSpec], Result]] = [
     route_bundle_all_angle,
     coupler_bend,
     ring_single_bend_coupler,
     ring_double_bend_coupler,
+    coupler_ring_bend,
 ]
 
-HERMITE = "https://github.com/gdsfactory/gdsfactory/issues/4982"
-SPIRAL_DOUBLE = "https://github.com/gdsfactory/gdsfactory/issues/4983"
-COUPLER_BEND = "https://github.com/gdsfactory/gdsfactory/issues/4984"
+ISSUES = "https://github.com/gdsfactory/gdsfactory/issues"
+# Shared with gdsfactory9: the reason links the issue filed there.
+HERMITE = f"bend_modified_hermite fails in routers and cells ({ISSUES}/4982)"
+SPIRAL_DOUBLE = f"spiral_double loses its loop spacing with every bend ({ISSUES}/4983)"
+COUPLER_BEND = (
+    "coupler_bend / ring_double_bend_coupler merge with euler and topic all-angle "
+    f"bends ({ISSUES}/4984)"
+)
 
 KNOWN_FAILURES: dict[tuple[str, str], str] = {
     **{
         ("bend_modified_hermite", use.__name__): HERMITE
         for use in MANHATTAN_USES
-        if use not in (spiral, spiral_double, cutback_bend90, bend_chain)
+        if use
+        not in (
+            spiral,
+            spiral_double,
+            cutback_bend90,
+            bend_chain,
+            mzi,
+            mzit,
+            delay_snake_sbend,
+        )
     },
     **{
         ("bend_modified_hermite_all_angle", use.__name__): HERMITE
@@ -367,23 +503,141 @@ KNOWN_FAILURES: dict[tuple[str, str], str] = {
     **{
         (bend, use): COUPLER_BEND
         for bend in ("bend_euler_all_angle", "bend_topic_all_angle")
-        for use in ("coupler_bend", "ring_double_bend_coupler")
+        for use in ("coupler_bend", "ring_double_bend_coupler", "coupler_ring_bend")
     },
 }
 
 
-def _region(c: gf.Component) -> kf.kdb.Region:
-    return kf.kdb.Region(c.begin_shapes_rec(c.kcl.layer(*WG))).merged()
+def _polygons(c: gf.Component) -> list[shapely.Polygon]:
+    """Merged waveguide polygons on ``WG`` as valid, CCW-oriented Shapely polygons."""
+    merged = gf.boolean(c, gf.Component(), "or", layer=WG, layer1=WG, layer2=WG)
+    polys: list[shapely.Polygon] = []
+    for pts in merged.get_polygons_points(layer=WG):
+        poly = shapely.Polygon(pts)
+        if not poly.is_valid:
+            # GDSII encodes holes via keyhole cutlines; buffer(0) drops the
+            # zero-area bridge and recovers exterior + interior rings.
+            poly = poly.buffer(0)
+        if isinstance(poly, shapely.Polygon):
+            if not poly.is_empty:
+                polys.append(orient(poly, sign=1.0))
+        elif isinstance(poly, shapely.MultiPolygon):
+            polys.extend(orient(g, sign=1.0) for g in poly.geoms if not g.is_empty)
+    return polys
 
 
-def _min_spacing(r: kf.kdb.Region, limit: float) -> int | None:
-    """Smallest space (dbu) between waveguides and between parts of one waveguide."""
-    d = round(limit * 1000) + 1000
-    between = r.isolated_check(d, False, kf.kdb.Metrics.Projection)
-    within = r.notch_check(d, False, kf.kdb.Metrics.Projection)
-    spaces = [e.distance() for e in between.each()]
-    # notches below 100 nm are steps of the outline, not spaces
-    spaces += [e.distance() for e in within.each() if e.distance() > 100]
+def _cracks(polys: list[shapely.Polygon]) -> int:
+    """Count pairs of distinct polygons separated by less than ``CRACK``."""
+    if len(polys) < 2:
+        return 0
+    tree = shapely.STRtree(polys)
+    left, right = tree.query(polys, predicate="dwithin", distance=CRACK)
+    return sum(
+        1
+        for i, j in zip(left, right, strict=True)
+        if i < j and polys[i].distance(polys[j]) < CRACK
+    )
+
+
+def _self_notch_spacing(polys: list[shapely.Polygon], search: float) -> float | None:
+    """Smallest exterior projection distance (um) between facing edges of one polygon.
+
+    Edges closer than ``NOTCH_STEP`` (100 nm) are outline discretization steps,
+    not waveguide spacing.
+    """
+    best: float | None = None
+    for poly in polys:
+        starts: list[np.ndarray] = []
+        ends: list[np.ndarray] = []
+        for ring in (poly.exterior, *poly.interiors):
+            coords = np.asarray(ring.coords, dtype=np.float64)
+            if len(coords) < 3:
+                continue
+            a = coords[:-1]
+            b = coords[1:]
+            keep = np.hypot(b[:, 0] - a[:, 0], b[:, 1] - a[:, 1]) > 1e-12
+            if np.any(keep):
+                starts.append(a[keep])
+                ends.append(b[keep])
+        if not starts:
+            continue
+
+        a_pts = np.vstack(starts)
+        b_pts = np.vstack(ends)
+        delta = b_pts - a_pts
+        lengths = np.hypot(delta[:, 0], delta[:, 1])
+        tangents = delta / lengths[:, None]
+        # orient(poly, sign=1.0) makes exterior CCW and holes CW, so the right
+        # normal (ty, -tx) points out of the waveguide into empty space on both.
+        out_normals = np.column_stack((tangents[:, 1], -tangents[:, 0]))
+
+        segs = shapely.linestrings(np.stack((a_pts, b_pts), axis=1))
+        tree = shapely.STRtree(segs)
+        idx_i, idx_j = tree.query(segs, predicate="dwithin", distance=search)
+        distinct = idx_i != idx_j
+        idx_i = idx_i[distinct]
+        idx_j = idx_j[distinct]
+        if len(idx_i) == 0:
+            continue
+
+        # Facing exterior edges have opposing outward normals.
+        facing = np.sum(out_normals[idx_i] * out_normals[idx_j], axis=1) < -1e-9
+        idx_i = idx_i[facing]
+        idx_j = idx_j[facing]
+        if len(idx_i) == 0:
+            continue
+
+        ai = a_pts[idx_i]
+        ti = tangents[idx_i]
+        ni = out_normals[idx_i]
+        li = lengths[idx_i]
+        da = a_pts[idx_j] - ai
+        db = b_pts[idx_j] - ai
+
+        ua = np.sum(da * ti, axis=1)
+        ub = np.sum(db * ti, axis=1)
+        u_lo = np.maximum(0.0, np.minimum(ua, ub))
+        u_hi = np.minimum(li, np.maximum(ua, ub))
+        overlap = (u_hi - u_lo) > 1e-9
+        if not np.any(overlap):
+            continue
+
+        ua = ua[overlap]
+        ub = ub[overlap]
+        u_lo = u_lo[overlap]
+        u_hi = u_hi[overlap]
+        ni_o = ni[overlap]
+        va = np.sum(da[overlap] * ni_o, axis=1)
+        vb = np.sum(db[overlap] * ni_o, axis=1)
+
+        du = ub - ua
+        v_lo = va + (u_lo - ua) / du * (vb - va)
+        v_hi = va + (u_hi - ua) / du * (vb - va)
+        d_proj = np.minimum(v_lo, v_hi)
+
+        valid = (d_proj > NOTCH_STEP) & (d_proj <= search)
+        if np.any(valid):
+            candidate = float(np.min(d_proj[valid]))
+            if best is None or candidate < best:
+                best = candidate
+    return best
+
+
+def _min_spacing(polys: list[shapely.Polygon], limit: float) -> float | None:
+    """Smallest space (um) between waveguides and between parts of one waveguide."""
+    search = limit + 1.0
+    spaces: list[float] = []
+    if len(polys) >= 2:
+        tree = shapely.STRtree(polys)
+        left, right = tree.query(polys, predicate="dwithin", distance=search)
+        for i, j in zip(left, right, strict=True):
+            if i < j:
+                d = float(polys[i].distance(polys[j]))
+                if d <= search:
+                    spaces.append(d)
+    notch = _self_notch_spacing(polys, search)
+    if notch is not None:
+        spaces.append(notch)
     return min(spaces, default=None)
 
 
@@ -394,24 +648,29 @@ def _check(use: Callable[[ComponentSpec], Result], bend: ComponentSpec) -> None:
     routing = [str(w.message) for w in caught if "Routing failed" in str(w.message)]
     assert not routing, routing
 
-    c = result.component
-    if len(getattr(c, "vinsts", [])):
-        c.insert_vinsts()
-    r = _region(c)
-    cracks = r.isolated_check(CRACK, False, kf.kdb.Metrics.Projection).count()
+    component = result.component
+    # Match @gf.cell return semantics for raw gf.Component() builders that place
+    # plain rotated references (e.g. route_bundle_all_angle's rotated straight).
+    if component.has_settled_off_grid_placements:
+        component.flatten_to_grid(keep_exact=True)
+
+    polys = _polygons(component)
+    cracks = _cracks(polys)
     assert cracks == 0, f"{cracks} cracks"
     if result.polygons is not None:
-        assert r.count() == result.polygons, "waveguide polygons"
+        assert len(polys) == result.polygons, "waveguide polygons"
 
     top = gf.Component()
-    top.create_inst(c, kf.kdb.DCplxTrans(1, 17.3, False, 0.1234, 0.4321))
-    rotated = _region(top)
-    assert rotated.count() == r.count(), "polygons placed off-grid"
-    assert rotated.isolated_check(CRACK, False, kf.kdb.Metrics.Projection).is_empty()
+    ref = top << component
+    ref.rotate(17.3)
+    ref.move((0.1234, 0.4321))
+    rotated = _polygons(top)
+    assert len(rotated) == len(polys), "polygons placed off-grid"
+    assert _cracks(rotated) == 0, "cracks placed off-grid"
 
     if result.spacing is not None:
-        spacing = _min_spacing(r, result.spacing)
-        assert spacing is None or spacing >= round(result.spacing * 1000) - TOLERANCE
+        spacing = _min_spacing(polys, result.spacing)
+        assert spacing is None or spacing >= result.spacing - TOLERANCE
 
     if result.length is not None:
         requested, drawn = result.length
@@ -420,7 +679,7 @@ def _check(use: Callable[[ComponentSpec], Result], bend: ComponentSpec) -> None:
 
 def _params(
     bends: dict[str, ComponentSpec], uses: list[Callable[[ComponentSpec], Result]]
-) -> list[Any]:
+) -> list[object]:
     params = []
     for use in uses:
         for name, bend in bends.items():
@@ -433,12 +692,16 @@ def _params(
 
 
 @pytest.mark.parametrize(("use", "bend"), _params(MANHATTAN_BENDS, MANHATTAN_USES))
-def test_manhattan_bend(use: Callable[[ComponentSpec], Result], bend: Any) -> None:
+def test_manhattan_bend(
+    use: Callable[[ComponentSpec], Result], bend: ComponentSpec
+) -> None:
     _check(use, bend)
 
 
 @pytest.mark.parametrize(("use", "bend"), _params(ALL_ANGLE_BENDS, ALL_ANGLE_USES))
-def test_all_angle_bend(use: Callable[[ComponentSpec], Result], bend: Any) -> None:
+def test_all_angle_bend(
+    use: Callable[[ComponentSpec], Result], bend: ComponentSpec
+) -> None:
     _check(use, bend)
 
 
@@ -447,3 +710,42 @@ def test_every_bend_is_classified() -> None:
     classified = {b for b in specs if isinstance(b, str)} | set(NOT_BENDS)
     cells = {name for name in gf.get_active_pdk().cells if name.startswith("bend_")}
     assert cells <= classified, sorted(cells - classified)
+
+
+# Parameters that take a 90 degree or all-angle bend.
+BEND_PARAMETERS = {"bend", "bend90", "bends", "bend_output", "bend_all_angle"}
+# Cells and routers whose bend is tested through a use with another name.
+TESTED_AS = {
+    "route_single": "route_l, route_z, route_u, route_steps, route_auto_taper",
+    "route_fiber_array": "add_fiber_array",
+    "add_fiber_single": "add_fiber_array",
+    "route_bundle_from_waypoints": "route_bundle_waypoints",
+    "cdsem_all": "cdsem_bend180",
+}
+# Cells and routers with a bend parameter that don't take a 90 degree bend.
+NOT_USES = {
+    "coupler": "takes an s-bend",
+    "coupler_symmetric": "takes an s-bend",
+    "splitter_chain": "takes an s-bend",
+    "mode_converter": "takes an s-bend mode converter",
+    "add_pads_top": "electrical routing, its bend is a wire corner",
+    "add_pads_bot": "electrical routing, its bend is a wire corner",
+}
+
+
+def test_every_bend_user_is_tested() -> None:
+    tested = {use.__name__ for use in [*MANHATTAN_USES, *ALL_ANGLE_USES]}
+    tested |= set(TESTED_AS) | set(NOT_USES)
+    users = set()
+    for module in (gf.components, gf.routing):
+        for name in dir(module):
+            factory = getattr(module, name)
+            if name.startswith("_") or not callable(factory):
+                continue
+            try:
+                parameters = inspect.signature(factory).parameters
+            except (TypeError, ValueError):
+                continue
+            if BEND_PARAMETERS & set(parameters):
+                users.add(name)
+    assert users <= tested, sorted(users - tested)

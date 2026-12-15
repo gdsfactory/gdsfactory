@@ -1,8 +1,5 @@
-info:
-  dx: 10
-  dy: 10
-  length: 15.708
-name: bend_circular_heater_gdsfactorypcomponentspbendspbend_c_a7034330
+info: {}
+name: bend_circular_heater_R10_A90_N0_HTWD1p2_HW0p5_LHHEATER_CSstrip_AMRVFalse
 settings:
   allow_min_radius_violation: false
   angle: 90
@@ -10,3 +7,5 @@ settings:
   heater_to_wg_distance: 1.2
   heater_width: 0.5
   layer_heater: HEATER
+  npoints: 0
+  radius: 10

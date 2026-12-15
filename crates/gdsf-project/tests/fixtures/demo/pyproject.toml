@@ -1,0 +1,26 @@
+[project]
+name = "demo"
+version = "0.0.0"
+description = "A demo layout built with the gdsf Python SDK"
+requires-python = ">=3.12"
+dependencies = [
+    "gdsfactory",
+    "ipykernel>=7.4.0",
+    "numpy",
+]
+
+# The `gdsfactory` distribution is this repository's own Rust/PyO3 package (the
+# repository root, five levels up); uv builds it with maturin. Editable: Python
+# edits under python/gdsfactory/ apply at once; a Rust change needs
+# `uv sync --reinstall-package gdsfactory` to rebuild the extension.
+[tool.uv.sources]
+gdsfactory = { path = "../../../../..", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# The project is the `demo` package at the root, so a pcell is registered as
+# `demo.<module>.<function>`.
+[tool.hatch.build.targets.wheel]
+packages = ["demo"]

@@ -1,7 +1,8 @@
 info: {}
-name: gear_gdsfactorypcomponentspmemspgear_NT20_MS2_PA20_HRNo_909de404
+name: gear_NT20_MS2_PA20_HR0_HHR0_LWG
 settings:
   hub_hole_radius: 0
+  hub_radius: 0
   layer: WG
   module_size: 2
   n_teeth: 20

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gdsfactory as gf
 from gdsfactory.component import Component
-from gdsfactory.config import PATH
+
+_NETLISTS = Path(__file__).parent / "netlists"
 
 
 @gf.cell
@@ -18,13 +21,12 @@ def straight_with_bend(radius: float = 10) -> Component:
 
 
 def test_netlist_read() -> None:
-    filepath = PATH.netlists / "straight_with_bend.yml"
+    filepath = _NETLISTS / "straight_with_bend.yml"
     c = gf.read.from_yaml(filepath)
     assert len(c.insts) == 2, len(c.insts)
 
 
 def regenerate_regression_test() -> None:
     c = straight_with_bend()
-    filepath = PATH.netlists / "straight_with_bend.yml"
-    n = c.get_netlist()
-    c.write_netlist(n, filepath)
+    filepath = _NETLISTS / "straight_with_bend.yml"
+    c.write_netlist(filepath)

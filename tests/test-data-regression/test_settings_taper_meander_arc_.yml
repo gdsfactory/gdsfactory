@@ -1,0 +1,9 @@
+info: {}
+name: taper_meander_arc_R10_W1_W2_T45_AR2p5_LWG
+settings:
+  angle_resolution: 2.5
+  layer: WG
+  radius: 10
+  theta: 45
+  width1: 1
+  width2: 2

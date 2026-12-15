@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.routing.resolve_pins import resolve_pin_pair, resolve_pins
 
 

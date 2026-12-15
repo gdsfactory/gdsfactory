@@ -1,0 +1,16 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="NPN transistor" data-category="Analog">
+  <!-- NPN BJT: base left, collector top, emitter bottom. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="40" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="40" y1="24" x2="40" y2="56"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="40" y1="40" x2="60" y2="24"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="24" x2="60" y2="0"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="40" y1="40" x2="60" y2="56"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="56" x2="60" y2="80"/>
+  <circle stroke-width="1" stroke="black" cx="54" cy="40" r="28" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M60,70 L54,60 M60,70 L66,60" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="b"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="60" y1="0" x2="60" y2="-8" data-name="c"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="60" y1="80" x2="60" y2="88" data-name="e"/>
+  </g>
+</svg>

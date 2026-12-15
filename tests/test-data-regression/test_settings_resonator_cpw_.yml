@@ -1,21 +1,11 @@
-info:
-  frequency_estimate: 118.656
-  gap: 6
-  length: 1264.159
-  meander_turns: 4
-  resonator_type: cpw
-  width: 10
-name: resonator_cpw_gdsfactorypcomponentspquantumpresonator_L_cafe5f4c
+info: {}
+name: resonator_cpw_L1000_W10_G6_MP50_MW200_CG5_CL100_LMWG_LGSLAB150_PTelectrical
 settings:
   coupling_gap: 5
   coupling_length: 100
   gap: 6
-  layer_gap:
-  - 2
-  - 0
-  layer_metal:
-  - 1
-  - 0
+  layer_gap: SLAB150
+  layer_metal: WG
   length: 1000
   meander_pitch: 50
   meander_width: 200

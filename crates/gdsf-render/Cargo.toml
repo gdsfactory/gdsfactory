@@ -1,0 +1,18 @@
+[package]
+name = "gdsf-render"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_render"
+path = "src/lib.rs"
+
+[dependencies]
+gdsf-types = { path = "../gdsf-types" }
+gdsf-scene = { path = "../gdsf-scene" }
+png = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = "0.11"

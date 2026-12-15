@@ -1,0 +1,14 @@
+
+name: sample_width_missmatch
+
+instances:
+  b1:
+    component: bend_euler
+    settings:
+      width: 2
+  s1:
+    component: straight
+    settings:
+      length: 10
+connections:
+  b1,o1: s1,o2

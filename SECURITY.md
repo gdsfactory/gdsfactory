@@ -4,10 +4,11 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 10.x prereleases | Report issues with the latest prerelease |
 | 9.x     | Latest minor only  |
 | < 9.0   | :x:                |
 
-Only the latest minor release of the current major version receives security updates.
+During the gdsfactory10 prerelease period, the latest stable gdsfactory9 minor remains supported. Please include the exact prerelease version or commit when reporting gdsfactory10 issues.
 
 ## Reporting a Vulnerability
 

@@ -1,0 +1,30 @@
+# Qualification (#738): mirrored and rotated placements. A placement may
+# carry only `mirror` or only `rotation`; both apply at the origin, as in
+# gdsfactory. A port-name mirror is reported; the rest of its placement holds.
+name: qualification_mirrored_rotated
+
+instances:
+  mirrored:
+    component: bend_circular
+  rotated:
+    component: bend_circular
+  both:
+    component: bend_circular
+  port_mirrored:
+    component: bend_circular
+
+placements:
+  mirrored:
+    mirror: true
+  rotated:
+    rotation: 90
+  both:
+    x: 50
+    y: -20
+    rotation: 270
+    mirror: true
+  port_mirrored:
+    x: 100
+    y: 30
+    rotation: 90
+    mirror: o1

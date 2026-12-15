@@ -1,11 +1,5 @@
-info:
-  coupler_type: interdigital
-  finger_gap_horizontal: 3
-  finger_gap_vertical: 2
-  finger_length: 30
-  finger_width: 2
-  fingers: 6
-name: coupler_interdigital_gdsfactorypcomponentspquantumpcoup_326b4c50
+info: {}
+name: coupler_interdigital_F6_FL30_FW2_FGV2_FGH3_FW10_FL30_LMWG_PTelectrical
 settings:
   feed_length: 30
   feed_width: 10
@@ -14,7 +8,5 @@ settings:
   finger_length: 30
   finger_width: 2
   fingers: 6
-  layer_metal:
-  - 1
-  - 0
+  layer_metal: WG
   port_type: electrical

@@ -1,0 +1,40 @@
+name: null
+instances:
+  a:
+    component: nxn
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  b:
+    component: nxn
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  b:
+    mirror: false
+    x: 50
+    dx: 0
+    y: 50
+    dy: 0
+    orientation: 180.0
+    anchor: null
+nets:
+- net:
+  - instance: a
+    port: o3-4
+  - instance: b
+    port: o4-3
+  route: optical
+routes:
+  optical:
+    routing_strategy: route_bundle
+    settings:
+      cross_section: strip
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

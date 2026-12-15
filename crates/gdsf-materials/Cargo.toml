@@ -1,0 +1,16 @@
+[package]
+name = "gdsf-materials"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license.workspace = true
+
+[dependencies]
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+# Declared here, not inherited from `gdsf-types` through workspace feature
+# unification (which `cargo test -p gdsf-materials` does not do).
+# `float_roundtrip`: without it serde_json parses an f64 by a faster, approximate
+# path, and a material value could come back one ulp off. `preserve_order`: a
+# stack entry's keys are written back in the order they were read.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

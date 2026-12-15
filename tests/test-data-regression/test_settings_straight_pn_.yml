@@ -1,7 +1,6 @@
 info: {}
-name: straight_pin_gdsfactorypcomponentspwaveguidespstraight__fb9888db
+name: straight_pn_L2000_VSvia_stack_slab_m3_VSW10_VSS2_Ttaper_strip_to_ridge
 settings:
-  cross_section: pn
   length: 2000
   taper: taper_strip_to_ridge
   via_stack: via_stack_slab_m3

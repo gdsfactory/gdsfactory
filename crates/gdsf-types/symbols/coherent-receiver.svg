@@ -1,0 +1,5 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Coherent receiver" data-category="Photonics">
+<line stroke-width="1" stroke="black" fill="none" x1="0" y1="30" x2="14" y2="30"/><rect stroke-width="1" stroke="black" fill="none" x="14" y="8" width="72" height="44"/><line stroke-width="1" stroke="black" fill="none" x1="86" y1="30" x2="100" y2="30"/><path stroke-width="1" stroke="black" fill="none" d="M23 18 H48 V42 H23 Z M48 30 H65 M60 20 V40 M66 20 V40 M68 27 L78 17 M68 36 L78 46"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="signal" x1="0" y1="30" x2="-4.0" y2="30.0" data-domain="optical"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="lo" x1="50" y1="0" x2="50.0" y2="-4.0" data-domain="optical"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="i" x1="100" y1="20" x2="104.0" y2="20.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="q" x1="100" y1="40" x2="104.0" y2="40.0"/>
+<path stroke-width="1" stroke="black" fill="none" d="M50 0 V8 M86 20 H100 M86 40 H100"/>
+</svg>

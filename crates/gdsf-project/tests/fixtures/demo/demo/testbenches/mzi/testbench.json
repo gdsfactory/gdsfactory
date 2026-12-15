@@ -1,0 +1,249 @@
+{
+  "gdsf": "testbench",
+  "name": "wl sweep",
+  "dut": "DUT",
+  "circuit": {
+    "schematic": {
+      "networks": {
+        "o1": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o1"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "o3": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o3"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o3"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "o4": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o4"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o4"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        }
+      }
+    },
+    "interface": [
+      {
+        "name": "o1",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": {
+              "Str": "WG"
+            },
+            "radius_min": {
+              "Float": 10.0
+            },
+            "width": {
+              "Float": 0.5
+            }
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              -200,
+              0
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      },
+      {
+        "name": "o3",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": {
+              "Str": "WG"
+            },
+            "radius_min": {
+              "Float": 10.0
+            },
+            "width": {
+              "Float": 0.5
+            }
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              1200,
+              120
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      },
+      {
+        "name": "o4",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": {
+              "Str": "WG"
+            },
+            "radius_min": {
+              "Float": 10.0
+            },
+            "width": {
+              "Float": 0.5
+            }
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              1200,
+              240
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      }
+    ],
+    "instances": [
+      {
+        "name": "DUT",
+        "definition": "demo.circuits.mzi",
+        "schematic": {
+          "placement": {
+            "origin": [
+              200,
+              0
+            ],
+            "strans": null
+          }
+        }
+      }
+    ],
+    "nets": [
+      {
+        "name": "o1",
+        "terminals": [
+          {
+            "Interface": "o1"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "o3",
+        "terminals": [
+          {
+            "Interface": "o3"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o3"
+            }
+          }
+        ]
+      },
+      {
+        "name": "o4",
+        "terminals": [
+          {
+            "Interface": "o4"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o4"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "analysis": {
+    "kind": "sp",
+    "sweep": {
+      "wl": [
+        1.5,
+        1.6,
+        101
+      ]
+    },
+    "family": {
+      "reference_ohm": null
+    }
+  },
+  "measurements": {},
+  "checks": []
+}

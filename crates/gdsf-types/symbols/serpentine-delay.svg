@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" stroke="black" data-port-domain="optical" data-label="Serpentine delay" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 10 H100 Q110 10 110 17.5 Q110 25 100 25 H20 Q10 25 10 32.5 Q10 40 20 40 H100 Q110 40 110 47.5 Q110 55 100 55 H20 Q10 55 10 62.5 Q10 70 20 70 H120"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="10" x2="-4" y2="10"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="120" y1="70" x2="124" y2="70"/>
+</svg>

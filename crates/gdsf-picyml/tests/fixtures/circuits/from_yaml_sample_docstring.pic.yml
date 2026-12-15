@@ -1,0 +1,30 @@
+
+name: sample_docstring
+
+instances:
+    mmi_bot:
+      component: mmi1x2
+      settings:
+        width_mmi: 5
+        length_mmi: 11
+    mmi_top:
+      component: mmi1x2
+      settings:
+        width_mmi: 6
+        length_mmi: 22
+
+placements:
+    mmi_top:
+        port: o1
+        x: 0
+        y: 0
+    mmi_bot:
+        port: o1
+        x: mmi_top,o2
+        y: mmi_top,o2
+        dx: 40
+        dy: -40
+routes:
+    optical:
+        links:
+            mmi_top,o3: mmi_bot,o1

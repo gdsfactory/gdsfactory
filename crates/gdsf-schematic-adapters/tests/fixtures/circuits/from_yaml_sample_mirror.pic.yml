@@ -1,0 +1,17 @@
+
+name: sample_mirror
+instances:
+    mmi1:
+      component: mmi1x2
+
+    mmi2:
+      component: mmi1x2
+
+placements:
+    mmi1:
+        xmax: 0
+
+    mmi2:
+        xmin: mmi1,east
+        mirror: True
+

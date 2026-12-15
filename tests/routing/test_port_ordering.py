@@ -1,8 +1,7 @@
 import warnings
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.routing.utils import RouteWarning
 from gdsfactory.typings import CrossSectionSpec
 

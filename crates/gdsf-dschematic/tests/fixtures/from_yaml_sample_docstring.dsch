@@ -1,0 +1,57 @@
+name: sample_docstring
+instances:
+  mmi_bot:
+    component: mmi1x2
+    settings:
+      width_mmi: 5
+      length_mmi: 11
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi_top:
+    component: mmi1x2
+    settings:
+      width_mmi: 6
+      length_mmi: 22
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi_top:
+    mirror: false
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  mmi_bot:
+    mirror: false
+    x:
+      instance: mmi_top
+      port: o2
+    dx: 40
+    y:
+      instance: mmi_top
+      port: o2
+    dy: -40
+    orientation: 0
+    anchor:
+      port: o1
+nets:
+- net:
+  - instance: mmi_top
+    port: o3
+  - instance: mmi_bot
+    port: o1
+  route: optical
+routes:
+  optical:
+    routing_strategy: route_bundle
+    settings: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Optical emitter" data-category="Photonics">
+  <!-- Emitter: an antenna radiating from one terminal. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="44" y2="40"/>
+  <circle stroke-width="1" stroke="black" cx="48" cy="40" r="5" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="96" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="86" y2="14"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="54" y2="8"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="14" y2="14"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="14" y2="66"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="54" y2="72"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="48" y1="40" x2="86" y2="66"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="e"/>
+  </g>
+</svg>

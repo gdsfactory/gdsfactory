@@ -1,0 +1,49 @@
+name: connections_2x2_solution
+instances:
+  mmi_bottom:
+    component: mmi2x2
+    settings:
+      length_mmi: 5
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi_top:
+    component: mmi2x2
+    settings:
+      length_mmi: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi_top:
+    mirror: false
+    x: 100
+    dx: 0
+    y: 100
+    dy: 0
+    orientation: 0
+    anchor: null
+nets:
+- net:
+  - instance: mmi_bottom
+    port: o4
+  - instance: mmi_top
+    port: o1
+  route: optical
+- net:
+  - instance: mmi_bottom
+    port: o3
+  - instance: mmi_top
+    port: o2
+  route: optical
+routes:
+  optical:
+    routing_strategy: route_bundle
+    settings:
+      cross_section:
+        cross_section: strip
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

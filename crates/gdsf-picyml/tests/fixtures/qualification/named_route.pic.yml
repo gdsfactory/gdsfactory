@@ -1,0 +1,25 @@
+# Qualification (#738): a named route between two explicitly placed
+# instances. The route keeps its name and endpoints; its strategy is reported.
+name: qualification_named_route
+
+instances:
+  left:
+    component: straight
+  right:
+    component: straight
+
+placements:
+  left:
+    x: 0
+    y: 0
+  right:
+    x: 200
+    y: 50
+
+routes:
+  bus:
+    routing_strategy: route_bundle
+    settings:
+      cross_section: strip
+    links:
+      left,o2: right,o1
