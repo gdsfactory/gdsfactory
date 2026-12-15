@@ -348,7 +348,6 @@ def _route_p_side(sorted_routers, start_bbox: _Box, separation: int, reverse_ord
                 d_p = (br, br + ws)
             if contains_p or (abs(v[1]) < 2 * br and comparison):
                 route_to_bbox([router.start], start_bbox, separation, "full")
-                br = 2 * router.r
                 box += _Box(p1, router.start.t * d_p).enlarged(router.width // 2 + separation)
                 extend += 1
             else:
