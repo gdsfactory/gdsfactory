@@ -160,9 +160,9 @@ the triage dashboard, built outside zensical by `just status-site`
   `Git diff`, `Run parity`, `Re-check`, decision form), and shows a
   read-only recorded-divergence summary card plus a `← Guide` link back to
   `../`.
-- `zensical.toml` links `"Parity status"` directly to `/status/`, and the
-  `Bench & Docs` workflow (`.github/workflows/docs.yml`) runs `bench` first,
-  then `build` (`needs: bench`) runs a deterministic
+- `zensical.toml` links `"Parity status"` to `/gdsfactory/status/`, and the
+  `Bench & Docs` workflow (`.github/workflows/docs.yml`) runs `bench` and
+  `archive-v9` first, then `build` runs a deterministic
   `just parity 1000 --hypothesis-seed=0` sweep, passes
   `--parity-log target/parity.log` into `just status-site`, builds the
   benchmarks page from the commit's record and the S3 history, and copies

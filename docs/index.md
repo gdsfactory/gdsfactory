@@ -7,6 +7,10 @@ It keeps gdsfactory9's names and import paths as its compatibility target — yo
 `import gdsfactory as gf` where you imported `gdsfactory`, and most of the surface is the
 same.
 
+Using version 9? Its documentation remains available in the
+[version 9 archive](https://gdsfactory.github.io/gdsfactory/9/), pinned to
+v9.51.0. The pages here describe version 10.
+
 <div class="grid cards" markdown>
 
 -   **[Guide](guide/index.md)**

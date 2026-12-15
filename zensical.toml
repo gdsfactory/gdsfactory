@@ -149,9 +149,9 @@ nav = [
       { "Name index" = "migration/name-index.md" },
     ] },
   ] },
-  { "Benchmarks" = "/benchmarks/" },
-  { "Parity status" = "/status/" },
-  { "Tests" = "/tests/" },
+  { "Benchmarks" = "/gdsfactory/benchmarks/" },
+  { "Parity status" = "/gdsfactory/status/" },
+  { "Version 9 (archived)" = "/gdsfactory/9/" },
 ]
 
 # Agent-readable output: /llms.txt (index), /llms-full.txt (every page as

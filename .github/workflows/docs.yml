@@ -4,11 +4,12 @@ name: Bench & Docs
 #
 # 1. `bench` runs the full benchmark, publishes the record to S3 (for the PR
 #    Bench gate), and hands the record to `build` as a workflow artifact.
-# 2. `build` (needs: bench) builds the guide, a deterministic 1000-example
+# 2. `archive-v9` restores or rebuilds the pinned v9 documentation.
+# 3. `build` (needs: bench, archive-v9) builds the guide, a deterministic 1000-example
 #    parity sweep, the benchmarks dashboard (/benchmarks/), and the read-only
 #    parity status dashboard (/status/) with all 3 checks (gds, netlist,
 #    parity) populated for the exact commit.
-# 3. `deploy` (needs: build) publishes to GitHub Pages.
+# 4. `deploy` publishes the combined v10 + v9 site, only from main.
 on:
   push:
     branches: [main]
@@ -24,6 +25,8 @@ concurrency:
 
 env:
   EMSDK_VERSION: "5.0.3"
+  # v9.51.0: immutable source for /9/, independent of the v10 checkout.
+  DOCS_V9_REVISION: "d3b218d916fe8d8601c46ff49edf9e32bca65cef"
   # s3://<bucket>/<prefix> holding the benchmark records; unset skips them.
   BENCH_S3_PREFIX: ${{ vars.BENCH_S3_PREFIX }}
 
@@ -51,6 +54,7 @@ jobs:
             bench/uv.lock
 
       - uses: ./.github/actions/setup-mbx-cache
+        id: cache
         with:
           url: ${{ vars.MBX_S3_URL }}
           namespace: ${{ vars.MBX_S3_NAMESPACE }}
@@ -67,7 +71,7 @@ jobs:
         run: just bench
 
       - name: Publish the record to S3
-        if: vars.BENCH_S3_PREFIX != '' && vars.MBX_S3_WRITE_ROLE_ARN != ''
+        if: vars.BENCH_S3_PREFIX != '' && steps.cache.outputs.can_publish == 'true' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           revision=$(git rev-parse --short HEAD)
@@ -82,8 +86,82 @@ jobs:
           path: benchmarks/*.json
           retention-days: 1
 
+  archive-v9:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The cache is only an optimisation. A miss rebuilds from the pinned
+      # source and its lockfile, never from the live Pages site or latest v9.
+      - uses: actions/cache@v4
+        id: archive
+        with:
+          path: target/docs-v9
+          key: docs-v9-v1-${{ runner.os }}-${{ env.DOCS_V9_REVISION }}-${{ hashFiles('.github/workflows/docs.yml') }}
+
+      - name: Check out the archived release
+        if: steps.archive.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DOCS_V9_REVISION }}
+          path: target/docs-v9-src
+          submodules: true
+
+      - uses: astral-sh/setup-uv@v5
+        if: steps.archive.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install archive system dependencies
+        if: steps.archive.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y graphviz graphviz-dev
+
+      - name: Build the pinned v9 documentation
+        if: steps.archive.outputs.cache-hit != 'true'
+        working-directory: target/docs-v9-src
+        env:
+          UV_LOCKED: "true"
+          GDSFACTORY_DISPLAY_TYPE: klayout
+          KFACTORY_DISPLAY_TYPE: image
+        run: |
+          # Match the release's `make install`: notebooks also import dev
+          # dependencies (pytest/pytest-regressions), not just the docs extra.
+          uv sync --locked --all-extras --no-extra full --python 3.12
+          uv run gf install-klayout-genericpdk
+          python3 - <<'PY'
+          from pathlib import Path
+          config = Path('docs/zensical.yml')
+          text = config.read_text()
+          old = 'site_url: https://gdsfactory.github.io/gdsfactory\n'
+          assert text.count(old) == 1, 'unexpected archived site_url'
+          text = text.replace(old, 'site_url: https://gdsfactory.github.io/gdsfactory/9/\n')
+          text = text.replace('site_name: GDSFactory\n', 'site_name: GDSFactory 9.51.0 (archived)\n')
+          config.write_text(text)
+          PY
+          make docs
+
+      - name: Stage the v9 archive
+        if: steps.archive.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p target/docs-v9
+          cp -R target/docs-v9-src/docs/_build/html/. target/docs-v9/
+          printf '%s\n' "$DOCS_V9_REVISION" > target/docs-v9/source-revision.txt
+
+      - name: Require a complete archive
+        run: |
+          test -s target/docs-v9/index.html
+          test "$(cat target/docs-v9/source-revision.txt)" = "$DOCS_V9_REVISION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-v9
+          path: target/docs-v9
+          if-no-files-found: error
+          retention-days: 1
+
   build:
-    needs: bench
+    needs: [bench, archive-v9]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -187,11 +265,18 @@ jobs:
       - name: Build the parity status dashboard
         run: just status-site status-site --parity-log target/parity.log
 
+      - name: Download the pinned v9 archive
+        uses: actions/download-artifact@v4
+        with:
+          name: docs-v9
+          path: target/docs-v9
+
       - name: Assemble the site
         run: |
           mkdir -p site/status site/benchmarks
           cp -R status-site/. site/status/
           cp -R benchmarks-site/. site/benchmarks/
+          python3 scripts/assemble_docs.py --site site --legacy-site target/docs-v9
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -199,7 +284,11 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    concurrency:
+      group: production-pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

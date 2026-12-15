@@ -79,9 +79,10 @@ dashboard built outside zensical by `just benchmarks-site`
   `cells_cold`, `cells_hit`) with a platform filter, the cells that failed to
   build in the latest record with their reasons, and a searchable per-cell
   timing table (disk and RAM, cold and hit) for the latest run.
-- In CI (`.github/workflows/docs.yml`), `build` (`needs: bench`) syncs all
+- In CI (`.github/workflows/docs.yml`), `build` (after `bench` and
+  `archive-v9`) syncs all
   historical records from S3, overlays the commit's fresh record, builds
-  `benchmarks-site/`, and copies it into `site/benchmarks/`.
+  benchmarks-site/`, and copies it into `site/benchmarks/`.
 
 ## The gate
 

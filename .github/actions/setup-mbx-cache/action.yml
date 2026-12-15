@@ -28,6 +28,11 @@ inputs:
     description: Read-write IAM role assumed by a protected-branch push.
     required: false
 
+outputs:
+  can_publish:
+    description: Whether this run successfully assumed the protected-branch writer role.
+    value: ${{ steps.publish.outputs.allowed }}
+
 runs:
   using: composite
   steps:
@@ -39,12 +44,20 @@ runs:
       run: echo "available=${ACTIONS_ID_TOKEN_REQUEST_URL:+1}" >> "$GITHUB_OUTPUT"
 
     - name: Assume the mbx cache role
+      id: credentials
       if: inputs.url != '' && inputs.namespace != '' && inputs.read_role != '' && inputs.write_role != '' && steps.oidc.outputs.available == '1'
       uses: aws-actions/configure-aws-credentials@v6
       with:
         # A protected-branch push may publish; every other run reads only.
-        role-to-assume: ${{ (github.event_name == 'push' && github.ref_protected) && inputs.write_role || inputs.read_role }}
+        role-to-assume: ${{ (github.event_name == 'push' && github.ref_type == 'branch' && github.ref_protected) && inputs.write_role || inputs.read_role }}
         aws-region: ${{ inputs.region }}
+
+    - name: Record publication eligibility
+      id: publish
+      shell: bash
+      env:
+        ALLOWED: ${{ steps.credentials.outcome == 'success' && github.event_name == 'push' && github.ref_type == 'branch' && github.ref_protected }}
+      run: echo "allowed=$ALLOWED" >> "$GITHUB_OUTPUT"
 
     - name: Configure mbx for the S3 remote
       if: inputs.url != '' && inputs.namespace != '' && inputs.read_role != '' && inputs.write_role != '' && steps.oidc.outputs.available == '1'
