@@ -700,9 +700,7 @@ def via_stack_corner45(
         pitch_y = one.info["row_pitch"]
         min_width = w + 2 * enclosure
         min_height = h + 2 * enclosure
-        if correct_size and (
-            min_width > width45 or (min_width <= width45 and min_height > height)
-        ):
+        if correct_size and (min_width > width45 or min_height > height):
             warnings.warn(
                 f"Changing size from ({width}, {height}) to "
                 f"({max(min_width, width45)}, {max(min_height, height)}) to fit a via!",

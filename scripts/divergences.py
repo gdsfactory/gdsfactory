@@ -189,8 +189,7 @@ def page(cells: dict[str, dict]) -> str:
     lines = [
         "# Per-cell divergences",
         "",
-        "*Generated from [`divergences.toml`](https://github.com/gdsfactory/gdsfactory/blob/main/divergences.toml)"
-        " by `just divergences`; do not edit by hand.*",
+        "*Generated from [`divergences.toml`](https://github.com/gdsfactory/gdsfactory/blob/main/divergences.toml) by `just divergences`; do not edit by hand.*",
         "",
         "The cells whose output may differ from gdsfactory9, and which check",
         "accepts it. Everything not listed here is held to an exact match. The",

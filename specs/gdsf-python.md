@@ -491,7 +491,10 @@ boundaries, like `boolean`.
 
 `gf.path.Path` is a polyline with `points` (an `(N, 2)` float64 array),
 `start_angle`, `end_angle`, `append`, `length()` and `copy()` — gdsfactory10's stand-in
-for gdsfactory's kfactory `UMGeometricObject`. `straight` and
+for gdsfactory9's kfactory `UMGeometricObject`. Equality compares the exact
+points and both endpoint angles; hashing uses the rounded points, so distinct
+paths can have the same hash. Do not mutate a path while using it as a key.
+`straight` and
 `arc` build it; `arc`'s default point count uses a fixed bend resolution
 (`DEFAULT_BEND_POINTS_DISTANCE`) where gdsfactory reads the active PDK.
 `Path.extrude(cross_section)` and the module-level `extrude(p, cross_section)`

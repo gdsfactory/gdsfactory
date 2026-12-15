@@ -348,6 +348,18 @@ def test_path_hash() -> None:
     assert hash(Path([(0, 0), (1, 1), (2, 0)])) == hash(Path([(0, 0), (1, 1), (2, 0)]))
 
 
+def test_path_equality_uses_points_and_endpoint_angles() -> None:
+    points = [(0.0, 0.0), (1.0, 0.0)]
+    path = Path(points)
+    assert path == Path(points)
+    assert len({path, Path(points)}) == 1
+    assert path != Path(points, start_angle=1)
+    assert path != Path(points, end_angle=1)
+    # Distinct points can round to the same hash.
+    assert path != Path([(0.0, 0.0), (1.000001, 0.0)])
+    assert path != points
+
+
 def test_path_hash_geometry() -> None:
     assert (
         Path([(0, 0), (1, 1), (2, 0)]).hash_geometry()

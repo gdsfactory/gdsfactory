@@ -377,8 +377,7 @@ def main() -> int:
         "## History",
         "",
         "<!-- runs:start -->",
-        "| Date | Commit | Passed | Failed | Errors | Import errors | "
-        "Skipped (decided/accepted/open) | Xfail |",
+        "| Date | Commit | Passed | Failed | Errors | Import errors | Skipped (decided/accepted/open) | Xfail |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
         *runs,
         "<!-- runs:end -->",

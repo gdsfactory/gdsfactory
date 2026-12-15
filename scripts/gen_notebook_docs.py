@@ -262,8 +262,7 @@ def render_index(meta: dict[str, dict[str, Any]]) -> str:
     lines = [
         "# SDK notebooks",
         "",
-        "*Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) "
-        "by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*",
+        "*Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*",
         "",
         f"**{len(meta)} interactive notebooks** ({total_cells} executable cells) covering tutorials, "
         "spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. "
@@ -272,8 +271,7 @@ def render_index(meta: dict[str, dict[str, Any]]) -> str:
         "",
         '!!! tip "Running locally"',
         "",
-        "    The source `.ipynb` files live in [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) "
-        "with outputs cleared in git. Run them locally in Jupyter or validate every notebook with `just notebooks-check`.",
+        "    The source `.ipynb` files live in [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) with outputs cleared in git. Run them locally in Jupyter or validate every notebook with `just notebooks-check`.",
         "",
     ]
 

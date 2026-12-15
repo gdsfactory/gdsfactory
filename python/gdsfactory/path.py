@@ -330,6 +330,15 @@ class Path:
             hashlib.blake2b(rounded.tobytes(), digest_size=8).digest(), "little"
         )
 
+    def __eq__(self, other: object) -> bool:
+        """Compare the exact points and endpoint angles, as in gdsfactory9."""
+        return (
+            isinstance(other, Path)
+            and np.array_equal(self.points, other.points)
+            and self.start_angle == other.start_angle
+            and self.end_angle == other.end_angle
+        )
+
     def __hash__(self) -> int:
         """gdsfactory9's `Path.__hash__`: the geometry's hash."""
         return self.hash_geometry()
