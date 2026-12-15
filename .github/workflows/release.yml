@@ -3,10 +3,12 @@ name: Release
 # PRs and manual runs validate only. A matching v* tag reachable from main
 # may publish the exact tested artifacts after approval in the pypi environment.
 on:
+  # Only protected branch pushes can populate the release-profile cache.
   push:
     tags: ["v*"]
-  pull_request:
-    paths:
+    branches: [main]
+    paths: &build-paths
+      - .github/actions/setup-mbx-cache/**
       - .github/workflows/release.yml
       - .github/workflows/test.yml
       - .pre-commit-config.yaml
@@ -22,6 +24,8 @@ on:
       - scripts/verify_release.py
       - scripts/smoke_wheel.py
       - tests/test_release_scripts.py
+  pull_request:
+    paths: *build-paths
   workflow_dispatch:
 
 permissions:
@@ -66,26 +70,33 @@ jobs:
   # run it again on their exact commit rather than trusting an older check.
   release-correctness:
     needs: verify
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/test.yml
 
   wheels:
     needs: verify
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: blacksmith-8vcpu-ubuntu-2404
             target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04
+          - runner: blacksmith-8vcpu-ubuntu-2404-arm
             target: aarch64-unknown-linux-gnu
-          - runner: macos-15-intel
+          # Both build on Apple Silicon. Intel still gets native smoke tests.
+          - runner: blacksmith-6vcpu-macos-15
             target: x86_64-apple-darwin
-          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
+          - runner: blacksmith-6vcpu-macos-15
             target: aarch64-apple-darwin
-          - runner: windows-2025
+          - runner: blacksmith-8vcpu-windows-2025
             target: x86_64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
@@ -97,11 +108,37 @@ jobs:
         run: |
           git config --global core.longpaths true
           "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> $env:GITHUB_ENV
-      - uses: PyO3/maturin-action@v1
+      - uses: actions/setup-python@v5
         with:
-          target: ${{ matrix.target }}
-          manylinux: auto
-          args: --release --locked --out dist
+          python-version: "3.12"
+      - name: Install the wheel toolchain
+        shell: bash
+        run: |
+          rustup target add "${{ matrix.target }}"
+          python -m pip install maturin==1.16.0
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python -m pip install ziglang==0.15.2
+          fi
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+      # A Docker build would bypass the host's mbx shim and S3 credentials.
+      # Zig links against glibc 2.17; maturin audits the resulting wheel.
+      - name: Build the wheel
+        shell: bash
+        run: |
+          args=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            args+=(--zig --compatibility manylinux2014)
+          fi
+          maturin build --release --locked --target "${{ matrix.target }}" --out dist "${args[@]}"
+      - name: Report compiler cache usage
+        if: env.MBX_REMOTE_URL != ''
+        run: mbx stats
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.target }}

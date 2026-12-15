@@ -18,7 +18,10 @@ concurrency:
 
 jobs:
   rust:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +29,26 @@ jobs:
           submodules: true
       - name: Install the pinned Rust toolchain
         run: rustup show
+      - &setup-mbx
+        uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
       - name: Test the Rust workspace
         run: cargo test --workspace --locked
+      - &mbx-stats
+        name: Report compiler cache usage
+        if: env.MBX_REMOTE_URL != ''
+        run: mbx stats
 
   python:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -47,8 +65,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
           cache-dependency-glob: uv.lock
+      - *setup-mbx
       - name: Rebuild the extension and test the Python SDK
         run: uv run --locked --reinstall-package gdsfactory pytest
+      - *mbx-stats
       - name: Type-check Python and notebooks
         if: matrix.python-version == '3.12'
         run: uv run --locked ty check

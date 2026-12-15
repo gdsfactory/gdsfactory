@@ -8,10 +8,10 @@ Every crate's tests live in the crate: unit tests beside the code
 
 `.github/workflows/test.yml` runs on every pull request, merge-queue group,
 push to `main`, and manual dispatch. It is also reusable: the release workflow
-calls it on the exact commit for tag and manual validation runs. On Linux it
-runs the locked Rust
-workspace tests, the Python SDK suite on Python 3.12 and 3.14 (rebuilding the
-extension from the checkout), and all pre-commit hooks. Both test jobs
+calls it on the exact commit for tag and manual validation runs. On Blacksmith Linux runners it
+runs the locked Rust workspace tests and the Python SDK suite on Python 3.12 and 3.14 (rebuilding the
+extension from the checkout). Both run Cargo through the shared mbx cache
+when OIDC is available. Pre-commit runs separately on GitHub. Both test jobs
 initialise the reference-data submodule; none requires repository secrets.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 

@@ -65,6 +65,7 @@ runs:
       with:
         backend: remote
         remote-url: ${{ inputs.url }}
+        remote-mode: ${{ steps.publish.outputs.allowed == 'true' && 'read-write' || 'read-only' }}
         namespace: ${{ inputs.namespace }}
 
     # mbx caches a build only inside one of its build sessions, but this repo's
@@ -78,4 +79,13 @@ runs:
         mbx setup --yes >/dev/null
         shim="$(mbx setup --status | sed -n 's/^.*current: //p' | head -n1)"
         test -n "$shim"
-        echo "$(dirname "$shim")" >> "$GITHUB_PATH"
+        # Windows mbx prints a native path; Git Bash dirname needs slashes
+        # and the Actions runner expects a native directory in GITHUB_PATH.
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          shim="$(cygpath -u "${shim%$'\r'}")"
+          cygpath -w "$(dirname "$shim")" >> "$GITHUB_PATH"
+        else
+          dirname "$shim" >> "$GITHUB_PATH"
+        fi
+        test -x "$shim"
+        echo "Using mbx Cargo shim: $shim"

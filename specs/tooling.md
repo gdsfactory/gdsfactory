@@ -21,7 +21,7 @@
 ## Releases
 
 `.github/workflows/release.yml` validates packaging/native-code pull requests,
-manual runs, and pushed `v*` tags. Only a tag push can publish; manual runs
+matching pushes to `main`, manual runs, and pushed `v*` tags. Only a tag push can publish; manual runs
 are validation-only, even when dispatched on a tag.
 
 `scripts/verify_release.py` checks agreement between `pyproject.toml`,
@@ -33,18 +33,17 @@ plus the Python version, and its commit must be reachable from protected
 `main`. Verification runs before builds or release correctness tests.
 
 Tag and manual runs call the reusable correctness workflow on their exact
-commit. Pull requests already run that workflow separately. The concurrency
+commit. Pull requests and `main` pushes run that workflow separately. The concurrency
 groups keep reusable release calls separate from standalone correctness runs.
 
 Wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
-ARM64, macOS Intel and ARM64, and Windows x86_64. macOS uses explicit
-`macos-15-intel` and `macos-26` runners rather than sharing `macos-latest`.
-After granting the Blacksmith GitHub App access to this repository, set the
-Actions variable `BLACKSMITH_MACOS=true` to run both the Apple Silicon build
-and its smoke tests on `blacksmith-6vcpu-macos-15`. Unset it to return to
-GitHub-hosted runners. Intel builds stay on GitHub in either case.
+ARM64, macOS Intel and ARM64, and Windows x86_64. All wheel builds use
+Blacksmith. Linux builds run natively on each architecture with Zig targeting
+manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
+without the host's mbx shim. Both macOS wheels build on Apple Silicon.
 Each wheel is tested on its native architecture with Python 3.12 and 3.14;
-the cross-built Linux ARM wheel is tested on `ubuntu-24.04-arm`.
+Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
+selects Blacksmith for Apple Silicon smoke tests as well.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
 installs exactly the downloaded wheel and its runtime dependencies, runs
 `pip check`, and checks package location, installed/runtime versions, and a
@@ -112,6 +111,12 @@ modifying output and is intended to run on a fresh v10 build.
 To update the archive deliberately, change `DOCS_V9_REVISION` and the archive
 label/build configuration together, then rebuild the combined site. Normal
 v10 documentation updates do not move the v9 pin.
+
+Rust compilation in the test, release, benchmark and docs workflows uses
+Blacksmith runners and the mbx Cargo shim. Only protected branch pushes can
+write the S3 cache. Wheel builds on `main` populate release-profile entries
+for all five targets; PRs, merge groups, tags and manual runs read only.
+Without cache configuration or OIDC the build runs uncached.
 
 The S3 cache action exposes `can_publish` only after successfully assuming
 the writer role on a protected-branch push. Benchmark uploads additionally
