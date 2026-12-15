@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "gdsf-python"
-version = "10.0.0-rc.2"
+version = "10.0.0-rc.3"
 dependencies = [
  "gdsf-migrate",
  "gdsf-sdk",

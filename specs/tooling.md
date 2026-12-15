@@ -36,20 +36,30 @@ Tag and manual runs call the reusable correctness workflow on their exact
 commit. Pull requests and `main` pushes run that workflow separately. The concurrency
 groups keep reusable release calls separate from standalone correctness runs.
 
-Wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
+Native wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
 ARM64, macOS Intel and ARM64, and Windows x86_64. All wheel builds use
 Blacksmith. Linux builds run natively on each architecture with Zig targeting
 manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
 without the host's mbx shim. Both macOS wheels build on Apple Silicon.
-Each wheel is tested on its native architecture with Python 3.12 and 3.14;
+Each native wheel is tested on its target architecture with Python 3.12 and 3.14;
 Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
 selects Blacksmith for Apple Silicon smoke tests as well.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
 installs exactly the downloaded wheel and its runtime dependencies, runs
 `pip check`, and checks package location, installed/runtime versions, and a
 straight component's GDS export. No development dependencies or editable
-checkout are installed. The publisher downloads these same immutable
-artifacts; it never rebuilds them. No sdist is published.
+checkout are installed.
+
+The sixth wheel targets Pyodide (`pyemscripten_2026_0_wasm32`). The release
+uses the guide's `scripts/python-wasm.sh` on Blacksmith Linux, independently
+of Pages, so a docs deployment failure cannot prevent a release.
+`scripts/smoke_wasm.mjs` installs the local wheel with micropip in Pyodide
+314.0.7 under Node, checks the platform tag and version, builds a straight
+and verifies the GDS header before the artifact is uploaded.
+
+The release workflow assembles the six wheels and runs `twine check --strict`
+even on PRs. The PyPI and GitHub publishers download the same immutable
+artifacts and require all six; neither rebuilds them. No sdist is published.
 
 Publication requires successful verification, correctness, all wheel builds,
 and all smoke jobs, followed by approval in the GitHub `pypi` environment.
@@ -74,8 +84,9 @@ Release Drafter maintains categorized stable notes on pushes to main and
 manual dispatch from main. During prerelease development the target is
 the package version without its prerelease suffix, not a bump from the
 previous stable major. After a successful tag-only PyPI upload, a separate
-job publishes the matching GitHub draft or generates notes for that exact
-tag. Alpha, beta and RC tags are prereleases and leave the stable draft
+job attaches all six wheels to the matching GitHub draft before publishing
+it, or creates a release for that exact tag with generated notes and wheels.
+A retry may replace partial draft assets but not published ones. Alpha, beta and RC tags are prereleases and leave the stable draft
 alone. Normal draft updates never publish.
 
 Dependabot checks the Cargo workspace, the four uv projects and GitHub
@@ -134,7 +145,7 @@ v10 documentation updates do not move the v9 pin.
 Rust compilation in the test, release, benchmark and docs workflows uses
 Blacksmith runners and the mbx Cargo shim. Only protected branch pushes can
 write the S3 cache. Wheel builds on `main` populate release-profile entries
-for all five targets; PRs, merge groups, tags and manual runs read only.
+for all six targets; PRs, merge groups, tags and manual runs read only.
 Without cache configuration or OIDC the build runs uncached.
 
 The S3 cache action exposes `can_publish` only after successfully assuming

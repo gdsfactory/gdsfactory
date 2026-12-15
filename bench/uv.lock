@@ -29,7 +29,7 @@ requires-dist = [
 
 [[package]]
 name = "gdsfactory"
-version = "10.0.0rc2"
+version = "10.0.0rc3"
 source = { directory = "../" }
 dependencies = [
     { name = "numpy" },
