@@ -114,6 +114,93 @@ def test_import_gds_cleans_up_temp_kcl_on_post_process_error(
     assert str(gdspath) not in kf.layout.kcls
 
 
+def _cell_names() -> list[str]:
+    return [c.name for c in gf.kcl.layout.each_cell()]
+
+
+@pytest.mark.parametrize("reader", [import_gds, import_gds_multiple_top_cells])
+def test_import_gds_post_process_error_leaves_no_cells_in_kcl(
+    tmp_path: Path, reader: Callable[..., object]
+) -> None:
+    """A failing post-process must not leave the copied cells in gf.kcl."""
+    existing = gf.components.straight()
+    gdspath = existing.write_gds(tmp_path / "straight.gds")
+
+    names_before = _cell_names()
+    indices_before = {c.cell_index() for c in gf.kcl.layout.each_cell()}
+    copied_counts: list[int] = []
+
+    def fail_post_process(component: gf.Component) -> None:
+        # the copy already happened, so the name clash exists at this point
+        copied_counts.append(len(_cell_names()))
+        raise RuntimeError("post process failed")
+
+    with pytest.raises(RuntimeError, match="post process failed"):
+        reader(gdspath, post_process=(fail_post_process,))
+
+    assert copied_counts
+    assert copied_counts[0] > len(names_before)
+    names_after = _cell_names()
+    assert len(names_after) == len(names_before)
+    assert set(names_after) == set(names_before)
+    assert {c.cell_index() for c in gf.kcl.layout.each_cell()} == indices_before
+
+
+@pytest.mark.parametrize("reader", [import_gds, import_gds_multiple_top_cells])
+def test_import_gds_post_process_error_leaves_no_duplicate_names(
+    tmp_path: Path, reader: Callable[..., object]
+) -> None:
+    existing = gf.components.straight()
+    gdspath = existing.write_gds(tmp_path / "straight.gds")
+
+    def fail_post_process(component: gf.Component) -> None:
+        raise RuntimeError("post process failed")
+
+    # other tests may already have left a cell with this name: compare counts
+    count_before = _cell_names().count(existing.name)
+
+    with pytest.raises(RuntimeError, match="post process failed"):
+        reader(gdspath, post_process=(fail_post_process,))
+
+    assert _cell_names().count(existing.name) == count_before
+
+
+@pytest.mark.parametrize("reader", [import_gds, import_gds_multiple_top_cells])
+def test_import_gds_post_process_error_keeps_existing_cell_unchanged(
+    tmp_path: Path, reader: Callable[..., object]
+) -> None:
+    existing = gf.components.straight()
+    gdspath = existing.write_gds(tmp_path / "straight.gds")
+
+    name = existing.name
+    cell_index = existing.cell_index()
+    bbox = existing.dbbox()
+    n_polygons = {
+        layer: len(polygons) for layer, polygons in existing.get_polygons().items()
+    }
+    port_names = [p.name for p in existing.ports]
+    lookup_before = gf.kcl.layout.cell(name)
+
+    def fail_post_process(component: gf.Component) -> None:
+        raise RuntimeError("post process failed")
+
+    with pytest.raises(RuntimeError, match="post process failed"):
+        reader(gdspath, post_process=(fail_post_process,))
+
+    assert not existing.kdb_cell._destroyed()
+    assert existing.name == name
+    assert existing.cell_index() == cell_index
+    # the name lookup still resolves to the cell it resolved to before
+    assert gf.kcl.layout.cell(name) == lookup_before
+    assert existing.dbbox() == bbox
+    assert {
+        layer: len(polygons) for layer, polygons in existing.get_polygons().items()
+    } == n_polygons
+    assert [p.name for p in existing.ports] == port_names
+    # the cached factory still returns the very same cell
+    assert gf.components.straight().cell_index() == cell_index
+
+
 def test_import_gds_multiple_top_cells_cleans_up_temp_kcl_on_cellname_error(
     tmp_path: Path,
 ) -> None:

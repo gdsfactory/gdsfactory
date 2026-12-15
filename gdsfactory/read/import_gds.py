@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,46 @@ from kfactory import utilities
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.component import Component, _fix_pin_metadata
 from gdsfactory.typings import PostProcesses
+
+
+@contextmanager
+def _remove_new_cells_on_error() -> Iterator[None]:
+    """Delete the cells added to the active ``kf.kcl`` if the body raises.
+
+    Cells that existed on entry are never deleted. The original exception is
+    always re-raised unchanged.
+    """
+    kcl = kf.kcl
+    layout = kcl.layout
+    existing = {c.cell_index(): c.name for c in layout.each_cell()}
+    # where each name resolves now (older duplicates may share a name)
+    lookup = {
+        name: cell.cell_index() if (cell := layout.cell(name)) is not None else None
+        for name in set(existing.values())
+    }
+    try:
+        yield
+    except BaseException:
+        # a failing cleanup must not mask the original exception
+        with suppress(Exception):
+            new = [c for c in layout.each_cell() if c.cell_index() not in existing]
+            clashing = {c.name for c in new} & set(existing.values())
+            # delete_cell also drops the instances of the deleted cell, so the
+            # order does not matter; it keeps kfactory's cell registry in sync.
+            for ci in [c.cell_index() for c in new]:
+                with suppress(Exception):
+                    kcl.delete_cell(ci)
+            # Deleting a cell that shares its name with an older one drops the
+            # name from KLayout's name lookup. Renaming registers a cell again,
+            # and the last one renamed wins, so the cell the name resolved to
+            # before goes last.
+            for name in clashing:
+                cis = [ci for ci, n in existing.items() if n == name]
+                cis.sort(key=lambda ci, name=name: ci == lookup[name])
+                for ci in cis:
+                    layout.rename_cell(ci, f"{name}$import_gds_tmp")
+                    layout.rename_cell(ci, name)
+        raise
 
 
 def import_gds(
@@ -57,9 +99,12 @@ def import_gds(
             for cross_section in temp_kcl.cross_sections.cross_sections.values():
                 kf.kcl.get_base_cross_section(cross_section)
 
-        c = kcell_to_component(kcell, rename_duplicated_cells=rename_duplicated_cells)
-        for pp in post_process or []:
-            pp(c)
+        with _remove_new_cells_on_error():
+            c = kcell_to_component(
+                kcell, rename_duplicated_cells=rename_duplicated_cells
+            )
+            for pp in post_process or []:
+                pp(c)
 
         return c
 
@@ -166,14 +211,15 @@ def import_gds_multiple_top_cells(
             # Filter kcells to include only those specified in cellnames
             kcells = [kcell for kcell in kcells if kcell.name in cellnames]
 
-        for kcell in kcells:
-            components[kcell.name] = kcell_to_component(
-                temp_kcl[kcell.name],
-                rename_duplicated_cells=rename_duplicated_cells,
-            )  # Convert each kcell to Component class and store in dictionary using its name as the key
+        with _remove_new_cells_on_error():
+            for kcell in kcells:
+                components[kcell.name] = kcell_to_component(
+                    temp_kcl[kcell.name],
+                    rename_duplicated_cells=rename_duplicated_cells,
+                )  # Convert each kcell to Component class and store in dictionary using its name as the key
 
-        for pp in post_process or []:
-            for c in components.values():
-                pp(c)
+            for pp in post_process or []:
+                for c in components.values():
+                    pp(c)
 
         return components
