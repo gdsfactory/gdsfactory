@@ -1108,7 +1108,7 @@ def test_triage_mkdir_p_repairs_dangling_symlink(tmp_path: Path) -> None:
     """`_mkdir_p` recreates the missing target of a dangling symlink (e.g. `mbx gc`)."""
     real_target = tmp_path / "cache" / "target"
     link = tmp_path / "target"
-    link.symlink_to(real_target)
+    link.symlink_to(real_target, target_is_directory=True)
     assert link.is_symlink() and not link.exists()
 
     leaf = link / "triage" / "cache"

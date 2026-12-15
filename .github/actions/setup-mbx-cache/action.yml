@@ -2,7 +2,7 @@ name: Set up the mbx S3 build cache
 description: >-
   Point mr boxington (mbx) at the shared S3 build cache and activate its Cargo
   shim, so every Cargo build in the job restores and publishes compiler outputs.
-  The calling job must grant `id-token: write`. Every step is skipped until the
+  The calling job must grant `id-token: write`. Cache setup is skipped until the
   MBX_S3_* repository variables (passed as inputs) and their AWS resources
   exist, so a job may adopt this before provisioning without changing how it
   builds, and a run without an OIDC token (a pull request from a fork)
@@ -36,6 +36,15 @@ outputs:
 runs:
   using: composite
   steps:
+    # Ruff's pinned Git dependencies contain paths beyond Win32's legacy
+    # limit. Use Git for Windows with long paths rather than embedded Git.
+    - name: Enable long Git paths for Cargo
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        git config --global core.longpaths true
+        "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> $env:GITHUB_ENV
+
     # A pull request from a fork gets no OIDC token, so it cannot assume either
     # role; it builds uncached instead of failing.
     - name: Check for an OIDC token

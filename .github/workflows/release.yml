@@ -74,6 +74,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      # GitHub validates the maximum permissions of reusable workflows
+      # even for jobs (reports) that are skipped on tag/manual calls.
+      code-quality: write
     uses: ./.github/workflows/test.yml
 
   wheels:
@@ -100,14 +103,6 @@ jobs:
             target: x86_64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
-      # Ruff's pinned Git dependencies contain paths beyond Win32's legacy
-      # limit. Use Git for Windows with long paths rather than embedded Git.
-      - name: Enable long Git paths for Cargo
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          git config --global core.longpaths true
-          "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> $env:GITHUB_ENV
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

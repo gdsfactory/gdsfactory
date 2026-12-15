@@ -9,3 +9,6 @@ paths:
     # actionlint 1.7.12 predates the GitHub coverage upload permission.
     ignore:
       - 'unknown permission scope "code-quality"'
+  .github/workflows/release.yml:
+    ignore:
+      - 'unknown permission scope "code-quality"'
