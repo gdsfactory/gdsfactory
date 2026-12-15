@@ -1,12 +1,8 @@
-info: {}
-name: via_stack_with_offset_gdsfactorypcomponentspviaspvia_st_c3d1d693
+info:
+  xsize: 10
+  ysize: 10
+name: via_stack_with_offset_ppp_m1_S10_10
 settings:
-  layers:
-  - PPP
-  - M1
   size:
   - 10
   - 10
-  vias:
-  - null
-  - viac

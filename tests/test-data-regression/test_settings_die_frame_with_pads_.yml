@@ -1,5 +1,5 @@
 info: {}
-name: die_frame_with_pads_gdsfactorypcomponentspdiespdie_fram_928ce23b
+name: die_frame_with_pads_DFdie_frame_N14_N31_GP250_PP300_GCgrating_coupler_te_CSstrip_Ppad_ETPD150_ETGD150_WLTrue_LR0_PPNTe4_PPNBe2
 settings:
   cross_section: strip
   die_frame: die_frame
@@ -7,6 +7,7 @@ settings:
   edge_to_pad_distance: 150
   grating_coupler: grating_coupler_te
   grating_pitch: 250
+  loopback_radius: 0
   ngratings: 14
   npads: 31
   pad: pad

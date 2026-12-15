@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Bend, south to west" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M90 80 V55 Q90 15 50 15 H0"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="90" y1="80" x2="90" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="15" x2="-8" y2="15"/>
+  </g>
+</svg>

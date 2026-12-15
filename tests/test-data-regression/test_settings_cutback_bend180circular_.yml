@@ -1,10 +1,8 @@
-info:
-  components: 82
-name: cutback_bend180_gdsfactorypcomponentsppcmspcutback_bend_31b2d334
+info: {}
+name: cutback_bend180circular_SL5_R6_C6_S3_CSstrip
 settings:
   cols: 6
-  component: bend_circular180
+  cross_section: strip
   rows: 6
   spacing: 3
-  straight: straight
   straight_length: 5

@@ -1,10 +1,12 @@
 info: {}
-name: text_rectangular_multi_layer_gdsfactorypcomponentsptext_9efe36c2
+name: text_rectangular_multi_layer_Tabcd_LWG_M1_M2_MTOP_TFtext_rectangular_S10_Jleft
 settings:
+  justify: left
   layers:
   - WG
   - M1
   - M2
   - MTOP
+  size: 10
   text: abcd
   text_factory: text_rectangular

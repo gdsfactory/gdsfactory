@@ -1,5 +1,32 @@
-*.gds binary
-*.oas binary
+# The repository stores LF. The SDK fingerprints Python source *bytes*, so a checkout must reproduce the committed bytes on every
+# host: without this, a Windows checkout (the default `core.autocrlf=true`)
+# rewrites every text file to CRLF and the fingerprint golden tests hash
+# differently. `eol=lf` overrides `core.autocrlf`.
+* text=auto eol=lf
 
-# Primary-data extracts must be identical on every platform.
-gdsfactory/gpdk/material_data/*.csv text eol=lf
+# Windows command scripts need CRLF for `cmd.exe`.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files: keep them out of text conversion and diffs.
+*.gds binary
+*.gdsii binary
+*.gds2 binary
+*.oas binary
+*.oasis binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.so binary
+*.dylib binary
+*.dll binary
+*.pyd binary
+*.wasm binary
+*.osdi binary

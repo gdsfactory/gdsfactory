@@ -1,5 +1,5 @@
 info: {}
-name: mmi_tapered_gdsfactorypcomponentspmmispmmi_tapered_I1_O_60dbfe94
+name: mmi_tapered_I1_O2_W0_WTI2_LTI1_WTO0_LTO0_WT1_LT10_LTS0_LTE0_LM5p5_WM5_WMI0_GIT0p25_GOT0p25_CSstrip_Ttaper_IPNone_OPNone
 settings:
   cross_section: strip
   gap_input_tapers: 0.25
@@ -7,9 +7,15 @@ settings:
   inputs: 1
   length_mmi: 5.5
   length_taper: 10
+  length_taper_end: 0
   length_taper_in: 1
+  length_taper_out: 0
+  length_taper_start: 0
   outputs: 2
   taper: taper
+  width: 0
   width_mmi: 5
+  width_mmi_inner: 0
   width_taper: 1
   width_taper_in: 2
+  width_taper_out: 0

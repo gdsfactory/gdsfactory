@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 50" data-port-domain="optical" data-label="Grating array" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M15 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M15 15 L7 35 H23 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M12 23 H18"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M10.5 27 H19.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M9 31 H21"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M40 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M40 15 L32 35 H48 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M37 23 H43"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M35.5 27 H44.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M34 31 H46"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M65 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M65 15 L57 35 H73 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M62 23 H68"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M60.5 27 H69.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M59 31 H71"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M90 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M90 15 L82 35 H98 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M87 23 H93"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M85.5 27 H94.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M84 31 H96"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M115 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M115 15 L107 35 H123 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M112 23 H118"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M110.5 27 H119.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M109 31 H121"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M140 0 V15"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M140 15 L132 35 H148 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M137 23 H143"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M135.5 27 H144.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M134 31 H146"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o0" x1="15" y1="0" x2="15" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="40" y1="0" x2="40" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="65" y1="0" x2="65" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="90" y1="0" x2="90" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="115" y1="0" x2="115" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o5" x1="140" y1="0" x2="140" y2="-8"/>
+  </g>
+</svg>

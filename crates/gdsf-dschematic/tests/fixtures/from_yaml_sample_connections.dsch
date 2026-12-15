@@ -1,0 +1,29 @@
+name: sample_connections
+instances:
+  wgw:
+    component: straight
+    settings:
+      length: 1
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wgn:
+    component: straight
+    settings:
+      length: 0.5
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets:
+- net:
+  - instance: wgn
+    port: o2
+  - instance: wgw
+    port: o1
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

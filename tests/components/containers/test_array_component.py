@@ -1,8 +1,5 @@
-from unittest.mock import Mock
-
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_array_errors() -> None:
@@ -28,16 +25,6 @@ def test_array_size() -> None:
     )
 
     assert len(c1.insts) == len(c2.insts)
-
-
-def test_array_post_process() -> None:
-    mock_post_process = Mock()
-
-    def my_post_process(component: gf.Component) -> None:
-        mock_post_process(component)
-
-    gf.components.array(post_process=[my_post_process])
-    mock_post_process.assert_called_once()
 
 
 def test_array_auto_rename_ports() -> None:

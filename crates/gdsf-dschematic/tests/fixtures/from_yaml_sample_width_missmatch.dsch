@@ -1,0 +1,29 @@
+name: sample_width_missmatch
+instances:
+  b1:
+    component: bend_euler
+    settings:
+      width: 2
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  s1:
+    component: straight
+    settings:
+      length: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets:
+- net:
+  - instance: b1
+    port: o1
+  - instance: s1
+    port: o2
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

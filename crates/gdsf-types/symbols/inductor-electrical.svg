@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Electrical spiral inductor" data-category="Analog" data-port-domain="electrical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 80 H40 C40 30 80 30 80 80 C80 30 120 30 120 80 C120 30 160 30 160 80 C160 30 200 30 200 80 H240"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e1" data-domain="electrical" x1="0" y1="80" x2="-8" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e2" data-domain="electrical" x1="240" y1="80" x2="248" y2="80"/>
+  </g>
+</svg>

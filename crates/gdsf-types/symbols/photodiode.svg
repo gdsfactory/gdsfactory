@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Photodiode" data-category="Photonics">
+  <!-- Photodiode: an optical input, a diode, and incoming photons. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="32" y2="40"/>
+  <polygon stroke-width="1" stroke="black" points="32,26 32,54 60,40" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="26" x2="60" y2="54"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="60" y1="40" x2="120" y2="40"/>
+  <path stroke-width="1" stroke="black" d="M84,14 L70,28 M70,28 L70,20 M70,28 L78,28" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M96,24 L82,38 M82,38 L82,30 M82,38 L90,38" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="40" x2="128" y2="40" data-name="o2"/>
+  </g>
+</svg>

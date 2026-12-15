@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Comb drive" data-category="MEMS">
+<path stroke-width="1" stroke="black" fill="none" d="M10 8 V52 M10 15 H63 M10 30 H63 M10 45 H63 M90 8 V52 M37 8 H90 M37 23 H90 M37 38 H90 M37 52 H90"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="fixed" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="moving" x1="100" y1="30" x2="104.0" y2="30.0"/>
+<path stroke-width="1" stroke="black" fill="none" d="M0 30 H10 M90 30 H100"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" data-port-domain="electrical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 30 H25 M0 70 H25 M25 10 L95 50 L25 90 Z M60 30 H120 M60 70 H120 M32 30 H42 M32 70 H42 M37 65 V75"/>
+  <line stroke="black" stroke-width="1" fill="none" class="port" data-name="in_m" x1="0" y1="30" x2="-8" y2="30"/>
+  <line stroke="black" stroke-width="1" fill="none" class="port" data-name="in_p" x1="0" y1="70" x2="-8" y2="70"/>
+  <line stroke="black" stroke-width="1" fill="none" class="port" data-name="out_m" x1="120" y1="30" x2="128" y2="30"/>
+  <line stroke="black" stroke-width="1" fill="none" class="port" data-name="out_p" x1="120" y1="70" x2="128" y2="70"/>
+</svg>

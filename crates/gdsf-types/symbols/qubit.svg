@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Qubit" data-category="Quantum">
+<circle stroke-width="1" stroke="black" fill="none" cx="50" cy="30" r="23"/><path stroke-width="1" stroke="black" fill="none" d="M27 30 C33 16 67 16 73 30 C67 44 33 44 27 30 M50 7 C36 16 36 44 50 53 C64 44 64 16 50 7 M50 30 L67 14"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="drive" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="readout" x1="100" y1="30" x2="104.0" y2="30.0"/>
+<path stroke-width="1" stroke="black" fill="none" d="M0 30 H27 M73 30 H100"/>
+</svg>

@@ -1,8 +1,11 @@
 info: {}
-name: array_polar_gdsfactorypcomponentspcontainersparray_pola_983b73dc
+name: array_polar_CC@84794d2db90a9ae7_NI6_R50_SA0_EA360_RITrue_APTrue
 settings:
   add_ports: true
-  component: C
+  component:
+    definition: C@84794d2db90a9ae7
+    kind: cell
+    params: {}
   end_angle: 360
   n_items: 6
   radius: 50

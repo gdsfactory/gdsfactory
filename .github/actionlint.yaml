@@ -1,8 +1,14 @@
+self-hosted-runner:
+  labels:
+    - blacksmith-8vcpu-ubuntu-2404
+    - blacksmith-8vcpu-ubuntu-2404-arm
+    - blacksmith-6vcpu-macos-15
+    - blacksmith-8vcpu-windows-2025
 paths:
-  .github/workflows/test_code.yml:
+  .github/workflows/test.yml:
+    # actionlint 1.7.12 predates the GitHub coverage upload permission.
     ignore:
       - 'unknown permission scope "code-quality"'
-      # actionlint v1.7.12 predates parallel steps (shipped 2026-06-25) and does
-      # not know the `parallel:` step key yet. See rhysd/actionlint#693.
-      - 'unexpected key "parallel" for "step" section'
-      - 'step must run script with "run" section or run action with "uses" section'
+  .github/workflows/release.yml:
+    ignore:
+      - 'unknown permission scope "code-quality"'

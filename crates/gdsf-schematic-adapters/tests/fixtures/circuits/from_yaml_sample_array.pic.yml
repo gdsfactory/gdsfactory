@@ -1,0 +1,30 @@
+
+name: sample_array
+
+instances:
+  sa1:
+    component: straight
+    settings:
+      width: 2
+    array:
+        columns: 5
+        column_pitch: 50
+        rows: 4
+        row_pitch: 10
+  s2:
+    component: straight
+
+connections:
+    s2,o2: sa1<2.3>,o1
+
+routes:
+    b1:
+        links:
+            sa1<3.0>,o2: sa1<4.0>,o1
+            sa1<3.1>,o2: sa1<4.1>,o1
+        settings:
+            cross_section: strip
+
+ports:
+    o1: s2,o1
+    o2: sa1<0.0>,o1

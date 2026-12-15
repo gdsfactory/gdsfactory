@@ -1,25 +1,7 @@
 info: {}
-name: mzi_gdsfactorypcomponentspmzispmzi_DL0_LY2_LX100_Bbend__0b693139
+name: mzi_pin_DL0_LY2_LX100_CSstrip
 settings:
-  add_optical_ports_arms: false
-  auto_detect_port_names: false
-  auto_rename_ports: true
-  bend: bend_euler
   cross_section: strip
-  cross_section_x_top: pin
   delta_length: 0
   length_x: 100
   length_y: 2
-  min_length: 0.01
-  mirror_bot: false
-  nbends: 2
-  port1: o1
-  port2: o2
-  port_e0_combiner: o3
-  port_e0_splitter: o3
-  port_e1_combiner: o2
-  port_e1_splitter: o2
-  splitter: mmi1x2
-  straight: straight
-  straight_x_top: straight_pin
-  with_splitter: true

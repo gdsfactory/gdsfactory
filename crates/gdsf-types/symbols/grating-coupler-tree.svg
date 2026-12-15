@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 80" data-port-domain="optical" data-label="Grating test tree" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M110 12 V20 M50 20 H170 M50 20 V30 M170 20 V30 M20 30 H80 M140 30 H200"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M20 30 V40 H5 V48 M5 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M5 48 L-3 68 H13 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M2 56 H8"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0.5 60 H9.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M-1 64 H11"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M20 30 V40 H35 V48 M35 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M35 48 L27 68 H43 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M32 56 H38"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M30.5 60 H39.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M29 64 H41"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M80 30 V40 H65 V48 M65 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M65 48 L57 68 H73 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M62 56 H68"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M60.5 60 H69.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M59 64 H71"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M80 30 V40 H95 V48 M95 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M95 48 L87 68 H103 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M92 56 H98"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M90.5 60 H99.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M89 64 H101"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M140 30 V40 H125 V48 M125 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M125 48 L117 68 H133 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M122 56 H128"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M120.5 60 H129.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M119 64 H131"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M140 30 V40 H155 V48 M155 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M155 48 L147 68 H163 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M152 56 H158"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M150.5 60 H159.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M149 64 H161"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M200 30 V40 H185 V48 M185 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M185 48 L177 68 H193 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M182 56 H188"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M180.5 60 H189.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M179 64 H191"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M200 30 V40 H215 V48 M215 68 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M215 48 L207 68 H223 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M212 56 H218"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M210.5 60 H219.5"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M209 64 H221"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="5" y1="80" x2="5" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o8" x1="35" y1="80" x2="35" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="65" y1="80" x2="65" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o7" x1="95" y1="80" x2="95" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="125" y1="80" x2="125" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o6" x1="155" y1="80" x2="155" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="185" y1="80" x2="185" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o5" x1="215" y1="80" x2="215" y2="88"/>
+  </g>
+</svg>

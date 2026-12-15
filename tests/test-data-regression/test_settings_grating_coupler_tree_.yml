@@ -1,5 +1,5 @@
 info: {}
-name: grating_coupler_tree_gdsfactorypcomponentspgrating_coup_ef3cc62e
+name: grating_coupler_tree_N4_SS4_GCgrating_coupler_elliptical_te_WLFalse_Bbend_euler_FL0_CSstrip
 settings:
   bend: bend_euler
   cross_section: strip

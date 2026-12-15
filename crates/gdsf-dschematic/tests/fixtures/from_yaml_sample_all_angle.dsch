@@ -1,0 +1,42 @@
+name: sample_all_angle
+instances:
+  s0:
+    component: straight
+    settings:
+      length: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  b1:
+    component: bend_euler_all_angle
+    settings:
+      radius: 10
+      angle: 30
+    array: null
+    kcl: DEFAULT
+    virtual: true
+  s1:
+    component: straight
+    settings:
+      length: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets:
+- net:
+  - instance: b1
+    port: o2
+  - instance: s1
+    port: o1
+- net:
+  - instance: b1
+    port: o1
+  - instance: s0
+    port: o2
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

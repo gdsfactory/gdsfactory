@@ -1,0 +1,23 @@
+[package]
+name = "gdsf-db"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+gdsf-types = { path = "../gdsf-types" }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", features = ["alloc"] }
+
+# LMDB stays the native substrate; it cannot build for wasm.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+heed = "0.22"
+# Strip the `\\?\` verbatim prefix `canonicalize` adds on Windows, so the
+# open-path registry and its errors carry the path the user gave.
+#
+dunce = "1"
+
+[dev-dependencies]
+tempfile = "3"

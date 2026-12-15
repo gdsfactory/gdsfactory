@@ -1,9 +1,7 @@
 info: {}
-name: optimal_hairpin_gdsfactorypcomponentspsuperconductorspo_154c7002
+name: optimal_hairpin_W0p2_P0p6_L10_TR4_NP50_LWG
 settings:
-  layer:
-  - 1
-  - 0
+  layer: WG
   length: 10
   num_pts: 50
   pitch: 0.6

@@ -1,0 +1,26 @@
+# The benchmark environment: the local SDK plus what the benchmark needs
+# beside it. Separate from the root SDK project so the SDK's own environment
+# stays minimal.
+#
+# The workload is the SDK's own `gdsfactory.components`, timed against the
+# SDK's own earlier records.
+
+[project]
+name = "gdsf-bench"
+version = "0.0.0"
+description = "Benchmark the SDK's component library against its own history"
+requires-python = ">=3.12"
+dependencies = [
+    "gdsfactory",
+    "numpy>=1.26",
+    # The frozen-clock trick imports pandas before the patch (see
+    # `bench.py`'s `frozen_clock`).
+    "pandas==3.1.1",
+]
+
+[tool.uv]
+# Virtual: this project holds an environment, never a built package.
+package = false
+
+[tool.uv.sources]
+gdsfactory = { path = ".." }

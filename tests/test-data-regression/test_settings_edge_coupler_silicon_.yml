@@ -1,8 +1,5 @@
-info:
-  length: 100
-  width1: 0.5
-  width2: 0.2
-name: edge_coupler_silicon_gdsfactorypcomponentspedge_coupler_5718d84a
+info: {}
+name: edge_coupler_silicon_L100_W0p5_W0p2_CSstrip_PNo1_o2_PToptical_edge_coupler_WTPTrue
 settings:
   cross_section: strip
   length: 100

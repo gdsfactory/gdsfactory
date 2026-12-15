@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 65 80" fill="none" stroke="black" data-port-domain="optical" data-label="Bent taper" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M10 5 H30 L22 50 V62 Q22 68 28 68 H65 V72 H28 Q18 72 18 62 V50 Z"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M20 0 V5"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="20" y1="0" x2="20" y2="-4"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="65" y1="70" x2="69" y2="70"/>
+</svg>

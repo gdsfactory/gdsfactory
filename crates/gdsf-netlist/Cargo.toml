@@ -1,0 +1,14 @@
+[package]
+name = "gdsf-netlist"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_netlist"
+path = "src/lib.rs"
+
+[dependencies]
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Variable capacitor" data-category="MEMS">
+<path stroke-width="1" stroke="black" fill="none" d="M0 30 H41 M41 12 V48 M59 12 V48 M59 30 H100 M26 54 L76 5 M66 8 L76 5 L73 15"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="100" y1="30" x2="104.0" y2="30.0"/>
+</svg>

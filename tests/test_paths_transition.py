@@ -13,7 +13,7 @@ def test_path_transition_class() -> None:
 
     T = gf.path.transition(X1, X2)
     c = gf.path.extrude_transition(P, T)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_path_transition_asymmetric_class() -> None:
@@ -26,7 +26,7 @@ def test_path_transition_asymmetric_class() -> None:
 
     T = gf.path.transition_asymmetric(X1, X2)
     c = gf.path.extrude_transition(P, T)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_path_transition_function() -> None:
@@ -36,7 +36,7 @@ def test_path_transition_function() -> None:
     T = gf.path.transition(X1, X2)
     P = gf.path.straight(length=10, npoints=101)
     c = gf.path.extrude_transition(P, T)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_path_transition_asymmetric_function() -> None:
@@ -46,7 +46,7 @@ def test_path_transition_asymmetric_function() -> None:
     T = gf.path.transition_asymmetric(X1, X2)
     P = gf.path.straight(length=10, npoints=101)
     c = gf.path.extrude_transition(P, T)
-    assert c
+    assert isinstance(c, gf.Component)
 
 
 def test_transition_ports() -> None:

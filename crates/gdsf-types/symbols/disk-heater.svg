@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Heated disk resonator" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="90" r="30"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 40 H240 M30 10 V100 H75 M210 10 V100 H165"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="75" y="100" width="90" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="40" x2="-8" y2="40"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="40" x2="248" y2="40"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e1" data-domain="electrical" x1="30" y1="10" x2="30" y2="2"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e2" data-domain="electrical" x1="210" y1="10" x2="210" y2="2"/>
+  </g>
+</svg>

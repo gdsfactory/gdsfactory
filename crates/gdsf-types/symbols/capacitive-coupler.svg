@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Capacitive coupler" data-category="Quantum">
+  <title>Capacitive coupler</title>
+  <g fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="1" stroke="black" fill="none" d="M5 40H51M51 18V62M69 18V62M69 40H115" />
+  </g>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="5" y1="40" x2="1" y2="40" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="115" y1="40" x2="119" y2="40" />
+</svg>

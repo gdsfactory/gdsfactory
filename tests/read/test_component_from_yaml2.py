@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
+from collections.abc import Callable
 
 import gdsfactory as gf
+import pytest
 from gdsfactory.difftest import difftest
+from pytest_regressions.data_regression import DataRegressionFixture
 
 mirror_port = """
 name: mirror_port
@@ -103,10 +104,13 @@ yaml_list = [mirror_port, mirror_x, rotation, dxdy]
 
 @pytest.mark.parametrize("yaml_index", range(len(yaml_list)))
 def test_components(
-    yaml_index: int, data_regression: DataRegressionFixture, check: bool = True
+    yaml_index: int,
+    data_regression: DataRegressionFixture,
+    gds_ref: Callable[..., None],
+    check: bool = True,
 ) -> None:
     yaml = yaml_list[yaml_index]
     c = gf.read.from_yaml(yaml)
-    difftest(c)
+    difftest(c, dirpath=gds_ref)
     if check:
         data_regression.check(c.to_dict())

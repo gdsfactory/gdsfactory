@@ -1,7 +1,8 @@
 info: {}
-name: rounded_rectangle_gdsfactorypcomponentspshapesprounded__7f46eb42
+name: rounded_rectangle_W20_H10_CRX3_CRY0_NCP20_LWG_PTNone
 settings:
   corner_radius_x: 3
+  corner_radius_y: 0
   height: 10
   layer: WG
   n_corner_points: 20

@@ -1,0 +1,12 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="MMI 1×2" data-category="Photonics">
+  <!-- 1x2 MMI: a rectangular body with one input and two outputs. -->
+  <rect stroke-width="1" stroke="black" x="40" y="20" width="40" height="40" rx="2" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="40" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="80" y1="30" x2="120" y2="30"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="80" y1="50" x2="120" y2="50"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="30" x2="128" y2="30" data-name="o2"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="50" x2="128" y2="50" data-name="o3"/>
+  </g>
+</svg>

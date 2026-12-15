@@ -1,0 +1,4 @@
+/target
+
+# Generated GDS files
+*.gds

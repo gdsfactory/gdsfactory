@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" stroke="black">
+<path d="M0 80 L120 80 L120 0 L0 0 Z"/>
+<line class="port" data-name="e1" data-angle="180" x1="0" y1="40" x2="-4" y2="40"/>
+<line class="port" data-name="e2" data-angle="270" x1="60" y1="0" x2="60" y2="-4"/>
+<line class="port" data-name="e3" data-angle="-0" x1="120" y1="40" x2="124" y2="40"/>
+<line class="port" data-name="e4" data-angle="90" x1="60" y1="80" x2="60" y2="84"/>
+<line class="port" data-name="pad" data-angle="-0" x1="60" y1="40" x2="64" y2="40"/>
+</svg>

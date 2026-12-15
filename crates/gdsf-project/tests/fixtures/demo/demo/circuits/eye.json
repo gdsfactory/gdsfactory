@@ -1,0 +1,761 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            -650,
+            -420
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "o2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            1100,
+            60
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "LASER",
+      "definition": "demo.models_mzm.cw_laser",
+      "params": {
+        "power_W": 0.001
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            -600,
+            0
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "DRIVER",
+      "definition": "demo.models_mzm.bessel3",
+      "params": {
+        "f3db_Hz": 100000000000.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            -360,
+            -420
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "MZM",
+      "definition": "demo.models_mzm.push_pull_mzm",
+      "params": {
+        "arm_loss_dB": 1.0,
+        "bias_phase_rad": 0.0,
+        "combiner_coupling": 0.5,
+        "combiner_loss_dB": 0.2,
+        "f3db_Hz": 80000000000.0,
+        "splitter_coupling": 0.5,
+        "splitter_loss_dB": 0.2,
+        "vpi_V": 1.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            0
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "PD",
+      "definition": "demo.models_mzm.photodetector",
+      "params": {
+        "bandwidth_Hz": 100000000000.0,
+        "responsivity_A_per_W": 0.8
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            500,
+            60
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "MATCH",
+      "definition": "demo.models_mzm.optical_termination",
+      "schematic": {
+        "placement": {
+          "origin": [
+            500,
+            -60
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "LOAD",
+      "definition": "demo.models.circulox.resistor",
+      "params": {
+        "R": 50.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            900,
+            60
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "GND",
+      "definition": "demo.models.circulox.ground",
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            400
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "DRIVE_MATCH",
+      "definition": "demo.models.circulox.resistor",
+      "params": {
+        "R": 50.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            -650,
+            -200
+          ],
+          "strans": null
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "drive",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "DRIVER",
+            "port": "inp"
+          }
+        },
+        {
+          "Port": {
+            "instance": "DRIVE_MATCH",
+            "port": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtered_drive",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "DRIVER",
+            "port": "out"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "drive_p"
+          }
+        }
+      ]
+    },
+    {
+      "name": "laser_re",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "LASER",
+            "port": "p0_re"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p0_re"
+          }
+        }
+      ]
+    },
+    {
+      "name": "laser_im",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "LASER",
+            "port": "p0_im"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p0_im"
+          }
+        }
+      ]
+    },
+    {
+      "name": "signal_re",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p2_re"
+          }
+        },
+        {
+          "Port": {
+            "instance": "PD",
+            "port": "p0_re"
+          }
+        }
+      ]
+    },
+    {
+      "name": "signal_im",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p2_im"
+          }
+        },
+        {
+          "Port": {
+            "instance": "PD",
+            "port": "p0_im"
+          }
+        }
+      ]
+    },
+    {
+      "name": "complement_re",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p1_re"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MATCH",
+            "port": "p0_re"
+          }
+        }
+      ]
+    },
+    {
+      "name": "complement_im",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "p1_im"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MATCH",
+            "port": "p0_im"
+          }
+        }
+      ]
+    },
+    {
+      "name": "receiver",
+      "terminals": [
+        {
+          "Interface": "o2"
+        },
+        {
+          "Port": {
+            "instance": "PD",
+            "port": "out"
+          }
+        },
+        {
+          "Port": {
+            "instance": "LOAD",
+            "port": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gnd",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "GND",
+            "port": "p1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "MZM",
+            "port": "drive_n"
+          }
+        },
+        {
+          "Port": {
+            "instance": "LASER",
+            "port": "drive"
+          }
+        },
+        {
+          "Port": {
+            "instance": "LOAD",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "DRIVE_MATCH",
+            "port": "p2"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "complement_im": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p1_im"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MATCH",
+                  "port": "p0_im"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "complement_re": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p1_re"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MATCH",
+                  "port": "p0_re"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "drive": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "DRIVER",
+                  "port": "inp"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "DRIVE_MATCH",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "filtered_drive": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "DRIVER",
+                  "port": "out"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "drive_p"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "gnd": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "drive_n"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "LASER",
+                  "port": "drive"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "LOAD",
+                  "port": "p2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "DRIVE_MATCH",
+                  "port": "p2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "laser_im": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "LASER",
+                  "port": "p0_im"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p0_im"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "laser_re": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "LASER",
+                  "port": "p0_re"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p0_re"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "receiver": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o2"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "PD",
+                  "port": "out"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Interface": "o2"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "LOAD",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "signal_im": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p2_im"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "PD",
+                  "port": "p0_im"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "signal_re": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "MZM",
+                  "port": "p2_re"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "PD",
+                  "port": "p0_re"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

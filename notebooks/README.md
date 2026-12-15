@@ -1,0 +1,40 @@
+# SDK notebooks
+
+Standalone Jupyter notebooks demonstrating and exploring the `gdsfactory10` Python SDK
+(`import gdsfactory as gf`). Every notebook runs against the SDK alone — no
+gdsfactory9 oracle or external project package required.
+
+Execution counts and outputs are cleared in git; rerun the cells in Jupyter to
+see plots and measurements.
+
+## Notebooks
+
+| Notebook | Topic |
+| --- | --- |
+| [Getting started](getting-started.ipynb) | Tutorial: declaring cells, caching, cross-sections, `gf.components`, rendering and GDS I/O |
+| [Compose and route](compose-and-route.ipynb) | Tutorial: references and ports, routing, pins/padding, booleans, geometry inspection and netlists |
+| [Quickstart](quickstart.ipynb) | End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering and GDS I/O |
+| [Cross-sections](cross_sections.ipynb) | Band profiles, extrusion, layer-stack cross-section plots and transitions |
+| [Dummy fill](dummy_fill.ipynb) | Tiling a shared fill cell over a region with keep-outs, spacing and array references |
+| [Routing: materializers versus `route_bundle*`](routing-materializers-vs-route-bundle.ipynb) | The old one-call routers next to spine planners plus `@gf.materializer` passes: what each style can express, how the old routers fail, and how to mix planners and materializers |
+| [Routing tour](routing_tour.ipynb) | Single-instance spine materializer passes: bends, tapers, straights, crossings, non-Manhattan turns and handed cells |
+| [Manhattan routing](manhattan.ipynb) | Composing spine passes over a catalogue of Manhattan spines (`spine_catalogue.json`) |
+| [Non-Manhattan routing](nonmanhattan.ipynb) | All-angle bends, tapers, S-bends and off-grid non-Manhattan materialization |
+| [Asymmetric routing](asymmetric_routing.ipynb) | Asymmetric cross-sections and keeping off-centre bands continuous through turns |
+| [Electrical routing](electrical.ipynb) | Single-layer electrical polygon sweeps and bounded slope tapers on spines |
+| [Off-grid](offgrid.ipynb) | Off-grid references, ports and `flatten_to_grid` behaviour |
+| [All-angle layout](all_angle.ipynb) | Tutorial: the four calls that keep all-angle geometry exact, when references bake across grandparent, parent and child, and an all-angle bundle measured crack-free |
+
+## Check all notebooks
+
+From the repository root:
+
+```sh
+just notebooks-check
+```
+
+`scripts/check_notebooks.py` validates structure, clean outputs, syntax and
+local links, then executes every notebook in an isolated temporary directory
+with a disposable `.gdsf` store using the SDK's own environment. Use
+`--only 'routing*'` to execute a subset, or `--executed-dir /tmp/gdsf-nbs` to
+save executed copies without modifying the source notebooks.

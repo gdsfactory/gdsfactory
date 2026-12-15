@@ -1,0 +1,56 @@
+name: sample_mmis
+instances:
+  mmi_long:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 10
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mmi_short:
+    component: mmi1x2
+    settings:
+      width_mmi: 4.5
+      length_mmi: 5
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  mmi_long:
+    mirror: false
+    x: 100
+    dx: 0
+    y: 100
+    dy: 0
+    orientation: 180.0
+    anchor: null
+nets:
+- net:
+  - instance: mmi_short
+    port: o2
+  - instance: mmi_long
+    port: o1
+  route: route_name1
+routes:
+  route_name1:
+    routing_strategy: route_bundle
+    settings:
+      cross_section: strip
+ports:
+  o1:
+    instance: mmi_short
+    port: o1
+  o2:
+    instance: mmi_long
+    port: o2
+  o3:
+    instance: mmi_long
+    port: o3
+pins: {}
+constraints: []
+unit: um
+info:
+  polarization: te
+  wavelength: 1.55
+  description: just a demo on adding metadata

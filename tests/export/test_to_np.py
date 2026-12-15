@@ -1,9 +1,8 @@
 from typing import Literal
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-
-import gdsfactory as gf
 from gdsfactory.component import Component
 from gdsfactory.components import bend_circular, straight
 from gdsfactory.export.to_np import to_np

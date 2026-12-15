@@ -1,0 +1,7 @@
+
+name: yaml_anchor
+instances:
+    mzi1:
+      component: mzi
+    mzi2:
+      component: mzi

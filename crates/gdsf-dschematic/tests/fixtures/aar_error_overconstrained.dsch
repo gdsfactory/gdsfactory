@@ -1,0 +1,56 @@
+name: null
+instances:
+  wg_d1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_d2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  wg_d1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: -600
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_d2:
+    mirror: false
+    x:
+      instance: wg_d1
+      port: o2
+    dx: 1000
+    y:
+      instance: wg_d1
+      port: o2
+    dy: -1000
+    orientation: 0
+    anchor:
+      port: o1
+nets:
+- net:
+  - instance: wg_d1
+    port: o2
+  - instance: wg_d2
+    port: o1
+  route: bad_news
+routes:
+  bad_news:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: 1000
+        dy: -1000
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

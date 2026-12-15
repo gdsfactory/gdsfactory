@@ -1,0 +1,81 @@
+name: Bench gate
+
+# The advisory benchmark gate for the open core: on every
+# pull request, run the cheap benchmark in the SDK's own `bench` environment
+# and warn — never fail — when a summary row is more than 20% slower than the
+# newest `main` record in the shared S3 prefix.
+#
+# It is fast because it skips the per-cell build check (`--cells-from` the
+# baseline record reuses its list of cells that build) and runs only the pull
+# request, comparing it against the S3 baseline rather than rebuilding the
+# merge base.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer commit to the same pull request supersedes its in-flight gate, so a
+# stale cheap benchmark never queues behind the newest one. Keyed by the pull
+# request, so one PR's run never cancels another's.
+concurrency:
+  group: bench-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench-gate:
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 30
+    # Advisory: a runner that ran out of disk or a flaky build must not block
+    # the pull request.
+    continue-on-error: true
+    env:
+      # s3://<bucket>/<prefix> holding the benchmark records; unset skips the gate.
+      BENCH_S3_PREFIX: ${{ vars.BENCH_S3_PREFIX }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+
+      - uses: taiki-e/install-action@just
+
+      - name: Sync the benchmark environment
+        run: ( cd bench && uv sync --reinstall-package gdsfactory )
+
+      - name: Fetch the newest main record
+        if: env.BENCH_S3_PREFIX != ''
+        run: |
+          set -euo pipefail
+          if ! aws s3 cp "$BENCH_S3_PREFIX/latest.json" /tmp/bench-baseline.json; then
+            echo "::warning::no baseline record in $BENCH_S3_PREFIX; the gate has nothing to compare"
+            echo "have_baseline=" >> "$GITHUB_ENV"
+          else
+            echo "have_baseline=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Cheap benchmark on the pull request
+        if: env.have_baseline == '1'
+        run: |
+          set -euo pipefail
+          just bench-fast /tmp/bench-baseline.json \
+            --no-ram --repeats 1 --hits 1 --compose 200 \
+            --json /tmp/bench-head.json
+
+      - name: Compare against the baseline
+        if: env.have_baseline == '1'
+        run: python3 bench/bench_gate.py --base /tmp/bench-baseline.json /tmp/bench-head.json | tee -a "$GITHUB_STEP_SUMMARY"

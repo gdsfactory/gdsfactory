@@ -1,0 +1,19 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400" fill="none" stroke="black" data-label="Push-pull MZM">
+<rect stroke-width="1" stroke="black" fill="none" x="60" y="120" width="80" height="160"/><path stroke-width="1" stroke="black" fill="none" d="M75 180 L125 220 M75 220 L125 180"/><path stroke-width="1" stroke="black" fill="none" d="M70 140 L85 140 M70 260 L85 260 M115 140 L130 140 M115 260 L130 260"/>
+<line stroke-width="1" stroke="black" fill="none" x1="20" y1="220" x2="20" y2="220"/>
+<line stroke-width="1" stroke="black" fill="none" x1="20" y1="180" x2="20" y2="180"/>
+<line stroke-width="1" stroke="black" fill="none" x1="180" y1="280" x2="180" y2="280"/>
+<line stroke-width="1" stroke="black" fill="none" x1="180" y1="240" x2="180" y2="240"/>
+<line stroke-width="1" stroke="black" fill="none" x1="180" y1="160" x2="180" y2="160"/>
+<line stroke-width="1" stroke="black" fill="none" x1="180" y1="120" x2="180" y2="120"/>
+<line stroke-width="1" stroke="black" fill="none" x1="40" y1="380" x2="40" y2="380"/>
+<line stroke-width="1" stroke="black" fill="none" x1="160" y1="380" x2="160" y2="380"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_re" x1="20" y1="220" x2="12" y2="220"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_im" x1="20" y1="180" x2="12" y2="180"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1_re" x1="180" y1="280" x2="188" y2="280"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1_im" x1="180" y1="240" x2="188" y2="240"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2_re" x1="180" y1="160" x2="188" y2="160"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2_im" x1="180" y1="120" x2="188" y2="120"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="drive_p" data-domain="electrical" x1="40" y1="380" x2="40" y2="372"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="drive_n" data-domain="electrical" x1="160" y1="380" x2="160" y2="372"/>
+</svg>

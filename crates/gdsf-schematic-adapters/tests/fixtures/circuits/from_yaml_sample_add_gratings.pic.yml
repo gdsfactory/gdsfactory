@@ -1,0 +1,10 @@
+
+name: sample_add_gratings
+pdk: ubcpdk
+instances:
+  ring_te:
+    component:
+        component: add_fiber_array
+        settings:
+            component: ring_single
+

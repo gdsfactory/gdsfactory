@@ -1,0 +1,141 @@
+# Tooling
+
+- **`justfile`** — multi-line recipe bodies are `scripts/*.sh` invoked as
+  `bash scripts/<name>.sh …`, never `#!` shebang recipes: `just` runs a shebang
+  recipe through its interpreter directly, and on Windows translates a
+  `/`-containing interpreter path with `cygpath`, which is missing in shells
+  that do not already expose Git's `usr/bin` (e.g. PowerShell), so such a recipe
+  fails before it starts. A plain recipe line runs through the shell instead.
+- **Rust** — the toolchain pinned by `rust-toolchain.toml`; `cargo fmt`,
+  `cargo clippy --workspace --all-targets`.
+- **Python** — [uv](https://docs.astral.sh/uv/) manages
+  the repository root's environment (committed `uv.lock`); maturin is the PEP
+  517 backend that builds the extension ([`gdsf-python.md`](gdsf-python.md)).
+- **Type stub** — `scripts/pyi-numpy-types.py` restores the
+  NumPy annotations `maturin generate-stubs` cannot see
+  ([`gdsf-python.md`](gdsf-python.md), "Type stubs").
+- **Examples** — crates carry runnable examples: `cargo run -p <crate>
+  --example <name> -- <args>` (for instance `cargo run -p gdsf-types --example
+  inspect -- layout.gds`).
+
+## Releases
+
+`.github/workflows/release.yml` validates packaging/native-code pull requests,
+matching pushes to `main`, manual runs, and pushed `v*` tags. Only a tag push can publish; manual runs
+are validation-only, even when dispatched on a tag.
+
+`scripts/verify_release.py` checks agreement between `pyproject.toml`,
+`Cargo.toml`, the root package in `Cargo.lock`, and the literal version in
+`python/gdsfactory/_version.py` without importing the extension. Supported
+versions are three-part stable releases and `a`/`b`/`rc` prereleases, mapped
+to Cargo's `alpha`/`beta`/`rc` spelling. A release tag must exactly equal `v`
+plus the Python version, and its commit must be reachable from protected
+`main`. Verification runs before builds or release correctness tests.
+
+Tag and manual runs call the reusable correctness workflow on their exact
+commit. Pull requests and `main` pushes run that workflow separately. The concurrency
+groups keep reusable release calls separate from standalone correctness runs.
+
+Wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
+ARM64, macOS Intel and ARM64, and Windows x86_64. All wheel builds use
+Blacksmith. Linux builds run natively on each architecture with Zig targeting
+manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
+without the host's mbx shim. Both macOS wheels build on Apple Silicon.
+Each wheel is tested on its native architecture with Python 3.12 and 3.14;
+Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
+selects Blacksmith for Apple Silicon smoke tests as well.
+`scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
+installs exactly the downloaded wheel and its runtime dependencies, runs
+`pip check`, and checks package location, installed/runtime versions, and a
+straight component's GDS export. No development dependencies or editable
+checkout are installed. The publisher downloads these same immutable
+artifacts; it never rebuilds them. No sdist is published.
+
+Publication requires successful verification, correctness, all wheel builds,
+and all smoke jobs, followed by approval in the GitHub `pypi` environment.
+That environment allows only `v*` tags and requires `flaport`'s approval;
+self-approval is allowed so a single maintainer can release. Repository tag
+rules restrict `v*` creation to maintainers/admins, with separate no-bypass
+rules prohibiting updates and deletion. Do not reuse a release tag; fix a
+failed release with a new version or rerun a transiently failed workflow on
+the unchanged tag.
+
+The publish job uses `twine upload --non-interactive` with the existing
+GitHub secrets `PYPI_USERNAME` and `PYPI_PASSWORD`, exposed only to the upload
+step as `TWINE_USERNAME` and `TWINE_PASSWORD`. For API-token authentication,
+the username is `__token__` and the password is the PyPI API token. The job
+does not request an OIDC token, and no PyPI Trusted Publisher registration is
+required. The protected GitHub `pypi` environment gates approval independently
+of this authentication method.
+
+## Release notes and repository maintenance
+
+Release Drafter maintains categorized stable notes on pushes to main and
+manual dispatch from main. During prerelease development the target is
+the package version without its prerelease suffix, not a bump from the
+previous stable major. After a successful tag-only PyPI upload, a separate
+job publishes the matching GitHub draft or generates notes for that exact
+tag. Alpha, beta and RC tags are prereleases and leave the stable draft
+alone. Normal draft updates never publish.
+
+Dependabot checks the Cargo workspace, the four uv projects and GitHub
+Actions monthly with a seven-day cooldown. The gdsfactory9 oracle version
+is deliberately pinned and is not upgraded by Dependabot.
+
+## Documentation deployment
+
+API source links, navigation paths and generated-file change lists use
+forward slashes even when generated or checked on Windows.
+
+`Bench & Docs` (`.github/workflows/docs.yml`) builds on `main`, `v*` tags,
+and manual dispatch. Only pushes and manual runs on `main` deploy to the
+production Pages site; deployments share a concurrency group. Other refs
+build artifacts but cannot replace the published documentation.
+
+Pages replaces the entire site on each deployment. Every artifact therefore
+contains v10 at the root, dashboards under `benchmarks/` and `status/`, and
+the v9 archive under `9/`. Navigation uses the `/gdsfactory/` site prefix;
+there is no Tests dashboard link.
+
+The `archive-v9` job checks out v9.51.0 at commit
+`d3b218d916fe8d8601c46ff49edf9e32bca65cef` in a separate directory. It builds
+with Python 3.12 and that commit's locked dependencies (all extras except
+`full`, matching its original `make install`), setting its
+`site_url` to `https://gdsfactory.github.io/gdsfactory/9/` and labelling the
+site as archived. Its source revision is recorded in `source-revision.txt`.
+The built site is cached by revision and workflow content; a cache miss
+rebuilds from source. The cache is not the archive's source of truth, and no
+run downloads the previous Pages deployment or relies on a previous run's
+expiring artifact. Failure to build or obtain the archive blocks deployment
+rather than publishing a v10-only site.
+
+`scripts/assemble_docs.py --site site --legacy-site target/docs-v9` copies
+the complete v9 site into `site/9/` after v10 and the dashboards are built.
+Literal same-site absolute URLs in the copied UTF-8 HTML, text, Markdown,
+JSON, XML, CSS and JavaScript are rebased to `/gdsfactory/9/`, including the
+static LLM documentation files. Already archived URLs and external sites
+are unchanged. This keeps links inside the archive without editing its source.
+It generates redirects for the archived HTML pages, including both directory
+and `.html` URLs. Targets are relative, so they retain the site's mount
+prefix. JavaScript preserves query strings and fragments; no-JavaScript
+fallbacks provide the destination without them. Existing v10 pages win on
+URL collisions: the root and `/api/`, for example, remain v10, while an
+unused `/api.html` can redirect to `/9/api/`. All v9 pages remain accessible
+under `/9/`. The assembler prints the generated redirects and collisions as
+JSON for inspection in the build log. It requires both sites' indexes before
+modifying output and is intended to run on a fresh v10 build.
+
+To update the archive deliberately, change `DOCS_V9_REVISION` and the archive
+label/build configuration together, then rebuild the combined site. Normal
+v10 documentation updates do not move the v9 pin.
+
+Rust compilation in the test, release, benchmark and docs workflows uses
+Blacksmith runners and the mbx Cargo shim. Only protected branch pushes can
+write the S3 cache. Wheel builds on `main` populate release-profile entries
+for all five targets; PRs, merge groups, tags and manual runs read only.
+Without cache configuration or OIDC the build runs uncached.
+
+The S3 cache action exposes `can_publish` only after successfully assuming
+the writer role on a protected-branch push. Benchmark uploads additionally
+require `main` and a configured benchmark prefix. Manual runs and tags use
+the reader role and cannot publish records or overwrite `latest.json`.

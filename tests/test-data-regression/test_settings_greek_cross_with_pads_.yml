@@ -1,7 +1,10 @@
 info: {}
-name: greek_cross_with_pads_gdsfactorypcomponentsppcmspgreek__3aa1f2b4
+name: greek_cross_with_pads_Ppad_PP150_GCCgreek_cross_PVvia_stack_m1_mtop_CScross_section_settings_PPNe4
 settings:
-  cross_section: metal1
+  cross_section:
+    cross_section: metal_routing
+    settings:
+      layer: M1
   greek_cross_component: greek_cross
   pad: pad
   pad_pitch: 150

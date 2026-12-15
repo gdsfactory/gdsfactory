@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="PIN waveguide" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 80 H240"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="40.0" y="30.0" width="160" height="20"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="40.0" y="110.0" width="160" height="20"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M110 40 H130 M120 35 V45 M110 120 H130"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="80" x2="-8" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="80" x2="248" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="bot_e1" data-domain="electrical" x1="40.0" y1="120" x2="32.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="bot_e2" data-domain="electrical" x1="120" y1="110.0" x2="120" y2="102.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="bot_e3" data-domain="electrical" x1="200.0" y1="120" x2="208.0" y2="120"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="bot_e4" data-domain="electrical" x1="120" y1="130.0" x2="120" y2="138.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="top_e1" data-domain="electrical" x1="40.0" y1="40" x2="32.0" y2="40"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="top_e2" data-domain="electrical" x1="120" y1="30.0" x2="120" y2="22.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="top_e3" data-domain="electrical" x1="200.0" y1="40" x2="208.0" y2="40"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="top_e4" data-domain="electrical" x1="120" y1="50.0" x2="120" y2="58.0"/>
+  </g>
+</svg>

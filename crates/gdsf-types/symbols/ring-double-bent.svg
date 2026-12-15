@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Ring with bent bus couplers" data-category="Photonics">
+  <circle stroke-width="1" stroke="black" fill="none" cx="60" cy="30" r="17"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 35 H10 C30 35 30 5 60 5 C90 5 90 35 110 35 H120"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 65 H10 C30 65 30 55 60 55 C90 55 90 65 110 65 H120"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="35" x2="-8" y2="35"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="65" x2="-8" y2="65"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="120" y1="65" x2="128" y2="65"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="120" y1="35" x2="128" y2="35"/>
+  </g>
+</svg>

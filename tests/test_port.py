@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import pytest
 from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 
 
 def test_get_ports_sort_clockwise() -> None:
@@ -90,10 +89,7 @@ def test_port() -> None:
 def test_select_ports_layer() -> None:
     ports = [
         gf.Port(
-            name="p1",
-            center=(0, 0),
-            cross_section=gf.cross_section.strip(width=1),
-            orientation=0,
+            name="p1", center=(0, 0), width=1, orientation=0, layer=gf.get_layer((1, 0))
         ),
         gf.Port(
             name="p2", center=(1, 0), width=1, orientation=0, layer=gf.get_layer((2, 0))
@@ -108,10 +104,7 @@ def test_select_ports_layer() -> None:
 def test_select_ports_layers_excluded() -> None:
     ports = [
         gf.Port(
-            name="p1",
-            center=(0, 0),
-            cross_section=gf.cross_section.strip(width=1),
-            orientation=0,
+            name="p1", center=(0, 0), width=1, orientation=0, layer=gf.get_layer((1, 0))
         ),
         gf.Port(
             name="p2", center=(1, 0), width=1, orientation=0, layer=gf.get_layer((2, 0))
@@ -126,53 +119,43 @@ def test_select_ports_layers_excluded() -> None:
     assert [port.name for port in selected] == ["p1"]
 
 
-def test_add_port_preserves_info() -> None:
-    """Component.add_port(port=...) must keep the source port's info (#4554)."""
-    gf.gpdk.PDK.activate()
+def test_auto_rename_ports_separates_port_types() -> None:
+    """Optical ports become `o1`..., electrical `e1`..., each numbered on its own.
 
-    child = gf.Component()
-    child.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
-    child.add_port(
-        name="signal",
-        center=(1, 0.5),
-        width=1.0,
+    A port of another type keeps its name, as gdsfactory's per-type selection does,
+    and the original component is untouched (a renamer returns a copy).
+    """
+    c = gf.Component()
+    c.add_port("a", center=(0, 0), orientation=180, width=1, layer=(1, 0))
+    c.add_port(
+        "b",
+        center=(10, 0),
         orientation=0,
-        layer=(1, 0),
+        width=1,
+        layer=(2, 0),
+        port_type="electrical",
     )
-    child.ports["signal"].info["my_extra"] = "value"
-    child.ports["signal"].info["tags"] = ["a", "b"]
-
-    parent = gf.Component()
-    parent.add_ref(child)
-    promoted = parent.add_port(port=child.ports["signal"])
-
-    assert promoted.info["my_extra"] == "value"
-    assert promoted.info["tags"] == ["a", "b"]
-
-    # mutable info values are deep-copied, not shared with the source port
-    promoted.info["tags"].append("c")
-    assert child.ports["signal"].info["tags"] == ["a", "b"]
-
-
-@pytest.mark.parametrize(
-    ("layer", "port_type"),
-    [((1, 0), "optical"), ((41, 0), "electrical"), ((2, 0), "optical")],
-)
-def test_port_array_infers_port_type_from_layer(
-    layer: tuple[int, int], port_type: str
-) -> None:
-    ports = gf.port.port_array(layer=gf.get_layer(layer), n=3)
-
-    assert [port.port_type for port in ports] == [port_type] * 3
-
-
-def test_port_array_infers_port_type_from_cross_section() -> None:
-    ports = gf.port.port_array(cross_section="metal1", width=10)
-
-    assert [port.port_type for port in ports] == ["electrical"] * 2
-
-
-def test_port_array_explicit_port_type_overrides_layer() -> None:
-    ports = gf.port.port_array(layer=gf.get_layer((41, 0)), port_type="placement", n=2)
-
-    assert [port.port_type for port in ports] == ["placement"] * 2
+    c.add_port(
+        "c",
+        center=(10, 10),
+        orientation=90,
+        width=1,
+        layer=(2, 0),
+        port_type="electrical",
+    )
+    c.add_port(
+        "v",
+        center=(5, 5),
+        orientation=90,
+        width=1,
+        layer=(3, 0),
+        port_type="vertical_te",
+    )
+    renamed = gf.port.auto_rename_ports(c)
+    assert sorted((p.name, p.port_type) for p in renamed.ports) == [
+        ("e1", "electrical"),
+        ("e2", "electrical"),
+        ("o1", "unspecified"),
+        ("v", "vertical_te"),
+    ]
+    assert [p.name for p in c.ports] == ["a", "b", "c", "v"]

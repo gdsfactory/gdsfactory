@@ -1,0 +1,37 @@
+
+name: mzi
+pdk: ubcpdk
+
+info:
+    polarization: te
+    wavelength: 1.55
+    description: mzi for ubcpdk
+
+instances:
+    yr:
+      component: y_splitter
+    yl:
+      component: y_splitter
+
+placements:
+    yr:
+        rotation: 180
+        x: 100
+        y: 0
+
+routes:
+    route_top:
+        links:
+            yl,opt2: yr,opt3
+    route_bot:
+        links:
+            yl,opt3: yr,opt2
+        routing_strategy: route_bundle
+        settings:
+          steps: [dx: 30, dy: -40, dx: 20]
+
+ports:
+    o1: yl,opt1
+    o2: yr,opt2
+    o3: yr,opt3
+

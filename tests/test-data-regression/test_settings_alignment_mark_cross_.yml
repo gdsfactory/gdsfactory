@@ -1,6 +1,7 @@
 info: {}
-name: alignment_mark_cross_gdsfactorypcomponentsppcmspalignme_9fc72f39
+name: alignment_mark_cross_AW2_AL20_LWG_PT
 settings:
   arm_length: 20
   arm_width: 2
   layer: WG
+  port_type: ''

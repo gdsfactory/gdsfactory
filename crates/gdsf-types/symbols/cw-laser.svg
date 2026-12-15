@@ -1,0 +1,5 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" stroke="black" data-label="CW laser">
+<rect stroke-width="1" stroke="black" fill="none" x="30" y="20" width="60" height="40"/><path stroke-width="1" stroke="black" fill="none" d="M45 30 L45 50 L60 40 Z M62 30 V50 M70 35 L82 28 M76 28 H82 V34"/>
+<line stroke-width="1" stroke="black" fill="none" x1="90" y1="50" x2="120" y2="50"/><line stroke-width="1" stroke="black" fill="none" x1="90" y1="30" x2="120" y2="30"/><line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="30" y2="40"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_re" x1="120" y1="50" x2="128" y2="50"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_im" x1="120" y1="30" x2="128" y2="30"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="drive" data-domain="electrical" x1="0" y1="40" x2="-8" y2="40"/>
+</svg>

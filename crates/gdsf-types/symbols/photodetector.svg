@@ -1,0 +1,9 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" stroke="black" data-label="Photodetector">
+<rect stroke-width="1" stroke="black" fill="none" x="35" y="20" width="50" height="40"/><path stroke-width="1" stroke="black" fill="none" d="M45 28 L45 52 L62 40 Z M62 28 V52 M68 35 L80 28 M74 28 H80 V34"/>
+<line stroke-width="1" stroke="black" fill="none" x1="20" y1="60" x2="20" y2="60"/>
+<line stroke-width="1" stroke="black" fill="none" x1="20" y1="20" x2="20" y2="20"/>
+<line stroke-width="1" stroke="black" fill="none" x1="100" y1="40" x2="100" y2="40"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_re" x1="20" y1="60" x2="12" y2="60"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="p0_im" x1="20" y1="20" x2="12" y2="20"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="100" y1="40" x2="108" y2="40"/>
+</svg>

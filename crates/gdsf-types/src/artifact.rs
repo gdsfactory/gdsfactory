@@ -1,0 +1,257 @@
+//! Factories, revisions and artifacts: the store's model of what a project
+//! declares and what its declarations produce.
+//!
+//! A *factory* is anything declared that produces results from parameters: a
+//! cell, cross-section or materializer factory, or a circuit. Each declaration
+//! of it is an immutable *revision*, keyed by its code fingerprint (a
+//! [`DefinitionMeta`] is a revision's declaration). Each result is an immutable
+//! *artifact*: a typed payload with one provenance, whatever the kind.
+
+use std::collections::BTreeMap;
+
+use crate::cross_section::CrossSection;
+use crate::definition::{
+    content_key, CellKey, CodeHash, ContextId, DefinitionId, DefinitionKind, Params, Provenance,
+    Reference,
+};
+use crate::routing::Materializer;
+use crate::schematic::Module;
+
+/// A factory's row: its name, kind and the most recently registered revision.
+/// The `latest` pointer is a browsing hint; validity is decided against a
+/// caller's [`Revisions`], never against it.
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FactoryRecord {
+    /// The factory's id (`definition_id` of its qualified name).
+    pub id: DefinitionId,
+    /// The qualified name.
+    pub name: String,
+    /// What the factory produces.
+    pub kind: DefinitionKind,
+    /// The fingerprint of the most recently registered revision.
+    pub latest: CodeHash,
+}
+
+/// The revisions a caller resolves against: the fingerprint of every factory
+/// it knows, by factory id.
+pub type Revisions = BTreeMap<DefinitionId, CodeHash>;
+
+/// What an artifact holds. A cell's geometry lives in the store's `cells`
+/// table under `name$id`, so the payload only says it is a cell.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Payload {
+    /// A cell, stored in `cells` under `name$id`.
+    Cell,
+    /// A cross-section profile.
+    CrossSection(CrossSection),
+    /// A routing materializer config.
+    Materializer(Materializer),
+    /// Opaque versioned analysis data; its owning SDK validates the format.
+    Simulation { format: String, bytes: Vec<u8> },
+}
+
+/// A factory's result: an immutable payload with its provenance.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Artifact {
+    /// The factory that produced it.
+    pub factory: DefinitionId,
+    /// The fingerprint of the revision that produced it.
+    pub revision: CodeHash,
+    /// The process it was produced in: an implicit input, so
+    /// two contexts' artifacts of one factory do not collide.
+    ///
+    #[serde(default)]
+    pub context: ContextId,
+    /// The parameters, resolved against the revision's schema.
+    pub params: Params,
+    /// The artifacts the factory consumed while producing it, one entry per
+    /// use: the cells it placed, the profiles it used, the artifacts passed to
+    /// it as parameters.
+    pub consumed: Vec<CellKey>,
+    /// Every factory revision it depends on, flattened at publish: its own,
+    /// plus the inputs of everything it consumed. Sorted, without duplicates.
+    pub inputs: Vec<(DefinitionId, CodeHash)>,
+    /// The revisions it depends on through a reference that resolved to no
+    /// artifact: part of `inputs`, and of the id, so two results that differ
+    /// only there do not share one. Sorted.
+    pub extra: Vec<(DefinitionId, CodeHash)>,
+    /// What it holds.
+    pub payload: Payload,
+    /// The circuit the factory recorded, when it recorded one: its
+    /// instances and nets, and the definition names to render them. Recomputing
+    /// it is part of the rebuild, so it is not a second source of truth, and
+    /// [`Artifact::id`] ignores it. `None` for a cross-section, a materializer,
+    /// or a cell that placed nothing and connected nothing.
+    #[serde(default)]
+    pub circuit: Option<RecordedCircuit>,
+}
+
+/// A recorded circuit, stored with its artifact so a store read projects it
+/// without re-running the factory.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct RecordedCircuit {
+    /// The recorded module: its interface, instances and nets, with the
+    /// schematic and layout facets.
+    pub module: Module,
+    /// Each instance's [`DefinitionId`] to its qualified name, which the
+    /// in-memory [`Module`] drops but a circuit file needs.
+    pub names: BTreeMap<DefinitionId, String>,
+    /// The hand-authored circuit a `@cell(derived_from=…)` declares this one
+    /// realizes, when it declared one. `None`
+    /// for a plain cell, whose circuit derives from the artifact's own
+    /// provenance instead.
+    #[serde(default)]
+    pub derived_from: Option<Reference>,
+}
+
+impl Artifact {
+    /// The artifact's id: the content address of its provenance.
+    #[must_use]
+    pub fn id(&self) -> CellKey {
+        if self.extra.is_empty() {
+            return content_key(
+                self.factory,
+                self.revision,
+                self.context,
+                &self.params,
+                &self.consumed,
+            );
+        }
+        let mut keys = self.consumed.clone();
+        keys.extend(self.extra.iter().map(|(factory, fingerprint)| {
+            content_key(*factory, *fingerprint, ContextId(0), &Params::new(), &[])
+        }));
+        content_key(
+            self.factory,
+            self.revision,
+            self.context,
+            &self.params,
+            &keys,
+        )
+    }
+
+    /// The call this artifact answers: its factory at its parameters, in its
+    /// context.
+    #[must_use]
+    pub fn call_key(&self) -> CellKey {
+        call_key(self.factory, self.context, &self.params)
+    }
+
+    /// Whether every input revision it recorded is the one `revisions` names:
+    /// a factory `revisions` does not know makes it invalid.
+    #[must_use]
+    pub fn valid_for(&self, revisions: &Revisions) -> bool {
+        self.inputs
+            .iter()
+            .all(|(factory, fingerprint)| revisions.get(factory) == Some(fingerprint))
+    }
+
+    /// The artifact as the [`Provenance`] of a realization, for the views that
+    /// still speak in realizations.
+    #[must_use]
+    pub fn provenance(&self) -> Provenance {
+        Provenance {
+            definition: self.factory,
+            params: self.params.clone(),
+            code_hash: self.revision,
+            dependencies: self.consumed.clone(),
+            context: self.context,
+        }
+    }
+}
+
+/// The key of a call: a factory at canonical parameters, without a revision,
+/// so every revision's result for the call is a candidate under it.
+#[must_use]
+pub fn call_key(factory: DefinitionId, context: ContextId, params: &Params) -> CellKey {
+    content_key(factory, CodeHash(0), context, params, &[])
+}
+
+/// Flattens an artifact's inputs: its own revision plus everything its
+/// consumed artifacts depend on, sorted and without duplicates.
+#[must_use]
+pub fn flatten_inputs<'a>(
+    own: (DefinitionId, CodeHash),
+    consumed: impl IntoIterator<Item = &'a [(DefinitionId, CodeHash)]>,
+) -> Vec<(DefinitionId, CodeHash)> {
+    let mut inputs = vec![own];
+    for child in consumed {
+        inputs.extend_from_slice(child);
+    }
+    inputs.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
+    inputs.dedup();
+    inputs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definition::ParamValue;
+
+    fn artifact(inputs: Vec<(DefinitionId, CodeHash)>) -> Artifact {
+        let mut params = Params::new();
+        params.set("length", ParamValue::Float(10.0));
+        Artifact {
+            factory: DefinitionId(1),
+            revision: CodeHash(7),
+            context: ContextId(0),
+            params,
+            consumed: vec![CellKey(3), CellKey(2)],
+            inputs,
+            extra: Vec::new(),
+            payload: Payload::Cell,
+            circuit: None,
+        }
+    }
+
+    #[test]
+    fn the_id_is_the_provenance_and_the_call_key_ignores_the_revision() {
+        let a = artifact(vec![(DefinitionId(1), CodeHash(7))]);
+        let mut b = a.clone();
+        b.consumed.reverse();
+        assert_eq!(a.id(), b.id(), "consumed order does not move the id");
+        let mut c = a.clone();
+        c.revision = CodeHash(8);
+        assert_ne!(a.id(), c.id());
+        assert_eq!(a.call_key(), c.call_key());
+        let mut d = a.clone();
+        d.extra = vec![(DefinitionId(9), CodeHash(1))];
+        assert_ne!(a.id(), d.id(), "an extra input moves the id");
+    }
+
+    #[test]
+    fn valid_only_when_every_input_is_the_callers_revision() {
+        let a = artifact(vec![
+            (DefinitionId(1), CodeHash(7)),
+            (DefinitionId(2), CodeHash(5)),
+        ]);
+        let mut revisions = Revisions::new();
+        revisions.insert(DefinitionId(1), CodeHash(7));
+        assert!(
+            !a.valid_for(&revisions),
+            "an unknown factory is not current"
+        );
+        revisions.insert(DefinitionId(2), CodeHash(5));
+        assert!(a.valid_for(&revisions));
+        revisions.insert(DefinitionId(2), CodeHash(6));
+        assert!(!a.valid_for(&revisions), "a changed child invalidates");
+    }
+
+    #[test]
+    fn inputs_flatten_sorted_and_deduplicated() {
+        let child = [
+            (DefinitionId(2), CodeHash(5)),
+            (DefinitionId(3), CodeHash(1)),
+        ];
+        let other = [(DefinitionId(2), CodeHash(5))];
+        let inputs = flatten_inputs((DefinitionId(1), CodeHash(7)), [&child[..], &other[..]]);
+        assert_eq!(
+            inputs,
+            vec![
+                (DefinitionId(1), CodeHash(7)),
+                (DefinitionId(2), CodeHash(5)),
+                (DefinitionId(3), CodeHash(1)),
+            ]
+        );
+    }
+}

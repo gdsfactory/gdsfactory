@@ -1,17 +1,10 @@
-info:
-  coupler_type: capacitive
-  coupling_area: 1000
-  gap: 2
-  pad_height: 50
-  pad_width: 20
-name: coupler_capacitive_gdsfactorypcomponentspquantumpcouple_c7c01997
+info: {}
+name: coupler_capacitive_PW20_PH50_G2_FW10_FL30_LMWG_PTelectrical
 settings:
   feed_length: 30
   feed_width: 10
   gap: 2
-  layer_metal:
-  - 1
-  - 0
+  layer_metal: WG
   pad_height: 50
   pad_width: 20
   port_type: electrical

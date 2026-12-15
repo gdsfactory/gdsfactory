@@ -1,0 +1,247 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "demo.xsections.strip",
+        "params": {
+          "layer": "WG",
+          "radius_min": 10.0,
+          "width": 0.5
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            40,
+            -320
+          ],
+          "angle": 0.0,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "o2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "demo.xsections.strip",
+        "params": {
+          "layer": "WG",
+          "radius_min": 10.0,
+          "width": 0.5
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            540,
+            -180
+          ],
+          "angle": 180.0,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "demo.waveguides.straight.straight1",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.4,
+        "npoints": 2,
+        "width": null,
+        "wl": 1.55
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            100,
+            -360
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight2",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.4,
+        "npoints": 2,
+        "width": null,
+        "wl": 1.55
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            300,
+            -220
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "n1",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight1",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight2",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight1",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "output",
+      "terminals": [
+        {
+          "Interface": "o2"
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight2",
+            "port": "o2"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "input": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                260,
+                -320
+              ],
+              [
+                260,
+                -180
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "output": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o2"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

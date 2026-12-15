@@ -1,0 +1,11 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Interferometer 2×2" data-category="Photonics">
+  <!-- MZI 2x2: two arms that couple in the middle. -->
+  <path stroke-width="1" stroke="black" d="M0,30 C40,30 45,38 60,38 C75,38 80,30 120,30" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M0,50 C40,50 45,42 60,42 C75,42 80,50 120,50" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="50" x2="-8" y2="50" data-name="o1"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="30" x2="-8" y2="30" data-name="o2"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="30" x2="128" y2="30" data-name="o3"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="50" x2="128" y2="50" data-name="o4"/>
+  </g>
+</svg>

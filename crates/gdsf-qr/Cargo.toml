@@ -1,0 +1,16 @@
+[package]
+name = "gdsf-qr"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_qr"
+path = "src/lib.rs"
+
+[dependencies]
+# Pure-Rust QR encoder (Project Nayuki's qrcodegen): version selection, data
+# encoding, ECC and module placement. We add the two things Python's `qrcode`
+# library does differently (its data chunking and its mask heuristic).
+qrcodegen = "1"

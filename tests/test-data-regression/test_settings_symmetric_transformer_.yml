@@ -9,7 +9,7 @@ info:
   turns_primary: 2
   turns_secondary: 3
   width: 7
-name: symmetric_transformer_gdsfactorypcomponentspanalogptran_55361279
+name: symmetric_transformer_DO150_N2_N3_S8_W7_S2_CTPFalse_CTSFalse_VE0_PS0_R0p5777_I3p3303e-11_APFalse_PD180_PW4_PS2_LWM3_LUM2_LPM1_Vvia2
 settings:
   N1: 2
   N2: 3
@@ -17,7 +17,7 @@ settings:
   center_tap_primary: false
   center_tap_secondary: false
   d_out: 150
-  inductance: 0
+  inductance: 0.0
   layer_underpass: M2
   layer_winding: M3
   layers_pgs:
@@ -25,8 +25,10 @@ settings:
   pgs_diameter: 180
   pgs_spacing: 2
   pgs_width: 4
+  port_spacing: 0
   resistance: 0.578
   sides: 8
   spacing: 2
   via: via2
+  via_extent: 0
   width: 7

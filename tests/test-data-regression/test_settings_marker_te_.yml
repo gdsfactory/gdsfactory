@@ -1,14 +1,8 @@
 info: {}
-name: rectangle_gdsfactorypcomponentspshapesprectangle_S10p4__49471f7e
+name: marker_te_S10p4_10p4_LTE_CTrue
 settings:
   centered: true
   layer: TE
-  port_orientations:
-  - 180
-  - 90
-  - 0
-  - -90
-  port_type: electrical
   size:
   - 10.4
   - 10.4

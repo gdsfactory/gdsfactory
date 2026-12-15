@@ -1,22 +1,11 @@
-info:
-  coupler_type: tunable
-  gap: 3
-  pad_height: 40
-  pad_width: 30
-  tuning_gap: 1
-  tuning_pad_height: 20
-  tuning_pad_width: 15
-name: coupler_tunable_gdsfactorypcomponentspquantumpcoupler_c_ab73fca4
+info: {}
+name: coupler_tunable_PW30_PH40_G3_TPW15_TPH20_TG1_FW10_FL30_LMWG_LTSLAB90_PTelectrical
 settings:
   feed_length: 30
   feed_width: 10
   gap: 3
-  layer_metal:
-  - 1
-  - 0
-  layer_tuning:
-  - 3
-  - 0
+  layer_metal: WG
+  layer_tuning: SLAB90
   pad_height: 40
   pad_width: 30
   port_type: electrical

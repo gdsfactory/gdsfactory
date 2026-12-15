@@ -1,7 +1,8 @@
 info: {}
-name: cavity_gdsfactorypcomponentsppcmspcavity_Cdbr_Ccoupler_L0p1_G0p2
+name: cavity_L0p1_G0p2_CSstrip_Cdbr_Ccoupler
 settings:
   component: dbr
   coupler: coupler
+  cross_section: strip
   gap: 0.2
   length: 0.1

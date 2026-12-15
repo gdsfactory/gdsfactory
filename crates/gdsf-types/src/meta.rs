@@ -1,0 +1,697 @@
+//! KLayout's `$$$CONTEXT_INFO$$$` metadata grammar, reimplemented clean-room.
+//!
+//! GDSII has no property on a *structure*, so KLayout carries layout and
+//! structure metadata in a magic structure named `$$$CONTEXT_INFO$$$`: a
+//! `BOUNDARY` of layout-level entries and one `SREF` per structure, each with
+//! `META('<key>')=<value>` properties. A value is a small, nested, typed
+//! document, not free text:
+//!
+//! ```text
+//! 'text'                       a string
+//! #<int>  ##<float>            a number (`#l` prefixes an index)
+//! nil  true  false
+//! {'key'=>value, …}            a map
+//! (value, …)                   a list
+//! [trans:r<angle> <x>,<y>]     a reference transform
+//! [layer:<name> (<l>/<d>)]     a layer atom
+//! [layer:<l>/<d>]              an unnamed layer atom (its name empty)
+//! ```
+//!
+//! This module is the grammar *alone*: [`parse_property`] and
+//! [`serialize_property`] are inverses over [`MetaValue`], so what gdsfactory10 reads
+//! it can write and vice versa. A runtime value the model does not name is
+//! kept as [`MetaValue::Raw`], so a foreign entry round-trips unchanged. The
+//! grammar was characterised from GDS files gdsfactory/KLayout produce, never
+//! from KLayout source (which the repository bans reading).
+//!
+
+use std::collections::BTreeMap;
+
+use crate::definition::{ParamValue, Params};
+use crate::info::InfoValue;
+
+/// The prefix of a context-cell property value, `META('key')=…`.
+pub const PREFIX: &str = "META(";
+
+/// KLayout's magic structure that carries layout and per-structure metadata:
+/// GDSII has no property on a structure, so it lives here, one `SREF` per
+/// structure with `META('<key>')=<value>` properties.
+///
+pub const CONTEXT_CELL: &str = "$$$CONTEXT_INFO$$$";
+
+/// The `info` a structure carries, as KLayout names it.
+pub const INFO_KEY: &str = "kfactory:info";
+
+/// The frozen settings that created a structure, as kfactory names them.
+pub const SETTINGS_KEY: &str = "kfactory:settings";
+
+/// One value in KLayout's metadata grammar.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MetaValue {
+    /// `nil`.
+    Nil,
+    /// `true` or `false`.
+    Bool(bool),
+    /// `#<int>`.
+    Int(i64),
+    /// `#l<int>`, an index (a port index in a `kfactory:pins` entry).
+    Index(i64),
+    /// `##<float>`.
+    Float(f64),
+    /// `'text'`.
+    Text(String),
+    /// `(value, …)`.
+    List(Vec<MetaValue>),
+    /// `{'key'=>value, …}`, keys ordered so a value is stable.
+    Map(BTreeMap<String, MetaValue>),
+    /// `[trans:r<angle> <x>,<y>]`: an integer transform, a quarter turn.
+    Transform {
+        /// The rotation, in degrees (a multiple of 90).
+        angle: i64,
+        /// The x displacement, in database units.
+        x: i64,
+        /// The y displacement, in database units.
+        y: i64,
+    },
+    /// `[dcplxtrans:r<angle> *<mag> <x>,<y>]`: a complex transform, for a
+    /// non-orthogonal angle or a magnification. KLayout reads a plain `trans`
+    /// as an integer `Trans` (quarter turns only), so anything else is written
+    /// here, as gdsfactory does.
+    DcplxTransform {
+        /// The rotation, in degrees.
+        angle: i64,
+        /// The magnification.
+        mag: f64,
+        /// The x displacement.
+        x: f64,
+        /// The y displacement.
+        y: f64,
+    },
+    /// `[layer:<name> (<layer>/<datatype>)]`, or `[layer:<layer>/<datatype>]`
+    /// for an unnamed layer (`name` empty).
+    Layer {
+        /// The layer's name.
+        name: String,
+        /// The layer number.
+        layer: i16,
+        /// The datatype number.
+        datatype: i16,
+    },
+    /// A value the model does not name, kept verbatim so it round-trips.
+    Raw(String),
+}
+
+impl MetaValue {
+    /// This value as an [`InfoValue`], when it maps onto one: `nil`, a bool,
+    /// an integer or float, a string, or a list or map of those. A transform,
+    /// a layer or a raw value is `None`.
+    #[must_use]
+    pub fn to_info(&self) -> Option<InfoValue> {
+        match self {
+            MetaValue::Nil => Some(InfoValue::Null),
+            MetaValue::Bool(value) => Some(InfoValue::Bool(*value)),
+            MetaValue::Int(value) => Some(InfoValue::Int(*value)),
+            MetaValue::Index(value) => Some(InfoValue::Int(*value)),
+            MetaValue::Float(value) => InfoValue::canonical_float(*value),
+            MetaValue::Text(value) => Some(InfoValue::String(value.clone())),
+            MetaValue::List(items) => items
+                .iter()
+                .map(MetaValue::to_info)
+                .collect::<Option<Vec<_>>>()
+                .map(InfoValue::List),
+            MetaValue::Map(entries) => entries
+                .iter()
+                .map(|(key, value)| Some((key.clone(), value.to_info()?)))
+                .collect::<Option<BTreeMap<_, _>>>()
+                .map(InfoValue::Map),
+            MetaValue::Transform { .. }
+            | MetaValue::DcplxTransform { .. }
+            | MetaValue::Layer { .. }
+            | MetaValue::Raw(_) => None,
+        }
+    }
+}
+
+impl From<&InfoValue> for MetaValue {
+    fn from(value: &InfoValue) -> Self {
+        match value {
+            InfoValue::Null => MetaValue::Nil,
+            InfoValue::Bool(value) => MetaValue::Bool(*value),
+            InfoValue::Int(value) => MetaValue::Int(*value),
+            InfoValue::Float(value) => MetaValue::Float(*value),
+            InfoValue::String(value) => MetaValue::Text(value.clone()),
+            InfoValue::List(items) => MetaValue::List(items.iter().map(MetaValue::from).collect()),
+            InfoValue::Map(entries) => MetaValue::Map(
+                entries
+                    .iter()
+                    .map(|(key, value)| (key.clone(), MetaValue::from(value)))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+impl From<&ParamValue> for MetaValue {
+    fn from(value: &ParamValue) -> Self {
+        match value {
+            // An unset parameter round-trips as KLayout's `nil`.
+            //
+            ParamValue::None => MetaValue::Nil,
+            ParamValue::Int(value) => MetaValue::Int(*value),
+            ParamValue::Float(value) => MetaValue::Float(*value),
+            ParamValue::Str(value) => MetaValue::Text(value.clone()),
+            ParamValue::Bool(value) => MetaValue::Bool(*value),
+            ParamValue::Sequence(items) => {
+                MetaValue::List(items.iter().map(MetaValue::from).collect())
+            }
+            ParamValue::Map(map) => MetaValue::Map(
+                map.iter()
+                    .map(|(key, value)| (key.clone(), MetaValue::from(value)))
+                    .collect(),
+            ),
+            ParamValue::CrossSection(reference) | ParamValue::Cell(reference) => {
+                MetaValue::Map(BTreeMap::from([
+                    (
+                        "definition".to_owned(),
+                        MetaValue::Text(reference.definition.clone()),
+                    ),
+                    ("params".to_owned(), MetaValue::from(&reference.params)),
+                ]))
+            }
+        }
+    }
+}
+
+impl From<&Params> for MetaValue {
+    fn from(params: &Params) -> Self {
+        MetaValue::Map(
+            params
+                .iter()
+                .map(|(name, value)| (name.to_owned(), MetaValue::from(value)))
+                .collect(),
+        )
+    }
+}
+
+/// A grammar error, with the byte offset it was found at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MetaError {
+    /// What went wrong.
+    pub message: String,
+    /// The byte offset in the parsed text.
+    pub offset: usize,
+}
+
+impl std::fmt::Display for MetaError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} (at offset {})", self.message, self.offset)
+    }
+}
+
+impl std::error::Error for MetaError {}
+
+/// Parses one context-cell property, `META('<key>')=<value>`, into its key and
+/// value. A trailing NUL (GDS pads a `PROPVALUE`) and surrounding whitespace
+/// are ignored.
+///
+/// # Errors
+///
+/// Returns [`MetaError`] if the text is not a `META('…')=…` property or its
+/// value is malformed.
+pub fn parse_property(text: &str) -> Result<(String, MetaValue), MetaError> {
+    let text = text.trim_end_matches('\0');
+    let mut parser = Parser::new(text);
+    parser.skip_whitespace();
+    if !parser.consume(PREFIX) {
+        return Err(parser.error("expected `META(`"));
+    }
+    let key = parser.parse_text()?;
+    parser.skip_whitespace();
+    if !parser.consume(")=") {
+        return Err(parser.error("expected `)=` after the key"));
+    }
+    let value = parser.parse_value()?;
+    Ok((key, value))
+}
+
+/// Writes one context-cell property from its key and value. The inverse of
+/// [`parse_property`].
+#[must_use]
+pub fn serialize_property(key: &str, value: &MetaValue) -> String {
+    format!("{PREFIX}'{key}')={}", serialize_value(value))
+}
+
+/// Parses a value alone (no `META(…)` wrapper).
+///
+/// # Errors
+///
+/// Returns [`MetaError`] if the text is malformed.
+pub fn parse_value(text: &str) -> Result<MetaValue, MetaError> {
+    let mut parser = Parser::new(text.trim_end_matches('\0'));
+    parser.parse_value()
+}
+
+/// Writes a value in the grammar.
+#[must_use]
+pub fn serialize_value(value: &MetaValue) -> String {
+    match value {
+        MetaValue::Nil => "nil".to_owned(),
+        MetaValue::Bool(true) => "true".to_owned(),
+        MetaValue::Bool(false) => "false".to_owned(),
+        MetaValue::Int(number) => format!("#{number}"),
+        MetaValue::Index(number) => format!("#l{number}"),
+        MetaValue::Float(number) => format!("##{number}"),
+        MetaValue::Text(text) => format!("'{text}'"),
+        MetaValue::List(items) => {
+            let items: Vec<String> = items.iter().map(serialize_value).collect();
+            format!("({})", items.join(","))
+        }
+        MetaValue::Map(entries) => {
+            let entries: Vec<String> = entries
+                .iter()
+                .map(|(key, value)| format!("'{key}'=>{}", serialize_value(value)))
+                .collect();
+            format!("{{{}}}", entries.join(","))
+        }
+        MetaValue::Transform { angle, x, y } => format!("[trans:r{angle} {x},{y}]"),
+        MetaValue::DcplxTransform { angle, mag, x, y } => {
+            format!("[dcplxtrans:r{angle} *{mag} {x},{y}]")
+        }
+        MetaValue::Layer {
+            name,
+            layer,
+            datatype,
+        } if name.is_empty() => format!("[layer:{layer}/{datatype}]"),
+        MetaValue::Layer {
+            name,
+            layer,
+            datatype,
+        } => format!("[layer:{name} ({layer}/{datatype})]"),
+        MetaValue::Raw(text) => text.clone(),
+    }
+}
+
+struct Parser<'a> {
+    bytes: &'a [u8],
+    position: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn new(text: &'a str) -> Self {
+        Parser {
+            bytes: text.as_bytes(),
+            position: 0,
+        }
+    }
+
+    fn error(&self, message: &str) -> MetaError {
+        MetaError {
+            message: message.to_owned(),
+            offset: self.position,
+        }
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.position).copied()
+    }
+
+    fn skip_whitespace(&mut self) {
+        while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            self.position += 1;
+        }
+    }
+
+    fn consume(&mut self, literal: &str) -> bool {
+        if self.bytes[self.position..].starts_with(literal.as_bytes()) {
+            self.position += literal.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn parse_value(&mut self) -> Result<MetaValue, MetaError> {
+        self.skip_whitespace();
+        match self.peek() {
+            Some(b'\'') => Ok(MetaValue::Text(self.parse_text()?)),
+            Some(b'#') => self.parse_number(),
+            Some(b'{') => self.parse_map(),
+            Some(b'(') => self.parse_list(),
+            Some(b'[') => self.parse_atom(),
+            Some(b'n') if self.consume("nil") => Ok(MetaValue::Nil),
+            Some(b't') if self.consume("true") => Ok(MetaValue::Bool(true)),
+            Some(b'f') if self.consume("false") => Ok(MetaValue::Bool(false)),
+            Some(_) => Ok(MetaValue::Raw(self.parse_raw())),
+            None => Err(self.error("expected a value")),
+        }
+    }
+
+    /// A `'…'` string. KLayout does not escape a single quote inside one.
+    fn parse_text(&mut self) -> Result<String, MetaError> {
+        if !self.consume("'") {
+            return Err(self.error("expected a `'`"));
+        }
+        let start = self.position;
+        while self.peek().is_some_and(|byte| byte != b'\'') {
+            self.position += 1;
+        }
+        if !self.consume("'") {
+            return Err(self.error("unterminated string"));
+        }
+        let text = std::str::from_utf8(&self.bytes[start..self.position - 1])
+            .map_err(|_| self.error("a string is not UTF-8"))?
+            .to_owned();
+        Ok(text)
+    }
+
+    /// `#<int>`, `#l<int>` (an index) or `##<float>`.
+    fn parse_number(&mut self) -> Result<MetaValue, MetaError> {
+        if !self.consume("#") {
+            return Err(self.error("expected a `#`"));
+        }
+        if self.consume("#") {
+            let text = self.take_number();
+            let number: f64 = text.parse().map_err(|_| self.error("a malformed float"))?;
+            return Ok(MetaValue::Float(number));
+        }
+        if self.consume("l") {
+            let text = self.take_number();
+            let number: i64 = text.parse().map_err(|_| self.error("a malformed index"))?;
+            return Ok(MetaValue::Index(number));
+        }
+        let text = self.take_number();
+        let number: i64 = text
+            .parse()
+            .map_err(|_| self.error("a malformed integer"))?;
+        Ok(MetaValue::Int(number))
+    }
+
+    /// The digits of a number: `[-+0-9.eE]`.
+    fn take_number(&mut self) -> &'a str {
+        let start = self.position;
+        while self.peek().is_some_and(|byte| {
+            byte.is_ascii_digit() || matches!(byte, b'-' | b'+' | b'.' | b'e' | b'E')
+        }) {
+            self.position += 1;
+        }
+        std::str::from_utf8(&self.bytes[start..self.position]).unwrap_or_default()
+    }
+
+    /// `{'key'=>value, …}` (or `{}`).
+    fn parse_map(&mut self) -> Result<MetaValue, MetaError> {
+        self.consume("{");
+        let mut entries = BTreeMap::new();
+        self.skip_whitespace();
+        if self.consume("}") {
+            return Ok(MetaValue::Map(entries));
+        }
+        loop {
+            self.skip_whitespace();
+            let key = self.parse_text()?;
+            self.skip_whitespace();
+            if !self.consume("=>") {
+                return Err(self.error("expected `=>`"));
+            }
+            let value = self.parse_value()?;
+            entries.insert(key, value);
+            self.skip_whitespace();
+            if self.consume(",") {
+                continue;
+            }
+            if self.consume("}") {
+                return Ok(MetaValue::Map(entries));
+            }
+            return Err(self.error("expected `,` or `}`"));
+        }
+    }
+
+    /// `(value, …)` (or `()`).
+    fn parse_list(&mut self) -> Result<MetaValue, MetaError> {
+        self.consume("(");
+        let mut items = Vec::new();
+        self.skip_whitespace();
+        if self.consume(")") {
+            return Ok(MetaValue::List(items));
+        }
+        loop {
+            items.push(self.parse_value()?);
+            self.skip_whitespace();
+            if self.consume(",") {
+                continue;
+            }
+            if self.consume(")") {
+                return Ok(MetaValue::List(items));
+            }
+            return Err(self.error("expected `,` or `)`"));
+        }
+    }
+
+    /// `r<angle> [*<mag>]` of a transform, returning `(angle, mag)`.
+    fn parse_transform_angle(&mut self) -> Result<(i64, f64), MetaError> {
+        if !self.consume("r") {
+            return Err(self.error("expected `r` in a transform"));
+        }
+        let angle: i64 = self
+            .take_number()
+            .parse()
+            .map_err(|_| self.error("a malformed transform angle"))?;
+        self.skip_whitespace();
+        let mag = if self.consume("*") {
+            self.parse_float("transform magnification")?
+        } else {
+            1.0
+        };
+        self.skip_whitespace();
+        Ok((angle, mag))
+    }
+
+    /// A float, for a transform coordinate.
+    fn parse_float(&mut self, what: &str) -> Result<f64, MetaError> {
+        let text = self.take_number();
+        text.parse()
+            .map_err(|_| self.error(&format!("a malformed {what}")))
+    }
+
+    /// `[trans:…]`, `[dcplxtrans:…]`, `[layer:<name> (<l>/<d>)]`,
+    /// `[layer:<l>/<d>]`, or a raw atom.
+    fn parse_atom(&mut self) -> Result<MetaValue, MetaError> {
+        let start = self.position;
+        self.consume("[");
+        if self.consume("dcplxtrans:") {
+            let (angle, mag) = self.parse_transform_angle()?;
+            let x = self.parse_float("transform x")?;
+            if !self.consume(",") {
+                return Err(self.error("expected `,` in a transform"));
+            }
+            let y = self.parse_float("transform y")?;
+            if !self.consume("]") {
+                return Err(self.error("expected `]`"));
+            }
+            return Ok(MetaValue::DcplxTransform { angle, mag, x, y });
+        }
+        if self.consume("trans:") {
+            let (angle, _) = self.parse_transform_angle()?;
+            let x: i64 = self
+                .take_number()
+                .parse()
+                .map_err(|_| self.error("a malformed transform x"))?;
+            if !self.consume(",") {
+                return Err(self.error("expected `,` in a transform"));
+            }
+            let y: i64 = self
+                .take_number()
+                .parse()
+                .map_err(|_| self.error("a malformed transform y"))?;
+            if !self.consume("]") {
+                return Err(self.error("expected `]`"));
+            }
+            return Ok(MetaValue::Transform { angle, x, y });
+        }
+        if self.consume("layer:") {
+            // A named layer is `<name> (<l>/<d>)`; an unnamed one is a bare
+            // `<l>/<d>`, its name empty.
+            let mut name = String::new();
+            let bare = {
+                let rest = &self.bytes[self.position..];
+                let end = rest
+                    .iter()
+                    .position(|byte| *byte == b']')
+                    .unwrap_or(rest.len());
+                !rest[..end].contains(&b' ')
+            };
+            if !bare {
+                name = self.take_until(b' ').to_owned();
+                self.skip_whitespace();
+                if !self.consume("(") {
+                    return Err(self.error("expected `(` in a layer"));
+                }
+            }
+            let layer: i16 = self
+                .take_number()
+                .parse()
+                .map_err(|_| self.error("a malformed layer number"))?;
+            if !self.consume("/") {
+                return Err(self.error("expected `/` in a layer"));
+            }
+            let datatype: i16 = self
+                .take_number()
+                .parse()
+                .map_err(|_| self.error("a malformed datatype number"))?;
+            if !bare && !self.consume(")") {
+                return Err(self.error("expected `)` in a layer"));
+            }
+            if !self.consume("]") {
+                return Err(self.error("expected `]`"));
+            }
+            return Ok(MetaValue::Layer {
+                name,
+                layer,
+                datatype,
+            });
+        }
+        // An atom the model does not name: keep it whole, up to its `]`.
+        self.position = start + 1;
+        self.take_until(b']');
+        if !self.consume("]") {
+            return Err(self.error("expected `]`"));
+        }
+        Ok(MetaValue::Raw(
+            std::str::from_utf8(&self.bytes[start..self.position])
+                .unwrap_or_default()
+                .to_owned(),
+        ))
+    }
+
+    /// A run of bytes up to `stop` (or the end), advanced past it.
+    fn take_until(&mut self, stop: u8) -> &'a str {
+        let start = self.position;
+        while self.peek().is_some_and(|byte| byte != stop) {
+            self.position += 1;
+        }
+        std::str::from_utf8(&self.bytes[start..self.position]).unwrap_or_default()
+    }
+
+    /// A bare run up to a structural delimiter, kept as a [`MetaValue::Raw`].
+    fn parse_raw(&mut self) -> String {
+        let start = self.position;
+        while self
+            .peek()
+            .is_some_and(|byte| !matches!(byte, b',' | b')' | b'}' | b']'))
+        {
+            self.position += 1;
+        }
+        std::str::from_utf8(&self.bytes[start..self.position])
+            .unwrap_or_default()
+            .to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every observed value round-trips: parse, serialize, parse again.
+    fn round_trip(text: &str) -> MetaValue {
+        let value = parse_value(text).expect("parses");
+        assert_eq!(serialize_value(&value), text, "serializes back");
+        value
+    }
+
+    #[test]
+    fn scalars_round_trip() {
+        assert_eq!(round_trip("nil"), MetaValue::Nil);
+        assert_eq!(round_trip("true"), MetaValue::Bool(true));
+        assert_eq!(round_trip("false"), MetaValue::Bool(false));
+        assert_eq!(round_trip("'strip'"), MetaValue::Text("strip".to_owned()));
+        assert_eq!(round_trip("#5"), MetaValue::Int(5));
+        assert_eq!(round_trip("##0.5"), MetaValue::Float(0.5));
+        assert_eq!(round_trip("##2.5"), MetaValue::Float(2.5));
+        assert_eq!(round_trip("#l0"), MetaValue::Index(0));
+    }
+
+    #[test]
+    fn a_map_round_trips() {
+        let text = "{'cross_section'=>'strip','length'=>#5,'npoints'=>#2,'width'=>nil}";
+        let MetaValue::Map(entries) = round_trip(text) else {
+            panic!("a map");
+        };
+        assert_eq!(entries.get("length"), Some(&MetaValue::Int(5)));
+        assert_eq!(entries.get("width"), Some(&MetaValue::Nil));
+    }
+
+    #[test]
+    fn a_nested_value_round_trips() {
+        round_trip("{'a'=>(#1,##2.5,'x'),'b'=>true,'c'=>nil}");
+        round_trip("((#1,#0),(#2,#3))");
+        round_trip("()");
+        round_trip("{}");
+    }
+
+    #[test]
+    fn the_atoms_round_trip() {
+        assert_eq!(
+            round_trip("[trans:r0 5000,0]"),
+            MetaValue::Transform {
+                angle: 0,
+                x: 5000,
+                y: 0
+            }
+        );
+        // A non-orthogonal transform is a `dcplxtrans`, which KLayout reads as
+        // a complex transform rather than an integer `Trans`.
+        assert_eq!(
+            round_trip("[dcplxtrans:r210 *1 -7.5,-4.33]"),
+            MetaValue::DcplxTransform {
+                angle: 210,
+                mag: 1.0,
+                x: -7.5,
+                y: -4.33
+            }
+        );
+        assert_eq!(
+            round_trip("[layer:WG (1/0)]"),
+            MetaValue::Layer {
+                name: "WG".to_owned(),
+                layer: 1,
+                datatype: 0
+            }
+        );
+        assert_eq!(
+            round_trip("[layer:77/3]"),
+            MetaValue::Layer {
+                name: String::new(),
+                layer: 77,
+                datatype: 3
+            }
+        );
+        // An atom the model does not name is kept whole.
+        let raw = round_trip("[something:else]");
+        assert!(matches!(raw, MetaValue::Raw(_)));
+    }
+
+    #[test]
+    fn a_property_round_trips() {
+        let text = "META('kfactory:info')={'answer'=>#42,'nested'=>{'b'=>true}}";
+        let (key, value) = parse_property(text).expect("parses");
+        assert_eq!(key, "kfactory:info");
+        assert_eq!(serialize_property(&key, &value), text);
+    }
+
+    #[test]
+    fn info_values_convert_both_ways() {
+        let text = "{'answer'=>#42,'nested'=>{'a'=>(#1,##2.5,'x'),'b'=>true,'c'=>nil}}";
+        let value = parse_value(text).expect("parses");
+        let info = value.to_info().expect("maps onto info");
+        assert_eq!(MetaValue::from(&info), value);
+        // A transform has no `info` form.
+        assert!(parse_value("[trans:r0 0,0]").unwrap().to_info().is_none());
+    }
+
+    #[test]
+    fn a_malformed_value_is_an_error() {
+        assert!(parse_value("{'a'=>").is_err());
+        assert!(parse_value("'unterminated").is_err());
+        assert!(parse_value("#notanumber").is_err());
+        assert!(parse_property("INFO('a')=#1").is_err());
+    }
+}

@@ -1,0 +1,390 @@
+name: null
+instances:
+  wg_a1:
+    component: straight
+    settings:
+      cross_section: strip
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_a2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_b1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_b2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_c1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_c2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_d1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_d2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_e1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_e2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_f1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_f2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_g1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_g2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_h1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_h2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_i1:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  wg_i2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  wg_a1:
+    mirror: false
+    x: -500
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_a2:
+    mirror: false
+    x:
+      instance: wg_a1
+      port: o2
+    dx: 183
+    y:
+      instance: wg_a1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  wg_b1:
+    mirror: false
+    x: -500
+    dx: 0
+    y: -200
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_b2:
+    mirror: false
+    x:
+      instance: wg_b1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_b1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  wg_c1:
+    mirror: false
+    x: -500
+    dx: 0
+    y: -400
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_c2:
+    mirror: false
+    x:
+      instance: wg_c1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_c1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  wg_d1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: -600
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_d2:
+    mirror: false
+    x:
+      instance: wg_d1
+      port: o2
+    dx: 0
+    y:
+      instance: wg_d1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+  wg_e1:
+    mirror: false
+    x: 500
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_e2:
+    mirror: false
+    x:
+      instance: wg_e1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_e1
+      port: o2
+    dy: -500
+    orientation: 0
+    anchor:
+      port: o1
+  wg_f1:
+    mirror: false
+    x: 500
+    dx: 0
+    y: -600
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_f2:
+    mirror: false
+    x:
+      instance: wg_f1
+      port: o2
+    dx: 500
+    y:
+      instance: wg_f1
+      port: o2
+    dy: -500
+    orientation: 0
+    anchor:
+      port: o1
+  wg_g1:
+    mirror: false
+    x: 500
+    dx: 0
+    y: -1200
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_g2:
+    mirror: false
+    x:
+      instance: wg_g1
+      port: o2
+    dx: 1000
+    y:
+      instance: wg_g1
+      port: o2
+    dy: -1000
+    orientation: 0
+    anchor:
+      port: o1
+  wg_h1:
+    mirror: false
+    x: 500
+    dx: 0
+    y: -2200
+    dy: 0
+    orientation: 0.0
+    anchor:
+      port: o2
+  wg_h2:
+    mirror: false
+    x:
+      instance: wg_h1
+      port: o2
+    dx: 1000
+    y:
+      instance: wg_h1
+      port: o2
+    dy: -1000
+    orientation: 0
+    anchor:
+      port: o1
+  wg_i1:
+    mirror: false
+    x: 0
+    dx: 0
+    y: -800
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o2
+  wg_i2:
+    mirror: false
+    x:
+      instance: wg_i1
+      port: o2
+    dx: 10
+    y:
+      instance: wg_i1
+      port: o2
+    dy: 0
+    orientation: 0
+    anchor:
+      port: o1
+nets:
+- net:
+  - instance: wg_a1
+    port: o2
+  - instance: wg_a2
+    port: o1
+  route: almost_too_close
+- net:
+  - instance: wg_b1
+    port: o1
+  - instance: wg_b2
+    port: o2
+  route: aligned_but_opposite
+- net:
+  - instance: wg_d1
+    port: o2
+  - instance: wg_d2
+    port: o1
+  route: touching
+- net:
+  - instance: wg_e1
+    port: o2
+  - instance: wg_e2
+    port: o1
+  route: s_bend_too_small
+- net:
+  - instance: wg_f1
+    port: o2
+  - instance: wg_f2
+    port: o1
+  route: route_too_tight
+- net:
+  - instance: wg_g1
+    port: o2
+  - instance: wg_g2
+    port: o1
+  route: step_and_switch
+- net:
+  - instance: wg_h1
+    port: o2
+  - instance: wg_h2
+    port: o2
+  route: two_step_shuffle
+routes:
+  almost_too_close:
+    routing_strategy: route_bundle_all_angle
+    settings: {}
+  aligned_but_opposite:
+    routing_strategy: route_bundle_all_angle
+    settings: {}
+  touching:
+    routing_strategy: route_bundle_all_angle
+    settings: {}
+  s_bend_too_small:
+    routing_strategy: route_bundle_all_angle
+    settings: {}
+  route_too_tight:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: 30
+  step_and_switch:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: 800
+        exit_angle: 10
+  two_step_shuffle:
+    routing_strategy: route_bundle_all_angle
+    settings:
+      steps:
+      - dx: 200
+        exit_angle: 0
+      - dx: 100
+        exit_angle: 0
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

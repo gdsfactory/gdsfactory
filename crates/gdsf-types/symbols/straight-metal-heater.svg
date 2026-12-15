@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Metal heater with pad contacts" data-category="Photonics" data-port-domain="optical">
+  <rect stroke="black" stroke-width="1" fill="none" x="20.0" y="70.0" width="20" height="20"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="200.0" y="70.0" width="20" height="20"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M60 80 H180 M40 80 V55 H65 M200 80 V55 H175"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="65" y="50" width="110" height="10"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="60" y1="80" x2="52" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="180" y1="80" x2="188" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e1" data-domain="electrical" x1="20.0" y1="80" x2="12.0" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e2" data-domain="electrical" x1="30" y1="70.0" x2="30" y2="62.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e3" data-domain="electrical" x1="40.0" y1="80" x2="48.0" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="l_e4" data-domain="electrical" x1="30" y1="90.0" x2="30" y2="98.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e1" data-domain="electrical" x1="200.0" y1="80" x2="192.0" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e2" data-domain="electrical" x1="210" y1="70.0" x2="210" y2="62.0"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e3" data-domain="electrical" x1="220.0" y1="80" x2="228.0" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="r_e4" data-domain="electrical" x1="210" y1="90.0" x2="210" y2="98.0"/>
+  </g>
+</svg>

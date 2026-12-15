@@ -1,11 +1,17 @@
 from __future__ import annotations
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import collections.abc
+from functools import partial
 
 import gdsfactory as gf
+import pytest
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @gf.cell
@@ -34,12 +40,115 @@ def component(request: pytest.FixtureRequest) -> Component:
     return request.param()  # type: ignore[no-any-return]
 
 
-def test_gds(component: Component) -> None:
+def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
-    difftest(component)
+    difftest(component, dirpath=gds_ref)
 
 
 def test_settings(component: Component, data_regression: DataRegressionFixture) -> None:
     """Avoid regressions when exporting settings."""
     settings = component.to_dict()
     data_regression.check(settings)
+
+
+@pytest.mark.parametrize(
+    ("bend_factory", "expected_prefix", "expected_p"),
+    [
+        pytest.param(
+            lambda: partial(gf.components.bend_euler, p=0.5),
+            "bend_euler",
+            0.5,
+            id="partial_bend_euler",
+        ),
+        pytest.param(
+            lambda: gf.components.bend_circular,
+            "bend_circular",
+            None,
+            id="callable_bend_circular",
+        ),
+        pytest.param(
+            lambda: "bend_topic",
+            "bend_topic",
+            None,
+            id="str_bend_topic",
+        ),
+        pytest.param(
+            lambda: {"component": "bend_euler", "settings": {"p": 0.5}},
+            "bend_euler",
+            0.5,
+            id="dict_bend_euler",
+        ),
+        pytest.param(
+            lambda: gf.components.bend_circular(),
+            "bend_circular",
+            None,
+            id="component_bend_circular",
+        ),
+    ],
+)
+def test_add_fiber_array_bend_specs(
+    bend_factory: collections.abc.Callable[..., gf.Component],
+    expected_prefix: str,
+    expected_p: float | None,
+) -> None:
+    c = gf.routing.add_fiber_array(
+        gf.components.mmi2x2(),
+        bend=bend_factory(),
+        cross_section="strip",
+    )
+    assert [p.name for p in c.ports] == [
+        "o1",
+        "o2",
+        "o3",
+        "o4",
+        "loopback1",
+        "loopback2",
+    ]
+    bends = [inst for inst in c.insts if "bend" in inst.cell.name]
+    assert bends
+    assert all(inst.cell.name.startswith(expected_prefix) for inst in bends)
+    if expected_p is not None:
+        assert all(inst.cell.settings.get("p", None) == expected_p for inst in bends)
+    assert len(c.get_circuit()["nets"]) > 0
+    assert c.stale_circuit_nets() == []
+
+
+@pytest.mark.parametrize(
+    "bend_factory",
+    [
+        pytest.param(
+            lambda: partial(gf.components.bend_euler, p=0.5),
+            id="partial_bend_euler",
+        ),
+        pytest.param(
+            lambda: gf.components.bend_circular,
+            id="callable_bend_circular",
+        ),
+        pytest.param(
+            lambda: {"component": "bend_euler", "settings": {"p": 0.5}},
+            id="dict_bend_euler",
+        ),
+        pytest.param(
+            lambda: gf.components.bend_circular(),
+            id="component_bend_circular",
+        ),
+    ],
+)
+def test_add_fiber_single_bend_specs(
+    bend_factory: collections.abc.Callable[..., gf.Component],
+) -> None:
+    c = gf.routing.add_fiber_single(
+        gf.components.mmi2x2(),
+        bend=bend_factory(),
+        cross_section="strip",
+    )
+    assert {p.name for p in c.ports} == {
+        "o1",
+        "o2",
+        "o3",
+        "o4",
+        "loopback1",
+        "loopback2",
+    }
+    assert len(c.get_circuit()["nets"]) > 0
+    assert c.stale_circuit_nets() == []

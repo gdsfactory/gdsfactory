@@ -1,5 +1,5 @@
 info: {}
-name: ge_detector_straight_si_contacts_gdsfactorypcomponentsp_ca4976dc
+name: ge_detector_straight_si_contacts_L40_CSpn_ge_detector_si_contacts_VSvia_stack_slab_m3_VSW10_VSS5_VSO0_TL20_TW0p8_TCSstrip
 settings:
   cross_section: pn_ge_detector_si_contacts
   length: 40
