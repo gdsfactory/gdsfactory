@@ -3098,7 +3098,10 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
 
     docs_dir = root / "docs/migration/divergences"
     docs_dir.mkdir(parents=True, exist_ok=True)
-    page_path = docs_dir / os.path.basename(f"{slug}.md")
+    base = os.path.realpath(docs_dir)
+    page_path = os.path.normpath(os.path.join(base, f"{slug}.md"))
+    if not page_path.startswith(base + os.sep):
+        raise ValueError("page must stay inside the divergences directory")
 
     body = "\n".join(
         [
@@ -3127,7 +3130,7 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
     )
     # Exclusive creation also rejects dangling symlinks and concurrent writers.
     try:
-        with page_path.open("x", encoding="utf-8") as page:
+        with open(page_path, "x", encoding="utf-8") as page:
             page.write(body)
     except FileExistsError as err:
         raise ValueError(f"page {slug}.md already exists") from err
