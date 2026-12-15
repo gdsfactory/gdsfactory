@@ -208,7 +208,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           architecture: ${{ matrix.platform.architecture }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wheels-${{ matrix.platform.target }}
           path: dist
@@ -224,7 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - &download-wheels
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: wheels-*
           path: dist
