@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 
 import gdsfactory as gf
