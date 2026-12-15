@@ -57,21 +57,13 @@ rules prohibiting updates and deletion. Do not reuse a release tag; fix a
 failed release with a new version or rerun a transiently failed workflow on
 the unchanged tag.
 
-The publish job uses `pypa/gh-action-pypi-publish` with OIDC and no API-token
-fallback. Existing GitHub PyPI secrets are retained but are not used by this
-workflow. A PyPI project owner must register this **Trusted Publisher** at
-<https://pypi.org/manage/project/gdsfactory/settings/publishing/> before the
-first OIDC release:
-
-- Owner: `gdsfactory`
-- Repository: `gdsfactory`
-- Workflow filename: `release.yml`
-- Environment: `pypi`
-
-GitHub environment configuration alone does not register the PyPI publisher.
-Until it is registered, publishing fails closed. After an OIDC release is
-confirmed, remove/rotate unused legacy PyPI credentials separately, checking
-whether organization-level credentials are shared by other repositories.
+The publish job uses `twine upload --non-interactive` with the existing
+GitHub secrets `PYPI_USERNAME` and `PYPI_PASSWORD`, exposed only to the upload
+step as `TWINE_USERNAME` and `TWINE_PASSWORD`. For API-token authentication,
+the username is `__token__` and the password is the PyPI API token. The job
+does not request an OIDC token, and no PyPI Trusted Publisher registration is
+required. The protected GitHub `pypi` environment gates approval independently
+of this authentication method.
 
 ## Documentation deployment
 
