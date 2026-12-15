@@ -26,15 +26,23 @@ To stay on v9, install `gdsfactory>=9,<10` and use the
 
 ## Quick start
 
-Use Python 3.12 or newer. Once the Rust-based prerelease is on PyPI, install
-it explicitly in your project environment:
+Use Python 3.12 or newer. Install the Rust-based prerelease explicitly:
 
 ```sh
 python -m pip install "gdsfactory>=10.0.0rc2,<11"
 ```
 
-Until then, follow the [source installation instructions](docs/guide/getting-started.md).
-Plain `pip install gdsfactory` can select stable v9 instead.
+Plain `pip install gdsfactory` can select stable v9 instead. You can also
+[build from source](docs/guide/getting-started.md).
+
+For WebAssembly, use Pyodide with the `pyemscripten_2026_0_wasm32` platform
+and load `micropip`. Starting with rc3, the release includes a Pyodide wheel:
+
+```python
+import micropip
+
+await micropip.install("gdsfactory==10.0.0rc3")
+```
 
 This example places a text label next to a square on a separate layer and
 writes `hello.gds`:
