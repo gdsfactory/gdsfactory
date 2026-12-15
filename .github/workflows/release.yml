@@ -83,7 +83,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - runner: macos-15-intel
             target: x86_64-apple-darwin
-          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
+          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
             target: aarch64-apple-darwin
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
@@ -126,7 +126,7 @@ jobs:
           - runner: macos-15-intel
             architecture: x64
             target: x86_64-apple-darwin
-          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
+          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
             architecture: arm64
             target: aarch64-apple-darwin
           - runner: windows-2025
