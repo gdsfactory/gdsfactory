@@ -67,6 +67,8 @@ def declare(tmp: str) -> str:
     (package / "cells.py").write_text(SOURCE)
     if tmp not in sys.path:
         sys.path.insert(0, tmp)
+    # Two packages can appear in the same directory timestamp tick.
+    importlib.invalidate_caches()
     importlib.import_module(f"{name}.cells")
     return name
 

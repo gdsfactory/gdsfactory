@@ -3914,6 +3914,14 @@ _COUNTED = (
 )
 
 
+def _edit_source(path: str, source: str) -> None:
+    """Make a same-size edit observable even within one filesystem clock tick."""
+    before = os.stat(path)
+    Path(path).write_text(source, encoding="utf-8")
+    # The scanner compares (mtime, size); Python bytecode uses whole seconds.
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+
+
 def test_a_helper_edited_between_its_import_and_the_declaration_is_rebuilt_locally() -> (
     None
 ):
@@ -3927,8 +3935,7 @@ def test_a_helper_edited_between_its_import_and_the_declaration_is_rebuilt_local
     )
     try:
         importlib.import_module("cbase_h")
-        with open(os.path.join(root, "cbase_h.py"), "w") as handle:
-            handle.write("N = 3\n")
+        _edit_source(os.path.join(root, "cbase_h.py"), "N = 3\n")
         cells = importlib.import_module("cbase_c")
         _rebuilt_locally(cells.box, os.path.join(root, "cbase_c.py"), elements=1)
     finally:
@@ -3947,8 +3954,7 @@ def test_a_lazily_imported_helper_edited_after_the_declaration_is_refused() -> N
     root = _code_project("clazy", {"clazy_h.py": "N = 1\n", "clazy_c.py": lazy})
     try:
         cells = importlib.import_module("clazy_c")
-        with open(os.path.join(root, "clazy_h.py"), "w") as handle:
-            handle.write("N = 3\n")
+        _edit_source(os.path.join(root, "clazy_h.py"), "N = 3\n")
         _refused(cells.box, "changed on disk since it was declared")
     finally:
         _drop_project(root, ("clazy_h", "clazy_c"))
@@ -3968,8 +3974,7 @@ def test_a_local_factory_declared_after_its_own_file_changed_is_rebuilt_locally(
     root = _code_project("cown", {"cown_m.py": maker})
     try:
         module = importlib.import_module("cown_m")
-        with open(os.path.join(root, "cown_m.py"), "w") as handle:
-            handle.write(maker.replace("N = 1", "N = 3"))
+        _edit_source(os.path.join(root, "cown_m.py"), maker.replace("N = 1", "N = 3"))
         _rebuilt_locally(module.make(1), os.path.join(root, "cown_m.py"), elements=1)
     finally:
         _drop_project(root, ("cown_m",))
@@ -4114,8 +4119,7 @@ def test_a_namespace_package_without_pyproject_resolves_absolute_imports() -> No
         cells = os.path.join(root, "nslib", "nscells.py")
         assert gf._fingerprint_root(cells) == root
         before = gf._fingerprint(cells)
-        with open(geo, "w") as handle:
-            handle.write("N = 3\n")
+        _edit_source(geo, "N = 3\n")
         assert gf._fingerprint(cells) != before, "the helper is in the closure"
     finally:
         sys.path.remove(root)
@@ -4220,8 +4224,7 @@ def test_a_notebook_factory_is_refused_after_a_helper_it_reads_is_reloaded() -> 
         box = namespace["nb_box"]
         assert not isinstance(box, ModuleType)
         assert box().element_count() == 1
-        with open(os.path.join(root, "nbr_h.py"), "w") as handle:
-            handle.write("W = 2\n")
+        _edit_source(os.path.join(root, "nbr_h.py"), "W = 2\n")
         importlib.reload(helper)
         _refused(box, "since it was declared")
     finally:
