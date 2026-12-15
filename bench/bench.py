@@ -659,9 +659,14 @@ def _stale_extension():
     import gdsfactory._gdsf as extension
 
     built = os.path.getmtime(extension.__file__)
-    for crate in ("gdsf-python", "gdsf-sdk", "gdsf-db", "gdsf-types"):
-        crates = os.path.join(ROOT, "crates")
-        for directory, _, files in os.walk(os.path.join(crates, crate, "src")):
+    # The Python binding is the root crate, not crates/gdsf-python.
+    sources = [os.path.join(ROOT, "src")]
+    sources.extend(
+        os.path.join(ROOT, "crates", crate, "src")
+        for crate in ("gdsf-sdk", "gdsf-db", "gdsf-types")
+    )
+    for source in sources:
+        for directory, _, files in os.walk(source):
             for file in files:
                 path = os.path.join(directory, file)
                 if file.endswith(".rs") and os.path.getmtime(path) > built:

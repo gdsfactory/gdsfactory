@@ -48,6 +48,11 @@ A record is a JSON object:
   `/empty` or `/warm`; `cells` nests them per cell; `compose` and
   `compose_rerun` also carry `references` and `children`).
 
+`stale_extension` reports a Rust source newer than the loaded extension,
+checking the root binding's `src/` and the `gdsf-sdk`, `gdsf-db`, and
+`gdsf-types` source trees. This timestamp heuristic warns about stale builds;
+it is not a substitute for rebuilding after changes to other build inputs.
+
 Records from before the benchmark timed only the SDK also hold upstream
 timings, an equivalence map and `storages` as a list. Every reader
 (`bench-compare`, the gate, `scripts/status.py`, `scripts/bench_site.py`)
