@@ -26,7 +26,8 @@ def spiral(
         bend: bend component.
         straight: straight component.
         cross_section: cross_section component.
-        spacing: spacing between the spiral loops.
+        spacing: spacing between the spiral loops. Bends with a radial_offset
+            increase it by their offset, so that the drawn spacing stays the same.
         n_loops: number of loops.
     """
     return cf.spiral(

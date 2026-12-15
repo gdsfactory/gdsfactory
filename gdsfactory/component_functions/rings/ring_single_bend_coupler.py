@@ -6,7 +6,10 @@ from typing import Any
 
 import gdsfactory as gf
 from gdsfactory.component import Component
-from gdsfactory.component_functions._get_component import get_component
+from gdsfactory.component_functions._get_component import (
+    get_component,
+    without_radial_offset,
+)
 from gdsfactory.typings import AnyComponentFactory, ComponentSpec, CrossSectionSpec
 
 
@@ -58,13 +61,13 @@ def coupler_bend(
         assert radius is not None, "cross_section must have a radius"
 
     bend90_inner_right = get_component(
-        bend,  # type: ignore[arg-type]
+        without_radial_offset(bend),  # type: ignore[arg-type]
         radius=radius,
         cross_section=cross_section_inner,
         angle=angle_inner,
     )
     bend_output_right = get_component(
-        bend,  # type: ignore[arg-type]
+        without_radial_offset(bend),  # type: ignore[arg-type]
         radius=radius + spacing,
         cross_section=cross_section_outer,
         angle=angle_outer,
@@ -195,7 +198,12 @@ def ring_single_bend_coupler(
     straight = "straight"
     sx = get_component(straight, length=length_x, cross_section=cross_section, **kwargs)
     sy = get_component(straight, length=length_y, cross_section=cross_section, **kwargs)
-    b = get_component(bend, cross_section=cross_section, radius=radius, **kwargs)
+    b = get_component(
+        without_radial_offset(bend),
+        cross_section=cross_section,
+        radius=radius,
+        **kwargs,
+    )
     sl = c << sy
     sr = c << sy
     bl = c << b
