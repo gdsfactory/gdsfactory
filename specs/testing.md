@@ -4,6 +4,21 @@ Every crate's tests live in the crate: unit tests beside the code
 (`#[cfg(test)]`), integration tests under `tests/`, and data under
 `tests/fixtures/` or `tests/data/`. Nothing reads outside the repository.
 
+## Continuous integration
+
+`.github/workflows/test.yml` runs on every pull request, merge-queue group,
+push to `main`, and manual dispatch. On Linux it runs the locked Rust
+workspace tests, the Python SDK suite on Python 3.12 and 3.14 (rebuilding the
+extension from the checkout), and all pre-commit hooks. Both test jobs
+initialise the reference-data submodule; none requires repository secrets.
+The pinned Rust toolchain comes from `rust-toolchain.toml`.
+
+The final `correctness` check succeeds only if all jobs succeed; failures,
+cancellations and skipped prerequisites fail the gate. Branch rules should
+require this check instead of the legacy `test_code (...)`,
+`test_code_coverage`, and `test_samples` checks. This workflow does not run
+the ported/parity suites, benchmarks, docs, or macOS/Windows tests.
+
 ## Rust
 
 ```sh
