@@ -11,7 +11,7 @@ import gdsfactory as gf
 
 skip_klayout = pytest.mark.decided(
     "these exercise klayout's `kdb`/kfactory layout types (`kdb.Region`, "
-    "`kdb.DPolygon`, `kf.DInstance`); gdsf does not depend on klayout "
+    "`kdb.DPolygon`, `kf.DInstance`); gdsfactory10 does not depend on klayout "
     ""
 )
 from gdsfactory.component import (
@@ -26,10 +26,10 @@ from gdsfactory.gpdk import LAYER
 from gdsfactory.pdk import get_layer
 
 # `Component.locked` is KLayout's own cell lock and the test expects kfactory's
-# `LockedError`; gdsf re-models the kfactory layout away. The recursive layer-op restores are part of the same model.
+# `LockedError`; gdsfactory10 re-models the kfactory layout away. The recursive layer-op restores are part of the same model.
 _skip_klayout_lock = pytest.mark.decided(
     "Component.locked is KLayout's cell lock and the test expects kfactory's "
-    "LockedError. gdsf needs no lock to model: a store read is a projection, so "
+    "LockedError. gdsfactory10 needs no lock to model: a store read is a projection, so "
     "mutating one never reaches the store and two reads are different objects "
     ""
 )
@@ -47,7 +47,7 @@ _skip_recursive_layers = pytest.mark.skip(
 
 
 @pytest.mark.skip(
-    reason="decided: gdsf's `CrossSection` carries no bbox/cladding layers, so "
+    reason="decided: gdsfactory10's `CrossSection` carries no bbox/cladding layers, so "
     "`cross_section(bbox_layers=...)` draws none to extract"
 )
 def test_extract() -> None:
@@ -69,9 +69,9 @@ def test_extract() -> None:
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf keys `get_polygons(by='index')` by the layer pair, not "
+    "gdsfactory10 keys `get_polygons(by='index')` by the layer pair, not "
     "kfactory's per-layout layer-index enum; `test_functions.py` covers the "
-    "gdsf model"
+    "gdsfactory10 model"
 )
 def test_get_polygons() -> None:
     c = gf.components.straight()

@@ -7,7 +7,7 @@ description: Run the open core's own benchmark (`just bench`) on a clean tree, c
 
 `just bench` (`bench/bench.py`, `specs/benchmark.md`) times the SDK's own
 `gdsfactory.components`, after recording which cells build with their default
-arguments. It measures only gdsf; progress is judged against earlier records.
+arguments. It measures only gdsfactory10; progress is judged against earlier records.
 Each run writes `benchmarks/<commit>.json`, a **scratch** file: records are
 not committed. Do the steps in order and stop where a step says to.
 
@@ -29,7 +29,7 @@ stage it.
 ## 2. Rebuild, then run
 
 ```sh
-( cd bench && uv sync --reinstall-package gdsfactory )   # rebuild the gdsf extension
+( cd bench && uv sync --reinstall-package gdsfactory )   # rebuild the gdsfactory10 extension
 git status --porcelain | grep -v 'uv\.lock$'       # must still be empty
 just bench > "$SCRATCH/bench.txt" 2>&1             # keep the full output
 ```
@@ -39,7 +39,7 @@ just bench > "$SCRATCH/bench.txt" 2>&1             # keep the full output
 - Run it in the foreground with a long timeout (30 minutes). Do not run
   anything else heavy at the same time.
 - If it exits non-zero, show the tail of the output and stop.
-- If the output contains `warning: the gdsf extension is older than`, the
+- If the output contains `warning: the gdsfactory10 extension is older than`, the
   rebuild did not take. Stop and say so.
 - Never pass `--only`, `--repeats`, `--compose` or `--json` for a run you will
   compare. A record must be a full, default run.
@@ -65,8 +65,8 @@ have been busy.
 Lead with one sentence: did anything change since the earlier record? Then,
 briefly:
 
-- **One summary table:** scenario, gdsf (prev), gdsf (this run), change. Use
-  gdsf on disk, the headline.
+- **One summary table:** scenario, gdsfactory10 (prev), gdsfactory10 (this run), change. Use
+  gdsfactory10 on disk, the headline.
 - **Changes:** 10% or more in summary rows, and any cell whose cold time
   changed by 25% or more. Treat smaller changes, and anything under 0.1 ms, as
   noise. Name the earlier commit.

@@ -39,7 +39,7 @@ def from_gdspaths(cells: Sequence[ComponentOrPath]) -> Component
 
 Merge components or GDS files into one component, as gdsfactory9's.
 
-A `str`/`Path` is read with `gdsf.read_gds`; a `Component` is placed as
+A `str`/`Path` is read with `gdsfactory.read_gds`; a `Component` is placed as
 itself.
 
 Args:
@@ -195,7 +195,7 @@ The composed instances carry the netlist's names, and
 `label_instance_function` (default `add_instance_label`) labels each; a
 no-op callable labels none. A bundle's `routing_strategy`
 resolves through `routing_strategies` first, then the PDK's strategies, then
-`gdsf.routing`.
+`gdsfactory.routing`.
 
 Args:
     yaml_str: YAML string or file.

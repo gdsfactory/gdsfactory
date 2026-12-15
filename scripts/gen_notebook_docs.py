@@ -265,7 +265,7 @@ def render_index(meta: dict[str, dict[str, Any]]) -> str:
         "",
         f"**{len(meta)} interactive notebooks** ({total_cells} executable cells) covering tutorials, "
         "spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. "
-        "Every notebook runs directly in your browser against the real `gdsf` SDK compiled to WebAssembly, "
+        "Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, "
         "and is checked natively by `just notebooks-check` and `just docs-exec-check`.",
         "",
         '!!! tip "Running locally"',

@@ -24,7 +24,7 @@ gdsfactory10 names those two repairs directly as `fix_spacing` and `fix_width` â
 corner modes gdsfactory10 accepts and does not, and the named repairs.
 
 The blocks below run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## A shape to stress the corners

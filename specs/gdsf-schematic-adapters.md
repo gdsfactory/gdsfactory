@@ -3,7 +3,7 @@
 Path: `crates/gdsf-schematic-adapters`. A UI-free, storage-free library.
 
 Adapters from gdsfactory's `.pic.yml` and kfactory's `Schematic`/`DSchematic`
-into gdsf's [`CircuitFile`](gdsf-types.md), the one authoring schema,
+into gdsfactory10's [`CircuitFile`](gdsf-types.md), the one authoring schema,
 and the reverse: a `CircuitFile` projects to a flat `.pic.yml` or kfnetlist.
 It reads the two foreign models ([`gdsf-picyml`](gdsf-picyml.md),
 [`gdsf-dschematic`](gdsf-dschematic.md)) and produces a `CircuitFile` plus a
@@ -179,7 +179,7 @@ composition of a circuit as data, used by a host's circuit realization and
 
 ## Lowering
 
-Both formats become gdsf's one form:
+Both formats become gdsfactory10's one form:
 
 - **Instances** — `component` (a nested spec's head name) resolves through the
   resolver to a project qualified name, else the written name is kept. The
@@ -210,7 +210,7 @@ Neither format has a schematic placement, so one source seeds two facets:
   seeds **both** the schematic and the layout facet. A placement with only a
   `rotation` or only a bool `mirror` applies at the origin, as gdsfactory's
   does; only a placement that asks for nothing is ignored. A port-name
-  `mirror` (`mirror: o1`) is an axis gdsf does not carry: the instance is
+  `mirror` (`mirror: o1`) is an axis gdsfactory10 does not carry: the instance is
   listed in `relative_placements`, and the rest of the placement applies
   unmirrored;
 - a **root** — never moved by a connection and without an explicit placement —

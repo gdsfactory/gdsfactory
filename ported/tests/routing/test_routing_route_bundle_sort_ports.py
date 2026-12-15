@@ -9,7 +9,7 @@ import gdsfactory as gf
 
 @pytest.mark.accepted_divergence(
     "`Route.length` is the routed `gf.Spine`'s polyline length in microns "
-    "(gdsf routes return a Spine, `specs/gdsf-python.md`); gdsfactory's "
+    "(gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's "
     "recorded YAML expects dbu"
 )
 def test_route_bundle_sort_ports(

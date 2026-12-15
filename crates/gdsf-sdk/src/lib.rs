@@ -1,4 +1,4 @@
-//! The `gdsf` SDK.
+//! The `gdsfactory10` SDK.
 //!
 //! The ergonomic, user-facing layer over the store. A [`Project`] wraps the
 //! on-disk store; [`Session`] reads a consistent snapshot and [`Transaction`]

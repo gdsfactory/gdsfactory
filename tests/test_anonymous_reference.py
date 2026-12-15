@@ -3,7 +3,7 @@
 A bare in-memory child is a real placement, but it has no
 factory, so a netlist can only remember it by content address and a consumer
 cannot rebuild it.
-gdsf warns at **every** such placement, however deep in the hierarchy, so the
+gdsfactory10 warns at **every** such placement, however deep in the hierarchy, so the
 hole never appears silently; a factory-built child is silent.
 """
 

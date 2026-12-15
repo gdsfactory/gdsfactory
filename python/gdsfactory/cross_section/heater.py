@@ -75,7 +75,7 @@ def strip_heater_metal_undercut(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.
@@ -179,7 +179,7 @@ def strip_heater_metal(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.
@@ -272,7 +272,7 @@ def strip_heater_doped(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.
@@ -407,7 +407,7 @@ def rib_heater_doped(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.
@@ -550,7 +550,7 @@ def rib_heater_doped_via_stack(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.

@@ -156,11 +156,11 @@ entry — the convention gdsfactory uses. An entry is a map with the port's
 `port_type` (the port's `port_type`, written unless it is `unspecified`, and
 read back into the domain and `info`). The
 `cross_section` text is the leaf a PDK looks up
-(`demo.xsections.strip` is written `strip`). gdsf adds its own under the
-entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsf
-port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsf records it as
+(`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
+entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
+port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
-`ingest` reads the entry back. A foreign entry with none of gdsf's keys still
+`ingest` reads the entry back. A foreign entry with none of gdsfactory10's keys still
 imports: gdsfactory writes its `cross_section` as the key of a layout-level
 `kfactory:cross_section:<name>` entry (a map with the `width` in database
 units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
@@ -264,7 +264,7 @@ Rust-first and in memory.
   the reference. `ParamType::Layer` is a **layer spec**: it
   accepts a `Str` (a layer-map name) or a `Sequence` (a `(layer, datatype)`
   pair), and rejects a float, a bool or a bare `Int` — gdsfactory's KLayout
-  layer index, which gdsf does not have; it
+  layer index, which gdsfactory10 does not have; it
   is the last variant, so a stored `ParamSpec.ty` of an older type still
   decodes. A reference is symbolic — it carries no key — but its
   nested `params` fold into `Params::canonical_bytes`, so a changed bound value

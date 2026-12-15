@@ -60,7 +60,7 @@ def _make_record(rev: str, date: str, lib_disk: float) -> dict:
 
 
 def _make_older_record(rev: str, date: str) -> dict:
-    """A record from before the benchmark timed only the SDK: upstream
+    """A record from before the benchmark timed only the SDK: gdsfactory9
     timings, an equivalence map, no build map, storages as a list."""
     record = _make_record(rev, date, 300.0)
     del record["build"], record["gdsf_version"]
@@ -116,7 +116,7 @@ def test_export_benchmarks_site(tmp_path: Path) -> None:
     assert latest["metrics"]["cells_cold"] == {"gdsf_ms": 0.5, "gdsf_ram_ms": 0.4}
     assert latest["metrics"]["cells_hit"] == {"gdsf_ms": 0.05, "gdsf_ram_ms": 0.04}
 
-    # An older record's upstream timings and equivalence map are ignored; its
+    # An older record's gdsfactory9 timings and equivalence map are ignored; its
     # own timings stay in the history.
     older = payload["records"][0]
     assert older["build"] == {}

@@ -25,7 +25,7 @@ run under Pyodide.
 
 ## Helpers
 
-- `simplify_cell_name(name)` — strip a gdsf store key (`<name>$<16 hex>`) or a
+- `simplify_cell_name(name)` — strip a gdsfactory10 store key (`<name>$<16 hex>`) or a
   content address (`<name>@<16 hex>`), then a `_gdsfactory` tail and the first
   `_Uppercase` parameter suffix: the same simplification extraction applies, so
   a projected component name matches a layout cell. Stripping the hash is what

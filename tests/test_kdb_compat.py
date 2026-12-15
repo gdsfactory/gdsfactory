@@ -1,6 +1,6 @@
 """The simple klayout value types are a compatibility tier.
 
-`gf.kdb` returns the plain values gdsf's APIs take for `Box`/`DBox`,
+`gf.kdb` returns the plain values gdsfactory10's APIs take for `Box`/`DBox`,
 `Trans`/`DTrans`, `Point`/`DPoint` and `Polygon`/`DPolygon`; the engine types
 still raise. Runs under `just python-test`.
 

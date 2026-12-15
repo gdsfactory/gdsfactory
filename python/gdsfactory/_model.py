@@ -19,7 +19,7 @@ _DEFAULT_ENGINE = "circulox"
 
 @dataclass(frozen=True)
 class ModelDecl:
-    """One `@gdsf.model` declaration, as recorded in this process."""
+    """One `@gdsfactory.model` declaration, as recorded in this process."""
 
     #: The qualified name (`module.qualname`), the definition a binding names.
     name: str
@@ -61,7 +61,7 @@ def model(
 ):
     """Declare a model for an engine.
 
-    Use `@gdsf.model(engine="circulox")` or, bare, `@gdsf.model`. `engine` names the
+    Use `@gdsfactory.model(engine="circulox")` or, bare, `@gdsfactory.model`. `engine` names the
     engine whose model convention the function follows; `name` overrides the
     qualified name (by default `module.qualname`). `cells=[...]` links the model
     to cells and `ports={name: stub}` declares the model's ports (a promise gdsfactory10
@@ -81,7 +81,7 @@ def model(
             source=source,
         )
     if not callable(func):
-        raise TypeError(f"@gdsf.model expects a function, got {type(func).__name__}")
+        raise TypeError(f"@gdsfactory.model expects a function, got {type(func).__name__}")
     if source not in (None, "voltage", "current", "optical_field"):
         raise ValueError("model source must be voltage, current or optical_field")
     qualified = name or f"{func.__module__}.{func.__qualname__}"
@@ -118,7 +118,7 @@ def model(
 
 
 def models(engine: str | None = None) -> list[ModelDecl]:
-    """The `@gdsf.model` declarations made in this process, by qualified name,
+    """The `@gdsfactory.model` declarations made in this process, by qualified name,
     optionally only those of one engine."""
     with _lock:
         declarations = list(_models.values())

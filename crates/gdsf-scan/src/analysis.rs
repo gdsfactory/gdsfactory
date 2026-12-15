@@ -1,4 +1,4 @@
-//! One Python file's analysis, from one parse: the gdsf definitions it
+//! One Python file's analysis, from one parse: the gdsfactory10 definitions it
 //! declares (`@cell`, `@xsection`, `@materializer`) and the module names its
 //! import statements name.
 
@@ -106,7 +106,7 @@ pub struct MaterializerDef {
 }
 
 /// A port a model declares: its name and, when given, the
-/// schematic stub as written — the source text of the value, which gdsf
+/// schematic stub as written — the source text of the value, which gdsfactory10
 /// records and draws but never interprets.
 ///
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -114,7 +114,7 @@ pub struct ModelPort {
     /// Port name, the mapping's key.
     pub name: String,
     /// The declared stub, as source text (`(0, 0, 180)`), or `None` when the
-    /// value was not a literal gdsf can record.
+    /// value was not a literal gdsfactory10 can record.
     pub placement: Option<String>,
 }
 
@@ -362,7 +362,7 @@ fn module_aliases(body: &[Stmt]) -> BTreeMap<String, String> {
                     } else {
                         // A plain `import a.b` binds `a`; its attributes are
                         // read through that name. `import gdsfactory` therefore
-                        // makes `gdsfactory.cross_section.X` a read on `gdsf`.
+                        // makes `gdsfactory.cross_section.X` a read on `gdsfactory`.
                         let name = alias.name.to_string();
                         let top = name.split('.').next().unwrap_or(&name).to_owned();
                         self.0.insert(top.clone(), top);
@@ -391,7 +391,7 @@ fn attribute_reads(body: &[Stmt], aliases: &BTreeMap<String, String>) -> Vec<(St
             if let Expr::Attribute(_) = expr {
                 // The whole chain from the handle: `gdsfactory.cross_section.X`
                 // names symbol `X` on module `gdsfactory.cross_section`, not
-                // `cross_section` on `gdsf`. The resolver peels the longest
+                // `cross_section` on `gdsfactory`. The resolver peels the longest
                 // module prefix off the recorded name.
                 let mut attributes: Vec<&str> = Vec::new();
                 let mut node = expr;
@@ -444,7 +444,7 @@ fn attribute_reads(body: &[Stmt], aliases: &BTreeMap<String, String>) -> Vec<(St
 /// Whether `source` declares a top-level name for `kind` — the structural rule,
 /// generalised to a project's whole tech (its layer
 /// map, its stack, its views) — as a call
-/// (`LAYER = LayerMap(...)`) or as upstream's class body
+/// (`LAYER = LayerMap(...)`) or as gdsfactory9's class body
 /// (`class LAYER(LayerMap): …`).
 ///
 /// A module that only re-exports (`from myproject.tech import LAYER`) has no
@@ -459,7 +459,7 @@ pub fn declaration_in(source: &str, kind: &str) -> bool {
 
 fn suite_declares_kind(suite: &[Stmt], kind: &str) -> bool {
     suite.iter().any(|statement| match statement {
-        // Upstream's class form: `class LAYER(LayerMap):`. The base is
+        // gdsfactory9's class form: `class LAYER(LayerMap):`. The base is
         // read by name, so an aliased base hides the declaration as an aliased
         // callee does.
         Stmt::ClassDef(class) => class

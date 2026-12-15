@@ -133,7 +133,7 @@ pub enum ProcessEntry {
     /// The materials, by name.
     ///
     Materials(BTreeMap<String, Material>),
-    /// A kind gdsf does not model yet (constants, routing strategies), as its
+    /// A kind gdsfactory10 does not model yet (constants, routing strategies), as its
     /// canonical JSON value.
     Json(serde_json::Value),
 }

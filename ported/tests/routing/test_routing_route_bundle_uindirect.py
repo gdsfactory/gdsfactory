@@ -11,7 +11,7 @@ from gdsfactory.typings import AngleInDegrees, Delta, Layer
 
 @pytest.mark.accepted_divergence(
     "`Route.length` is the routed `gf.Spine`'s polyline length in microns "
-    "(gdsf routes return a Spine, `specs/gdsf-python.md`); gdsfactory's "
+    "(gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's "
     "recorded YAML expects dbu"
 )
 def test_connect_bundle_u_indirect(

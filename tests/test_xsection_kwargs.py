@@ -1,6 +1,6 @@
-"""A gdsfactory `xsection` argument gdsf does not honor is accepted and dropped.
+"""A gdsfactory `xsection` argument gdsfactory10 does not honor is accepted and dropped.
 
-The root `gdsf.xsection` carries a `@mirrors` declaration,
+The root `gdsfactory.xsection` carries a `@mirrors` declaration,
 so `@xsection(xs_container=…)` (and a downstream extension's `xs_default_mapping`)
 warn instead of raising `TypeError`. Runs under `just python-test`.
 """

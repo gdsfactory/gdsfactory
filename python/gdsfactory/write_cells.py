@@ -1,7 +1,7 @@
 """gdsfactory10's mirror of gdsfactory9's ``write_cells.py``.
 
 Writes each cell of a GDS into its own file. gdsfactory9 walks a KLayout layout;
-gdsfactory10 reads every cell with `gdsf.read_gds` and writes each with `write_gds`.
+gdsfactory10 reads every cell with `gdsfactory.read_gds` and writes each with `write_gds`.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ add_ports_electrical = partial(
 add_ports = gf.compose(add_ports_optical, add_ports_electrical)
 
 """
-"""The import script's header, as gdsfactory's (gdsf instead of gdsfactory)."""
+"""The import script's header, as in gdsfactory9."""
 
 
 @mirrors("gdsfactory.write_cells.get_script")
@@ -148,7 +148,7 @@ def _write_each(gdspath, dirpath):
         components = read_gds(str(gdspath))
     except Exception as error:
         # gdsfactory wraps a read failure in a `RuntimeError` after cleaning up
-        # its temp layout; gdsf reads all cells at once and has no temp layout.
+        # its temp layout; gdsfactory10 reads all cells at once and has no temp layout.
         raise RuntimeError(f"failed to read {gdspath}: {error}") from error
     dirpath = pathlib.Path(dirpath or pathlib.Path.cwd()).absolute()
     dirpath.mkdir(exist_ok=True, parents=True)

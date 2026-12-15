@@ -1,4 +1,4 @@
-"""Regression tests for component parameters gdsf once refused.
+"""Regression tests for component parameters gdsfactory10 once refused.
 
 These live in their own module: `test_gdsf.py` declares helper cells named
 after library cells (its `bend_euler`), and the store's closest-to-caller
@@ -65,7 +65,7 @@ def test_a_degenerate_path_sweeps_to_nothing() -> None:
     raised `IndexError`, then `ZeroDivisionError`, where the pinned gdsfactory
     returns an empty component with its two ports at the path's end. It then
     found the sliver: `bend_s_offset(offset=54.336, npoints=2)` swept one
-    zero-width polygon where upstream has none.
+    zero-width polygon where gdsfactory9 has none.
     """
     store = os.path.join(tempfile.mkdtemp(), "degenerate.gdsf")
     gf.open_store(store)
@@ -76,7 +76,7 @@ def test_a_degenerate_path_sweeps_to_nothing() -> None:
         assert set(component.ports.names()) >= {"o1", "o2"}, kwargs
 
     # Its middle straight does not rescue it: a 2-point path is still the same
-    # two distinct points, so upstream draws nothing here either (checked
+    # two distinct points, so gdsfactory9 draws nothing here either (checked
     # against the oracle), and a normal S-bend is unchanged.
     assert len(gf.components.bend_s_offset(offset=40.0, npoints=2).get_polygons()) == 0
     assert len(gf.components.bend_s_offset(offset=40.0).get_polygons()) == 1
@@ -89,7 +89,7 @@ def test_straight_array_keeps_the_reference_port_order() -> None:
     A `Ports` view iterates in insertion order, and `route_fiber_array` pairs
     its fanned-out fibers with the routed component's ports in exactly that
     order, so re-adding in the naming order renumbers `grating_coupler_tree`'s
-    grating ports away from upstream's (its `identical` parity check is what
+    grating ports away from gdsfactory9's (its `identical` parity check is what
     caught it). The names themselves must still follow the clockwise
     convention: `o1` bottom-left, up the west side, down the east side.
     """

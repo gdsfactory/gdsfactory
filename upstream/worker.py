@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The upstream reference oracle.
+"""The gdsfactory9 reference oracle.
 
-Runs **inside the upstream environment** (`upstream/.venv`, `just upstream`) and
+Runs **inside the gdsfactory9 environment** (`upstream/.venv`, `just upstream-venv`) and
 is launched as a subprocess by `upstream/upstream.py`. It is never imported into
 the SDK process: after the import-root rename both SDKs are `gdsfactory`, so
 they cannot share one interpreter.
@@ -57,12 +57,12 @@ def _required(value) -> list[str]:
 
 
 def _factories(gf) -> dict:
-    """Each upstream cell factory by name: `(dotted path, callable)`.
+    """Each gdsfactory9 cell factory by name: `(dotted path, callable)`.
 
-    A `gdsfactory.components` export wins. A cell upstream defines but does not
+    A `gdsfactory.components` export wins. A cell gdsfactory9 defines but does not
     export (`coupler_bent_half` in `couplers/coupler_bent.py`) is found in its
     module; a private helper (`_bendu_double`) answers to its bare name when no
-    public cell has it, since gdsf exports such helpers as cells.
+    public cell has it, since gdsfactory10 exports such helpers as cells.
     """
     import inspect
     import pkgutil
@@ -79,7 +79,7 @@ def _factories(gf) -> dict:
     for info in pkgutil.walk_packages(gf.components.__path__, "gdsfactory.components."):
         try:
             module = importlib.import_module(info.name)
-        except Exception:  # noqa: BLE001 -- a module upstream cannot import has no cells
+        except Exception:  # noqa: BLE001 -- a module gdsfactory9 cannot import has no cells
             continue
         for name, value in sorted(vars(module).items()):
             if not usable(name, value) or getattr(value, "__module__", info.name) != info.name and not hasattr(value, "func"):
@@ -151,9 +151,9 @@ def main() -> int:
         return 0
 
     if request.get("signatures"):
-        # Each upstream cell factory, its dotted path and the parameters it
-        # requires (no default), so the SDK side can tell a cell upstream lacks
-        # from one it cannot build bare, without importing upstream itself.
+        # Each gdsfactory9 cell factory, its dotted path and the parameters it
+        # requires (no default), so the SDK side can tell a cell gdsfactory9 lacks
+        # from one it cannot build bare, without importing gdsfactory9 itself.
         import gdsfactory as gf
 
         factories = _factories(gf)
@@ -164,9 +164,9 @@ def main() -> int:
         return 0
 
     if "exec" in request:
-        # Run one notebook cell's upstream half in a fresh namespace and return
+        # Run one notebook cell's gdsfactory9 half in a fresh namespace and return
         # its last expression as JSON. The comparison notebooks are written for
-        # a single kernel; this is how they obtain the upstream half now that
+        # a single kernel; this is how they obtain the gdsfactory9 half now that
         # both SDKs are `gdsfactory`.
         import gdsfactory as gf
 
@@ -206,7 +206,7 @@ def _boot_gdsfactory():
     import kfactory as kf
 
     kf.config.write_kfactory_settings = False
-    # The generic PDK is upstream's standing process; activate it like the
+    # The generic PDK is gdsfactory9's standing process; activate it like the
     # comparison scripts do.
     try:
         gf.gpdk.PDK.activate()

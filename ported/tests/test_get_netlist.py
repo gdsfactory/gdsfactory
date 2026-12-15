@@ -10,7 +10,7 @@ import pytest
 import gdsfactory as gf
 from gdsfactory.get_netlist import PortCenterMatcher, SmartPortMatcher
 
-try:  # gdsf's namer set and its private helpers
+try:  # gdsfactory10's namer set and its private helpers
     from gdsfactory.get_netlist import _flip_port, legacy_namer
 except Exception:
     _flip_port, legacy_namer = None, None
@@ -19,7 +19,7 @@ except Exception:
 
 @pytest.mark.parametrize("integer", [False, True])
 @pytest.mark.parametrize("offset", [0.0, 0.1])
-@pytest.mark.decided("decided: gdsf does not expose the private `_flip_port` or gdsfactory's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
+@pytest.mark.decided("decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
 def test_flip_port_preserves_cross_section(
     kcl: kf.KCLayout, integer: bool, offset: float
 ) -> None:
@@ -49,7 +49,7 @@ def test_flip_port_preserves_cross_section(
     assert kcl.cross_sections.cross_sections == registered
 
 
-@pytest.mark.decided("decided: gdsf does not expose the private `_flip_port` or gdsfactory's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
+@pytest.mark.decided("decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
 def test_netlist_simple_width_mismatch_throws_error() -> None:
     c = gf.Component()
     c1 = c << gf.components.straight(length=1, width=1)
@@ -61,7 +61,7 @@ def test_netlist_simple_width_mismatch_throws_error() -> None:
         c.get_netlist()
 
 
-@pytest.mark.decided("decided: gdsf does not expose the private `_flip_port` or gdsfactory's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
+@pytest.mark.decided("decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
 def test_get_netlist_close_enough_fails() -> None:
     """Move connection 1nm outwards."""
     c = gf.Component()
@@ -74,7 +74,7 @@ def test_get_netlist_close_enough_fails() -> None:
     assert len(links) == 0
 
 
-@pytest.mark.skip(reason="decided: gdsf does not expose the private `_flip_port` or gdsfactory's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
+@pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
 def test_get_netlist_close_enough_orthogonal_fails() -> None:
     c = gf.Component()
     i1 = c.add_ref(gf.components.straight(), "i1")
@@ -86,7 +86,7 @@ def test_get_netlist_close_enough_orthogonal_fails() -> None:
     assert len(links) == 0
 
 
-@pytest.mark.skip(reason="decided: gdsf does not expose the private `_flip_port` or gdsfactory's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
+@pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9)")
 def test_get_netlist_electrical_different_widths() -> None:
     """Move connection 1nm inwards."""
     c = gf.Component()

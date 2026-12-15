@@ -65,7 +65,7 @@ def _resolve_factory(name: str) -> Callable[..., Any]:
     return factory
 
 nm = 1e-3
-"""One nanometer, in the micron units gdsf geometry uses."""
+"""One nanometer, in the micron units gdsfactory10 geometry uses."""
 
 
 @dataclass
@@ -258,7 +258,7 @@ class Pdk:
     port_cross_sections: dict[tuple[int, int], Any] = field(default_factory=dict)
     layer_transitions: dict[Any, Any] = field(default_factory=dict)
     connectivity: Sequence[Any] = ()
-    #: The database unit the PDK declares, as gdsfactory's ``Pdk.dbu``. gdsf's
+    #: The database unit the PDK declares, as gdsfactory9's ``Pdk.dbu``. gdsfactory10's
     #: grid is the project's `[tool.gdsfactory.units] dbu`;
     #: this is a compatibility read, and `activate` reports a mismatch rather
     #: than applying it.

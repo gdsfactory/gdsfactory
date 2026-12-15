@@ -92,19 +92,19 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.cell` | function | semi-ported | removed: add_port_layers (gdsfactory10 has no netlist layer mapping; draw port markers with `add_pins` / `create_pin`), cache (the store is the cache), debug_names (gdsfactory10 names a cell <module>.<leaf>, not by its parameters), drop_params (gdsfactory10 keys an artifact by every declared parameter; dropping one would collapse distinct calls onto one artifact), info (set `component.info` in the cell body; gdsfactory10 keeps one place for a cell's info), layout_cache (the store is the cache), lvs_equivalent_ports (gdsfactory10 has no factory registry (kfactory's `kcl.factories`) to record it on), overwrite_existing (the store is the cache), schematic_function (gdsfactory10's schematic is a circuit file (`schematic=`), not a function), set_name (the store names a cell from its artifact; an unnamed cell has no gdsfactory10 meaning), set_settings (the store records every call's parameters as the component's settings), snap_ports (gdsfactory10 keeps exact port centres; snapping happens when GDS is written), with_module_name (gdsfactory10 already qualifies a cell name with its module) |
 | `gdsfactory.cell_with_module_name` | function | fully ported | gdsfactory9's `cell_with_module_name`; gdsfactory10's `cell` already qualifies. |
 | `gdsfactory.clear_cache` | function | semi-ported |  |
-| `gdsfactory.cli.Migration` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.app` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.diff` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.from_updk_command` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.gds_diff` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.install_git_diff` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.install_klayout_genericpdk` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.layermap_to_dataclass` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.merge_gds` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.show` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.version` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.watch` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
-| `gdsfactory.cli.write_cells` | - | removed | gdsf has its own command line (`gdsf`); it ships in a separate distribution |
+| `gdsfactory.cli.Migration` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.app` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.diff` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.from_updk_command` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.gds_diff` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.install_git_diff` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.install_klayout_genericpdk` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.layermap_to_dataclass` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.merge_gds` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.show` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.version` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.watch` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
+| `gdsfactory.cli.write_cells` | - | removed | The `gdsf` command line for gdsfactory10 ships in a separate distribution |
 | `gdsfactory.component.AddPortError` | class | fully ported | Raised when adding a port fails (gdsfactory9's ``AddPortError``). |
 | `gdsfactory.component.Component` | class | fully ported | [`gdsf_sdk::Component`], which holds the geometry, ports and references |
 | `gdsfactory.component.ComponentAllAngle` | class | fully ported | [`gdsf_sdk::Component`], which holds the geometry, ports and references |
@@ -116,7 +116,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.component.boolean_operations` | value | fully ported | dict() -> new empty dictionary |
 | `gdsfactory.component.boolean_or` | function | semi-ported | alternative: region1->component1, region2->component2 |
 | `gdsfactory.component.boolean_xor` | function | semi-ported | alternative: region1->component1, region2->component2 |
-| `gdsfactory.component.cell_without_validator` | function | fully ported | gdsfactory9's `cell_without_validator`; forwards to `gdsf.cell`. |
+| `gdsfactory.component.cell_without_validator` | function | fully ported | gdsfactory9's `cell_without_validator`; forwards to `gdsfactory.cell`. |
 | `gdsfactory.component.container` | function | fully ported | A new component holding a reference to `component`, as gdsfactory9's. |
 | `gdsfactory.component.copy` | function | semi-ported |  |
 | `gdsfactory.component.ensure_tuple_of_tuples` | function | fully ported | Points as a tuple of `(x, y)` tuples, as gdsfactory9's. |
@@ -833,7 +833,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.waveguides.wire.wire_corner_sections` | function | fully ported | Returns 90 degrees electrical corner wire, where all cross_section sections properly represented. |
 | `gdsfactory.config` | value | fully ported | gdsfactory10's mirror of gdsfactory9's ``config.py``. |
 | `gdsfactory.config.CONF` | value | fully ported | gdsfactory9's global ``CONF`` as a permissive namespace gdsfactory10 never reads. |
-| `gdsfactory.config.Config` | - | removed | gdsfactory10 has no global config; open a store with gdsf.open_store / gdsfactory.build and keep settings with the project |
+| `gdsfactory.config.Config` | - | removed | gdsfactory10 has no global config; open a store with gdsfactory.open_store / gdsfactory.build and keep settings with the project |
 | `gdsfactory.config.ErrorType` | class | fully ported | Whether a bend-radius violation raises, warns or is ignored (gdsfactory9's). |
 | `gdsfactory.config.GDSDIR_TEMP` | - | removed | gdsfactory10 has no fixed temp directory; the store chooses its own |
 | `gdsfactory.config.PATH` | - | removed | gdsfactory10 has no global path set; the project and store own their paths |
@@ -1260,8 +1260,8 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.read.from_np.compute_area_signed` | function | fully ported | The signed area of a ring (>= 0 is counter-clockwise), as gdsfactory9's. |
 | `gdsfactory.read.from_np.from_image` | function | fully ported | A component from an image file, as gdsfactory9's `from_image`. |
 | `gdsfactory.read.from_np.from_np` | function | fully ported | A component from a 2D ndarray, as gdsfactory9's `from_np`. |
-| `gdsfactory.read.from_updk` | - | removed | gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the uPDK (OpenEPDA) importer is not carried |
-| `gdsfactory.read.from_updk.from_updk` | - | removed | gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the uPDK (OpenEPDA) importer is not carried |
+| `gdsfactory.read.from_updk` | - | removed | gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the uPDK (OpenEPDA) importer is not carried |
+| `gdsfactory.read.from_updk.from_updk` | - | removed | gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the uPDK (OpenEPDA) importer is not carried |
 | `gdsfactory.read.from_yaml` | function | fully ported | A component from a `.pic.yml` netlist, as gdsfactory9's `from_yaml`. |
 | `gdsfactory.read.from_yaml.ConnectionsByTransformedInst` | function | fully ported | dict() -> new empty dictionary |
 | `gdsfactory.read.from_yaml.LabelInstanceFunction` | class | fully ported | Protocol for labelling an instance, as gdsfactory9's. |
@@ -1272,7 +1272,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.read.from_yaml.mirror` | value | fully ported | str(object='') -> str |
 | `gdsfactory.read.from_yaml.mirror_demo` | value | fully ported | str(object='') -> str |
 | `gdsfactory.read.from_yaml.pad_array` | value | fully ported | str(object='') -> str |
-| `gdsfactory.read.from_yaml.place` | - | removed | the `.pic.yml` importer is Rust (gdsf.read.from_yaml); the Python placement helper is obsolete |
+| `gdsfactory.read.from_yaml.place` | - | removed | the `.pic.yml` importer is Rust (gdsfactory.read.from_yaml); the Python placement helper is obsolete |
 | `gdsfactory.read.from_yaml.port_array_electrical` | value | fully ported | str(object='') -> str |
 | `gdsfactory.read.from_yaml.port_array_electrical2` | value | fully ported | str(object='') -> str |
 | `gdsfactory.read.from_yaml.port_array_optical` | value | fully ported | str(object='') -> str |
@@ -1319,7 +1319,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.read.import_gds.import_gds_with_conflicts` | function | fully ported | Read a layout file, as gdsfactory9's ``import_gds_with_conflicts``. |
 | `gdsfactory.read.import_gds.kcell_to_component` | - | removed | gdsfactory10 has no kfactory cell; imported GDS comes back as gdsfactory10 components |
 | `gdsfactory.read.import_gds_multiple_top_cells` | function | semi-ported | removed: rename_duplicated_cells (KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory9 reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with), skip_new_cells (KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory9 reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with) |
-| `gdsfactory.routing` | value | fully ported | `gdsf.routing`: the gdsfactory9 routers as a spine plus a materializer. |
+| `gdsfactory.routing` | value | fully ported | `gdsfactory.routing`: the gdsfactory9 routers as a spine plus a materializer. |
 | `gdsfactory.routing.LoopPosition` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |
 | `gdsfactory.routing.LoopSide` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |
 | `gdsfactory.routing.PathLengthConfig` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |

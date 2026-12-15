@@ -8,8 +8,8 @@ without a browser:
     uv run python scripts/docs-check-exec.py docs/guide/geometry.md
 
 Each block is written to a real file before `exec`, so `inspect.getsource`
-(which gdsf's `@cell` uses) and tracebacks work. A minimal `IPython.display`
-shim captures the PNGs `gdsf.plot` shows. Exits non-zero on the first error.
+(which gdsfactory10's `@cell` uses) and tracebacks work. A minimal `IPython.display`
+shim captures the PNGs `gdsfactory.plot` shows. Exits non-zero on the first error.
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@ just bench-compare benchmarks/A.json benchmarks/B.json
 ```
 
 The benchmark environment is this directory's uv project (`uv sync` here). It
-does not use the upstream oracle.
+does not use the gdsfactory9 oracle.
 
 ## Records
 
@@ -20,7 +20,7 @@ A record is written to `benchmarks/<commit>[-dirty].json`, a scratch file.
 CI is what publishes records: every `main` run uploads its record to the shared
 S3 prefix, where records are the source of truth. A developer's run stays
 scratch. The gate's baseline and `bench-compare`'s history read that prefix.
-Older records that also hold upstream timings still compare: only the
+Older records that also hold gdsfactory9 timings still compare: only the
 `gdsf/...` timings are read.
 
 ## The gate's fast mode

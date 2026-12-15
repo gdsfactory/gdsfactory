@@ -869,11 +869,11 @@ fn collect_site_packages(venv_root: &Path, out: &mut Vec<PathBuf>) {
 /// (amended). Candidate packages come **only** from what
 /// the project's scanned modules import (`project_imports`, plus
 /// `gdsfactory`/`gdsf` itself): a package merely declared in `pyproject.toml`
-/// is not scanned. A candidate is scanned only when it belongs to the gdsf
+/// is not scanned. A candidate is scanned only when it belongs to the gdsfactory10
 /// ecosystem — it is `gdsfactory`/`gdsf`/`kfactory`, declares a requirement on
 /// one of them, or is an editable/path install (see [`is_gdsf_ecosystem`]).
 /// This keeps the scan off the scientific packages a project imports
-/// (`numpy`, `jax`, …), which cannot contribute gdsf artifacts anyway.
+/// (`numpy`, `jax`, …), which cannot contribute gdsfactory10 artifacts anyway.
 #[must_use]
 pub fn discover_venv_libraries(
     project_root: &Path,
@@ -911,7 +911,7 @@ pub fn discover_venv_libraries(
     // 2. `gdsfactory` / `gdsf` itself
     // Declared-but-never-imported dependencies are deliberately **not** seeded:
     // a project's `dev`/`docs` groups pull in trees that can never contain a
-    // gdsf artifact.
+    // gdsfactory10 artifact.
     let mut queue: VecDeque<String> = VecDeque::new();
     let mut seen_dists: BTreeSet<String> = BTreeSet::new();
     let mut seen_dirs: BTreeSet<PathBuf> = BTreeSet::new();
@@ -1027,7 +1027,7 @@ pub fn discover_venv_libraries(
             }
 
             // Transitive PDK dependencies: only follow out of packages that
-            // actually qualified as gdsf libraries.
+            // actually qualified as gdsfactory10 libraries.
             for req in &cached.dist_dependencies {
                 if !seen_dists.contains(req) {
                     queue.push_back(req.clone());
@@ -1230,8 +1230,8 @@ fn scan_dependency_package(
     entry
 }
 
-/// Whether an installed distribution belongs to the gdsf ecosystem and can
-/// therefore contribute definition libraries: the frameworks a gdsf PDK is
+/// Whether an installed distribution belongs to the gdsfactory10 ecosystem and can
+/// therefore contribute definition libraries: the frameworks a gdsfactory10 PDK is
 /// built on, or a distribution that declares a requirement on one.
 ///
 /// This is the cheap gate that keeps `discover_venv_libraries` from walking and

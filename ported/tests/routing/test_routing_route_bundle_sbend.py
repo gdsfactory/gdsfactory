@@ -6,8 +6,8 @@ import gdsfactory as gf
 
 
 @pytest.mark.skip(
-    reason="decided: gdsf's `CrossSection`/`Port` carry no electrical kind, so an "
-    "s-bend's ports are named `o1`/`o2` rather than gdsfactory's "
+    reason="decided: gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so an "
+    "s-bend's ports are named `o1`/`o2` rather tha gdsfactory's "
     "`e1`/`e2` and the electrical route cannot connect — a profile-model "
     "re-model"
 )

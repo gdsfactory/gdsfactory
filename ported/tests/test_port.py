@@ -8,7 +8,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf derives `Port.info` from the port's cross-section reference rather than storing a writable map on the port model (a re-model)"
+    "gdsfactory10 derives `Port.info` from the port's cross-section reference rather than storing a writable map on the port model (a re-model)"
 )
 def test_add_port_preserves_info() -> None:
     """Component.add_port(port=...) must keep the source port's info (#4554)."""

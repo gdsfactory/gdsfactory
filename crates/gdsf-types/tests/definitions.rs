@@ -252,7 +252,7 @@ fn a_layer_parameter_takes_a_name_or_a_pair() {
     assert!(ParamType::Layer.accepts(&ParamValue::None));
     assert!(
         !ParamType::Layer.accepts(&ParamValue::Int(3)),
-        "a bare int is gdsfactory's KLayout layer index, which gdsf does not have"
+        "a bare int is gdsfactory9's KLayout layer index, which gdsfactory10 does not have"
     );
     assert!(!ParamType::Layer.accepts(&ParamValue::Float(1.0)));
     assert!(!ParamType::Layer.accepts(&ParamValue::Bool(true)));

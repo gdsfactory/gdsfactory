@@ -153,7 +153,7 @@ def my_mzi():
 
     // Fake .venv site-packages with:
     // 1. `cspdk` (imported, declares gdsfactory -> scanned, 2 tech subpackages)
-    // 2. `pytz` (imported, NOT gdsf ecosystem -> gated out even though it
+    // 2. `pytz` (imported, NOT gdsfactory10 ecosystem -> gated out even though it
     //    declares fake tech, the documented gate: a PDK declares its framework)
     // 3. `unused_pdk` (NOT declared or imported -> never scanned)
     let sp = ".venv/lib/python3.12/site-packages";

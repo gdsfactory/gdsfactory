@@ -1,6 +1,6 @@
 """gdsfactory10's mirror of gdsfactory9's ``technology/layer_views.py``.
 
-The views are a **Rust** type now: ``gdsf._gdsf.LayerViews``,
+The views are a **Rust** type now: ``gdsfactory._gdsf.LayerViews``,
 ``LayerView``, ``HatchPattern`` and ``LineStyle``, exposed through PyO3 with
 their JSON/YAML/``.lyp`` codecs and source rendering. This module re-exports
 them.

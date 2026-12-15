@@ -6,7 +6,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Port.width` is microns (gdsfactory's is dbu) and `route_width` "
+    "gdsfactory10's `Port.width` is microns (gdsfactory9's is dbu) and `route_width` "
     "is not honored — the route width comes from the cross-section (a "
     "documented re-model)"
 )

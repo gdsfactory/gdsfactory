@@ -11,7 +11,7 @@ import aenum
 from gdsfactory.technology import LayerViews
 try:
     from gdsfactory.technology.klayout_tech import KLayoutTechnology
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     KLayoutTechnology = None
 from gdsfactory.technology.layer_views import LayerView
 

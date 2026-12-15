@@ -1,8 +1,8 @@
 # SDK notebooks
 
-Standalone Jupyter notebooks demonstrating and exploring the `gdsf` Python SDK
+Standalone Jupyter notebooks demonstrating and exploring the `gdsfactory10` Python SDK
 (`import gdsfactory as gf`). Every notebook runs against the SDK alone — no
-upstream oracle or external project package required.
+gdsfactory9 oracle or external project package required.
 
 Execution counts and outputs are cleared in git; rerun the cells in Jupyter to
 see plots and measurements.

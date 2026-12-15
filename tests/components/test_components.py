@@ -92,7 +92,7 @@ def get_component_with_defaults(name: str) -> gf.Component:
 
 
 # Components whose GDS differs from the reference only at rounding scale: an
-# XOR sliver thinner than gdsfactory's `difftest` tolerance (gdsf
+# XOR sliver thinner tha gdsfactory9's `difftest` tolerance (gdsfactory10
 # snaps and rounds independently of gdsfactory, so a joint's two sides do
 # not always land on the same database units). gdsfactory's own `difftest`
 # rejects slivers by default, so these are recorded divergences, not passes.
@@ -147,7 +147,7 @@ def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
         if not ref.exists():
             pytest.skip(
                 "accepted-divergence: the reference differs only by a rounding-scale "
-                "XOR sliver: gdsf rounds geometry independently of gdsfactory, and "
+                "XOR sliver: gdsfactory10 rounds geometry independently of gdsfactory, and "
                 "gdsfactory's difftest rejects slivers by default"
             )
         try:
@@ -155,7 +155,7 @@ def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
         except GeometryDifference:
             pytest.skip(
                 "accepted-divergence: the reference differs only by a rounding-scale "
-                "XOR sliver: gdsf rounds geometry independently of gdsfactory, and "
+                "XOR sliver: gdsfactory10 rounds geometry independently of gdsfactory, and "
                 "gdsfactory's difftest rejects slivers by default"
             )
         pytest.fail(

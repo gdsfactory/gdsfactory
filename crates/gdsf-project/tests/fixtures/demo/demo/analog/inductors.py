@@ -1,5 +1,5 @@
 #: `spiral_inductor` is implemented at `gdsfactory.components.spirals.spiral_inductor`
-#: (its upstream home); re-export it lazily so importing this module does not
+#: (its gdsfactory9 home); re-export it lazily so importing this module does not
 #: pull the whole spirals category.
 __all__ = ["spiral_inductor"]
 

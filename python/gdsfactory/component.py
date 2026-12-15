@@ -25,14 +25,14 @@ class AddPortError(ValueError):
 
 
 ComponentAllAngle = Component
-"""gdsfactory's all-angle component; gdsf has one component type."""
+"""gdsfactory9's all-angle component; gdsfactory10 has one component type."""
 
 ComponentBase = Component
-"""gdsfactory's component base; gdsf has one component type."""
+"""gdsfactory9's component base; gdsfactory10 has one component type."""
 
 
 Route = Any
-"""A route; gdsfactory names a kfactory route, gdsf the materialized geometry."""
+"""A route; gdsfactory names a kfactory route, gdsfactory10 the materialized geometry."""
 
 
 @mirrors(
@@ -227,7 +227,7 @@ def boolean_xor(
 
 
 class _LazyCellWithoutValidator:
-    """gdsfactory9's `cell_without_validator`; forwards to `gdsf.cell`."""
+    """gdsfactory9's `cell_without_validator`; forwards to `gdsfactory.cell`."""
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         from gdsfactory._cell import cell
@@ -236,7 +236,7 @@ class _LazyCellWithoutValidator:
 
 
 cell_without_validator = _LazyCellWithoutValidator()
-"""`gdsf.cell`, as gdsfactory's `cell_without_validator`."""
+"""`gdsfactory.cell`, as gdsfactory's `cell_without_validator`."""
 
 
 def container(component, function=None, copy_ports=True, **kwargs):

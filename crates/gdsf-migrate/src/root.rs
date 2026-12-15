@@ -1,9 +1,9 @@
 //! Keep the model stack out of the package's **root import**.
 //!
-//! A gdsfactory-9 PDK's `__init__.py` usually imports the modules that register
+//! A gdsfactory9 PDK's `__init__.py` usually imports the modules that register
 //! SAX/model metadata providers at import (`_sax_metadata`, `_schematic`, …).
-//! Under gdsf those providers run during `import <package>` and raise (a
-//! kfactory wrapper type gdsf does not have), so the gate can never go green
+//! Under gdsfactory10 those providers run during `import <package>` and raise (a
+//! kfactory wrapper type gdsfactory10 does not have), so the gate can never go green
 //! until the metadata registration is off the import path. The model stage owns
 //! the registration; stage 0 only prunes the import.
 //!

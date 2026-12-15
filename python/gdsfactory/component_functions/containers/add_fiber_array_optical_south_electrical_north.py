@@ -115,12 +115,12 @@ def add_fiber_array_optical_south_electrical_north(
         name = port.cross_section_name
         return name.startswith("gdsf.builtin.") and f"layer={get_layer('WG')[0]}," not in name
 
-    # Upstream resolves `None` to `gf.CONF.port_types_grating_couplers`; gdsf has
-    # no global config, so the same default list is spelled here. A gdsf
+    # gdsfactory9 resolves `None` to `gf.CONF.port_types_grating_couplers`; gdsfactory10 has
+    # no global config, so the same default list is spelled here. A gdsfactory10
     # grating-coupler port carries its cross-section's domain unless it sets a
-    # legacy type (upstream tags them `vertical_te`/`vertical_tm`/
+    # legacy type (gdsfactory9 tags them `vertical_te`/`vertical_tm`/
     # `vertical_dual`), so a plain optical or unspecified non-electrical port is
-    # kept and a typed one is filtered as upstream does.
+    # kept and a typed one is filtered as gdsfactory9 does.
     port_types_grating_couplers = port_types_grating_couplers or (
         "vertical_te", "vertical_tm", "vertical_dual",
     )

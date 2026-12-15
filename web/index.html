@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>gdsf Python on Pyodide</title>
+    <title>gdsfactory10 Python on Pyodide</title>
     <style>
         body { font-family: system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4;
                margin: 0; padding: 2rem; }
@@ -12,8 +12,8 @@
     </style>
 </head>
 <body>
-    <h1>gdsf on Pyodide</h1>
-    <p>Loads CPython-in-wasm, installs the <code>gdsf</code> PyO3 extension wheel,
+    <h1>gdsfactory10 on Pyodide</h1>
+    <p>Loads CPython-in-wasm, installs the <code>gdsfactory</code> PyO3 extension wheel,
        and builds a component in the browser — no server.</p>
     <pre id="out">Loading Pyodide…</pre>
     <script type="module">
@@ -47,7 +47,7 @@ c = gdsfactory.Component("wg")
 c.add_rectangle((1, 0), 0, 0, 1.0, 2.0)
 (c.cell_name(), c.element_count())
 `);
-            log(`gdsf works: ${result}`, true);
+            log(`gdsfactory10 works: ${result}`, true);
             result.destroy?.();
         } catch (error) {
             log(String(error), false);

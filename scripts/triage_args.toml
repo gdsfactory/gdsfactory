@@ -1,7 +1,7 @@
 # Default arguments for cells that cannot build bare, because they take a
 # required argument. The parity status page (`scripts/triage.py`) builds every
 # `gf.components` cell with no arguments; a cell listed here is built with
-# these arguments instead, on both sides: gdsf's cell and the pinned upstream
+# these arguments instead, on both sides: gdsfactory10's cell and the pinned gdsfactory9
 # gdsfactory's. Add a cell here rather than letting a required argument show
 # as a build failure.
 #

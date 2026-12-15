@@ -28,7 +28,7 @@ DEG2RAD = pi / 180.0
 
 
 # A component's polygons per layer, as gdsfactory's `GetPolygonsResult`.
-# gdsfactory keys by a layer spec and holds kfactory `kdb.Polygon`s; gdsf keys
+# gdsfactory keys by a layer spec and holds kfactory `kdb.Polygon`s; gdsfactory10 keys
 # by a `(layer, datatype)` pair and holds point arrays.
 GetPolygonsResult = dict[Any, list[Any]]
 

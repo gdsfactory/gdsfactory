@@ -2,7 +2,7 @@
 
 A removed name is a *location*, not a deletion: the name
 is recorded here once, and the module that used to hold it — or a namespace
-stub like :mod:`gdsf.kcl` — exposes a PEP 562 ``__getattr__`` that consults
+stub like :mod:`gdsfactory.kcl` — exposes a PEP 562 ``__getattr__`` that consults
 :func:`module_getattr`.
 
 The error is an :class:`ImportError`, deliberately not an ``AttributeError``:

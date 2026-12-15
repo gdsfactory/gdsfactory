@@ -342,7 +342,7 @@ pub struct ShortOverlap {
     pub through_chains: Vec<String>,
 }
 
-/// Simplify a layout cell name the way extraction does: strip a gdsf store key
+/// Simplify a layout cell name the way extraction does: strip a gdsfactory10 store key
 /// (`<qualified>$<16 hex>`) or a content address (`<name>@<16 hex>`), then a
 /// `_gdsfactory` tail, and after that everything from the first `_Uppercase`
 /// parameter suffix (e.g. `straight_W100_L200` -> `straight`).

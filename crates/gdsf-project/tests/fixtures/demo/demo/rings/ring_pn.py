@@ -49,7 +49,7 @@ def ring_double_pn(add_gap=0.3, drop_gap=0.3, radius=5.0, doping_angle=85, cross
     return cf.ring_double_pn(add_gap=add_gap, drop_gap=drop_gap, radius=radius, doping_angle=doping_angle, cross_section=cross_section, pn_cross_section=pn_cross_section, doped_heater=doped_heater, doped_heater_angle_buffer=doped_heater_angle_buffer, doped_heater_layer=doped_heater_layer, doped_heater_width=doped_heater_width, doped_heater_waveguide_offset=doped_heater_waveguide_offset, heater_vias=heater_vias, with_drop=with_drop, straight="straight", _pn_ring_double="_pn_ring_double", _ring_arc="_ring_arc")
 
 @gf.cell(symbol='ring-single-pn')
-def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section: gf.cross_section.CrossSectionSpec="rib", pn_cross_section="pn_with_contacts", doped_heater=True, doped_heater_angle_buffer=10.0, doped_heater_layer='NPP', doped_heater_width=0.5, doped_heater_waveguide_offset=1.175, heater_vias='via_stack_heater_ring_pn', pn_vias='via_stack_slab_m3', pn_vias_width=3.0, slab_simplify=0.05):
+def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section: gf.cross_section.CrossSectionSpec="rib", pn_cross_section="pn_with_contacts", doped_heater=True, doped_heater_angle_buffer=10.0, doped_heater_layer='NPP', doped_heater_width=0.5, doped_heater_waveguide_offset=1.175, heater_vias='via_stack_heater_ring_pn', pn_vias='via_stack_slab_m3', pn_vias_width=3.0):
     """Returns single pn ring with optional doped heater.
 
     Args:
@@ -66,7 +66,7 @@ def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section: gf.cr
         heater_vias: components specifications for heater vias.
         pn_vias: components specifications for pn vias.
         pn_vias_width: width of pn vias.
-        slab_simplify: polygon simplification tolerance for the undoped slab (um).
+
 
     Notes:
         A single pn ring (gdsfactory's `ring_single_pn`): the bus is ports
@@ -75,6 +75,6 @@ def ring_single_pn(gap=0.3, radius=5.0, doping_angle=250.0, cross_section: gf.cr
 
         A known divergence: gdsfactory simplifies the undoped slab with shapely,
         which the demo cannot reproduce to the last bit, so it draws the slab
-        simplified by `slab_simplify` and the cell is accepted as `diverges`.
+        simplified by 0.05 um and the cell is accepted as `diverges`.
     """
-    return cf.ring_single_pn(gap=gap, radius=radius, doping_angle=doping_angle, cross_section=cross_section, pn_cross_section=pn_cross_section, doped_heater=doped_heater, doped_heater_angle_buffer=doped_heater_angle_buffer, doped_heater_layer=doped_heater_layer, doped_heater_width=doped_heater_width, doped_heater_waveguide_offset=doped_heater_waveguide_offset, heater_vias=heater_vias, pn_vias=pn_vias, pn_vias_width=pn_vias_width, slab_simplify=slab_simplify, straight="straight", _pn_ring="_pn_ring", _ring_arc="_ring_arc")
+    return cf.ring_single_pn(gap=gap, radius=radius, doping_angle=doping_angle, cross_section=cross_section, pn_cross_section=pn_cross_section, doped_heater=doped_heater, doped_heater_angle_buffer=doped_heater_angle_buffer, doped_heater_layer=doped_heater_layer, doped_heater_width=doped_heater_width, doped_heater_waveguide_offset=doped_heater_waveguide_offset, heater_vias=heater_vias, pn_vias=pn_vias, pn_vias_width=pn_vias_width, straight="straight", _pn_ring="_pn_ring", _ring_arc="_ring_arc")

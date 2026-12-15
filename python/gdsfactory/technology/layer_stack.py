@@ -1,6 +1,6 @@
 """gdsfactory10's mirror of gdsfactory9's ``technology/layer_stack.py``.
 
-The stack is a **Rust** type now: ``gdsf._gdsf.LayerStack``,
+The stack is a **Rust** type now: ``gdsfactory._gdsf.LayerStack``,
 ``LayerLevel``, ``LogicalLayer`` and ``DerivedLayer``, exposed through PyO3.
 The shape-extraction helpers (which drive the Rust geometry reader) and the
 source rendering stay here; the model does not.

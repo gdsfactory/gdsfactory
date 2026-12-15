@@ -52,7 +52,7 @@ not to have:
 | `gdsfactory.generic_tech.klayout.lvs.run_lvs.run_check` | - |
 | `gdsfactory.generic_tech.klayout.python.kgdsfactory.shortcuts.set_shortcuts` | - |
 
-### gdsf has its own command line (`gdsf`); it ships in a separate distribution
+### The `gdsf` command line for gdsfactory10 ships in a separate distribution
 
 | name | kind |
 | --- | --- |
@@ -135,7 +135,7 @@ not to have:
 | `gdsfactory.config.home` | - |
 | `gdsfactory.config.home_path` | - |
 
-### gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the uPDK (OpenEPDA) importer is not carried
+### gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the uPDK (OpenEPDA) importer is not carried
 
 | name | kind |
 | --- | --- |
@@ -202,7 +202,7 @@ not to have:
 | --- | --- |
 | `gdsfactory.config.GDSDIR_TEMP` | - |
 
-### gdsfactory10 has no global config; open a store with gdsf.open_store / gdsfactory.build and keep settings with the project
+### gdsfactory10 has no global config; open a store with gdsfactory.open_store / gdsfactory.build and keep settings with the project
 
 | name | kind |
 | --- | --- |
@@ -238,7 +238,7 @@ not to have:
 | --- | --- |
 | `gdsfactory.symbols.symbol` | - |
 
-### the `.pic.yml` importer is Rust (gdsf.read.from_yaml); the Python placement helper is obsolete
+### the `.pic.yml` importer is Rust (gdsfactory.read.from_yaml); the Python placement helper is obsolete
 
 | name | kind |
 | --- | --- |

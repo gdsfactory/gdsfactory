@@ -80,7 +80,7 @@ pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
 /// gdsfactory's default sizing corner is a **miter** (KLayout's `corner_mode=2`,
 /// which it passes to `Region.size`), not `geo`'s round default: a rectangle
 /// offset by `d` stays a rectangle. `Miter(π/3)` is a miter limit of 2, so a
-/// corner sharper than 60° is cut; gdsf honours only the default mode.
+/// corner sharper than 60° is cut; gdsfactory10 honours only the default mode.
 const SIZE_JOIN: LineJoin<f64> = LineJoin::Miter(std::f64::consts::FRAC_PI_3);
 
 /// Expands (`distance` > 0) or shrinks (`distance` < 0) every ring by

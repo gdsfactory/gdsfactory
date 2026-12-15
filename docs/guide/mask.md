@@ -15,7 +15,7 @@ another cached component: you can re-arrange the list and rebuild cheaply.
 This page assembles a mask four ways — **pack** (compact), **grid** (regular),
 **YAML** (declarative) and **wafer tiling** — then writes it to GDS and reads its
 test points back out. The blocks run in your browser: each is executed by CPython
-in WebAssembly with the real `gdsf` extension, sharing one namespace top to
+in WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to
 bottom.
 
 ## A design-of-experiments sweep

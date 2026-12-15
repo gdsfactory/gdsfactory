@@ -18,7 +18,7 @@ starts in the stack), its `material`, and a handful of simulation hints
 `WG − DEEP_ETCH − SHALLOW_ETCH` for the fully-etched core.
 
 The blocks below run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## The stack is a value

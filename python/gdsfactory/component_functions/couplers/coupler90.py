@@ -105,7 +105,7 @@ def _band_ports(cross_section):
 def _coupler90_extruded(name, points, gap, length_straight, cross_section, cross_section_bend, *, straight):
     """A straight along y=0 with the Euler `points` above it, `gap` apart,
     extruded with `cross_section_bend` (a band beyond its core becomes a port).
-    `gdsf.extrude` reproduces the Euler bend exactly, so the bend is not a
+    `gdsfactory.extrude` reproduces the Euler bend exactly, so the bend is not a
     referenced child."""
     c = gf.Component(name)
     _, width = core(cross_section)
@@ -153,7 +153,7 @@ def _add_band_ports(component, start_port, end_port, cross_section):
 
 def _coupler90(name, bend, gap, length_straight, cross_section, cross_section_bend=None, *, straight):
     """A straight along y=0 with `bend` above it, `gap` apart, the bend a
-    referenced child (for one `gdsf.extrude` does not reproduce point for
+    referenced child (for one `gdsfactory.extrude` does not reproduce point for
     point)."""
     c = gf.Component(name)
     _, width = core(cross_section)

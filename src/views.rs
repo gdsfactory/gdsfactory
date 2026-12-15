@@ -61,8 +61,8 @@ impl Kcl {
     }
 
     /// kfactory's `kcl.metadata_for(name)`: the decorator
-    /// form, or the direct call with a provider. gdsf takes the `tags` the
-    /// provider carries onto the definition and warns, with the gdsf spelling,
+    /// form, or the direct call with a provider. gdsfactory10 takes the `tags` the
+    /// provider carries onto the definition and warns, with the gdsfactory10 spelling,
     /// for every other field.
     #[pyo3(signature = (name, provider = None))]
     fn metadata_for(
@@ -80,7 +80,7 @@ impl Kcl {
     fn __setattr__(&self, name: &str, _value: &Bound<'_, PyAny>) -> PyResult<()> {
         if name == "dbu" {
             return Err(MigrationError::new_err(
-                "gdsfactory.kcl.dbu is read-only in gdsf; declare the grid as \
+                "gdsfactory.kcl.dbu is read-only in gdsfactory10; declare the grid as \
                  [tool.gdsfactory.units] dbu in pyproject.toml",
             ));
         }
@@ -103,8 +103,8 @@ impl MetadataFor {
     }
 }
 
-/// What gdsf models of each kfactory cell-metadata field, and how a porter
-/// declares it the gdsf way.
+/// What gdsfactory10 models of each kfactory cell-metadata field, and how a porter
+/// declares it the gdsfactory10 way.
 const METADATA_SPELLING: [(&str, &str); 5] = [
     ("tags", "`tags` as `@gf.cell(tags=[...])`"),
     (
@@ -117,7 +117,7 @@ const METADATA_SPELLING: [(&str, &str); 5] = [
 ];
 
 /// Extracts a kfactory `metadata_for` provider's tags onto the cell's
-/// definition and warns, naming the gdsf spelling, for every field it carries. The provider registers after the cell is declared, so this
+/// definition and warns, naming the gdsfactory10 spelling, for every field it carries. The provider registers after the cell is declared, so this
 /// re-declares the definition with the merged tags.
 fn link_kfactory_metadata(py: Python<'_>, name: &str, provider: Py<PyAny>) -> PyResult<Py<PyAny>> {
     let Some(wrapper) = current::factory(py, name, Some("cell")) else {
@@ -194,7 +194,7 @@ fn link_kfactory_metadata(py: Python<'_>, name: &str, provider: Py<PyAny>) -> Py
         divergence(
             py,
             &format!(
-                "gdsfactory.kcl.metadata_for({name:?}) is a compatibility shim gdsf only \
+                "gdsfactory.kcl.metadata_for({name:?}) is a compatibility shim gdsfactory10 only \
                  partially understands and runs with; declare {}",
                 spellings.join(", ")
             ),

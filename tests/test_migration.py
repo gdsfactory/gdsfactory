@@ -39,7 +39,7 @@ def route_bundle_pending(ports1, ports2=None, *, separation=0.0):
 
 @mirrors(
     "gdsfactory.routing.route_bundle",
-    removed={"on_collision": "gdsf routes never collide"},
+    removed={"on_collision": "gdsfactory10 routes never collide"},
     review=["on_placer_error"],
 )
 def route_bundle_disposed(ports1, ports2=None, *, separation=0.0):
@@ -94,7 +94,7 @@ def test_declared_removed_argument_quotes_the_reason():
     assert len(caught) == 1
     message = str(caught[0].message)
     assert "`on_collision`" in message
-    assert "gdsfactory10 has removed it: gdsf routes never collide" in message
+    assert "gdsfactory10 has removed it: gdsfactory10 routes never collide" in message
 
 
 def test_declared_review_argument_says_so():
@@ -117,7 +117,7 @@ def test_accepted_arguments_do_not_warn():
 
 @mirrors(
     "gdsfactory.difftest.diff",
-    removed={"sliver_tolerance": "not supported in gdsf"},
+    removed={"sliver_tolerance": "not supported in gdsfactory10"},
 )
 def diff_with_kept_removed_param(ref_file, run_file, sliver_tolerance=1):
     return (ref_file, run_file, sliver_tolerance)
@@ -139,7 +139,7 @@ def test_removed_argument_still_in_signature_warns_when_passed():
     assert len(caught) == 1
     assert issubclass(caught[0].category, GdsfDivergenceWarning)
     assert "`sliver_tolerance`" in str(caught[0].message)
-    assert "gdsfactory10 has removed it: not supported in gdsf" in str(caught[0].message)
+    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(caught[0].message)
 
     # Passing it positionally also emits GdsfDivergenceWarning.
     with warnings.catch_warnings(record=True) as caught:
@@ -149,7 +149,7 @@ def test_removed_argument_still_in_signature_warns_when_passed():
     assert len(caught) == 1
     assert issubclass(caught[0].category, GdsfDivergenceWarning)
     assert "`sliver_tolerance`" in str(caught[0].message)
-    assert "gdsfactory10 has removed it: not supported in gdsf" in str(caught[0].message)
+    assert "gdsfactory10 has removed it: not supported in gdsfactory10" in str(caught[0].message)
 
 
 def test_review_dict_type_divergence_and_annotated_markers():
@@ -157,8 +157,8 @@ def test_review_dict_type_divergence_and_annotated_markers():
         "gdsfactory.demo.fn",
         review={"legacy": "removed: replaced by Rust pipeline"},
         type_divergence={
-            "x": "gdsf takes Instance instead of ComponentReference",
-            "return": "gdsf returns list[Instance] instead of Route",
+            "x": "gdsfactory10 takes Instance instead of ComponentReference",
+            "return": "gdsfactory10 returns list[Instance] instead of Route",
         },
         adds=("extra",),
     )
@@ -186,8 +186,8 @@ def test_review_dict_type_divergence_and_annotated_markers():
     meta = fn.__gdsf_mirrors__
     assert meta["review"] == {"legacy": "removed: replaced by Rust pipeline"}
     assert meta["type_divergence"] == {
-        "return": "gdsf returns list[Instance] instead of Route",
-        "x": "gdsf takes Instance instead of ComponentReference",
+        "return": "gdsfactory10 returns list[Instance] instead of Route",
+        "x": "gdsfactory10 takes Instance instead of ComponentReference",
     }
     # Annotated markers are frozen & hashable.
     markers = {

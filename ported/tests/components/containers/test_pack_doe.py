@@ -4,12 +4,12 @@ import pytest
 
 try:
     from gdsfactory.components.containers.pack_doe import pack_doe
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     pack_doe = None
 
 
 @pytest.mark.skip(
-    reason="decided: gdsf's `pack` is a re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried"
+    reason="decided: gdsfactory10's `pack` is a re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried"
 )
 def test_pack_doe() -> None:
     doe = "mmi1x2"
@@ -21,7 +21,7 @@ def test_pack_doe() -> None:
 
 
 @pytest.mark.decided(
-    "gdsf's `pack` is a decided: re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried"
+    "gdsfactory10's `pack` is a decided: re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried"
 )
 def test_pack_doe_error() -> None:
     doe = "mmi1x2"

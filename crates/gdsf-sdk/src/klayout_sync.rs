@@ -5,7 +5,7 @@
 //! or reload it when the same path is already shown, leaving the view where it
 //! is. Optional `lyrdb`, `l2n` and `technology` keys open a report database,
 //! a netlist database, or pick a KLayout technology alongside it
-//! ([`klayout_sync_with`]). gdsf speaks that protocol directly: no KLayout dependency, only a
+//! ([`klayout_sync_with`]). gdsfactory10 speaks that protocol directly: no KLayout dependency, only a
 //! socket and the GDS writer the SDK already has
 //! ([`gdsf_types::to_gds`]).
 //!

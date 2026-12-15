@@ -256,12 +256,12 @@ def sweep(component, points, cross_section, start_angle, end_angle, ports=("o1",
     """Draw `cross_section` along `points`, one polygon per band, and add a port
     at each end facing out of the path: `Path.extrude` for a curve.
 
-    `gdsf.extrude` takes the end angles from the end segments, which on a
+    `gdsfactory.extrude` takes the end angles from the end segments, which on a
     sampled curve are off by half a step; this places them exactly at
     `start_angle` and `end_angle` (degrees, the direction of travel). Each
     `extra_ports` entry `band: (start, end)` adds a port on that band, offset to
     its centre; each `simplify` entry `band: tolerance` simplifies that band's
-    offset curves (`gdsf.simplify`), and a band it names no tolerance for takes the profile's own
+    offset curves (`gdsfactory.simplify`), and a band it names no tolerance for takes the profile's own
     (`CrossSection.simplify`)."""
     cross_section = _as_cross_section(cross_section)
     # A zero-length path (two coincident ends, as a 2-point bend gives) draws no
@@ -298,7 +298,7 @@ def sweep(component, points, cross_section, start_angle, end_angle, ports=("o1",
         if tolerance:
             right = gf.simplify(right, tolerance)
             left = gf.simplify(left, tolerance)
-        # `gdsf.simplify` returns an array, so concatenate rather than `+`
+        # `gdsfactory.simplify` returns an array, so concatenate rather than `+`
         # (numpy's `+` would add the two edges element-wise).
         polygon = np.concatenate([right, left[::-1]])
         # A path that collapsed to a line — a 2-point bend whose euler returns

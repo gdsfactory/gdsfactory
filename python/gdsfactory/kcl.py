@@ -7,7 +7,7 @@ database unit and must not require anything to be open — a PDK reads
 same object ``Component.kcl`` carries (``_gdsf.kcl()``), so ``gf.kcl.dbu`` and
 ``c.kcl.dbu`` agree.
 
-The store itself already opens implicitly: ``gdsf`` uses the project's
+The store itself already opens implicitly: ``gdsfactory10`` uses the project's
 ``.gdsf`` (or a temporary store outside a project) on first use, and
 ``gdsfactory.open_store`` only *chooses* a path.
 

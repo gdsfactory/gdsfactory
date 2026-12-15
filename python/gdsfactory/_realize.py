@@ -44,7 +44,7 @@ def realize(
 
     `definition` is a `module.qualname`; `params` the factory's arguments as a
     dict. `root` is put on `sys.path` and the project refreshed, then the
-    module is imported and the factory called inside one `gdsf.build()`, so the
+    module is imported and the factory called inside one `gdsfactory.build()`, so the
     whole realize is one write. When `library` is given, the
     build enters that library's tech context. Returns the
     cell name for a `@cell`, a cross-section factory's qualified name, or a

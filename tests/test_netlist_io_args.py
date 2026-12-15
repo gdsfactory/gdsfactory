@@ -1,5 +1,5 @@
 """gdsfactory 9.51's `get_netlist`, `get_netlist_recursive` and `import_gds`
-arguments, as gdsf takes them. Expected values come from gdsfactory 9.51."""
+arguments, as gdsfactory10 takes them. Expected values come from gdsfactory 9.51."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def test_port_matcher_is_dropped_with_a_divergence_warning() -> None:
 def test_an_abutted_pair_without_a_connect_has_no_net() -> None:
     """A deliberate divergence: connectivity is recorded at connect time,
     never inferred from coincident ports, so an abutted pair
-    without a connect has no net in gdsf; gdsfactory 9.51 matches one by
+    without a connect has no net in gdsfactory10; gdsfactory 9.51 matches one by
     position and reports `[('straight,o2', 'straight2,o1')]`."""
     c = gf.Component()
     a = c << gf.components.straight(length=5)

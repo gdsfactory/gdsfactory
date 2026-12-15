@@ -28,7 +28,7 @@ def flux_qubit(loop_width=50.0, loop_height=50.0, junction_width=0.15, junction_
     Notes:
         A flux qubit: a superconducting loop (a boolean ring) with three
         Josephson junctions and two flux-control lines. gdsfactory9 flattens the
-        ring; here `gdsf.boolean` builds it directly.
+        ring; here `gdsfactory.boolean` builds it directly.
     """
     return cf.flux_qubit(loop_width=loop_width, loop_height=loop_height, junction_width=junction_width, junction_height=junction_height, alpha_junction_width=alpha_junction_width, alpha_junction_height=alpha_junction_height, wire_width=wire_width, layer_metal=layer_metal, layer_junction=layer_junction, layer_alpha_junction=layer_alpha_junction, port_type=port_type, _flux_rect="_flux_rect")
 
@@ -59,6 +59,6 @@ def flux_qubit_asymmetric(loop_width=60.0, loop_height=40.0, junction_width=0.15
     Notes:
         An asymmetric flux qubit: a slanted superconducting loop with three
         Josephson junctions and two leads. gdsfactory9 flattens it; here
-        `gdsf.boolean` builds the loop and its junction gaps directly.
+        `gdsfactory.boolean` builds the loop and its junction gaps directly.
     """
     return cf.flux_qubit_asymmetric(loop_width=loop_width, loop_height=loop_height, junction_width=junction_width, junction_height=junction_height, alpha_junction_width=alpha_junction_width, alpha_junction_height=alpha_junction_height, wire_width=wire_width, asymmetry_angle=asymmetry_angle, layer_metal=layer_metal, layer_junction=layer_junction, layer_alpha_junction=layer_alpha_junction, port_type=port_type, _flux_rect="_flux_rect")

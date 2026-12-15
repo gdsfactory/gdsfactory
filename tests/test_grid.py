@@ -17,7 +17,7 @@ def test_kcl_dbu_is_the_default_and_read_only():
     assert gf.kcl.dbu == 0.001
     component = gf.Component()
     assert component.kcl.dbu == 0.001
-    assert component.kcl is gf.kcl, "gf.kcl and c.kcl are one object, as upstream"
+    assert component.kcl is gf.kcl, "gf.kcl and c.kcl are one object, as gdsfactory9"
     assert gf.kcl.to_dbu(1.0) == 1000.0
     assert gf.kcl.to_um(1000.0) == 1.0
 

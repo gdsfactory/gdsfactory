@@ -138,7 +138,7 @@ fn value_label(value: &ParamValue) -> String {
         // name had before a dict was recorded as one (it recorded as a sequence
         // of its keys), and it is what gdsfactory's recorded names spell.
         ParamValue::Map(map) => map.keys().cloned().collect::<Vec<_>>().join("_"),
-        // gdsfactory uses the referenced object's name; gdsf spells the
+        // gdsfactory uses the referenced object's name; gdsfactory10 spells the
         // definition's leaf.
         //
         ParamValue::Cell(reference) | ParamValue::CrossSection(reference) => {

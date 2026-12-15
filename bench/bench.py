@@ -15,7 +15,7 @@ out of the timings. Then, for the cells that build:
            into an empty and into a warm store.
 - cells:   each cell's cold build (into a copy of a store holding only the
            import's declarations) and a hit (the same call again).
-- library: every cell, in one `gdsf.build()` into an empty store.
+- library: every cell, in one `gdsfactory.build()` into an empty store.
 - rerun:   a new process imports the library and calls every cell, over a
            store an earlier process filled.
 - compose: a new top-level cell placing `--compose` references (default
@@ -313,7 +313,7 @@ def benchmark(args):
 def _benchmark(args, works):
     stale = _stale_extension()
     if stale:
-        print(f"warning: the gdsf extension is older than {stale}; run `just venv` to rebuild it", flush=True)
+        print(f"warning: the gdsfactory10 extension is older than {stale}; run `just venv` to rebuild it", flush=True)
 
     if args.cells_from:
         # The fast gate path: time the cells a prior record timed, without the
@@ -343,14 +343,14 @@ def _benchmark(args, works):
         scenarios["import"][f"gdsf/{kind}/empty"] = [
             v["ms"]
             for v in samples(
-                f"gdsf {kind}, empty store",
+                f"gdsfactory10 {kind}, empty store",
                 lambda work=work: run_worker("import", names=[], store=tempfile.mkdtemp(dir=work)),
             )
         ]
         warm = os.path.join(work, "warm.gdsf")
         run_worker("import", names=[], store=warm)
         scenarios["import"][f"gdsf/{kind}/warm"] = [
-            v["ms"] for v in samples(f"gdsf {kind}, warm store", lambda warm=warm: run_worker("import", names=[], store=warm))
+            v["ms"] for v in samples(f"gdsfactory10 {kind}, warm store", lambda warm=warm: run_worker("import", names=[], store=warm))
         ]
 
     print("cells (cold and hit, per cell)", flush=True)
@@ -358,13 +358,13 @@ def _benchmark(args, works):
         cell_work = tempfile.mkdtemp(dir=work)
         for name, values in run_worker("cells", names=ok, repeats=repeats, hits=args.hits, work=cell_work).items():
             scenarios["cells"].setdefault(name, {})[f"gdsf/{kind}"] = values
-        print(f"  gdsf {kind}: done", flush=True)
+        print(f"  gdsfactory10 {kind}: done", flush=True)
 
     print(f"library ({len(ok)} cells)", flush=True)
     for kind, work in works.items():
         scenarios["library"][f"gdsf/{kind}"] = [
             v["ms"]
-            for v in samples(f"gdsf {kind}", lambda work=work: run_worker("library", names=ok, store=tempfile.mkdtemp(dir=work)))
+            for v in samples(f"gdsfactory10 {kind}", lambda work=work: run_worker("library", names=ok, store=tempfile.mkdtemp(dir=work)))
         ]
 
     print(f"rerun (a new process, {len(ok)} cells)", flush=True)
@@ -372,7 +372,7 @@ def _benchmark(args, works):
         filled = os.path.join(work, "filled.gdsf")
         run_worker("fill", names=ok, store=filled)
         scenarios["rerun"][f"gdsf/{kind}"] = samples(
-            f"gdsf {kind}", lambda filled=filled: run_worker("rerun", names=ok, store=filled)
+            f"gdsfactory10 {kind}", lambda filled=filled: run_worker("rerun", names=ok, store=filled)
         )
 
     count = args.compose
@@ -381,7 +381,7 @@ def _benchmark(args, works):
     for kind, work in works.items():
         values = run_worker("compose", names=ok, count=count, repeats=repeats, store=tempfile.mkdtemp(dir=work))["ms"]
         scenarios["compose"][f"gdsf/{kind}"] = values
-        print(f"  {'gdsf ' + kind:<28} {_summary(values)}", flush=True)
+        print(f"  {'gdsfactory10 ' + kind:<28} {_summary(values)}", flush=True)
 
     # A new process per sample, each building a chip no earlier sample built,
     # over the rerun's filled store (the children, never a chip).
@@ -391,7 +391,7 @@ def _benchmark(args, works):
     for kind, work in works.items():
         filled = os.path.join(work, "filled.gdsf")
         scenarios["compose_rerun"][f"gdsf/{kind}"] = samples(
-            f"gdsf {kind}",
+            f"gdsfactory10 {kind}",
             lambda filled=filled: run_worker("compose_rerun", names=ok, count=count, variant=next(variants), store=filled),
         )
 
@@ -468,7 +468,7 @@ def _print_report(record):
     scenarios = record["scenarios"]
     kinds = list(record["storages"])
     print("\n# Summary (median ms)\n")
-    print(f"{'scenario':<28}" + "".join(f"{f'gdsf {kind}':>14}" for kind in kinds))
+    print(f"{'scenario':<28}" + "".join(f"{f'gdsfactory10 {kind}':>14}" for kind in kinds))
 
     def row(label, values):
         print(f"{label:<28}" + "".join(f"{values[kind]:14.2f}" for kind in kinds))
@@ -541,7 +541,7 @@ def compare(a_path, b_path):
     labels = comparison_labels(a["scenarios"]["cells"], b["scenarios"]["cells"])
 
     def ours(entries):
-        # Only the SDK's own timings: an older record's upstream entries are
+        # Only the SDK's own timings: an older record's gdsfactory9 entries are
         # ignored.
         return {key: value for key, value in entries.items() if key.startswith("gdsf/")}
 

@@ -25,7 +25,7 @@ from gdsfactory._migration import mirrors
 from gdsfactory._gdsf import extrude as _extrude
 from gdsfactory.functions import path_length
 
-# gdsfactory reads this from the active PDK; gdsf has no PDK, so it uses the
+# gdsfactory9 reads this from the active PDK; gdsfactory10 has no PDK, so it uses the
 # generic PDK's default (`bend_points_distance = 20 nm`).
 DEFAULT_BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0

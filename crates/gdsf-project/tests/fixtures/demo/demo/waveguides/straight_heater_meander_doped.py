@@ -1,5 +1,5 @@
 #: `via_stack_heater_meander_doped` is implemented at
-#: `gdsfactory.components.vias.via_stack` (its upstream home); re-export it
+#: `gdsfactory.components.vias.via_stack` (its gdsfactory9 home); re-export it
 #: lazily so importing this module does not pull the whole vias category.
 __all__ = ["via_stack_heater_meander_doped"]
 

@@ -5,7 +5,7 @@ classes, it guarantees a call raises, it carries a free-string reason tag and
 optional outcome/divergence notes, and it registers itself so the whole set is
 a queryable **decision queue** rather than a list of anonymous failures.
 
-    from gdsf._stub import stub
+    from gdsfactory._stub import stub
 
     @stub(reason="needs: routing op", outcome="port")
     def select_ports(ports, *args, **kwargs):
@@ -35,7 +35,7 @@ class StubError(NotImplementedError):
 class StubRecord:
     """One stub, as the decision queue records it."""
 
-    name: str  # the gdsf qualified name, e.g. "gdsfactory.snap.assert_on_grid"
+    name: str  # the gdsfactory10 qualified name, e.g. "gdsfactory.snap.assert_on_grid"
     kind: str  # "function" or "class"
     reason: str = ""  # a free-string reason tag, e.g. "needs: routing op"
     outcome: str = ""  # "port" | "re-model" | "migrate" | ""
@@ -72,7 +72,7 @@ def _message(name: str) -> str:
             notes.append(f"diverges: {record.diverges}")
     where = name
     tail = f" ({'; '.join(notes)})" if notes else ""
-    return f"{name} is a gdsf stub and is not implemented yet (mirrors {where}){tail}"
+    return f"{name} is a gdsfactory10 stub and is not implemented yet (mirrors {where}){tail}"
 
 
 class Stub(metaclass=abc.ABCMeta):
@@ -156,7 +156,7 @@ class _StubValue:
         raise StubError(_message(self._gdsf_name))
 
     def __repr__(self) -> str:
-        return f"<gdsf stub {self._gdsf_name}>"
+        return f"<gdsfactory10 stub {self._gdsf_name}>"
 
 
 def stub_value(name: str) -> Any:

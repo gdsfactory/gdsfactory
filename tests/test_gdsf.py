@@ -1,4 +1,4 @@
-"""End-to-end tests for the gdsf Python SDK.
+"""End-to-end tests for the gdsfactory10 Python SDK.
 
 Runs under `just python-test` (uv + maturin + pytest) and as a plain script
 (`python tests/test_gdsf.py`), for which it needs no pytest.
@@ -198,7 +198,7 @@ def _run() -> None:
     # `Component.read` is the canonical reader, format-agnostic.
     assert gf.Component.read(oas).cell_name() == bend.cell_name()
     assert gf.Component.read(oas, first.cell_name()).cell_name() == first.cell_name()
-    # `import_oas` (a gdsf addition) is the matching named entry point.
+    # `import_oas` (a gdsfactory10 addition) is the matching named entry point.
     assert gf.import_oas(oas).cell_name() == bend.cell_name()
 
     # Reading an OASIS file through the GDS-named path still works, but warns
@@ -604,7 +604,7 @@ def test_pic_yml_route_takes_its_cross_section_from_the_ports(tmp_path) -> None:
 
 def test_from_yaml_honours_its_routing_strategies(tmp_path) -> None:
     """A caller's `routing_strategies` map names the strategy a bundle runs,
-    before the PDK's and gdsf's own."""
+    before the PDK's and gdsfactory10's own."""
     import subprocess
     import sys
 
@@ -1237,7 +1237,7 @@ def test_a_materializer_declared_before_its_cross_section_still_resolves_it(
     """A declaration default is realized after the whole project import, with
     cross-sections first: a materializer imported before the
     cross-section module still resolves its bare `strip` to the project's
-    factory, not gdsf's reference-less generic library.
+    factory, not gdsfactory10's reference-less generic library.
 
     A materializer's default build realizes a cell on `strip`, so without the
     ordering the straight at that call's parameters enters the store with a
@@ -3306,7 +3306,7 @@ def test_a_failing_cross_section_call_does_not_break_the_store() -> None:
 
 def test_a_refresh_forgets_the_project_when_its_code_changed() -> None:
     """`_refresh_project` forgets every project module once a declaring file's
-    fingerprint moved, and keeps `gdsf`."""
+    fingerprint moved, and keeps `gdsfactory`."""
     import importlib
     import sys
     import time
@@ -3726,7 +3726,7 @@ _COUNTED = (
 
 
 def test_a_helper_edited_between_its_import_and_the_declaration_is_rebuilt_locally() -> None:
-    """The baseline is the bytes a module ran from, not the file when gdsf
+    """The baseline is the bytes a module ran from, not the file when gdsfactory10
     first noticed it."""
     import importlib
 
@@ -3950,8 +3950,8 @@ def test_a_script_run_right_after_it_is_written_keeps_its_file_revision() -> Non
 
 def test_modules_saved_after_the_session_started_work_when_first_imported() -> None:
     """A module first imported after it was saved, in a session that started
-    before: one that imports gdsf first keeps its file revision (checked by
-    its frame); one depending on a module loaded before gdsf, which cannot be
+    before: one that imports gdsfactory10 first keeps its file revision (checked by
+    its frame); one depending on a module loaded before gdsfactory10, which cannot be
     checked, is rebuilt in the session."""
     import subprocess
     import sys
@@ -4468,7 +4468,7 @@ def test_plot_displays_through_a_rich_repr(tmp_path) -> None:
 def test_a_plot_carries_its_layout_for_the_layer_selector(tmp_path, monkeypatch) -> None:
     """A displaying `plot` carries its layout and render options.
 
-    The gdsf notebook pane draws `application/vnd.gdsf.layout+json` with a
+    The gdsfactory10 notebook pane draws `application/vnd.gdsf.layout+json` with a
     layer selector; the PNG and `<img>` stay for every other front end, and a
     layout over the cap rides as a picture only.
     """
@@ -4553,7 +4553,7 @@ def test_show_targets_dispatch(tmp_path, monkeypatch) -> None:
 def test_show_passes_klayout_options_as_gdsfactory(tmp_path, monkeypatch) -> None:
     """`show` and `Component.show` take gdsfactory's KLayout options for the
     `"klayout"` target, warn when another target is asked to use them, and
-    drop the options with no gdsf counterpart with a `GdsfDivergenceWarning`."""
+    drop the options with no gdsfactory10 counterpart with a `GdsfDivergenceWarning`."""
     import json
     import warnings
 
@@ -4862,7 +4862,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
 
 
 def test_get_component_resolves_a_recorded_cell_reference() -> None:
-    """gdsf's own serialized cell reference resolves, as a name does.
+    """gdsfactory10's own serialized cell reference resolves, as a name does.
 
     A cell setting or a circuit records a cell as `{kind: cell, definition,
     params}`; `get_component` accepts it, at the recorded
@@ -5160,7 +5160,7 @@ def test_a_recursive_region_op_reads_through_but_leaves_the_child_alone() -> Non
 
     gdsfactory's own read resolves through references *and* strips them
     (`remove_layers` recurses by default), so a shared cell is emptied in place
-    (the internal deferred-decisions log entry 23). gdsf's realizations are shared and
+    (the internal deferred-decisions log entry 23). gdsfactory10's realizations are shared and
     immutable, so the recursive read comes from a flattened copy and only the
     parent's own elements are written.
     """

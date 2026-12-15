@@ -39,7 +39,7 @@ import gdsfactory._removed
 import gdsfactory._stub
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The upstream oracle locator lives in `upstream/`.
+# The gdsfactory9 oracle locator lives in `upstream/`.
 sys.path.insert(0, os.path.join(ROOT, "upstream"))
 
 import upstream
@@ -48,17 +48,17 @@ OUT = os.path.join(ROOT, "mirror.toml")
 
 # module -> (decision, note). Only the note is used: the status is derived.
 # The note is the reason a module's stubs are in **review**: what a port would
-# need, and why gdsf does not build it on its own.
+# need, and why gdsfactory10 does not build it on its own.
 REVIEW_NOTES = {
     "gdsfactory9": ("skip", "the root mirror surface; `Region` is a klayout type, a stub"),
-    "gdsfactory._cell": ("skip", "the extra names are gdsfactory9 internals; `gdsf.cell` is the public surface"),
+    "gdsfactory._cell": ("skip", "the extra names are gdsfactory9 internals; `gdsfactory.cell` is the public surface"),
     "gdsfactory._deprecation": ("skip", "gdsfactory10 has no deprecation shim"),
     "gdsfactory._kcl": ("skip", "gdsfactory10's store and `Session` replace the layout cache"),
     "gdsfactory.add_padding": ("skip", "needs a `Component` padding operation"),
     "gdsfactory.add_pins": ("skip", "pin markers and logical pins via Component.add_pin"),
     "gdsfactory.add_ports": ("skip", "needs ports read from GDS markers or labels"),
     "gdsfactory.boolean": ("skip", "needs the reference shapes of a boolean"),
-    "gdsfactory.component": ("skip", "needs `Component` API additions; `boolean_and`/… are `gdsf.boolean`/`gdsf.merge`"),
+    "gdsfactory.component": ("skip", "needs `Component` API additions; `boolean_and`/… are `gdsfactory.boolean`/`gdsfactory.merge`"),
     "gdsfactory.component_layout": ("skip", "point rotate/reflect; `parse_move`/`parse_coordinate` live in `gdsf-picyml`"),
     "gdsfactory.cli": ("skip", "gdsfactory10 has its own CLI; gdsfactory9's click commands are not mirrored"),
     "gdsfactory.cross_section": (
@@ -71,7 +71,7 @@ REVIEW_NOTES = {
     "gdsfactory.cross_section.pn_junction": ("skip", "project cross-sections (the demo's `xsections`)"),
     "gdsfactory.cross_section.presets": ("skip", "project cross-sections (the demo's `xsections`)"),
     "gdsfactory.cross_section.utils": ("skip", "`xsection` moves here later; `with_width`/`get_cross_sections` later"),
-    "gdsfactory.difftest": ("skip", "the parity tests compare; the types are gdsf-side"),
+    "gdsfactory.difftest": ("skip", "the parity tests compare; the types are gdsfactory10-side"),
     "gdsfactory.difftest_git": ("skip", "a git diff driver, tooling"),
     "gdsfactory.export": ("skip", "export is not built"),
     "gdsfactory.export.to_3d": ("skip", "`gdsf-3d`"),
@@ -113,7 +113,7 @@ REVIEW_NOTES = {
     ),
     "gdsfactory.read.from_yaml_gen": ("skip", "yaml-to-code is later"),
     "gdsfactory.read.from_yaml_template": ("skip", "yaml templates are later"),
-    "gdsfactory.read.import_gds": ("skip", "`gdsf.read_gds` is the reader; the variants are later"),
+    "gdsfactory.read.import_gds": ("skip", "`gdsfactory.read_gds` is the reader; the variants are later"),
     "gdsfactory.routing": ("skip", "the all-angle/astar/sbend/dubins/sharp routers are deferred"),
     "gdsfactory.routing.add_electrical_pads_shortest": ("skip", "needs the routing operations"),
     "gdsfactory.routing.add_electrical_pads_top": ("skip", "needs the routing operations"),
@@ -135,7 +135,7 @@ REVIEW_NOTES = {
     "gdsfactory.routing.validation": ("skip", "routing validation is later"),
     "gdsfactory.schematic": ("skip", "the circuit model is Rust"),
     "gdsfactory.serialization": ("skip", "the canonical JSON param form is Rust"),
-    "gdsfactory.snap": ("skip", "grid checks; `gdsf.snap` is the Rust rounder"),
+    "gdsfactory.snap": ("skip", "grid checks; `gdsfactory.snap` is the Rust rounder"),
     "gdsfactory.symbols": ("skip", "the SVG symbol library is Rust-side"),
     "gdsfactory.technology": ("skip", "the layer-stack/model classes live in the `gdsf-layerstack`/`gdsf-layerprops` Rust crates"),
     "gdsfactory.technology.color_utils": ("skip", "`gdsf-layerprops`"),

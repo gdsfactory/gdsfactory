@@ -53,7 +53,7 @@ pub(crate) fn set_legacy_cross_section(reducer: Py<PyAny>) {
     *lock(&LEGACY_CROSS_SECTION) = Some(reducer);
 }
 
-/// The registered gdsfactory-9 `CrossSection` reduction, if any.
+/// The registered gdsfactory9 `CrossSection` reduction, if any.
 pub(crate) fn legacy_cross_section(py: Python<'_>) -> Option<Py<PyAny>> {
     lock(&LEGACY_CROSS_SECTION)
         .as_ref()
@@ -69,7 +69,7 @@ static CELL_MODULE: Mutex<Option<String>> = Mutex::new(None);
 /// declaration under the same name replaces the wrapper.
 static FACTORIES: Mutex<BTreeMap<String, (String, Py<PyAny>)>> = Mutex::new(BTreeMap::new());
 
-/// gdsf's generic layer map, the map of context zero.
+/// gdsfactory10's generic layer map, the map of context zero.
 static GENERIC_LAYERS: Mutex<Option<LayerMap>> = Mutex::new(None);
 
 /// The layer map of each stored context, by id. An id is the content hash of
@@ -265,7 +265,7 @@ pub(crate) fn set_context_provider(provider: Py<PyAny>) {
     *lock(&CONTEXT_PROVIDER) = Some(provider);
 }
 
-/// The current build's context id, through the registered provider; zero (gdsf's
+/// The current build's context id, through the registered provider; zero (gdsfactory10's
 /// generic process) when there is none, when it fails, or when the provider is
 /// itself running on this thread.
 pub(crate) fn context_id(py: Python<'_>) -> u64 {
@@ -646,13 +646,13 @@ pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bou
     wrapper.bind(py).call0()
 }
 
-/// Registers gdsf's generic layer map, the map context zero resolves names in.
+/// Registers gdsfactory10's generic layer map, the map context zero resolves names in.
 #[pyfunction]
 pub(crate) fn set_generic_layers(layers: PyRef<'_, PyLayerMap>) {
     *lock(&GENERIC_LAYERS) = Some(layers.inner.clone());
 }
 
-/// The layer map the current build's context resolves names in: its stored record's, else gdsf's generic map.
+/// The layer map the current build's context resolves names in: its stored record's, else gdsfactory10's generic map.
 fn context_layers(py: Python<'_>) -> Option<LayerMap> {
     let id = context_id(py);
     if id != 0 {

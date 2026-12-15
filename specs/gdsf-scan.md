@@ -2,8 +2,8 @@
 
 Path: `crates/gdsf-scan`. A UI-free Rust library.
 
-Reads Python source for gdsf. One parse of a file gives the
-gdsf definitions it declares and the modules it imports. From those imports,
+Reads Python source for gdsfactory10. One parse of a file gives the
+gdsfactory10 definitions it declares and the modules it imports. From those imports,
 it computes a module's code fingerprint over its import closure, either over
 sources in memory or from disk through a stamp-checked cache.
 
@@ -71,7 +71,7 @@ project scan on it, and `gdsf-sdk` the Python SDK's fingerprints (`code`).
   default), `name` (a string literal overriding the qualified name), `cells` (a
   list or tuple of string literals, into `ModelDef.cells`) and `ports` (a
   `{name: stub}` mapping, into `ModelDef.ports`, each stub as source text —
-  gdsf records and draws it but never interprets it). A model is
+  gdsfactory10 records and draws it but never interprets it). A model is
   `models_in(...)` from a buffer, beside `pcells_in`.
 - **Naming.** `name` is `module.qualname`, matching what the `@cell`
   decorator registers, from `gdsf_types::conventions::module_name`. A
@@ -296,7 +296,7 @@ re-exports both.
 `_gdsf.declaration_module`) returns the **shallowest** module under `directory`
 that declares `kind` — `LayerMap`, `LayerStack` or `LayerViews` — as a
 module-level name bound to a call named for the kind, **or as a class whose base
-names it** (upstream's `class LAYER(LayerMap): …`) — named as a module of
+names it** (gdsfactory9's `class LAYER(LayerMap): …`) — named as a module of
 the project rooted at `root`, or `None`. A tie at the shallowest
 depth is broken
 by module name

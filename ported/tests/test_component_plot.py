@@ -7,7 +7,7 @@ from gdsfactory.component import Component
 from gdsfactory.typings import PixelBufferOptions
 
 _skip_matplotlib_fig = pytest.mark.accepted_divergence(
-    reason="gdsf's Component.plot is gdsf.plot — the headless gdsf-scene renderer "
+    reason="gdsfactory10's Component.plot is gdsfactory.plot — the headless gdsf-scene renderer "
     "returning PNG bytes, not a matplotlib figure, so there is "
     "no figure or axes to inspect"
 )

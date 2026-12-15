@@ -92,7 +92,7 @@ def mzi1x2(delta_length=10.0, length_y=2.0, length_x=0.1, radius=10.0, cross_sec
                           Lx
     ```
     """
-    return cf.mzi1x2(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi1x2(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi-pin')
 def mzi_pin(delta_length=0.0, length_y=2.0, length_x=100.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -123,7 +123,7 @@ def mzi_pin(delta_length=0.0, length_y=2.0, length_x=100.0, radius=10.0, cross_s
                           Lx
     ```
     """
-    return cf.mzi_pin(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi_pin(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzm-contacted')
 def mzm(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -154,7 +154,7 @@ def mzm(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10.0, cross_sect
                           Lx
     ```
     """
-    return cf.mzm(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzm(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi1x2')
 def mzi1x2_2x2(delta_length=10.0, length_y=2.0, length_x=0.1, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -185,7 +185,7 @@ def mzi1x2_2x2(delta_length=10.0, length_y=2.0, length_x=0.1, radius=10.0, cross
                           Lx
     ```
     """
-    return cf.mzi1x2_2x2(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi1x2_2x2(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi2x2')
 def mzi2x2_2x2(delta_length=10.0, length_y=2.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip", splitter='mmi2x2', combiner='mmi2x2', with_splitter=True):
@@ -223,7 +223,7 @@ def mzi2x2_2x2(delta_length=10.0, length_y=2.0, radius=10.0, cross_section: gf.c
         that has built its own MMI couplers passes them in and they override the
         preset.
     """
-    return cf.mzi2x2_2x2(delta_length=delta_length, length_y=length_y, radius=radius, cross_section=cross_section, splitter=splitter, combiner=combiner, with_splitter=with_splitter, mzi="mzi")
+    return cf.mzi2x2_2x2(delta_length=delta_length, length_y=length_y, cross_section=cross_section, splitter=splitter, combiner=combiner, with_splitter=with_splitter, mzi="mzi")
 
 @gf.cell(symbol='mzi2x2')
 def mzi_coupler(delta_length=10.0, length_y=2.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip", splitter='coupler', combiner='coupler', with_splitter=True):
@@ -260,7 +260,7 @@ def mzi_coupler(delta_length=10.0, length_y=2.0, radius=10.0, cross_section: gf.
         settings, so `splitter`/`combiner`/`with_splitter` are still accepted and
         override the preset.
     """
-    return cf.mzi_coupler(delta_length=delta_length, length_y=length_y, radius=radius, cross_section=cross_section, splitter=splitter, combiner=combiner, with_splitter=with_splitter, mzi="mzi")
+    return cf.mzi_coupler(delta_length=delta_length, length_y=length_y, cross_section=cross_section, splitter=splitter, combiner=combiner, with_splitter=with_splitter, mzi="mzi")
 
 @gf.cell(symbol='mzi1x2-heater')
 def mzi1x2_2x2_heater(delta_length=0.0, length_y=2.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -290,7 +290,7 @@ def mzi1x2_2x2_heater(delta_length=0.0, length_y=2.0, radius=10.0, cross_section
                           Lx
     ```
     """
-    return cf.mzi1x2_2x2_heater(delta_length=delta_length, length_y=length_y, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi1x2_2x2_heater(delta_length=delta_length, length_y=length_y, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi2x2-heater')
 def mzi2x2_2x2_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -321,7 +321,7 @@ def mzi2x2_2x2_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, ra
                           Lx
     ```
     """
-    return cf.mzi2x2_2x2_phase_shifter(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi2x2_2x2_phase_shifter(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi1x1-heater')
 def mzi_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -351,7 +351,7 @@ def mzi_phase_shifter(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10
                           Lx
     ```
     """
-    return cf.mzi_phase_shifter(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi_phase_shifter(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")
 
 @gf.cell(symbol='mzi1x1-heater')
 def mzi_phase_shifter_top_heater_metal(delta_length=10.0, length_y=2.0, length_x=200.0, radius=10.0, cross_section: gf.cross_section.CrossSectionSpec="strip"):
@@ -381,4 +381,4 @@ def mzi_phase_shifter_top_heater_metal(delta_length=10.0, length_y=2.0, length_x
                           Lx
     ```
     """
-    return cf.mzi_phase_shifter_top_heater_metal(delta_length=delta_length, length_y=length_y, length_x=length_x, radius=radius, cross_section=cross_section, mzi="mzi")
+    return cf.mzi_phase_shifter_top_heater_metal(delta_length=delta_length, length_y=length_y, length_x=length_x, cross_section=cross_section, mzi="mzi")

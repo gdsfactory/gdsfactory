@@ -86,7 +86,7 @@ def pin(
         radius: Bend radius in um.
         radius_min: Minimum allowed bend radius in um.
         offset: Transverse offset in um.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_layers: Cladding layers.
@@ -231,7 +231,7 @@ def pn(
         sections: optional list of sections.
         cladding_layers: optional list of cladding layers.
         cladding_offsets: optional list of cladding offsets. offset_low_doping <------> | | wg junction center center | | ______________|_______|______ | | | | _________| | | |_________________| P | | N | width_p | | width_n | <----------------------------->|<--------------------->| | | N+ | | | width_n | | |<------------->| |<------------->| gap_medium_doping.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_centers: Cladding centers.
@@ -438,7 +438,7 @@ def pn_with_trenches(
         cladding_offsets: optional list of cladding offsets.
         wg_marking_layer: layer to draw over the actual waveguide.
         sections: optional list of sections. ```text offset_low_doping <------> | | wg junction center center slab_offset | | <------> _____ ______________|_______ ______ ________ | | | | | | | |________| | |_________| | P | | N | width_p | width_n | <-------------------------------->|<--------------------->| <-------> | | N+ | width_trench | | width_n | | |<------------->| |<------------->| gap_medium_doping <------------------------------------------------------------> width_slab ```
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_centers: Cladding centers.
@@ -671,7 +671,7 @@ def pn_with_trenches_asymmetric(
         cladding_offsets: optional list of cladding offsets.
         wg_marking_layer: layer to draw over the actual waveguide.
         sections: optional list of sections. ```text gap_low_doping[1] <------> | | wg junction center center slab_offset | | <------> _____ ______________|_______ ______ ________ | | | | | | | |________| | |_________| | P | | N | width_p | width_n | <-------------------------------->|<--------------------->| <-------> | | N+ | width_trench | | width_n | | |<------------->| |<------------->| gap_medium_doping[1] <------------------------------------------------------------> width_slab ```
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_centers: Cladding centers.
@@ -919,7 +919,7 @@ def l_wg_doped_with_trenches(
         cladding_offsets: optional list of cladding offsets.
         wg_marking_layer: layer to mark where the actual guiding section is.
         sections: optional list of sections. ```text gap_low_doping <------> | wg edge | _____ _______ ______ | | | |_____________________| | | | <------------> width <---------------------> | width_trench | | | | |<----------------->| gap_medium_doping |<--------------------------->| gap_high_doping <-------------------------------------------> width_slab ```
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_centers: Cladding centers.
@@ -1124,7 +1124,7 @@ def pn_ge_detector_si_contacts(
         cladding_offsets: list of offset from main strip edge. layer_si |<------width_si---->| layer_ge |<--width_ge->| ______________ | | __|_____________|___ | | | | | | | | P | | | | N | width_p |_____|_______|_____| width_n | <----------------------->| |<------------------------------>| |<->| gap_low_doping | | N+ | | | width_np | | |<------------------------>| |<------->| | gap_medium_doping | |<---------------------------------->| width_doping.
         offset: Transverse offset in um.
         layer: Layer specification.
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: Bbox layers.
         bbox_offsets: Bbox offsets.
         cladding_centers: Cladding centers.

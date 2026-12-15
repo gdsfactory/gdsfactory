@@ -1,6 +1,6 @@
 """Single-route conveniences: `route_single` and `route_single_electrical`.
 
-Each computes a backbone and materializes it through `gdsf.route`; it places no geometry of its own. `route_single` is
+Each computes a backbone and materializes it through `gdsfactory.route`; it places no geometry of its own. `route_single` is
 bends-and-straights; `route_single_electrical` sweeps the metal profile (a
 mitered path, as kfactory's `place_single_wire`).
 
@@ -156,7 +156,7 @@ def _default_cells(cross_section, radius, bend, straight):
 
     # gdsfactory builds `get_component(bend, cross_section=cross_section,
     # radius=radius)` once and routes with those components, so the route's own
-    # straights and corners sit on its profile. gdsf holds factory references
+    # straights and corners sit on its profile. gdsfactory10 holds factory references
     # and materializes them with `length`/`radius` only, so without this a
     # `metal_routing` fanout would take `strip` straights. A `functools.partial`
     # is already a spec the parameter form carries.
@@ -417,7 +417,7 @@ def route_single(
     """Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
     The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
-    materialized through `gdsf.route` — this places no geometry
+    materialized through `gdsfactory.route` — this places no geometry
     itself. With no `config`, a `BendsAndStraights` is built from `bend`,
     `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
     `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`

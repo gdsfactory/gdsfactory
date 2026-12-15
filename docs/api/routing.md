@@ -1820,7 +1820,7 @@ def route_single(component: Component, port1: Port, port2: Port, *, config: Anno
 Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
 The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
-materialized through `gdsf.route` — this places no geometry
+materialized through `gdsfactory.route` — this places no geometry
 itself. With no `config`, a `BendsAndStraights` is built from `bend`,
 `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
 `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`

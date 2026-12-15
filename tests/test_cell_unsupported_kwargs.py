@@ -1,6 +1,6 @@
-"""Tests for gdsfactory `cell` arguments gdsf does not honor.
+"""Tests for gdsfactory `cell` arguments gdsfactory10 does not honor.
 
-The `@mirrors` declaration on `gdsf.cell` accepts and drops every gdsfactory
+The `@mirrors` declaration on `gdsfactory.cell` accepts and drops every gdsfactory
 `cell` keyword it does not implement, with one `GdsfDivergenceWarning` per
 call. Runs under `just python-test`.
 """

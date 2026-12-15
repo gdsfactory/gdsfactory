@@ -7,14 +7,14 @@ It reproduces gdsfactory's `text_freetype` pipeline on a TrueType font: it hints
 the outline the way gdsfactory does, and flattens the curves the way matplotlib
 does, so the polygons are identical. It renders nothing itself and holds no
 geometry, layers or store — the caller (`gdsf-sdk`) turns polygons into cells
-and cuts holes. This exists because a demo cell may use only `gdsf` and `numpy`,
+and cuts holes. This exists because a demo cell may use only `gdsfactory` and `numpy`,
 and the web build runs under Pyodide, which ships neither `freetype-py` nor
 matplotlib.
 
 ## Dependencies
 
 - `skrifa` (over `read-fonts`, re-exported as `skrifa::raw`) — font parsing and
-  FreeType-compatible **embedded** hinting. Nothing else; no gdsf crate, no
+  FreeType-compatible **embedded** hinting. Nothing else; no gdsfactory10 crate, no
   `freetype-py`, no matplotlib.
 
 ## Font

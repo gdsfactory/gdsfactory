@@ -1,11 +1,11 @@
-//! The scaffolder over a fixture gdsfactory-9 package.
+//! The scaffolder over a fixture gdsfactory9 package.
 //!
 
 use std::path::{Path, PathBuf};
 
 use gdsf_migrate::{run, Options};
 
-/// A tiny gdsfactory-9-shaped project: an engine import, a `LayerViews(path)`,
+/// A tiny gdsfactory9-shaped project: an engine import, a `LayerViews(path)`,
 /// and a stale compiled `__init__`.
 fn project() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The SDK-side client of the upstream reference oracle.
+"""The SDK-side client of the gdsfactory9 reference oracle.
 
-Runs in the SDK environment (the local `gdsf`, imported as `gdsfactory`) and
+Runs in the SDK environment (the local `gdsfactory10`, imported as `gdsfactory`) and
 launches `upstream/worker.py` in `upstream/.venv` as a subprocess, because the
 two SDKs share the top-level import name `gdsfactory` and cannot share one
 interpreter. Returns the worker's bundle as a dict.
@@ -9,7 +9,7 @@ interpreter. Returns the worker's bundle as a dict.
     from upstream import build, available
     result = build("gdsfactory.components.straight", {"length": 10})
 
-`available()` is False until `just upstream` has created the environment, so a
+`available()` is False until `just upstream-venv` has created the environment, so a
 caller can skip rather than fail.
 """
 
@@ -40,19 +40,19 @@ def _last_json(stdout: str) -> str:
     """The worker's JSON is its last stdout line, after any user prints."""
     lines = [line for line in stdout.splitlines() if line.strip()]
     if not lines:
-        raise RuntimeError("the upstream worker produced no output")
+        raise RuntimeError("the gdsfactory9 worker produced no output")
     return lines[-1]
 
 def available() -> bool:
-    """Whether the upstream environment exists (`just upstream`)."""
+    """Whether the gdsfactory9 environment exists (`just upstream-venv`)."""
     return _python() is not None and WORKER.exists()
 
 def python() -> pathlib.Path | None:
-    """The upstream interpreter, or `None`."""
+    """The gdsfactory9 interpreter, or `None`."""
     return _python()
 
 def version() -> str:
-    """The pinned upstream gdsfactory version, from its metadata."""
+    """The pinned gdsfactory9 version, from its metadata."""
     python = _python()
     if python is None:
         return "unknown"
@@ -67,10 +67,10 @@ def version() -> str:
     return completed.stdout.strip()
 
 def root() -> pathlib.Path:
-    """The upstream `gdsfactory` package directory, for source-only tooling.
+    """The gdsfactory9 `gdsfactory` package directory, for source-only tooling.
 
     Read by path, never imported: the mirror checker, the surface ledger and the
-    docstring generator want upstream's *tree*, not a live module beside the
+    docstring generator want gdsfactory9's *tree*, not a live module beside the
     local one.
     """
     base = UPSTREAM / ".venv"
@@ -78,7 +78,7 @@ def root() -> pathlib.Path:
     candidates += list(base.glob("Lib/site-packages/gdsfactory"))
     if not candidates:
         raise RuntimeError(
-            "the upstream package tree was not found; run `just upstream`"
+            "the gdsfactory9 package tree was not found; run `just upstream-venv`"
         )
     return sorted(candidates)[-1]
 
@@ -137,7 +137,7 @@ def _read_line_timeout(stream, timeout: float) -> str:
     if sys.platform != "win32":
         ready, _, _ = select.select([stream], [], [], timeout)
         if not ready:
-            raise TimeoutError(f"upstream worker timed out after {timeout}s")
+            raise TimeoutError(f"gdsfactory9 worker timed out after {timeout}s")
     return stream.readline()
 
 
@@ -149,18 +149,18 @@ def build(
     out_dir: str | pathlib.Path | None = None,
     timeout: float = 300.0,
 ) -> dict:
-    """Build `factory` upstream and return its bundle.
+    """Build `factory` with gdsfactory9 and return its bundle.
 
-    Uses a persistent `upstream/worker.py --serve` subprocess so upstream
-    gdsfactory is imported once across many calls (recycled every 500 builds).
-    Raises `RuntimeError` when the upstream environment is missing or the worker
+    Uses a persistent `upstream/worker.py --serve` subprocess so gdsfactory9
+    is imported once across many calls (recycled every 500 builds).
+    Raises `RuntimeError` when the gdsfactory9 environment is missing or the worker
     fails (its message carries the traceback).
     """
     global _WORKER_CALLS
     python = _python()
     if python is None:
         raise RuntimeError(
-            "the upstream oracle is not installed; run `just upstream`"
+            "the gdsfactory9 oracle is not installed; run `just upstream-venv`"
         )
     request = {
         "factory": factory,
@@ -180,38 +180,38 @@ def build(
             except TimeoutError:
                 _close_worker()
                 raise RuntimeError(
-                    f"upstream build of {factory!r} timed out after {timeout}s"
+                    f"gdsfactory9 build of {factory!r} timed out after {timeout}s"
                 ) from None
             except OSError:
                 _close_worker()
                 if attempt == 0:
                     continue
-                raise RuntimeError(f"upstream worker died while building {factory!r}") from None
+                raise RuntimeError(f"gdsfactory9 worker died while building {factory!r}") from None
             if not raw:
                 _close_worker()
                 if attempt == 0:
                     continue
-                raise RuntimeError(f"upstream worker exited while building {factory!r}")
+                raise RuntimeError(f"gdsfactory9 worker exited while building {factory!r}")
             _WORKER_CALLS += 1
             reply = json.loads(raw)
             if "error" in reply:
                 raise RuntimeError(
-                    f"upstream build of {factory!r} failed:\n{reply['error'].strip()}"
+                    f"gdsfactory9 build of {factory!r} failed:\n{reply['error'].strip()}"
                 )
             return reply["ok"]
-    raise RuntimeError(f"upstream build of {factory!r} failed")
+    raise RuntimeError(f"gdsfactory9 build of {factory!r} failed")
 
 def run_remote(code: str, work: str | pathlib.Path | None = None, *, timeout: float = 300.0) -> object:
-    """Run one notebook cell's upstream half and return its last expression.
+    """Run one notebook cell's gdsfactory9 half and return its last expression.
 
     The comparison notebooks were written for a single kernel; with both SDKs
-    now `gdsfactory`, their upstream cells run here, in `upstream/.venv`, with
-    `gf` (upstream) and `WORK` in scope, sharing the filesystem so any GDS they
+    now `gdsfactory`, their gdsfactory9 cells run here, in `upstream/.venv`, with
+    `gf` (gdsfactory9) and `WORK` in scope, sharing the filesystem so any GDS they
     write is visible to the local kernel.
     """
     python = _python()
     if python is None:
-        raise RuntimeError("the upstream oracle is not installed; run `just upstream`")
+        raise RuntimeError("the gdsfactory9 oracle is not installed; run `just upstream-venv`")
     request = {"exec": code, "work": str(work) if work is not None else None}
     completed = subprocess.run(
         [str(python), str(WORKER)],
@@ -222,14 +222,14 @@ def run_remote(code: str, work: str | pathlib.Path | None = None, *, timeout: fl
         cwd=str(ROOT),
     )
     if completed.returncode != 0:
-        raise RuntimeError(f"upstream cell failed:\n{completed.stderr.strip()}")
+        raise RuntimeError(f"gdsfactory9 cell failed:\n{completed.stderr.strip()}")
     return json.loads(_last_json(completed.stdout))["result"]
 
 def components() -> list[str]:
-    """The upstream `gdsfactory.components` names, from the oracle."""
+    """The gdsfactory9 `gdsfactory.components` names, from the oracle."""
     python = _python()
     if python is None:
-        raise RuntimeError("the upstream oracle is not installed; run `just upstream`")
+        raise RuntimeError("the gdsfactory9 oracle is not installed; run `just upstream-venv`")
     completed = subprocess.run(
         [str(python), str(WORKER)],
         input=json.dumps({"list": True}),
@@ -239,17 +239,17 @@ def components() -> list[str]:
         cwd=str(ROOT),
     )
     if completed.returncode != 0:
-        raise RuntimeError(f"upstream component list failed:\n{completed.stderr.strip()}")
+        raise RuntimeError(f"gdsfactory9 component list failed:\n{completed.stderr.strip()}")
     return json.loads(_last_json(completed.stdout))["components"]
 
 def signatures() -> dict[str, list[str]]:
-    """Each upstream cell and the parameters it requires (no default), from the
+    """Each gdsfactory9 cell and the parameters it requires (no default), from the
     oracle. A name missing here is a cell the pinned gdsfactory does not have."""
     return _cells()["signatures"]
 
 def factories() -> dict[str, str]:
-    """Each upstream cell's dotted factory path: `gdsfactory.components.<name>`
-    for an export, its module for a cell upstream defines but does not export."""
+    """Each gdsfactory9 cell's dotted factory path: `gdsfactory.components.<name>`
+    for an export, its module for a cell gdsfactory9 defines but does not export."""
     return _cells()["factories"]
 
 _CELLS: dict | None = None
@@ -260,7 +260,7 @@ def _cells() -> dict:
         return _CELLS
     python = _python()
     if python is None:
-        raise RuntimeError("the upstream oracle is not installed; run `just upstream`")
+        raise RuntimeError("the gdsfactory9 oracle is not installed; run `just upstream-venv`")
     completed = subprocess.run(
         [str(python), str(WORKER)],
         input=json.dumps({"signatures": True}),
@@ -270,7 +270,7 @@ def _cells() -> dict:
         cwd=str(ROOT),
     )
     if completed.returncode != 0:
-        raise RuntimeError(f"upstream signature list failed:\n{completed.stderr.strip()}")
+        raise RuntimeError(f"gdsfactory9 signature list failed:\n{completed.stderr.strip()}")
     _CELLS = json.loads(_last_json(completed.stdout))
     return _CELLS
 
@@ -280,7 +280,7 @@ def main() -> int:
         print("usage: upstream/upstream.py <factory> [params-json]", file=sys.stderr)
         return 2
     if not available():
-        print("the upstream oracle is not installed; run `just upstream`", file=sys.stderr)
+        print("the gdsfactory9 oracle is not installed; run `just upstream-venv`", file=sys.stderr)
         return 1
     params = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
     result = build(sys.argv[1], params)

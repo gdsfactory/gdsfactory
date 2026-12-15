@@ -13,7 +13,7 @@ from gdsfactory.routing.route_bundle import route_bundle
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf has no layer-transition model, so a route that changes cross-section "
+    "gdsfactory10 has no layer-transition model, so a route that changes cross-section "
     "mid-route cannot build its transition (a documented re-model)"
 )
 def test_route_bundle_auto_taper_layer_transitions() -> None:

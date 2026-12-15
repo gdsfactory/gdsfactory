@@ -1,7 +1,7 @@
 //! Generating a pcell from a [`CircuitFile`] as Python construction code.
 //!
 //! The projection is the counterpart of the netlist exporters: the circuit file
-//! is the source, and the output is ordinary gdsf source that builds the same
+//! is the source, and the output is ordinary gdsfactory10 source that builds the same
 //! component — an `add_ref` per placed instance, an `add_port` per interface
 //! port, and a `gf.route` per layout route. References to project factories
 //! (a cell or cross-section parameter, a route's materializer branches) are
@@ -396,7 +396,7 @@ pub fn to_python(
     let mut out = String::new();
     out.push_str(&format!(
         "\"\"\"Generated from circuit `{circuit_name}`.\n\n\
-         This is ordinary gdsf source: edit it freely. It transcribes the\n\
+         This is ordinary gdsfactory10 source: edit it freely. It transcribes the\n\
          circuit's layout facet as explicit `add_ref` / `add_port` /\n\
          `gf.route` calls.\n"
     ));

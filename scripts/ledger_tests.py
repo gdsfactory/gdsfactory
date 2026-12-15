@@ -10,9 +10,9 @@ under `ported/tests/` once, collects the result, and writes:
 - one row per **red** test of this run, with its status, a one-line reason and a
   **disposition**:
 
-  - `gap` — gdsf has not built the behaviour, or has re-modeled it without a
+  - `gap` — gdsfactory10 has not built the behaviour, or has re-modeled it without a
     recorded decision. This is the default: an unclassified red is work to do;
-  - `known-divergence` — gdsf has deliberately diverged, so the red is expected.
+  - `known-divergence` — gdsfactory10 has deliberately diverged, so the red is expected.
     The rule and its reason are hand-kept below, as `ledger_mirror.py` keeps its
     review notes;
   - `review` — the disposition needs a maintainer's decision.
@@ -49,12 +49,12 @@ SEED = os.environ.get("GDSF_LEDGER_SEED", "0")
 # wording. A re-model belongs on the test as a `pytest.mark.skip` with its
 # reason, not here: a past change
 # renamed the in-memory component name, which quietly stopped the old
-# `gdsf.components` rule from matching and flipped six rows from
+# `gdsfactory.components` rule from matching and flipped six rows from
 # `known-divergence` to `gap` without any code changing. That rule is gone: the
 # demo-owned library it described is mirrored now.
-# A skip has one of three kinds. **accepted-divergence**: gdsf deliberately
-# produces a different result from gdsfactory and we keep gdsf's — a route's
-# `length` is the standing example. **decided**: a record says gdsf will not build
+# A skip has one of three kinds. **accepted-divergence**: gdsfactory10 deliberately
+# produces a different result from gdsfactory and we keep gdsfactory10's — a route's
+# `length` is the standing example. **decided**: a record says gdsfactory10 will not build
 # the thing at all (it removed a name, or has no KLayout to build it on).
 # **open**: a capability nobody has built yet, or a question nobody has answered —
 # the only kind that is work. `@pytest.mark.accepted_divergence` and
@@ -70,7 +70,7 @@ ACCEPTED_RULES = [
     ),
     (
         r"rounding-scale XOR sliver|snaps the extruded polygon",
-        "gdsf rounds geometry independently of gdsfactory (a re-model, accepted)",
+        "gdsfactory10 rounds geometry independently of gdsfactory (a re-model, accepted)",
     ),
     (
         r"`Port\.width` is microns|derives `Port\.info|keys `get_polygons",
@@ -78,7 +78,7 @@ ACCEPTED_RULES = [
     ),
     (
         r"layer stack as dataclasses|the store caches|`post_process` is a cell",
-        "gdsf's store and model replace the kfactory layout (accepted)",
+        "gdsfactory10's store and model replace the kfactory layout (accepted)",
     ),
     (
         r"`route_bundle\(port1=|no layer-transition model",
@@ -89,18 +89,18 @@ ACCEPTED_RULES = [
 DECIDED_RULES = [
     (
         r"klayout|`kdb|" "kdb\.|" "kcl|kfactory|Component\.locked|KLayoutTechnology",
-        "gdsf has no KLayout/kfactory to build it on",
+        "gdsfactory10 has no KLayout/kfactory to build it on",
     ),
     (
-        r"gdsf removed|was removed|removed with|gdsf re-models|re-models the|not part of gdsf's model",
-        "a name gdsf removed or a model it re-modelled",
+        r"gdsfactory10 removed|was removed|removed with|gdsfactory10 re-models|re-models the|not part of gdsfactory10's model",
+        "a name gdsfactory10 removed or a model it re-modelled",
     ),
     (
-        r"gdsf names a cell <module>\.<leaf>",
+        r"gdsfactory10 names a cell <module>\.<leaf>",
         "the component-naming re-model",
     ),
     (
-        r"gdsf snaps the extruded polygon|gdsf keys `get_polygons|" "derives `Port\.info",
+        r"gdsfactory10 snaps the extruded polygon|gdsfactory10 keys `get_polygons|" "derives `Port\.info",
         "a re-modelled port or polygon surface",
     ),
 ]
@@ -141,7 +141,7 @@ RULES = [
     (
         r"was removed",
         "known-divergence",
-        "a name gdsf removed (MigrationError)",
+        "a name gdsfactory10 removed (MigrationError)",
     ),
     (
         r"No module named 'docs",
@@ -345,7 +345,7 @@ def main() -> int:
 
     by_disposition: dict[str, int] = {}
     meanings: dict[str, str] = {
-        "gap": "gdsf has not built it, or re-modeled it without a recorded decision"
+        "gap": "gdsfactory10 has not built it, or re-modeled it without a recorded decision"
     }
     rows = []
     for nodeid, status, reason in reds:
@@ -402,7 +402,7 @@ def main() -> int:
         "",
         "Three decorators, three kinds: `@pytest.mark.decided` (`decided: `) is a",
         "skip a record says will not be built, `@pytest.mark.accepted_divergence`",
-        "(`accepted-divergence: `) one gdsf deliberately does differently, and a",
+        "(`accepted-divergence: `) one gdsfactory10 deliberately does differently, and a",
         "plain `pytest.mark.skip` is **open** — a capability or a question that is",
         "not resolved yet. Only the open ones are work. A skip whose reason carries",
         "no tag is classified by the hand-kept rules above instead.",

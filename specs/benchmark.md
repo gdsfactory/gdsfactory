@@ -2,19 +2,19 @@
 
 The performance evidence for the SDK: its own timings, tracked over history.
 It lives beside the SDK because the workload is the SDK's own component
-library, `gdsfactory.components`. It times only gdsf; a regression is a change
+library, `gdsfactory.components`. It times only gdsfactory10; a regression is a change
 against an earlier record, never a comparison with another package.
 
 ## The harness
 
 `bench/` is a uv project (`bench/pyproject.toml`) holding the harness — the
-local `gdsf` extension and pandas for the frozen-clock trick — plus:
+local `gdsfactory` extension and pandas for the frozen-clock trick — plus:
 
 - `bench/bench.py` — the benchmark and its `compare` mode.
 - `bench/bench_compose.py` — the `compose` scenario's top-level cells.
 - `bench/bench_gate.py` — the advisory pull-request gate's record comparison.
 
-The benchmark does not use the upstream oracle (`upstream/`); that serves the
+The benchmark does not use the gdsfactory9 oracle (`upstream/`); that serves the
 parity tests ([`parity.md`](parity.md)).
 
 The workload is `gdsf_cells()`: every cell in `gdsfactory.components`, keyed by
@@ -53,7 +53,7 @@ checking the root binding's `src/` and the `gdsf-sdk`, `gdsf-db`, and
 `gdsf-types` source trees. This timestamp heuristic warns about stale builds;
 it is not a substitute for rebuilding after changes to other build inputs.
 
-Records from before the benchmark timed only the SDK also hold upstream
+Records from before the benchmark timed only the SDK also hold gdsfactory9
 timings, an equivalence map and `storages` as a list. Every reader
 (`bench-compare`, the gate, `scripts/status.py`, `scripts/bench_site.py`)
 reads only the `gdsf/...` timings, so those records stay in the history and
@@ -103,6 +103,6 @@ slower than the newest `main` record; it never fails the pull request.
 `just bench`, `just bench-compare`, `just bench-fast` and `just bench-test`
 run the harness. The core's CI (`.github/workflows/`) carries the pull-request
 gate (`bench-gate.yml`) and the full benchmark on `main` (`docs.yml`); both
-use the shared mbx build cache and neither sets up the upstream oracle.
+use the shared mbx build cache and neither sets up the gdsfactory9 oracle.
 `just status` (`scripts/status.py`) reports the latest record's library build
 time, its change over a week, and the cells that do not build.

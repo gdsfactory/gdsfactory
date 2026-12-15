@@ -4,7 +4,7 @@
 
 Every expected value is gdsfactory 9.51's, run on the same layouts (markers on
 (2, 0) over a (1, 0) core spanning x 0..100, y -10..10). gdsfactory 9.51's
-`add_ports_from_boxes` reads box shapes; gdsf reads axis-aligned rectangles.
+`add_ports_from_boxes` reads box shapes; gdsfactory10 reads axis-aligned rectangles.
 gdsfactory 9.51's `add_ports_from_markers_square` raises before adding a port,
 so its expected values are the ones its code describes."""
 

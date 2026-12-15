@@ -1,4 +1,4 @@
-"""Tests for the gdsfactory `@cell` arguments gdsf honours.
+"""Tests for the gdsfactory `@cell` arguments gdsfactory10 honours.
 
 Expected values are gdsfactory 9.51's, from running the same cells there.
 Runs under `just python-test`.

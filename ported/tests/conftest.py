@@ -16,7 +16,7 @@ from pytest_regressions.file_regression import FileRegressionFixture
 import gdsfactory as gf
 import gdsfactory.config as gdsf_config
 
-# gdsf's first build (opening the store, scanning the project) can take longer
+# gdsfactory10's first build (opening the store, scanning the project) can take longer
 # than hypothesis's 200 ms deadline while a later build is sub-millisecond, so a
 # timing check reports a flake rather than a wrong value. These tests assert
 # values, not timings.
@@ -24,8 +24,8 @@ settings.register_profile("default", max_examples=200, deadline=None)
 settings.load_profile("default")
 
 # The ported gdsfactory tests resolve fixtures through the process-global
-# `PATH` / `GDSDIR_TEMP` that gdsf deliberately removed. They
-# still `from gdsf.config import PATH` / `GDSDIR_TEMP`, so the harness installs a
+# `PATH` / `GDSDIR_TEMP` that gdsfactory10 deliberately removed. They
+# still `from gdsfactory.config import PATH` / `GDSDIR_TEMP`, so the harness installs a
 # test-local mapping here, before any test module imports it. The reference GDS
 # come from the vendored `vendor/gdsfactory-test-data` submodule — the same repo
 # as gdsfactory's `test-data-gds` (`just init`).
@@ -37,7 +37,7 @@ _MODULE = pathlib.Path(gf.__file__).resolve().parent
 def _klayout_lyp():
     """The KLayout layer-properties file the ported tech tests load.
 
-    gdsf ships no `.lyp` (its generic tech is `gdsf.gpdk`), so the harness uses
+    gdsfactory10 ships no `.lyp` (its generic tech is `gdsfactory.gpdk`), so the harness uses
     gdsfactory's, which the mirror target provides.
     """
     local = _MODULE / "generic_tech" / "klayout" / "layers.lyp"
@@ -63,7 +63,7 @@ PATH = SimpleNamespace(
     klayout_lyp=_klayout_lyp(),
     schema_netlist=_SUITE / "schemas" / "netlist.json",
 )
-# Under pytest-xdist each worker gets its own gdsf store and temp directory: the
+# Under pytest-xdist each worker gets its own gdsfactory10 store and temp directory: the
 # store admits one writer at a time across processes, and a
 # shared one makes the parallel status run race — a worker's concurrent
 # registration or clear is visible to another. `PYTEST_XDIST_WORKER` names the
@@ -84,7 +84,7 @@ gdsf_config.GDSDIR_TEMP = GDSDIR_TEMP
 def activate_generic_pdk() -> None:
     """Make the generic PDK active for all tests.
 
-    gdsf has no ``Pdk.activate()``: `get_active_pdk` falls back
+    gdsfactory10 has no ``Pdk.activate()``: `get_active_pdk` falls back
     to the generic PDK, so there is nothing to activate. Keep kfactory's
     version/context info out of GDS files so binary comparisons stay stable.
     """
@@ -186,8 +186,8 @@ def pytest_configure(config: pytest.Config) -> None:
     )
     config.addinivalue_line(
         "markers",
-        "accepted_divergence(reason): gdsf **deliberately** produces a different "
-        "result from gdsfactory here and we keep gdsf's — a matter of behaviour, "
+        "accepted_divergence(reason): gdsfactory10 **deliberately** produces a different "
+        "result from gdsfactory here and we keep gdsfactory10's — a matter of behaviour, "
         "not a missing capability (e.g. a route's `length`). The ported test "
         "asserts gdsfactory's value, so it cannot pass, and no work follows.",
     )

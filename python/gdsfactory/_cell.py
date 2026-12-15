@@ -100,7 +100,7 @@ def cell(
 ) -> Callable[..., Component] | Callable[[Callable[..., Component]], Callable[..., Component]]:
     """Declare a parametric cell.
 
-    Use `@gdsf.cell` or `@gdsf.cell(symbol="mmi1x2")`. `symbol` names an SVG in
+    Use `@gdsfactory.cell` or `@gdsfactory.cell(symbol="mmi1x2")`. `symbol` names an SVG in
     the embedded symbol library (for example `straight`, `bend`, `mmi1x2`); the
     schematic editor draws it and anchors the realized ports to its stubs.
 
@@ -111,7 +111,7 @@ def cell(
     compatibility and ignored: gdsfactory10's store owns resolution.
 
     `tags` are descriptive labels recorded with the definition (gdsfactory9's
-    `tags`); `gdsf.factories_by_tag` selects the cells that carry one. Tags are
+    `tags`); `gdsfactory.factories_by_tag` selects the cells that carry one. Tags are
     presentation metadata, never part of the content key, so changing them does
     not rebuild a cell. `tags=None` is accepted as no tags.
 
@@ -267,7 +267,7 @@ def cell(
                 inspect.Parameter.VAR_KEYWORD,
             ):
                 # A `*args`/`**kwargs` bag is **not a parameter**: it is not in
-                # the declared schema (`_param_specs` skips it), gdsf warns that
+                # the declared schema (`_param_specs` skips it), gdsfactory10 warns that
                 # it is unhonored, and recording it keyed the artifact by a bag
                 # the declared parameters do not mention — so the layout lookup
                 # that filters a call to the declared set
@@ -467,7 +467,7 @@ def _check_ports_definition(
 class _LazySchematicCell:
     """gdsfactory9's `schematic_cell`; gdsfactory10 cannot realize a Python `Schematic`
     into a component, so a `@schematic_cell` factory must return a component
-    (it is `gdsf.cell` marked `is_gf_schematic_cell`)."""
+    (it is `gdsfactory.cell` marked `is_gf_schematic_cell`)."""
 
     @staticmethod
     def _decorate(func: Any, **kwargs: Any) -> Any:
@@ -484,7 +484,7 @@ class _LazySchematicCell:
 
 
 schematic_cell = _LazySchematicCell()
-"""gdsfactory's `schematic_cell`, forwarding to `gdsf.cell`."""
+"""gdsfactory's `schematic_cell`, forwarding to `gdsfactory.cell`."""
 
 
 
@@ -513,7 +513,7 @@ class _LazyVcell:
 
 
 vcell = _LazyVcell()
-"""gdsfactory's `vcell`, forwarding to `gdsf.cell`."""
+"""gdsfactory's `vcell`, forwarding to `gdsfactory.cell`."""
 
 
 _INSTANCES_LABELLED: "weakref.WeakSet[Component]"

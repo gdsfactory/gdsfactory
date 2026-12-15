@@ -1,4 +1,4 @@
-"""The demo suite: every `@gdsf.cell` in the `demo` package, by qualified name.
+"""The demo suite: every `@gdsfactory.cell` in the `demo` package, by qualified name.
 
 Shared by `scripts/build.py` and the buildability test, so "the demo suite" has
 one definition (a new cell is picked up without editing either).
@@ -31,7 +31,7 @@ def _has_required_arguments(function) -> bool:
 
 
 def cells() -> dict:
-    """Every `@gdsf.cell` in the `demo` package, keyed by qualified name.
+    """Every `@gdsfactory.cell` in the `demo` package, keyed by qualified name.
 
     A cell's wrapper carries its qualified name; a cross-section factory's
     carries `cross_section_name` instead. A leading underscore marks an

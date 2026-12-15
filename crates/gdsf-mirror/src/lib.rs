@@ -1,8 +1,8 @@
-//! Check that the gdsf Python tree mirrors the pinned gdsfactory package.
+//! Check that the gdsfactory10 Python tree mirrors the pinned gdsfactory9 package.
 //!
 //! It reads both trees with ruff's parser — never importing them, so kfactory
-//! and klayout are never touched — and computes, per gdsfactory module, the
-//! names its gdsf mirror must bind:
+//! and klayout are never touched — and computes, per gdsfactory9 module, the
+//! names its gdsfactory10 mirror must bind:
 //!
 //! - **defined** names: every public top-level `def`/`class`/assignment, with
 //!   no `__all__` filter;
@@ -10,10 +10,10 @@
 //!   module explicitly re-exports — in its `__all__`, or (for an `__init__.py`
 //!   or `typings.py`) any of its top-level bindings;
 //! - for an `__init__.py`/`typings.py`, also its public gdsfactory-internal
-//!   re-exports, so `gdsf.Component`, `gdsf.snap`, … exist at the root.
+//!   re-exports, so `gdsfactory.Component`, `gdsfactory.snap`, … exist at the root.
 //!
 //! A required name is satisfied by a binding or by a top-level
-//! `removed(module, name, …)` call (`gdsf._removed`).
+//! `removed(module, name, …)` call (`gdsfactory._removed`).
 //!
 //! The mirror tree is the source of truth: this is the assurance, not a
 //! generator. `containers.py` and `samples/` are excluded for now.
@@ -26,28 +26,28 @@ use ruff_python_ast::{Expr, PySourceType, Stmt};
 use ruff_python_parser::parse_unchecked_source;
 use walkdir::WalkDir;
 
-/// Third-party origins gdsf refuses to depend on; their names become stubs.
+/// Third-party origins gdsfactory10 refuses to depend on; their names become stubs.
 pub const REFUSED: &[&str] = &["kfactory", "klayout"];
 
 /// Top-level entries the mirror does not cover yet.
 pub const EXCLUDED: &[&str] = &["samples"];
 
-/// Names gdsfactory re-exports at the root from the component tree, declared
+/// Names gdsfactory9 re-exports at the root from the component tree, declared
 /// exceptions there: `gf.components`, `gf.component_functions`,
 /// `gf.containers` and the `c = components` alias are not required in
 /// `gdsf/__init__.py` (their own modules are mirrored and checked).
 pub const NOT_MIRRORED: &[&str] = &["c", "component_functions", "components", "containers"];
 
-/// Refused names gdsf adopts under its own spelling and home, so they are not
+/// Refused names gdsfactory10 adopts under its own spelling and home, so they are not
 /// stubbed in the leaf. `Port` lives in `port.py`; `Instance` (the placed
 /// reference) lives in its own module;
-/// `show` is gdsf's viewer entry point.
+/// `show` is gdsfactory10's viewer entry point.
 pub const ADOPTED: &[&str] = &["Instance", "Port", "show"];
 
-/// gdsf-only component arguments the checker tolerates:
-/// `cross_section` is gdsf's profile model and stays even where upstream has
-/// none; `taper_cross_section` mirrors an upstream name that is misspelled; and
-/// `name` is `taper_from_csv`'s table stem where upstream takes a `filepath`.
+/// gdsfactory10-only component arguments the checker tolerates:
+/// `cross_section` is gdsfactory10's profile model and stays even where gdsfactory9 has
+/// none; `taper_cross_section` mirrors a gdsfactory9 name that is misspelled; and
+/// `name` is `taper_from_csv`'s table stem where gdsfactory9 takes a `filepath`.
 pub const COMPONENT_VOCABULARY: &[&str] = &["cross_section", "taper_cross_section", "name"];
 
 /// What a defined name is, for rendering a stub.
@@ -61,19 +61,19 @@ pub enum Kind {
 /// A `@mirrors(...)` declaration on an implemented mirrored callable.
 #[derive(Clone, Debug, Default)]
 pub struct MirrorDecl {
-    /// The gdsfactory path the callable mirrors, the decorator's first argument.
+    /// The gdsfactory9 path the callable mirrors, the decorator's first argument.
     pub path: Option<String>,
-    /// gdsfactory argument -> gdsf alternative.
+    /// gdsfactory9 argument -> gdsfactory10 alternative.
     pub alternative: BTreeMap<String, String>,
-    /// gdsfactory arguments gdsf does not implement yet.
+    /// gdsfactory9 arguments gdsfactory10 does not implement yet.
     pub pending: BTreeSet<String>,
-    /// gdsfactory argument -> why gdsf will not carry it.
+    /// gdsfactory9 argument -> why gdsfactory10 will not carry it.
     pub removed: BTreeMap<String, String>,
-    /// gdsfactory arguments whose disposition awaits a maintainer.
+    /// gdsfactory9 arguments whose disposition awaits a maintainer.
     pub review: BTreeSet<String>,
     /// Parameter (or `"return"`) -> note describing a type divergence from upstream.
     pub type_divergence: BTreeMap<String, String>,
-    /// gdsf parameters gdsfactory does not have.
+    /// gdsfactory10 parameters gdsfactory9 does not have.
     pub adds: BTreeSet<String>,
 }
 
@@ -87,8 +87,8 @@ pub struct ParamIssue {
 }
 
 /// A component-library signature that breaks the library-signature rule: a
-/// `components`/`component_functions` mismatch, or an argument upstream
-/// gdsfactory does not have.
+/// `components`/`component_functions` mismatch, or an argument
+/// gdsfactory9 does not have.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SignatureIssue {
     pub module: String,
@@ -127,7 +127,7 @@ pub struct Module {
     pub params: BTreeMap<String, BTreeSet<String>>,
     /// Each function's **injected parts**: the parameters that are keyword-only
     /// and take no default. Only these may differ between
-    /// `components/` and `component_functions/`, or be absent upstream — a
+    /// `components/` and `component_functions/`, or be absent in gdsfactory9 — a
     /// plain extra parameter is still a mismatch.
     pub injected: BTreeMap<String, BTreeSet<String>>,
     /// Each function's `@mirrors(...)` declaration, if it has one.
@@ -235,7 +235,7 @@ fn in_component_tree(relative: &str) -> bool {
 /// a leaf module defines a required name only when some package `__init__.py`
 /// under the two trees re-exports it (in `__all__` or an explicit import). A
 /// module-level helper or constant nobody re-exports is an implementation
-/// detail, not part of the `gdsf.components`/`gdsf.c.<name>` surface.
+/// detail, not part of the `gdsfactory.components`/`gdsfactory.c.<name>` surface.
 fn apply_component_public_surface(modules: &mut BTreeMap<String, Module>) {
     let mut public: BTreeSet<String> = BTreeSet::new();
     for (relative, module) in modules.iter() {
@@ -286,6 +286,7 @@ fn parse(relative: &str, source: &str) -> Module {
     let mut positional: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let package = package_path(relative);
     let mut all: Option<BTreeSet<String>> = None;
+    let mut assignments = BTreeMap::new();
     let mut removed: BTreeSet<String> = BTreeSet::new();
 
     for stmt in parsed.suite() {
@@ -348,8 +349,13 @@ fn parse(relative: &str, source: &str) -> Module {
                 }
             }
             Stmt::Assign(assign) => {
-                if let Some(names) = literal_all(assign) {
+                if let Some(names) = literal_all(assign, &assignments) {
                     all = Some(names);
+                }
+                for target in &assign.targets {
+                    if let Expr::Name(name) = target {
+                        assignments.insert(name.id.as_str(), assign.value.as_ref());
+                    }
                 }
                 for target in &assign.targets {
                     target_names(target, &mut defined, &mut kinds);
@@ -519,7 +525,7 @@ fn parameter_names(parameters: &ruff_python_ast::Parameters) -> BTreeSet<String>
 /// take no default. The implementation takes the cell
 /// factories it builds from here, so the wrapper injects them; only these may
 /// differ between `components/` and `component_functions/` — or be absent
-/// upstream — while a plain extra parameter is still a mismatch.
+/// gdsfactory9 — while a plain extra parameter is still a mismatch.
 fn injected_parts(parameters: &ruff_python_ast::Parameters) -> BTreeSet<String> {
     parameters
         .kwonlyargs
@@ -916,8 +922,8 @@ fn string_set(expression: &Expr) -> BTreeSet<String> {
 }
 
 /// Check that every parameter of a `@mirrors`-decorated callable is classified:
-/// a gdsfactory argument is shared, an `alternative`, `pending`, `removed` or
-/// `review`; a gdsf parameter is shared, `adds`, or an `alternative` target.
+/// a gdsfactory9 argument is shared, an `alternative`, `pending`, `removed` or
+/// `review`; a gdsfactory10 parameter is shared, `adds`, or an `alternative` target.
 fn check_parameters(
     gdsfactory: &BTreeMap<String, Module>,
     gdsf: &BTreeMap<String, Module>,
@@ -929,7 +935,7 @@ fn check_parameters(
             continue;
         }
         for (function, declaration) in &module.mirrors {
-            // Everything gdsfactory's callable accepts: the decorator's own path
+            // Everything gdsfactory9's callable accepts: the decorator's own path
             // first, followed through re-exports, aliases and `**kwargs`
             // forwarding, else the function of the same name at the same path.
             let resolved = declaration
@@ -951,7 +957,7 @@ fn check_parameters(
                     name: name.to_owned(),
                 });
             };
-            // No gdsf callable takes a `**kwargs` pass-through: its
+            // No gdsfactory10 callable takes a `**kwargs` pass-through: its
             // signature is the set of keywords it accepts.
             if module.var_kwargs.contains(function) {
                 push("takes **kwargs", "**kwargs");
@@ -972,7 +978,7 @@ fn check_parameters(
                         .values()
                         .any(|value| value == parameter)
                 {
-                    push("unclassified gdsf parameter", parameter);
+                    push("unclassified gdsfactory10 parameter", parameter);
                 }
             }
             for parameter in declaration.alternative.keys() {
@@ -982,7 +988,10 @@ fn check_parameters(
             }
             for parameter in declaration.alternative.values() {
                 if !gdsf_params.contains(parameter) {
-                    push("alternative target is not a gdsf parameter", parameter);
+                    push(
+                        "alternative target is not a gdsfactory10 parameter",
+                        parameter,
+                    );
                 }
             }
             for parameter in &declaration.pending {
@@ -1002,12 +1011,15 @@ fn check_parameters(
             }
             for parameter in &declaration.adds {
                 if !gdsf_params.contains(parameter) {
-                    push("stale adds (not a gdsf parameter)", parameter);
+                    push("stale adds (not a gdsfactory10 parameter)", parameter);
                 }
             }
             for parameter in declaration.type_divergence.keys() {
                 if parameter != "return" && !gdsf_params.contains(parameter) {
-                    push("stale type_divergence (not a gdsf parameter)", parameter);
+                    push(
+                        "stale type_divergence (not a gdsfactory10 parameter)",
+                        parameter,
+                    );
                 }
             }
         }
@@ -1015,7 +1027,7 @@ fn check_parameters(
     issues
 }
 
-/// An implemented mirrored callable whose parameters diverge from gdsfactory's
+/// An implemented mirrored callable whose parameters diverge from gdsfactory9's
 /// must carry `@mirrors`; one with the same named parameters is API-compatible
 /// as far as this check sees and needs nothing. Stubs and private helpers are
 /// exempt.
@@ -1044,7 +1056,7 @@ fn check_undecorated(
                 continue;
             };
             // Resolved the same way on both sides, so a callable that forwards
-            // `**kwargs` like gdsfactory's does matches it.
+            // `**kwargs` like gdsfactory9's does matches it.
             let accepted = accepted_in(gdsf, relative, function).unwrap_or_else(|| params.clone());
             if accepted != gdsfactory_params {
                 issues.push((relative.clone(), function.clone()));
@@ -1056,7 +1068,7 @@ fn check_undecorated(
 
 /// The component library's signature rule: a public function
 /// of `components/<path>` and `component_functions/<path>` share one signature,
-/// and neither may declare an argument upstream gdsfactory does not have. A
+/// and neither may declare an argument gdsfactory9 does not have. A
 /// missing argument is allowed.
 fn check_component_signatures(
     gdsfactory: &BTreeMap<String, Module>,
@@ -1073,11 +1085,11 @@ fn check_component_signatures(
                 continue;
             }
             if let Some(upstream_module) = gdsfactory_module {
-                // A `CellAlias`/`partial` upstream accepts its target's arguments,
+                // A `CellAlias`/`partial` in gdsfactory9 accepts its target's arguments,
                 // and a `**kwargs` the arguments of what it forwards to.
                 if let Some(upstream) = accepted_in(gdsfactory, relative, function).as_ref() {
-                    // Upstream's `**kwargs` accepts any keyword, so a named gdsf
-                    // argument is not a fork when upstream declares one.
+                    // gdsfactory9's `**kwargs` accepts any keyword, so a named gdsfactory10
+                    // argument is not a fork when gdsfactory9 declares one.
                     let variadic = upstream_module.var_kwargs.contains(function);
                     let parts = module.injected.get(function);
                     for name in params.difference(upstream) {
@@ -1139,8 +1151,11 @@ fn check_component_signatures(
     issues
 }
 
-/// `__all__ = [...]` as a set of names, when the value is a literal list/tuple.
-fn literal_all(assign: &ruff_python_ast::StmtAssign) -> Option<BTreeSet<String>> {
+/// Read literals and unpacked export tables without importing the Python module.
+fn literal_all(
+    assign: &ruff_python_ast::StmtAssign,
+    assignments: &BTreeMap<&str, &Expr>,
+) -> Option<BTreeSet<String>> {
     let is_all = assign
         .targets
         .iter()
@@ -1153,10 +1168,16 @@ fn literal_all(assign: &ruff_python_ast::StmtAssign) -> Option<BTreeSet<String>>
         Expr::Tuple(tuple) => &tuple.elts,
         _ => return None,
     };
-    let mut names = BTreeSet::new();
+    let mut names = string_set(&assign.value);
     for element in elements {
-        if let Expr::StringLiteral(text) = element {
-            names.insert(text.value.to_str().to_owned());
+        let Expr::Starred(star) = element else {
+            continue;
+        };
+        let Expr::Name(name) = star.value.as_ref() else {
+            continue;
+        };
+        if let Some(table) = assignments.get(name.id.as_str()) {
+            names.extend(string_set(table));
         }
     }
     Some(names)
@@ -1185,7 +1206,7 @@ fn target_names(target: &Expr, names: &mut BTreeSet<String>, kinds: &mut BTreeMa
     }
 }
 
-/// The refused names' one canonical home, a root-relative gdsf module.
+/// The refused names' one canonical home, a root-relative gdsfactory10 module.
 fn refused_home(name: &str, origin: &str) -> String {
     if name == "kcl" {
         "kcl.py".to_owned()
@@ -1199,9 +1220,9 @@ fn refused_home(name: &str, origin: &str) -> String {
 /// What the mirror is missing.
 #[derive(Clone, Debug, Default)]
 pub struct Report {
-    /// gdsfactory modules with no gdsf module at the same path.
+    /// gdsfactory9 modules with no gdsfactory10 module at the same path.
     pub missing_files: Vec<String>,
-    /// `(module, name)` required but not bound in the gdsf module.
+    /// `(module, name)` required but not bound in the gdsfactory10 module.
     pub missing_names: Vec<(String, String)>,
     /// `(home, name)` a refused name with no canonical home binding.
     pub missing_refused: Vec<(String, String)>,
@@ -1233,7 +1254,7 @@ impl Report {
     }
 }
 
-/// Compare the gdsfactory package at `gdsfactory_root` with the gdsf package
+/// Compare the gdsfactory9 package at `gdsfactory_root` with the gdsfactory10 package
 /// at `gdsf_root`.
 #[must_use]
 pub fn check(gdsfactory_root: &Path, gdsf_root: &Path) -> Report {
@@ -1251,7 +1272,7 @@ pub fn check(gdsfactory_root: &Path, gdsf_root: &Path) -> Report {
                 for name in &module.required {
                     // A literal `__all__` declares the module's surface even when
                     // the name is resolved lazily (a PEP 562 `__getattr__`):
-                    // `gdsf.components` re-exports 395 names that way so
+                    // `gdsfactory.components` re-exports 395 names that way so
                     // importing it does not execute the whole library. A declaration is as good as a binding
                     // for parity; the module still answers the name at runtime.
                     if mirror.bound.contains(name)
@@ -1275,7 +1296,7 @@ pub fn check(gdsfactory_root: &Path, gdsf_root: &Path) -> Report {
     }
     for (name, origin) in &refused {
         if name == "kf" || name == "kdb" || name == "kcl" || ADOPTED.contains(&name.as_str()) {
-            // The namespace modules themselves, and the names gdsf adopts
+            // The namespace modules themselves, and the names gdsfactory10 adopts
             // elsewhere: existence is a file-parity or mirrored-module
             // concern, not a binding in the leaf.
             continue;
@@ -1297,7 +1318,7 @@ pub fn check(gdsfactory_root: &Path, gdsf_root: &Path) -> Report {
     report
 }
 
-/// The gdsf names the Rust extension already provides: a mirror module
+/// The gdsfactory10 names the Rust extension already provides: a mirror module
 /// re-exports them rather than stubbing them.
 const RUST: &[&str] = &[
     "Component",
@@ -1320,12 +1341,12 @@ const RUST: &[&str] = &[
     "text_freetype",
 ];
 
-/// Write a **create-only** stub module for every gdsfactory module the gdsf
+/// Write a **create-only** stub module for every gdsfactory9 module the gdsfactory10
 /// tree lacks, returning the root-relative paths written. Existing files are
 /// never touched; `__init__.py` modules are hand-written and skipped.
 pub fn scaffold(gdsfactory_root: &Path, gdsf_root: &Path) -> Vec<String> {
     let gdsfactory = surface(gdsfactory_root);
-    // Where the gdsf tree already binds each name, so the scaffolder re-exports
+    // Where the gdsfactory10 tree already binds each name, so the scaffolder re-exports
     // an existing implementation instead of seeding a duplicate stub over it.
     let existing = surface(gdsf_root);
     let mut homes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -1388,7 +1409,7 @@ fn import_path(relative: &str) -> String {
     }
 }
 
-/// One stub module's source. A name the gdsf tree already binds elsewhere is
+/// One stub module's source. A name the gdsfactory10 tree already binds elsewhere is
 /// re-exported from there instead of stubbed, so the scaffolder can never seed
 /// a duplicate stub over an implementation.
 fn render(relative: &str, module: &Module, homes: &BTreeMap<String, BTreeSet<String>>) -> String {
@@ -1397,7 +1418,7 @@ fn render(relative: &str, module: &Module, homes: &BTreeMap<String, BTreeSet<Str
     let mut reexports: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     let mut ambiguous: Vec<(&str, &BTreeSet<String>)> = Vec::new();
     out.push_str(&format!(
-        "\"\"\"gdsf's mirror of gdsfactory's ``{relative}``.\"\"\"\n\n"
+        "\"\"\"gdsfactory10's mirror of gdsfactory9's ``{relative}``.\"\"\"\n\n"
     ));
     out.push_str("from __future__ import annotations\n\nfrom typing import Any\n\n");
     out.push_str("from gdsfactory._stub import stub, stub_value\n");

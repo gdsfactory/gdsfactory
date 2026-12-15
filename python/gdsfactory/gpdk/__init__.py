@@ -1,8 +1,8 @@
 """gdsfactory10's mirror of gdsfactory9's ``gpdk/__init__.py``.
 
-The generic PDK is gdsfactory10's own, built from `gdsf.technology` (the layer map and
+The generic PDK is gdsfactory10's own, built from `gdsfactory.technology` (the layer map and
 layer stack) and, for now, it *is* the demo project's PDK: its layers are the
-demo's, and `gdsf.generic_tech` aliases onto it. Its `.activate()` is a warning
+demo's, and `gdsfactory.generic_tech` aliases onto it. Its `.activate()` is a warning
 no-op: the project owns the PDK, there is no global activation.
 """
 
@@ -26,11 +26,11 @@ from gdsfactory.typings import RoutingStrategy  # noqa: F401
 __all__ = ["LAYER", "LAYER_STACK", "LAYER_VIEWS", "get_generic_pdk"]
 
 # gdsfactory exposes `gpdk.PDK` lazily through a module `__getattr__` (there is
-# no `PDK` binding); gdsf does the same and returns the real `Pdk` from
+# no `PDK` binding); gdsfactory10 does the same and returns the real `Pdk` from
 # `get_generic_pdk`, which is `@cache`d, so it is built once and
 # `isinstance(PDK, Pdk)` holds. `.activate()` on it only warns.
 
-# gdsfactory's gpdk reads ``PATH.klayout_yaml``; gdsf has no global path set.
+# gdsfactory9's gpdk reads ``PATH.klayout_yaml``; gdsfactory10 has no global path set.
 removed(
     "gdsfactory.gpdk",
     "PATH",

@@ -1,7 +1,7 @@
 """A reference is absorbed surgically, and `boolean` takes an instance.
 
 gdsfactory's `Component` is both a definition and a mutable placed object;
-gdsf keeps transforms on `Instance`, so a port composes by wrapping, moving the
+gdsfactory10 keeps transforms on `Instance`, so a port composes by wrapping, moving the
 reference and absorbing it.
 
 """

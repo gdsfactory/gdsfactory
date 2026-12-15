@@ -1,6 +1,6 @@
 //! A named layer map: `name -> (layer, datatype)`.
 //!
-//! This is gdsf's own shape, not gdsfactory's: a map owns a project's layer
+//! This is gdsfactory10's own shape, not gdsfactory9's: a map owns a project's layer
 //! **names**, so it is the one place a name is defined. It was
 //! Python-only (`gdsfactory.technology.layer_map`) and a host parsed it into a
 //! `BTreeMap`; it is the canonical type now.
@@ -84,7 +84,7 @@ impl LayerMap {
         Some(self.layers.remove(index).1)
     }
 
-    /// The map as gdsf's interchange: `{"name": …, "layers": {name: [l, d]}}`,
+    /// The map as gdsfactory10's interchange: `{"name": …, "layers": {name: [l, d]}}`,
     /// in declaration order (the typed entry, a host's read, and
     /// the Python `_layer_map_dict`).
     ///

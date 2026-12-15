@@ -36,7 +36,7 @@ def bend_euler(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=
     Notes:
         `_bend_euler` without its private `bands` flag.
         The flag surfaces a profile's non-core bands as ports and only `coupler90`
-        needs it, so it lives on the helper. `layer`/`width` are upstream's
+        needs it, so it lives on the helper. `layer`/`width` are gdsfactory9's
         deprecated profile spelling.
     """
     return cf.bend_euler(radius=radius, angle=angle, p=p, with_arc_floorplan=with_arc_floorplan, npoints=npoints, cross_section=cross_section, angular_step=angular_step, layer=layer, width=width, allow_min_radius_violation=allow_min_radius_violation)

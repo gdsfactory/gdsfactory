@@ -4,7 +4,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.skip(
-    reason="decided: gdsf's `CrossSection` keeps one `radius` and drops gdsfactory's `radius_min`, so `validate_radius(x, x.radius)` cannot fire on a minimum"
+    reason="decided: gdsfactory10's `CrossSection` keeps one `radius` and drops gdsfactory9's `radius_min`, so `validate_radius(x, x.radius)` cannot fire on a minimum"
 )
 def test_coupler_min_radius() -> None:
     cross_section = gf.cross_section.strip(radius=1)

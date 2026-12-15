@@ -1,5 +1,5 @@
 //! `gdsf-mirror`: report a package's mirror surface, or check
-//! that the gdsf Python tree covers the pinned gdsfactory.
+//! that the gdsfactory10 Python tree covers the pinned gdsfactory.
 //!
 //! ```text
 //! gdsf-mirror surface  <gdsfactory-root>

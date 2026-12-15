@@ -17,17 +17,17 @@ from gdsfactory.read.import_gds import import_gds, import_gds_multiple_top_cells
 from gdsfactory.serialization import clean_value_json
 
 # `post_process`/`cellnames`/cross-section conflicts are kfactory's layout
-# registry and temporary-kcl model; gdsf's Rust reader has none of it, which the `import_gds` docstrings record.
+# registry and temporary-kcl model; gdsfactory10's Rust reader has none of it, which the `import_gds` docstrings record.
 _skip_kfactory_registry = pytest.mark.decided(
     reason="kfactory's layout registry, temporary kcl and post-process hook; "
-    "gdsf's Rust reader has none of it"
+    "gdsfactory10's Rust reader has none of it"
 )
 
-# gdsf names a component `<module>.<leaf>` and serializes its settings
+# gdsfactory10 names a component `<module>.<leaf>` and serializes its settings
 # in the store's own form; gdsfactory recovers a param-encoded name and
 # strip-named settings from the GDS. The comparison is that re-model.
 _skip_gds_metadata = pytest.mark.decided(
-    reason="gdsf names a cell <module>.<leaf> and does not carry "
+    reason="gdsfactory10 names a cell <module>.<leaf> and does not carry "
     "gdsfactory's param-encoded name/settings metadata in the GDS"
 )
 

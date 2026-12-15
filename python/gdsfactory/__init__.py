@@ -1,4 +1,4 @@
-"""gdsfactory10: a minimal Python SDK over the Rust gdsfactory10 model.
+"""gdsfactory10: the Python SDK for the Rust layout model.
 
 Author layouts in Python; the geometry lands in one shared Rust model and
 store. `@cell`, `@xsection` and `@materializer` declare *factories*: each
@@ -9,19 +9,18 @@ body; everything a top-level call builds is published in one write.
 Every length is in **microns**; the Rust model stores database units and the
 extension converts at the boundary, snapping to the store's grid.
 
-    import gdsfactory10
+    import gdsfactory as gf
 
-    @gdsf.cell
+    @gf.cell
     def straight(length=1.0, width=0.5):
-        c = gdsf.Component("straight")
+        c = gf.Component("straight")
         c.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
-        xs = gdsf.rect((1, 0), width)
+        xs = gf.rect((1, 0), width)
         c.add_port("o1", 0, 0, 180, xs)
         c.add_port("o2", length, 0, 0, xs)
         return c
 
-    bend = straight(length=2.0)
-    gdsf.write_gds([bend], "out.gds")
+    gf.write_gds([straight(length=2.0)], "out.gds")
 """
 
 from __future__ import annotations
@@ -71,7 +70,7 @@ from ._removed import MigrationError, module_getattr, removed
 from ._version import __version__
 
 # The gdsfactory surface this package mirrors: each name is
-# re-exported from its mirror module, so `gdsf.<name>` sits where gdsfactory's
+# re-exported from its mirror module, so `gf.<name>` sits where gdsfactory's
 # does. `components`/`component_functions`/`c` are the SDK's own library now, resolved lazily by `__getattr__` below; only `samples/`
 # remains a declared exception.
 from . import (  # noqa: F401
@@ -107,8 +106,8 @@ from .cross_section import (
     AsymmetricCrossSection,
     # gdsfactory 9's carriers, kept for compatibility.
     ComponentAlongPath,
-    # Private: `CrossSectionSpec` lives at `gdsf.cross_section` /
-    # `gdsf.typings`, as it does in gdsfactory, and is not a top-level export.
+    # Private: `CrossSectionSpec` lives at `gdsfactory.cross_section` /
+    # `gdsfactory.typings`, as it does in gdsfactory, and is not a top-level export.
     CrossSectionSpec as _CrossSectionSpec,
     Section,
     SymmetricCrossSection,
@@ -401,7 +400,6 @@ __all__ = [
     "Pdk",
     "Pin",
     "ProtoPin",
-    "Region",
     "Schematic",
     "Section",
     "SymmetricCrossSection",
@@ -462,7 +460,7 @@ __all__ = [
 # keep the rounder as `_snap` above.
 from . import snap  # noqa: E402,F401
 
-# gdsfactory's `gf.PATH` is its fixed paths; gdsf has none, so reaching it
+# gdsfactory9's `gf.PATH` is its fixed paths; gdsfactory10 has none, so reaching it
 # raises `MigrationError` rather than handing back a stub. `gf.CONF` is the exception — a permissive compatibility namespace
 # imported above ([gdsfactory.config]).
 removed(

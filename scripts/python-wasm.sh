@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the SDK's Pyodide wheel on the current host.
 #
-# The open `gdsf` extension, for the executable code blocks of the guide.
+# The open `gdsfactory` extension, for the executable code blocks of the guide.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +18,7 @@ build() {
     cd "$wasm_repo_root/$crate"
     # A stale wheel from an earlier version must not linger in `dist/`: the wasm
     # bundle stages whatever it finds, and a mixed pair once installed an old
-    # `gdsf` beside a current downstream extension wheel, losing
+    # `gdsfactory` beside a current downstream extension wheel, losing
     # `gdsfactory._context.enter_library` at runtime. Rebuild from a clean slate.
     rm -f dist/*.whl
     case "${OSTYPE:-}" in

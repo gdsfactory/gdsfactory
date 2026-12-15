@@ -1,11 +1,11 @@
 //! Stop a module-level annotation from evaluating a stub namespace.
 //!
-//! A gdsfactory-9 PDK annotates with klayout/kfactory types — `def f() ->
+//! A gdsfactory9 PDK annotates with klayout/kfactory types — `def f() ->
 //! kf.kdb.Region:`, `xs: kdb.Region` — and an annotation is evaluated at import
 //! unless the module has `from __future__ import annotations` (PEP 563). Under
-//! gdsf `kf.kdb` / `kdb.X` raise, so the import dies on a line that never runs
+//! gdsfactory10 `kf.kdb` / `kdb.X` raise, so the import dies on a line that never runs
 //! at runtime. Adding the future import defers every annotation to a string,
-//! which is what a 9→gdsf port did by hand.
+//! which is what a 9→gdsfactory10 port did by hand.
 //!
 //! The rule is mechanical and narrow: only a module whose *annotations* name a
 //! binding of `kfactory` / `klayout` / `gdsfactory.kf` / `gdsfactory.kdb` gets

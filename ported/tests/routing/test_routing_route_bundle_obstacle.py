@@ -7,7 +7,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's recorded 700000 and "
     "1060000 dbu here"

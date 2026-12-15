@@ -157,7 +157,7 @@ def get_instance_name_from_label(
     """The instance name from a label at the reference, as gdsfactory9's.
 
     Re-modeled: `layer_label` is a `(layer, datatype)` pair or a name in
-    `gdsf.gpdk.LAYER` (no PDK), read through the Rust `Component.labels()`.
+    `gdsfactory.gpdk.LAYER` (no PDK), read through the Rust `Component.labels()`.
 
     Args:
         component: with labels.

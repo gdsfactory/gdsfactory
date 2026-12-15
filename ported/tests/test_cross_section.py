@@ -6,7 +6,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.decided(
-    reason="asserts identity with kfactory's `kf.DCrossSection`/`DAsymmetricCrossSection`; gdsf does not depend on kfactory"
+    reason="asserts identity with kfactory's `kf.DCrossSection`/`DAsymmetricCrossSection`; gdsfactory10 does not depend on kfactory"
 )
 def test_cross_section_aliases() -> None:
     import kfactory as kf

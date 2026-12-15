@@ -167,7 +167,7 @@ def builds(record: dict | None) -> dict[str, int] | None:
 
 def timings(record: dict | None) -> list[tuple[str, float | None]]:
     """`(scenario, ms)` for a record's headline scenarios, on its first storage.
-    Only the SDK's own timings: an older record's upstream entries are ignored."""
+    Only the SDK's own timings: an older record's gdsfactory9 entries are ignored."""
     if record is None:
         return []
     scenarios = record["scenarios"]

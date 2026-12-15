@@ -8,7 +8,7 @@ from gdsfactory.components.containers.extension import extend_ports
 
 @pytest.mark.accepted_divergence(
     "the store caches the cell body, so a warning emitted only on a build "
-    "miss is not re-emitted (gdsf's caching divergence)"
+    "miss is not re-emitted (gdsfactory10's caching divergence)"
 )
 def test_warning_for_invalid_port_name() -> None:
     c0 = gf.c.straight(width=5)

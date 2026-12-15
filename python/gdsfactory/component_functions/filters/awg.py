@@ -144,7 +144,7 @@ def awg(arms=10, outputs=3, free_propagation_region_input_function="free_propaga
         profile = gf.get_cross_section(cross_section)
         bend_radius = getattr(profile, "radius", None) or 10.0
         margin = max(4.0, bend_radius) + 1.0
-        # gdsfactory staggers the arms' rise to keep them apart; gdsf's router
+        # gdsfactory staggers the arms' rise to keep them apart; gdsfactory10's router
         # takes them at a **uniform** one, which is a routing re-model — the
         # arm lengths, which is what `length_increment` *is*, are unaffected.
         stagger = 0.0

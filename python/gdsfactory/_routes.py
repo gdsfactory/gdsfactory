@@ -346,7 +346,7 @@ def materialize_routes(routes) -> dict:
     `routes` is an iterable of `{"name", "config", "points", "from", "to"}`,
     the serializable form a host builds. Every named project module is imported
     first, so the pcells and cross-sections the configs name are registered; then
-    the routes are materialized inside one `gdsf.build()`, so every child cell
+    the routes are materialized inside one `gdsfactory.build()`, so every child cell
     they place is published in one write, and each route cell
     is stored content-addressed. Points and the config's `radius` are microns. Returns `{name: [(cell, (x, y, angle, mirror))]}`: the
     cells each route places (see `route_placements`), led by one cell of the
@@ -390,7 +390,7 @@ def materialize_routes(routes) -> dict:
 def _own_shapes_cell(component) -> str | None:
     """Store the route component's own polygons, paths and labels as one bare
     cell and return its content-addressed name, or `None` when the route only
-    places cells. Call it inside a `gdsf.build()`: the cell is published with
+    places cells. Call it inside a `gdsfactory.build()`: the cell is published with
     that build's write."""
     from gdsfactory._session import _store
 

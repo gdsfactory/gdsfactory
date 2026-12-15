@@ -1,6 +1,6 @@
 """A route checks its cross-section's `radius_min` against the bends it places.
 
-gdsf#1055: the routers built a sample bend at the factory's default radius
+gdsfactory10#1055: the routers built a sample bend at the factory's default radius
 (10 um) for their port-type check, so a valid route on a profile with a larger
 `radius_min` was refused, and the bends a route placed were never checked, so a
 route tighter than the profile allows was drawn. The check runs

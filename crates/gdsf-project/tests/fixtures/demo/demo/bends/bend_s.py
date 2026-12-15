@@ -39,7 +39,7 @@ def bend_s_mode_converter(size_x=25.0, size_y=3.0, npoints=99, cross_section: gf
         npoints: number of points.
         cross_section: spec.
     """
-    return cf.bend_s_mode_converter(size_x=size_x, size_y=size_y, npoints=npoints, cross_section=cross_section, bend_s="bend_s")
+    return cf.bend_s_mode_converter(size=(size_x, size_y), npoints=npoints, cross_section=cross_section, bend_s="bend_s")
 
 @gf.cell(symbol='sbend')
 def bend_s_offset(offset=40.0, radius=0.0, cross_section: gf.cross_section.CrossSectionSpec="strip", width=0.0, p=1, with_arc_floorplan=False, npoints=0, angular_step=None, with_euler=None):

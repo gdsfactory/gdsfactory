@@ -56,4 +56,4 @@ def pack_doe_grid(doe='straight', settings={'length': (5.0,)}, do_permutations=F
 
 @stub(reason="needs: port")
 def pack_doe(*args, **kwargs):
-    """gdsfactory's ``pack_doe``; gdsf has ``pack_doe_grid``."""
+    """gdsfactory9's ``pack_doe``; gdsfactory10 has ``pack_doe_grid``."""

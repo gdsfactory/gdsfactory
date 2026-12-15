@@ -34,7 +34,7 @@ from .base import (
 from gdsfactory._xsection import xsection
 
 # gdsfactory 9's profile-level port names and main-section name, which every
-# profile factory accepts and gdsf answers the same way.
+# profile factory accepts and gdsfactory10 answers the same way.
 PORT_NAMES_ALTERNATIVE = {"port_names": "gdsfactory.path.extrude(ports=)"}
 # The bbox rectangle is sized from the finished cell and an inset from the
 # path's ends: neither is a property of a 2D profile, so each lives where it is
@@ -46,7 +46,7 @@ BBOX_ALTERNATIVE = {
 XS_ALTERNATIVE = {**PORT_NAMES_ALTERNATIVE, **BBOX_ALTERNATIVE}
 INSETS_ALTERNATIVE = "gdsfactory.path.extrude(insets=)"
 MAIN_SECTION_NAME_REMOVED = (
-    "a gdsf profile is a band stack whose band 0 is the core: no section has a "
+    "a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a "
     "name to look it up by"
 )
 
@@ -163,7 +163,7 @@ def cross_section(
 ) -> CrossSection:
     """Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
 
-    Re-modeled: layers are names in `gdsf.gpdk.LAYER` or `(layer, datatype)`
+    Re-modeled: layers are names in `gdsfactory.gpdk.LAYER` or `(layer, datatype)`
     pairs (no PDK); the bbox and `kcl` are not honored, and `radius` (gdsfactory9's
     default bend radius) is dropped — gdsfactory10's `CrossSection` carries only
     `radius_min`, the minimum it supports. `domain` is what
@@ -176,7 +176,7 @@ def cross_section(
         offset: main Section center offset (um) or parameterized function from 0 to 1.
         layer: main section layer.
         sections: list of Sections(width, offset, layer, ports).
-        components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+        components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
         bbox_layers: [alternative] ignored with a warning; pad the cell with `gdsfactory.add_padding(c, layers=)`.
         bbox_offsets: [alternative] ignored with a warning; `gdsfactory.add_padding(c, default=)` sets the margin.
         cladding_layers: list of layers to extrude.
@@ -309,7 +309,7 @@ def _warn_ignored(
     bbox_layers: Any = None,
     bbox_offsets: Any = None,
 ) -> None:
-    """Warn for the gdsfactory-9 arguments gdsfactory10 drops.
+    """Warn for the gdsfactory9 arguments gdsfactory10 drops.
 
     `radius`, `components_along_path` and the dynamic section widths are a
     **materializer**'s business, and the bbox layers are a backlog item: each is
@@ -342,7 +342,7 @@ def _warn_ignored(
 
 
 def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
-    """Warn for a gdsfactory-9 `Section`'s fields.
+    """Warn for a gdsfactory9 `Section`'s fields.
 
     The `Section` itself and the fields gdsfactory10 moved to `extrude()` warn with
     `GdsfDeprecationWarning` (a gdsfactory10 spelling exists); the fields with no gdsfactory10
@@ -402,7 +402,7 @@ def _warn_section(section: Section, keeps_simplify: bool = False) -> None:
 def _reduce_sections(
     sections: Sequence[Any], keeps_simplify: bool = False
 ) -> list[SectionSpec]:
-    """Reduce gdsfactory-9 `Section`s (or band tuples) to bands.
+    """Reduce gdsfactory9 `Section`s (or band tuples) to bands.
 
     A `(layer, min, max)` tuple is the pin's own form and passes through; a
     `Section` reduces to `((layer, datatype), offset - width/2, offset +

@@ -1,9 +1,9 @@
 # The GDSFactory guide
 
-This guide is a port of the [gdsfactory9](https://gdsfactory.github.io/gdsfactory/)
+This guide is a port of the [gdsfactory9](https://gdsfactory.github.io/gdsfactory/9/)
 tutorials to **gdsfactory10**. It keeps the shape of the gdsfactory9 tutorials — build a component,
 place references, route with paths, declare a PDK — but every example is
-written against the `gdsf` API and, where you see a code block with a **Run**
+written against the `gdsfactory10` API and, where you see a code block with a **Run**
 button, actually executed in your browser by the real SDK compiled to
 WebAssembly.
 

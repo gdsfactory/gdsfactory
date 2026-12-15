@@ -27,7 +27,7 @@ def qrcode(data='mask01', psize=1, layer='WG'):
     Notes:
         A QR code: a `psize` square per dark module, at `(i * psize, j * psize)`
         for matrix row `i` and column `j`, as gdsfactory's `qrcode` places a pixel.
-        The matrix comes from `gdsf.qr_matrix`, so the demo needs no
+        The matrix comes from `gdsfactory.qr_matrix`, so the demo needs no
         `qrcode` package.
     """
     return cf.qrcode(data=data, psize=psize, layer=layer)

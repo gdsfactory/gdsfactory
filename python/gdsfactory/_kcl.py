@@ -93,6 +93,6 @@ def clear_cache(
     forget_fingerprints()
 
 
-# `gf.kcl` is the object, as upstream (a `KCLayout`), not the module stub: the
+# `gf.kcl` is the object, as gdsfactory9 (a `KCLayout`), not the module stub: the
 # extension's one `kcl`, the project's grid and kfactory's `metadata_for`.
 kcl = _gdsf.kcl()

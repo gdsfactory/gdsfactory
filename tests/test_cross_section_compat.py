@@ -142,7 +142,7 @@ def test_library_presets_are_store_factories(tmp_path):
     strip = gf.cross_section.strip
     cross_sections = gf.cross_section.cross_sections
     assert cross_sections["gdsfactory.cross_section.presets.strip"] is strip
-    # gdsf's component library re-exports the presets rather than declaring a
+    # gdsfactory10's component library re-exports the presets rather than declaring a
     # second `strip`; the leaf resolves to the preset unless a project declared
     # its own `strip`.
     import gdsfactory.component_functions.xsections  # noqa: F401

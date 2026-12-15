@@ -8,7 +8,7 @@ twice is a lookup rather than a rebuild.
 All dimensions are in **microns**. Layers are `(layer, datatype)` tuples.
 
 The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## Polygons

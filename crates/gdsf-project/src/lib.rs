@@ -1,4 +1,4 @@
-//! Scanning a Python project for gdsf `@cell` pcells.
+//! Scanning a Python project for gdsfactory10 `@cell` pcells.
 //!
 //! This is the component browser's data source. It walks a project
 //! directory, parses each `.py` file with ruff's parser, and reports every

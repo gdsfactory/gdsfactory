@@ -8,7 +8,7 @@ import gdsfactory as gf
 from gdsfactory.typings import Step
 
 pytestmark = pytest.mark.decided(
-    reason="gdsf raises ValueError when the bend radius does not fit the polyline "
+    reason="gdsfactory10 raises ValueError when the bend radius does not fit the polyline "
     "instead of honoring kfactory's `on_collision`/`on_placer_error` fallback "
     "policies, and the assertions also read removed "
     "`gf.CONF.layer_error_path` and `gf.kdb.Region`"

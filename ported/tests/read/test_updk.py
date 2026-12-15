@@ -10,7 +10,7 @@ from gdsfactory.config import GDSDIR_TEMP
 from gdsfactory.gpdk import get_generic_pdk
 try:
     from gdsfactory.read.from_updk import from_updk
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     from_updk = None
 
 exclude = [

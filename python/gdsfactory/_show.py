@@ -62,7 +62,7 @@ def show(
     `target` picks where. `"gdsf"` (the default) shows a store-backed component
     in a running host application on the same store when one answers,
     and otherwise opens the standalone `gdsf-viewer` on a temporary layout;
-    `"klayout"` streams to KLayout through `gdsf.klayout_sync`; `"matplotlib"`
+    `"klayout"` streams to KLayout through `gdsfactory.klayout_sync`; `"matplotlib"`
     renders the layout and shows it in a matplotlib window, importing
     matplotlib only then (it is never a gdsfactory10 dependency).
 
@@ -440,7 +440,7 @@ def klayout_sync(
 class _Png(bytes):
     """Rendered PNG bytes with a **compact** `repr`.
 
-    `gdsf.plot`/`Component.plot` return the image as ordinary `bytes` — slice,
+    `gdsfactory.plot`/`Component.plot` return the image as ordinary `bytes` — slice,
     compare and write them as before — but the `repr` is the image's size, not
     its pixels, so a plain REPL prints `<PNG widthxheight>`.
     """
@@ -455,7 +455,7 @@ class _Png(bytes):
         return f"<PNG {len(self)} bytes>"
 
 
-#: The MIME type of a plot's layout, which the gdsf notebook pane draws with
+#: The MIME type of a plot's layout, which the gdsfactory10 notebook pane draws with
 #: a layer selector.
 _LAYOUT_MIME = "application/vnd.gdsf.layout+json"
 
@@ -472,7 +472,7 @@ class _DisplayPng(_Png):
     `plot(show=False)` returns the plain `_Png`, which does not display.
 
     The bundle also carries the drawn layout and its render options as
-    `application/vnd.gdsf.layout+json`, which the gdsf notebook pane draws with
+    `application/vnd.gdsf.layout+json`, which the gdsfactory10 notebook pane draws with
     a layer selector; other front ends ignore it.
     """
 
@@ -534,8 +534,8 @@ def plot(
 ):
     """Render a component (or a `.gds` path) to PNG bytes.
 
-    `gdsf.plot` is the headless half of viewing: it draws the layout in-process
-    and returns the PNG, where `gdsf.show` opens the interactive viewer. It
+    `gdsfactory.plot` is the headless half of viewing: it draws the layout in-process
+    and returns the PNG, where `gdsfactory.show` opens the interactive viewer. It
     works native and under Pyodide, with no viewer binary and no subprocess.
 
     `out` writes the PNG to a path. `layer_views` takes a JSON document, a path

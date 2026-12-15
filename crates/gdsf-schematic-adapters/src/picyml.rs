@@ -305,7 +305,7 @@ enum Parsed {
 
 /// An explicit placement, a relative one, or an error when a value is neither a
 /// number nor an `instance,anchor` reference. The flag is set when a port-name
-/// `mirror` was dropped (gdsf does not carry that axis).
+/// `mirror` was dropped (gdsfactory10 does not carry that axis).
 fn parse_explicit(placement: &IndexMap<String, Setting>) -> Result<(Parsed, bool), ()> {
     let rotation = number_or_none(placement.get("rotation"))?.unwrap_or(0.0);
     // gdsfactory's three spellings (`read/from_yaml.py`): a bool, a **number**
@@ -318,7 +318,7 @@ fn parse_explicit(placement: &IndexMap<String, Setting>) -> Result<(Parsed, bool
         Some(value @ (Setting::Int(_) | Setting::Float(_))) => {
             gdsf_types::Mirror::OwnAxis(value.as_f64().unwrap())
         }
-        // A port name is a mirror axis gdsf does not carry: it is reported,
+        // A port name is a mirror axis gdsfactory10 does not carry: it is reported,
         // and the placement applies unmirrored.
         Some(Setting::Str(_)) => {
             port_mirror = true;

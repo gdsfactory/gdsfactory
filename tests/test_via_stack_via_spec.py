@@ -1,4 +1,4 @@
-"""`via_stack` resolves each via as a cell spec, not through a private table (gdsf#1073).
+"""`via_stack` resolves each via as a cell spec, not through a private table (gdsfactory10#1073).
 
 A PDK names its vias its own way (`via12`, `via23`, ...). `via_stack` resolves
 each entry of `vias` with `gf.get_cell`, so a via cell

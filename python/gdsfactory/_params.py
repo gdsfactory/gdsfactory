@@ -144,7 +144,7 @@ def _param(value):
         name = getattr(func, "cross_section_name", None) or getattr(func, "cell_name", None)
         if name is None:
             name = f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
-        # The `@gdsf.xsection` decorator marks the factory; the module name is
+        # The `@gdsfactory.xsection` decorator marks the factory; the module name is
         # not the tell (a project's cross-sections live in any module).
         kind = "cross_section" if getattr(func, "cross_section_name", None) is not None else "cell"
         # A generated wrapper defaults a cell dependency to the implementation
@@ -239,7 +239,7 @@ class Range:
     Declare a bound on the parameter itself, so it travels with the signature
     and the scanner reads it for a pcell, a cross-section and a model alike::
 
-        length: Annotated[float, gdsf.Range(1.0, 1000.0)] = 10.0
+        length: Annotated[float, gdsfactory.Range(1.0, 1000.0)] = 10.0
 
     A reversed range is normalized by the reader, not here.
     """

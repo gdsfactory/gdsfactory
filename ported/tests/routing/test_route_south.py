@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 A_METAL_PROFILE_HAS_NO_BEND = (
-    "gdsf's `CrossSection`/`Port` carry no electrical kind, so a "
+    "gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a "
     "metal or multi-section profile's ports are `optical` and the route "
     "defaults to `bend_euler`; gdsfactory picks the profile's bend "
     "(`wire_corner`/`wire_corner_sections`) — a profile-model re-model"
@@ -13,7 +13,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"

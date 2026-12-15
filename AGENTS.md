@@ -5,10 +5,13 @@ repository.
 
 ## Project
 
-`gdsfactory-next` is the open core of gdsfactory, in Rust: the domain model
-(`gdsf-types`), the store (`gdsf-db`), the SDK (`gdsf-sdk`) and the `gdsf`
-Python package (the root crate, import root `gdsfactory`), plus the
-crates they are built from. See `README.md` for the crate map.
+gdsfactory10 is the Rust-based implementation of gdsfactory: the domain model
+(`gdsf-types`), the store (`gdsf-db`), the SDK (`gdsf-sdk`) and the `gdsfactory`
+Python package (the root crate). See `README.md` for the crate map.
+
+In comparisons, call this implementation **gdsfactory10** and the pinned
+reference **gdsfactory9**. Both use `import gdsfactory as gf`. Keep literal
+identifiers such as `gdsf-sdk`, `.gdsf/` and `upstream/` in paths and commands.
 
 Where to look:
 

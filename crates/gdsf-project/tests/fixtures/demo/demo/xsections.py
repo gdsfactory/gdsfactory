@@ -1,6 +1,6 @@
 """The demo's cross-section presets: wrappers over the SDK's.
 
-The geometry lives once, in `gdsf.component_functions.xsections`. The demo keeps
+The geometry lives once, in `gdsfactory.component_functions.xsections`. The demo keeps
 its **own decorated factories** so its names stay `demo.xsections.*` and the
 project scan finds them: the scan is a static walk over the project's own source,
 so a re-export would hide them from it, and a host's cross-section picker — fed

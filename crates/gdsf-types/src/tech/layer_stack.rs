@@ -21,7 +21,7 @@ use serde_json::Value;
 
 /// A layer reference: an integer, a `(layer, datatype)` pair, or a name.
 ///
-/// A name resolves through a layer map, which gdsf does not carry; a level
+/// A name resolves through a layer map, which gdsfactory10 does not carry; a level
 /// with a name is kept (and round-trips) but does not resolve to a key.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]

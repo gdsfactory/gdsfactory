@@ -1,6 +1,6 @@
 """A route's gdsfactory length lives on `Route.route_length`.
 
-gdsf routes return a `gf.Spine`, so `Route.length` is the spine's polyline
+gdsfactory10 routes return a `gf.Spine`, so `Route.length` is the spine's polyline
 length in µm (`specs/gdsf-python.md`). The ported tests that read gdsfactory's
 length off `.length` are accepted divergences; these keep the values they
 asserted pinned on `route_length`."""

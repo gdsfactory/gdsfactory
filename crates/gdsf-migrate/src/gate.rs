@@ -11,7 +11,7 @@ use serde::Deserialize;
 /// The gate's three answers.
 #[derive(Clone, Debug, Default, Deserialize, serde::Serialize)]
 pub struct Gate {
-    /// The package imports under gdsf.
+    /// The package imports under gdsfactory10.
     pub import: bool,
     /// Why the import failed, if it did.
     #[serde(default)]

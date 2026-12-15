@@ -26,7 +26,7 @@ _gds_dir = Path(__file__).parent / "gds"
 
 
 @pytest.mark.decided(
-    reason="asserts through `gf.kcl.cells()`, a name gdsf removed with the global config"
+    reason="asserts through `gf.kcl.cells()`, a name gdsfactory10 removed with the global config"
 )
 def test_difftest_does_not_modify_cached_components(tmp_path: Path) -> None:
     """A geometry comparison does not copy reference cells into the active layout."""

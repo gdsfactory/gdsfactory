@@ -9,11 +9,11 @@ from gdsfactory.technology.layer_stack import LogicalLayer
 nm = 1e-3
 
 skip_klayout = pytest.mark.decided(
-    reason="this exercises klayout's `kdb` types/the 3D script; gdsf does not "
+    reason="this exercises klayout's `kdb` types/the 3D script; gdsfactory10 does not "
     "depend on klayout"
 )
 skip_pydantic = pytest.mark.accepted_divergence(
-    "gdsf re-models the layer stack as dataclasses, not pydantic "
+    "gdsfactory10 re-models the layer stack as dataclasses, not pydantic "
     "models, so `model_validate`/pydantic validation does not apply "
     ""
 )

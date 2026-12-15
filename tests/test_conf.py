@@ -1,7 +1,7 @@
 """Tests for the ``gf.CONF`` compatibility namespace (``gdsfactory.config``).
 
 ``CONF`` stores what gdsfactory code sets and hands it back, warning once per
-name, while gdsf itself never reads it. Runs under
+name, while gdsfactory10 itself never reads it. Runs under
 ``just python-test``.
 """
 
@@ -48,7 +48,7 @@ def test_an_unset_name_reads_as_none_and_warns():
 
 
 def test_getattr_default_is_not_used_and_the_warning_says_so():
-    """An unset name reads as None, so a `getattr` fallback never applies (gdsf#1062)."""
+    """An unset name reads as None, so a `getattr` fallback never applies (gdsfactory10#1062)."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert getattr(gf.CONF, "metal_stack_never_set", 2) is None
@@ -71,10 +71,10 @@ def test_a_dunder_raises_rather_than_reading_as_none():
 
 
 def test_conf_does_not_back_gdsf_behaviour():
-    """gdsf must not read `CONF`: it is a compatibility namespace, not config.
+    """gdsfactory10 must not read `CONF`: it is a compatibility namespace, not config.
 
     `CONF` is seeded and read by the *host* (project settings applied before a
-    PDK imports) and by the PDK itself, never by gdsf's own code.
+    PDK imports) and by the PDK itself, never by gdsfactory10's own code.
     """
     import ast
     import pathlib
@@ -88,4 +88,4 @@ def test_conf_does_not_back_gdsf_behaviour():
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "CONF":
                 offenders.append(f"{path.relative_to(package)}:{node.lineno}")
-    assert not offenders, f"gdsf reads CONF in: {offenders}"
+    assert not offenders, f"gdsfactory10 reads CONF in: {offenders}"

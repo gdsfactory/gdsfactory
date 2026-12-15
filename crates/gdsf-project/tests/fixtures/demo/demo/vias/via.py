@@ -85,7 +85,7 @@ def via1(size_x=0.7, size_y=0.7, layer='VIA1'):
         |_______________________________________|
     ```
     """
-    return cf.via1(size_x=size_x, size_y=size_y, layer=layer, via="via")
+    return cf.via1(size=(size_x, size_y), layer=layer, via="via")
 
 @gf.cell
 def via2(size_x=0.7, size_y=0.7, layer='VIA2'):
@@ -111,7 +111,7 @@ def via2(size_x=0.7, size_y=0.7, layer='VIA2'):
         |_______________________________________|
     ```
     """
-    return cf.via2(size_x=size_x, size_y=size_y, layer=layer, via="via")
+    return cf.via2(size=(size_x, size_y), layer=layer, via="via")
 
 @gf.cell
 def viac(size_x=0.7, size_y=0.7, layer='VIAC'):
@@ -137,4 +137,4 @@ def viac(size_x=0.7, size_y=0.7, layer='VIAC'):
         |_______________________________________|
     ```
     """
-    return cf.viac(size_x=size_x, size_y=size_y, layer=layer, via="via")
+    return cf.viac(size=(size_x, size_y), layer=layer, via="via")

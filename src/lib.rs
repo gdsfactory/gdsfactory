@@ -1,7 +1,7 @@
-//! The `gdsf` Python extension: a thin PyO3 binding over the Rust model.
+//! The `gdsfactory10` Python extension: a thin PyO3 binding over the Rust model.
 //!
 //! The authoring ergonomics (the `@cell` decorator, GDS I/O helpers) live in
-//! the `gdsf` Python package; this crate exposes the `Component` builder, store
+//! the `gdsfactory` Python package; this crate exposes the `Component` builder, store
 //! sessions and the content-key helper it needs.
 //!
 //! Every length crossing this boundary is in **microns**; the Rust model is in
@@ -61,7 +61,7 @@ pyo3::create_exception!(
     gdsfactory,
     GdsfDivergenceWarning,
     pyo3::exceptions::PyUserWarning,
-    "A gdsfactory argument gdsf does not honor was passed and ignored."
+    "A gdsfactory9 argument gdsfactory10 does not honor was passed and ignored."
 );
 
 pyo3::create_exception!(
@@ -183,7 +183,7 @@ impl Circuit {
 }
 
 /// gdsfactory's netlist `nets` is a **tuple** of `{p1, p2}` dicts (its netlist
-/// nests them), while gdsf's comes from JSON, where every sequence is a list.
+/// nests them), while gdsfactory10's comes from JSON, where every sequence is a list.
 /// Report the tuple gdsfactory reports, in place.
 fn report_gdsfactory_nets(py: Python<'_>, netlist: &Bound<'_, PyAny>) -> PyResult<()> {
     let Ok(dict) = netlist.cast::<pyo3::types::PyDict>() else {
@@ -389,7 +389,7 @@ impl Component {
     #[pyo3(signature = (name = "cell".to_owned(), base = None))]
     fn new(name: String, base: Option<Component>) -> Self {
         match base {
-            // gdsfactory's `Component(base=cell)`: gdsf's `base` is the shared
+            // gdsfactory9's `Component(base=cell)`: gdsfactory10's `base` is the shared
             // handle of a content key, and a component over it is that handle.
             Some(other) => other,
             None => Component {
@@ -540,7 +540,7 @@ impl Component {
     /// `connections` + `ports`, and the schematic placements.
     ///
     /// `recursive`/`netlist_namer` are accepted for gdsfactory's signature;
-    /// `component_names="leaf"` is gdsf's lossy legacy export.
+    /// `component_names="leaf"` is gdsfactory10's lossy legacy export.
     #[pyo3(signature = (recursive = false, component_names = "fqn", **kwargs))]
     fn get_netlist(
         slf: Bound<'_, Self>,
@@ -814,7 +814,7 @@ impl Component {
     }
 
     /// gdsfactory's `Component.get_polygons_points(merge=False, scale=None,
-    /// by="index", layers=None)`: each polygon's vertices, keyed by `by`. gdsf's
+    /// by="index", layers=None)`: each polygon's vertices, keyed by `by`. gdsfactory10's
     /// `layer=` convenience returns a flat list of that layer's polygons.
     #[pyo3(signature = (merge = false, scale = None, by = "index", layers = None, layer = None))]
     fn get_polygons_points<'py>(
@@ -914,7 +914,7 @@ impl Component {
 
     /// gdsfactory's `Component.delete`: drop the cell from the active layout.
     ///
-    /// Re-modeled: gdsf's store is content-addressed and shared, so a
+    /// Re-modeled: gdsfactory10's store is content-addressed and shared, so a
     /// realization is not deleted from it; the call is a no-op.
     fn delete(&self) {}
 
@@ -989,7 +989,7 @@ impl Component {
     /// Move elements from one layer to another (gdsfactory's
     /// `Component.remap_layers`). `recursive` reaches into the placed children,
     /// each through a **copy** — gdsfactory's edit is global,
-    /// gdsf's is this component's.
+    /// gdsfactory10's is this component's.
     ///
     #[pyo3(signature = (layers_mapping, recursive = false))]
     fn remap_layers(
@@ -1148,7 +1148,7 @@ impl Component {
     /// the placed children count and no referenced cell is touched; the op only
     /// adds references to this component.
     ///
-    /// `fill_regions`/`exclude_regions` are not carried — gdsf has no KLayout
+    /// `fill_regions`/`exclude_regions` are not carried — gdsfactory10 has no KLayout
     /// `Region` — and are refused when non-empty; `n_threads`, `tile_size`,
     /// `tile_border` and `multi` are accepted and not honored. `row_step` and
     /// `col_step` are `(x, y)` microns and override the default step (the fill
@@ -1328,7 +1328,7 @@ impl Component {
     }
 
     /// gdsfactory's `Component.shapes(layer)`: the boundaries on `layer`,
-    /// each a `(layer, datatype)`-tagged polygon. gdsf re-models a shape as a
+    /// each a `(layer, datatype)`-tagged polygon. gdsfactory10 re-models a shape as a
     /// polygon.
     fn shapes(&self, layer: Layer) -> Vec<Vec<(f64, f64)>> {
         let Layer(l, d) = layer;
@@ -1580,7 +1580,7 @@ impl Component {
     }
 
     /// gdsfactory's `Component.kcl`: the store's grid as a small stand-in with
-    /// `dbu`/`to_dbu`/`to_um` (gdsf has no kfactory layout).
+    /// `dbu`/`to_dbu`/`to_um` (gdsfactory10 has no kfactory layout).
     #[getter]
     fn kcl(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         Ok(views::kcl(py)?.into_any())
@@ -1871,9 +1871,9 @@ impl Component {
     /// `domain` override it, and `info` is free-form metadata outside the
     /// content address.
     ///
-    /// gdsfactory's `keep_mirror` is carried, and `mirror` is gdsf's own
+    /// gdsfactory9's `keep_mirror` is carried, and `mirror` is gdsfactory10's own
     /// extension for the case gdsfactory writes as an assignment to
-    /// `port.mirror`: a gdsf port is a read-only view, so its
+    /// `port.mirror`: a gdsfactory10 port is a read-only view, so its
     /// owner sets the bit.
     ///
     #[pyo3(signature = (name = None, x = None, y = None, angle = None, cross_section = None, *, port = None, center = None, width = None, orientation = None, layer = None, port_type = None, keep_mirror = None, mirror = None, domain = None, info = None))]
@@ -1937,7 +1937,7 @@ impl Component {
             .as_ref()
             .is_some_and(|(component, _, _)| *component == slf.as_ptr() as usize);
         let missing = |what: &str| match what {
-            // gdsf's older positional contract keeps its `TypeError`.
+            // gdsfactory10's older positional contract keeps its `TypeError`.
             "orientation" => {
                 PyTypeError::new_err(format!("add_port({name:?}): give orientation, or port="))
             }
@@ -1957,7 +1957,7 @@ impl Component {
             (Some(angle), _) => angle,
             (None, Some(port)) => port.angle,
             // A `center=` placement defaults its orientation; the `x, y`
-            // positional form still needs one (gdsf's older contract).
+            // positional form still needs one (gdsfactory10's older contract).
             (None, None) if had_center => 0.0,
             (None, None) => return Err(missing("orientation")),
         };
@@ -2041,7 +2041,7 @@ impl Component {
             this.inner.set_port_domain(&added_name, domain);
         }
         // gdsfactory's `keep_mirror` keeps the copied port's bit; `mirror` is
-        // gdsf's explicit form.
+        // gdsfactory10's explicit form.
         let wanted_mirror = match mirror {
             Some(value) => value,
             None if keep_mirror == Some(true) => copied.map(|port| port.mirror).unwrap_or(false),
@@ -2186,7 +2186,7 @@ impl Component {
         Ok(())
     }
 
-    /// gdsf's bus ports: a copy of each port (from a `Ports`
+    /// gdsfactory10's bus ports: a copy of each port (from a `Ports`
     /// or any iterable of `Port`s), named `name[0]` … `name[N-1]` in the order
     /// given, and the bus pin `name[N-1:0]` over them, so a schematic wires them
     /// as one bus. Returns the new port names.
@@ -2296,7 +2296,7 @@ impl Component {
         row_pitch: f64,
         name: Option<String>,
     ) -> PyResult<Instance> {
-        // gdsfactory's `add_ref(component, name)` puts the name second; gdsf's
+        // gdsfactory9's `add_ref(component, name)` puts the name second; gdsfactory10's
         // own positional form is `add_ref(component, x, y)`. A leading string
         // is the name.
         let (x, name) = match x {
@@ -3091,7 +3091,7 @@ enum PortOrigin {
 
 #[pymethods]
 impl PortView {
-    /// A detached `Port`, as gdsfactory's `kfactory.DPort`: gdsf's ports are
+    /// A detached `Port`, as gdsfactory9's `kfactory.DPort`: gdsfactory10's ports are
     /// read-only values, so a constructed port carries no
     /// component and no net, and there are no in-place setters.
     ///
@@ -3284,7 +3284,7 @@ impl PortView {
         self.inner.cross_section.summary()
     }
 
-    /// gdsfactory's `Port.info`: its metadata, a copy. gdsf
+    /// gdsfactory9's `Port.info`: its metadata, a copy. gdsfactory10
     /// adds the cross-section name, as gdsfactory's `add_port` does, unless
     /// the port's own `info` sets one.
     #[getter]
@@ -4198,7 +4198,7 @@ impl Instance {
     }
 
     /// gdsfactory's `Instance.flatten`: bake the placed cell into the parent.
-    /// gdsf flattens the parent, which bakes every reference.
+    /// gdsfactory10 flattens the parent, which bakes every reference.
     ///
     #[pyo3(signature = (merge = false))]
     fn flatten(&self, py: Python<'_>, merge: bool) -> PyResult<()> {
@@ -4231,7 +4231,7 @@ impl Instance {
     }
 
     /// gdsfactory's `Instance.dtrans`: this placement as a transform, whose
-    /// `.disp.x`/`.disp.y` are the origin in microns (gdsf re-models klayout's
+    /// `.disp.x`/`.disp.y` are the origin in microns (gdsfactory10 re-models klayout's
     /// `kdb.Trans` as a small carrier of `disp`, `angle` and `mirror`).
     #[getter]
     fn dtrans(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
@@ -5156,7 +5156,7 @@ fn boolean_operand(operand: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::Component> 
             return Ok(inner);
         }
         // `boolean` reads a component's own boundaries, so a component that
-        // places children is flattened first, as upstream recurses
+        // places children is flattened first, as gdsfactory9 recurses
         // (`begin_shapes_rec`). A reference that cannot be resolved is
         // a **hard error**: a placement is either a declared/stored cell or an
         // in-memory child, so a dangling SRef/ARef must not pass silently.
@@ -5269,7 +5269,7 @@ fn text_freetype(
     let Layer(layer, datatype) = layer.unwrap_or(Layer(1, 0));
     // `font` is the raw bytes of a TrueType font; `None` is the bundled
     // public-domain OCR-A, standing in for gdsfactory's default font (its
-    // `PATH.font_ocr` is not a gdsf name).
+    // `PATH.font_ocr` is not a gdsfactory10 name).
     let font_bytes: &[u8] = font.as_deref().unwrap_or(gdsf_sdk::gdsf_fonts::OCR_A);
     let inner =
         gdsf_sdk::text::text_freetype(font_bytes, text, size, justify, (layer, datatype), grid())
@@ -6037,7 +6037,7 @@ impl Session {
             }
         };
         // The store holds the typed `postcard` entry; hand Python the
-        // interchange JSON back, so a reader sees the gdsfactory/gdsf shape.
+        // interchange JSON back, so a reader sees the shared gdsfactory9 and gdsfactory10 shape.
         Ok(bytes.map(|bytes| match ProcessEntry::decode(&bytes) {
             Some(ProcessEntry::LayerMap(map)) => map.to_interchange().to_string(),
             Some(ProcessEntry::LayerStack(stack)) => stack.to_json(),
@@ -6583,7 +6583,7 @@ impl Session {
 
     /// Like `compose_circuit`, but a net named in `component_routes`
     /// contributes a reference to that **materialized route cell** instead of
-    /// the composed route: a `.pic.yml` route is run with gdsf's own routing (so it uses
+    /// the composed route: a `.pic.yml` route is run with gdsfactory10's own routing (so it uses
     /// bend and straight cells, as gdsfactory's does), stored, and placed by
     /// name.
     #[pyo3(signature = (root, name, component_routes = None, context = 0))]
@@ -7197,7 +7197,7 @@ enum ParamInput {
 ///
 /// The recursive read is taken from a **flattened copy**, so the referenced cells
 /// are never touched: gdsfactory's own read resolves through references *and*
-/// strips them (`remove_layers` recurses by default), which gdsf's shared,
+/// strips them (`remove_layers` recurses by default), which gdsfactory10's shared,
 /// immutable realizations cannot accept (the internal deferred-decisions log entry 23).
 fn region_rings(
     py: Python<'_>,
@@ -7279,7 +7279,7 @@ fn resolve_keepouts(
     Ok(sources)
 }
 
-/// Refuses a non-empty `fill_regions`/`exclude_regions`: gdsf has no KLayout
+/// Refuses a non-empty `fill_regions`/`exclude_regions`: gdsfactory10 has no KLayout
 /// `Region`.
 ///
 fn refuse_regions(value: Option<&Bound<'_, PyAny>>, what: &str) -> PyResult<()> {
@@ -7290,7 +7290,7 @@ fn refuse_regions(value: Option<&Bound<'_, PyAny>>, what: &str) -> PyResult<()> 
         return Ok(());
     }
     Err(PyValueError::new_err(format!(
-        "`{what}` needs a KLayout Region, which gdsf has none of: pass a \
+        "`{what}` needs a KLayout Region, which gdsfactory10 has none of: pass a \
          (layer, keepout) pair in `fill_layers`/`exclude_layers` instead"
     )))
 }
@@ -7389,7 +7389,7 @@ fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
 
 /// Resolve a layer name or `(layer, datatype)` pair, through the PDK for a
 /// name.
-/// Warns that `corner_mode` is not honored: gdsf buffers with `geo`'s rounded
+/// Warns that `corner_mode` is not honored: gdsfactory10 buffers with `geo`'s rounded
 /// joins, so a caller asking for another corner silently got
 /// the round one unless it is told.
 ///
@@ -7398,7 +7398,7 @@ fn warn_ignored_corner_mode(py: Python<'_>, corner_mode: u8) -> PyResult<()> {
         return Ok(());
     }
     let message = format!(
-        "corner_mode={corner_mode} is not honored: gdsf offsets with geo's rounded \
+        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with geo's rounded \
          joins, the round corner"
     );
     py.import("warnings")?.call_method1("warn", (message,))?;

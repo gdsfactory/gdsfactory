@@ -4,7 +4,7 @@
 //! (`kfactory/schematic.py`): the authoring schema that gdsfactory's
 //! `sanitize_pic_yml` lifts `.pic.yml` into. It keeps the runtime-only fields
 //! (`kcl`, `virtual`, `pins`, `constraints`) as opaque values so a document
-//! round-trips even where gdsf has no counterpart, and the adapter
+//! round-trips even where gdsfactory10 has no counterpart, and the adapter
 //! (`gdsf-schematic-adapters`) decides what to lower and what to report.
 //!
 
@@ -253,10 +253,10 @@ pub struct Schematic {
     pub routes: IndexMap<String, Route>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub ports: IndexMap<String, Port>,
-    /// Pins, kept opaque: gdsf has no counterpart.
+    /// Pins, kept opaque: gdsfactory10 has no counterpart.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub pins: IndexMap<String, gdsf_types::Setting>,
-    /// Constraints, kept opaque: gdsf has no counterpart.
+    /// Constraints, kept opaque: gdsfactory10 has no counterpart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub constraints: Vec<gdsf_types::Setting>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

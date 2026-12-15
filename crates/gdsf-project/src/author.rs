@@ -1,7 +1,7 @@
 //! Adding a new definition to a module: a buildable
 //! template for a component (`@gdsfactory.cell`) or a cross-section
 //! (`@gdsfactory.xsection`), written in the module's own terms. The names the
-//! template needs (`gdsf`, a cross-section factory) are used under the names
+//! template needs (`gdsfactory`, a cross-section factory) are used under the names
 //! the module already binds, and only what is missing is imported, after the
 //! module's last import. Nothing else in the module changes.
 //!

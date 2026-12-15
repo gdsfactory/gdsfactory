@@ -12,7 +12,7 @@ shared, cached pieces rather than re-derived. Writing your cells so the store
 can recognise them is what makes a design fast to build and safe to merge.
 
 The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## Name every cell

@@ -12,7 +12,7 @@ try:
         component_sequence,
         parse_component_name,
     )
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     SequenceGenerator, _flip_ref, component_sequence, parse_component_name = None, None, None, None
 
 

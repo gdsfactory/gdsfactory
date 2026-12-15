@@ -302,7 +302,7 @@ def test_a_library_cells_own_call_does_not_leak_into_a_project(tmp_path, monkeyp
     """The recorded finding, in one store, either build order.
 
     A top-level call of a library cell is a build of its own, and enters the
-    library's declaring process (gdsf's generic one, so `straight` draws gdsf's
+    library's declaring process (gdsfactory10's generic one, so `straight` draws gdsfactory10's
     `WG`); nested in a project cell it inherits that project's process and
     draws the project's `WG`. With the context in the key the first is not
     served to the second.
@@ -577,8 +577,8 @@ def test_cached_ports_resolve_profiles_in_the_build_context(tmp_path):
 def test_the_gdsf_project_walk_does_not_leave_the_install_environment(tmp_path):
     """A `gdsfactory` wheel installed into a project's own `.venv` sits under that
     project's `pyproject.toml`; the walk must stop at the environment, or the
-    **consuming** project is mistaken for gdsf's own and every module of it is
-    pinned to gdsf's generic process."""
+    **consuming** project is mistaken for gdsfactory10's own and every module of it is
+    pinned to gdsfactory10's generic process."""
     project = tmp_path / "consumer"
     venv = project / ".venv"
     package = venv / "lib" / "python3.12" / "site-packages" / "gdsf"
@@ -586,7 +586,7 @@ def test_the_gdsf_project_walk_does_not_leave_the_install_environment(tmp_path):
     (project / "pyproject.toml").write_text('[project]\nname = "consumer"\n')
     # Unbounded, the walk finds the consuming project's manifest...
     assert _context._nearest_pyproject(str(package)) == str(project)
-    # ...bounded at the environment it finds nothing, so gdsf's own project
+    # ...bounded at the environment it finds nothing, so gdsfactory10's own project
     # stays inside the environment rather than the consuming project.
     assert _context._nearest_pyproject(str(package), str(venv)) is None
 

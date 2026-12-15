@@ -179,7 +179,7 @@ function renderHeader(records) {
   if (latest) {
     pills.push([`latest: ${latest.short_rev}`, true]);
     if (latest.date) pills.push([`date: ${latest.date.slice(0, 10)}`, true]);
-    if (latest.gdsf_version) pills.push([`gdsf ${latest.gdsf_version}`, true]);
+    if (latest.gdsf_version) pills.push([`gdsfactory10 ${latest.gdsf_version}`, true]);
     const built = latest.build || {};
     if (Object.keys(built).length) {
       pills.push([`cells built: ${built.ok || 0}`, true]);

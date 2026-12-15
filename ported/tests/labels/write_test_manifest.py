@@ -8,7 +8,7 @@ import pandas as pd
 import gdsfactory as gf
 try:
     from gdsfactory.samples.sample_reticle import sample_reticle
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     sample_reticle = None
 
 

@@ -136,7 +136,7 @@ def clean_value_json(
         # A named layer, as gdsfactory's `LAYER.WG`.
         return value.name
     if type(value).__module__.startswith("gdsf") and type(value).__name__ == "Path":
-        # A gdsf `Path` cleans to its geometry hash, as gdsfactory's.
+        # A gdsfactory10 `Path` cleans to its geometry hash, as gdsfactory9's.
         return value.hash_geometry()
     if hasattr(value, "model_dump") and callable(value.model_dump):
         # A pydantic model, as gdsfactory's (a `None` field is dropped).

@@ -1,5 +1,5 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_s import bend_s
+from gdsfactory.component_functions.bends.bend_s import bezier
 from gdsfactory.component_functions.couplers.coupler import coupler_straight
 from gdsfactory.component_functions.tapers._helpers import core
 from gdsfactory.component_functions.tapers.taper import taper
@@ -37,6 +37,6 @@ def coupler_adiabatic(length1=20.0, length2=50.0, length3=30.0, wg_sep=1.0, inpu
         An adiabatic coupler: two guides `dw` wider and narrower than the
         profile S-bend in from `input_wg_sep`, taper back to the profile's width
         over `length2` at `wg_sep`, and S-bend out to `output_wg_sep`. The
-        S-bends are gdsfactory's 201-point Beziers, here `bend_s`.
+        S-bends are gdsfactory's 201-point Beziers, here `bezier`.
     """
-    return cf.coupler_adiabatic(length1=length1, length2=length2, length3=length3, wg_sep=wg_sep, input_wg_sep=input_wg_sep, output_wg_sep=output_wg_sep, dw=dw, cross_section=cross_section, bend_s="bend_s", coupler_straight="coupler_straight", taper="taper")
+    return cf.coupler_adiabatic(length1=length1, length2=length2, length3=length3, wg_sep=wg_sep, input_wg_sep=input_wg_sep, output_wg_sep=output_wg_sep, dw=dw, cross_section=cross_section, bezier="bezier", coupler_straight="coupler_straight", taper="taper")

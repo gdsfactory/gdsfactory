@@ -4,7 +4,7 @@ A symbol gallery uses engineering categories and neutral component names declare
 on each symbol's own root (`data-label`, `data-category`). This file records
 provenance for maintainers; it does not supply product labels or categories.
 
-The original unprefixed gdsf symbols predate the component symbol editor.
+The original unprefixed gdsfactory10 symbols predate the component symbol editor.
 Repeated representations now share a canonical drawing (for example the old
 `mzi1x2` drawing was identical to `splitter`). An identifier a project still
 references keeps a copy of the canonical SVG under that name (for example
@@ -49,7 +49,7 @@ Josephson junction, SQUID, transmon, fluxonium, quarter-wave resonator,
 half-wave resonator, capacitive coupler and inductive coupler. These replace
 the previous Josephson junction and SQUID artwork and add the other six presets.
 The source catalog credits its contributors, 2026, in its starter set. The vector geometry is retained; theme styling is
-normalized to gdsf's monochrome convention, and gdsf port anchors are added on
+normalized to gdsfactory10's monochrome convention, and gdsfactory10 port anchors are added on
 the drawing. Two short leads put the inductive coupler's lower anchors on the
 five-unit snap grid. The catalog supplies artwork, not physical pin mappings.
 
@@ -98,12 +98,12 @@ SVG viewers and editors that import root children into an existing document.
 
 The `*-p1-p2`, `ground-p1-east`, `pmos-gds`, and `op-amp-differential`
 variants provide the full declared interfaces of the demo's native models.
-Two-terminal variants retain the existing gdsf artwork with renamed anchors; the
-ground, PMOS and differential amplifier are native gdsf line drawings. These
+Two-terminal variants retain the existing gdsfactory10 artwork with renamed anchors; the
+ground, PMOS and differential amplifier are native gdsfactory10 line drawings. These
 interface-specific variants are embedded without adding duplicate gallery presets.
 
 The remaining demo-model variants follow the same convention: `isource-p1-p2`,
-`transmission-line-p1-p2` and `zener-diode-p1-p2` reuse gdsf's own bodies with
+`transmission-line-p1-p2` and `zener-diode-p1-p2` reuse gdsfactory10's own bodies with
 the model's exact terminal names (the Zener adds a hooked cathode), and
 `nmos-gds` uses the native three-terminal MOS geometry with an NMOS arrow.
 `vsource-ac-p1-p2`, `vsource-step-p1-p2`, `vsource-pulse-p1-p2`,

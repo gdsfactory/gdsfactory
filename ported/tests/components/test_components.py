@@ -118,7 +118,7 @@ def _cell_names(component: gf.Component | gf.ComponentAllAngle) -> list[str]:
 
 
 @pytest.mark.decided(
-    reason="snapshots through kfactory's `kcl`/`kdb_cell.called_cells()`; gdsf "
+    reason="snapshots through kfactory's `kcl`/`kdb_cell.called_cells()`; gdsfactory10 "
     "does not depend on kfactory/klayout"
 )
 def test_cell_names(data_regression: DataRegressionFixture) -> None:

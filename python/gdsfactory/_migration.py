@@ -2,7 +2,7 @@
 
 gdsfactory10 mirrors gdsfactory9's import paths, but a
 callable's arguments may differ. A mirrored callable that is actually
-implemented carries :func:`mirrors`, so a gdsfactory-10 keyword it does not
+implemented carries :func:`mirrors`, so a gdsfactory9 keyword it does not
 honor is reported instead of silently swallowed.
 
 The argument dispositions speak the mirror ledger's words:

@@ -34,7 +34,7 @@ def marker_te(size_x=10.4, size_y=10.4, layer='TE', centered=True):
         layer: Specific layer to put polygon geometry on.
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
-    return cf.marker_te(size_x=size_x, size_y=size_y, layer=layer, centered=centered, rectangle="rectangle")
+    return cf.marker_te(size=(size_x, size_y), layer=layer, centered=centered, rectangle="rectangle")
 
 @gf.cell
 def marker_tm(size_x=10.4, size_y=10.4, layer='TM', centered=True):
@@ -46,7 +46,7 @@ def marker_tm(size_x=10.4, size_y=10.4, layer='TM', centered=True):
         layer: Specific layer to put polygon geometry on.
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
-    return cf.marker_tm(size_x=size_x, size_y=size_y, layer=layer, centered=centered, rectangle="rectangle")
+    return cf.marker_tm(size=(size_x, size_y), layer=layer, centered=centered, rectangle="rectangle")
 
 @gf.cell
 def grating_coupler_dual_pol_unit_cell(size_x=0.3, size_y=0.3, layer='SLAB150', centered=True):
@@ -59,7 +59,7 @@ def grating_coupler_dual_pol_unit_cell(size_x=0.3, size_y=0.3, layer='SLAB150', 
         layer: Specific layer to put polygon geometry on.
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
-    return cf.grating_coupler_dual_pol_unit_cell(size_x=size_x, size_y=size_y, layer=layer, centered=centered, rectangle="rectangle")
+    return cf.grating_coupler_dual_pol_unit_cell(size=(size_x, size_y), layer=layer, centered=centered, rectangle="rectangle")
 
 @gf.cell
 def rectangles(size=(4.0, 2.0), offsets=(0.0, 0.0), layers=('WG', 'SLAB150'), centered=True):

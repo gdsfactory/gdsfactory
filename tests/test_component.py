@@ -243,8 +243,8 @@ def test_offset() -> None:
     c.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(1, 0))
     c.offset(layer=(1, 0), distance=10)
 
-    # gdsf's own offset: a rounded dilation by 10 um, so the
-    # polygon set is gdsf's, not gdsfactory's KLayout region and its slivers.
+    # gdsfactory10's own offset: a rounded dilation by 10 um, so the
+    # polygon set is gdsfactory10's, not gdsfactory9's KLayout region and its slivers.
     box = c.dbbox(get_layer((1, 0)))
     assert (box.left, box.bottom, box.right, box.top) == (-10, -10, 20, 20), (
         f"{(box.left, box.bottom, box.right, box.top)}"
@@ -261,7 +261,7 @@ def test_over_under() -> None:
 
     c.over_under(layer=(1, 0), distance=1)
 
-    # gdsf's own closing: the 1 nm gap welds into one shape and
+    # gdsfactory10's own closing: the 1 nm gap welds into one shape and
     # the sub-distance triangle goes.
     assert len(c.shapes(get_layer((1, 0)))) == 1
     box = c.dbbox(get_layer((1, 0)))
@@ -320,7 +320,7 @@ def test_copy_layers() -> None:
     assert c3.area((3, 0)) == 100, f"{c3.area((3, 0))}"
     component_ref_cell = gf.Component(base=ref2.cell.base)
     assert component_ref_cell.area((1, 0)) == 100, f"{component_ref_cell.area((1, 0))}"
-    # gdsf copies onto the child rather than editing it globally: this child already carried (3, 0) from the non-recursive copy
+    # gdsfactory10 copies onto the child rather than editing it globally: this child already carried (3, 0) from the non-recursive copy
     # above, so the recursive one adds a second, exactly coincident square —
     # which `area` merges, so it still measures one square.
     assert component_ref_cell.area((3, 0)) == 100, f"{component_ref_cell.area((3, 0))}"
@@ -459,8 +459,8 @@ def test_fix_min_width() -> None:
     c = gf.Component()
     c.add_polygon([(-8, -6), (6, 8), (7, 17), (9, 5)], layer=(1, 0))
     c.fix_width(layer=(1, 0), min_width=1.0)
-    # gdsf's own arithmetic: a morphological opening — erode by
-    # half the width, then dilate by it — so the numbers are gdsf's, not
+    # gdsfactory10's own arithmetic: a morphological opening — erode by
+    # half the width, then dilate by it — so the numbers are gdsfactory10's, not
     # gdsfactory's KLayout region's (entry 5's accepted divergence, for slopes).
     # The join is now the miter of the default `corner_mode` (DIVERGENCES.md,
     # "Region arithmetic uses a miter join"), which moves a non-orthogonal
@@ -492,7 +492,7 @@ def test_fill() -> None:
         y_space=1,
     )
     fill_area = c.area((2, 0))
-    # gdsf's own tiling: a reference tiling anchored at the
+    # gdsfactory10's own tiling: a reference tiling anchored at the
     # component's lower-left corner, with a cell placed only where its bbox fits
     # wholly in the fill-minus-exclude region. The region's keepout is a
     # `buffer`, and the miter join (DIVERGENCES.md) now sizes it as KLayout's

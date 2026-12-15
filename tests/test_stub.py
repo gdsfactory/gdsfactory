@@ -11,12 +11,12 @@ from gdsfactory._stub import Stub, StubError, registry, stub
 
 @stub
 def bare(a, b=2):
-    """gdsfactory's ``bare``; gdsf has no equivalent yet."""
+    """gdsfactory9's ``bare``; gdsfactory10 has no equivalent yet."""
 
 
 @stub(reason="needs: pdk", outcome="port", diverges="takes a layer pair")
 def noted(x):
-    """gdsfactory's ``noted``; the real gdsf call will differ."""
+    """gdsfactory9's ``noted``; the real gdsfactory10 call will differ."""
 
 
 @stub(reason="refused: kfactory")

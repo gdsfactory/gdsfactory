@@ -1,6 +1,6 @@
 //! `gdsf-migrate`: the mechanical stage-0 scaffolder.
 //!
-//! A gdsfactory-9 → gdsf first pass is almost all mechanical: route engine
+//! A gdsfactory9 → gdsfactory10 first pass is almost all mechanical: route engine
 //! imports to the SDK's stub namespaces, drop a stale compiled `__init__*.so`
 //! (`.pyd` on Windows),
 //! rewrite `LayerViews(path)`, and check that the package imports, its own tech

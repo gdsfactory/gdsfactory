@@ -35,7 +35,7 @@ placements:
 
 
 @pytest.mark.decided(
-    reason="gdsf warns and continues on a bundle it cannot run (entry 8, "
+    reason="gdsfactory10 warns and continues on a bundle it cannot run (entry 8, "
     "implemented), but it keeps no **steps** that outlive the route: the "
     "`.pic.yml` steps *are* the route's waypoints here, so a route that "
     "did not run leaves nothing to assert. gdsfactory's kfactory keeps the "

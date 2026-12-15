@@ -26,7 +26,7 @@ def taper(length=10.0, width1=0.5, width2=0.0, layer='', port=None, with_two_por
         layer of `cross_section` (or `layer`). The profile's other bands follow the
         core, keeping their distance from its edges. As gdsfactory's, a given
         `width2` is snapped to the 2x grid (`snap_to_grid2x`) and a given `port`
-        supplies `width1`. `with_bbox` is accepted but has no effect: gdsf's
+        supplies `width1`. `with_bbox` is accepted but has no effect: gdsfactory10's
         profiles carry no bounding-box sections, so there is nothing to draw (and
         gdsfactory's default `strip` adds none either).
     """

@@ -1,4 +1,4 @@
-//! gdsf's `CircuitFile` as the LVS comparison netlist.
+//! gdsfactory10's `CircuitFile` as the LVS comparison netlist.
 //!
 //! The LVS engine compares a flat [`ExtractedNetlist`] (instances by name and
 //! component, pairwise nets, top-level ports). This projects a circuit onto it
@@ -159,7 +159,7 @@ fn resolved_netlist(
     circuit_netlist(&resolved)
 }
 
-/// The gdsf hierarchy flattener: it expands instances that are themselves
+/// The gdsfactory10 hierarchy flattener: it expands instances that are themselves
 /// circuits, prefixes their children with [`gdsf_netlist::HIERARCHY_SEPARATOR`],
 /// composes their global placements, and records the child cell names to expand
 /// on the layout side.

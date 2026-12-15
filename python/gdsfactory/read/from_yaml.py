@@ -109,7 +109,7 @@ def from_yaml(
     `label_instance_function` (default `add_instance_label`) labels each; a
     no-op callable labels none. A bundle's `routing_strategy`
     resolves through `routing_strategies` first, then the PDK's strategies, then
-    `gdsf.routing`.
+    `gdsfactory.routing`.
 
     Args:
         yaml_str: YAML string or file.
@@ -198,9 +198,9 @@ def from_yaml(
             params = {name: value for name, value in params.items() if name in accepted}
             if dropped:
                 # gdsfactory hands every setting to the factory and takes the
-                # `TypeError`; gdsf drops it and says so, which is the divergence
+                # `TypeError`; gdsfactory10 drops it and says so, which is the divergence
                 # a ported `.pic.yml` needs (its samples carry settings —
-                # `allow_min_radius_violation`, `npoints` — that gdsf's factories
+                # `allow_min_radius_violation`, `npoints` — that gdsfactory10's factories
                 # have not modelled yet).
                 import warnings
 
@@ -544,7 +544,7 @@ def make_connection(
 removed(
     "gdsfactory.read.from_yaml",
     "place",
-    "the `.pic.yml` importer is Rust (gdsf.read.from_yaml); the Python "
+    "the `.pic.yml` importer is Rust (gdsfactory.read.from_yaml); the Python "
     "placement helper is obsolete",
 )
 

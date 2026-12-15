@@ -1,13 +1,13 @@
-"""Randomized parity: the local gdsfactory vs the pinned upstream reference.
+"""Randomized parity: the local gdsfactory vs the pinned gdsfactory9 reference.
 
 `ported/tests/components/test_components.py` diffs each cell at its **default**
 arguments against frozen reference GDS. This test complements it: Hypothesis
 draws a **cell at random from the whole library**, perturbs a few of its numeric
-arguments away from their defaults, builds the local SDK and the pinned upstream
+arguments away from their defaults, builds the local SDK and the pinned gdsfactory9
 reference with the same settings, and compares them.
 
-The local SDK *is* `gdsfactory`, so upstream cannot be imported
-beside it. Upstream is built by the subprocess oracle in `upstream/`
+The local SDK *is* `gdsfactory`, so gdsfactory9 cannot be imported
+beside it. gdsfactory9 is built by the subprocess oracle in `upstream/`
 (`upstream/upstream.py`), which returns a bundle — GDS bytes, ports, bbox,
 netlist, info — and the two bundles are compared. Geometry is XOR-compared
 exactly as before; ports move from live objects to serialized data.
@@ -16,12 +16,12 @@ Divergences are bucketed, not hidden:
 
 - **identical** — pass;
 - **diverged** — a sliver (IoU >= 0.99; the SDK rounds independently of
-  upstream, the class the ported suite records as `SLIVER_DIVERGENCE`) — a
+  gdsfactory9, the class the ported suite records as `SLIVER_DIVERGENCE`) — a
   warning, not a failure;
 - **different** geometry, a **port** difference beyond 2 dbu, or a cell that
-  **fails to build locally where upstream builds** — a failure.
+  **fails to build locally where gdsfactory9 builds** — a failure.
 
-Needs the upstream environment (`just upstream-venv`) and the ported `test` group, so
+Needs the gdsfactory9 environment (`just upstream-venv`) and the ported `test` group, so
 it runs under
 
     just parity                 # renewed random examples each run
@@ -51,7 +51,7 @@ sys.path.insert(0, str(ROOT / "upstream"))
 import upstream  # noqa: E402
 
 if not upstream.available():
-    pytest.skip("the upstream oracle is not installed; run `just upstream-venv`", allow_module_level=True)
+    pytest.skip("the gdsfactory9 oracle is not installed; run `just upstream-venv`", allow_module_level=True)
 
 import gdsfactory as gf
 import hypothesis.strategies as st
@@ -70,7 +70,7 @@ _UPSTREAM_NAMES = set(upstream.components())
 
 # A cell whose geometry is the **live clock** cannot be compared at all:
 # `version_stamp` stamps `datetime.now()` down to the second
-# (`component_functions/pcms/version_stamp.py`), so the local and the upstream
+# (`component_functions/pcms/version_stamp.py`), so the local and the gdsfactory9
 # build differ whenever they straddle a second — a red that says nothing about
 # either. It is left out of the sweep rather than tolerated, so its draws never
 # masquerade as a divergence. The list is the `parity` check of
@@ -205,7 +205,7 @@ _CASES = {
 
 
 def _params(name):
-    """The local factory's signature (the mirror guarantees it is upstream's)."""
+    """The local factory's signature (the mirror guarantees it is gdsfactory9's)."""
     return inspect.signature(getattr(gf.components, name)).parameters
 
 
@@ -214,7 +214,7 @@ def _numeric_params(name):
 
     A zero default is a sentinel (``npoints=0`` means "sample the path"), not a
     value to nudge: doubling it would draw 1-2 points, which builds a degenerate
-    bend (a huge or empty path) that upstream and gdsf round differently.
+    bend (a huge or empty path) that gdsfactory9 and gdsfactory10 round differently.
     """
     out = []
     for param_name, param in _params(name).items():
@@ -294,7 +294,7 @@ def _write_gdsf(component, path):
 
 
 def _translate(name, up_kwargs):
-    """Upstream kwargs -> local kwargs, mapping `layer`/`width` to `cross_section`."""
+    """gdsfactory9 kwargs -> local kwargs, mapping `layer`/`width` to `cross_section`."""
     params = _params(name)
     translated = {k: v for k, v in up_kwargs.items() if k in params}
     missing_layer = "layer" in up_kwargs and "layer" not in params
@@ -370,7 +370,7 @@ def _record(name, up_kwargs, outcome):
 
 
 def test_parity_warnings():
-    """Slivers and upstream-only rejections are reported, not failed."""
+    """Slivers and gdsfactory9-only rejections are reported, not failed."""
     if SLIVERS:
         warnings.warn(
             f"sliver-scale geometry divergence (tolerated) in {len(SLIVERS)} cell(s): "

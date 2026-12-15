@@ -3,7 +3,7 @@
 Path: `crates/gdsf-picyml`. A UI-free, storage-free library.
 
 A pure Rust model of **gdsfactory's `Netlist`** — the `.pic.yml` format — so
-gdsf can read the corpus of hand-written netlists. It is a leaf: it depends on
+gdsfactory10 can read the corpus of hand-written netlists. It is a leaf: it depends on
 `indexmap`, `serde`, `serde_json` and `serde_yaml` (the folder loader parses
 YAML) only, and the adapter crate
 ([`gdsf-schematic-adapters`](gdsf-schematic-adapters.md)) lowers it into a
@@ -19,7 +19,7 @@ YAML) only, and the adapter crate
   untyped, as the format is loose); `routes` is `IndexMap<String, Bundle>`.
   An **instance's settings a factory does not take are dropped with a
   `GdsfDivergenceWarning`** — gdsfactory hands every setting to the factory and
-  takes the `TypeError`; gdsf's ported samples carry settings it has not
+  takes the `TypeError`; gdsfactory10's ported samples carry settings it has not
   modelled (`allow_min_radius_violation`, `npoints`), and a silent drop would
   hide them.
 - `RecursiveNetlist` — a name-keyed `IndexMap<String, Netlist>`, the hierarchical
@@ -37,7 +37,7 @@ YAML) only, and the adapter crate
 - A placement's `mirror` is gdsfactory's three-state spelling: a bool; a
   **number**, which it ignores and reflects about the instance's own vertical
   line (`dmirror_x(x=ref.x)`) — carried as a relative placement, since only the
-  composition knows the placed line; or a port name, which gdsf reports rather
+  composition knows the placed line; or a port name, which gdsfactory10 reports rather
   than carries (the rest of that placement still applies).
 - `Bundle { links, routing_strategy, settings }` — a named route; a `Net
   { p1, p2 }`; an `Array { columns, rows, column_pitch, row_pitch }`.

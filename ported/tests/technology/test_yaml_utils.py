@@ -12,7 +12,7 @@ try:
         TechnologyDumper,
         add_color_yaml_representer,
     )
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     TechnologyDumper, add_color_yaml_representer = None, None
 
 

@@ -1,4 +1,4 @@
-//! Reading Python source for gdsf: the gdsf definitions a
+//! Reading Python source for gdsfactory10: the definitions a
 //! file declares and the modules it imports, from one parse with ruff's
 //! parser ([`analysis`]), and a module's code fingerprint over its import
 //! closure ([`fingerprint`]), in memory or from disk through a stamp-checked
@@ -240,7 +240,7 @@ mod tests {
             "def build():\n    return LayerMap()\n",
             "LayerMap"
         ));
-        // Upstream's class form is a declaration too.
+        // gdsfactory9's class form is a declaration too.
         assert!(declaration_in(
             "from gdsfactory.technology.layer_map import LayerMap\nclass LAYER(LayerMap):\n    WG = (1, 0)\n",
             "LayerMap"

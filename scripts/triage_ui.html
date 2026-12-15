@@ -514,12 +514,12 @@
         <input type="text" id="mp-summary" placeholder="Short summary shown in index.md" required>
       </div>
       <div class="field" style="margin-bottom:10px">
-        <label>gdsfactory</label>
-        <textarea id="mp-gf" rows="2" placeholder="What upstream gdsfactory does"></textarea>
+        <label>gdsfactory9</label>
+        <textarea id="mp-gf" rows="2" placeholder="What gdsfactory9 does"></textarea>
       </div>
       <div class="field" style="margin-bottom:10px">
-        <label>GDSFactory</label>
-        <textarea id="mp-gdsf" rows="2" placeholder="What GDSFactory does instead"></textarea>
+        <label>gdsfactory10</label>
+        <textarea id="mp-gdsf" rows="2" placeholder="What gdsfactory10 does instead"></textarea>
       </div>
       <div class="field" style="margin-bottom:10px">
         <label>Why</label>
@@ -527,7 +527,7 @@
       </div>
       <div class="field" style="margin-bottom:10px">
         <label>Porting impact</label>
-        <textarea id="mp-impact" rows="2" placeholder="What callers porting from gdsfactory should do"></textarea>
+        <textarea id="mp-impact" rows="2" placeholder="What callers porting from gdsfactory9 should do"></textarea>
       </div>
       <div class="actions">
         <button class="btn primary" type="submit">Create page</button>
@@ -998,7 +998,7 @@ function renderMirrorDetail() {
   const localSigDocCard = `
     <div class="card">
       <div class="card-head">
-        <h2>gdsf signature &amp; docstring</h2>
+        <h2>gdsfactory10 signature &amp; docstring</h2>
         <span style="color:var(--muted);font-size:12px">local</span>
       </div>
       <pre class="sig-code">${highlightPython(localSig)}</pre>
@@ -1011,7 +1011,7 @@ function renderMirrorDetail() {
   const upstreamSigDocCard = up ? `
     <div class="card">
       <div class="card-head">
-        <h2>Upstream <code>gdsfactory ${esc(up.tag)}</code></h2>
+        <h2>gdsfactory9 <code>${esc(up.tag)}</code></h2>
         <a class="row-issue" href="${esc(up.url)}" target="_blank" rel="noopener">${esc(up.file)}:${esc(up.line)} ↗</a>
       </div>
       ${up.signature ? `<pre class="sig-code">${highlightPython(up.signature)}</pre>` : ""}
@@ -1035,7 +1035,7 @@ function renderMirrorDetail() {
               `**Argument:** \`${e.arg}\``,
               `**Disposition:** ${e.kind}${e.detail ? ` — ${e.detail}` : ""}`,
               `**Source:** ${srcLink}`,
-              up?.url ? `**Upstream (${up.tag}):** ${up.url}` : "",
+              up?.url ? `**gdsfactory9 (${up.tag}):** ${up.url}` : "",
               statusPageLine("api", m.path),
             ])}</td>
           </tr>
@@ -1090,7 +1090,7 @@ function renderMirrorDetail() {
         entries.length ? "**Declared in `@mirrors`:**" : "No argument divergences declared.",
         ...entries.map((e) => `- \`${e.arg}\`: ${e.kind}${e.detail ? ` — ${e.detail}` : ""}`),
         `**Source:** ${srcLink}`,
-        up?.url ? `**Upstream (${up.tag}):** ${up.url}` : "",
+        up?.url ? `**gdsfactory9 (${up.tag}):** ${up.url}` : "",
         statusPageLine("api", m.path),
       ])}
     </div>
@@ -1191,11 +1191,11 @@ function renderMirrorDetail() {
         inp.removeAttribute("list");
       }
       inp.placeholder = k === "removed"
-        ? "Reason gdsf removed this argument"
+        ? "Reason gdsfactory10 removed this argument"
         : (k === "alternative"
-          ? "gdsf replacement parameter name"
+          ? "gdsfactory10 replacement parameter name"
           : (k === "type_divergence"
-            ? "How gdsf's type diverges from upstream"
+            ? "How gdsfactory10's type diverges from gdsfactory9"
             : (k === "review" ? "Recommendation & reason (e.g. removed: ...)" : "(no detail needed)")));
       if (inp.disabled) inp.value = "";
     };
@@ -1423,7 +1423,7 @@ async function bootStaticPyodide(setStatus) {
     const pyodide = await loadPyodide({ stdout: () => {}, stderr: () => {} });
     setStatus("Loading numpy and PyYAML…");
     await pyodide.loadPackage(["numpy", "pyyaml", "micropip"]);
-    setStatus("Installing gdsf wasm wheel…");
+    setStatus("Installing gdsfactory10 wasm wheel…");
     const manifestUrl = new URL("../assets/wasm/manifest.json", window.location.href);
     const manifest = await (await fetch(manifestUrl)).json();
     const wheelUrl = new URL("../assets/wasm/" + manifest.wheel, window.location.href).href;
@@ -1751,7 +1751,7 @@ function renderCellDetail() {
 
           <div class="field" style="margin-top:12px">
             <label for="f-reason">Reason (one line)</label>
-            <input type="text" id="f-reason" value="${esc(defaultReason)}" placeholder="Why this cell may differ from pinned gdsfactory" required>
+            <input type="text" id="f-reason" value="${esc(defaultReason)}" placeholder="Why this cell may differ from pinned gdsfactory9" required>
           </div>
 
           <div class="field" style="margin-top:12px">
@@ -1949,7 +1949,7 @@ function renderNetlistCard() {
         <thead>
           <tr>
             <th>Netlist structure</th>
-            <th class="num">GDSFactory</th>
+            <th class="num">gdsfactory10</th>
             <th class="num">Reference</th>
             <th>Status</th>
           </tr>
@@ -1978,7 +1978,7 @@ function renderNetlistCard() {
             <thead>
               <tr>
                 <th>Component leaf</th>
-                <th class="num">GDSFactory</th>
+                <th class="num">gdsfactory10</th>
                 <th class="num">Reference</th>
                 <th>Status</th>
               </tr>
@@ -2003,11 +2003,11 @@ function renderNetlistCard() {
       body += `
         <details ${openPorts ? "open" : ""} style="margin-bottom:8px">
           <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
-            Netlist ports (GDSFactory ${nl.ports.ours.length} vs Reference ${nl.ports.ref.length})
+            Netlist ports (gdsfactory10 ${nl.ports.ours.length} vs Reference ${nl.ports.ref.length})
           </summary>
           <div class="netlist-cols">
             <div class="netlist-pane">
-              <div class="netlist-pane-head"><span>GDSFactory</span><span>${nl.ports.ours.length}</span></div>
+              <div class="netlist-pane-head"><span>gdsfactory10</span><span>${nl.ports.ours.length}</span></div>
               ${nl.ports.ours.length
                 ? `<ul class="net-list">${nl.ports.ours.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
                 : `<div style="font-size:12px;color:var(--muted)">(none)</div>`}
@@ -2031,11 +2031,11 @@ function renderNetlistCard() {
       body += `
         <details ${openNets ? "open" : ""}>
           <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
-            Nets (GDSFactory ${nl.nets.ours_total} vs Reference ${nl.nets.ref_total}${nl.nets.truncated ? ", truncated" : ""})
+            Nets (gdsfactory10 ${nl.nets.ours_total} vs Reference ${nl.nets.ref_total}${nl.nets.truncated ? ", truncated" : ""})
           </summary>
           <div class="netlist-cols">
             <div class="netlist-pane">
-              <div class="netlist-pane-head"><span>GDSFactory nets</span><span>${nl.nets.ours_total}</span></div>
+              <div class="netlist-pane-head"><span>gdsfactory10 nets</span><span>${nl.nets.ours_total}</span></div>
               ${nl.nets.ours.length
                 ? `<ul class="net-list">${nl.nets.ours.map((n) => `<li>${fmtNet(n)}</li>`).join("")}</ul>`
                 : `<div style="font-size:12px;color:var(--muted)">(no nets recorded)</div>`}
@@ -2073,7 +2073,7 @@ function renderVisualCard() {
           ? `<span class="pill">${esc(VISUAL_DATA?.ref_label || "Reference GDS")}</span>`
           : `
             <button class="btn sm ${srcRefActive ? "primary" : ""}" id="btn-src-ref" ${cell.has_ref_gds ? "" : "disabled"}>Reference GDS</button>
-            <button class="btn sm ${srcUpActive ? "primary" : ""}" id="btn-src-up" title="Compare against pinned upstream gdsfactory (auto-installs upstream/.venv on first use)">Upstream oracle</button>
+            <button class="btn sm ${srcUpActive ? "primary" : ""}" id="btn-src-up" title="Compare against pinned gdsfactory9 (auto-installs upstream/.venv on first use)">gdsfactory9 oracle</button>
             <button class="btn sm" id="btn-recheck">Re-check</button>
           `}
       </div>
@@ -2082,7 +2082,7 @@ function renderVisualCard() {
 
   if (VISUAL_LOADING) {
     const loadMsg = VISUAL_SOURCE === "upstream" && !STATE.sources.upstream_available
-      ? "Provisioning upstream/.venv &amp; building in upstream gdsfactory (one-time setup)…"
+      ? "Provisioning upstream/.venv &amp; building in gdsfactory9 (one-time setup)…"
       : "Rendering layouts &amp; computing XOR…";
     el.innerHTML = head + `<div class="empty" style="padding:26px">${loadMsg}</div>`;
     bindVisualButtons(cell.name);
@@ -2104,7 +2104,7 @@ function renderVisualCard() {
   const lb = d.labels || null;
   const hasLabelDiff = Boolean(lb && lb.differs);
   const labelParts = [];
-  if (lb && lb.only_ours_total) labelParts.push(`${lb.only_ours_total} only in gdsf`);
+  if (lb && lb.only_ours_total) labelParts.push(`${lb.only_ours_total} only in gdsfactory10`);
   if (lb && lb.only_ref_total) labelParts.push(`${lb.only_ref_total} only in ${d.ref_label || "ref"}`);
   const labelLayerNote = lb && lb.layers && lb.layers.length ? ` on ${lb.layers.join(", ")}` : "";
   const labelSummary = labelParts.length ? `${labelParts.join(", ")}${labelLayerNote}` : "";
@@ -2136,8 +2136,8 @@ function renderVisualCard() {
     body += `
       <div class="visual-grid">
         <div class="img-box">
-          <div class="img-cap"><span>GDSFactory</span></div>
-          ${d.images.ours ? `<img src="${esc(d.images.ours)}?t=${ts}" onclick="zoomImg(this.src)" alt="GDSFactory">` : `<div class="img-placeholder">Not rendered</div>`}
+          <div class="img-cap"><span>gdsfactory10</span></div>
+          ${d.images.ours ? `<img src="${esc(d.images.ours)}?t=${ts}" onclick="zoomImg(this.src)" alt="gdsfactory10">` : `<div class="img-placeholder">Not rendered</div>`}
         </div>
         <div class="img-box">
           <div class="img-cap"><span>${esc(d.ref_label || "Reference")}</span></div>
@@ -2161,7 +2161,7 @@ function renderVisualCard() {
             <th class="num">GDSF area (µm²)</th>
             <th class="num">XOR area (µm²)</th>
             <th class="num">IoU</th>
-            <th class="num">Polys (ref/gdsf)</th>
+            <th class="num">Polys (ref/gdsfactory10)</th>
             <th>Present in</th>
           </tr>
         </thead>
@@ -2187,7 +2187,7 @@ function renderVisualCard() {
     body += `
       <details open style="margin-bottom:12px">
         <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px">
-          Differing text labels (${lbCount} differing · ${lb.ours_total} in GDSFactory, ${lb.ref_total} in ${esc(d.ref_label || "reference")}${lb.truncated ? `, showing first ${lb.items.length}` : ""})
+          Differing text labels (${lbCount} differing · ${lb.ours_total} in gdsfactory10, ${lb.ref_total} in ${esc(d.ref_label || "reference")}${lb.truncated ? `, showing first ${lb.items.length}` : ""})
         </summary>
         <table>
           <thead>
@@ -2206,7 +2206,7 @@ function renderVisualCard() {
                 <td><code>${esc(row.layer)}</code></td>
                 <td class="num">${esc(row.x)}</td>
                 <td class="num">${esc(row.y)}</td>
-                <td><span class="badge differs">${row.present_in === "run_only" ? "gdsf only" : "ref only"}</span></td>
+                <td><span class="badge differs">${row.present_in === "run_only" ? "gdsfactory10 only" : "ref only"}</span></td>
               </tr>
             `).join("")}
           </tbody>
@@ -2223,7 +2223,7 @@ function renderVisualCard() {
           Ports (${d.ports.length} total, ${badPorts.length} differing)
         </summary>
         <table>
-          <thead><tr><th>Port</th><th>Status</th><th>GDSFactory (x, y, w, θ)</th><th>Upstream (x, y, w, θ)</th></tr></thead>
+          <thead><tr><th>Port</th><th>Status</th><th>gdsfactory10 (x, y, w, θ)</th><th>gdsfactory9 (x, y, w, θ)</th></tr></thead>
           <tbody>
             ${d.ports.map((p) => {
               const fmtP = (x) => x ? `${x.x}, ${x.y}, w=${x.width}, ${x.orientation}°` : "—";
@@ -2396,7 +2396,7 @@ async function init() {
   });
 
   if (IS_STATIC) {
-    document.title = "GDSFactory · Parity Status";
+    document.title = "gdsfactory10 · Parity Status";
     $("#brand").innerHTML = `<span>Parity Status</span><span class="pill">read-only</span>`;
     $("#btn-back-guide").style.display = "inline-flex";
     $("#btn-live-scan").style.display = "none";

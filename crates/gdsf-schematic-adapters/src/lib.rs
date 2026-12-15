@@ -1,5 +1,5 @@
 //! Adapters from gdsfactory's `.pic.yml` and kfactory's `Schematic`/`DSchematic`
-//! and legacy `.gsch` into gdsf's [`CircuitFile`].
+//! and legacy `.gsch` into gdsfactory10's [`CircuitFile`].
 //!
 //! PIC YAML and DSchematic have no native schematic placement, so their
 //! lowering is deliberately partial and **total**:

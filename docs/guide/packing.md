@@ -14,7 +14,7 @@ hand: it tries to fill a rectangle, and you can cap the rectangle's size to get
 as many bins as the shapes need.
 
 The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## A parameter sweep on a grid

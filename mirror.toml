@@ -485,67 +485,67 @@ kcl = "gdsfactory10 has no kfactory KCLayout"
 [names."gdsfactory.cli.Migration"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.app"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.diff"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.from_updk_command"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.gds_diff"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.install_git_diff"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.install_klayout_genericpdk"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.layermap_to_dataclass"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.merge_gds"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.show"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.version"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.watch"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.cli.write_cells"]
 kind = "-"
 status = "removed"
-note = "gdsf has its own command line (`gdsf`); it ships in a separate distribution"
+note = "The `gdsf` command line for gdsfactory10 ships in a separate distribution"
 
 [names."gdsfactory.component.AddPortError"]
 kind = "class"
@@ -637,7 +637,7 @@ region2 = "component2"
 [names."gdsfactory.component.cell_without_validator"]
 kind = "function"
 status = "fully-ported"
-note = "gdsfactory9's `cell_without_validator`; forwards to `gdsf.cell`."
+note = "gdsfactory9's `cell_without_validator`; forwards to `gdsfactory.cell`."
 
 [names."gdsfactory.component.container"]
 kind = "function"
@@ -4228,7 +4228,7 @@ note = "gdsfactory9's global ``CONF`` as a permissive namespace gdsfactory10 nev
 [names."gdsfactory.config.Config"]
 kind = "-"
 status = "removed"
-note = "gdsfactory10 has no global config; open a store with gdsf.open_store / gdsfactory.build and keep settings with the project"
+note = "gdsfactory10 has no global config; open a store with gdsfactory.open_store / gdsfactory.build and keep settings with the project"
 
 [names."gdsfactory.config.ErrorType"]
 kind = "class"
@@ -6830,12 +6830,12 @@ note = "A component from a 2D ndarray, as gdsfactory9's `from_np`."
 [names."gdsfactory.read.from_updk"]
 kind = "-"
 status = "removed"
-note = "gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the uPDK (OpenEPDA) importer is not carried"
+note = "gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the uPDK (OpenEPDA) importer is not carried"
 
 [names."gdsfactory.read.from_updk.from_updk"]
 kind = "-"
 status = "removed"
-note = "gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the uPDK (OpenEPDA) importer is not carried"
+note = "gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the uPDK (OpenEPDA) importer is not carried"
 
 [names."gdsfactory.read.from_yaml"]
 kind = "function"
@@ -6890,7 +6890,7 @@ note = "str(object='') -> str"
 [names."gdsfactory.read.from_yaml.place"]
 kind = "-"
 status = "removed"
-note = "the `.pic.yml` importer is Rust (gdsf.read.from_yaml); the Python placement helper is obsolete"
+note = "the `.pic.yml` importer is Rust (gdsfactory.read.from_yaml); the Python placement helper is obsolete"
 
 [names."gdsfactory.read.from_yaml.port_array_electrical"]
 kind = "value"
@@ -7137,7 +7137,7 @@ skip_new_cells = "KLayout's conflict resolution applies to cells already in the 
 [names."gdsfactory.routing"]
 kind = "value"
 status = "fully-ported"
-note = "`gdsf.routing`: the gdsfactory9 routers as a spine plus a materializer."
+note = "`gdsfactory.routing`: the gdsfactory9 routers as a spine plus a materializer."
 
 [names."gdsfactory.routing.LoopPosition"]
 kind = "class"

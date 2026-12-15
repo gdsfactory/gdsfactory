@@ -1,6 +1,6 @@
 """gdsfactory's pad routers hand their `**kwargs` on: `add_electrical_pads_top_dc`
 to `route_bundle_electrical`, and `add_pads_bot`/`add_pads_top` to
-`route_fiber_array`. gdsf forwards the same arguments explicitly."""
+`route_fiber_array`. gdsfactory10 forwards the same arguments explicitly."""
 
 from __future__ import annotations
 

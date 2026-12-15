@@ -43,7 +43,7 @@ def rectangle_with_slits(size=(100.0, 200.0), layer='WG', layer_slit=None, cente
 
     Notes:
         A rectangle with a grid of slits. `layer_slit` unset cuts the slits out
-        of the rectangle (`gdsf.boolean`); given, the slits are drawn on it
+        of the rectangle (`gdsfactory.boolean`); given, the slits are drawn on it
         instead. `port_type` is the type of the `rectangle` child's ports, which are
         added when given (`o1`…/`e1`…, as gdsfactory).
     """

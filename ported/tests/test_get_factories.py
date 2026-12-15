@@ -4,7 +4,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.decided(
-    reason="gdsf does not carry gdsfactory's `is_gf_cell` flag; `get_factories.is_cell` recognizes a gdsf cell, covered by test_is_cell"
+    reason="gdsfactory10 does not carry gdsfactory9's `is_gf_cell` flag; `get_factories.is_cell` recognizes a gdsfactory10 cell, covered by test_is_cell"
 )
 def test_is_gf_cell() -> None:
     @gf.cell
@@ -25,7 +25,7 @@ def test_is_gf_cell() -> None:
 
 
 @pytest.mark.decided(
-    reason="gdsf has no virtual cells: `vcell` is `cell` with a warning, and the `is_gf_vcell` flag is not carried"
+    reason="gdsfactory10 has no virtual cells: `vcell` is `cell` with a warning, and the `is_gf_vcell` flag is not carried"
 )
 def test_is_gf_vcell() -> None:
     @gf.vcell

@@ -582,9 +582,9 @@ def difftest(
     from gdsfactory.name import clean_name, get_name_short
 
     if dirpath is None:
-        # gdsfactory defaults to its global `PATH.gds_ref`; gdsf has no global
+        # gdsfactory9 defaults to its global `PATH.gds_ref`; gdsfactory10 has no global
         # config, but a test harness may install a `PATH` shim
-        # on `gdsf.config`, so use it when present.
+        # on `gdsfactory.config`, so use it when present.
         from gdsfactory import config as _config
 
         _path = vars(_config).get("PATH")
@@ -636,7 +636,7 @@ def difftest(
             "You can check the differences in Klayout GUI or run XOR with\n"
             f"gf gds-diff --xor {ref_path} {run_path}\n"
         )
-        # gdsf's `overwrite` turns a closed stdin (pytest's capture) into a bare
+        # gdsfactory10's `overwrite` turns a closed stdin (pytest's capture) into a bare
         # `GeometryDifference`; the message is gdsfactory's for that case.
         try:
             overwrite(ref_path, run_path)

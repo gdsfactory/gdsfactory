@@ -13,7 +13,7 @@ from pytest_regressions.data_regression import DataRegressionFixture
 import gdsfactory as gf
 from gdsfactory.routing.route_bundle import route_bundle
 
-try:  # gdsf's router is spine-based and does not expose this helper
+try:  # gdsfactory10's router is spine-based and does not expose this helper
     from gdsfactory.routing.route_bundle import _ensure_manhattan_waypoints
 except Exception:
     _ensure_manhattan_waypoints = None
@@ -21,7 +21,7 @@ except Exception:
 
 @pytest.mark.accepted_divergence(
     "`Route.length` is kfactory's area rule (each placed cell's layer area over "
-    "the width), and gdsf materializes a corridor into its own cells: the route "
+    "the width), and gdsfactory10 materializes a corridor into its own cells: the route "
     "follows the waypoints exactly (measured) but the cell areas sum to 276548.7 "
     "against gdsfactory's 343097.4 dbu"
 )
@@ -57,9 +57,9 @@ def test_route_bundle_waypoints(data_regression: DataRegressionFixture) -> None:
 
 @pytest.mark.parametrize("base_y", [99.999, 1234.0])
 @pytest.mark.decided(
-    "decided: gdsf does not expose the private `_ensure_manhattan_waypoints` and these "
+    "decided: gdsfactory10 does not expose the private `_ensure_manhattan_waypoints` and these "
     "build `kf.kdb.DPoint` objects: the helper and the kfactory types are both "
-    "outside gdsf's model"
+    "outside gdsfactory10's model"
 )
 def test_ensure_manhattan_waypoints_one_dbu_offset_is_position_independent(
     base_y: float,
@@ -97,9 +97,9 @@ def fine_grid() -> Iterator[None]:
 
 
 @pytest.mark.decided(
-    "decided: gdsf does not expose the private `_ensure_manhattan_waypoints` and these "
+    "decided: gdsfactory10 does not expose the private `_ensure_manhattan_waypoints` and these "
     "build `kf.kdb.DPoint` objects: the helper and the kfactory types are both "
-    "outside gdsf's model"
+    "outside gdsfactory10's model"
 )
 def test_ensure_manhattan_waypoints_tolerance_tracks_dbu(fine_grid: None) -> None:
     """The tolerance follows the active grid, not a hardcoded 1 nm."""
@@ -113,7 +113,7 @@ def test_ensure_manhattan_waypoints_tolerance_tracks_dbu(fine_grid: None) -> Non
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's recorded 290000 dbu "
     "here"

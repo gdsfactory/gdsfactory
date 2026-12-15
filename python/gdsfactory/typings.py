@@ -109,14 +109,14 @@ AngleInDegrees = float
 Layer = tuple[int, int]
 Layers = Sequence[Layer]
 # gdsfactory's `LayerSpec` also admits a bare `int`, its KLayout layer index;
-# gdsf has no KLayout index, so a layer is a name or a `(layer, datatype)` pair.
+# gdsfactory10 has no KLayout index, so a layer is a name or a `(layer, datatype)` pair.
 LayerSpec = Layer | str | LayerEnum
 LayerSpecs = Sequence[LayerSpec]
 
 Number = float | int
 Coordinate = tuple[float, float]
 Coordinates = Sequence[Coordinate]
-# gdsfactory also admits kdb.DPoint; gdsf has no klayout point.
+# gdsfactory9 also admits kdb.DPoint; gdsfactory10 has no klayout point.
 WayPoints = Sequence[Coordinate]
 
 MaterialSpec = str | float | tuple[float, float] | Callable[..., Any] | np.ndarray
@@ -151,7 +151,7 @@ ConnectivitySpec = ConductorConductorName | ConductorViaConductorName
 
 Sparameters = dict[str, np.ndarray]
 
-# gdsfactory names kfactory's manhattan/all-angle route classes; gdsf has no
+# gdsfactory9 names kfactory's manhattan/all-angle route classes; gdsfactory10 has no
 # route type, so the element is left open.
 Route = Any
 RoutingStrategy = Callable[..., Sequence[Route]]
@@ -187,7 +187,7 @@ ComponentSpecsOrComponents = Sequence[ComponentSpecOrComponent]
 PostProcess = Callable[[component.Component], None] | partial[component.Component]
 PostProcesses = Sequence[PostProcess]
 
-# gdsfactory admits kf.VInstance alongside the reference; gdsf has the reference.
+# gdsfactory9 admits kf.VInstance alongside the reference; gdsfactory10 has the reference.
 InstanceOrVInstance = component.Instance
 ComponentOrPath = PathType | component.Component
 ComponentOrReference = component.Component | component.Instance

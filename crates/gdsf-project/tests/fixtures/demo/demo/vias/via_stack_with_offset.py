@@ -78,7 +78,7 @@ def via_stack_with_offset_ppp_m1(size_x=10.0, size_y=10.0):
 
             vias[0] = None
     """
-    return cf.via_stack_with_offset_ppp_m1(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_with_offset_ppp_m1(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_with_offset_m1_m3(size_x=10.0, size_y=10.0):
@@ -108,4 +108,4 @@ def via_stack_with_offset_m1_m3(size_x=10.0, size_y=10.0):
 
             vias[0] = None
     """
-    return cf.via_stack_with_offset_m1_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_with_offset_m1_m3(size=(size_x, size_y), compass="compass")

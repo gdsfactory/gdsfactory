@@ -1,6 +1,6 @@
 """gdsfactory10's mirror of gdsfactory9's ``read/from_gdspaths.py``.
 
-Re-modeled to `gdsf.read_gds`: gdsfactory9's `import_gds` is not ported, so a
+Re-modeled to `gdsfactory.read_gds`: gdsfactory9's `import_gds` is not ported, so a
 GDS path is read with the Rust reader and placed, not re-imported as a cell.
 """
 
@@ -48,7 +48,7 @@ def from_gdsdir(dirpath: PathType) -> Component:
 def from_gdspaths(cells: Sequence[ComponentOrPath]) -> Component:
     """Merge components or GDS files into one component, as gdsfactory9's.
 
-    A `str`/`Path` is read with `gdsf.read_gds`; a `Component` is placed as
+    A `str`/`Path` is read with `gdsfactory.read_gds`; a `Component` is placed as
     itself.
 
     Args:

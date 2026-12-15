@@ -456,7 +456,7 @@ def _refresh_project(root: str) -> bool:
     moved or was shadowed): a long-lived interpreter (Pyodide) would otherwise
     run the cached, old code. All project modules go, not only the changed
     ones — partial purges leave packages and imports inconsistent — but never
-    `gdsf`, `__main__` or an installed package. The
+    `gdsfactory`, `__main__` or an installed package. The
     next import loads the files as they are. Returns whether anything was
     forgotten."""
     root = os.path.abspath(root)
@@ -838,5 +838,5 @@ def _forget_fingerprints() -> None:
     _gdsf.forget_fingerprints()
 
 
-# What was loaded before gdsf, and so before its import hook.
+# What was loaded before gdsfactory10, and so before its import hook.
 _record_loaded()

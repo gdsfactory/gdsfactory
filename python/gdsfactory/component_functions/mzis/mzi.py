@@ -130,7 +130,7 @@ def mzi(delta_length=10.0, length_y=2.0, length_x=0.1, splitter="mmi1x2", combin
     sxt.connect("o1", b2["o1"])
     cp2.mirror_x()
     # gdsfactory spaces the combiner off the bend's own radius (its
-    # `bend.info["radius"]`); gdsf's bends do not record it in `info`, so read
+    # `bend.info["radius"]`); gdsfactory10's bends do not record it in `info`, so read
     # the radius the resolved bend factory was built with.
     cp2.xmin = sxt["o2"].x + bend_component.settings["radius"] * nbends + 2 * min_length
     b3 = (c << bend_component).connect("o2", sxt["o2"])

@@ -91,7 +91,7 @@ routes:
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's 168274.356 dbu here "
     "(`.length` reads 175.0)"
@@ -150,7 +150,7 @@ routes:
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's 680000 dbu on both "
     "routes here (`.length` reads 700.0)"
@@ -332,7 +332,7 @@ routes:
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's 12000 dbu on every "
     "route here"
@@ -351,7 +351,7 @@ def test_connections_regex() -> None:
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's 12000 dbu on every "
     "route here"
@@ -373,9 +373,9 @@ def test_connections_regex_backwards() -> None:
 
 @pytest.mark.accepted_divergence(
     "the `route_bundle_from_waypoints` strategy builds the bundle through the "
-    "corridor (measured: two routes, at the waypoints), but gdsf materializes "
+    "corridor (measured: two routes, at the waypoints), but gdsfactory10 materializes "
     "it into its own cells, so `Route.length` — kfactory's area rule — reads "
-    "2033185.9 against gdsfactory's 2036548 dbu; the route key is gdsf's "
+    "2033185.9 against gdsfactory9's 2036548 dbu; the route key is gdsfactory10's "
     "`route1-b,e11-t,e11`, which is gdsfactory's own `<bundle>-<from>-<to>` rule "
     "(the test's literal `optical-...` is a stale port)"
 )
@@ -389,7 +389,7 @@ def test_connections_waypoints() -> None:
 
 @pytest.mark.accepted_divergence(
     "`Route.length` sums the placed cells' recorded lengths, while "
-    "gdsfactory's carries the exact spine length: gdsf reads 72023.41 against "
+    "gdsfactory9's carries the exact spine length: gdsfactory10 reads 72023.41 against "
     "72024.356 dbu, 0.95 dbu short (a routing precision divergence)"
 )
 def test_docstring_sample() -> None:
@@ -693,13 +693,13 @@ def test_gds_and_settings(
             "decided: the reference is `pack_doe`'s layout, which is "
             "third-party `rectpack` "
             "bin packing (gdsfactory/pack.py `_pack_single_bin`, called via "
-            "`gdsfactory.pack`); gdsf re-models packing as the deterministic grid "
+            "`gdsfactory.pack`); gdsfactory10 re-models packing as the deterministic grid "
             "(`pack_doe_grid`), so the packed positions are a deliberate "
             "divergence, not a bug to fix"
         )
     if yaml_key == "sample_array2":
         pytest.skip(
-            "decided: gdsf labels every explicitly named reference on "
+            "decided: gdsfactory10 labels every explicitly named reference on "
             "LABEL_INSTANCE, so the nested `splitter_tree` carries labels "
             "(`coupler_0_0`, ...) that gdsfactory's lacks; gdsfactory labels "
             "only `from_yaml`'s own instances"

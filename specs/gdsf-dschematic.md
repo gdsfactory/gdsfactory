@@ -12,7 +12,7 @@ depends on `indexmap`, `serde` and `serde_json` only, and the adapter crate
 
 - `Schematic { name, instances, placements, nets, routes, ports, pins,
   constraints, unit, info, extra }` — a schematic. `pins` and `constraints`
-  are opaque `gdsf_types::Setting` values (gdsf has no counterpart); unknown keys are
+  are opaque `gdsf_types::Setting` values (gdsfactory10 has no counterpart); unknown keys are
   kept in `extra`.
 - `Instance { component, settings, array, kcl, is_virtual }`.
 - `Array::Regular { columns, column_pitch, rows, row_pitch } |

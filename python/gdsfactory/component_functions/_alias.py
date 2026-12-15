@@ -2,7 +2,7 @@
 
 gdsfactory9's ``CellAlias`` is a ``functools.partial`` subclass that looks its
 base cell up by name in the active PDK when called. gdsfactory10 has no ``CellAlias``:
-a cell alias is a ``@gdsf.cell`` wrapper defined where it lives, and the cell
+a cell alias is a ``@gdsfactory.cell`` wrapper defined where it lives, and the cell
 registry resolves by name.
 """
 

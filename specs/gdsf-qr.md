@@ -5,7 +5,7 @@ Path: `crates/gdsf-qr`. A UI-free library (`gdsf_qr`).
 QR codes as a module matrix, in pure Rust. It reproduces Python's
 `qrcode` library on its defaults — `ERROR_CORRECT_M`, automatic version,
 automatic mask, `optimize=20` — so the demo's `qrcode` cell needs no `qrcode`
-package (a demo cell may use only `gdsf` and `numpy`, and the web build runs
+package (a demo cell may use only `gdsfactory` and `numpy`, and the web build runs
 under Pyodide, which does not ship it). It holds no geometry, layers or store;
 the caller turns modules into pixels.
 

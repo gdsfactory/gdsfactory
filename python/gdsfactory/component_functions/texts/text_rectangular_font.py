@@ -301,7 +301,7 @@ def pixel_array(pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0
     return c
 
 
-# gdsfactory's glyph dictionary under its own name; gdsf builds it in `_font`.
+# gdsfactory9's glyph dictionary under its own name; gdsfactory10 builds it in `_font`.
 rectangular_font = _font
 # gdsfactory's ASCII "A"; documentation only.
 character_a = stub_value("gdsfactory.component_functions.texts.text_rectangular_font.character_a")

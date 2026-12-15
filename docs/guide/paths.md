@@ -8,7 +8,7 @@ ports at the ends.
 
 This is the waveguides-as-recipes model: the same path extruded with a `strip`
 profile is a waveguide, extruded with a metal profile is a wire, and the
-geometry follows wherever the line goes. `gdsf` keeps the two ideas separate, so
+geometry follows wherever the line goes. `gdsfactory10` keeps the two ideas separate, so
 you can build one path and reuse it with many profiles, or one profile and sweep
 it along many paths.
 

@@ -3,10 +3,10 @@
 //! GDSII has no notion of a port, and gdsfactory carries ports as
 //! `kfactory:ports:<n>` entries in the context structure — one per port, a map
 //! with the port's `name`, its `trans` (position and rotation) and its
-//! `cross_section`. gdsf writes the same keys, so a gdsfactory reader sees its
+//! `cross_section`. gdsfactory10 writes the same keys, so a gdsfactory reader sees its
 //! ports. The `cross_section` text is the leaf a PDK registry looks up
 //! (`demo.xsections.strip` is written `strip`); the full reference stays under
-//! the entry's `info` as `gdsf:reference`, so a gdsf port round-trips exactly,
+//! the entry's `info` as `gdsf:reference`, so a gdsfactory10 port round-trips exactly,
 //! and the exact angle is `gdsf:angle`. A port with a domain or a stored
 //! legacy type writes gdsfactory's `port_type` (its [`Port::port_type`]), and
 //! one read back is applied with [`Port::set_port_type`].
@@ -181,7 +181,7 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
         ];
     }
 
-    // gdsf's own entries restore the exact profile and angle; a foreign entry
+    // gdsfactory10's own entries restore the exact profile and angle; a foreign entry
     // names the built-in profile of the layer and width its `cross_section`
     // entry names, or the default layer when that entry is missing.
     let mut reference = None;

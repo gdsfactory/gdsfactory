@@ -5,7 +5,7 @@ import gdsfactory as gf
 
 @pytest.mark.decided(
     reason="the schematic-cell model and `gf.kcl.factories` are kfactory's; "
-    "gdsf records a circuit in the store instead"
+    "gdsfactory10 records a circuit in the store instead"
 )
 def test_schematic_cell() -> None:
     def my_straight_schematic(width: float = 1.1, length: float = 3.5) -> gf.Schematic:
@@ -33,7 +33,7 @@ def test_schematic_cell() -> None:
 
 
 @pytest.mark.decided(
-    reason="asserts through `gf.kcl.factories`/`gf.kcl.virtual_factories`, names gdsf removed with the global config"
+    reason="asserts through `gf.kcl.factories`/`gf.kcl.virtual_factories`, names gdsfactory10 removed with the global config"
 )
 def test_clear_cache_empties_factory_caches() -> None:
     """clear_cache drops the layout cells and every factory's memoized result."""

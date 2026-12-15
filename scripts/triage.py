@@ -17,7 +17,7 @@ Two modes:
 - `mirror.toml` (`review` and `pending` API surface items)
 
 `serve` runs a local web app on `127.0.0.1` that shows every cell across all
-checks, renders on-demand GDSFactory / reference / XOR visual diffs via
+checks, renders on-demand gdsfactory10 / reference / XOR visual diffs via
 `gf.plot` alongside netlist diffs against recorded reference netlists, and lets
 you accept, update, or remove entries in `divergences.toml` (regenerating the
 ported tests and `cells.md` via `scripts/divergences.py`) or scaffold a new
@@ -360,7 +360,7 @@ def ensure_upstream_gf9_source(
     allow_download: bool | None = None,
     timeout_s: float = 30.0,
 ) -> Path | None:
-    """Return a local cached copy of upstream `gdsfactory` `v9.51.0` `.py` sources."""
+    """Return a local cached copy of gdsfactory9 (`v9.51.0`) `.py` sources."""
     cache_dir = root / "target/triage" / f"upstream-{UPSTREAM_GF9_TAG}"
     pkg_dir = cache_dir / "gdsfactory"
     sentinel = cache_dir / ".ready"
@@ -411,7 +411,7 @@ def ensure_upstream_gf9_source(
             return cache_dir
         except (OSError, urllib.error.URLError, tarfile.TarError) as err:
             print(
-                f"warning: could not fetch upstream gdsfactory {UPSTREAM_GF9_TAG}: {err}",
+                f"warning: could not fetch gdsfactory9 {UPSTREAM_GF9_TAG}: {err}",
                 file=sys.stderr,
             )
             return None
@@ -429,7 +429,7 @@ def _is_overload(node: ast.AST) -> bool:
 
 
 class _UpstreamSourceResolver:
-    """AST-based resolver for `gdsfactory.<...>.<symbol>` in a cached upstream tree."""
+    """AST-based resolver for `gdsfactory.<...>.<symbol>` in a cached gdsfactory9 tree."""
 
     def __init__(self, src_root: Path) -> None:
         self.src_root = src_root
@@ -842,7 +842,7 @@ def update_mirrors_decorator(
     if match_node is None or match_dec is None or match_dec.end_lineno is None:
         raise ValueError(f"@mirrors({up_path!r}) on {func_name} not found in {file_rel}")
 
-    # Validate that each disposition makes sense for the local and upstream signatures.
+    # Validate that each disposition makes sense for the local and gdsfactory9 signatures.
     seen: dict[str, str] = {}
     for kind, keys in (
         ("alternative", list(alternative.keys())),
@@ -875,7 +875,7 @@ def update_mirrors_decorator(
         if arg not in local_params:
             raise ValueError(f"adds[{arg!r}] is not a parameter of {func_name}")
         if up_params is not None and arg in up_params and arg not in existing_adds:
-            raise ValueError(f"adds[{arg!r}] already exists in upstream {UPSTREAM_GF9_TAG}")
+            raise ValueError(f"adds[{arg!r}] already exists in gdsfactory9 {UPSTREAM_GF9_TAG}")
 
     for arg in type_divergence:
         if arg != "return" and arg not in local_params:
@@ -887,7 +887,7 @@ def update_mirrors_decorator(
             and arg not in up_params
         ):
             raise ValueError(
-                f"type_divergence[{arg!r}] is a gdsf-only parameter (not in upstream {UPSTREAM_GF9_TAG}); use 'adds'"
+                f"type_divergence[{arg!r}] is a gdsfactory10-only parameter (not in gdsfactory9 {UPSTREAM_GF9_TAG}); use 'adds'"
             )
 
     if up_params is not None and not up_has_var_kw:
@@ -900,7 +900,7 @@ def update_mirrors_decorator(
             for arg in keys:
                 if arg in local_params and arg not in up_params:
                     raise ValueError(
-                        f"{kind}[{arg!r}] is a gdsf-only parameter (not in upstream {UPSTREAM_GF9_TAG}); use 'adds'"
+                        f"{kind}[{arg!r}] is a gdsfactory10-only parameter (not in gdsfactory9 {UPSTREAM_GF9_TAG}); use 'adds'"
                     )
 
     for arg, replacement in alternative.items():
@@ -1241,15 +1241,15 @@ def _summarize_netlist_diff(
     if instances_match:
         parts.append(f"instances match ({ours_total_inst})")
     else:
-        parts.append(f"instances: gdsf {ours_total_inst} vs ref {ref_total_inst}")
+        parts.append(f"instances: gdsfactory10 {ours_total_inst} vs ref {ref_total_inst}")
     if ports_match:
         parts.append(f"ports match ({ours_ports})")
     else:
-        parts.append(f"ports: gdsf {ours_ports} vs ref {ref_ports}")
+        parts.append(f"ports: gdsfactory10 {ours_ports} vs ref {ref_ports}")
     if nets_match:
         parts.append(f"nets match ({ours_nets})")
     else:
-        parts.append(f"nets: gdsf {ours_nets} vs ref {ref_nets}")
+        parts.append(f"nets: gdsfactory10 {ours_nets} vs ref {ref_nets}")
     return ", ".join(parts)
 
 
@@ -1445,7 +1445,7 @@ def _format_label_diff_summary(label_diff: dict[str, Any]) -> str:
     """Short human summary for a differing label diff dict."""
     parts: list[str] = []
     if label_diff.get("only_ours_total"):
-        parts.append(f"{label_diff['only_ours_total']} only in gdsf")
+        parts.append(f"{label_diff['only_ours_total']} only in gdsfactory10")
     if label_diff.get("only_ref_total"):
         parts.append(f"{label_diff['only_ref_total']} only in ref")
     counts = ", ".join(parts) or "labels differ"
@@ -1560,7 +1560,7 @@ results = {}
 for name, spec in req["cells"].items():
     fn = getattr(gf.components, name, None)
     if fn is None:
-        results[name] = {"status": "missing", "reason": "not in upstream gf.components"}
+        results[name] = {"status": "missing", "reason": "not in gdsfactory9 gf.components"}
         continue
     def resolve(value):
         if isinstance(value, dict):
@@ -1575,7 +1575,7 @@ for name, spec in req["cells"].items():
     try:
         comp = fn(**params)
     except Exception as err:
-        results[name] = {"status": "build_error", "reason": f"upstream build failed: {type(err).__name__}: {err}"}
+        results[name] = {"status": "build_error", "reason": f"gdsfactory9 build failed: {type(err).__name__}: {err}"}
         continue
     entry = {"status": "ok"}
     if spec.get("gds"):
@@ -1584,15 +1584,15 @@ for name, spec in req["cells"].items():
             comp.write_gds(str(gds_path))
             entry["gds"] = str(gds_path)
         except Exception as err:
-            entry["gds_error"] = f"upstream write_gds failed: {type(err).__name__}: {err}"
+            entry["gds_error"] = f"gdsfactory9 write_gds failed: {type(err).__name__}: {err}"
     if spec.get("netlist"):
         try:
             nl = comp.get_netlist()
             entry["netlist"] = nl if isinstance(nl, dict) else None
             if not isinstance(nl, dict):
-                entry["netlist_error"] = "upstream component.get_netlist() returned non-dict"
+                entry["netlist_error"] = "gdsfactory9 component.get_netlist() returned non-dict"
         except Exception as err:
-            entry["netlist_error"] = f"upstream component.get_netlist() raised {type(err).__name__}: {err}"
+            entry["netlist_error"] = f"gdsfactory9 component.get_netlist() raised {type(err).__name__}: {err}"
     results[name] = entry
 
 json.dump(results, sys.stdout)
@@ -1721,7 +1721,7 @@ def check_all_live(
                         nl_results[name] = {"status": "error", "reason": f"{type(err).__name__}: {err}"}
                         need_up_nl.discard(name)
 
-        # Single batched upstream fallback for any cells lacking committed refs.
+        # Single batched gdsfactory9 fallback for any cells lacking committed refs.
         up_batch = fetch_upstream_fallback(
             need_up_gds,
             need_up_nl,
@@ -1734,13 +1734,13 @@ def check_all_live(
             if up_entry is None:
                 gds_results[name] = {"status": "no_ref", "reason": "no committed reference GDS"}
             elif up_entry.get("status") != "ok":
-                gds_results[name] = {"status": "no_ref", "reason": up_entry.get("reason", "no upstream GDS")}
+                gds_results[name] = {"status": "no_ref", "reason": up_entry.get("reason", "no gdsfactory9 GDS")}
             elif up_entry.get("gds"):
                 gds_jobs.append((name, str(up_entry["gds"]), built_ours_gds[name]))
             else:
                 gds_results[name] = {
                     "status": "no_ref",
-                    "reason": up_entry.get("gds_error", "upstream write_gds failed"),
+                    "reason": up_entry.get("gds_error", "gdsfactory9 write_gds failed"),
                 }
 
         for name in sorted(need_up_nl):
@@ -1757,20 +1757,20 @@ def check_all_live(
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("reason", "no upstream netlist"),
+                    "reason": up_entry.get("reason", "no gdsfactory9 netlist"),
                 }
             elif isinstance(up_entry.get("netlist"), dict):
                 nl_results[name] = _compare_netlist_dicts(
                     up_entry["netlist"],
                     built_ours_nl[name],
-                    ref_path="upstream gdsfactory (live get_netlist)",
+                    ref_path="gdsfactory9 (live get_netlist)",
                 )
             else:
                 nl_results[name] = {
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("netlist_error", "upstream component.get_netlist() failed"),
+                    "reason": up_entry.get("netlist_error", "gdsfactory9 component.get_netlist() failed"),
                 }
 
         if len(gds_jobs) > 4:
@@ -1808,7 +1808,7 @@ def parse_cell_parity_output(
         return {
             "cell": cell_name,
             "status": "no_ref",
-            "reason": f"{cell_name} is excluded from or absent in upstream parity",
+            "reason": f"{cell_name} is excluded from or absent in gdsfactory9 parity",
             "examples": examples,
             "seed": seed,
             "elapsed_s": round(elapsed_s, 2),
@@ -2418,7 +2418,7 @@ def inspect_cell(
     root: Path = ROOT,
     cache_dir: Path = CACHE_DIR,
 ) -> dict[str, Any]:
-    """Build `cell_name`, diff against ref GDS or upstream oracle, and render PNGs."""
+    """Build `cell_name`, diff against ref GDS or gdsfactory9 oracle, and render PNGs."""
     if not SAFE_NAME_RE.match(cell_name):
         raise ValueError(f"invalid cell name: {cell_name!r}")
 
@@ -2468,21 +2468,21 @@ def inspect_cell(
                             nl = _compare_netlist_dicts(
                                 up["netlist"],
                                 got_nl,
-                                ref_path="upstream gdsfactory (live get_netlist)",
+                                ref_path="gdsfactory9 (live get_netlist)",
                             )
                         else:
                             nl = {
                                 "status": "no_ref",
                                 "has_ref": False,
                                 "ref_path": None,
-                                "reason": "upstream component.get_netlist() raised / returned None",
+                                "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                             }
                     except Exception as err:  # noqa: BLE001
                         nl = {
                             "status": "no_ref",
                             "has_ref": False,
                             "ref_path": None,
-                            "reason": f"upstream fallback failed: {type(err).__name__}: {err}",
+                            "reason": f"gdsfactory9 fallback failed: {type(err).__name__}: {err}",
                         }
                 cached["netlist"] = nl
                 meta_path.write_text(json.dumps(cached, indent=2) + "\n", encoding="utf-8")
@@ -2510,7 +2510,7 @@ def inspect_cell(
             "cell": cell_name,
             "source": chosen,
             "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
-            "error": f"GDSFactory build failed: {type(err).__name__}: {err}",
+            "error": f"gdsfactory10 build failed: {type(err).__name__}: {err}",
         }
 
     netlist_diff = compare_netlist(cell_name, root=root, comp=ours_comp)
@@ -2548,21 +2548,21 @@ def inspect_cell(
                     netlist_diff = _compare_netlist_dicts(
                         up["netlist"],
                         got_nl,
-                        ref_path="upstream gdsfactory (live get_netlist)",
+                        ref_path="gdsfactory9 (live get_netlist)",
                     )
                 else:
                     netlist_diff = {
                         "status": "no_ref",
                         "has_ref": False,
                         "ref_path": None,
-                        "reason": "upstream component.get_netlist() raised / returned None",
+                        "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                     }
             except Exception as err:  # noqa: BLE001
                 netlist_diff = {
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": f"upstream fallback failed: {type(err).__name__}: {err}",
+                    "reason": f"gdsfactory9 fallback failed: {type(err).__name__}: {err}",
                 }
     else:
         if not has_up:
@@ -2572,7 +2572,7 @@ def inspect_cell(
                     "cell": cell_name,
                     "source": chosen,
                     "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", False)) if ok],
-                    "error": f"Failed to provision upstream/.venv: {up_err[-400:]}" if up_err else "Upstream oracle could not be provisioned",
+                    "error": f"Failed to provision upstream/.venv: {up_err[-400:]}" if up_err else "gdsfactory9 oracle could not be provisioned",
                     "images": {"ours": f"/api/cache/{chosen}/{cell_name}/ours.png"},
                     "netlist": netlist_diff,
                 }
@@ -2587,7 +2587,7 @@ def inspect_cell(
                 out_dir=str(cell_cache),
             )
             actual_ref_gds = Path(up["gds"])
-            ref_label = "Upstream gdsfactory"
+            ref_label = "gdsfactory9"
             port_diff = _compare_ports(
                 _serialize_ports(list(ours_comp.ports), is_ours=True),
                 _serialize_ports(list(up.get("ports", [])), is_ours=False),
@@ -2602,21 +2602,21 @@ def inspect_cell(
                 netlist_diff = _compare_netlist_dicts(
                     up_nl,
                     got_nl,
-                    ref_path="upstream gdsfactory (live get_netlist)",
+                    ref_path="gdsfactory9 (live get_netlist)",
                 )
             elif netlist_diff.get("status") == "no_ref":
                 netlist_diff = {
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": "upstream component.get_netlist() raised / returned None",
+                    "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                 }
         except Exception as err:  # noqa: BLE001
             return {
                 "cell": cell_name,
                 "source": chosen,
                 "available_sources": [s for s, ok in (("ref", has_ref), ("upstream", has_up)) if ok],
-                "error": f"Upstream oracle failed: {type(err).__name__}: {err}",
+                "error": f"gdsfactory9 oracle failed: {type(err).__name__}: {err}",
                 "images": {"ours": f"/api/cache/{chosen}/{cell_name}/ours.png"},
                 "netlist": netlist_diff,
             }
@@ -2907,7 +2907,7 @@ def export_static(
                             {
                                 "cell": name,
                                 "source": "ref",
-                                "error": f"GDSFactory build failed: {err_msg}",
+                                "error": f"gdsfactory10 build failed: {err_msg}",
                                 "netlist": {"status": "error", "has_ref": False, "reason": err_msg},
                             }
                         ),
@@ -2956,20 +2956,20 @@ def export_static(
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("reason", "no upstream netlist"),
+                    "reason": up_entry.get("reason", "no gdsfactory9 netlist"),
                 }
             elif isinstance(up_entry.get("netlist"), dict):
                 nl_results[name] = _compare_netlist_dicts(
                     up_entry["netlist"],
                     built_ours_nl[name],
-                    ref_path="upstream gdsfactory (live get_netlist)",
+                    ref_path="gdsfactory9 (live get_netlist)",
                 )
             else:
                 nl_results[name] = {
                     "status": "no_ref",
                     "has_ref": False,
                     "ref_path": None,
-                    "reason": up_entry.get("netlist_error", "upstream component.get_netlist() failed"),
+                    "reason": up_entry.get("netlist_error", "gdsfactory9 component.get_netlist() failed"),
                 }
 
         jobs: list[dict[str, Any]] = []
@@ -2984,7 +2984,7 @@ def export_static(
             if not has_ref:
                 if up_entry and up_entry.get("status") == "ok" and up_entry.get("gds"):
                     chosen_ref = str(up_entry["gds"])
-                    ref_label = "Upstream gdsfactory"
+                    ref_label = "gdsfactory9"
                     source = "upstream"
                 else:
                     no_ref_reason = (
@@ -3086,9 +3086,9 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
     slug = str(payload.get("slug", "")).strip().lower()
     title = str(payload.get("title", "")).strip()
     summary = str(payload.get("summary", "")).strip()
-    gdsfactory_text = str(payload.get("gdsfactory", "")).strip() or "Describe gdsfactory's behaviour."
-    gdsf_text = str(payload.get("gdsf", "")).strip() or "Describe GDSFactory's behaviour."
-    why_text = str(payload.get("why", "")).strip() or "Explain why GDSFactory differs by design."
+    gdsfactory_text = str(payload.get("gdsfactory", "")).strip() or "Describe gdsfactory9's behaviour."
+    gdsf_text = str(payload.get("gdsf", "")).strip() or "Describe gdsfactory10's behaviour."
+    why_text = str(payload.get("why", "")).strip() or "Explain why gdsfactory10 differs by design."
     impact_text = str(payload.get("impact", "")).strip() or "Explain what a port should do."
 
     if not SAFE_SLUG_RE.fullmatch(slug) or slug in {"index", "cells"}:
@@ -3110,11 +3110,11 @@ def create_model_page(payload: dict[str, Any], *, root: Path = ROOT) -> list[str
             '!!! abstract "In one line"',
             f"    {summary}",
             "",
-            "## gdsfactory",
+            "## gdsfactory9",
             "",
             gdsfactory_text,
             "",
-            "## GDSFactory",
+            "## gdsfactory10",
             "",
             gdsf_text,
             "",

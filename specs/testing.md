@@ -65,7 +65,7 @@ just test-ported            # deterministic offline suite (ignores test_upstream
 
 The separate environment includes kfactory and KLayout. The command excludes
 `tests/components/test_upstream_parity.py` so results do not depend on whether
-`upstream/.venv` is installed; randomized upstream parity runs separately via
+`upstream/.venv` is installed; randomized gdsfactory9 parity runs separately via
 `just parity` (which auto-provisions `upstream/.venv`). The cells
 allowed to differ come from `divergences.toml` (and `test_gds`/`test_netlists`
 fail if a listed cell now matches its reference). `just test-ledger` records

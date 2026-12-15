@@ -4,7 +4,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which equals the placed cells' summed "
     "`info[\"length\"]` here (170.405 µm at radius 20, 171.087 at 50)"

@@ -1,6 +1,6 @@
 """Rule-based materializer passes over a work-list of spines.
 
-These are the passes a project declares a `@gdsf.materializer` from:
+These are the passes a project declares a `@gdsfactory.materializer` from:
 recognise a pattern on a spine, place a thing (a reference or polygons), split,
 and hand the rest on.
 
@@ -42,9 +42,9 @@ them.
 HOW TO USE IT
 -------------
     import demo
-    from gdsf._materializers import Spine, place_bends_at_corners
+    from gdsfactory._materializers import Spine, place_bends_at_corners
 
-    c = gdsf.Component("route")            # the materializer owns this cell
+    c = gdsfactory.Component("route")            # the materializer owns this cell
     spine = Spine([(0, 0), (100, 0), (100, 100)], start=xs, end=xs)
     leftovers = place_bends_at_corners(c, spine, demo.bends.bend_euler(radius=10.0))
     # `leftovers` is a list[Spine]: the straight runs no bend claimed, each
@@ -1324,7 +1324,7 @@ def place_extrude(component, spine, *, ports=None):
     """Sweep a uniform profile along each span as **polygons**, not cells.
 
     The electrical counterpart of :func:`place_straights`: a span whose two
-    ends carry the same cross-section is swept with ``gdsf.extrude`` (one
+    ends carry the same cross-section is swept with ``gdsfactory.extrude`` (one
     polygon per band), so the component gains geometry rather than a reference;
     a span whose ends differ is a transition, handed on to
     :func:`place_taper_polygon`. Corners and any angle come for free -- the

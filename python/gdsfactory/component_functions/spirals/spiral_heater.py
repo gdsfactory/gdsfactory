@@ -377,7 +377,7 @@ def spiral_racetrack_fixed_length(length=1000.0, in_out_port_spacing=150.0,
     _spiral = gf.get_cell(spiral_racetrack)(min_radius=min_radius, straight_length=straight_length,
         spacings=spacings, straight=straight, bend=bend, bend_s=bend_s,
         cross_section=cross_section, extra_90_deg_bend=True,
-        # gdsf's `_req_straight_len` picks a straight length whose S-bend lands
+        # gdsfactory10's `_req_straight_len` picks a straight length whose S-bend lands
         # just under the profile minimum; permit the radius rather than fail.
         allow_min_radius_violation=True,
     )

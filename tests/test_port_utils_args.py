@@ -39,7 +39,7 @@ def _names(component):
 
 
 def test_select_ports_optical_keeps_only_optical_ports() -> None:
-    # gdsfactory's `partial(select_ports, port_type="optical")`; gdsf's
+    # gdsfactory9's `partial(select_ports, port_type="optical")`; gdsfactory10's
     # selected every port.
     assert [p.name for p in P.select_ports_optical(_heater().ports)] == ["o1", "o2"]
 
@@ -68,7 +68,7 @@ UPSTREAM_CLOCKWISE = ["o1", "o2", "e1", "e3", "e5", "e8", "e2", "e4", "e6", "e7"
 
 
 def test_auto_rename_ports_matches_gdsfactory_and_keeps_port_order() -> None:
-    # gdsf's renamed copy listed the ports in renamed order (e1..e8), so the
+    # gdsfactory10's renamed copy listed the ports in renamed order (e1..e8), so the
     # heater's l_e3 came out as e3 where gdsfactory names it e5.
     assert _names(P.auto_rename_ports(_heater())) == UPSTREAM_CLOCKWISE
 
@@ -127,7 +127,7 @@ def test_auto_rename_ports_forwards_select_ports_criteria() -> None:
 
 
 def test_auto_rename_ports_keeps_unspecified_as_optical() -> None:
-    # gdsf's documented divergence: an `unspecified` port counts as optical by
+    # gdsfactory10's documented divergence: an `unspecified` port counts as optical by
     # default; passing gdsfactory's `select_ports_optical` leaves it alone.
     @gf.cell
     def _unspecified():
@@ -157,7 +157,7 @@ def test_rename_ports_by_orientation_matches_gdsfactory() -> None:
 
 
 def test_rename_ports_by_orientation_honours_select_ports() -> None:
-    # gdsf ignored `select_ports` and renamed every port.
+    # gdsfactory10 ignored `select_ports` and renamed every port.
     c = P.rename_ports_by_orientation(_heater(), select_ports=P.select_ports_electrical, prefix="e")
     assert _names(c) == ["o1", "o2", "eW0", "eN0", "eE0", "eS0", "eW1", "eN1", "eE1", "eS1"]
 
@@ -183,7 +183,7 @@ UPSTREAM_LAYER_MAP = {
 
 
 def test_map_ports_layer_to_orientation_numbers_each_layer() -> None:
-    # gdsf numbered a direction across layers (1_0_E1, 49_0_E2, ...).
+    # gdsfactory10 numbered a direction across layers (1_0_E1, 49_0_E2, ...).
     assert P.map_ports_layer_to_orientation(_ports()) == UPSTREAM_LAYER_MAP
 
 
@@ -194,8 +194,8 @@ def test_map_ports_layer_to_orientation_forwards_select_ports_criteria() -> None
 
 
 def test_auto_rename_ports_layer_orientation_names_by_layer() -> None:
-    # gdsf named the ports `oE0`...; gdsfactory 9.51 carries its direction
-    # buckets across layers (every port ends up `1_0_*`), gdsf numbers each
+    # gdsfactory10 named the ports `oE0`...; gdsfactory 9.51 carries its direction
+    # buckets across layers (every port ends up `1_0_*`), gdsfactory10 numbers each
     # layer on its own, as `map_ports_layer_to_orientation`.
     c = P.auto_rename_ports_layer_orientation(_heater())
     assert dict(zip(_names(c), _names(_heater()))) == UPSTREAM_LAYER_MAP

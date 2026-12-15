@@ -100,12 +100,12 @@ def straight_array(n=4, spacing=4.0, length=10.0, cross_section="strip", *, stra
     _, width = core(cross_section)
     wg = gf.get_cell(straight)(length=length, cross_section=cross_section)
     ports = [port for i in range(n) for port in (c << wg).movey(i * (spacing + width)).ports]
-    # The clockwise order names the ports, but upstream **adds** them in the
+    # The clockwise order names the ports, but gdsfactory9 **adds** them in the
     # per-straight order the references produce (a straight's west then east
     # port, straight by straight): `Ports` iteration follows insertion, and
     # `route_fiber_array` pairs its fanned-out fibers with the component's
     # ports in exactly that order, so re-adding clockwise would renumber
-    # `grating_coupler_tree`'s grating ports against upstream's.
+    # `grating_coupler_tree`'s grating ports against gdsfactory9's.
     named = {
         id(port): f"o{index + 1}"
         for index, (*_, port) in enumerate(

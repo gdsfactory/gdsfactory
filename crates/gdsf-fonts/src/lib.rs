@@ -2,12 +2,12 @@
 //!
 //! gdsfactory renders `text_freetype` with `freetype-py` (hinting and outline
 //! extraction) and `matplotlib` (curve flattening). Neither can live in the
-//! demo, which may use only `gdsf` and `numpy`, nor under Pyodide. This crate
+//! demo, which may use only `gdsfactory` and `numpy`, nor under Pyodide. This crate
 //! reproduces that pipeline in pure Rust so the geometry is identical:
 //! [`skrifa`] provides the same *embedded* TrueType hinting FreeType uses, and
 //! [`flatten`] ports the curve flattening matplotlib performs.
 //!
-//! It is UI-free and depends on no other gdsf crate. Given font bytes it
+//! It is UI-free and depends on no other gdsfactory10 crate. Given font bytes it
 //! returns flattened polygons in gdsfactory's units, and glyph advances and the
 //! ascender gdsfactory divides by. It holds no geometry, no layers and no store
 //! — the caller (the SDK) turns polygons into cells and cuts holes.

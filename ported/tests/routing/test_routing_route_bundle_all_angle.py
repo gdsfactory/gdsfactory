@@ -8,10 +8,10 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "with no backbone each pair turns through two bends; gdsf sets the first "
+    "with no backbone each pair turns through two bends; gdsfactory10 sets the first "
     "corner one bend tangent (for the actual turn) ahead of the port, while "
     "kfactory's `optimize_route` sizes that first bend for the supplementary "
-    "angle (180 - turn) and so turns ~19 um out: gdsf's routes are 78/80 um "
+    "angle (180 - turn) and so turns ~19 um out: gdsfactory10's routes are 78/80 um "
     "against gdsfactory's 84/86 um, both reaching the ports on their axis"
 )
 def test_route_bundle_all_angle(

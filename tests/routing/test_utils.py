@@ -1,6 +1,6 @@
 import pytest
 A_PROFILE_HAS_NO_KIND = (
-    "decided: gdsf's `CrossSection`/`Port` carry no electrical kind, so a bend "
+    "decided: gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a bend "
     "drawn with a metal profile reports 'optical' ports; gdsfactory "
     "takes the port type from the cross-section — a profile-model "
     "re-model"

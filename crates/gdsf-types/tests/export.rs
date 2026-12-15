@@ -60,7 +60,7 @@ fn area2(xy: &[i32]) -> i128 {
 }
 
 /// A polygon larger than one GDS `XY` record (8190 points) is written as
-/// several that each fit and together cover the same area (gdsf#1070).
+/// several that each fit and together cover the same area (gdsfactory10#1070).
 #[test]
 fn an_oversized_polygon_is_fractured_to_fit_the_record_limit() {
     use gdsf_types::{Bbox, Boundary, Cell, CellId, Element, Units};

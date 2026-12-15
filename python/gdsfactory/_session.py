@@ -38,7 +38,7 @@ def _default_store_path() -> str:
 
 
 #: The store a process uses, resolved on first use (`_store_path()`): choosing
-#: the default reads the project's package, which importing gdsf must not pay
+#: the default reads the project's package, which importing gdsfactory10 must not pay
 #: for, and a script that calls `open_store` never needs it.
 _STORE_PATH: str | None = None
 _PROJECT_ROOT: str | None = _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
@@ -261,7 +261,7 @@ def build(*, library: str | None = None, _switch_store: bool = True):
     Passing `library` pins the build's tech context and target library store for
     the duration of the block:
 
-        with gdsf.build(library="ph18dab"):
+        with gdsfactory.build(library="ph18dab"):
             for factory in library:
                 factory()
     """
@@ -287,7 +287,7 @@ def build(*, library: str | None = None, _switch_store: bool = True):
 def _require_session() -> Session:
     session = _gdsf.current_session()
     if session is None:
-        raise RuntimeError("no store is open; call gdsf.open_store first")
+        raise RuntimeError("no store is open; call gdsfactory.open_store first")
     return session
 
 

@@ -1,7 +1,7 @@
 //! QR codes as a module matrix, matching Python's `qrcode` library.
 //!
 //! The demo's `qrcode` cell needs the `qrcode` package, which cannot live in a
-//! demo cell (only `gdsf` and `numpy`) or under Pyodide.
+//! demo cell (only `gdsfactory` and `numpy`) or under Pyodide.
 //! This crate reproduces that library's default output in pure Rust: the
 //! version, data encoding, error correction and module placement come from
 //! `qrcodegen`, and the two things Python does differently are ported here —

@@ -87,7 +87,7 @@ def pprint_ports(ports: Sequence[Port]) -> None:
     """Print the ports as a table, as gdsfactory9's.
 
     Re-modeled: gdsfactory9 prints a rich table; gdsfactory10 prints the plain text
-    table from `gdsf.port.pprint_ports` and takes no rich dependency.
+    table from `gdsfactory.port.pprint_ports` and takes no rich dependency.
 
     Args:
         ports: Ports to process.

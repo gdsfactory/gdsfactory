@@ -67,7 +67,7 @@ __all__ = [
     "project_root_of_module",
 ]
 
-#: The `gdsf` package's own directory: a frame inside it is the library, never a
+#: The `gdsfactory` package's own directory: a frame inside it is the library, never a
 #: build's own code.
 _GDSF_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -83,7 +83,7 @@ _BUILD: contextvars.ContextVar[tuple[str, str | None] | None] = contextvars.Cont
 
 @functools.cache
 def gdsf_project() -> str:
-    """gdsfactory10's own project: the `pyproject.toml` root above the `gdsf` package.
+    """gdsfactory10's own project: the `pyproject.toml` root above the `gdsfactory` package.
 
     A build that names no project resolves here — a script, a notebook, the
     ported test suite — which is what `get_active_pdk()` used to answer, only
@@ -99,7 +99,7 @@ def gdsf_project() -> str:
 
 def _install_prefix() -> str | None:
     """The install environment `_GDSF_DIR` lives in, if any: the directory the
-    walk above the `gdsf` package must not leave (a venv's `sys.prefix`, else
+    walk above the `gdsfactory` package must not leave (a venv's `sys.prefix`, else
     the system `sys.base_prefix`).
 
     `None` for gdsfactory10 imported from a source checkout (an editable or path
@@ -285,7 +285,7 @@ def _tech_library_in(import_root: str, top_dir: str, directory: str) -> str | No
     return None
 
 
-#: Top-level names that never name a PDK: gdsf itself (the generic process).
+#: Top-level names that never name a PDK: gdsfactory10 itself (the generic process).
 _GENERIC_PACKAGES = frozenset({"gdsfactory", "gdsf", "kfactory", "klayout"})
 
 
@@ -1004,7 +1004,7 @@ def _declared_layers(package: str, root: str) -> Any | None:
     # scan sees only definitions, so importing the package is what makes a
     # re-export visible - and the modules it loads are then read by the same
     # rule as the already-imported ones. A map re-exported from
-    # *another project* (gdsf's, say) counts too: it is the map the package
+    # *another project* (gdsfactory10's, say) counts too: it is the map the package
     # exposes, which is the answer the in-process path gives.
     try:
         importlib.import_module(package)
@@ -1038,7 +1038,7 @@ def _layers_of(root: str) -> Any:
         from gdsfactory.gpdk.layer_map import LAYER as GENERIC
         from gdsfactory.technology.layer_map import LayerMap
 
-        # gdsf's own map is the **union** of the two that answered before: the generic PDK's `LAYER` (which `gdsf.get_layer` resolved
+        # gdsfactory10's own map is the **union** of the two that answered before: the generic PDK's `LAYER` (which `gdsfactory.get_layer` resolved
         # in, and which names the marker layers `PORTE`/`PORTH`) and the
         # component library's `LAYERS` (which its 84 files resolved in). The
         # library's names come first so `get_layer_name` keeps the name it gave.

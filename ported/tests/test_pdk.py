@@ -9,14 +9,14 @@ import gdsfactory as gf
 from gdsfactory import partial
 try:
     from gdsfactory.config import CONF
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     CONF = None
 from gdsfactory.gpdk import LAYER
 from gdsfactory.technology import LayerMap
 
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_container_cell_conflict_raises_error() -> None:
     """Test that a cell with the same name as a container raises an error."""
     pdk = gf.Pdk(
@@ -34,7 +34,7 @@ def test_container_cell_conflict_raises_error() -> None:
         pdk.get_component("add_pads_top")
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_container_cell_conflict_raises_for_string_fast_path() -> None:
     """String lookups must still validate global cell/container name conflicts."""
     pdk = gf.Pdk(
@@ -60,7 +60,7 @@ def _make_pdk() -> gf.Pdk:
     )
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_has_pydantic_slots() -> None:
     """Pdk.__init__ must initialise every BaseModel slot it overrides.
 
@@ -76,7 +76,7 @@ def test_pdk_has_pydantic_slots() -> None:
     assert pdk.__pydantic_extra__ is None or isinstance(pdk.__pydantic_extra__, dict)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_deepcopy() -> None:
     """Deepcopy uses the same slot machinery as copy and must also work."""
     import copy
@@ -87,7 +87,7 @@ def test_pdk_deepcopy() -> None:
     assert pdk_copy.cross_sections.keys() == pdk.cross_sections.keys()
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_pickle_roundtrip() -> None:
     """Pickling exercises __getstate__/__setstate__ which depend on the slots."""
     import pickle
@@ -98,7 +98,7 @@ def test_pdk_pickle_roundtrip() -> None:
     assert restored.cross_sections.keys() == pdk.cross_sections.keys()
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_model_dump() -> None:
     """model_dump walks __pydantic_fields_set__/__pydantic_extra__ — guard it."""
     pdk = _make_pdk()
@@ -120,7 +120,7 @@ def restore_kcl_state() -> Iterator[None]:
         PDK.activate(force=True)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_sets_dbu(restore_kcl_state: None) -> None:
     pdk = gf.Pdk(
         name="dbu_test",
@@ -132,7 +132,7 @@ def test_pdk_sets_dbu(restore_kcl_state: None) -> None:
     assert gf.kcl.dbu == 0.0005
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_dbu_change_on_reactivation_after_cells_raises(
     restore_kcl_state: None,
 ) -> None:
@@ -155,7 +155,7 @@ def test_pdk_dbu_change_on_reactivation_after_cells_raises(
         pdk.activate(force=True)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_switch_clears_cells(restore_kcl_state: None) -> None:
     gf.components.straight()
     assert len(gf.kcl.kcells) > 0
@@ -173,7 +173,7 @@ def test_pdk_switch_clears_cells(restore_kcl_state: None) -> None:
     assert len(gf.kcl.kcells) == 0
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_switch_does_not_reserve_cells_by_name(restore_kcl_state: None) -> None:
     """Two PDKs can generate the same cell name for different geometry.
 
@@ -210,7 +210,7 @@ def test_pdk_switch_does_not_reserve_cells_by_name(restore_kcl_state: None) -> N
     assert wide().dbbox().height() == 2.0
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_switch_rebuilds_vcell(restore_kcl_state: None) -> None:
     """A @vcell must not be re-served from the previous PDK after a switch.
 
@@ -238,7 +238,7 @@ def test_pdk_switch_rebuilds_vcell(restore_kcl_state: None) -> None:
     assert gf.components.straight_all_angle(length=10).dbbox().height() == 2.0
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_pdk_same_dbu_with_existing_cells_allowed(restore_kcl_state: None) -> None:
     """Re-activating the active PDK with an unchanged DBU keeps the cells.
 
@@ -268,7 +268,7 @@ def _registered_layers() -> set[tuple[int, int]]:
     }
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_activate_custom_pdk_prunes_generic_layers(
     restore_kcl_state: None, tmp_path: Path
 ) -> None:
@@ -309,7 +309,7 @@ def test_activate_custom_pdk_prunes_generic_layers(
     assert (1, 0) not in written  # generic layers are not
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_activate_custom_pdk_keeps_layers_with_geometry(
     restore_kcl_state: None,
 ) -> None:
@@ -340,7 +340,7 @@ def test_activate_custom_pdk_keeps_layers_with_geometry(
     assert not c.shapes(gf.kcl.layout.find_layer(1, 0)).is_empty()
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_activate_custom_pdk_preserves_error_layer(
     restore_kcl_state: None,
 ) -> None:
@@ -372,7 +372,7 @@ def test_activate_custom_pdk_preserves_error_layer(
     assert (1, 0) not in _registered_layers()  # but generic layers still pruned
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_reactivate_pdk_moves_wrong_index_layer_with_geometry(
     restore_kcl_state: None,
 ) -> None:
@@ -402,7 +402,7 @@ def test_reactivate_pdk_moves_wrong_index_layer_with_geometry(
     assert not c.shapes(int(LAYER.WG)).is_empty()
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_layer_name_exception_chaining() -> None:
     pdk = _make_pdk()
     with pytest.raises(ValueError) as exc_info:
@@ -414,7 +414,7 @@ def test_get_layer_name_exception_chaining() -> None:
     assert isinstance(exc_info.value.__cause__, (ValueError, KeyError, TypeError))
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_instance_applies_kwargs() -> None:
     """Overrides apply to CrossSection instances like they do for string specs (#4588)."""
     xs = gf.get_cross_section("strip")
@@ -426,7 +426,7 @@ def test_get_cross_section_instance_applies_kwargs() -> None:
     assert gf.get_cross_section(xs) is xs
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_dict_applies_kwargs() -> None:
     """Overrides win over the dict spec's own settings."""
     spec = {"cross_section": "strip", "settings": {"width": 1}}
@@ -438,7 +438,7 @@ def test_get_cross_section_dict_applies_kwargs() -> None:
     assert spec == {"cross_section": "strip", "settings": {"width": 1}}
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_kfactory_applies_kwargs() -> None:
     """A kfactory cross_section takes overrides like every other spec does."""
     kf_xs = gf.components.straight().ports[0].cross_section
@@ -454,7 +454,7 @@ def test_get_cross_section_kfactory_applies_kwargs() -> None:
         gf.get_cross_section(kf_xs, radius=20)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_unnamed_profile_keeps_absolute_bounds() -> None:
     """A profile without a recoverable factory falls back to with_width."""
     xs = gf.get_cross_section("rib", width=0.7)
@@ -466,7 +466,7 @@ def test_get_cross_section_unnamed_profile_keeps_absolute_bounds() -> None:
         gf.get_cross_section(xs, layer="WGN")
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_name_applies_kwargs() -> None:
     """A persisted profile name takes the same overrides as the profile itself."""
     xs = gf.get_cross_section("strip", width=0.7)
@@ -480,7 +480,7 @@ def test_get_cross_section_name_applies_kwargs() -> None:
         gf.get_cross_section(xs.name, radius=20)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cross_section_kfactory_unknown_layer_keeps_index() -> None:
     """A profile on an unnameable layer keeps its physical LayerInfo."""
     enclosure = kf.LayerEnclosure(main_layer=kf.kdb.LayerInfo(999, 999), kcl=gf.kcl)
@@ -494,7 +494,7 @@ def test_get_cross_section_kfactory_unknown_layer_keeps_index() -> None:
     assert xs.layer == kf.kdb.LayerInfo(999, 999)
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_cell_dict_applies_kwargs() -> None:
     """Overrides win over the dict spec's own settings."""
     spec = {"function": "straight", "settings": {"length": 5}}
@@ -511,7 +511,7 @@ def test_get_cell_dict_applies_kwargs() -> None:
         gf.get_cell({"component": "straight"})
 
 
-@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsf's PDK is a project object with no global registry")
+@pytest.mark.decided("the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry")
 def test_get_component_dict_applies_kwargs() -> None:
     """Kwargs beat the dict spec's settings, and the settings argument beats kwargs."""
     spec = {"component": "straight", "settings": {"length": 5}}

@@ -21,12 +21,12 @@ from .import_gds import (
     import_oas,
 )
 
-# The uPDK and YAML-template importers are not carried: gdsf's importer is the
+# The uPDK and YAML-template importers are not carried: gdsfactory10's importer is the
 # Rust `.pic.yml` path.
 removed(
     "gdsfactory.read",
     "from_updk",
-    "gdsfactory10's importer is the Rust `.pic.yml` path (gdsf.read.from_yaml); the "
+    "gdsfactory10's importer is the Rust `.pic.yml` path (gdsfactory.read.from_yaml); the "
     "uPDK (OpenEPDA) importer is not carried",
 )
 removed(

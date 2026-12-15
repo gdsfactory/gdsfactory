@@ -9,7 +9,7 @@ from typing import Any
 from gdsfactory._gdsf import CrossSection
 from gdsfactory.kf import AsymmetricCrossSection, SymmetricCrossSection
 
-# A gdsf cross-section band is `((layer, datatype), min, max)` in micrometers;
+# A gdsfactory10 cross-section band is `((layer, datatype), min, max)` in micrometers;
 # gdsfactory's `SectionSpec` admits a kfactory `DCrossSectionLayer` or a
 # `(LayerSpec, min, max)` tuple, where the layer is a PDK name.
 SectionSpec = tuple[tuple[int, int], float, float]
@@ -112,5 +112,5 @@ deprecated_routing = {
 }
 deprecated = {"info", *deprecated_pins, *deprecated_routing}
 
-# One nanometer, in the micron units gdsf geometry uses.
+# One nanometer, in the micron units gdsfactory10 geometry uses.
 nm = 1e-3

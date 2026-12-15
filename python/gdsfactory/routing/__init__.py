@@ -1,8 +1,8 @@
-"""`gdsf.routing`: the gdsfactory9 routers as a spine plus a materializer.
+"""`gdsfactory.routing`: the gdsfactory9 routers as a spine plus a materializer.
 
 A router is two things: an **algorithm** that turns ports into
 a sharp-corner **backbone** (a polyline), and the **materialization** of that
-backbone through `gdsf.route`. Every router here computes a
+backbone through `gdsfactory.route`. Every router here computes a
 backbone and hands it to the materializer; none places geometry of its own.
 
 The submodule mirrors `gf.routing`'s names so a demo cell ports nearly
@@ -21,7 +21,7 @@ names:
 - `_smart`, `_trans` — the internal placement helpers.
 
 Each implemented router that mirrors a gdsfactory9 one carries
-`@gdsf._migration.mirrors`, so a gdsfactory9 keyword it does
+`@gdsfactory._migration.mirrors`, so a gdsfactory9 keyword it does
 not honor warns instead of being swallowed.
 
 Deferred: the all-angle, sbend, astar, dubins and sharp

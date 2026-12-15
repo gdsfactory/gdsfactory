@@ -1401,7 +1401,7 @@ impl Component {
     }
 
     /// Sets a port's `mirror`: the bit a connection XORs in.
-    /// gdsfactory mutates `port.mirror` directly; a gdsf port is a read-only
+    /// gdsfactory mutates `port.mirror` directly; a gdsfactory10 port is a read-only
     /// view, so the owner sets it.
     ///
     pub fn set_port_mirror(&mut self, name: &str, mirror: bool) {

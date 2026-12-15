@@ -32,7 +32,7 @@ def profile(cross_section, width, layer=None):
     The band is built from the width's half-extents, exactly as a named
     `cross_section` band of the same width is, so a taper port
     and the waveguide it joins round to the same width and `connect` accepts the
-    join; `gdsf.rect` snaps the width first and can land a dbu away.
+    join; `gdsfactory.rect` snaps the width first and can land a dbu away.
 
     """
     cross_section = _resolve(cross_section)

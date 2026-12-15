@@ -6,7 +6,7 @@ import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf derives `Port.info['cross_section']` from the port's "
+    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
     "profile reference, not from a stored resolvable name (a re-model)"
 )
 def test_add_port_registers_cross_section() -> None:

@@ -148,7 +148,7 @@ impl ParamType {
                 | (ParamType::Map, ParamValue::Map(_))
                 // A layer spec is a layer-map name or a `(layer, datatype)`
                 // pair; a bare integer is gdsfactory's KLayout layer index,
-                // which gdsf does not have.
+                // which gdsfactory10 does not have.
                 //
                 | (ParamType::Layer, ParamValue::Str(_))
                 | (ParamType::Layer, ParamValue::Sequence(_))

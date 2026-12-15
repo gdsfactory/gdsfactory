@@ -83,7 +83,7 @@ def straight_all_angle(length=10.0, npoints=2, cross_section: gf.cross_section.C
 
     Notes:
         gdsfactory's `straight_all_angle`: the same straight, whose ports
-        gdsfactory keeps off the grid. A stored gdsf cell is on the grid, so this is the demo's `straight`; `npoints` is the
+        gdsfactory keeps off the grid. A stored gdsfactory10 cell is on the grid, so this is the demo's `straight`; `npoints` is the
         path's point count and `width` overrides the cross-section's.
     """
     return cf.straight_all_angle(length=length, npoints=npoints, cross_section=cross_section, width=width, straight="straight")

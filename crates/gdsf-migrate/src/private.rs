@@ -2,7 +2,7 @@
 //!
 //! gdsfactory 9 exposed some private module-level maps (notably
 //! `_cross_section_default_names`) that a PDK imports from
-//! `gdsfactory.cross_section`. gdsf does not carry them, but the package usually
+//! `gdsfactory.cross_section`. gdsfactory10 does not carry them, but the package usually
 //! defines its own copy (the map it passes to `gf.xsection`). The mechanical fix
 //! is to import that copy from the package instead of gdsfactory.
 //!

@@ -23,8 +23,8 @@ comparisons with the pinned v9.51.0 implementation.
 | Command | What it runs | Notes |
 | --- | --- | --- |
 | `just test` | Rust workspace (`cargo test --workspace`) + Python SDK tests (`tests/`) | Rebuilds `gdsfactory` before running pytest; pass pytest args after `just test` |
-| `just test-ported` | Remaining v9 compatibility cases (`ported/tests/`) | Deterministic and offline (excludes upstream parity fuzzing); filter with `-k <cell>` |
-| `just parity` | Randomized non-default argument sweep against pinned upstream gdsfactory | Auto-provisions `upstream/.venv` if missing; use `just parity-cell <name>` for one cell |
+| `just test-ported` | Remaining v9 compatibility cases (`ported/tests/`) | Deterministic and offline (excludes gdsfactory9 parity fuzzing); filter with `-k <cell>` |
+| `just parity` | Randomized non-default argument sweep against pinned gdsfactory9 | Auto-provisions `upstream/.venv` if missing; use `just parity-cell <name>` for one cell |
 | `just bench` | Timing benchmark of the SDK over every cell in `gdsfactory.components`, compared with earlier records | Records cells that do not build with their defaults; filter with `--only <name>` |
 | `just triage` | Local web dashboard over all cells (`http://127.0.0.1:8787`) | Runs live GDS + netlist diffs across all cells on startup; lets you inspect diffs and update `divergences.toml` + synced tests directly |
 

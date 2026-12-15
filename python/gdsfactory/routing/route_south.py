@@ -131,7 +131,7 @@ def route_south(
         optical_ports = [
             p for p in select_ports(list(component_to_route.ports)) if p.name not in excluded_ports
         ]
-    # gdsfactory renames a taper's far port to the port it tapers; a gdsf port
+    # gdsfactory renames a taper's far port to the port it tapers; a gdsfactory10 port
     # is an attached view, so the original names are kept alongside.
     names = {id(p): p.name for p in optical_ports}
     if auto_taper:

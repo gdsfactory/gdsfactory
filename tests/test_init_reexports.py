@@ -51,6 +51,16 @@ def _allowed(node: ast.stmt) -> bool:
     return False
 
 
+def test_public_exports_resolve():
+    import gdsfactory as gf
+
+    assert "Region" not in gf.__all__
+    for module in (gf, gf.components):
+        assert len(module.__all__) == len(set(module.__all__))
+        for name in module.__all__:
+            getattr(module, name)
+
+
 def test_every_init_is_re_exports_only():
     offenders = []
     for init in sorted(PACKAGE.rglob("__init__.py")):

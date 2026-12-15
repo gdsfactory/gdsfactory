@@ -18,7 +18,7 @@ cross-section presets — ready to read. This page reads it, builds a PDK of you
 own, and resolves layers, cross-sections and cells by name.
 
 The blocks below run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## The generic PDK

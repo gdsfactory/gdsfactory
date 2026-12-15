@@ -6,7 +6,7 @@
 // CPython in wasm once, loads numpy and PyYAML from the Pyodide distribution,
 // installs the `gdsfactory` Pyodide wheel bundled under `assets/wasm/`, and then runs
 // each block in one shared namespace, exactly as a notebook would. Text output,
-// return values and the PNGs `gdsf.plot` draws are shown beneath the block.
+// return values and the PNGs `gdsfactory.plot` draws are shown beneath the block.
 //
 // The wheel is built with `just python-wasm` and copied by `just docs-wheel`;
 // both are pulled in by `just docs-build`/`just docs`.
@@ -45,7 +45,7 @@ def _display(obj=None, *args, **kwargs):
 
 
 def _install_ipython_shim():
-    # gdsf.plot shows its picture through IPython.display when IPython is
+    # gdsfactory.plot shows its picture through IPython.display when IPython is
     # importable. There is no IPython in the browser, so provide the two names
     # it needs and collect the images ourselves.
     ipython = types.ModuleType("IPython")
@@ -99,7 +99,7 @@ def _gdsf_run(source, filename):
                 exec(compile(ast.Module(head, []), filename, "exec"), _namespace)
             value = eval(compile(ast.Expression(last.value), filename, "eval"), _namespace)
             if value is not None:
-                # gdsf.plot returns a rich _Png; the notebook protocol is
+                # gdsfactory.plot returns a rich _Png; the notebook protocol is
                 # _repr_png_, so collect it like a display() call. Older
                 # display(Image(...)) calls still land in _captured.
                 png = getattr(value, "_repr_png_", None)
@@ -234,7 +234,7 @@ async function boot({ needsMatplotlib = false } = {}) {
                 ? ["numpy", "pyyaml", "micropip", "matplotlib"]
                 : ["numpy", "pyyaml", "micropip"];
             out(needsMatplotlib ? "Loading numpy, PyYAML and matplotlib…" : "Loading numpy and PyYAML…");
-            // All are in Pyodide's own distribution; `gdsf` needs numpy/PyYAML at import.
+            // All are in Pyodide's own distribution; `gdsfactory10` needs numpy/PyYAML at import.
             await pyodide.loadPackage(packages);
             out("Installing the gdsfactory wheel…");
             const manifest = await (await fetch(WHEEL_MANIFEST)).json();

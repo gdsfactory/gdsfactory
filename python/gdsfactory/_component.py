@@ -264,7 +264,7 @@ def _component_vinsts(self):
 Component.vinsts = property(_component_vinsts)
 
 
-# gdsfactory's `Component.base`: the underlying cell. gdsf has no kfactory layout,
+# gdsfactory9's `Component.base`: the underlying cell. gdsfactory10 has no kfactory layout,
 # so it is the component itself, shared per cell key — two calls with the same
 # parameters see the same base.
 _bases: dict[int, Component] = {}
@@ -292,11 +292,11 @@ def _component_plot(
 ):
     """gdsfactory9's `Component.plot`: draw the component.
 
-    Renders through `gdsf.plot` — the headless `gdsf-scene` renderer — and
+    Renders through `gdsfactory.plot` — the headless `gdsf-scene` renderer — and
     returns a rich `_Png` the notebook shows inline (so `c.plot()` works with
     no matplotlib), while `show=False`/`out=` give the compact bytes.
     gdsfactory9's `ax` and `return_fig` are accepted for compatibility but not
-    carried, and a `pixel_buffer_options` `width`/`height` becomes `gdsf.plot`'s
+    carried, and a `pixel_buffer_options` `width`/`height` becomes `gdsfactory.plot`'s
     pixel size.
     """
     options = pixel_buffer_options or {}
@@ -313,7 +313,7 @@ def _component_repr_mimebundle(self, include=None, exclude=None):
     """A component is its own picture in a notebook.
 
     A cell ending in a bare `c` shows what `c.plot()` would: the PNG, its
-    `<img>` and the layout the gdsf notebook pane draws with a layer selector.
+    `<img>` and the layout the gdsfactory10 notebook pane draws with a layer selector.
     A render that fails gives no bundle, so the cell shows the plain `repr`.
     """
     try:
@@ -371,7 +371,7 @@ def _component_show(
     """gdsfactory9's `Component.show`: show this component.
 
     The `"gdsf"` target (the default) prefers a running host application on the same store
-    and otherwise opens the standalone viewer; see `gdsf.show` for the targets
+    and otherwise opens the standalone viewer; see `gdsfactory.show` for the targets
     and their arguments, including the KLayout-only `lyrdb`, `l2n`,
     `technology`, `set_technology` and `file_format`.
     """

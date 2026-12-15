@@ -3,7 +3,7 @@ import pytest
 import gdsfactory as gf
 
 A_PROFILE_MODEL = (
-    "decided: gdsf's `CrossSection` carries no electrical kind, so a metal "
+    "decided: gdsfactory10's `CrossSection` carries no electrical kind, so a metal "
     "profile's ports report 'optical', and its built-in layer+width "
     "profile has no radius (gdsfactory's is the width) — a "
     "profile-model re-model"

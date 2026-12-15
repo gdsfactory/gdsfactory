@@ -1,6 +1,6 @@
 """gdsfactory's fiber-array routers hand their `**kwargs` on: `add_fiber_array`
 and `add_fiber_single` to `route_fiber_array`, and that to `route_bundle`.
-gdsf forwards the same arguments explicitly."""
+gdsfactory10 forwards the same arguments explicitly."""
 
 from __future__ import annotations
 

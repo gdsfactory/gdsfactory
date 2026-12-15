@@ -1,4 +1,4 @@
-"""`kcl.metadata_for` extracts tags and warns with the gdsf spelling.
+"""`kcl.metadata_for` extracts tags and warns with the gdsfactory10 spelling.
 
 Runs under `just python-test`.
 """
@@ -37,7 +37,7 @@ def test_metadata_for_extracts_tags_and_warns(tmp_path):
     assert len(caught) == 1, message
     assert issubclass(caught[0].category, GdsfDivergenceWarning)
     assert "partially understands" in message
-    # The extracted field warns with its gdsf spelling too.
+    # The extracted field warns with its gdsfactory10 spelling too.
     assert "@gf.cell(tags=[...])" in message
     assert "@gf.model(cells=[...])" in message
     assert "native anchored symbol" in message

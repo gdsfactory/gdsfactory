@@ -136,7 +136,7 @@ def straight_heater_metal_undercut(length=320.0, length_undercut_spacing=6.0, le
                 c.add_port(prefix + port.name, port=port, port_type="electrical")
     heater = core(cross_section_heater)[1]
     # The via stack is the caller's, so its port width is the caller's too;
-    # upstream's layout connects the taper to it regardless.
+    # gdsfactory9's layout connects the taper to it regardless.
     width1 = via.ysize
     (c << gf.get_cell(taper)(length=heater_taper_length, width1=width1, width2=heater, cross_section=cross_section_heater)).connect("o1", west["e3"], allow_layer_mismatch=True)
     (c << gf.get_cell(taper)(length=heater_taper_length, width1=width1, width2=heater, cross_section=cross_section_heater)).connect("o1", east["e1"], allow_layer_mismatch=True)

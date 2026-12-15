@@ -28,7 +28,7 @@ from gdsfactory._removed import module_getattr, removed
 removed(
     "gdsfactory.config",
     "Config",
-    "gdsfactory10 has no global config; open a store with gdsf.open_store / "
+    "gdsfactory10 has no global config; open a store with gdsfactory.open_store / "
     "gdsfactory.build and keep settings with the project",
 )
 removed(
@@ -168,14 +168,14 @@ class _Conf:
         warned.add((action, name))
         if action == "set":
             message = (
-                f"gdsfactory.CONF.{name} was set but gdsf ignores it: gdsf has "
+                f"gdsfactory.CONF.{name} was set but gdsfactory10 ignores it: gdsfactory10 has "
                 "no global config, so the setting does not change its behaviour "
                 ". It is stored so gdsfactory code that reads it "
                 "back keeps working."
             )
         else:
             message = (
-                f"gdsfactory.CONF.{name} was never set; gdsf returns None for it "
+                f"gdsfactory.CONF.{name} was never set; gdsfactory10 returns None for it "
                 "because it has no global config. "
                 f"getattr(gf.CONF, {name!r}, default) returns None here, not "
                 "default; read the setting from the PDK's own configuration "
@@ -192,11 +192,11 @@ class _Conf:
 
     def __repr__(self) -> str:
         values = object.__getattribute__(self, "_values")
-        return f"<gdsfactory.CONF (gdsf compatibility namespace): {values!r}>"
+        return f"<gdsfactory.CONF (gdsfactory10 compatibility namespace): {values!r}>"
 
 
 CONF = _Conf()
-"""gdsfactory's global config, as a compatibility namespace gdsf never reads."""
+"""gdsfactory9's global config, as a compatibility namespace gdsfactory10 never reads."""
 
 
 class ErrorType(Enum):

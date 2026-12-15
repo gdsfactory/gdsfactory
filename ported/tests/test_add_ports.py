@@ -17,7 +17,7 @@ from gdsfactory.gpdk import LAYER
 
 
 @pytest.mark.skip(
-    reason="gdsf's `write_gds` does not honour `with_metadata=False` yet: the "
+    reason="gdsfactory10's `write_gds` does not honour `with_metadata=False` yet: the "
     "imported cell keeps o1/o2, and add_ports_from_markers_inside refuses "
     "existing ports as gdsfactory 9.51 does"
 )
@@ -47,7 +47,7 @@ class TestAddPortWithKwargs:
 
 
     @pytest.mark.accepted_divergence(
-    "gdsf derives `Port.info['cross_section']` from the port's "
+    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
     "profile reference, not from a stored spec string (a re-model, "
     "); an anonymous/named profile records the built-in "
     "layer+width reference"
@@ -66,7 +66,7 @@ class TestAddPortWithKwargs:
         )
 
     @pytest.mark.accepted_divergence(
-    "gdsf derives `Port.info['cross_section']` from the port's "
+    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
     "profile reference, not from a stored spec string (a re-model, "
     "); an anonymous/named profile records the built-in "
     "layer+width reference"
@@ -90,7 +90,7 @@ class TestAddPortWithKwargs:
         )
 
     @pytest.mark.accepted_divergence(
-    "gdsf derives `Port.info['cross_section']` from the port's "
+    "gdsfactory10 derives `Port.info['cross_section']` from the port's "
     "profile reference, not from a stored spec string (a re-model, "
     "); an anonymous/named profile records the built-in "
     "layer+width reference"

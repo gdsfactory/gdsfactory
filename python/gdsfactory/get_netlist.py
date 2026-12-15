@@ -44,7 +44,7 @@ ErrorBehavior = Literal["ignore", "warn", "error"]
 
 
 Instance = Any
-"""A netlist instance; gdsfactory names a kfactory instance, gdsf the Rust one."""
+"""A netlist instance; gdsfactory names a kfactory instance, gdsfactory10 the Rust one."""
 
 
 MatchResult = bool | dict[str, Any]
@@ -52,7 +52,7 @@ MatchResult = bool | dict[str, Any]
 
 
 def _instname(inst: Any) -> str | None:
-    """A netlist instance's name (a gdsf/Rust instance is a mapping or object)."""
+    """A netlist instance's name (a gdsfactory10 instance is a mapping or object)."""
     if isinstance(inst, dict):
         return inst.get("name") or inst.get("instance")
     return getattr(inst, "name", None)
@@ -504,10 +504,10 @@ _COMPONENT_NAMER_DIVERGENCE = (
     "is lossy); pass function_namer for gdsfactory's leaf"
 )
 _INSTANCE_NAMER_DIVERGENCE = (
-    "default None keeps gdsf's instance names; pass SmartNamer(function_namer) "
+    "default None keeps gdsfactory10's instance names; pass SmartNamer(function_namer) "
     "for gdsfactory's"
 )
-_NETLIST_NAMER_DIVERGENCE = "default None keys each netlist by the cell's gdsf name"
+_NETLIST_NAMER_DIVERGENCE = "default None keys each netlist by the cell's gdsfactory10 name"
 _MAX_DIGITS_DIVERGENCE = (
     "default None keeps every float's digits and only cleans float noise "
     "(2.0000000000000004 is 2); pass an int to round as gdsfactory's default 3"

@@ -10,7 +10,7 @@ build failures of the latest record, and writes a self-contained static site:
     <out>/index.html
     <out>/data/benchmarks.json
 
-Only `gdsf/...` timings are read, so an older record's upstream entries are
+Only `gdsf/...` timings are read, so an older record's gdsfactory9 entries are
 ignored. Run as `just benchmarks-site [records] [out]`.
 """
 

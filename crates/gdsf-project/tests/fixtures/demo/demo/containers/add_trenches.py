@@ -25,9 +25,9 @@ def add_trenches(component="coupler", layer_component='WG', layer_trench='DEEP_E
         `layer_trench` minus the component on `layer_component`. gdsfactory's
         component default is `coupler`; here it is a component-reference
         parameter, flattened before the boolean. A `top`/`bot` of None means
-        `width_trench`. `cross_section` is accepted and **deprecated**: upstream
+        `width_trench`. `cross_section` is accepted and **deprecated**: gdsfactory9
         uses it only for `cross_section.add_bbox(c)` (a slab rectangle around the
-        cell), which gdsf does not model — a profile's slab is a swept section
+        cell), which gdsfactory10 does not model — a profile's slab is a swept section
         (`DIVERGENCES.md`).
     """
     return cf.add_trenches(component=component, layer_component=layer_component, layer_trench=layer_trench, width_trench=width_trench, cross_section=cross_section, top=top, bot=bot, right=right, left=left, bbox="bbox")

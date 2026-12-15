@@ -16,7 +16,7 @@ the code and arguments that produced it.
 This page takes you from installing gdsfactory10 to a first cell, then explains the
 project/store model and how a layout lives in version control. The blocks run in
 your browser: each one is executed by CPython in WebAssembly with the real
-`gdsf` extension, sharing one namespace top to bottom.
+`gdsfactory` extension, sharing one namespace top to bottom.
 
 ## Installing gdsfactory10
 

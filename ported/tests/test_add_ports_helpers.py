@@ -19,7 +19,7 @@ try:
         _should_skip_marker,
         _snap_port_width,
     )
-except Exception:  # gdsf does not carry it
+except Exception:  # gdsfactory10 does not carry it
     _apply_inside_position, _infer_port_direction, _register_ports, _should_skip_marker, _snap_port_width = None, None, None, None, None
 from gdsfactory.port import Port
 
@@ -29,7 +29,7 @@ from gdsfactory.port import Port
 
 
 class TestShouldSkipMarker:
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_skip_below_min_area(self) -> None:
         assert _should_skip_marker(
             1.0,
@@ -39,7 +39,7 @@ class TestShouldSkipMarker:
             skip_square_ports=False,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_skip_above_max_area(self) -> None:
         assert _should_skip_marker(
             10.0,
@@ -49,7 +49,7 @@ class TestShouldSkipMarker:
             skip_square_ports=False,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_skip_square_ports(self) -> None:
         assert _should_skip_marker(
             1.0,
@@ -59,7 +59,7 @@ class TestShouldSkipMarker:
             skip_square_ports=True,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_no_skip_rectangular(self) -> None:
         assert not _should_skip_marker(
             1.0,
@@ -69,7 +69,7 @@ class TestShouldSkipMarker:
             skip_square_ports=True,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_no_skip_within_bounds(self) -> None:
         assert not _should_skip_marker(
             2.0,
@@ -79,7 +79,7 @@ class TestShouldSkipMarker:
             skip_square_ports=False,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_no_skip_when_all_none(self) -> None:
         assert not _should_skip_marker(
             5.0,
@@ -89,7 +89,7 @@ class TestShouldSkipMarker:
             skip_square_ports=False,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_debug_prints_min_area(self, capsys: pytest.CaptureFixture[str]) -> None:
         _should_skip_marker(
             1.0,
@@ -101,7 +101,7 @@ class TestShouldSkipMarker:
         )
         assert "skipping port" in capsys.readouterr().out
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_debug_prints_square(self, capsys: pytest.CaptureFixture[str]) -> None:
         _should_skip_marker(
             1.0,
@@ -127,7 +127,7 @@ class TestInferPortDirection:
         xc=50.0, yc=50.0, dxmin=0.0, dymin=0.0, dxmax=100.0, dymax=100.0, tol=0.1
     )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_east_rectangular(self) -> None:
         """Tall marker on the right side -> east (0 degrees)."""
         orient, width, _x, _y = _infer_port_direction(
@@ -144,7 +144,7 @@ class TestInferPortDirection:
         assert orient == 0.0
         assert width == 10.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_west_rectangular(self) -> None:
         """Tall marker on the left side -> west (180 degrees)."""
         orient, width, _x, _y = _infer_port_direction(
@@ -161,7 +161,7 @@ class TestInferPortDirection:
         assert orient == 180.0
         assert width == 10.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_north_rectangular(self) -> None:
         """Wide marker on the top side -> north (90 degrees)."""
         orient, width, _x, _y = _infer_port_direction(
@@ -178,7 +178,7 @@ class TestInferPortDirection:
         assert orient == 90.0
         assert width == 10.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_south_rectangular(self) -> None:
         """Wide marker on the bottom side -> south (270 degrees)."""
         orient, width, _x, _y = _infer_port_direction(
@@ -195,7 +195,7 @@ class TestInferPortDirection:
         assert orient == 270.0
         assert width == 10.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_east_boundary(self) -> None:
         """Square marker at east boundary -> east."""
         orient, _width, _, _ = _infer_port_direction(
@@ -211,7 +211,7 @@ class TestInferPortDirection:
         )
         assert orient == 0.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_west_boundary(self) -> None:
         """Square marker at west boundary -> west."""
         orient, _width, _, _ = _infer_port_direction(
@@ -227,7 +227,7 @@ class TestInferPortDirection:
         )
         assert orient == 180.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_north_boundary(self) -> None:
         """Square marker at north boundary -> north."""
         orient, _width, _, _ = _infer_port_direction(
@@ -243,7 +243,7 @@ class TestInferPortDirection:
         )
         assert orient == 90.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_south_boundary(self) -> None:
         """Square marker at south boundary -> south."""
         orient, _width, _, _ = _infer_port_direction(
@@ -259,7 +259,7 @@ class TestInferPortDirection:
         )
         assert orient == 270.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_fallback_east(self) -> None:
         """Square marker not at boundary but right of center -> east."""
         orient, _width, _, _ = _infer_port_direction(
@@ -275,7 +275,7 @@ class TestInferPortDirection:
         )
         assert orient == 0.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_square_fallback_west(self) -> None:
         """Square marker not at boundary but left of center -> west."""
         orient, _width, _, _ = _infer_port_direction(
@@ -291,7 +291,7 @@ class TestInferPortDirection:
         )
         assert orient == 180.0
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_ports_on_short_side(self) -> None:
         """With ports_on_short_side, a wide marker gives east/west."""
         orient, width, _, _ = _infer_port_direction(
@@ -320,53 +320,53 @@ class TestApplyInsidePosition:
         pxmin=10.0, pymin=20.0, pxmax=30.0, pymax=40.0
     )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_not_inside_returns_original(self) -> None:
         x, y = _apply_inside_position(0.0, 20.0, 30.0, **self.BBOX, inside=False)
         assert (x, y) == (20.0, 30.0)
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_east_inside(self) -> None:
         x, _y = _apply_inside_position(0.0, 20.0, 30.0, **self.BBOX, inside=True)
         assert x == 30.0  # pxmax
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_west_inside(self) -> None:
         x, _y = _apply_inside_position(180.0, 20.0, 30.0, **self.BBOX, inside=True)
         assert x == 10.0  # pxmin
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_north_inside(self) -> None:
         _x, y = _apply_inside_position(90.0, 20.0, 30.0, **self.BBOX, inside=True)
         assert y == 40.0  # pymax
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_south_inside(self) -> None:
         _x, y = _apply_inside_position(270.0, 20.0, 30.0, **self.BBOX, inside=True)
         assert y == 20.0  # pymin
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_east_inside_opposite(self) -> None:
         x, _y = _apply_inside_position(
             0.0, 20.0, 30.0, **self.BBOX, inside=True, use_opposite_side=True
         )
         assert x == 10.0  # pxmin (opposite)
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_west_inside_opposite(self) -> None:
         x, _y = _apply_inside_position(
             180.0, 20.0, 30.0, **self.BBOX, inside=True, use_opposite_side=True
         )
         assert x == 30.0  # pxmax (opposite)
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_north_inside_opposite(self) -> None:
         _x, y = _apply_inside_position(
             90.0, 20.0, 30.0, **self.BBOX, inside=True, use_opposite_side=True
         )
         assert y == 20.0  # pymin (opposite)
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_south_inside_opposite(self) -> None:
         _x, y = _apply_inside_position(
             270.0, 20.0, 30.0, **self.BBOX, inside=True, use_opposite_side=True
@@ -380,17 +380,17 @@ class TestApplyInsidePosition:
 
 
 class TestSnapPortWidth:
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_zero_extra_width(self) -> None:
         result = _snap_port_width(0.5, 0.0)
         assert abs(result - 0.5) < 1e-9
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_with_extra_width(self) -> None:
         result = _snap_port_width(0.5, 0.1)
         assert abs(result - 0.4) < 1e-9
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_snaps_to_2nm(self) -> None:
         # 0.501 with no extra width -> round(0.501/0.002)*0.002 = round(250.5)*0.002 = 250*0.002 = 0.500
         result = _snap_port_width(0.501, 0.0)
@@ -413,7 +413,7 @@ class TestRegisterPorts:
             layer=layer_idx,
         )
 
-    @pytest.mark.decided("decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.decided("decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_adds_ports_to_component(self) -> None:
         c = gf.Component()
         ports = [self._make_port("o1", 0, 0), self._make_port("o2", 10, 180)]
@@ -422,7 +422,7 @@ class TestRegisterPorts:
         assert "o1" in [p.name for p in c.ports]
         assert "o2" in [p.name for p in c.ports]
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_raises_on_duplicate(self) -> None:
         c = gf.Component()
         layer_idx = gf.get_layer((1, 0))
@@ -431,7 +431,7 @@ class TestRegisterPorts:
         with pytest.raises(ValueError, match="already in"):
             _register_ports(c, ports, auto_rename_ports=False)
 
-    @pytest.mark.skip(reason="decided: gdsf does not expose the private `_apply_inside_position`")
+    @pytest.mark.skip(reason="decided: gdsfactory10 does not expose the private `_apply_inside_position`")
     def test_auto_rename_ports(self) -> None:
         c = gf.Component()
         ports = [self._make_port("temp1", 0, 0), self._make_port("temp2", 10, 180)]

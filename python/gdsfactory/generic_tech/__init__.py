@@ -1,7 +1,7 @@
 """gdsfactory10's mirror of gdsfactory9's ``generic_tech/__init__.py``.
 
 gdsfactory9's ``generic_tech`` is a deprecated alias of ``gpdk``; the gdsfactory10
-mirror re-exports the same names from :mod:`gdsf.gpdk`.
+mirror re-exports the same names from :mod:`gdsfactory.gpdk`.
 """
 
 from __future__ import annotations

@@ -18,7 +18,7 @@ What a caller can actually configure is therefore small and explicit: which
 store the SDK uses, and the constants a `Pdk` declares. This page shows both.
 
 The blocks below run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## No global config

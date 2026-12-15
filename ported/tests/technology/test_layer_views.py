@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import pytest
 from pydantic_extra_types.color import Color
 
-# gdsf re-models the layer views: `LayerView` takes no `color`,
+# gdsfactory10 re-models the layer views: `LayerView` takes no `color`,
 # so the classes are the module's own and the tests below carry the skip.
 from gdsfactory.technology import LayerStack, LayerMap  # noqa: F401
 
@@ -72,7 +72,7 @@ def get_layer_stack_faba(
     )
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_preview_layerset() -> None:
     from gdsfactory.gpdk import get_generic_pdk
 
@@ -82,7 +82,7 @@ def test_preview_layerset() -> None:
     assert c
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_hatch_pattern_custom_pattern() -> None:
     hatch_pattern = HatchPattern(name="test", custom_pattern="**\n**\n")
     assert hatch_pattern.custom_pattern == "**\n**\n"
@@ -93,7 +93,7 @@ def test_hatch_pattern_custom_pattern() -> None:
         HatchPattern(name="test", custom_pattern="*" * 33 + "\n")
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_hatch_pattern_to_klayout_xml() -> None:
     hatch_pattern = HatchPattern(name="test", custom_pattern="**\n**\n")
     res = hatch_pattern.to_klayout_xml()
@@ -108,7 +108,7 @@ def test_hatch_pattern_to_klayout_xml() -> None:
     assert len(res) > 0
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_line_style_custom_style() -> None:
     line_style = LineStyle(name="test", custom_style="**")
     assert line_style.custom_style == "**"
@@ -122,7 +122,7 @@ def test_line_style_custom_style() -> None:
         LineStyle(name="test", custom_style="*" * 33)
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_line_style_to_klayout_xml() -> None:
     line_style = LineStyle(name="test", custom_style="**")
     res = line_style.to_klayout_xml()
@@ -133,7 +133,7 @@ def test_line_style_to_klayout_xml() -> None:
         line_style.to_klayout_xml()
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_lyp_to_yaml_preserves_custom_patterns(tmp_path: pathlib.Path) -> None:
     hatch_pattern = HatchPattern(name="dots", custom_pattern=".*\n*.")
     single_line_pattern = HatchPattern(name="single", custom_pattern="*")
@@ -175,7 +175,7 @@ def test_lyp_to_yaml_preserves_custom_patterns(tmp_path: pathlib.Path) -> None:
     assert roundtrip.custom_line_styles["dash"].custom_style == "*.*."
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_layer_view_init() -> None:
     lv = LayerView(gds_layer=1, gds_datatype=0)
     assert lv.layer == (1, 0)
@@ -198,7 +198,7 @@ def test_layer_view_init() -> None:
         LayerView(brightness=50, fill_brightness=60)
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_layer_view_dict() -> None:
     lv = LayerView(color="#FF0000")
 
@@ -215,7 +215,7 @@ def test_layer_view_dict() -> None:
     assert d["color"] == Color("#FF0000")
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_nested_layerview_subclass_group_members() -> None:
     """LayerView subclass fields are auto-populated into group_members."""
 
@@ -241,7 +241,7 @@ def test_nested_layerview_subclass_group_members() -> None:
     assert not lvs.layer_views["LAYER_C"].group_members
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_nested_layerview_subclass_to_lyp(tmp_path: pathlib.Path) -> None:
     """LayerView subclass groups produce <group-members> in .lyp XML."""
 
@@ -262,7 +262,7 @@ def test_nested_layerview_subclass_to_lyp(tmp_path: pathlib.Path) -> None:
     assert "<name>LAYER_B</name>" in content
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_to_lyp_keeps_layer_source_out_of_name(tmp_path: pathlib.Path) -> None:
     layer_views = LayerViews(
         layer_views={
@@ -278,7 +278,7 @@ def test_to_lyp_keeps_layer_source_out_of_name(tmp_path: pathlib.Path) -> None:
     assert "<source>1/0@1</source>" in content
 
 
-@pytest.mark.decided("gdsf re-models `LayerView` construction, which does not take `color`")
+@pytest.mark.decided("gdsfactory10 re-models `LayerView` construction, which does not take `color`")
 def test_nested_layerview_explicit_group_members_preserved() -> None:
     """Explicit group_members are not overwritten by auto-population."""
 

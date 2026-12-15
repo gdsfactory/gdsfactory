@@ -41,7 +41,7 @@ def test_an_unknown_name_is_a_plain_attribute_error():
 
 
 def test_adopted_names_are_not_stubbed():
-    """`show` is gdsf's own; `gdsfactory.kf.show` is a namespace migration."""
+    """`show` is gdsfactory10's own; `gdsfactory.kf.show` is a namespace migration."""
     assert callable(gf.show)
     with pytest.raises(MigrationError, match=r"gdsfactory\.kf\.show"):
         gf.kf.show

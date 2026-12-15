@@ -292,7 +292,7 @@ def pack(
             packed.add_ports(reference.ports, suffix=f"_{index}")
         else:
             # gdsfactory falls back to a suffix when `add_ports` rejects a name;
-            # neither its `add_ports` nor gdsf's rejects one, so the names repeat.
+            # neither its `add_ports` nor gdsfactory10's rejects one, so the names repeat.
             packed.add_ports(reference.ports)
         index += 1
         if text:

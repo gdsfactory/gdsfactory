@@ -46,7 +46,7 @@ def via_stack_m1_m3(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_m1_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_m1_m3(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
@@ -56,7 +56,7 @@ def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_m1_mtop(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_m1_mtop(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_m2_m3(size_x=11.0, size_y=11.0):
@@ -66,7 +66,7 @@ def via_stack_m2_m3(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_m2_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_m2_m3(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_heater_m2(size_x=11.0, size_y=11.0):
@@ -76,7 +76,7 @@ def via_stack_heater_m2(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_m2(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_heater_m2(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
@@ -86,7 +86,7 @@ def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_mtop(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_heater_mtop(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_heater_m3(size_x=11.0, size_y=11.0):
@@ -96,7 +96,7 @@ def via_stack_heater_m3(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_heater_m3(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
@@ -106,7 +106,7 @@ def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_mtop_mini(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_heater_mtop_mini(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_slab_m1(size_x=11.0, size_y=11.0):
@@ -116,7 +116,7 @@ def via_stack_slab_m1(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_m1(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_slab_m1(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_slab_m2(size_x=11.0, size_y=11.0):
@@ -126,7 +126,7 @@ def via_stack_slab_m2(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_m2(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_slab_m2(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_slab_m3(size_x=11.0, size_y=11.0):
@@ -136,7 +136,7 @@ def via_stack_slab_m3(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_slab_m3(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_npp_m1(size_x=11.0, size_y=11.0):
@@ -146,7 +146,7 @@ def via_stack_npp_m1(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_npp_m1(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_npp_m1(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
@@ -156,7 +156,7 @@ def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_npp_m3(size_x=size_x, size_y=size_y, compass="compass")
+    return cf.via_stack_slab_npp_m3(size=(size_x, size_y), compass="compass")
 
 @gf.cell
 def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
@@ -167,7 +167,7 @@ def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_meander_doped(size_x=size_x, size_y=size_y, compass="compass", via="via")
+    return cf.via_stack_heater_meander_doped(size=(size_x, size_y), compass="compass", via="via")
 
 @gf.cell
 def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
@@ -178,7 +178,7 @@ def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_heater_ring_pn(size_x=size_x, size_y=size_y, compass="compass", via="via")
+    return cf.via_stack_heater_ring_pn(size=(size_x, size_y), compass="compass", via="via")
 
 @gf.cell
 def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
@@ -189,7 +189,7 @@ def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
         size_x: size in x.
         size_y: size in y.
     """
-    return cf.via_stack_slab_m1_horizontal(size_x=size_x, size_y=size_y, compass="compass", via="via")
+    return cf.via_stack_slab_m1_horizontal(size=(size_x, size_y), compass="compass", via="via")
 
 @gf.cell
 def via_stack_corner45(width=10.0, layers=("M1", "M2", "MTOP"), layer_offsets=None, vias=("via1", "via2", None), layer_port=None, correct_size=False):

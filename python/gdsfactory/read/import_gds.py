@@ -1,6 +1,6 @@
 """gdsfactory10's mirror of gdsfactory9's ``read/import_gds.py``.
 
-Re-modeled over the Rust `gdsf.read_gds`, which returns every cell in the file:
+Re-modeled over the Rust `gdsfactory.read_gds`, which returns every cell in the file:
 gdsfactory9's `import_gds` reads into a fresh kfactory layout with conflict
 resolution options that cannot fire there; gdsfactory10 reads each file on its own.
 """
@@ -48,7 +48,7 @@ def _warn_oasis_through_gds(path) -> None:
 
 
 _NO_CONFLICT = (
-    "KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsf reads each file on its own, with no shared layout to conflict with"
+    "KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with"
 )
 
 

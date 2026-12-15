@@ -1,4 +1,4 @@
-"""`rectangle(port_type=None)` adds no ports; the default stays electrical (gdsf#1058)."""
+"""`rectangle(port_type=None)` adds no ports; the default stays electrical (gdsfactory10#1058)."""
 
 import gdsfactory as gf
 

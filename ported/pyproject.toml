@@ -5,7 +5,7 @@
 [project]
 name = "gdsf-tests"
 version = "0.0.0"
-description = "The ported gdsfactory suite against the gdsf SDK"
+description = "The ported gdsfactory9 suite against the gdsfactory10 SDK"
 requires-python = ">=3.12"
 dependencies = [
     "gdsfactory",
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-# The ported gdsfactory test suite (upstream's `.dev` extras, minus the
+# The ported gdsfactory test suite (gdsfactory9's `.dev` extras, minus the
 # randomising plugin — run it with `-p no:randomly`), plus `pytest-xdist` to run
 # it in parallel.
 test = [

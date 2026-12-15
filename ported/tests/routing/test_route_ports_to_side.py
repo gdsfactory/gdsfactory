@@ -13,7 +13,7 @@ import gdsfactory as gf
     reason="Test is ignored on Windows.",
 )
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -44,7 +44,7 @@ def test_route_ports_to_side(
     reason="Test is ignored on Windows.",
 )
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -73,7 +73,7 @@ def test_route_ports_to_x(
     reason="Test is ignored on Windows.",
 )
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"

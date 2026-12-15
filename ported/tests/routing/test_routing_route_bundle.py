@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 A_METAL_PROFILE_HAS_NO_BEND = (
-    "gdsf's `CrossSection`/`Port` carry no electrical kind, so a "
+    "gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a "
     "metal or multi-section profile's ports are `optical` and the route "
     "defaults to `bend_euler`; gdsfactory picks the profile's bend "
     "(`wire_corner`/`wire_corner_sections`) — a profile-model re-model"
@@ -19,7 +19,7 @@ from gdsfactory.typings import AngleInDegrees, Delta
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -71,7 +71,7 @@ def test_route_bundle(
 
 @pytest.mark.parametrize("config", ["A", "C"])
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -277,7 +277,7 @@ def test_connect_corner(
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -355,7 +355,7 @@ def test_route_bundle_udirect(
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -437,7 +437,7 @@ def test_route_bundle_u_indirect(
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -486,7 +486,7 @@ def test_facing_ports(
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, which reads gdsfactory's 107774.356 dbu here "
     "(`.length` reads 114.5)"
@@ -512,7 +512,7 @@ def test_route_bundle_small() -> None:
 
 
 @pytest.mark.accepted_divergence(
-    "gdsf's `Route.length` sums the placed cells' recorded lengths, "
+    "gdsfactory10's `Route.length` sums the placed cells' recorded lengths, "
     "while gdsfactory's `ManhattanRoute.length` carries the exact spine "
     "lengths (sub-dbu): the two differ by <1 dbu per route (a routing "
     "precision divergence)"
@@ -539,7 +539,7 @@ def test_route_bundle_width() -> None:
 
 
 @pytest.mark.accepted_divergence(
-    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsf"
+    "`Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10"
     " routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length"
     " is `Route.route_length`, and the `layer_label` text carries it in µm: "
     "107.774 on both routes, as gdsfactory"

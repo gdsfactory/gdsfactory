@@ -1,6 +1,6 @@
-"""Give each pytest-xdist worker its own gdsf store.
+"""Give each pytest-xdist worker its own gdsfactory10 store.
 
-The suite runs under pytest-xdist (`pytest -n <workers>`). The gdsf store
+The suite runs under pytest-xdist (`pytest -n <workers>`). The gdsfactory10 store
 admits one writer at a time across processes, so a store shared by the workers
 makes the parallel run race:
 a worker's concurrent registration or clear becomes visible to another and a
@@ -19,7 +19,7 @@ from hypothesis import settings
 
 import gdsfactory as gf
 
-# gdsf's first build (opening the store, scanning the project) can take longer
+# gdsfactory10's first build (opening the store, scanning the project) can take longer
 # than hypothesis's 200 ms deadline while a later build is sub-millisecond.
 settings.register_profile("default", max_examples=200, deadline=None)
 settings.load_profile("default")

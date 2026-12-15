@@ -10,7 +10,7 @@ import gdsfactory as gf
 from gdsfactory.get_factories import get_cells
 from gdsfactory.get_netlist import legacy_namer
 
-# gdsf's `get_netlist` writes an instance's `component` as the factory's fully
+# gdsfactory10's `get_netlist` writes an instance's `component` as the factory's fully
 # qualified name and names instances after their store cell (`taper@<hash>`,
 # `straight_0_0`), while gdsfactory writes a leaf and names them with its
 # `legacy_namer`. The keys are the object of that decision, so
@@ -19,12 +19,12 @@ from gdsfactory.get_netlist import legacy_namer
 # is a serialization of the *referenced cell's* info, ignored on construction
 # and not part of a netlist's identity, so it is not compared either.
 #
-# This is a **best-effort** gdsfactory-compatibility check, not gdsf's contract:
-# where gdsf builds a cell from children where gdsfactory's is a leaf (gdsfactory
-# draws `mmi1x2` on polygons; gdsf places three tapers), the structure differs
-# and the case is skipped, with the difference in the reason. gdsf's own netlist
+# This is a **best-effort** gdsfactory-compatibility check, not gdsfactory10's contract:
+# where gdsfactory10 builds a cell from children where gdsfactory9's is a leaf (gdsfactory
+# draws `mmi1x2` on polygons; gdsfactory10 places three tapers), the structure differs
+# and the case is skipped, with the difference in the reason. gdsfactory10's own netlist
 # contract — the round trip and the fully qualified `component` — is tested in
-# gdsf's suite (`tests/test_netlist_*.py` at the repository root).
+# gdsfactory10's suite (`tests/test_netlist_*.py` at the repository root).
 
 cells = get_cells([gf.components])
 
@@ -81,7 +81,7 @@ def _leaf(component: object) -> str:
 
 
 def _structure(netlist: dict) -> tuple:
-    """What gdsf's and gdsfactory's netlist write the same way.
+    """What gdsfactory10's and gdsfactory9's netlist write the same way.
 
     The number of distinct instance components, each instance's component as its
     factory leaf, and the port and net counts. Neither the instance keys nor the
@@ -130,7 +130,7 @@ def test_netlists(component_type: str) -> None:
     """A component's netlist has gdsfactory's structure.
 
     Component -> netlist, compared instance-for-instance against the recorded
-    gdsfactory netlist of the same name. Where gdsf decomposes the cell
+    gdsfactory netlist of the same name. Where gdsfactory10 decomposes the cell
     differently — it builds `mmi1x2` from tapers where gdsfactory draws it on
     polygons — the case is skipped and the reason says which difference it is;
     everywhere else the structure and the connectivity counts are asserted.
@@ -153,15 +153,15 @@ def test_netlists(component_type: str) -> None:
         # The **components** match; the connectivity is the deliberate
         # divergence, explained per cell in `divergences.toml`.
         pytest.skip(
-            f"accepted-divergence: gdsf builds {component_type} from the same "
+            f"accepted-divergence: gdsfactory10 builds {component_type} from the same "
             f"components as gdsfactory ({_describe(want)} against "
             f"{_describe(got)}); its recorded ports/nets are the deliberate "
             f"divergence (see divergences.toml)"
         )
     if got != want:
         pytest.skip(
-            f"decided: gdsf decomposes {component_type} differently: gdsfactory's "
-            f"recorded netlist has {_describe(want)} where gdsf's has "
-            f"{_describe(got)} (a cell's decomposition is gdsf's)"
+            f"decided: gdsfactory10 decomposes {component_type} differently: gdsfactory9's "
+            f"recorded netlist has {_describe(want)} where gdsfactory10's has "
+            f"{_describe(got)} (a cell's decomposition is gdsfactory10's)"
         )
     assert got == want

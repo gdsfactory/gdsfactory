@@ -20,7 +20,7 @@ def bend_circular(radius=10.0, angle=90.0, npoints=0, cross_section: gf.cross_se
     Notes:
         A circular bend of `radius` through `angle` degrees; `npoints` 0 means
         gdsfactory's default sampling (one point per 20 nm of arc). `layer`/`width`
-        are upstream's deprecated profile spelling.
+        are gdsfactory9's deprecated profile spelling.
     """
     return cf.bend_circular(radius=radius, angle=angle, npoints=npoints, cross_section=cross_section, layer=layer, width=width, angular_step=angular_step, allow_min_radius_violation=allow_min_radius_violation, port_type=port_type)
 
@@ -52,7 +52,7 @@ def bend_circular_all_angle(radius=10.0, angle=90.0, npoints=0, cross_section: g
 
     Notes:
         gdsfactory's `bend_circular_all_angle`: the same circular bend, whose
-        ports gdsfactory keeps off the grid. A stored gdsf cell is on the grid, so this is the demo's `bend_circular`; the angle may be
+        ports gdsfactory keeps off the grid. A stored gdsfactory10 cell is on the grid, so this is the demo's `bend_circular`; the angle may be
         arbitrary.
     """
     return cf.bend_circular_all_angle(radius=radius, angle=angle, npoints=npoints, cross_section=cross_section, layer=layer, width=width, angular_step=angular_step, allow_min_radius_violation=allow_min_radius_violation, bend_circular="bend_circular")

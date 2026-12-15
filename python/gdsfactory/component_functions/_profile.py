@@ -3,7 +3,7 @@
 A cell that gdsfactory9 gives both `cross_section` and `layer`/`width` accepts all
 three here: `cross_section` is gdsfactory10's spelling, `layer`/`width` are the
 deprecated in gdsfactory9 ones. Passing both is an error; passing only `layer`/`width`
-builds a built-in rectangular cross-section (`gdsf.rect`) and warns; passing
+builds a built-in rectangular cross-section (`gdsfactory.rect`) and warns; passing
 neither uses the cell's default.
 
 """
@@ -31,7 +31,7 @@ def resolve_profile(
     `layer`/`width`.
 
     `cross_section` and either of `layer`/`width` together is an error; only
-    `layer`/`width` builds `gdsf.rect(layer, width)` and warns; neither uses
+    `layer`/`width` builds `gdsfactory.rect(layer, width)` and warns; neither uses
     `default`.
     """
     if cross_section is not None and (layer is not None or width is not None):

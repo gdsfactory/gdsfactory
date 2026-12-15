@@ -7,8 +7,8 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 A_GRID_PRECISION = (
-    "gdsf snaps the extruded polygon to the database grid with a "
-    "different rounding mode and offset sampling than gdsfactory, so the "
+    "gdsfactory10 snaps the extruded polygon to the database grid with a "
+    "different rounding mode and offset sampling tha gdsfactory, so the "
     "area differs at rounding scale (sub-dbu) — a precision divergence"
 )
 from hypothesis import given
@@ -22,7 +22,7 @@ from gdsfactory.gpdk import LAYER
 from gdsfactory.path import Path, _parabolic_transition
 
 skip_klayout = pytest.mark.decided(
-    reason="these exercise klayout's `kdb` transform and bbox types; gdsf does "
+    reason="these exercise klayout's `kdb` transform and bbox types; gdsfactory10 does "
     "not depend on klayout"
 )
 
@@ -51,7 +51,7 @@ def test_path_transform_trans() -> None:
 
 
 @pytest.mark.decided(
-    reason="the trailing assertion reads `Path().kcl`, which gdsf removed "
+    reason="the trailing assertion reads `Path().kcl`, which gdsfactory10 removed "
     "; the transform itself is covered by "
     "test_path_transform_drans and test_path_transform_matches_klayout"
 )

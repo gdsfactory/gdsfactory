@@ -1,4 +1,4 @@
-//! The `gdsf` store: persistence for layouts.
+//! The `gdsfactory10` store: persistence for layouts.
 //!
 //! Owns the columnar encoding, the durable substrate, sessions and
 //! transactions, versioning, and indexes. It operates on the domain types

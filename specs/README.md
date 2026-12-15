@@ -22,9 +22,9 @@ aspirational; it changes in the same commit as the behaviour it describes.
 - [`gdsf-sdk.md`](gdsf-sdk.md) — the session/transaction SDK over the store, and the facade.
 - [`gdsf-scan.md`](gdsf-scan.md) — reading Python source.
 - [`gdsf-project.md`](gdsf-project.md) — scanning a Python project.
-- [`gdsf-python.md`](gdsf-python.md) — the root crate: the `gdsf` Python package (`gdsfactory` import root).
+- [`gdsf-python.md`](gdsf-python.md) — the root crate: the `gdsfactory` Python package (`gdsfactory` import root).
 - [`gdsf-migrate.md`](gdsf-migrate.md) — the gdsfactory migration scaffolder.
-- [`gdsf-mirror.md`](gdsf-mirror.md) — the SDK-tree mirror checker against upstream.
+- [`gdsf-mirror.md`](gdsf-mirror.md) — the SDK-tree mirror checker against gdsfactory9.
 - [`gdsf-scene.md`](gdsf-scene.md) — the portable layout scene.
 - [`gdsf-render.md`](gdsf-render.md) — headless PNG rendering (`gf.plot`).
 - [`gdsf-schematic-adapters.md`](gdsf-schematic-adapters.md) — `.pic.yml` / `DSchematic` ↔ `CircuitFile`.

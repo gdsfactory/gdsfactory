@@ -1,7 +1,7 @@
 # gdsf-migrate
 
 The mechanical stage-0 scaffolder: the deterministic first-pass edits a
-gdsfactory-9 → gdsf migration needs, the spots it refuses, and the gate.
+gdsfactory9 → gdsfactory10 migration needs, the spots it refuses, and the gate.
 
 It sits beside `gdsf-scan`/`gdsf-project` and depends on them (ruff's parser for
 the AST, project shape); it does **not** touch the store. The same logic serves
@@ -35,7 +35,7 @@ outside the matched construct is touched.
 - **Keep the model stack out of the root import.** In the package's
   `__init__.py`, a `from <package> import <module>` whose submodule source
   references `metadata_for` (it registers model/provider metadata at import)
-  drops that module. Under gdsf those providers raise during
+  drops that module. Under gdsfactory10 those providers raise during
   `import <package>`, so the gate cannot pass until they are off the import
   path; the model stage owns the registration.
 - **Add the PDK's third-party dependencies.** Every top-level module the
@@ -48,14 +48,14 @@ outside the matched construct is touched.
   module level imports it from that module instead (`from <pkg>.tech import
   _name`). A private name with no local home is left for stage 1.
 - **Drop the `Pdk` model fields.** A `Pdk(...)` / `IntelPdk(...)` call loses its
-  `models=` and `model_cards=` keyword arguments — gdsf's `Pdk` rejects the
+  `models=` and `model_cards=` keyword arguments — gdsfactory10's `Pdk` rejects the
   keywords, and the model stage owns the values.
 - **A `LayerViews(path)` is left alone.** The constructor reads the file itself,
   detecting YAML, JSON or KLayout `.lyp` ([gdsf-python](gdsf-python.md)), so
   gdsfactory 9 source needs no `from_yaml`/`from_lyp` rewrite.
 - **Add `from __future__ import annotations` where a stub is annotated.** An
   annotation is evaluated at import, so `def f() -> kf.kdb.Region` raises under
-  gdsf even though the line never runs. A module whose annotations name a
+  gdsfactory10 even though the line never runs. A module whose annotations name a
   `kfactory`/`klayout`/`gdsfactory.kf`/`gdsfactory.kdb` binding gets the future
   import (PEP 563) inserted after its docstring; an annotation already written as
   a string is left alone.

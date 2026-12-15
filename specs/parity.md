@@ -1,6 +1,6 @@
 # Parity tracking
 
-How the SDK's distance from pinned upstream gdsfactory is recorded, checked and
+How the SDK's distance from pinned gdsfactory9 is recorded, checked and
 shown. Each metric has exactly one source; everything else
 reads it.
 
@@ -51,7 +51,7 @@ not run show as `not_run`; pass `--with-recorded` to overlay the ledger's
 failures, or `--no-live` to skip the live scan. Every cell is placed in one bucket:
 `needs_decision` (unaccepted GDS, netlist connectivity, parity, or build
 failures), `stale`, `accepted`, `decomp` (netlist component-decomposition
-differences), `no_ref` (no committed or upstream reference
+differences), `no_ref` (no committed or gdsfactory9 reference
 available), or `ok`.
 
 Cells are built bare, except those listed in `scripts/triage_args.toml`: a cell
@@ -70,7 +70,7 @@ runs the full-library live scan on startup (`--no-live` skips it,
 
 - Visual, netlist and cache requests select a name from the exported component
   library or return 404. Mirror edits select a package source by its exact
-  repository-relative name and resolve the upstream symbol from the matching
+  repository-relative name and resolve the gdsfactory9 symbol from the matching
   decorator. New divergence pages are created exclusively, never overwriting
   an existing file or following a link at the destination.
 - Switch between two separate top-level pages in the header: **Cells**
@@ -80,16 +80,16 @@ runs the full-library live scan on startup (`--no-live` skips it,
   `python/gdsfactory/` grouped into `Review args`, `Type review`,
   `Pending args`, `Removed / Alt`, `Clean`, plus unported `mirror.toml` stubs).
   Each `@mirrors` item shows its local syntax-highlighted signature and
-  docstring alongside the corresponding upstream `gdsfactory` `v9.51.0`
+  docstring alongside the corresponding gdsfactory9 (`v9.51.0`)
   signature, docstring, and GitHub source link (AST-resolved from a cached
   `v9.51.0` `.py` tree under `target/triage/upstream-v9.51.0/`), and renders its
   docstring `Example:` as an editable, runnable code cell
   (`POST /api/run-example` locally; Pyodide in static `/status/#api`).
   In local editable mode, `POST /api/mirrors` rewrites `@mirrors(...)`
   decorators directly in source, validating that each disposition fits the
-  local and upstream signatures (e.g. `adds` only for local-only parameters,
+  local and gdsfactory9 signatures (e.g. `adds` only for local-only parameters,
   `review` — optionally carrying a `"<category>: <reason>"` recommendation —
-  and `pending`/`removed`/`alternative` for upstream parameters, including
+  and `pending`/`removed`/`alternative` for gdsfactory9 parameters, including
   `removed` on parameters still kept in the local signature, `type_divergence`
   for local parameters or `"return"`, and `alternative` targets pointing to real
   local parameters); the UI dropdown restricts each row to the same valid
@@ -177,7 +177,7 @@ the triage dashboard, built outside zensical by `just status-site`
 ## SDK notebooks
 
 `notebooks/` holds standalone SDK notebooks (tutorials and materializer/geometry
-explorations) that run against `gdsfactory` alone without the upstream oracle.
+explorations) that run against `gdsfactory` alone without the gdsfactory9 oracle.
 Their outputs are not committed. `just notebooks-check`
 (`scripts/check_notebooks.py`) validates every notebook (imports `gdsfactory`,
 no outputs, valid Python syntax, local links resolve) and executes each in a

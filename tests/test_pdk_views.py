@@ -115,7 +115,7 @@ def test_a_view_is_current_without_being_refreshed():
 
 
 def test_a_leaf_resolves_and_a_qualified_name_resolves_alike():
-    """Upstream's code writes leaves; a store name is qualified."""
+    """gdsfactory9's code writes leaves; a store name is qualified."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     module = declare(tmp)
@@ -156,7 +156,7 @@ def test_an_unknown_name_raises_a_key_error():
 
 
 def test_a_pdk_resolves_a_recorded_cross_section_reference():
-    """A cell setting or port records a profile as gdsf's own reference; the
+    """A cell setting or port records a profile as gdsfactory10's own reference; the
     same spec resolves back to the profile."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)

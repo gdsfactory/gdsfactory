@@ -1,6 +1,6 @@
-"""gdsf's mirror of gdsfactory's ``components/pcms/cutback_loss.py``.
+"""gdsfactory10's mirror of gdsfactory9's ``components/pcms/cutback_loss.py``.
 
-gdsf implements ``cutback_loss_spirals``; the rest of gdsfactory's cutback-loss
+gdsfactory10 implements ``cutback_loss_spirals``; the rest of gdsfactory9's cutback-loss
 family is a stub until a DOE needs it.
 """
 

@@ -62,7 +62,7 @@ def pad_array90(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size_x=1
         size_y: size in y.
         layer: pad layer.
     """
-    return cf.pad_array90(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size_x=size_x, size_y=size_y, layer=layer)
+    return cf.pad_array90(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=(size_x, size_y), layer=layer)
 
 @gf.cell
 def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size_x=100.0, size_y=100.0, layer='MTOP'):
@@ -77,7 +77,7 @@ def pad_array180(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size_x=
         size_y: size in y.
         layer: pad layer.
     """
-    return cf.pad_array180(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size_x=size_x, size_y=size_y, layer=layer)
+    return cf.pad_array180(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=(size_x, size_y), layer=layer)
 
 @gf.cell
 def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size_x=100.0, size_y=100.0, layer='MTOP'):
@@ -92,7 +92,7 @@ def pad_array270(columns=6, rows=1, column_pitch=150.0, row_pitch=150.0, size_x=
         size_y: size in y.
         layer: pad layer.
     """
-    return cf.pad_array270(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size_x=size_x, size_y=size_y, layer=layer)
+    return cf.pad_array270(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=(size_x, size_y), layer=layer)
 
 @gf.cell
 def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size_x=100.0, size_y=100.0, layer='MTOP'):
@@ -107,7 +107,7 @@ def pad_array0(columns=1, rows=3, column_pitch=150.0, row_pitch=150.0, size_x=10
         size_y: size in y.
         layer: pad layer.
     """
-    return cf.pad_array0(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size_x=size_x, size_y=size_y, layer=layer)
+    return cf.pad_array0(columns=columns, rows=rows, column_pitch=column_pitch, row_pitch=row_pitch, size=(size_x, size_y), layer=layer)
 
 @gf.cell
 def pad_small(size_x=80.0, size_y=80.0, layer='MTOP', port_orientation=0):
@@ -119,7 +119,7 @@ def pad_small(size_x=80.0, size_y=80.0, layer='MTOP', port_orientation=0):
         layer: pad layer.
         port_orientation: in degrees for the center port.
     """
-    return cf.pad_small(size_x=size_x, size_y=size_y, layer=layer, port_orientation=port_orientation, pad="pad")
+    return cf.pad_small(size=(size_x, size_y), layer=layer, port_orientation=port_orientation, pad="pad")
 
 @gf.cell
 def pad_rectangular():

@@ -18,7 +18,7 @@
 //! ```
 //!
 //! This module is the grammar *alone*: [`parse_property`] and
-//! [`serialize_property`] are inverses over [`MetaValue`], so what gdsf reads
+//! [`serialize_property`] are inverses over [`MetaValue`], so what gdsfactory10 reads
 //! it can write and vice versa. A runtime value the model does not name is
 //! kept as [`MetaValue::Raw`], so a foreign entry round-trips unchanged. The
 //! grammar was characterised from GDS files gdsfactory/KLayout produce, never

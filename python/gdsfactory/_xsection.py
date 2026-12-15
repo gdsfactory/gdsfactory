@@ -35,15 +35,17 @@ def xsection(
 ) -> Callable[..., CrossSection]:
     """Declare a cross-section factory.
 
-    Use `@gdsf.xsection` on a function that returns a `gdsf.CrossSection`.
+    Use `@gdsfactory.xsection` on a function that returns a `gdsfactory.CrossSection`.
     The function may take parameters (for example `width`), so a component can
     reuse a named profile at the width it needs:
 
-        @gdsf.xsection
-        def strip(width=0.5):
-            return gdsf.CrossSection("strip", [((1, 0), -width / 2, width / 2)])
+        import gdsfactory as gf
 
-        gdsf.extrude(component, strip(width=0.3), points)
+        @gf.xsection
+        def strip(width=0.5):
+            return gf.CrossSection("strip", [((1, 0), -width / 2, width / 2)])
+
+        gf.extrude(component, strip(width=0.3), points)
 
     The factory is a **definition** and a call returns a profile **realization**
     of it at the call's parameters. The decorator registers the
@@ -62,6 +64,8 @@ def xsection(
 
     Example:
         ```gdsf
+        import gdsfactory as gf
+
         import gdsfactory as gf
 
         @gf.xsection
@@ -86,7 +90,7 @@ def xsection(
     if mirrored is not None and hasattr(func, "__wrapped__"):
         # `@xsection` over `@mirrors` (the library presets): the store wrapper
         # goes inside, the `@mirrors` keyword screen stays outside, so a
-        # gdsfactory argument gdsf does not carry is warned about and dropped
+        # gdsfactory9 argument gdsfactory10 does not carry is warned about and dropped
         # before the call is bound to the declared schema. The outer wrapper is
         # the registered factory, so `cross_sections[...]` is the module's object.
         inner = xsection(func.__wrapped__, name=qualified)
@@ -134,7 +138,7 @@ def xsection(
                 inspect.Parameter.VAR_KEYWORD,
             ):
                 # A `*args`/`**kwargs` bag is **not a parameter**: it is not in
-                # the declared schema (`_param_specs` skips it), gdsf warns that
+                # the declared schema (`_param_specs` skips it), gdsfactory10 warns that
                 # it is unhonored, and recording it keyed the artifact by a bag
                 # the declared parameters do not mention — so the layout lookup
                 # that filters a call to the declared set
@@ -199,7 +203,7 @@ def xsection(
     wrapper._gdsf_spec = getattr(sys.modules.get(func.__module__), "__spec__", None)
     wrapper._gdsf_code = code_state
     _gdsf.register_factory("xsection", qualified, wrapper)
-    # Declare the factory at import - except gdsf's own library
+    # Declare the factory at import - except gdsfactory10's own library
     # profiles imported with `gdsfactory` itself, before any store is open:
     # opening the default store resolves the project's library, which may
     # import a module that imports `gdsfactory`, still half-initialized. Those

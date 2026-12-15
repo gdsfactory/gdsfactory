@@ -1,6 +1,6 @@
 """gdsfactory10's mirror of gdsfactory9's ``component_functions/_get_component.py``.
 
-The sub-component lookup is gdsfactory10's own PDK lookup (``gdsf.get_component``).
+The sub-component lookup is gdsfactory10's own PDK lookup (``gdsfactory.get_component``).
 gdsfactory9's fallback warning has no gdsfactory10 counterpart: a name the PDK does not
 hold raises rather than falling back to another library.
 """

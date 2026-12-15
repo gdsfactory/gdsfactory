@@ -2,7 +2,7 @@
 
 gdsfactory9's ``LayerMap`` is a kfactory ``LayerEnum``; gdsfactory10 has no kfactory, so
 it is a dict-backed map from a layer name to a ``(layer, datatype)`` pair. The
-map is a **Rust** type now: ``gdsf._gdsf.LayerMap``, exposed
+map is a **Rust** type now: ``gdsfactory._gdsf.LayerMap``, exposed
 with its gdsfactory9 read surface, so there is one model and the process
 fingerprint is its encoding.
 
@@ -130,7 +130,7 @@ def lyp_to_dataclass(
         raise ValueError(f"Argument 'map_name' must be a valid python identifier, but {map_name} is not.")
 
     script = (
-        "from gdsf.technology.layer_map import Layer, LayerMap\n\n\n"
+        "from gdsfactory.technology.layer_map import Layer, LayerMap\n\n\n"
         f"class {map_name}(LayerMap):\n"
     )
     lys = LayerViews.from_lyp(filepathin)

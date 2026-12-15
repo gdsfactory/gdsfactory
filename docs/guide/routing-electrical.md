@@ -13,7 +13,7 @@ width and layer, and both attach the placed corners and straights to the
 component as ordinary references.
 
 The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
 ## Electrical cross-sections and ports
 

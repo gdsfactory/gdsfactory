@@ -2,7 +2,7 @@
 
 Path: `crates/gdsf-project`. A UI-free Rust library.
 
-Scans a Python project for gdsf `@cell` pcells and circuit files. This is the
+Scans a Python project for gdsfactory10 `@cell` pcells and circuit files. This is the
 component browser's data source; it has no GPUI and no
 store dependency. Reading a file — its definitions, imports and fingerprint —
 is [`gdsf-scan`](gdsf-scan.md)'s; this crate walks a project,
@@ -343,11 +343,11 @@ Implemented:
   scanned modules import (plus `gdsfactory`/`gdsf` itself) — a distribution
   merely declared in `pyproject.toml`, including the optional-dependency and
   dependency-group entries, is not scanned unless something imports it.
-  A candidate is deep-scanned only when it belongs to the gdsf ecosystem
+  A candidate is deep-scanned only when it belongs to the gdsfactory10 ecosystem
   (`is_gdsf_ecosystem`: it is `gdsfactory`/`gdsf`/`kfactory`, declares a
   `Requires-Dist` on one of them, or is an editable/path install), so the
   scientific packages a project imports (`numpy`, `jax`, …) are never walked;
-  follows transitive dependencies only out of packages that qualify as gdsf
+  follows transitive dependencies only out of packages that qualify as gdsfactory10
   libraries; marks `site-packages` installs as `LibrarySource::Venv`
   (`read_only = true`) and editable/path installs as `LibrarySource::Editable`
   (`read_only = false`); and caches dependency scans by package stamp.

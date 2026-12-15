@@ -17,7 +17,7 @@ from typing import Any, Protocol
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 
-# gdsfactory's `symbol` is `cell` under a second name; gdsf keeps one name.
+# gdsfactory9's `symbol` is `cell` under a second name; gdsfactory10 keeps one name.
 removed(
     "gdsfactory.symbols",
     "symbol",

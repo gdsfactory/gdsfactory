@@ -40,7 +40,7 @@ v9.51.0. The pages here describe version 10.
 
     ---
 
-    The mirror disposition ledger, deliberate divergences from gdsfactory,
+    The mirror disposition ledger, deliberate divergences from gdsfactory9,
     partial ports, removed names, and the full searchable name index.
 
 -   **[Benchmarks](https://gdsfactory.github.io/gdsfactory/benchmarks/)**
@@ -76,12 +76,12 @@ first; the [migration ledger](migration/index.md) has the current counts.
   named replacement. See [removed](migration/removed.md).
 
 ```python
-# gdsfactory
+# gdsfactory9
 import gdsfactory as gf
 
 c = gf.components.straight(length=10)
 
-# gdsf
+# gdsfactory10
 import gdsfactory as gf
 
 c = gf.components.straight(length=10)

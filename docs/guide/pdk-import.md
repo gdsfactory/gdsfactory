@@ -16,7 +16,7 @@ written by another tool has only geometry, so you add its ports yourself after
 importing.
 
 The blocks below run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
 ## Reuse the generic layer map
 
@@ -40,7 +40,7 @@ from gdsfactory.technology.layer_map import LayerMap
 
 FAB = LayerMap(
     "fab1",
-    WG=(1, 0),  # the tuple gdsf's generic map calls WG
+    WG=(1, 0),  # the tuple gdsfactory10's generic map calls WG
     WGCLAD=(2, 0),
     METAL=(41, 0),
     PORT=(1, 10),

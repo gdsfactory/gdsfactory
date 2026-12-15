@@ -20,7 +20,7 @@ from gdsfactory.typings import ComponentFactory
 
 @pytest.mark.parametrize("all_angle", [False, True])
 @pytest.mark.parametrize("offset", [0.0, 0.125])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_extrude_bbox_flag(offset: float, all_angle: bool) -> None:
     xs = gf.cross_section.cross_section(
         width=0.5,
@@ -51,7 +51,7 @@ def test_extrude_bbox_flag(offset: float, all_angle: bool) -> None:
 
 @pytest.mark.parametrize("all_angle", [False, True])
 @pytest.mark.parametrize("offset", [0.0, 0.125])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_extrude_calls_kfactory_add_bbox(offset: float, all_angle: bool) -> None:
     gf.clear_cache()
     xs = gf.cross_section.cross_section(
@@ -85,7 +85,7 @@ def test_extrude_calls_kfactory_add_bbox(offset: float, all_angle: bool) -> None
         gf.c.grating_coupler_elliptical,
     ],
 )
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_components_call_kfactory_add_bbox(
     factory: ComponentFactory, offset: float
 ) -> None:
@@ -110,7 +110,7 @@ def test_components_call_kfactory_add_bbox(
 @pytest.mark.parametrize("all_angle", [False, True])
 @pytest.mark.parametrize("offset", [0.0, 0.125])
 @pytest.mark.parametrize("explicit_ref", [False, True])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_component_add_bbox_with_pending_vinsts(
     all_angle: bool, offset: float, explicit_ref: bool
 ) -> None:
@@ -141,7 +141,7 @@ def test_component_add_bbox_with_pending_vinsts(
 
 
 @pytest.mark.parametrize("all_angle", [False, True])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_bbox_uses_emitted_geometry(all_angle: bool) -> None:
     xs = gf.cross_section.cross_section(
         width=0.5,
@@ -169,7 +169,7 @@ def test_bbox_uses_emitted_geometry(all_angle: bool) -> None:
 
 @pytest.mark.parametrize("angle", [90, -90, 180, -180])
 @pytest.mark.parametrize("bend", [gf.c.bend_circular, gf.c.bend_euler, gf.c.bend_topic])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_bend_bbox_clipping(bend: ComponentFactory, angle: float) -> None:
     xs = gf.cross_section.cross_section(
         width=0.5,
@@ -192,7 +192,7 @@ def test_bend_bbox_clipping(bend: ComponentFactory, angle: float) -> None:
 @pytest.mark.parametrize(
     "factory", [gf.c.straight, gf.c.straight_all_angle, gf.c.wire_corner, gf.c.taper]
 )
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_component_bbox_layers(factory: ComponentFactory) -> None:
     xs = gf.cross_section.cross_section(
         width=0.5,
@@ -209,7 +209,7 @@ def test_component_bbox_layers(factory: ComponentFactory) -> None:
 
 @pytest.mark.parametrize("offset", [0.0, 0.125, -0.125])
 @pytest.mark.parametrize("width", [0.5, 0.501, 0.451])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_edges_snap_once(width: float, offset: float) -> None:
     with temporary_kcl("edge_snapping") as kcl:
         xs = gf.cross_section.cross_section(width=width, offset=offset, kcl=kcl)
@@ -225,7 +225,7 @@ def test_edges_snap_once(width: float, offset: float) -> None:
         assert rebuilt.base == xs.base
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_overlaps_preserve_main_strip_and_merge_auxiliary() -> None:
     with temporary_kcl("overlapping_profile") as kcl:
         xs = gf.cross_section.cross_section(
@@ -246,7 +246,7 @@ def test_overlaps_preserve_main_strip_and_merge_auxiliary() -> None:
         assert (slab.section_min, slab.section_max) == pytest.approx((-2.55, -1.05))
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_relative_enclosure_and_absolute_width_replacement() -> None:
     with temporary_kcl("enclosure_width") as kcl:
         xs = gf.cross_section.cross_section(
@@ -264,7 +264,7 @@ def test_relative_enclosure_and_absolute_width_replacement() -> None:
         assert absolute.get_sections()[1].section_max == 3.25
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_ring_enclosure_and_core_identity() -> None:
     with temporary_kcl("ring_enclosure") as kcl:
         xs = gf.cross_section.cross_section(
@@ -278,7 +278,7 @@ def test_ring_enclosure_and_core_identity() -> None:
         assert xs.sections[gf.get_layer_info("SLAB90")] == [(0.75, 1.75)]
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_explicit_name_and_radius_conflicts() -> None:
     with temporary_kcl("profile_names") as kcl:
         xs = gf.cross_section.cross_section(
@@ -293,7 +293,7 @@ def test_explicit_name_and_radius_conflicts() -> None:
 
 @pytest.mark.parametrize("offset", [0, 0.125])
 @pytest.mark.parametrize("field", ["radius", "radius_min"])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_radii_cannot_be_added_after_creation(offset: float, field: str) -> None:
     with temporary_kcl("late_radius") as kcl:
         xs = gf.cross_section.cross_section(offset=offset, kcl=kcl)
@@ -304,7 +304,7 @@ def test_radii_cannot_be_added_after_creation(offset: float, field: str) -> None
 
 
 @pytest.mark.parametrize("ports_first", [False, True])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_port_profiles_have_radii_at_creation(ports_first: bool) -> None:
     from gdsfactory.cross_section.utils import section_cross_section
 
@@ -340,7 +340,7 @@ def test_port_profiles_have_radii_at_creation(ports_first: bool) -> None:
         (gf.components.grating_coupler_elliptical, "WG", 0.742, "o1"),
     ],
 )
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_components_keep_explicit_profile_radii(
     factory: ComponentFactory, layer: str, width: float, port: str
 ) -> None:
@@ -357,7 +357,7 @@ def test_components_keep_explicit_profile_radii(
     assert c.ports[port].cross_section.radius == 7
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_insets_hidden_and_explicit_ports() -> None:
     xs = gf.cross_section.cross_section(
         width=1.0, layer=(811, 0), sections=[((812, 0), 2.0, 3.0)]
@@ -376,7 +376,7 @@ def test_insets_hidden_and_explicit_ports() -> None:
     assert len(c.ports["a"].cross_section.get_sections()) == 1
 
 
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_odd_auxiliary_port_is_recentered_on_grid() -> None:
     xs = gf.cross_section.cross_section(
         width=0.5, layer=(813, 0), sections=[((814, 0), 0.02, 0.251)]
@@ -391,7 +391,7 @@ def test_odd_auxiliary_port_is_recentered_on_grid() -> None:
 
 @pytest.mark.decided(
     "this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, "
-    "`Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and "
+    "`Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and "
     "its own bbox/layer types"
 )
 def test_dynamic_taper_can_end_at_zero_with_output_port() -> None:
@@ -476,7 +476,7 @@ def _roundtrip_presets(directory: Path, reverse: bool = False) -> None:
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types")
+@pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types")
 def test_all_presets_roundtrip_in_fresh_process(tmp_path: Path, reverse: bool) -> None:
     result = subprocess.run(
         [
@@ -499,12 +499,12 @@ def test_all_presets_roundtrip_in_fresh_process(tmp_path: Path, reverse: bool) -
     [
         pytest.param(
             "test_path.test_path_zero_length()",
-            marks=pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsf replaces that model with the store and its own bbox/layer types"),
+            marks=pytest.mark.decided("this suite profiles kfactory's `kcl`/`kdb` layout model (`xs.add_bbox`, `Component.kcl`, `kdb.DBox`); gdsfactory10 replaces that model with the store and its own bbox/layer types"),
         ),
         pytest.param(
             "test_path.test_path_extrude_transition()",
             marks=pytest.mark.accepted_divergence(
-                "gdsf's `CrossSection` carries `radius_min`, not gdsfactory 9's "
+                "gdsfactory10's `CrossSection` carries `radius_min`, not gdsfactory 9's "
                 "bend `radius`: the profile is its own re-model, so `radius` is a "
                 "constructor argument reduced by the 9 compatibility tier, not an "
                 "attribute"
@@ -513,7 +513,7 @@ def test_all_presets_roundtrip_in_fresh_process(tmp_path: Path, reverse: bool) -
         pytest.param(
             "gf.c.straight_heater_meander()",
             marks=pytest.mark.accepted_divergence(
-                "gdsf's `CrossSection` carries `radius_min`, not gdsfactory 9's "
+                "gdsfactory10's `CrossSection` carries `radius_min`, not gdsfactory 9's "
                 "bend `radius`: the profile is its own re-model, so `radius` is a "
                 "constructor argument reduced by the 9 compatibility tier, not an "
                 "attribute"

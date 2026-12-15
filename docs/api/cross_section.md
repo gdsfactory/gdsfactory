@@ -42,7 +42,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -101,7 +101,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -150,7 +150,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -199,7 +199,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -253,7 +253,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -313,7 +313,7 @@ Args:
     cladding_offsets: optional list of cladding offsets.
     wg_marking_layer: layer to mark where the actual guiding section is.
     sections: optional list of sections. ```text gap_low_doping <------> | wg edge | _____ _______ ______ | | | |_____________________| | | | <------------> width <---------------------> | width_trench | | | | |<----------------->| gap_medium_doping |<--------------------------->| gap_high_doping <-------------------------------------------> width_slab ```
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -369,7 +369,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -430,7 +430,7 @@ Args:
     sections: optional list of sections.
     cladding_layers: optional list of cladding layers.
     cladding_offsets: optional list of cladding offsets. offset_low_doping <------> | | wg junction center center | | ______________|_______|______ | | | | _________| | | |_________________| P | | N | width_p | | width_n | <----------------------------->|<--------------------->| | | N+ | | | width_n | | |<------------->| |<------------->| gap_medium_doping.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -500,7 +500,7 @@ Args:
     cladding_offsets: list of offset from main strip edge. layer_si |<------width_si---->| layer_ge |<--width_ge->| ______________ | | __|_____________|___ | | | | | | | | P | | | | N | width_p |_____|_______|_____| width_n | <----------------------->| |<------------------------------>| |<->| gap_low_doping | | N+ | | | width_np | | |<------------------------>| |<------->| | gap_medium_doping | |<---------------------------------->| width_doping.
     offset: Transverse offset in um.
     layer: Layer specification.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -564,7 +564,7 @@ Args:
     cladding_offsets: optional list of cladding offsets.
     wg_marking_layer: layer to draw over the actual waveguide.
     sections: optional list of sections. ```text offset_low_doping <------> | | wg junction center center slab_offset | | <------> _____ ______________|_______ ______ ________ | | | | | | | |________| | |_________| | P | | N | width_p | width_n | <-------------------------------->|<--------------------->| <-------> | | N+ | width_trench | | width_n | | |<------------->| |<------------->| gap_medium_doping <------------------------------------------------------------> width_slab ```
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -627,7 +627,7 @@ Args:
     cladding_offsets: optional list of cladding offsets.
     wg_marking_layer: layer to draw over the actual waveguide.
     sections: optional list of sections. ```text gap_low_doping[1] <------> | | wg junction center center slab_offset | | <------> _____ ______________|_______ ______ ________ | | | | | | | |________| | |_________| | P | | N | width_p | width_n | <-------------------------------->|<--------------------->| <-------> | | N+ | width_trench | | width_n | | |<------------->| |<------------->| gap_medium_doping[1] <------------------------------------------------------------> width_slab ```
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -671,7 +671,7 @@ Args:
     radius: Bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -711,7 +711,7 @@ Args:
     mirror: this cross section is not symmetric and you can switch orientation.
     sections: list of (layer, minimum, maximum) strips. x = 0 | | _____ __________ | | | |________| | ```text _________________________ <-------> | width_trench <--------> width | <------------------------> width_slab ```
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -757,7 +757,7 @@ Args:
     radius: Bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -793,7 +793,7 @@ Args:
     radius: Bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -829,7 +829,7 @@ Args:
     radius: Bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -866,7 +866,7 @@ Args:
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -901,7 +901,7 @@ Args:
     radius: Bend radius in um.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -940,7 +940,7 @@ Args:
     cladding_offsets: Cladding offsets.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_centers: Cladding centers.
@@ -975,7 +975,7 @@ Args:
     radius_min: Minimum allowed bend radius in um.
     width_slab: Width slab.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1013,7 +1013,7 @@ Args:
     bbox_offsets: Bbox offsets.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     cladding_layers: Cladding layers.
     cladding_offsets: Cladding offsets.
     cladding_centers: Cladding centers.
@@ -1050,7 +1050,7 @@ Args:
     wg_marking_layer: layer to draw over the actual waveguide. This can be useful for booleans, routing, placement ...
     sections: list of (layer, minimum, maximum) strips. ┌─────────┐ │ │ wg_marking_layer └─────────┘ ┌────────┐ ┌────────┐ │ │ │ │layer_trench └────────┘ └────────┘ ┌─────────────────────────────────────────┐ │ layer │ │ │ └─────────────────────────────────────────┘ ◄─────────► width ┌─────┐ ┌────────┐ ┌───────┐ │ │ │ │ │ │ │ └─────────┘ └────────┘ │ │ ◄---------► ◄-------► │ └─────────────────────────────────────────┘ slab_offset width_trench ──────► | ◄────────────────────────────────────────► width_slab.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1100,7 +1100,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1145,7 +1145,7 @@ Args:
     radius_min: min acceptable bend radius.
     offset: Transverse offset in um.
     sections: Sections.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1183,7 +1183,7 @@ Args:
     radius: routing bend radius (um).
     radius_min: min acceptable bend radius.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1220,7 +1220,7 @@ Args:
     radius: Bend radius in um.
     radius_min: Minimum allowed bend radius in um.
     offset: Transverse offset in um.
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: Bbox layers.
     bbox_offsets: Bbox offsets.
     cladding_layers: Cladding layers.
@@ -1249,7 +1249,7 @@ def cross_section(width: float | WidthFunction = 0.5, offset: float | OffsetFunc
 
 Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
 
-Re-modeled: layers are names in `gdsf.gpdk.LAYER` or `(layer, datatype)`
+Re-modeled: layers are names in `gdsfactory.gpdk.LAYER` or `(layer, datatype)`
 pairs (no PDK); the bbox and `kcl` are not honored, and `radius` (gdsfactory9's
 default bend radius) is dropped — gdsfactory10's `CrossSection` carries only
 `radius_min`, the minimum it supports. `domain` is what
@@ -1262,7 +1262,7 @@ Args:
     offset: main Section center offset (um) or parameterized function from 0 to 1.
     layer: main section layer.
     sections: list of Sections(width, offset, layer, ports).
-    components_along_path: [adds] Legacy gdsfactory-9 components along path (ignored with warning).
+    components_along_path: [adds] Legacy gdsfactory9 components along path (ignored with warning).
     bbox_layers: [alternative] ignored with a warning; pad the cell with `gdsfactory.add_padding(c, layers=)`.
     bbox_offsets: [alternative] ignored with a warning; `gdsfactory.add_padding(c, default=)` sets the margin.
     cladding_layers: list of layers to extrude.

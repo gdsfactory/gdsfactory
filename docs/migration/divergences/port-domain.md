@@ -44,7 +44,7 @@ cross-sections are optical.
 A PDK states once what kind of port a cross-section produces, and that
 statement travels with the cross-section. Before this, the PDK kept a map from
 cross-section names to port types. A project could not override that map,
-because its `cpw` and the generic `cpw` shared a name (gdsf issue 434).
+because its `cpw` and the generic `cpw` shared a name (gdsfactory10 issue 434).
 
 ## Porting impact
 

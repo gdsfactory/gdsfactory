@@ -18,11 +18,11 @@ venv:
     @if [ -L target ] && [ ! -d target ]; then mkdir -p "$(readlink target)"; fi
     uv sync -v --all-extras --all-groups --upgrade --force-reinstall
 
-# Create or refresh the pinned upstream reference environment: upstream gdsfactory alone, in `upstream/.venv`.
+# Create or refresh the pinned gdsfactory9 reference environment: gdsfactory9 alone, in `upstream/.venv`.
 upstream-venv:
     uv sync --project upstream
 
-# Build one factory in the upstream oracle and print its bundle, for a probe:
+# Build one factory in the gdsfactory9 oracle and print its bundle, for a probe:
 # `just upstream gdsfactory.components.straight '{"length": 10}'`.
 upstream factory params="{}":
     @test -d upstream/.venv || just upstream-venv
@@ -30,7 +30,7 @@ upstream factory params="{}":
 
 # Benchmark the SDK's component library against its own history
 # (bench/bench.py): build each cell with its default arguments, then time
-# import, cold, hit, the whole library, a re-run and composition, with gdsf's
+# import, cold, hit, the whole library, a re-run and composition, with gdsfactory10's
 # stores on disk and in RAM. Writes benchmarks/<commit>.json (scratch; CI
 # publishes it). ARGS go to the script (--only NAME..., --repeats N, --no-ram).
 bench *args:
@@ -96,7 +96,7 @@ docs port="8765":
 # The ported suite
 
 # Run the deterministic, offline ported gdsfactory suite against the SDK,
-# single-threaded (excludes upstream parity fuzzing — use `just parity`).
+# single-threaded (excludes gdsfactory9 parity fuzzing — use `just parity`).
 test-ported *args:
     cd ported && PYTHONHASHSEED=0 uv run --group test pytest tests --ignore=tests/components/test_upstream_parity.py -p no:randomly {{args}}
 

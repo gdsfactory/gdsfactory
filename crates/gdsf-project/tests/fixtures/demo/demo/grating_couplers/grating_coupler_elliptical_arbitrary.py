@@ -106,6 +106,6 @@ def grating_coupler_elliptical_arbitrary(gaps=(0.1,) * 10, widths=(0.5,) * 10, t
         its period; gdsfactory's defaults. gdsfactory takes the gaps and widths as
         sequences (here tuples). `bias_gap` widens every gap and narrows every tooth
         by it; `layer_grating` empty means the waveguide's layer. `polarization` and
-        `wavelength` are recorded as info, as upstream does.
+        `wavelength` are recorded as info, as gdsfactory9 does.
     """
     return cf.grating_coupler_elliptical_arbitrary(gaps=gaps, widths=widths, taper_length=taper_length, taper_angle=taper_angle, wavelength=wavelength, fiber_angle=fiber_angle, nclad=nclad, layer_slab=layer_slab, layer_grating=layer_grating, taper_to_slab_offset=taper_to_slab_offset, polarization=polarization, spiked=spiked, bias_gap=bias_gap, cross_section=cross_section)

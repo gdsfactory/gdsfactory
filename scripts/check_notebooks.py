@@ -105,7 +105,7 @@ def main() -> None:
             json.dumps(
                 {
                     "argv": kernel_argv(args.python),
-                    "display_name": "gdsf",
+                    "display_name": "gdsfactory10",
                     "language": "python",
                 }
             )

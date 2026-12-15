@@ -1,7 +1,7 @@
 """gdsfactory10's mirror of gdsfactory9's ``gpdk/layer_stack.py``.
 
 The generic layer stack is gdsfactory9's own (after *Silicon Photonics Design*,
-Chrostowski and Hochberg, 2015). gdsfactory10 builds it from `gdsf.technology`; the
+Chrostowski and Hochberg, 2015). gdsfactory10 builds it from `gdsfactory.technology`; the
 demo project uses it for now. The pn doping levels (`n`/`p`/`np`/`pp`/`npp`/`ppp`,
 GDS 20-25) are on the waveguide silicon so a later index can depend on doping;
 their mesh order is above the core, so the core still wins an overlap.

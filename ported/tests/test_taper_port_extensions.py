@@ -6,12 +6,12 @@ import gdsfactory as gf
 
 # gdsfactory builds `taper_strip_to_ridge`'s endpoint profiles from the
 # `strip_rib_tip`/`rib2` presets, carries a per-port `mirror` (a kdb transform
-# flag), and reads `CrossSection.radius_min`; gdsf re-models the port profile
+# flag), and reads `CrossSection.radius_min`; gdsfactory10 re-models the port profile
 # and the kfactory layout away.
 skip_ridge_endpoint_model = pytest.mark.decided(
     reason="decided: gdsfactory's ridge endpoint profiles come from the "
     "strip_rib_tip/rib2 presets, a per-port mirror flag and "
-    "CrossSection.radius_min; gdsf re-models the port profile"
+    "CrossSection.radius_min; gdsfactory10 re-models the port profile"
 )
 pytestmark = skip_ridge_endpoint_model
 

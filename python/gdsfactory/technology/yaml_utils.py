@@ -19,7 +19,7 @@ __all__ = [
 ]
 
 _MESSAGE = (
-    "gdsf does not carry Python YAML; the Rust layer-stack crate owns the YAML "
+    "gdsfactory10 does not carry Python YAML; the Rust layer-stack crate owns the YAML "
     ""
 )
 

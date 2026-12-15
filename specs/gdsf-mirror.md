@@ -2,7 +2,7 @@
 
 Path: `crates/gdsf-mirror`. A UI-free Rust library with a `gdsf-mirror` binary.
 
-Checks that the SDK's Python tree mirrors the pinned gdsfactory package. It
+Checks that the SDK's Python tree mirrors the pinned gdsfactory9 package. It
 reads both trees with ruff's parser and never imports either, so kfactory and
 klayout are never touched.
 
@@ -35,35 +35,36 @@ other module requires its own public definitions the usual way.
 
 `check(gdsfactory_root, gdsf_root)` reports:
 
-- a gdsfactory module with no gdsf module at the same path (`missing_files`);
+- a gdsfactory9 module with no gdsfactory10 module at the same path (`missing_files`);
 - a required name neither bound in the mirrored module, nor named in its
   literal top-level `__all__`, nor recorded as removed there by a top-level
-  `removed(module, name, …)` call (`missing_names`). A literal `__all__` is a
+  `removed(module, name, …)` call (`missing_names`). The checker expands starred names in `__all__`
+  from preceding literal lists, tuples, sets and dictionary keys. This is a
   re-export declaration even when the module resolves the name lazily (a PEP
   562 `__getattr__`), which is how `gf.components` keeps its surface while
   importing only the category a name needs;
-- a refused name not bound in its one canonical home — `gdsf/kf.py`,
-  `gdsf/kdb.py` or `gdsf/kcl.py` (`missing_refused`);
+- a refused name not bound in its one canonical home — `gdsfactory/kf.py`,
+  `gdsfactory/kdb.py` or `gdsfactory/kcl.py` (`missing_refused`);
 - a parameter of a `@mirrors`-decorated callable with no declared disposition
-  (`param_issues`): a gdsfactory argument must be accepted by gdsf, an
+  (`param_issues`): a gdsfactory9 argument must be accepted by gdsfactory10, an
   `alternative`, `pending`, `removed` or `review` (a sequence or a mapping of
-  argument -> recommendation & reason), and a gdsf parameter must be
+  argument -> recommendation & reason), and a gdsfactory10 parameter must be
   shared, `adds`, or an `alternative` target. `type_divergence` maps a local
   parameter name (or `"return"`) to a type-divergence review note; any key not
   in the local signature (other than `"return"`) is reported as stale. A stale
   declaration — one naming a parameter that no longer exists — is reported too,
-  and so is a mirrored gdsf callable that takes `**kwargs`
+  and so is a mirrored gdsfactory10 callable that takes `**kwargs`
   (`takes **kwargs`);
 - an implemented mirrored callable whose named parameters differ from
-  gdsfactory's but which carries no `@mirrors` (`undecorated`); one with the
+  gdsfactory9's but which carries no `@mirrors` (`undecorated`); one with the
   same named parameters is API-compatible as far as this sees and needs none;
-- a component-library signature divergence (`signature_issues`): `upstream − gdsf` is a `pending argument` (not implemented yet, the
-  backlog — not an error); `gdsf − upstream` is an `extra argument` unless the
+- a component-library signature divergence (`signature_issues`): `gdsfactory9 − gdsfactory10` is a `pending argument` (not implemented yet, the
+  backlog — not an error); `gdsfactory10 − gdsfactory9` is an `extra argument` unless the
   name is in `COMPONENT_VOCABULARY` (`cross_section`, `taper_cross_section`,
-  `name`) or upstream declares `**kwargs`; and a public function's parameters
+  `name`) or gdsfactory9 declares `**kwargs`; and a public function's parameters
   differing between `components/<path>.py` and `component_functions/<path>.py`
   is a `components/component_functions mismatch`. Only `extra argument` and
-  the mismatch fail. A gdsf `**kwargs: Unpack[T]` contributes `T`'s fields as
+  the mismatch fail. A gdsfactory10 `**kwargs: Unpack[T]` contributes `T`'s fields as
   accepted names, and a `_`-prefixed parameter is an injected factory and is
   ignored. The two trees are exempt from the `undecorated` check above — this
   is their signature rule.
@@ -77,14 +78,14 @@ What a callable **accepts** is resolved statically, in both trees, from its
   `__init__.py` re-exports;
 - an alias — `x = f`, `x = partial(f, …)` or `x = CellAlias(f, …)` — accepts
   what `f` accepts;
-- an upstream `def` with `**kwargs` also accepts what each callee it forwards
+- a gdsfactory9 `def` with `**kwargs` also accepts what each callee it forwards
   `**kwargs` to accepts, less the callee's parameters it already fills
   positionally or by an explicit keyword in that call. A callee that is itself
   one of the function's parameters is not followed.
 
 A name the trees do not define (a kfactory or klayout origin) is not resolved,
-so its callable is not checked. A gdsf callable never forwards `**kwargs`, so a
-gdsf parameter is compared by its own name only; the `undecorated` check
+so its callable is not checked. A gdsfactory10 callable never forwards `**kwargs`, so a
+gdsfactory10 parameter is compared by its own name only; the `undecorated` check
 resolves both sides the same way. The component trees use the same resolution, so a
 `CellAlias` component is compared with the arguments of its target.
 
@@ -106,17 +107,17 @@ gdsf-mirror check    <gdsfactory-root> <gdsf-root>
 `required` prints every required `(import path, name)`, tab-separated — the
 surface the disposition ledger (`just ledger-mirror`) enumerates.
 
-`just mirror-surface` and `just mirror-check` pass the pinned gdsfactory path
+`just mirror-surface` and `just mirror-check` pass the pinned gdsfactory9 path
 from the root environment. The check is the assurance that the mirror has not
 drifted by omission.
 
 ## Scaffold
 
 `scaffold(gdsfactory_root, gdsf_root)` is a **create-only** bootstrap for the
-mirror: for each gdsfactory module the gdsf tree lacks, it writes a stub
+mirror: for each gdsfactory9 module the gdsfactory10 tree lacks, it writes a stub
 module — a Rust re-export where `_gdsf` provides the name, else `@stub`. It
 never overwrites an existing file, and, so it can never seed a duplicate stub
-over an implementation, a name the gdsf tree already binds somewhere is
+over an implementation, a name the gdsfactory10 tree already binds somewhere is
 **re-exported from that existing home** instead of stubbed; a name bound in
 more than one place is left as a `TODO` comment for a human.
 `gdsf-mirror scaffold <gdsfactory-root> <gdsf-root>`.
@@ -134,24 +135,24 @@ The module map is complete and the checker is all-zero. `just ledger-mirror`
 this crate's own required surface ([`parity.md`](parity.md)): every
 required name gets exactly one status, and never `skipped`:
 
-- **fully-ported** — implemented, every gdsfactory parameter accepted under its
+- **fully-ported** — implemented, every gdsfactory9 parameter accepted under its
   own name;
-- **semi-ported** — implemented, with gdsfactory arguments the `@mirrors`
+- **semi-ported** — implemented, with gdsfactory9 arguments the `@mirrors`
   declaration marks `pending`, `removed`, `review`, or redirects as an
   `alternative`;
-- **pending** — a live `@stub`; gdsf means to build it, it is not built;
+- **pending** — a live `@stub`; gdsfactory10 means to build it, it is not built;
 - **review** — a live `@stub` whose port needs a maintainer's decision: the
   subsystem is deferred, a dependency is missing, or the model has to be
   chosen. The note names what it needs (see `work.md`);
-- **removed-with-alternative** — gdsf 11 does not carry it, and the refusal
+- **removed-with-alternative** — gdsfactory10 does not carry it, and the refusal
   names a replacement (the refused kfactory/klayout namespaces);
-- **removed** — gdsf 11 does not carry it, and there is no replacement.
+- **removed** — gdsfactory10 does not carry it, and there is no replacement.
 
 The **review** names are the decision queue: `work.md` slices them, each with
 one of the maintainer's decisions — port, expose the Rust model, build a new
 subsystem, or remove. The slices are, at the time of writing:
 
-- **S1** remove gdsfactory's CLI, installers and watcher (gdsf has its own);
+- **S1** remove gdsfactory9's CLI, installers and watcher (gdsfactory10 has its own);
 - **S2–S5** build the **PDK** and the **layer stack / views / processes**, with
   `gf.gpdk` and `gf.generic_tech` aliased onto the demo project for now;
 - **S6** the KLayout DRC/LVS runners;

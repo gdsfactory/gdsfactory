@@ -33,7 +33,7 @@ __all__ = [
 ]
 
 nm = 1e-3
-"""One nanometer, in the micron units gdsf geometry uses."""
+"""One nanometer, in the micron units gdsfactory10 geometry uses."""
 
 
 def _rotate(vector, rotation_matrix):
@@ -297,7 +297,7 @@ def add_pin_path(
     x1, y1 = cx + ca * pin_length / 2, cy + sa * pin_length / 2
     half = port.width / 2
     # A pin is a `width`-wide rectangle along the port direction: drawn as a
-    # polygon so it shows in `get_polygons` (gdsf's reader keeps a `Path` element
+    # polygon so it shows in `get_polygons` (gdsfactory10's reader keeps a `Path` element
     # as a path, which the polygon reader does not render).
     px, py = -sa * half, ca * half
     component.add_polygon(

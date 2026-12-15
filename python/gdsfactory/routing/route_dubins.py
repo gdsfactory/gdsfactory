@@ -351,7 +351,7 @@ def route_dubins(
     else:
         component.record_route_connect(port1, port2)
     # gdsfactory's `route_dubins` returns a route carrying its placed
-    # references and length; gdsf's is the spine view with them attached.
+    # references and length; gdsfactory10's is the spine view with them attached.
     import numpy as np
 
     from .route_bundle import _route

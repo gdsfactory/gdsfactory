@@ -1,5 +1,5 @@
 #: `mzi1x2_2x2_heater` is implemented at `gdsfactory.components.mzis.mzi`
-#: (its upstream home); re-export it lazily so importing this module does not
+#: (its gdsfactory9 home); re-export it lazily so importing this module does not
 #: pull the whole mzis category.
 __all__ = ["mzi1x2_2x2_heater"]
 

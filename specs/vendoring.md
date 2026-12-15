@@ -20,7 +20,7 @@
 ## `vendor/gdsfactory-test-data` — git submodule
 
 - Upstream: <https://github.com/gdsfactory/gdsfactory-test-data>, pinned at
-  commit `3f66cc1`.
+  commit `fcb7008`.
 - Only `gds/` is used: the reference layouts the GDS-reading tests compare
   against. Upstream's `sp/` holds filenames that differ only by case, which a
   case-insensitive filesystem (macOS) cannot check out cleanly, so a sparse

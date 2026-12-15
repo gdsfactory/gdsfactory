@@ -9,7 +9,7 @@ use std::process::Command;
 /// It runs **in the project root**, never in the caller's working directory:
 /// `python -m …` puts the working directory first on `sys.path`, so a child that
 /// inherited the host's would import whatever sits there ahead of the project's
-/// environment. Started from a gdsf checkout (whose root holds a `gdsfactory`
+/// environment. Started from a gdsfactory10 checkout (whose root holds a `gdsfactory`
 /// link to the SDK source) the host then ran a **different SDK** than the
 /// project's `.venv` installs — and two SDKs read one project's tech two ways,
 /// so they stored its artifacts under two contexts.

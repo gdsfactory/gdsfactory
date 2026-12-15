@@ -188,8 +188,8 @@ fn finds_the_demo_pcells_with_locations_and_params() {
                 variadic: false,
             },
             Param {
-                // Upstream declares this inside `**kwargs: Unpack[ExtrusionPorts]`;
-                // gdsf names the field explicitly.
+                // gdsfactory9 declares this inside `**kwargs: Unpack[ExtrusionPorts]`;
+                // gdsfactory10 names the field explicitly.
                 name: "port_type".to_owned(),
                 annotation: None,
                 default: Some("None".to_owned()),

@@ -365,7 +365,7 @@ def test_triage_netlist_comparison_and_live_check(tmp_path: Path) -> None:
 
     assert by_name["straight"]["bucket"] == "accepted"
     assert by_name["straight"]["checks"]["netlist"]["status"] == "accepted"
-    assert "nets: gdsf 0 vs ref 1" in by_name["straight"]["checks"]["netlist"]["reason"]
+    assert "nets: gdsfactory10 0 vs ref 1" in by_name["straight"]["checks"]["netlist"]["reason"]
 
 
 def test_triage_all_cells_no_blindspots(tmp_path: Path) -> None:
@@ -412,12 +412,12 @@ def test_triage_all_cells_no_blindspots(tmp_path: Path) -> None:
                 "loop_mirror": {
                     "status": "differs",
                     "instances_match": True,
-                    "reason": "instances match (7), ports match (1), nets: gdsf 0 vs ref 7",
+                    "reason": "instances match (7), ports match (1), nets: gdsfactory10 0 vs ref 7",
                 },
                 "mmi1x2": {
                     "status": "differs",
                     "instances_match": False,
-                    "reason": "instances: gdsf 3 vs ref 0, ports match (3), nets: gdsf 2 vs ref 0",
+                    "reason": "instances: gdsfactory10 3 vs ref 0, ports match (3), nets: gdsfactory10 2 vs ref 0",
                 },
             },
         ),
@@ -661,7 +661,7 @@ def test_triage_scan_and_update_mirrors(tmp_path: Path) -> None:
                 "path": "gdsfactory.sample_mod.foo",
                 "alternative": {"other_arg": "x"},
                 "pending": [],
-                "removed": {"old_arg": "not supported in gdsf"},
+                "removed": {"old_arg": "not supported in gdsfactory10"},
                 "review": [],
                 "adds": [],
             },
@@ -672,7 +672,7 @@ def test_triage_scan_and_update_mirrors(tmp_path: Path) -> None:
         assert res["state"]["summary"]["mirrors_diverged"] == 1
 
         updated_src = mod_path.read_text(encoding="utf-8")
-        assert "not supported in gdsf" in updated_src
+        assert "not supported in gdsfactory10" in updated_src
         assert "alternative=" in updated_src
         assert "def foo(x=1):" in updated_src
 
@@ -692,7 +692,7 @@ def test_triage_scan_and_update_mirrors(tmp_path: Path) -> None:
 
 
 def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) -> None:
-    """scan_mirrors extracts full local signatures and resolves upstream v9.51.0 metadata."""
+    """scan_mirrors extracts full local signatures and resolves gdsfactory9 v9.51.0 metadata."""
     ws = _seed_workspace(tmp_path)
 
     # Local mirrored module with multiline typed signature, re-export, and class method.
@@ -720,7 +720,7 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
         encoding="utf-8",
     )
 
-    # Seed an offline cached upstream v9.51.0 tree inside the temp workspace.
+    # Seed an offline cached gdsfactory9 v9.51.0 tree inside the temp workspace.
     up_pkg = ws / "target/triage/upstream-v9.51.0/gdsfactory"
     (up_pkg / "pkg").mkdir(parents=True)
     (up_pkg / "sample_mod.py").write_text(
@@ -729,14 +729,14 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
         '    label: str = "WG",\n'
         '    legacy: bool = False,\n'
         ') -> int:\n'
-        '    """Upstream foo docstring.\n\n'
+        '    """gdsfactory9 foo docstring.\n\n'
         '    Args:\n'
         '        legacy: old flag.\n'
         '    """\n'
         '    return x\n\n'
         'class Widget:\n'
         '    def activate(self, force: bool = False) -> None:\n'
-        '        """Upstream activate docstring."""\n',
+        '        """gdsfactory9 activate docstring."""\n',
         encoding="utf-8",
     )
     (up_pkg / "pkg/__init__.py").write_text(
@@ -745,7 +745,7 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
     )
     (up_pkg / "pkg/impl.py").write_text(
         'def reexported(a: float = 0.0) -> float:\n'
-        '    """Upstream re-exported helper."""\n'
+        '    """gdsfactory9 re-exported helper."""\n'
         '    return a\n',
         encoding="utf-8",
     )
@@ -764,7 +764,7 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
         'def activate(self, force: bool = False) -> None'
     )
 
-    # Upstream v9.51.0 link, signature, and docstring resolved for direct, method, and re-export.
+    # gdsfactory9 v9.51.0 link, signature, and docstring resolved for direct, method, and re-export.
     up_foo = by_path["gdsfactory.sample_mod.foo"]["upstream"]
     assert up_foo is not None
     assert up_foo["tag"] == "v9.51.0"
@@ -772,14 +772,14 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
     assert up_foo["line"] == 1
     assert up_foo["url"] == "https://github.com/gdsfactory/gdsfactory/blob/v9.51.0/gdsfactory/sample_mod.py#L1"
     assert "legacy: bool = False" in up_foo["signature"]
-    assert "Upstream foo docstring." in up_foo["doc"]
+    assert "gdsfactory9 foo docstring." in up_foo["doc"]
 
     up_act = by_path["gdsfactory.sample_mod.Widget.activate"]["upstream"]
     assert up_act is not None
     assert up_act["file"] == "gdsfactory/sample_mod.py"
     assert up_act["line"] == 14
     assert up_act["signature"] == "def activate(self, force: bool = False) -> None"
-    assert up_act["doc"] == "Upstream activate docstring."
+    assert up_act["doc"] == "gdsfactory9 activate docstring."
 
     up_re = by_path["gdsfactory.pkg.reexported"]["upstream"]
     assert up_re is not None
@@ -787,7 +787,7 @@ def test_triage_mirrors_upstream_v951_resolution_and_signatures(tmp_path: Path) 
     assert up_re["line"] == 1
     assert up_re["url"] == "https://github.com/gdsfactory/gdsfactory/blob/v9.51.0/gdsfactory/pkg/impl.py#L1"
     assert up_re["signature"] == "def reexported(a: float = 0.0) -> float"
-    assert up_re["doc"] == "Upstream re-exported helper."
+    assert up_re["doc"] == "gdsfactory9 re-exported helper."
 
     # Local-only helper cleanly returns upstream = None.
     assert by_path["gdsfactory.sample_mod.only_local"]["upstream"] is None
@@ -846,8 +846,8 @@ def test_triage_mirrors_validation_and_overload_resolution(tmp_path: Path) -> No
         "adds": [],
     }
 
-    # Applying `adds` to an argument that exists upstream is rejected.
-    with pytest.raises(ValueError, match="already exists in upstream"):
+    # Applying `adds` to an argument that exists in gdsfactory9 is rejected.
+    with pytest.raises(ValueError, match="already exists in gdsfactory9"):
         triage.update_mirrors_decorator({**base_payload, "adds": ["sliver_tolerance"]}, root=ws)
 
     # Applying `adds` to an argument not in the local signature is rejected.
@@ -855,7 +855,7 @@ def test_triage_mirrors_validation_and_overload_resolution(tmp_path: Path) -> No
         triage.update_mirrors_decorator({**base_payload, "adds": ["upstream_only"]}, root=ws)
 
     # Applying `removed` / `review` to a local-only parameter is rejected.
-    with pytest.raises(ValueError, match="gdsf-only parameter"):
+    with pytest.raises(ValueError, match="gdsfactory10-only parameter"):
         triage.update_mirrors_decorator(
             {**base_payload, "removed": {"local_only": "not needed"}}, root=ws
         )
@@ -873,13 +873,13 @@ def test_triage_mirrors_validation_and_overload_resolution(tmp_path: Path) -> No
             root=ws,
         )
 
-    # Applying `removed` to an upstream arg still in local signature + `adds` to local-only arg
+    # Applying `removed` to a gdsfactory9 arg still in local signature + `adds` to local-only arg
     # + `type_divergence` on shared param & return + `review` dict with recommendation succeeds!
     changed = triage.update_mirrors_decorator(
         {
             **base_payload,
-            "removed": {"sliver_tolerance": "not supported in gdsf"},
-            "review": {"upstream_only": "removed: unused upstream flag"},
+            "removed": {"sliver_tolerance": "not supported in gdsfactory10"},
+            "review": {"upstream_only": "removed: unused gdsfactory9 flag"},
             "type_divergence": {
                 "ref_file": "PathType vs kdb.Layout",
                 "return": "DiffResult vs bool",
@@ -890,15 +890,15 @@ def test_triage_mirrors_validation_and_overload_resolution(tmp_path: Path) -> No
     )
     assert changed == ["python/gdsfactory/sample_mod.py"]
     src = local_mod.read_text(encoding="utf-8")
-    assert '"sliver_tolerance": "not supported in gdsf"' in src
-    assert '"upstream_only": "removed: unused upstream flag"' in src
+    assert '"sliver_tolerance": "not supported in gdsfactory10"' in src
+    assert '"upstream_only": "removed: unused gdsfactory9 flag"' in src
     assert 'type_divergence={' in src
     assert '"return": "DiffResult vs bool"' in src
     assert 'adds=("local_only",)' in src
 
     # Rescan picks up review recommendations and type_divergence cleanly.
     rescanned = triage.scan_mirrors(ws)[0]
-    assert rescanned["review"] == {"upstream_only": "removed: unused upstream flag"}
+    assert rescanned["review"] == {"upstream_only": "removed: unused gdsfactory9 flag"}
     assert rescanned["type_divergence"] == {
         "ref_file": "PathType vs kdb.Layout",
         "return": "DiffResult vs bool",
@@ -933,7 +933,7 @@ def test_triage_args_resolve_component_markers_at_any_depth() -> None:
 
 
 def test_triage_args_feed_both_sides() -> None:
-    """Every cell in `triage_args.toml` builds with its arguments, and upstream gets the same."""
+    """Every cell in `triage_args.toml` builds with its arguments, and gdsfactory9 gets the same."""
     import gdsfactory as gf
 
     table = triage.load_triage_args()
@@ -965,7 +965,7 @@ def test_triage_label_only_diff_reason_and_export(tmp_path: Path) -> None:
     _, res = triage._diff_gds_worker(("demo", str(ref_gds), str(ours_gds)))
     assert res["status"] == "differs"
     assert res["xor_area"] == 0.0
-    assert res["reason"] == "labels only (geometry identical): 2 only in gdsf on 206/0"
+    assert res["reason"] == "labels only (geometry identical): 2 only in gdsfactory10 on 206/0"
 
     label_diff = triage._compare_labels(read_top_cell(str(ref_gds)), read_top_cell(str(ours_gds)))
     assert label_diff["differs"] is True
@@ -990,7 +990,7 @@ def test_triage_label_only_diff_reason_and_export(tmp_path: Path) -> None:
         }
     )
     assert exp["status"] == "differs"
-    assert exp["reason"] == "labels only (geometry identical): 2 only in gdsf on 206/0"
+    assert exp["reason"] == "labels only (geometry identical): 2 only in gdsfactory10 on 206/0"
 
     payload = json.loads(cell_json.read_text(encoding="utf-8"))
     assert payload["has_differences"] is True

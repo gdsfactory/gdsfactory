@@ -30,7 +30,7 @@ pub enum EncodeError {
     #[error("truncated cell encoding")]
     Truncated,
     /// The leading magic bytes did not match.
-    #[error("not a gdsf cell encoding")]
+    #[error("not a gdsfactory10 cell encoding")]
     BadMagic,
     /// An element kind byte was not recognised.
     #[error("unknown element kind {0}")]

@@ -48,7 +48,7 @@ fn route(module: &str) -> Option<&'static str> {
         "kfactory" => Some("gdsfactory.kf"),
         "kfactory.kdb" => Some("gdsfactory.kdb"),
         "klayout.db" => Some("gdsfactory.kdb"),
-        // The legacy extension package's import root is `gdsfactoryplus`; the gdsfactory-9 `gdsfactoryplus.core.shared` path
+        // The legacy extension package's import root is `gdsfactoryplus`; the gdsfactory9 `gdsfactoryplus.core.shared` path
         // is gone.
         //
         "gdsfactoryplus.core.shared" => Some("gdsfactoryplus"),
@@ -56,7 +56,7 @@ fn route(module: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether `module` names an engine gdsf does not depend on at all.
+/// Whether `module` names an engine gdsfactory10 does not depend on at all.
 #[must_use]
 fn is_engine(module: &str) -> bool {
     matches!(module.split('.').next(), Some("kfactory" | "klayout"))

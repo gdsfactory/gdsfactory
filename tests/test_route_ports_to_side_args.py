@@ -1,5 +1,5 @@
 """gdsfactory's `route_ports_to_side`/`_x`/`_y` hand their `**kwargs` to each
-port's `route_bundle` call; gdsf forwards the ones `route_bundle` honors."""
+port's `route_bundle` call; gdsfactory10 forwards the ones `route_bundle` honors."""
 
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ gap. gdsfactory10 keeps geometry on the grid by default, and its `snap` helpers 
 check and reason about that in Python before a layout is written.
 
 The blocks on this page run in your browser: each one is executed by CPython in
-WebAssembly with the real `gdsf` extension, sharing one namespace top to bottom.
+WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
 
 ## Rounding to the grid
@@ -130,7 +130,7 @@ c.plot()
 ```
 
 gdsfactory10 snaps the second waveguide to the grid, so zoomed in the two
-overlap or leave a one-nanometre notch where the rotation met the grid. GDSF
+overlap or leave a one-nanometre notch where the rotation met the grid. gdsfactory10
 looks at the kind of transform instead: a reference rotated by a
 non-Manhattan angle keeps its origin unrounded, and so does anything
 connected to its ports, so the same code joins exactly. The connected

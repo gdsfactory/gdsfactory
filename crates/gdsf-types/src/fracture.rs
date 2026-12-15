@@ -3,7 +3,7 @@
 //! A GDS `XY` record holds at most [`MAX_XY_POINTS_PER_RECORD`] points, and
 //! GDSII has no standard way to carry one boundary across several records. A
 //! boundary with more points is therefore written as several boundaries that
-//! each fit (gdsf#1070): the
+//! each fit (gdsfactory10#1070): the
 //! ring is cut along a vertical or horizontal line, each side clipped to its
 //! half-plane, and a side still too large is cut again.
 //!

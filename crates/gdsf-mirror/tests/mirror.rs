@@ -73,6 +73,27 @@ fn check_reports_a_missing_name_and_clears_when_bound() {
 }
 
 #[test]
+fn lazy_exports_unpack_dictionary_keys_and_category_names() {
+    let original = TempDir::new().unwrap();
+    let mirror = TempDir::new().unwrap();
+    write(
+        original.path(),
+        "__init__.py",
+        "bend = 1\nbends = 2\nmissing = 3\n",
+    );
+    write(
+        mirror.path(),
+        "__init__.py",
+        "_cells = {'bend': 'missing'}\n_categories = ('bends',)\n__all__ = [*_cells, *_categories]\n",
+    );
+    let report = check(original.path(), mirror.path());
+    assert_eq!(
+        report.missing_names,
+        vec![("__init__.py".into(), "missing".into())]
+    );
+}
+
+#[test]
 fn a_top_level_removed_call_satisfies_the_check() {
     let gdsfactory = TempDir::new().unwrap();
     write(gdsfactory.path(), "config.py", "CONF = 1\n");
@@ -206,9 +227,9 @@ fn every_mirrored_parameter_must_be_classified() {
 
 #[test]
 fn an_upstream_unpack_typed_dict_makes_its_fields_shared() {
-    // gdsfactory accepts `**kwargs: Unpack[PortKwargs]`; gdsf names the fields
+    // gdsfactory9 accepts `**kwargs: Unpack[PortKwargs]`; gdsfactory10 names the fields
     // explicitly instead of a bag, so they are
-    // **shared**, not extras — the checker must read upstream's `Unpack[...]`.
+    // **shared**, not extras — the checker must read gdsfactory9's `Unpack[...]`.
     let gdsfactory = TempDir::new().unwrap();
     write(
         gdsfactory.path(),
@@ -233,7 +254,7 @@ fn a_removed_or_reviewed_argument_is_classified() {
     write(
         gdsf.path(),
         "m.py",
-        "@mirrors(\"gdsfactory.m.f\", removed={\"b\": \"gdsf refuses it\"}, review=(\"d\",))\ndef f(a):\n    pass\n",
+        "@mirrors(\"gdsfactory.m.f\", removed={\"b\": \"gdsfactory10 refuses it\"}, review=(\"d\",))\ndef f(a):\n    pass\n",
     );
     let report = check(gdsfactory.path(), gdsf.path());
     assert!(report.param_issues.is_empty(), "{report:?}");
@@ -325,7 +346,7 @@ fn kwargs_forwarding_accepts_the_callees_unfilled_arguments() {
 
 #[test]
 fn a_mirrored_gdsf_callable_with_kwargs_is_reported() {
-    // No gdsf callable takes a `**kwargs` pass-through, even
+    // No gdsfactory10 callable takes a `**kwargs` pass-through, even
     // when everything it forwards would be classified.
     let gdsfactory = TempDir::new().unwrap();
     write(gdsfactory.path(), "m.py", "def f(a, d):\n    pass\n");
@@ -426,10 +447,9 @@ fn review_dict_and_type_divergence_are_parsed_and_checked() {
     );
     let report = check(gdsfactory.path(), gdsf.path());
     assert!(
-        report
-            .param_issues
-            .iter()
-            .any(|i| i.kind == "stale type_divergence (not a gdsf parameter)" && i.name == "ghost"),
+        report.param_issues.iter().any(|i| i.kind
+            == "stale type_divergence (not a gdsfactory10 parameter)"
+            && i.name == "ghost"),
         "{report:?}"
     );
 }

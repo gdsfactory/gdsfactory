@@ -197,4 +197,4 @@ materials_index = {
     "sin": Material("sin", wavelengths, refractive_indices_nitride),
 }
 """A material name to its refractive-index **data**, as gdsfactory's
-(`gdsf._gdsf.Material`)."""
+(`gdsfactory._gdsf.Material`)."""

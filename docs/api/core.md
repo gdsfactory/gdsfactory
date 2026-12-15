@@ -14,7 +14,7 @@ def cell(_func: Callable[..., Component] | None = None, /, *, check_ports: bool 
 
 Declare a parametric cell.
 
-Use `@gdsf.cell` or `@gdsf.cell(symbol="mmi1x2")`. `symbol` names an SVG in
+Use `@gdsfactory.cell` or `@gdsfactory.cell(symbol="mmi1x2")`. `symbol` names an SVG in
 the embedded symbol library (for example `straight`, `bend`, `mmi1x2`); the
 schematic editor draws it and anchors the realized ports to its stubs.
 
@@ -25,7 +25,7 @@ it, and an annotated layout view compares the realized layout against it.
 compatibility and ignored: gdsfactory10's store owns resolution.
 
 `tags` are descriptive labels recorded with the definition (gdsfactory9's
-`tags`); `gdsf.factories_by_tag` selects the cells that carry one. Tags are
+`tags`); `gdsfactory.factories_by_tag` selects the cells that carry one. Tags are
 presentation metadata, never part of the content key, so changing them does
 not rebuild a cell. `tags=None` is accepted as no tags.
 
@@ -189,15 +189,17 @@ def xsection(func: Callable[..., CrossSection] | None = None, *, name: Annotated
 
 Declare a cross-section factory.
 
-Use `@gdsf.xsection` on a function that returns a `gdsf.CrossSection`.
+Use `@gdsfactory.xsection` on a function that returns a `gdsfactory.CrossSection`.
 The function may take parameters (for example `width`), so a component can
 reuse a named profile at the width it needs:
 
-    @gdsf.xsection
-    def strip(width=0.5):
-        return gdsf.CrossSection("strip", [((1, 0), -width / 2, width / 2)])
+    import gdsfactory as gf
 
-    gdsf.extrude(component, strip(width=0.3), points)
+    @gf.xsection
+    def strip(width=0.5):
+        return gf.CrossSection("strip", [((1, 0), -width / 2, width / 2)])
+
+    gf.extrude(component, strip(width=0.3), points)
 
 The factory is a **definition** and a call returns a profile **realization**
 of it at the call's parameters. The decorator registers the
@@ -219,6 +221,8 @@ Returns:
     - **gdsfactory10 additions:** `name`
 
 ```gdsf
+import gdsfactory as gf
+
 import gdsfactory as gf
 
 @gf.xsection
@@ -243,7 +247,7 @@ Show a component (or a `.gds` path).
 `target` picks where. `"gdsf"` (the default) shows a store-backed component
 in a running host application on the same store when one answers,
 and otherwise opens the standalone `gdsf-viewer` on a temporary layout;
-`"klayout"` streams to KLayout through `gdsf.klayout_sync`; `"matplotlib"`
+`"klayout"` streams to KLayout through `gdsfactory.klayout_sync`; `"matplotlib"`
 renders the layout and shows it in a matplotlib window, importing
 matplotlib only then (it is never a gdsfactory10 dependency).
 

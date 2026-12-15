@@ -30,7 +30,7 @@ impl Material {
     }
 
     /// The index at `wav`, interpolated linearly **outside** the range as its
-    /// endpoints, exactly as `np.interp` (the behaviour gdsf's PDK relied on).
+    /// endpoints, exactly as `np.interp` (the behaviour gdsfactory10's PDK relied on).
     #[must_use]
     pub fn index_at(&self, wav: f64) -> f64 {
         let (Some(first), Some(last)) = (self.wavelengths.first(), self.wavelengths.last()) else {

@@ -1,6 +1,6 @@
 import pytest
 A_METAL_PROFILE_HAS_NO_BEND = (
-    "gdsf's `CrossSection`/`Port` carry no electrical kind, so a "
+    "gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so a "
     "metal or multi-section profile's ports are `optical` and the route "
     "defaults to `bend_euler`; gdsfactory picks the profile's bend "
     "(`wire_corner`/`wire_corner_sections`) — a profile-model re-model"

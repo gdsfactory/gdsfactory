@@ -16,7 +16,7 @@ def text_freetype(text='a', size=10.0, justify='left', font=None, layer='WG', la
 
     Notes:
         `text_freetype`: real glyph outlines, rendered in Rust
-        (`gdsf.text_freetype`) and hole-cut the way gdsfactory9's `_get_glyph` does. `font` is a path to a TrueType font; `None` uses
+        (`gdsfactory.text_freetype`) and hole-cut the way gdsfactory9's `_get_glyph` does. `font` is a path to a TrueType font; `None` uses
         the bundled public-domain OCR-A, standing in for gdsfactory9's
         proprietary default (`PATH.font_ocr`). `layers` draws it
         on each of those layers.

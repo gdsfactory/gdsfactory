@@ -4,7 +4,7 @@ gdsfactory10 is Rust-native and does not depend on klayout, so most of
 ``gdsfactory.kdb`` is a namespace stub whose every use raises a
 ``MigrationError``. The **simple value types** are the exception: ``Box``/``DBox``, ``Trans``/``DTrans``, ``Point``/
 ``DPoint`` and ``Polygon``/``DPolygon`` carry no engine, gdsfactory10 already models
-the transform, and a gdsfactory-9 PDK constructs them constantly.
+the transform, and a gdsfactory9 PDK constructs them constantly.
 
 They are a compatibility tier, not mirror re-exports, and they return the plain
 values gdsfactory10's APIs take — a tuple or a list of points, not a klayout object with
