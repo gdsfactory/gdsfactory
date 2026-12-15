@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directories: ["/", "/bench", "/ported", "/upstream"]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    # The oracle must stay at the version recorded in the compatibility ledger.
+    ignore:
+      - dependency-name: gdsfactory
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

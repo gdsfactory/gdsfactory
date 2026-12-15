@@ -72,6 +72,8 @@ For processes requiring an NDA, see the
 
 ## Learn and contribute
 
+See [Contributing](docs/contributing.md) for setup and the [Code of Conduct](docs/code_of_conduct.md) for community guidelines.
+
 - [Documentation](https://gdsfactory.github.io/gdsfactory/) · [Video tutorials](https://www.youtube.com/@gdsfactory/playlists) · [Photonics training](https://gdsfactory.github.io/gdsfactory-photonics-training/)
 - [GitHub Discussions](https://github.com/gdsfactory/gdsfactory/discussions) · [Google Group](https://groups.google.com/g/gdsfactory) · [LinkedIn](https://www.linkedin.com/company/gdsfactory)
 - [Report a bug](https://github.com/gdsfactory/gdsfactory/issues) or contribute a fix, an example or a documentation improvement. See [Testing](TESTING.md) to get started.

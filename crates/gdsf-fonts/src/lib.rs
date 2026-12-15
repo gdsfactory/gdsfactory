@@ -72,7 +72,10 @@ mod tests {
             assert!(!glyph.polygons.is_empty(), "{character:?} draws nothing");
             assert!(glyph.advance > 0.0, "{character:?} does not advance");
             for point in glyph.polygons.iter().flatten() {
-                assert!(point[1].is_finite() && point[1].abs() < 10.0, "{character:?}");
+                assert!(
+                    point[1].is_finite() && point[1].abs() < 10.0,
+                    "{character:?}"
+                );
             }
         }
     }

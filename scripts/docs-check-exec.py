@@ -97,7 +97,10 @@ def check(path: pathlib.Path, *, verbose: bool = False) -> bool:
     os.environ.setdefault("MPLBACKEND", "Agg")
     captured: list = []
     _install_ipython_shim(captured)
-    namespace: dict = {"__name__": "__main__"}
+    # PDK lookups resolve decorated factories by module and attribute.
+    page = types.ModuleType("_gdsf_page")
+    sys.modules[page.__name__] = page
+    namespace = vars(page)
     workdir = pathlib.Path(tempfile.gettempdir()) / "gdsf-docs-check" / path.stem
     workdir.mkdir(parents=True, exist_ok=True)
     _stage_page_files(text, workdir)

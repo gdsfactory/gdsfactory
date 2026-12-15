@@ -343,8 +343,8 @@ def route_sharp(
         import gdsfactory as gf
 
         c = gf.Component()
-        c1 = c << gf.components.pad(port_orientation=None)
-        c2 = c << gf.components.pad(port_orientation=None)
+        c1 = c << gf.components.pad()
+        c2 = c << gf.components.pad()
 
         c2.movex(400)
         c2.movey(-200)

@@ -149,6 +149,10 @@ nav = [
       { "Name index" = "migration/name-index.md" },
     ] },
   ] },
+  { "Community" = [
+    { "Contributing" = "contributing.md" },
+    { "Code of conduct" = "code_of_conduct.md" },
+  ] },
   { "Benchmarks" = "/gdsfactory/benchmarks/" },
   { "Parity status" = "/gdsfactory/status/" },
   { "Version 9 (archived)" = "/gdsfactory/9/" },

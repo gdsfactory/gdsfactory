@@ -72,7 +72,7 @@ distance the SDK measures.
 ```gdsf
 r = routes[0]
 print(f"backbone: {r.length:.0f} dbu")
-print(f"vertices: {r.tolist()}")
+print(f"vertices: {r.points.tolist()}")
 ```
 
 Instead of a cross-section you can name the layer and width directly; the route

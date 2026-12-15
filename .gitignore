@@ -6,6 +6,29 @@ __pycache__/
 .ipynb_checkpoints/
 docs/assets/wasm/
 scratch/
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+.coverage
+.coverage.*
+/coverage.xml
+/junit.xml
+/htmlcov/
+
+# Keep generated layouts out of commits, not intentional regression fixtures.
+*.gds
+*.gds2
+*.gdsii
+*.oas
+*.oasis
+!tests/**/*.gds
+!tests/**/*.oas
+!ported/tests/**/*.gds
+!ported/tests/**/*.oas
+!crates/*/tests/fixtures/**/*.gds
+!crates/*/tests/fixtures/**/*.oas
 
 # Maturin editable-build artifact: `_gdsf*.so` on Unix, `_gdsf*.pyd` on Windows.
 python/gdsfactory/_gdsf*.so

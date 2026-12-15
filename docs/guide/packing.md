@@ -117,9 +117,8 @@ shapes, pre-pack a few dozen at a time and pack the resulting bins again.
 
 ## Labelling packed shapes
 
-`gf.pack` accepts a `text` argument, but its shelf packer does not honour it —
-packing decides where each shape lands, so a label has to be placed after the
-fact. `Component.add_label` annotates geometry without adding anything to the
+Pass a text factory to `gf.pack` for [physical labels](mask.md). By contrast,
+`Component.add_label` annotates geometry without adding anything to the
 mask; label each placed shape at its centre to identify it:
 
 ```gdsf

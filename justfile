@@ -193,4 +193,3 @@ benchmarks-site records="benchmarks" out="benchmarks-site":
 benchmarks-site-serve dir="benchmarks-site" port="8083":
     @echo 'Benchmarks: http://127.0.0.1:{{port}}/'
     uv run python -m http.server {{port}} --directory {{dir}}
-

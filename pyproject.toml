@@ -4,6 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "gdsfactory"
+authors = [{ name = "gdsfactory community", email = "contact@gdsfactory.com" }]
 version = "10.0.0rc2"
 description = "A Python SDK for chip layout design with a Rust core"
 # The package's own minimal page; the repository root README (which describes
@@ -23,6 +24,12 @@ dependencies = [
     "pyyaml>=6.0",
 ]
 
+[project.urls]
+Documentation = "https://gdsfactory.github.io/gdsfactory/"
+Source = "https://github.com/gdsfactory/gdsfactory"
+Issues = "https://github.com/gdsfactory/gdsfactory/issues"
+Migration = "https://gdsfactory.github.io/gdsfactory/migration/gdsfactory9-to-gdsfactory10/"
+
 [dependency-groups]
 dev = [
     "attrs>=23",
@@ -33,6 +40,7 @@ dev = [
     "maturin>=1.15",
     "pydantic>=2",
     "pytest>=8",
+    "pytest-cov>=6",
     "pytest-regressions>=2",
     # Runs the SDK suite in parallel (`pytest -n <workers>`); `tests/conftest.py`
     # gives each worker its own store.
@@ -77,6 +85,11 @@ python-version = "3.12"
 
 [tool.ty.src]
 exclude = ["vendor"]
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["python/gdsfactory"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

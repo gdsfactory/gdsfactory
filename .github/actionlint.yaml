@@ -1,0 +1,11 @@
+self-hosted-runner:
+  labels:
+    - blacksmith-8vcpu-ubuntu-2404
+    - blacksmith-8vcpu-ubuntu-2404-arm
+    - blacksmith-6vcpu-macos-15
+    - blacksmith-8vcpu-windows-2025
+paths:
+  .github/workflows/test.yml:
+    # actionlint 1.7.12 predates the GitHub coverage upload permission.
+    ignore:
+      - 'unknown permission scope "code-quality"'

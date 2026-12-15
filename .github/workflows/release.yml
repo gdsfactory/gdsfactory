@@ -212,3 +212,30 @@ jobs:
           TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
           TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
         run: twine upload --non-interactive dist/*.whl
+
+  github-release:
+    needs: publish-pypi
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-notes
+    steps:
+      - name: Publish only the matching verified tag after PyPI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=false
+          if [[ "$TAG" =~ (a|b|rc)[0-9]+$ ]]; then prerelease=true; fi
+          # A prerelease must never consume or rename the stable draft.
+          state=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+          case "$state" in
+            true) gh release edit "$TAG" --draft=false --prerelease="$prerelease" ;;
+            false) echo "Release already published" ;;
+            "") gh release create "$TAG" --verify-tag --generate-notes --prerelease="$prerelease" ;;
+            *) exit 1 ;;
+          esac

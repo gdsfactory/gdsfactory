@@ -59,7 +59,7 @@ anchored on an edge, so a human can tell the dies apart under a microscope:
 ```gdsf
 mask_labeled = gf.pack(
     sweep,
-    text="text_rectangular",
+    text=gf.components.text_rectangular,
     text_anchors=("cw",),
     text_prefix="R",
 )[0]

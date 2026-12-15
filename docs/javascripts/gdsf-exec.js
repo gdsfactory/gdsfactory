@@ -79,7 +79,10 @@ def _install_matplotlib_shim():
 
 _install_ipython_shim()
 
-_namespace = {"__name__": "__main__", "__builtins__": __builtins__}
+# Keep definitions importable by qualified name, as in docs-check-exec.py.
+_page = types.ModuleType("_gdsf_page")
+sys.modules[_page.__name__] = _page
+_namespace = vars(_page)
 
 
 def _gdsf_run(source, filename):

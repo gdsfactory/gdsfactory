@@ -1,4 +1,35 @@
+exclude: '^(vendor/|docs/javascripts/vendor/|python/gdsfactory/_gdsf\.pyi$)'
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-json
+      - id: check-yaml
+        # Circuit templates can contain Jinja tags before rendering.
+        exclude: '\.pic\.yml$'
+      - id: check-toml
+      - id: debug-statements
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        # Do not rewrite imported fixtures and artwork.
+        exclude: '^(crates/[^/]+/tests/(fixtures/|bench\.txt$)|crates/gdsf-types/symbols/)'
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      - id: codespell
+        files: '\.(md|rst|txt)$'
+        args: ['-L', 'te,ba,nd,ro,tha,unparseable']
   - repo: https://github.com/kynan/nbstripout
     rev: 0.7.1
     hooks:
@@ -17,6 +48,12 @@ repos:
         exclude: '^vendor/|^python/gdsfactory/_gdsf\.pyi$'
   - repo: local
     hooks:
+      - id: rustfmt
+        name: cargo fmt
+        language: system
+        entry: cargo fmt --all --check
+        files: '\.rs$'
+        pass_filenames: false
       - id: no-decision-records
         name: no decision-record citations
         description: >-

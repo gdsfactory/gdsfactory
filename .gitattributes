@@ -11,6 +11,9 @@
 # Binary files: keep them out of text conversion and diffs.
 *.gds binary
 *.gdsii binary
+*.gds2 binary
+*.oas binary
+*.oasis binary
 *.png binary
 *.jpg binary
 *.jpeg binary

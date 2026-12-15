@@ -68,6 +68,20 @@ does not request an OIDC token, and no PyPI Trusted Publisher registration is
 required. The protected GitHub `pypi` environment gates approval independently
 of this authentication method.
 
+## Release notes and repository maintenance
+
+Release Drafter maintains categorized stable notes on pushes to main and
+manual dispatch from main. During prerelease development the target is
+the package version without its prerelease suffix, not a bump from the
+previous stable major. After a successful tag-only PyPI upload, a separate
+job publishes the matching GitHub draft or generates notes for that exact
+tag. Alpha, beta and RC tags are prereleases and leave the stable draft
+alone. Normal draft updates never publish.
+
+Dependabot checks the Cargo workspace, the four uv projects and GitHub
+Actions monthly with a seven-day cooldown. The gdsfactory9 oracle version
+is deliberately pinned and is not upgraded by Dependabot.
+
 ## Documentation deployment
 
 `Bench & Docs` (`.github/workflows/docs.yml`) builds on `main`, `v*` tags,
