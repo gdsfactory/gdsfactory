@@ -9,6 +9,7 @@ aspirational; it changes in the same commit as the behaviour it describes.
 - [`workspace.md`](workspace.md) — the crates, how they depend on each other, and
   the build profiles.
 - [`testing.md`](testing.md) — the test suites and how to run them.
+- [`semver.md`](semver.md) — the SDK API compatibility checks and release baseline.
 - [`tooling.md`](tooling.md) — the toolchain and the per-crate tools.
 - [`benchmark.md`](benchmark.md) — the SDK's own benchmark, tracked over history.
 - [`parity.md`](parity.md) — parity tracking: one source per metric, the

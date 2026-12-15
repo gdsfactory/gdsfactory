@@ -1,0 +1,63 @@
+name: SDK semver
+
+on:
+  pull_request:
+  push:
+    branches: [gdsfactory-next]
+    tags: ["sdk-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust public API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test version policy
+        run: python3 -m unittest discover -s scripts -p test_semver_policy.py
+      - id: policy
+        run: python3 scripts/semver-policy.py
+      - name: Select Rust library crates
+        id: packages
+        if: steps.policy.outputs.check == 'true'
+        run: |
+          cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; m = json.load(sys.stdin); print("packages=" + ",".join(p["name"] for p in m["packages"] if p["name"] != "gdsf-python" and any(set(t["kind"]) & {"lib", "rlib", "dylib", "staticlib", "cdylib"} for t in p["targets"])))' >> "$GITHUB_OUTPUT"
+      - name: Check Rust API compatibility
+        if: steps.policy.outputs.check == 'true'
+        uses: obi1kenobi/cargo-semver-checks-action@v2
+        with:
+          baseline-rev: ${{ steps.policy.outputs.baseline }}
+          release-type: minor
+          package: ${{ steps.packages.outputs.packages }}
+          version: 0.52.0
+
+  python:
+    name: Python public API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - id: policy
+        run: python scripts/semver-policy.py
+      - name: Verify native binding stub
+        run: |
+          uv run maturin generate-stubs --out python --features stubs
+          uv run python scripts/pyi-numpy-types.py
+          git diff --exit-code -- python/gdsfactory/_gdsf.pyi
+      - name: Check Python API compatibility
+        if: steps.policy.outputs.check == 'true'
+        env:
+          SEMVER_BASELINE: ${{ steps.policy.outputs.baseline }}
+        run: |
+          uvx --from griffe==2.4.1 griffe check gdsfactory -s python -a "$SEMVER_BASELINE" -X
+          uvx --from griffe==2.4.1 griffe check gdsfactory._gdsf -s python -a "$SEMVER_BASELINE" -X
