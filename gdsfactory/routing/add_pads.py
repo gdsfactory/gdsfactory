@@ -151,7 +151,6 @@ def add_pads_bot(
         auto_taper=auto_taper,
         **kwargs,
     )
-    component_new.add_ref(component)
     component_new.copy_child_info(component)
     return component_new
 
