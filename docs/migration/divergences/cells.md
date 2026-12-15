@@ -30,6 +30,7 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `taper_meander_section` | Rounding | gds | rounding-scale XOR sliver |
 | `component_sequence` | Labels | gds | Named instances in gdsfactory10 generate instance labels ([more](instance-labels.md)) |
 | `awg` | Model | parity | gdsfactory9's arm routing collides and marks error paths on layer 1000; gdsfactory10's router routes |
+| `coupler_adiabatic` | Model | parity | The tapers span length2 and the gaps are edge-to-edge (gdsfactory #4889); v9.51 adds a fixed 10 µm taper and uses a fixed coupling gap. |
 | `cutback_2x2` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_bend` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
 | `cutback_bend180` | Model | gds, parity | gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here ([more](instance-labels.md)) |
@@ -64,4 +65,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-47 cells: 12 rounding, 1 labels, 21 model, 9 netlist, 4 uncomparable.
+48 cells: 12 rounding, 1 labels, 22 model, 9 netlist, 4 uncomparable.

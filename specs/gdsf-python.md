@@ -65,6 +65,9 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   rather than a content address;
   they are generated from the implementations by a script in the development
   repository, which also checks them for staleness.
+- `coupler_adiabatic` measures input, coupling and output separations
+  edge to edge. Its two tapers span `length2`; the zero-length straight
+  sets their gap without adding to the total `length1 + length2 + length3`.
 - `python/gdsfactory/_version.py` — `__version__`, the SDK version, re-exported by
   `__init__.py` as `gf.__version__`; it lives in its own module so a version
   bump rewrites one small file.

@@ -44,6 +44,11 @@ checks = ["gds"]
 reason = "Named instances in gdsfactory10 generate instance labels"
 page = "instance-labels"
 
+[cells.coupler_adiabatic]
+kind = "model"
+checks = ["parity"]
+reason = "The tapers span length2 and the gaps are edge-to-edge (gdsfactory #4889); v9.51 adds a fixed 10 µm taper and uses a fixed coupling gap."
+
 [cells.coupler_bend]
 kind = "rounding"
 checks = ["gds"]
