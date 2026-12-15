@@ -10,7 +10,7 @@
 def si(wav: NDArray[np.float64], wavelengths: list[float] = wavelengths, refractive_index: list[float] = refractive_indices_silicon) -> npt.NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/gpdk/simulation_settings.py:179`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L179)*
+*Source: [`python/gdsfactory/gpdk/simulation_settings.py:178`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L178)*
 
 Silicon's refractive index at `wav` (um), interpolated.
 
@@ -31,7 +31,7 @@ Returns:
 def sin(wav: NDArray[np.float64], wavelengths: list[float] = wavelengths, refractive_index: list[float] = refractive_indices_nitride) -> npt.NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/gpdk/simulation_settings.py:223`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L223)*
+*Source: [`python/gdsfactory/gpdk/simulation_settings.py:222`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L222)*
 
 Nitride's refractive index at `wav` (um), interpolated.
 
@@ -52,7 +52,7 @@ Returns:
 def sio2(wav: NDArray[np.float64], wavelengths: list[float] = wavelengths, refractive_index: list[float] = refractive_indices_oxide) -> npt.NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/gpdk/simulation_settings.py:201`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L201)*
+*Source: [`python/gdsfactory/gpdk/simulation_settings.py:200`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/gpdk/simulation_settings.py#L200)*
 
 Oxide's refractive index at `wav` (um), interpolated.
 

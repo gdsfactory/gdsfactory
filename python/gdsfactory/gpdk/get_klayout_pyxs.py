@@ -6,6 +6,7 @@ The script text is gdsfactory9's; gdsfactory10 takes no KLayout dependency to bu
 
 from __future__ import annotations
 
+from gdsfactory._gdsf import LayerValue
 from gdsfactory.gpdk import LAYER
 
 __all__ = ["get_klayout_pyxs", "nm"]
@@ -13,7 +14,7 @@ __all__ = ["get_klayout_pyxs", "nm"]
 nm = 1e-3
 
 
-def layer_to_string(layer: tuple[int, int]) -> str:
+def layer_to_string(layer: tuple[int, int] | LayerValue) -> str:
     """A layer as KLayout's `layer/datatype` string."""
     return f"{layer[0]}/{layer[1]}"
 
@@ -38,29 +39,29 @@ def get_klayout_pyxs(
     t_m1_oxide: float = 0.6,
     t_m2_oxide: float = 2.0,
     t_m3_oxide: float = 0.5,
-    layer_wg: tuple[int, int] = LAYER.WG,
-    layer_fc: tuple[int, int] = LAYER.SLAB150,
-    layer_rib: tuple[int, int] = LAYER.SLAB90,
-    layer_n: tuple[int, int] = LAYER.N,
-    layer_np: tuple[int, int] = LAYER.NP,
-    layer_npp: tuple[int, int] = LAYER.NPP,
-    layer_p: tuple[int, int] = LAYER.P,
-    layer_pp: tuple[int, int] = LAYER.PP,
-    layer_ppp: tuple[int, int] = LAYER.PPP,
-    layer_PDPP: tuple[int, int] = LAYER.GEP,
-    layer_nitride: tuple[int, int] = LAYER.WGN,
-    layer_Ge: tuple[int, int] = LAYER.GE,
-    layer_GePPp: tuple[int, int] = LAYER.GEP,
-    layer_GeNPP: tuple[int, int] = LAYER.GEN,
-    layer_viac: tuple[int, int] = LAYER.VIAC,
-    layer_viac_slot: tuple[int, int] = LAYER.VIAC,
-    layer_m1: tuple[int, int] = LAYER.M1,
-    layer_mh: tuple[int, int] = LAYER.HEATER,
-    layer_via1: tuple[int, int] = LAYER.VIA1,
-    layer_m2: tuple[int, int] = LAYER.M2,
-    layer_via2: tuple[int, int] = LAYER.VIA2,
-    layer_m3: tuple[int, int] = LAYER.M3,
-    layer_open: tuple[int, int] = LAYER.PADOPEN,
+    layer_wg: tuple[int, int] | LayerValue = LAYER.WG,
+    layer_fc: tuple[int, int] | LayerValue = LAYER.SLAB150,
+    layer_rib: tuple[int, int] | LayerValue = LAYER.SLAB90,
+    layer_n: tuple[int, int] | LayerValue = LAYER.N,
+    layer_np: tuple[int, int] | LayerValue = LAYER.NP,
+    layer_npp: tuple[int, int] | LayerValue = LAYER.NPP,
+    layer_p: tuple[int, int] | LayerValue = LAYER.P,
+    layer_pp: tuple[int, int] | LayerValue = LAYER.PP,
+    layer_ppp: tuple[int, int] | LayerValue = LAYER.PPP,
+    layer_PDPP: tuple[int, int] | LayerValue = LAYER.GEP,
+    layer_nitride: tuple[int, int] | LayerValue = LAYER.WGN,
+    layer_Ge: tuple[int, int] | LayerValue = LAYER.GE,
+    layer_GePPp: tuple[int, int] | LayerValue = LAYER.GEP,
+    layer_GeNPP: tuple[int, int] | LayerValue = LAYER.GEN,
+    layer_viac: tuple[int, int] | LayerValue = LAYER.VIAC,
+    layer_viac_slot: tuple[int, int] | LayerValue = LAYER.VIAC,
+    layer_m1: tuple[int, int] | LayerValue = LAYER.M1,
+    layer_mh: tuple[int, int] | LayerValue = LAYER.HEATER,
+    layer_via1: tuple[int, int] | LayerValue = LAYER.VIA1,
+    layer_m2: tuple[int, int] | LayerValue = LAYER.M2,
+    layer_via2: tuple[int, int] | LayerValue = LAYER.VIA2,
+    layer_m3: tuple[int, int] | LayerValue = LAYER.M3,
+    layer_open: tuple[int, int] | LayerValue = LAYER.PADOPEN,
 ) -> str:
     """The KLayout ``pyxs`` plugin script for the generic cross-section."""
     return f"""

@@ -1,21 +1,23 @@
 """containers.splitter_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
-from gdsfactory import routing
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
+from gdsfactory import routing
 from gdsfactory.component_functions.containers._helpers import _as_component
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["splitter_tree", "switch_tree"]
 
 
 def splitter_tree(
-    coupler="mmi1x2",
-    noutputs=4,
-    spacing=(90.0, 50.0),
-    bend_s="bend_s",
-    bend_s_xsize=0.0,
-    cross_section="strip",
-):
+    coupler: gt.ComponentSpecOrComponent = "mmi1x2",
+    noutputs: int = 4,
+    spacing: tuple[float, float] = (90.0, 50.0),
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    bend_s_xsize: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Tree of power splitters.
 
     Args:
@@ -49,7 +51,7 @@ def splitter_tree(
 
     coupler = _as_component(coupler)
 
-    def by_orientation(orientation):
+    def by_orientation(orientation: float) -> Any:
         key = {
             0: lambda port: -port.y,
             180: lambda port: port.y,
@@ -141,7 +143,11 @@ def splitter_tree(
     return c
 
 
-def switch_tree(*, mzi1x2_2x2_heater, splitter_tree):
+def switch_tree(
+    *,
+    mzi1x2_2x2_heater: gt.ComponentSpecOrComponent,
+    splitter_tree: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """gdsfactory9's `switch_tree`: a `splitter_tree` of `mzi1x2_2x2_heater`s at
     a 500/100 spacing.
 

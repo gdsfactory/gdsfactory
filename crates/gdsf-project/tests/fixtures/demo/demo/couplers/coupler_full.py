@@ -1,22 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.bends.bend_s import bend_s
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="coupler")
 def coupler_full(
-    coupling_length=40.0,
-    dx=10.0,
-    dy=4.8,
-    gap=0.5,
-    dw=0.1,
+    coupling_length: float = 40.0,
+    dx: float = 10.0,
+    dy: float = 4.8,
+    gap: float = 0.5,
+    dw: float = 0.1,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    width=None,
-):
+    width: float | None = None,
+) -> gf.Component:
     """Adiabatic Full coupler.
 
     Design based on asymmetric adiabatic full

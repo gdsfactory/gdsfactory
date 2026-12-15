@@ -7,15 +7,11 @@ drops the Rust fingerprint cache.
 
 from __future__ import annotations
 
-from typing import Annotated
-from gdsfactory._migration import MirrorTypeDivergence
-
-
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Annotated, Any, Iterator
 
 from gdsfactory import _gdsf
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 __all__ = ["clear_cache", "kcl", "temporary_kcl"]
 

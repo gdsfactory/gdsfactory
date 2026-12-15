@@ -1,24 +1,25 @@
 """bends.bend_topic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
+
+__all__ = ["bend_topic", "bend_topic180", "bend_topic_all_angle", "bend_topic_s"]
 
 
 def bend_topic(
-    radius=0.0,
-    angle=90.0,
-    p=0.1,
-    npoints=100,
-    cross_section="strip",
-    layer="",
-    width=0.0,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 0.0,
+    angle: float = 90.0,
+    p: float = 0.1,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    layer: gt.LayerSpec = "",
+    width: float | None = 0.0,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Returns a regular degree Third Order Polynomial Interconnected Circular (TOPIC) bend component.
 
     The implementation follows the description in this publication <https://arxiv.org/html/2411.15025v1>.
@@ -56,16 +57,16 @@ def bend_topic(
 
 
 def _bend_topic(
-    radius=0.0,
-    angle=90.0,
-    p=0.1,
-    npoints=100,
-    cross_section="strip",
-    layer="",
-    width=0.0,
-    allow_min_radius_violation=False,
-    component=None,
-):
+    radius: float | None = 0.0,
+    angle: float = 90.0,
+    p: float = 0.1,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    layer: gt.LayerSpec = "",
+    width: float | None = 0.0,
+    allow_min_radius_violation: bool = False,
+    component: gf.Component | None = None,
+) -> gf.Component:
     """`bend_topic`, built into `component` (a `ComponentAllAngle` for the
     all-angle variant, issue #29) when one is given."""
     # A profile **spec** (a name, a dict or a factory) resolves here, as
@@ -101,15 +102,15 @@ def _bend_topic(
 
 
 def bend_topic180(
-    radius=0.0,
-    p=0.1,
-    npoints=100,
-    cross_section="strip",
-    layer="",
-    width=0.0,
+    radius: float = 0.0,
+    p: float = 0.1,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    layer: gt.LayerSpec = "",
+    width: float = 0.0,
     *,
-    bend_topic,
-):
+    bend_topic: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`bend_topic` turned half round (gdsfactory9's `bend_topic180`).
 
     Args:
@@ -139,18 +140,18 @@ def bend_topic180(
 
 
 def bend_topic_s(
-    radius=0.0,
-    p=0.1,
-    npoints=100,
-    layer="",
-    width=0.0,
-    cross_section="strip",
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
+    radius: float | None = 0.0,
+    p: float = 0.1,
+    npoints: int = 100,
+    layer: gt.LayerSpec = "",
+    width: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
     *,
-    bend_topic,
-):
+    bend_topic: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Sbend made of 2 topic bends.
 
     Args:
@@ -202,17 +203,17 @@ def bend_topic_s(
 
 
 def bend_topic_all_angle(
-    radius=0.0,
-    angle=90.0,
-    p=0.1,
-    npoints=100,
-    cross_section="strip",
-    layer="",
-    width=0.0,
-    allow_min_radius_violation=False,
+    radius: float | None = 0.0,
+    angle: float = 90.0,
+    p: float = 0.1,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    layer: gt.LayerSpec = "",
+    width: float | None = 0.0,
+    allow_min_radius_violation: bool = False,
     *,
-    bend_topic,
-):
+    bend_topic: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a Third Order Polynomial Interconnected Circular (TOPIC) bend component of arbitrary angle.
 
     The implementation follows the description in this publication <https://arxiv.org/html/2411.15025v1>.

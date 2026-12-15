@@ -1,10 +1,9 @@
-import pytest
-from pydantic import ValidationError
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.gpdk import LAYER, LAYER_STACK
-from gdsfactory.technology import LayerLevel, LayerStack, NormalVariation
+from gdsfactory.technology import LayerLevel, NormalVariation
 from gdsfactory.technology.layer_stack import LogicalLayer
+from pydantic import ValidationError
 
 nm = 1e-3
 

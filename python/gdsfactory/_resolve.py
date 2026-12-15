@@ -9,14 +9,20 @@ importing the SDK library when a short name is not otherwise resolvable.
 
 from __future__ import annotations
 
-from gdsfactory import _gdsf
-from gdsfactory._gdsf import Component
-from gdsfactory._gdsf import extrude as _rust_extrude
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
 import importlib
 import importlib.machinery
 import importlib.util
 import sys
+from typing import Any
+
+from gdsfactory import _gdsf
+from gdsfactory._gdsf import Component
+from gdsfactory._gdsf import extrude as _rust_extrude
 from gdsfactory._session import _store
 
 
@@ -67,7 +73,12 @@ def _resolve_cross_section_name(name: str) -> str:
     return _gdsf.resolve_cross_section_name(name)
 
 
-def get_component(component, *args, settings=None, **kwargs):
+def get_component(
+    component: gt.ComponentSpecOrComponent,
+    *args: Any,
+    settings: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> _gdsf.Component:
     """Resolve a cell factory and call it, returning its `Component`.
 
     `component` is a callable (called with the arguments), a name — a fully
@@ -114,7 +125,12 @@ boundary-form reference dict becomes the object it names — a cross-section
 factory call, or a sub-cell — before a body runs."""
 
 
-def _resolve_component_reference(reference, args=(), kwargs=None, settings=None):
+def _resolve_component_reference(
+    reference: dict[str, Any],
+    args: tuple[Any, ...] = (),
+    kwargs: dict[str, Any] | None = None,
+    settings: dict[str, Any] | None = None,
+) -> _gdsf.Component:
     """A recorded cell reference resolved to its `Component`, its parameters bound.
 
     gdsfactory10's own serialized reference — the `{kind: cell, definition, params}` a
@@ -163,7 +179,7 @@ def _resolve_component_reference(reference, args=(), kwargs=None, settings=None)
 # --- routing -----------------------------------------------------
 
 
-def _cross_section_reference(cross_section) -> dict:
+def _cross_section_reference(cross_section: gt.CrossSectionSpec) -> dict:
     """The reference a bound profile carries, or the built-in from its core band."""
     if isinstance(cross_section, dict):
         # gdsfactory's **dict spec**: a name plus settings, or a bare
@@ -190,7 +206,7 @@ _resolve_cross_section = _gdsf.resolve_cross_section
 """A stored cross-section reference resolved to its profile, in the extension."""
 
 
-def _as_cross_section(value):
+def _as_cross_section(value: Any) -> _gdsf.CrossSection:
     """A `CrossSection`, or the spec/reference that names one, as a `CrossSection`.
 
     A route endpoint arrives as a boundary reference; a caller building a
@@ -205,7 +221,7 @@ def _as_cross_section(value):
     return get_cross_section(value)
 
 
-def _resolve_pcell(reference):
+def _resolve_pcell(reference: dict[str, Any]) -> gt.ComponentFactory:
     """The factory a component reference names, with its recorded parameters bound.
 
     A reference whose parameters are not empty is a **partially applied** call —
@@ -230,7 +246,7 @@ def _resolve_pcell(reference):
     )
 
 
-def _cross_section_ref(value):
+def _cross_section_ref(value: Any) -> Any:
     """A profile's kind-tagged reference, from a `CrossSection` or a reference."""
     if value is None:
         return None

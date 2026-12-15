@@ -121,6 +121,9 @@ across and its stack height up. The helper below does that lookup and drops a
 layer with no level (the doping layers, here) into a lane below the stack.
 
 ```gdsf
+from typing import Any
+
+import gdsfactory as gf
 import matplotlib.pyplot as plt
 from gdsfactory.pdk import get_layer_tuple
 
@@ -130,7 +133,7 @@ for level in gf.get_active_pdk().get_layer_stack().layers.values():
     levels[tuple(get_layer_tuple(out))] = level
 
 
-def draw_profile(xs, ax):
+def draw_profile(xs: "gf.CrossSection", ax: Any) -> None:
     """Draw a profile at its layer-stack heights: lateral across, z up."""
     bands = [(tuple(layer), lo, hi) for layer, lo, hi in xs.bands()]
     lanes = {}

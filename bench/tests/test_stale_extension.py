@@ -8,6 +8,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,7 +18,7 @@ import bench
 
 
 class StaleExtensionTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -40,19 +41,19 @@ class StaleExtensionTests(unittest.TestCase):
             )
         )
 
-    def write_source(self, relative, modified):
+    def write_source(self, relative: Any, modified: Any) -> Any:
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("// source\n")
         os.utime(path, (modified, modified))
         return path
 
-    def test_root_binding_source_is_checked_recursively(self):
+    def test_root_binding_source_is_checked_recursively(self) -> None:
         relative = "src/binding/component.rs"
         self.write_source(relative, 1001)
         self.assertEqual(bench._stale_extension(), os.path.normpath(relative))
 
-    def test_supporting_crates_are_still_checked(self):
+    def test_supporting_crates_are_still_checked(self) -> None:
         for crate in ("gdsf-sdk", "gdsf-db", "gdsf-types"):
             with self.subTest(crate=crate):
                 relative = f"crates/{crate}/src/lib.rs"
@@ -60,12 +61,12 @@ class StaleExtensionTests(unittest.TestCase):
                 self.assertEqual(bench._stale_extension(), os.path.normpath(relative))
                 path.unlink()
 
-    def test_sources_no_newer_than_the_extension_are_fresh(self):
+    def test_sources_no_newer_than_the_extension_are_fresh(self) -> None:
         self.write_source("src/lib.rs", 999)
         self.write_source("crates/gdsf-sdk/src/lib.rs", 1000)
         self.assertIsNone(bench._stale_extension())
 
-    def test_non_rust_files_do_not_mark_the_extension_stale(self):
+    def test_non_rust_files_do_not_mark_the_extension_stale(self) -> None:
         self.write_source("src/notes.md", 1001)
         self.assertIsNone(bench._stale_extension())
 

@@ -109,7 +109,7 @@ def load(path: Path = SOURCE) -> dict[str, dict]:
 def dump(cells: dict[str, dict]) -> str:
     """Serialize `cells` back to canonical `divergences.toml` text."""
     validate(cells)
-    lines = [HEADER.rstrip()]
+    lines: list[str] = [HEADER.rstrip()]
     for name in sorted(cells):
         entry = cells[name]
         key = name if BARE_KEY_RE.match(name) else json.dumps(name, ensure_ascii=False)

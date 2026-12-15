@@ -1,28 +1,29 @@
 """pcms.cutback_component: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.containers._helpers import _as_component
 from gdsfactory.component_functions.pcms._helpers import _sequence
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["cutback_component", "cutback_component_mirror"]
 
 
 def cutback_component(
-    component="taper_0p5_to_3_l36",
-    cols=4,
-    rows=5,
-    port1="o1",
-    port2="o2",
-    bend180="bend_euler180",
-    mirror=False,
-    mirror1=False,
-    mirror2=False,
-    straight_length=None,
-    straight_length_pair=None,
-    straight="straight",
-    cross_section="strip",
-    radius=None,
-):
+    component: gt.ComponentSpecOrComponent = "taper_0p5_to_3_l36",
+    cols: int = 4,
+    rows: int = 5,
+    port1: str = "o1",
+    port2: str = "o2",
+    bend180: gt.ComponentSpecOrComponent = "bend_euler180",
+    mirror: bool = False,
+    mirror1: bool = False,
+    mirror2: bool = False,
+    straight_length: float | None = None,
+    straight_length_pair: float | None = None,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    radius: float | None = None,
+) -> gf.Component:
     """Returns a daisy chain of components for measuring their loss.
 
     Works only for components with 2 ports (input, output).
@@ -93,8 +94,12 @@ def cutback_component(
 
 
 def cutback_component_mirror(
-    cols=4, rows=5, cross_section="strip", *, cutback_component
-):
+    cols: int = 4,
+    rows: int = 5,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    cutback_component: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`cutback_component` with `mirror=True` (gdsfactory9's alias).
 
     Args:

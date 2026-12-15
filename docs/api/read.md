@@ -10,7 +10,7 @@
 def from_gdsdir(dirpath: PathType) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_gdspaths.py:22`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_gdspaths.py#L22)*
+*Source: [`python/gdsfactory/read/from_gdspaths.py:25`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_gdspaths.py#L25)*
 
 Merge a directory's GDS files into one component, as gdsfactory9's.
 
@@ -35,7 +35,7 @@ from_gdsdir(d).name
 def from_gdspaths(cells: Sequence[ComponentOrPath]) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_gdspaths.py:48`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_gdspaths.py#L48)*
+*Source: [`python/gdsfactory/read/from_gdspaths.py:51`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_gdspaths.py#L51)*
 
 Merge components or GDS files into one component, as gdsfactory9's.
 
@@ -62,7 +62,7 @@ c.plot()
 def compute_area_signed(pr: NDArray[np.floating[Any]]) -> float
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:19`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L19)*
+*Source: [`python/gdsfactory/read/from_np.py:22`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L22)*
 
 The signed area of a ring (>= 0 is counter-clockwise), as gdsfactory9's.
 
@@ -85,7 +85,7 @@ compute_area_signed(np.array([[0, 0], [4, 0], [4, 2], [0, 2]], dtype=float))
 def from_image(image_path: PathType, nm_per_pixel: int = 20, layer: LayerSpec = (1, 0), threshold: float = 0.99, invert: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L43)*
+*Source: [`python/gdsfactory/read/from_np.py:46`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L46)*
 
 A component from an image file, as gdsfactory9's `from_image`.
 
@@ -109,7 +109,7 @@ Returns:
 def from_np(ndarray: NDArray[np.floating[Any]], nm_per_pixel: int = 20, layer: tuple[int, int] = (1, 0), threshold: float = 0.99, invert: bool = True) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_np.py:81`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L81)*
+*Source: [`python/gdsfactory/read/from_np.py:84`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_np.py#L84)*
 
 A component from a 2D ndarray, as gdsfactory9's `from_np`.
 
@@ -146,7 +146,7 @@ except ModuleNotFoundError as err:
 def cell_from_yaml(yaml_str: str | Path | IO[Any] | dict[str, Any], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Callable[[], Component]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L43)*
+*Source: [`python/gdsfactory/read/from_yaml.py:94`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L94)*
 
 A component factory from a `.pic.yml` netlist, as gdsfactory9's `cell_from_yaml`.
 
@@ -182,7 +182,7 @@ factory().plot()
 def from_yaml(yaml_str: str | Path | IO[Any] | dict[str, Any], routing_strategies: RoutingStrategies | None = None, label_instance_function: LabelInstanceFunction | None = None, name: str | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:93`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L93)*
+*Source: [`python/gdsfactory/read/from_yaml.py:144`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L144)*
 
 A component from a `.pic.yml` netlist, as gdsfactory9's `from_yaml`.
 
@@ -229,7 +229,7 @@ from_yaml(yaml_str).plot()
 def make_connection(instance_src_name: str, port_src_name: str, instance_dst_name: str, port_dst_name: str, instances: dict[str, InstanceOrVInstance], src_ia: int | None = None, src_ib: int | None = None, dst_ia: int | None = None, dst_ib: int | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:469`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L469)*
+*Source: [`python/gdsfactory/read/from_yaml.py:531`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L531)*
 
 Connect one instance's port to another's, as gdsfactory9's `make_connection`.
 
@@ -269,7 +269,7 @@ c.plot()
 def transform_connections_dict(connections_conf: dict[str, str]) -> dict[str, dict[str, str | int | None]]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:630`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L630)*
+*Source: [`python/gdsfactory/read/from_yaml.py:692`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L692)*
 
 A `{source instance: connection}` dict, as gdsfactory9's.
 
@@ -291,7 +291,7 @@ transform_connections_dict({"b,o1": "s,o2"})
 def get_default_settings_dict(default_settings: dict[str, dict[str, Any]]) -> dict[str, Any]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml_template.py:28`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml_template.py#L28)*
+*Source: [`python/gdsfactory/read/from_yaml_template.py:30`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml_template.py#L30)*
 
 The `value` of each default setting, as gdsfactory9's.
 
@@ -313,7 +313,7 @@ get_default_settings_dict({"length": {"value": 10, "description": "wg length"}})
 def split_default_settings_from_yaml(yaml_lines: list[str]) -> tuple[str, str]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml_template.py:63`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml_template.py#L63)*
+*Source: [`python/gdsfactory/read/from_yaml_template.py:65`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml_template.py#L65)*
 
 Split the `default_settings` block from the file body, as gdsfactory9's.
 
@@ -339,7 +339,7 @@ main, settings = split_default_settings_from_yaml(lines)
 def import_gds(gdspath: str | Path, cellname: str | None = None, post_process: PostProcesses | None = None, rename_duplicated_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False, skip_new_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:66`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L66)*
+*Source: [`python/gdsfactory/read/import_gds.py:75`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L75)*
 
 Read a layout file and return a cell, as gdsfactory9's ``import_gds``.
 
@@ -376,7 +376,7 @@ import_gds("imported.gds").plot()
 def import_gds_multiple_top_cells(gdspath: str | Path, cellnames: list[str] | None = None, post_process: PostProcesses | None = None, rename_duplicated_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False, skip_new_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False) -> dict[str, Component]
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:144`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L144)*
+*Source: [`python/gdsfactory/read/import_gds.py:153`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L153)*
 
 Every top cell in a GDS file, as `{name: cell}`, as gdsfactory9's.
 
@@ -408,7 +408,7 @@ list(import_gds_multiple_top_cells("multi.gds").keys())
 def import_gds_with_conflicts(gdspath: str | Path, cellname: str | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:202`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L202)*
+*Source: [`python/gdsfactory/read/import_gds.py:211`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L211)*
 
 Read a layout file, as gdsfactory9's ``import_gds_with_conflicts``.
 

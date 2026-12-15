@@ -1,28 +1,22 @@
-import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
-import gdsfactory.component_functions as cf
+from collections.abc import Callable
+from typing import Any
 
-from gdsfactory.component_functions.tapers.taper_adiabatic import (
-    _NEFF_TE1550SOI_220NM,
-    neff_TE1550SOI_220nm,
-)
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="taper")
 def taper_adiabatic(
-    width1=0.5,
-    width2=5.0,
-    length=0,
-    neff_w=None,
-    alpha=1,
-    wavelength=1.55,
-    npoints=200,
+    width1: float = 0.5,
+    width2: float = 5.0,
+    length: float = 0,
+    neff_w: Callable[..., Any] | None = None,
+    alpha: float = 1,
+    wavelength: float = 1.55,
+    npoints: int = 200,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    max_length=200,
-):
+    max_length: float = 200,
+) -> gf.Component:
     """Returns a straight adiabatic_taper from an effective index callable.
 
     Args:

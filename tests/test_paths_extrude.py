@@ -1,13 +1,12 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-from scipy.integrate import quad
-
-import gdsfactory as gf
 from gdsfactory.cross_section import CrossSection
 from gdsfactory.gpdk import LAYER
 from gdsfactory.typings import LayerSpec
+from scipy.integrate import quad
 
 
 def test_path_near_collinear() -> None:

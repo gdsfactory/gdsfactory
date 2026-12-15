@@ -10,7 +10,7 @@
 def add_label_yaml(component: Component, layer: LayerSpec = 'TEXT', measurement: str | None = None, measurement_settings: dict[str, Any] | None = None, analysis: str | None = None, analysis_settings: dict[str, Any] | None = None, doe: str | None = None, with_yaml_format: bool = True, anchor: str = 'sw') -> Component
 ```
 
-*Source: [`python/gdsfactory/labels/add_label_yaml.py:36`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L36)*
+*Source: [`python/gdsfactory/labels/add_label_yaml.py:39`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_label_yaml.py#L39)*
 
 Add a measurement label to a component, as gdsfactory9's.
 
@@ -48,7 +48,7 @@ len(c.labels())
 def add_port_labels(component: Component, ports: Ports, layer: LayerSpec, texts: Sequence[str] | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/labels/add_labels.py:23`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_labels.py#L23)*
+*Source: [`python/gdsfactory/labels/add_labels.py:32`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/add_labels.py#L32)*
 
 Add a text label at each port's center, as gdsfactory9's.
 
@@ -113,7 +113,7 @@ len(c.labels())
 def find_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), prefixes: Iterable[str] = ('opt-', 'elec-')) -> Iterator[tuple[str, float, float, float]]
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:39`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L39)*
+*Source: [`python/gdsfactory/labels/write_labels.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L42)*
 
 An iterator of `(text, x, y, angle)` labels, as gdsfactory9's.
 
@@ -145,7 +145,7 @@ list(find_labels("labeled.gds", layer_label=(66, 0)))
 def write_labels(gdspath: PathType, layer_label: LayerSpec = (66, 0), filepath: PathType | None = None, prefixes: Iterable[str] = ('opt-', 'elec-')) -> Path
 ```
 
-*Source: [`python/gdsfactory/labels/write_labels.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L73)*
+*Source: [`python/gdsfactory/labels/write_labels.py:76`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_labels.py#L76)*
 
 Write a GDS's labels to a CSV, as gdsfactory9's.
 
@@ -179,7 +179,7 @@ csv.read_text()
 def write_test_manifest(component: Component, csvpath: str | Path, search_strings: Iterable[str] | None = None, parameters: Sequence[str] = ('doe', 'analysis', 'analysis_parameters', 'measurement', 'measurement_parameters', 'ports_optical', 'ports_electrical'), warn_if_missing: bool = True) -> None
 ```
 
-*Source: [`python/gdsfactory/labels/write_test_manifest.py:26`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_test_manifest.py#L26)*
+*Source: [`python/gdsfactory/labels/write_test_manifest.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/labels/write_test_manifest.py#L27)*
 
 Write a CSV test manifest for a component, as gdsfactory9's.
 

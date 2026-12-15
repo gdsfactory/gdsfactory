@@ -1,14 +1,18 @@
 """mmis.mmi1x2_with_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions._geometry import straight_points, sweep_varying
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["mmi1x2_with_sbend", "mmi_widths"]
 
 
-def _mmi_widths():
+def _mmi_widths() -> tuple[Any, ...]:
     """The `mmi1x2_with_sbend` core profile: gdsfactory9's cubic interpolation of
     its 13 widths, sampled at 100 points."""
     base = np.array([0.5, 0.5, 0.6, 0.7, 0.9, 1.26, 1.4, 1.4, 1.4, 1.4, 1.31, 1.2, 1.2])
@@ -17,8 +21,12 @@ def _mmi_widths():
 
 
 def mmi1x2_with_sbend(
-    with_sbend=True, s_bend="bend_s", cross_section="strip", *, straight
-):
+    with_sbend: bool = True,
+    s_bend: str = "bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns 1x2 splitter for Cband.
 
     <https://opg.optica.org/oe/fulltext.cfm?uri=oe-21-1-1310&id=248418>

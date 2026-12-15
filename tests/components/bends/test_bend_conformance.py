@@ -25,13 +25,12 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+import gdsfactory as gf
 import numpy as np
 import pytest
 import shapely
-from shapely.geometry.polygon import orient
-
-import gdsfactory as gf
 from gdsfactory.typings import ComponentSpec
+from shapely.geometry.polygon import orient
 
 WG = (1, 0)
 CRACK = 0.010  # um (10 nm), smaller spaces between polygons are cracks

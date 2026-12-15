@@ -1,27 +1,27 @@
 """couplers.coupler90: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler90", "coupler90circular"]
 
 
 def coupler90(
-    gap=0.2,
-    radius=10.0,
-    length_straight=0.0,
-    cross_section="strip",
-    cross_section_bend="strip",
-    bend="bend_euler",
-    straight="straight",
+    gap: float = 0.2,
+    radius: float | None = 10.0,
+    length_straight: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
     *,
-    _bend_euler,
-):
+    _bend_euler: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Straight coupled to a bend.
 
     Args:
@@ -75,15 +75,15 @@ def coupler90(
 
 
 def coupler90circular(
-    gap=0.2,
-    radius=10.0,
-    length_straight=0.0,
-    cross_section="strip",
-    cross_section_bend="strip",
+    gap: float = 0.2,
+    radius: float = 10.0,
+    length_straight: float = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    bend_circular,
-    straight,
-):
+    bend_circular: gt.ComponentSpecOrComponent,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`coupler90` with a circular bend.
 
     Args:
@@ -115,7 +115,7 @@ def coupler90circular(
     )
 
 
-def _band_ports(cross_section):
+def _band_ports(cross_section: gf.cross_section.CrossSectionSpec) -> Any:
     """The `extra_ports` for every band outside a profile's core group, named
     `e1`/`e2`, `e3`/`e4`, … — given explicitly, as `extrude` requires."""
     non_core = (
@@ -129,8 +129,15 @@ def _band_ports(cross_section):
 
 
 def _coupler90_extruded(
-    name, points, gap, length_straight, cross_section, cross_section_bend, *, straight
-):
+    name: str,
+    points: Sequence[tuple[float, float]],
+    gap: float,
+    length_straight: float,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    cross_section_bend: gf.cross_section.CrossSectionSpec,
+    *,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A straight along y=0 with the Euler `points` above it, `gap` apart,
     extruded with `cross_section_bend` (a band beyond its core becomes a port).
     `gdsfactory.extrude` reproduces the Euler bend exactly, so the bend is not a
@@ -151,7 +158,12 @@ def _coupler90_extruded(
     return c
 
 
-def _add_band_ports(component, start_port, end_port, cross_section):
+def _add_band_ports(
+    component: gf.Component,
+    start_port: Any,
+    end_port: Any,
+    cross_section: gf.cross_section.CrossSectionSpec,
+) -> None:
     """Surface every band outside `cross_section`'s core group as `e1`/`e2`, …
     at the bend's start and end ports (matching `geometry.sweep`).
 
@@ -186,15 +198,15 @@ def _add_band_ports(component, start_port, end_port, cross_section):
 
 
 def _coupler90(
-    name,
-    bend,
-    gap,
-    length_straight,
-    cross_section,
-    cross_section_bend=None,
+    name: str,
+    bend: gt.ComponentSpecOrComponent,
+    gap: float,
+    length_straight: float,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A straight along y=0 with `bend` above it, `gap` apart, the bend a
     referenced child (for one `gdsfactory.extrude` does not reproduce point for
     point)."""

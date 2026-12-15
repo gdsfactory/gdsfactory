@@ -1,22 +1,20 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.microfluidics._helpers import _ports, _reservoirs
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def arrow_junction(
-    main_width=1.0,
-    branch_width=1.0,
-    main_length=20.0,
-    branch_length=10.0,
-    branch_angle=35.0,
-    reservoir_radius=0.0,
-    n_reservoir_points=64,
-    layer="WG",
-    port_type="optical",
-):
+    main_width: float = 1.0,
+    branch_width: float = 1.0,
+    main_length: float = 20.0,
+    branch_length: float = 10.0,
+    branch_angle: float = 35.0,
+    reservoir_radius: float = 0.0,
+    n_reservoir_points: int = 64,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "optical",
+) -> gf.Component:
     """Returns a microfluidic arrow (Y) junction.
 
     A main horizontal channel on the right side with two angled branches

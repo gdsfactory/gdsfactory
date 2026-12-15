@@ -1,25 +1,34 @@
 """spirals.spiral_heater: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.xsections import heater_metal, npp, strip
+
+__all__ = [
+    "spiral_racetrack",
+    "spiral_racetrack_fixed_length",
+    "spiral_racetrack_heater_doped",
+    "spiral_racetrack_heater_metal",
+]
 
 
 def spiral_racetrack(
-    straight_length=20.0,
-    min_radius=10.0,
-    spacings=(2, 2, 3, 3, 2, 2),
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
-    cross_section="strip",
-    cross_section_s=None,
-    extra_90_deg_bend=False,
-    allow_min_radius_violation=False,
-):
+    straight_length: float = 20.0,
+    min_radius: float | None = 10.0,
+    spacings: Sequence[float] = (2, 2, 3, 3, 2, 2),
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_s: gf.cross_section.CrossSectionSpec | None = None,
+    extra_90_deg_bend: bool = False,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Returns Racetrack-Spiral.
 
     Args:
@@ -85,7 +94,9 @@ def spiral_racetrack(
     return c
 
 
-def _electrical_straight(length=10.0, cross_section="npp"):
+def _electrical_straight(
+    length: float = 10.0, cross_section: gf.cross_section.CrossSectionSpec = "npp"
+) -> gf.Component:
     """A straight on an electrical profile, ports `e1` (west) and `e2` -- what
     gdsfactory9's `straight` names its ports on a non-optical cross-section."""
     cross_section = gf.get_cross_section(cross_section)
@@ -97,21 +108,21 @@ def _electrical_straight(length=10.0, cross_section="npp"):
 
 
 def spiral_racetrack_heater_metal(
-    min_radius=10.0,
-    straight_length=30.0,
-    spacing=2.0,
-    num=8,
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
-    waveguide_cross_section="strip",
-    heater_cross_section="heater_metal",
-    via_stack="via_stack_heater_mtop",
+    min_radius: float | None = 10.0,
+    straight_length: float = 30.0,
+    spacing: float = 2.0,
+    num: int = 8,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    waveguide_cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_cross_section: gf.cross_section.CrossSectionSpec = "heater_metal",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
     *,
-    _electrical_straight,
-    bend_euler,
-    spiral_racetrack,
-):
+    _electrical_straight: gt.ComponentSpecOrComponent,
+    bend_euler: gt.ComponentSpecOrComponent,
+    spiral_racetrack: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns spiral racetrack with a heater above.
 
     based on <https://doi.org/10.1364/OL.400230> .
@@ -205,19 +216,19 @@ def spiral_racetrack_heater_metal(
 
 
 def spiral_racetrack_heater_doped(
-    min_radius=10.0,
-    straight_length=30.0,
-    spacing=2.0,
-    num=8,
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
-    waveguide_cross_section="strip",
-    heater_cross_section="npp",
+    min_radius: float | None = 10.0,
+    straight_length: float = 30.0,
+    spacing: float = 2.0,
+    num: int = 8,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    waveguide_cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_cross_section: gf.cross_section.CrossSectionSpec = "npp",
     *,
-    _electrical_straight,
-    spiral_racetrack,
-):
+    _electrical_straight: gt.ComponentSpecOrComponent,
+    spiral_racetrack: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns spiral racetrack with a heater between the loops.
 
     based on <https://doi.org/10.1364/OL.400230> but with the heater between the loops.
@@ -280,17 +291,17 @@ def spiral_racetrack_heater_doped(
     return c
 
 
-def _centered_diff(values):
+def _centered_diff(values: Any) -> Any:
     d = (np.roll(values, -1, axis=0) - np.roll(values, 1, axis=0)) / 2
     return d[1:-1]
 
 
-def _centered_diff2(values):
+def _centered_diff2(values: Any) -> Any:
     d = (np.roll(values, -1, axis=0) - values) - (values - np.roll(values, 1, axis=0))
     return d[1:-1]
 
 
-def _bezier(t, control_points):
+def _bezier(t: float, control_points: Sequence[tuple[float, float]]) -> Any:
     import math
 
     xs = np.zeros_like(t)
@@ -303,7 +314,7 @@ def _bezier(t, control_points):
     return np.column_stack([xs, ys])
 
 
-def _curvature(points, t):
+def _curvature(points: Sequence[tuple[float, float]], t: float) -> float:
     dt = _centered_diff(t)
     dp = _centered_diff(points)
     dp2 = _centered_diff2(points)
@@ -312,7 +323,11 @@ def _curvature(points, t):
     return (dx * dy2 - dx2 * dy) / (dx**2 + dy**2) ** 1.5
 
 
-def _get_min_sbend_size(size, cross_section, num_points=100):
+def _get_min_sbend_size(
+    size: tuple[float, float],
+    cross_section: gf.cross_section.CrossSectionSpec,
+    num_points: int = 100,
+) -> float:
     """The smallest S-bend size whose tightest radius is at least the profile's."""
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
@@ -337,18 +352,18 @@ def _get_min_sbend_size(size, cross_section, num_points=100):
 
 
 def _req_straight_len(
-    length=1000.0,
-    in_out_port_spacing=100.0,
-    min_radius=10.0,
-    spacings=(1.0, 1.0),
-    bend="bend_euler",
-    bend_s="bend_s",
-    cross_section="strip",
-    cross_section_s_bend=None,
+    length: float = 1000.0,
+    in_out_port_spacing: float = 100.0,
+    min_radius: float | None = 10.0,
+    spacings: Sequence[float] = (1.0, 1.0),
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_s_bend: gf.cross_section.CrossSectionSpec | None = None,
     *,
-    spiral_racetrack,
-    straight="straight",
-):
+    spiral_racetrack: Any,
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> float:
     """The straight length whose `spiral_racetrack` has the target total length."""
     cross_section = gf.get_cross_section(cross_section)
     cross_section_s_bend = cross_section_s_bend or cross_section
@@ -449,19 +464,19 @@ def _req_straight_len(
 
 
 def spiral_racetrack_fixed_length(
-    length=1000.0,
-    in_out_port_spacing=150.0,
-    n_straight_sections=8,
-    min_radius=10.0,
-    min_spacing=5.0,
-    straight="straight",
-    bend="bend_circular",
-    bend_s="bend_s",
-    cross_section="strip",
-    cross_section_s="",
+    length: float = 1000.0,
+    in_out_port_spacing: float = 150.0,
+    n_straight_sections: int = 8,
+    min_radius: float | None = 10.0,
+    min_spacing: float = 5.0,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_s: gf.cross_section.CrossSectionSpec = "",
     *,
-    spiral_racetrack,
-):
+    spiral_racetrack: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns Racetrack-Spiral with a specified total length.
 
     The input and output ports are aligned in y. This class is meant to

@@ -1,20 +1,19 @@
 """spirals.spiral: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+__all__ = ["spiral"]
 
 
 def spiral(
-    length=100.0,
-    cross_section="strip",
-    spacing=3.0,
-    n_loops=6,
-    bend="bend_euler",
-    straight="straight",
-):
+    length: float = 100.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    spacing: float = 3.0,
+    n_loops: int = 6,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
     Args:

@@ -31,7 +31,6 @@ import shutil
 from pathlib import Path
 from urllib.parse import quote
 
-
 SITE_URL = "https://gdsfactory.github.io/gdsfactory/"
 _TEXT_SUFFIXES = {
     ".html",

@@ -1,12 +1,19 @@
 """shapes.C: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["C"]
 
-def C(width=1.0, size=(10.0, 20.0), layer="WG", port_type="electrical"):
+
+def C(
+    width: float = 1.0,
+    size: tuple[float, float] = (10.0, 20.0),
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """C geometry with ports on both ends.
 
     based on phidl.

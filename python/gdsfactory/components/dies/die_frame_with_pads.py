@@ -1,19 +1,22 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import auto_rename_ports
-from gdsfactory.component_functions.dies._helpers import _die_with_pads
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.dies.die_frame_with_pads import (
-    _frame,
-    _die_frame_phix,
-)
+__all__ = [
+    "die_frame",
+    "die_frame_phix",
+    "die_frame_phix_dc",
+    "die_frame_phix_rf",
+    "die_frame_rf",
+    "die_frame_with_pads",
+]
 
 
 @gf.cell
-def die_frame(size=(11200.0, 5000.0), layer_floorplan="FLOORPLAN"):
+def die_frame(
+    size: tuple[float, float] = (11200.0, 5000.0),
+    layer_floorplan: gt.LayerSpec = "FLOORPLAN",
+) -> gf.Component:
     """Returns a rectangular die floorplan.
 
     Args:
@@ -29,7 +32,10 @@ def die_frame(size=(11200.0, 5000.0), layer_floorplan="FLOORPLAN"):
 
 
 @gf.cell
-def die_frame_rf(size=(10400.0, 5000.0), layer_floorplan="FLOORPLAN"):
+def die_frame_rf(
+    size: tuple[float, float] = (10400.0, 5000.0),
+    layer_floorplan: gt.LayerSpec = "FLOORPLAN",
+) -> gf.Component:
     """Returns a rectangular die floorplan sized for RF dies.
 
     Args:
@@ -46,21 +52,21 @@ def die_frame_rf(size=(10400.0, 5000.0), layer_floorplan="FLOORPLAN"):
 
 @gf.cell
 def die_frame_with_pads(
-    die_frame="die_frame",
-    ngratings=14,
-    npads=31,
-    grating_pitch=250.0,
-    pad_pitch=300.0,
-    grating_coupler="grating_coupler_te",
+    die_frame: gt.ComponentSpecOrComponent = "die_frame",
+    ngratings: int = 14,
+    npads: int = 31,
+    grating_pitch: float = 250.0,
+    pad_pitch: float = 300.0,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_te",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    pad="pad",
-    edge_to_pad_distance=150.0,
-    edge_to_grating_distance=150.0,
-    with_loopback=True,
-    loopback_radius=0.0,
-    pad_port_name_top="e4",
-    pad_port_name_bot="e2",
-):
+    pad: gt.ComponentSpecOrComponent = "pad",
+    edge_to_pad_distance: float = 150.0,
+    edge_to_grating_distance: float = 150.0,
+    with_loopback: bool = True,
+    loopback_radius: float | None = 0.0,
+    pad_port_name_top: str = "e4",
+    pad_port_name_bot: str = "e2",
+) -> gf.Component:
     """A die_frame with grating couplers and pads.
 
     Args:
@@ -104,45 +110,45 @@ def die_frame_with_pads(
 
 @gf.cell
 def die_frame_phix(
-    die_frame="die_frame",
-    nfibers=32,
-    npads=60,
-    npads_rf=6,
-    fiber_pitch=127.0,
-    pad_pitch=150.0,
-    pad_pitch_gsg=720.0,
-    edge_coupler="edge_coupler_silicon",
-    grating_coupler="",
+    die_frame: gt.ComponentSpecOrComponent = "die_frame",
+    nfibers: int = 32,
+    npads: int = 60,
+    npads_rf: int = 6,
+    fiber_pitch: float = 127.0,
+    pad_pitch: float = 150.0,
+    pad_pitch_gsg: float = 720.0,
+    edge_coupler: gt.ComponentSpecOrComponent | None = "edge_coupler_silicon",
+    grating_coupler: gt.ComponentSpecOrComponent = "",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    pad="pad",
-    pad_gsg="pad_gsg",
-    edge_to_pad_distance=200.0,
-    edge_to_pad_distance_left=0.0,
-    pad_port_name_top="e4",
-    pad_port_name_bot="e2",
-    pad_port_name_rf="e2",
-    layer_fiducial="M3",
-    fiducial_top_left="",
-    fiducial_top_right="",
-    fiducial_bottom_left="",
-    fiducial_bottom_right="",
-    layer_ruler="WG",
-    ruler_yoffset=0.0,
-    ruler_xoffset=0.0,
-    fiber_coupler_xoffset=0.0,
-    with_right_fiber_coupler=True,
-    with_left_fiber_coupler=True,
-    text_offset=(20.0, 10.0),
-    text="text_rectangular",
-    pad_side_distance=1160.0,
-    xoffset_rf_pads=50.0,
-    pad_rotation_dc_north=0.0,
-    pad_rotation_dc_south=0.0,
-    pad_rotation_rf=0.0,
-    with_loopback=True,
-    ruler_bbox_layers=None,
-    ruler_bbox_offset=3.0,
-):
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_gsg: gt.ComponentSpecOrComponent = "pad_gsg",
+    edge_to_pad_distance: float = 200.0,
+    edge_to_pad_distance_left: float | None = 0.0,
+    pad_port_name_top: str = "e4",
+    pad_port_name_bot: str = "e2",
+    pad_port_name_rf: str = "e2",
+    layer_fiducial: gt.LayerSpec = "M3",
+    fiducial_top_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_top_right: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_right: gt.ComponentSpecOrComponent | None = "",
+    layer_ruler: gt.LayerSpec = "WG",
+    ruler_yoffset: float = 0.0,
+    ruler_xoffset: float = 0.0,
+    fiber_coupler_xoffset: float = 0.0,
+    with_right_fiber_coupler: bool = True,
+    with_left_fiber_coupler: bool = True,
+    text_offset: tuple[float, float] = (20.0, 10.0),
+    text: gt.ComponentSpecOrComponent | None = "text_rectangular",
+    pad_side_distance: float = 1160.0,
+    xoffset_rf_pads: float = 50.0,
+    pad_rotation_dc_north: float = 0.0,
+    pad_rotation_dc_south: float = 0.0,
+    pad_rotation_rf: float = 0.0,
+    with_loopback: bool = True,
+    ruler_bbox_layers: tuple[gt.LayerSpec, ...] | None = None,
+    ruler_bbox_offset: float = 3.0,
+) -> gf.Component:
     """A die_frame with grating couplers and pads.
 
     Args:
@@ -238,40 +244,40 @@ def die_frame_phix(
 
 @gf.cell
 def die_frame_phix_dc(
-    die_frame="die_frame",
-    nfibers=32,
-    npads=59,
-    npads_rf=6,
-    fiber_pitch=127.0,
-    pad_pitch=150.0,
-    pad_pitch_gsg=720.0,
-    edge_coupler="edge_coupler_silicon",
-    grating_coupler="",
+    die_frame: gt.ComponentSpecOrComponent = "die_frame",
+    nfibers: int = 32,
+    npads: int = 59,
+    npads_rf: int = 6,
+    fiber_pitch: float = 127.0,
+    pad_pitch: float = 150.0,
+    pad_pitch_gsg: float = 720.0,
+    edge_coupler: gt.ComponentSpecOrComponent | None = "edge_coupler_silicon",
+    grating_coupler: gt.ComponentSpecOrComponent = "",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    pad="pad",
-    pad_gsg="pad_gsg",
-    edge_to_pad_distance=200.0,
-    pad_port_name_top="e4",
-    pad_port_name_bot="e2",
-    layer_fiducial="M3",
-    fiducial_top_left="",
-    fiducial_top_right="",
-    fiducial_bottom_left="",
-    fiducial_bottom_right="",
-    layer_ruler="WG",
-    ruler_yoffset=0.0,
-    ruler_xoffset=0.0,
-    with_right_fiber_coupler=True,
-    with_left_fiber_coupler=True,
-    fiber_coupler_xoffset=0.0,
-    text_offset=(20.0, 10.0),
-    text="",
-    pad_rotation_dc_north=0.0,
-    pad_rotation_dc_south=0.0,
-    pad_side_distance=1160.0,
-    ruler_bbox_layers=None,
-    ruler_bbox_offset=3.0,
-):
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_gsg: gt.ComponentSpecOrComponent = "pad_gsg",
+    edge_to_pad_distance: float = 200.0,
+    pad_port_name_top: str = "e4",
+    pad_port_name_bot: str = "e2",
+    layer_fiducial: gt.LayerSpec = "M3",
+    fiducial_top_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_top_right: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_right: gt.ComponentSpecOrComponent | None = "",
+    layer_ruler: gt.LayerSpec = "WG",
+    ruler_yoffset: float = 0.0,
+    ruler_xoffset: float = 0.0,
+    with_right_fiber_coupler: bool = True,
+    with_left_fiber_coupler: bool = True,
+    fiber_coupler_xoffset: float = 0.0,
+    text_offset: tuple[float, float] = (20.0, 10.0),
+    text: gt.ComponentSpecOrComponent | None = "",
+    pad_rotation_dc_north: float = 0.0,
+    pad_rotation_dc_south: float = 0.0,
+    pad_side_distance: float = 1160.0,
+    ruler_bbox_layers: tuple[gt.LayerSpec, ...] | None = None,
+    ruler_bbox_offset: float = 3.0,
+) -> gf.Component:
     """A PHIX die frame with DC pads only.
 
     Args:
@@ -357,43 +363,43 @@ def die_frame_phix_dc(
 
 @gf.cell
 def die_frame_phix_rf(
-    die_frame="die_frame_rf",
-    nfibers=32,
-    npads=59,
-    npads_rf=6,
-    fiber_pitch=127.0,
-    pad_pitch=150.0,
-    pad_pitch_gsg=720.0,
-    edge_coupler="edge_coupler_silicon",
-    grating_coupler="",
+    die_frame: gt.ComponentSpecOrComponent = "die_frame_rf",
+    nfibers: int = 32,
+    npads: int = 59,
+    npads_rf: int = 6,
+    fiber_pitch: float = 127.0,
+    pad_pitch: float = 150.0,
+    pad_pitch_gsg: float = 720.0,
+    edge_coupler: gt.ComponentSpecOrComponent | None = "edge_coupler_silicon",
+    grating_coupler: gt.ComponentSpecOrComponent = "",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    pad="pad",
-    pad_gsg="pad_gsg",
-    edge_to_pad_distance=200.0,
-    pad_port_name_top="e4",
-    pad_port_name_bot="e2",
-    pad_port_name_rf="e2",
-    layer_fiducial="M3",
-    fiducial_top_left="",
-    fiducial_top_right="",
-    fiducial_bottom_left="",
-    fiducial_bottom_right="",
-    layer_ruler="WG",
-    ruler_yoffset=0.0,
-    ruler_xoffset=0.0,
-    with_right_fiber_coupler=True,
-    with_left_fiber_coupler=False,
-    fiber_coupler_xoffset=0.0,
-    text_offset=(20.0, 10.0),
-    text="",
-    pad_side_distance=350.0,
-    xoffset_rf_pads=50.0,
-    pad_rotation_rf=0.0,
-    pad_rotation_dc_north=0.0,
-    pad_rotation_dc_south=0.0,
-    ruler_bbox_layers=None,
-    ruler_bbox_offset=3.0,
-):
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_gsg: gt.ComponentSpecOrComponent = "pad_gsg",
+    edge_to_pad_distance: float = 200.0,
+    pad_port_name_top: str = "e4",
+    pad_port_name_bot: str = "e2",
+    pad_port_name_rf: str = "e2",
+    layer_fiducial: gt.LayerSpec = "M3",
+    fiducial_top_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_top_right: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_left: gt.ComponentSpecOrComponent | None = "",
+    fiducial_bottom_right: gt.ComponentSpecOrComponent | None = "",
+    layer_ruler: gt.LayerSpec = "WG",
+    ruler_yoffset: float = 0.0,
+    ruler_xoffset: float = 0.0,
+    with_right_fiber_coupler: bool = True,
+    with_left_fiber_coupler: bool = False,
+    fiber_coupler_xoffset: float = 0.0,
+    text_offset: tuple[float, float] = (20.0, 10.0),
+    text: gt.ComponentSpecOrComponent | None = "",
+    pad_side_distance: float = 350.0,
+    xoffset_rf_pads: float = 50.0,
+    pad_rotation_rf: float = 0.0,
+    pad_rotation_dc_north: float = 0.0,
+    pad_rotation_dc_south: float = 0.0,
+    ruler_bbox_layers: tuple[gt.LayerSpec, ...] | None = None,
+    ruler_bbox_offset: float = 3.0,
+) -> gf.Component:
     """A PHIX die frame with DC and RF pads.
 
     Args:

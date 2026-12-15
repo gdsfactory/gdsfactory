@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from functools import partial
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory import Port
 from gdsfactory.components.tapers import taper
 from gdsfactory.difftest import difftest

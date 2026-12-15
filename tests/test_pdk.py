@@ -1,8 +1,7 @@
 from collections.abc import Iterator
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.gpdk import LAYER
 
 

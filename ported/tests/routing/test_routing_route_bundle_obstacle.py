@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import pytest
 from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 
 
 @pytest.mark.accepted_divergence(

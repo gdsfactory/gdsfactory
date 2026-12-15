@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
+from typing import Any
 
+import pytest
 from gdsfactory.difftest import difftest
 from gdsfactory.read.from_yaml import from_yaml, sample_all_angle, sample_mmis
+from pytest_regressions.data_regression import DataRegressionFixture
 
 sample_connections = """
 name: sample_connections
@@ -260,7 +261,7 @@ yaml_strings = dict(
 def test_gds_and_settings(
     yaml_key: str,
     data_regression: DataRegressionFixture,
-    gds_ref,
+    gds_ref: Any,
     check: bool = True,
 ) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""

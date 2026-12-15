@@ -1,16 +1,11 @@
-import gdsfactory
-from demo.xsections import strip
-
-
 import gdsfactory as gf
 import numpy as np
 from gdsfactory.component import Component
-from gdsfactory.typings import Float2, Layer
 
 # `rectangle` is the implementation, so it names the `compass` it places as
 # a part rather than relying on a wrapper's default.
 from gdsfactory.component_functions import rectangle
-
+from gdsfactory.typings import Float2, Layer
 
 layer = (1, 0)
 layer1 = (1, 0)

@@ -1,13 +1,28 @@
 """tapers.taper_from_csv: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._taper_data import TAPERS
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = [
+    "taper_0p5_to_3_l36",
+    "taper_from_csv",
+    "taper_w10_l100",
+    "taper_w10_l150",
+    "taper_w10_l200",
+    "taper_w11_l200",
+    "taper_w12_l200",
+]
 
 
-def taper_from_csv(name="taper_strip_0p5_3_36", cross_section="strip", filepath=None):
+def taper_from_csv(
+    name: str = "taper_strip_0p5_3_36",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    filepath: str | None = None,
+) -> gf.Component:
     """Returns taper from CSV file.
 
     Args:
@@ -40,7 +55,7 @@ def taper_from_csv(name="taper_strip_0p5_3_36", cross_section="strip", filepath=
     return c
 
 
-def _csv_taper(cell_name, table, *, taper_from_csv):
+def _csv_taper(cell_name: str, table: Any, *, taper_from_csv: Any) -> gf.Component:
     c = gf.Component(cell_name)
     c.add_ports((c << gf.get_cell(taper_from_csv)(name=table)).ports)
     # gdsfactory flattens here, so the netlist records no instances.
@@ -48,7 +63,7 @@ def _csv_taper(cell_name, table, *, taper_from_csv):
     return c
 
 
-def taper_0p5_to_3_l36(*, taper_from_csv):
+def taper_0p5_to_3_l36(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_3_36`.
 
     Args:
@@ -58,7 +73,7 @@ def taper_0p5_to_3_l36(*, taper_from_csv):
     )
 
 
-def taper_w10_l100(*, taper_from_csv):
+def taper_w10_l100(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_100`.
 
     Args:
@@ -68,7 +83,7 @@ def taper_w10_l100(*, taper_from_csv):
     )
 
 
-def taper_w10_l150(*, taper_from_csv):
+def taper_w10_l150(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_150`.
 
     Args:
@@ -78,7 +93,7 @@ def taper_w10_l150(*, taper_from_csv):
     )
 
 
-def taper_w10_l200(*, taper_from_csv):
+def taper_w10_l200(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_10_200`.
 
     Args:
@@ -88,7 +103,7 @@ def taper_w10_l200(*, taper_from_csv):
     )
 
 
-def taper_w11_l200(*, taper_from_csv):
+def taper_w11_l200(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_11_200`.
 
     Args:
@@ -98,7 +113,7 @@ def taper_w11_l200(*, taper_from_csv):
     )
 
 
-def taper_w12_l200(*, taper_from_csv):
+def taper_w12_l200(*, taper_from_csv: gt.ComponentSpecOrComponent) -> gf.Component:
     """`taper_from_csv` on gdsfactory9's `taper_strip_0p5_12_200`.
 
     Args:

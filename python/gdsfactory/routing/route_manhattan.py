@@ -11,7 +11,11 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
-from ._trans import _dbu, _trans_of, _um, _Trans
+from gdsfactory import _gdsf
+
+from ._trans import _dbu, _Trans, _trans_of, _um
+
+__all__ = ["route_manhattan"]
 
 _ANGLE_180 = 2
 _ANGLE_270 = 3
@@ -20,7 +24,7 @@ _ANGLE_270 = 3
 class _Side:
     """One end of a route being built: its transform and the points so far."""
 
-    def __init__(self, router: "_Router", trans: _Trans):
+    def __init__(self, router: "_Router", trans: _Trans) -> None:
         self.router = router
         self._t = trans
         self.pts: list[tuple[int, int]] = [trans * (0, 0)]
@@ -62,7 +66,7 @@ class _Side:
 class _Router:
     """The manhattan backbone router: kfactory's `ManhattanRouter`."""
 
-    def __init__(self, radius: int, start: _Trans, end: _Trans):
+    def __init__(self, radius: int, start: _Trans, end: _Trans) -> None:
         self.r = int(radius)
         self.start = _Side(self, start.dup())
         self.end = _Side(self, end.dup())
@@ -169,8 +173,8 @@ def _route_manhattan_dbu(
 
 
 def route_manhattan(
-    port1,
-    port2,
+    port1: _gdsf.Port | tuple[float, float, float],
+    port2: _gdsf.Port | tuple[float, float, float],
     radius: float,
     start_straight: float = 0.0,
     end_straight: float = 0.0,

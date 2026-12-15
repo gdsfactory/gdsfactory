@@ -1,11 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.cross import cross
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["add_frame", "align_wafer"]
 
 
 @gf.cell
-def add_frame(component="rectangle", width=10.0, spacing=10.0, layer="WG"):
+def add_frame(
+    component: gt.ComponentSpecOrComponent = "rectangle",
+    width: float = 10.0,
+    spacing: float = 10.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns component with a frame around it.
 
     Args:
@@ -28,13 +34,13 @@ def add_frame(component="rectangle", width=10.0, spacing=10.0, layer="WG"):
 
 @gf.cell
 def align_wafer(
-    width=10.0,
-    spacing=10.0,
-    cross_length=80.0,
-    layer="WG",
-    layer_cladding="",
-    square_corner="bottom_left",
-):
+    width: float = 10.0,
+    spacing: float = 10.0,
+    cross_length: float = 80.0,
+    layer: gt.LayerSpec = "WG",
+    layer_cladding: gt.LayerSpec = "",
+    square_corner: str = "bottom_left",
+) -> gf.Component:
     """Returns cross inside a frame to align wafer.
 
     Args:

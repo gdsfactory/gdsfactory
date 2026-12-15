@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.decided(
@@ -47,7 +46,3 @@ def test_clear_cache_empties_factory_caches() -> None:
     assert len(gf.kcl.kcells) == 0
     assert not any(f.cache for f in gf.kcl.factories.all())
     assert not any(f.cache for f in gf.kcl.virtual_factories.all())
-
-
-if __name__ == "__main__":
-    test_partial()

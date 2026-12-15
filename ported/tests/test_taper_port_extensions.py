@@ -1,8 +1,7 @@
 """Port profiles must reproduce the taper's endpoint geometry when extended."""
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 # gdsfactory builds `taper_strip_to_ridge`'s endpoint profiles from the
 # `strip_rib_tip`/`rib2` presets, carries a per-port `mirror` (a kdb transform

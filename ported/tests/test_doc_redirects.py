@@ -1,8 +1,6 @@
-import pytest
-import pytest as _pytest
-
-
 from pathlib import Path
+
+import pytest
 
 try:
     from docs.write_legacy_redirects import write_legacy_redirects

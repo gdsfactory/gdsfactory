@@ -1,10 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["ramp"]
 
 
 @gf.cell(symbol="taper")
-def ramp(length=10.0, width1=5.0, width2=8.0, layer="WG"):
+def ramp(
+    length: float = 10.0,
+    width1: float = 5.0,
+    width2: float | None = 8.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Return a ramp component.
 
     Based on phidl.

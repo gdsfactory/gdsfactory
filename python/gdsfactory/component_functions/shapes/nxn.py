@@ -1,24 +1,26 @@
 """shapes.nxn: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import clockwise, linspace
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["nxn"]
+
 
 def nxn(
-    west=1,
-    east=4,
-    north=0,
-    south=0,
-    xsize=8.0,
-    ysize=8.0,
-    wg_width=0.5,
-    layer="WG",
-    wg_margin=1.0,
-    cross_section=None,
-    port_type=None,
-):
+    west: int = 1,
+    east: int = 4,
+    north: int = 0,
+    south: int = 0,
+    xsize: float = 8.0,
+    ysize: float = 8.0,
+    wg_width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    wg_margin: float = 1.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a nxn component with nxn ports (west, east, north, south).
 
     Args:

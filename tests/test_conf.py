@@ -7,18 +7,17 @@ name, while gdsfactory10 itself never reads it. Runs under
 
 import warnings
 
-import pytest
-
 import gdsfactory as gf
 import gdsfactory.config
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
-def test_conf_is_one_object_at_both_paths():
+def test_conf_is_one_object_at_both_paths() -> None:
     assert gf.CONF is gf.config.CONF
 
 
-def test_a_set_value_reads_back_and_warns_on_the_set():
+def test_a_set_value_reads_back_and_warns_on_the_set() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gf.CONF.port_types = ["optical"]
@@ -28,7 +27,7 @@ def test_a_set_value_reads_back_and_warns_on_the_set():
     assert "port_types" in str(caught[0].message)
 
 
-def test_a_set_warns_once_per_name():
+def test_a_set_warns_once_per_name() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gf.CONF.max_cellname_length = 64
@@ -37,7 +36,7 @@ def test_a_set_warns_once_per_name():
     assert gf.CONF.max_cellname_length == 128
 
 
-def test_an_unset_name_reads_as_none_and_warns():
+def test_an_unset_name_reads_as_none_and_warns() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert gf.CONF.some_unset_setting is None
@@ -47,7 +46,7 @@ def test_an_unset_name_reads_as_none_and_warns():
     assert "some_unset_setting" in str(caught[0].message)
 
 
-def test_getattr_default_is_not_used_and_the_warning_says_so():
+def test_getattr_default_is_not_used_and_the_warning_says_so() -> None:
     """An unset name reads as None, so a `getattr` fallback never applies (gdsfactory10#1062)."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -57,7 +56,7 @@ def test_getattr_default_is_not_used_and_the_warning_says_so():
     assert "getattr(gf.CONF, 'metal_stack_never_set', default) returns None" in message
 
 
-def test_contains_and_as_dict_see_only_what_was_set():
+def test_contains_and_as_dict_see_only_what_was_set() -> None:
     gf.CONF.process_variant = "mci"
     assert "process_variant" in gf.CONF
     assert "never_set_setting" not in gf.CONF
@@ -65,12 +64,12 @@ def test_contains_and_as_dict_see_only_what_was_set():
     assert "never_set_setting" not in gf.CONF.as_dict()
 
 
-def test_a_dunder_raises_rather_than_reading_as_none():
+def test_a_dunder_raises_rather_than_reading_as_none() -> None:
     with pytest.raises(AttributeError):
         gf.CONF.__wrapped__
 
 
-def test_conf_does_not_back_gdsf_behaviour():
+def test_conf_does_not_back_gdsf_behaviour() -> None:
     """gdsfactory10 must not read `CONF`: it is a compatibility namespace, not config.
 
     `CONF` is seeded and read by the *host* (project settings applied before a

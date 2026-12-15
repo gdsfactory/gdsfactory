@@ -1,33 +1,34 @@
-import gdsfactory as gf
-from gdsfactory.component_functions.mzis.mzi_pads_center import MziPadsCenterOptions
-from gdsfactory.component_functions.xsections import metal_routing, strip
-import gdsfactory.component_functions as cf
 from typing import Unpack
+
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+from gdsfactory.component_functions.mzis.mzi_pads_center import MziPadsCenterOptions
 
 
 @gf.cell(symbol="mzi-pads")
 def mzi_pads_center(
-    ps_top="straight_heater_metal",
-    ps_bot="straight_heater_metal",
-    mzi="mzi",
-    pad="pad_small",
-    length_x=500.0,
-    length_y=40.0,
-    mzi_sig_top="top_r_e2",
-    mzi_gnd_top="top_l_e2",
-    mzi_sig_bot="bot_l_e2",
-    mzi_gnd_bot="bot_r_e2",
-    pad_sig_bot="e1_1_1",
-    pad_sig_top="e3_1_3",
-    pad_gnd_bot="e4_1_2",
-    pad_gnd_top="e2_1_2",
-    delta_length=40.0,
+    ps_top: gt.ComponentSpecOrComponent = "straight_heater_metal",
+    ps_bot: gt.ComponentSpecOrComponent = "straight_heater_metal",
+    mzi: gt.ComponentSpecOrComponent = "mzi",
+    pad: gt.ComponentSpecOrComponent = "pad_small",
+    length_x: float = 500.0,
+    length_y: float = 40.0,
+    mzi_sig_top: str | None = "top_r_e2",
+    mzi_gnd_top: str | None = "top_l_e2",
+    mzi_sig_bot: str | None = "bot_l_e2",
+    mzi_gnd_bot: str | None = "bot_r_e2",
+    pad_sig_bot: str = "e1_1_1",
+    pad_sig_top: str = "e3_1_3",
+    pad_gnd_bot: str = "e4_1_2",
+    pad_gnd_top: str = "e2_1_2",
+    delta_length: float = 40.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_metal: gf.cross_section.CrossSectionSpec = "metal_routing",
-    pad_pitch=100.0,
-    auto_taper=False,
+    pad_pitch: float = 100.0,
+    auto_taper: bool = False,
     **kwargs: Unpack[MziPadsCenterOptions],
-):
+) -> gf.Component:
     """Return Mzi phase shifter with pads in the middle.
 
     GND is the middle pad and is shared between top and bottom phase shifters.

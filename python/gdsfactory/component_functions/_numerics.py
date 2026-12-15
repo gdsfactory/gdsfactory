@@ -10,20 +10,23 @@ matches gdsfactory9's rather than merely approaching it.
 """
 
 import math
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 _GAUSS_LEGENDRE = {}
 
 
-def gauss_legendre(n):
+def gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
     """`n`-point Gauss–Legendre nodes and weights on [-1, 1], cached."""
     if n not in _GAUSS_LEGENDRE:
         _GAUSS_LEGENDRE[n] = np.polynomial.legendre.leggauss(n)
     return _GAUSS_LEGENDRE[n]
 
 
-def quad(func, a, b, n=64):
+def quad(func: Callable[..., Any], a: float, b: float, n: int = 64) -> float:
     """`∫_a^b func` by `n`-point Gauss–Legendre quadrature.
 
     `func` takes an array of abscissae. The integrands the demo integrates are
@@ -35,7 +38,7 @@ def quad(func, a, b, n=64):
     return float(half * np.sum(w * func(middle + half * x)))
 
 
-def cumulative_trapezoid(y, x):
+def cumulative_trapezoid(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     """`scipy.integrate.cumulative_trapezoid(y, x, initial=0)`: the running
     integral of `y` over `x`, starting at zero."""
     y = np.asarray(y, dtype=float)
@@ -46,7 +49,7 @@ def cumulative_trapezoid(y, x):
     return out
 
 
-def bessel_i0(x):
+def bessel_i0(x: npt.ArrayLike) -> np.ndarray:
     """The modified Bessel function of the first kind, order zero, by its
     power series Σ (x²/4)^k / (k!)² (scipy.special.iv(0, x))."""
     x = np.asarray(x, dtype=float)
@@ -61,7 +64,14 @@ def bessel_i0(x):
     return total
 
 
-def brentq(f, a, b, xtol=1e-9, rtol=8.881784197001252e-16, maxiter=500):
+def brentq(
+    f: Callable[..., Any],
+    a: float,
+    b: float,
+    xtol: float = 1e-9,
+    rtol: float = 8.881784197001252e-16,
+    maxiter: int = 500,
+) -> float:
     """A root of `f` in [`a`, `b`] by Brent's method (scipy.optimize.brentq).
 
     `f(a)` and `f(b)` must have opposite signs; otherwise a `ValueError`.
@@ -113,7 +123,9 @@ def brentq(f, a, b, xtol=1e-9, rtol=8.881784197001252e-16, maxiter=500):
     return b
 
 
-def minimize_scalar_bounded(func, bounds, xatol=1e-5, maxiter=500):
+def minimize_scalar_bounded(
+    func: Callable[..., Any], bounds: Any, xatol: float = 1e-5, maxiter: int = 500
+) -> tuple[float, float]:
     """`(x, f(x))` minimizing scalar `func` on [`bounds[0]`, `bounds[1]`] by
     Brent's method (scipy.optimize.minimize_scalar, method="bounded").
 
@@ -187,7 +199,13 @@ def minimize_scalar_bounded(func, bounds, xatol=1e-5, maxiter=500):
     return xf, fx
 
 
-def nelder_mead(func, x0, xatol=1e-4, fatol=1e-4, maxiter=None):
+def nelder_mead(
+    func: Callable[..., Any],
+    x0: npt.ArrayLike,
+    xatol: float = 1e-4,
+    fatol: float = 1e-4,
+    maxiter: int | None = None,
+) -> tuple[np.ndarray, float]:
     """`(x, f(x))` minimizing `func` from `x0` by the Nelder–Mead simplex
     (scipy.optimize.fmin), matching its defaults and stopping rule."""
     x0 = np.atleast_1d(np.asarray(x0, dtype=float))
@@ -249,7 +267,7 @@ def nelder_mead(func, x0, xatol=1e-4, fatol=1e-4, maxiter=None):
     return sim[0], fsim[0]
 
 
-def cubic_spline(x, y, xnew):
+def cubic_spline(x: np.ndarray, y: np.ndarray, xnew: np.ndarray) -> np.ndarray:
     """`scipy.interpolate.CubicSpline(x, y)` (not-a-knot), evaluated at `xnew`."""
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
@@ -278,17 +296,17 @@ def cubic_spline(x, y, xnew):
     return result
 
 
-def _centered_diff(values):
+def _centered_diff(values: np.ndarray) -> np.ndarray:
     d = (np.roll(values, -1, axis=0) - np.roll(values, 1, axis=0)) / 2
     return d[1:-1]
 
 
-def _centered_diff2(values):
+def _centered_diff2(values: np.ndarray) -> np.ndarray:
     d = (np.roll(values, -1, axis=0) - values) - (values - np.roll(values, 1, axis=0))
     return d[1:-1]
 
 
-def curvature(points, t):
+def curvature(points: npt.ArrayLike, t: npt.ArrayLike) -> np.ndarray:
     """The planar curvature at each interior point (gdsfactory9's `curvature`)."""
     points = np.asarray(points, dtype=float)
     t = np.asarray(t, dtype=float)
@@ -300,7 +318,7 @@ def curvature(points, t):
     return (dx * dy2 - dx2 * dy) / (dx**2 + dy**2) ** 1.5
 
 
-def angles_deg(points):
+def angles_deg(points: np.ndarray) -> np.ndarray:
     """The direction of each segment of `points`, in degrees (gdsfactory9's)."""
     points = np.asarray(points, dtype=float)
     rolled = np.roll(points, -1, 0)

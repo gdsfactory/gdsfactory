@@ -1,7 +1,9 @@
 """Opt-in progress records for a host's realize subprocess."""
 
-from contextlib import contextmanager
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
 
 enabled = os.environ.get("GDSF_CELL_PROGRESS") == "1"
 
@@ -15,7 +17,7 @@ def emit(record: str) -> None:
 
 
 @contextmanager
-def fill():
+def fill() -> Iterator[Any]:
     if not enabled:
         yield
         return

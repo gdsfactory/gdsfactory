@@ -3,24 +3,30 @@
 from collections import Counter
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = ["SequenceGenerator", "component_sequence", "parse_component_name"]
 
 
 class SequenceGenerator:
     """gdsfactory9's sequence generator: a start, a repeated middle and an end."""
 
     def __init__(
-        self, start_sequence="IL", repeated_sequence="ASASBSBS", end_sequence="LO"
-    ):
+        self,
+        start_sequence: str = "IL",
+        repeated_sequence: str = "ASASBSBS",
+        end_sequence: str = "LO",
+    ) -> None:
         self.start_sequence = start_sequence
         self.end_sequence = end_sequence
         self.repeated_sequence = repeated_sequence
 
-    def get_sequence(self, n=2):
+    def get_sequence(self, n: int = 2) -> str:
         """The sequence with the repeated part `n` times."""
         return self.start_sequence + n * self.repeated_sequence + self.end_sequence
 
 
-def parse_component_name(name):
+def parse_component_name(name: str) -> tuple[str, bool]:
     """A symbol, and whether it is prefixed with `!` (mirror it).
 
     `"!A"` is `("A", True)`; `"A"` is `("A", False)`; a lone `"!"` is itself,
@@ -29,7 +35,7 @@ def parse_component_name(name):
     return (name[1:], True) if len(name) != 1 and name[0] == "!" else (name, False)
 
 
-def _flip_ref(reference, port_name):
+def _flip_ref(reference: gf.Instance, port_name: str) -> gf.Instance:
     """Reflect `reference` about the axis through `port_name`.
 
     gdsfactory9's `_flip_ref`: a west/east port mirrors about the y of its own
@@ -50,13 +56,13 @@ def _flip_ref(reference, port_name):
 
 
 def component_sequence(
-    sequence,
-    symbol_to_component,
-    ports_map=None,
-    port_name1="o1",
-    port_name2="o2",
-    start_orientation=0.0,
-):
+    sequence: str,
+    symbol_to_component: dict[str, tuple[gt.ComponentSpec, str, str]],
+    ports_map: dict[str, tuple[str, str]] | None = None,
+    port_name1: str = "o1",
+    port_name2: str = "o2",
+    start_orientation: float = 0.0,
+) -> gf.Component:
     """Returns component from ASCII sequence.
 
     if you prefix a symbol with ! it mirrors the component

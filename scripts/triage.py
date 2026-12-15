@@ -525,7 +525,8 @@ class _UpstreamSourceResolver:
         if len(mod_parts) >= 2:
             cls_res = self._find(mod_parts[:-1], mod_parts[-1], depth + 1)
             if cls_res is not None and isinstance(cls_res[1], ast.ClassDef):
-                f, cls_node, lines = cls_res
+                f, _, lines = cls_res
+                cls_node = cls_res[1]
                 methods = [
                     item
                     for item in cls_node.body
@@ -1010,7 +1011,7 @@ _UPSTREAM_LOCK = threading.Lock()
 
 def upstream_available() -> bool:
     try:
-        import upstream  # type: ignore
+        import upstream
 
         return bool(upstream.available())
     except Exception:
@@ -1450,7 +1451,7 @@ def compare_netlist(
             comp.get_netlist(on_multi_connect="ignore", instance_namer=legacy_namer)
             or {}
         )
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         return {
             "status": "error",
             "has_ref": True,
@@ -1567,7 +1568,7 @@ def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             res = diff(ref_path, out_path)
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         return name, {"status": "error", "reason": f"{type(err).__name__}: {err}"}
 
     if res.has_differences:
@@ -1578,7 +1579,7 @@ def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
                 label_diff = _compare_labels(
                     read_top_cell(ref_path), read_top_cell(out_path)
                 )
-            except Exception:  # noqa: BLE001
+            except Exception:
                 label_diff = None
         return name, {
             "status": "differs",
@@ -1616,7 +1617,7 @@ def check_gds_ref_live(
                     out = os.path.join(tmp, f"{name}.gds")
                     gf.write_gds([comp], out)
                     jobs.append((name, str(ref), out))
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     results[name] = {
                         "status": "error",
                         "reason": f"{type(err).__name__}: {err}",
@@ -1707,7 +1708,7 @@ def fetch_upstream_fallback(
     targets = sorted(need_gds | need_netlist)
     if not targets or not upstream_available():
         return {}
-    import upstream  # type: ignore
+    import upstream
 
     py = upstream.python()
     if py is None:
@@ -1733,7 +1734,7 @@ def fetch_upstream_fallback(
             timeout=timeout_s,
             cwd=str(root),
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         return {}
     if proc.returncode != 0:
         return {}
@@ -1789,7 +1790,7 @@ def check_all_live(
                 ref_nl = nl_dir / f"test_netlists_{name}_.yml"
                 try:
                     comp = build_cell(name)
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     err_msg = f"{type(err).__name__}: {err}"
                     gds_results[name] = {"status": "error", "reason": err_msg}
                     nl_results[name] = {"status": "error", "reason": err_msg}
@@ -1800,7 +1801,7 @@ def check_all_live(
                         out = os.path.join(tmp, f"{name}.gds")
                         gf.write_gds([comp], out)
                         gds_jobs.append((name, str(ref_gds), out))
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         gds_results[name] = {
                             "status": "error",
                             "reason": f"{type(err).__name__}: {err}",
@@ -1811,7 +1812,7 @@ def check_all_live(
                         gf.write_gds([comp], out)
                         built_ours_gds[name] = out
                         need_up_gds.add(name)
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         gds_results[name] = {
                             "status": "error",
                             "reason": f"{type(err).__name__}: {err}",
@@ -1830,7 +1831,7 @@ def check_all_live(
                             )
                             or {}
                         )
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         nl_results[name] = {
                             "status": "error",
                             "reason": f"{type(err).__name__}: {err}",
@@ -2627,8 +2628,9 @@ def inspect_cell(
                 nl = compare_netlist(cell_name, root=root)
                 if nl.get("status") == "no_ref" and has_up:
                     try:
-                        import upstream  # type: ignore
                         from gdsfactory.get_netlist import legacy_namer
+
+                        import upstream
 
                         up = upstream.build(
                             f"gdsfactory.components.{cell_name}",
@@ -2656,7 +2658,7 @@ def inspect_cell(
                                 "ref_path": None,
                                 "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                             }
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         nl = {
                             "status": "no_ref",
                             "has_ref": False,
@@ -2676,7 +2678,6 @@ def inspect_cell(
     from gdsfactory.difftest import _xor_region, diff, read_top_cell, xor_metrics
 
     ours_gds = cell_cache / "ours.gds"
-    ref_gds = cell_cache / "ref.gds"
     xor_gds = cell_cache / "xor.gds"
     ours_png = cell_cache / "ours.png"
     ref_png = cell_cache / "ref.png"
@@ -2693,7 +2694,7 @@ def inspect_cell(
             theme="dark",
             show=False,
         )
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         return {
             "cell": cell_name,
             "source": chosen,
@@ -2723,8 +2724,9 @@ def inspect_cell(
             }
         actual_ref_gds = ref_path
         if netlist_diff.get("status") == "no_ref" and has_up:
-            import upstream  # type: ignore
             from gdsfactory.get_netlist import legacy_namer
+
+            import upstream
 
             try:
                 up = upstream.build(
@@ -2752,7 +2754,7 @@ def inspect_cell(
                         "ref_path": None,
                         "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                     }
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 netlist_diff = {
                     "status": "no_ref",
                     "has_ref": False,
@@ -2776,7 +2778,7 @@ def inspect_cell(
                     "netlist": netlist_diff,
                 }
             has_up = True
-        import upstream  # type: ignore
+        import upstream
 
         try:
             up = upstream.build(
@@ -2813,7 +2815,7 @@ def inspect_cell(
                     "ref_path": None,
                     "reason": "gdsfactory9 component.get_netlist() raised / returned None",
                 }
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             return {
                 "cell": cell_name,
                 "source": chosen,
@@ -2963,7 +2965,7 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
                 theme="dark",
                 show=False,
             )
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             err_msg = f"plot failed: {type(err).__name__}: {err}"
             payload = {
                 "cell": name,
@@ -3003,7 +3005,7 @@ def _export_cell_worker(job: dict[str, Any]) -> tuple[str, dict[str, Any]]:
             new_comp = read_top_cell(ours_gds)
             metrics = xor_metrics(old_comp, new_comp)
             label_diff = _compare_labels(old_comp, new_comp)
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             err_msg = f"{type(err).__name__}: {err}"
             payload = {
                 "cell": name,
@@ -3153,7 +3155,7 @@ def export_static(
                 ref_nl = nl_dir / f"test_netlists_{name}_.yml"
                 try:
                     comp = build_cell(name)
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     err_msg = f"{type(err).__name__}: {err}"
                     gds_results[name] = {"status": "error", "reason": err_msg}
                     nl_results[name] = {"status": "error", "reason": err_msg}
@@ -3196,7 +3198,7 @@ def export_static(
                             )
                             or {}
                         )
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         nl_results[name] = {
                             "status": "error",
                             "reason": f"{type(err).__name__}: {err}",
@@ -3599,7 +3601,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                 raise ValueError("JSON object expected")
             return parsed
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -3646,7 +3648,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                         app.state["sources"].get("upstream_available")
                     )
                     self._send_json(200, result)
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3659,7 +3661,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                 try:
                     result = compare_netlist(cell, root=app.root)
                     self._send_json(200, result)
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3681,12 +3683,12 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
 
             self._send_json(404, {"error": f"not found: {path}"})
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             try:
                 payload = self._read_json()
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 self._send_json(400, {"error": f"invalid JSON: {err}"})
                 return
 
@@ -3713,7 +3715,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, {"result": result, "state": state})
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3727,7 +3729,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, {"changed": changed, "state": state})
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3738,7 +3740,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, result)
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3750,7 +3752,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, {"changed": changed, "state": state})
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
@@ -3762,13 +3764,13 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, {"changed": changed, "state": state})
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
 
             self._send_json(404, {"error": f"not found: {path}"})
 
-        def do_DELETE(self) -> None:  # noqa: N802
+        def do_DELETE(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             m_div = re.fullmatch(r"/api/divergences/([A-Za-z0-9_]+)", parsed.path)
             if m_div:
@@ -3780,7 +3782,7 @@ def make_handler(app: TriageApp) -> type[http.server.BaseHTTPRequestHandler]:
                     self._send_json(200, {"changed": changed, "state": state})
                 except ValueError as err:
                     self._send_json(400, {"error": str(err)})
-                except Exception as err:  # noqa: BLE001
+                except Exception as err:
                     self._send_json(500, {"error": f"{type(err).__name__}: {err}"})
                 return
             self._send_json(404, {"error": f"not found: {parsed.path}"})

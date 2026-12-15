@@ -6,12 +6,13 @@ Expected values were taken from gdsfactory 9.51 with the same calls.
 
 from __future__ import annotations
 
+import pathlib
 import warnings
 from functools import partial
-
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 from gdsfactory.add_pins import add_electrical_pins, add_settings_label
 from gdsfactory.difftest import GeometryDifference, diff, difftest
@@ -19,14 +20,14 @@ from gdsfactory.functions import get_polygons, remove_shapes_near_exclusion
 from gdsfactory.gpdk.simulation_settings import si, sin, sio2
 
 
-def _boxes(c):
+def _boxes(c: gf.Component) -> list[Any]:
     return [
         (round(r.xmin, 3), round(r.ymin, 3), round(r.xmax, 3), round(r.ymax, 3))
         for r in c.insts
     ]
 
 
-def _rect(w, h):
+def _rect(w: Any, h: Any) -> Any:
     return gf.components.rectangle(size=(w, h))
 
 
@@ -34,14 +35,14 @@ def _rect(w, h):
 
 
 @pytest.fixture
-def sliver_pair(tmp_path):
+def sliver_pair(tmp_path: pathlib.Path) -> Any:
     a, b = tmp_path / "a.gds", tmp_path / "b.gds"
     gf.components.straight(length=10).write_gds(str(a))
     gf.components.straight(length=10.002).write_gds(str(b))
     return a, b
 
 
-def test_diff_counts_slivers_unless_ignored(sliver_pair):
+def test_diff_counts_slivers_unless_ignored(sliver_pair: Any) -> None:
     a, b = sliver_pair
     result = diff(a, b, test_name="d1")
     assert result
@@ -57,7 +58,7 @@ def test_diff_counts_slivers_unless_ignored(sliver_pair):
         diff(a, b, test_name="d4", sliver_tolerance=-1)
 
 
-def test_diff_cell_names_and_labels(tmp_path):
+def test_diff_cell_names_and_labels(tmp_path: pathlib.Path) -> None:
     c1 = gf.Component(name="L1")
     c1.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
     c1.add_label(text="a", position=(0, 0), layer=(10, 0))
@@ -86,7 +87,9 @@ def test_diff_cell_names_and_labels(tmp_path):
     )
 
 
-def test_difftest_missing_reference_is_written_and_fails(tmp_path):
+def test_difftest_missing_reference_is_written_and_fails(
+    tmp_path: pathlib.Path,
+) -> None:
     c = gf.components.straight(length=7)
     ref, run = tmp_path / "ref", tmp_path / "run"
     with pytest.raises(AssertionError, match="not found"):
@@ -96,7 +99,7 @@ def test_difftest_missing_reference_is_written_and_fails(tmp_path):
     difftest(c, test_name="s7", dirpath=ref, dirpath_run=run)
 
 
-def test_difftest_sliver_options(tmp_path):
+def test_difftest_sliver_options(tmp_path: pathlib.Path) -> None:
     ref, run = tmp_path / "ref", tmp_path / "run"
     ref.mkdir()
     gf.components.straight(length=10).write_gds(str(ref / "s.gds"))
@@ -115,7 +118,7 @@ def test_difftest_sliver_options(tmp_path):
 # --- pack ------------------------------------------------------------------
 
 
-def test_pack_text_labels_every_component():
+def test_pack_text_labels_every_component() -> None:
     bins = gf.pack(
         [_rect(10, 4)],
         spacing=2,
@@ -131,7 +134,7 @@ def test_pack_text_labels_every_component():
     ]
 
 
-def test_pack_rotation_and_text_transform():
+def test_pack_rotation_and_text_transform() -> None:
     bins = gf.pack(
         [_rect(10, 4)],
         spacing=2,
@@ -143,7 +146,7 @@ def test_pack_rotation_and_text_transform():
     assert _boxes(bins[0]) == [(4.01, -1.99, 8.01, 8.01), (4.01, 2.21, 6.01, 3.01)]
 
 
-def test_pack_port_suffix_and_max_size():
+def test_pack_port_suffix_and_max_size() -> None:
     bins = gf.pack(
         [gf.components.straight(length=5)],
         add_ports_prefix=False,
@@ -154,7 +157,7 @@ def test_pack_port_suffix_and_max_size():
         gf.pack([_rect(50, 5)], max_size=(40, None))
 
 
-def test_pack_csvpath(tmp_path):
+def test_pack_csvpath(tmp_path: pathlib.Path) -> None:
     path = tmp_path / "p.csv"
     bins = gf.pack([_rect(10, 4), _rect(3, 3)], spacing=2, csvpath=str(path))
     assert _boxes(bins[0]) == [(1.01, 1.01, 11.01, 5.01), (1.01, 7.01, 4.01, 10.01)]
@@ -226,16 +229,16 @@ _SIZES = [(2, 8), (12, 2), (4, 4), (6, 6), (3, 1)]
         ),
     ],
 )
-def test_grid_matches_gdsfactory(kwargs, expected):
+def test_grid_matches_gdsfactory(kwargs: Any, expected: Any) -> None:
     assert _boxes(gf.grid([_rect(*s) for s in _SIZES], **kwargs)) == expected
 
 
-def test_grid_shape_too_small():
+def test_grid_shape_too_small() -> None:
     with pytest.raises(ValueError, match="must be bigger"):
         gf.grid([_rect(*s) for s in _SIZES], shape=(2, 2))
 
 
-def test_grid_with_text_labels():
+def test_grid_with_text_labels() -> None:
     c = gf.grid_with_text(
         [_rect(*s) for s in _SIZES[:2]],
         labels=["A", "B"],
@@ -255,7 +258,7 @@ def test_grid_with_text_labels():
 # --- simulation_settings ---------------------------------------------------
 
 
-def test_material_overrides_and_range():
+def test_material_overrides_and_range() -> None:
     assert si(1.55) == pytest.approx(3.4752099249999997)
     assert si(1.55, wavelengths=[1, 2], refractive_index=[3, 4]) == pytest.approx(3.55)
     assert sio2(1.55) > 1.4
@@ -270,7 +273,7 @@ def test_material_overrides_and_range():
 @pytest.mark.parametrize(
     ("yaml_format", "prefix"), [(False, "settings={"), (True, "length: 10")]
 )
-def test_settings_label_reads_the_reference_cell(yaml_format, prefix):
+def test_settings_label_reads_the_reference_cell(yaml_format: Any, prefix: str) -> None:
     c = gf.Component()
     ref = c << gf.components.straight(length=10)
     ref.dmove((5, 3))
@@ -282,7 +285,7 @@ def test_settings_label_reads_the_reference_cell(yaml_format, prefix):
     assert (x, y) == (10.0, 3.0)
 
 
-def test_electrical_pin_type_warns_removed():
+def test_electrical_pin_type_warns_removed() -> None:
     c = gf.Component()
     c.add_polygon([(0, 0), (10, 0), (10, 10), (0, 10)], layer=(49, 0))
     c.add_port(
@@ -300,7 +303,7 @@ def test_electrical_pin_type_warns_removed():
 # --- functions -------------------------------------------------------------
 
 
-def _exclusion_case():
+def _exclusion_case() -> gf.Component:
     c = gf.Component()
     c.add_polygon([(0, 0), (2, 0), (2, 2), (0, 2)], layer=(1, 0))
     c.add_polygon([(2, 0), (5, 0), (5, 2), (2, 2)], layer=(1, 0))
@@ -310,7 +313,7 @@ def _exclusion_case():
     return c
 
 
-def _bboxes(c, layer):
+def _bboxes(c: gf.Component, layer: Any) -> Any:
     flat = gf.Component()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -324,14 +327,14 @@ def _bboxes(c, layer):
     return sorted(out)
 
 
-def test_remove_shapes_near_exclusion_whole_shapes():
+def test_remove_shapes_near_exclusion_whole_shapes() -> None:
     out = remove_shapes_near_exclusion(_exclusion_case(), (1, 0), (2, 0))
     # The two touching rectangles merge into one shape, which the halo hits.
     assert _bboxes(out, (1, 0)) == [(5.5, 3.0, 7.0, 4.0), (10.0, 0.0, 12.0, 2.0)]
     assert len(_bboxes(out, (2, 0))) == 1
 
 
-def test_remove_shapes_near_exclusion_clips():
+def test_remove_shapes_near_exclusion_clips() -> None:
     out = remove_shapes_near_exclusion(
         _exclusion_case(), (1, 0), (2, 0), remove_entire_shapes=False
     )
@@ -343,7 +346,7 @@ def test_remove_shapes_near_exclusion_clips():
 
 
 @pytest.mark.parametrize(("flatten", "kept"), [(True, []), (False, [(0, 0, 1, 1)])])
-def test_remove_shapes_near_exclusion_flatten(flatten, kept):
+def test_remove_shapes_near_exclusion_flatten(flatten: Any, kept: Any) -> None:
     sub = gf.Component()
     sub.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))
     c = gf.Component()
@@ -354,7 +357,7 @@ def test_remove_shapes_near_exclusion_flatten(flatten, kept):
     assert _bboxes(out, (1, 0)) == [tuple(float(v) for v in b) for b in kept]
 
 
-def test_get_polygons_smooth_warns_removed():
+def test_get_polygons_smooth_warns_removed() -> None:
     with pytest.warns(GdsfDivergenceWarning, match="smooth"):
         get_polygons(gf.components.straight(), smooth=0.1)
 
@@ -363,7 +366,7 @@ def test_get_polygons_smooth_warns_removed():
 
 
 @pytest.mark.parametrize("arg", ["all_angle", "register_cross_section"])
-def test_extrude_removed_args_warn(arg):
+def test_extrude_removed_args_warn(arg: Any) -> None:
     p = gf.path.straight(length=5)
     with pytest.warns(GdsfDivergenceWarning, match=arg):
         gf.path.extrude(p, cross_section="strip", **{arg: True})

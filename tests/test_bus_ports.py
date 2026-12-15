@@ -9,7 +9,6 @@ its width.
 from __future__ import annotations
 
 import pytest
-
 from gdsfactory import Component
 
 LAYER = (1, 0)
@@ -29,7 +28,7 @@ def _leaf(count: int) -> Component:
     return leaf
 
 
-def test_add_bus_ports_names_indexed_ports_and_declares_a_bus_pin():
+def test_add_bus_ports_names_indexed_ports_and_declares_a_bus_pin() -> None:
     leaf = _leaf(4)
     bank = Component("bank")
     names = bank.add_bus_ports("q", list(leaf.ports))
@@ -41,7 +40,7 @@ def test_add_bus_ports_names_indexed_ports_and_declares_a_bus_pin():
     assert [port.name for port in pin.ports] == ["q[3]", "q[2]", "q[1]", "q[0]"]
 
 
-def test_a_pin_named_like_a_bus_groups_existing_ports_by_position():
+def test_a_pin_named_like_a_bus_groups_existing_ports_by_position() -> None:
     leaf = _leaf(4)
     leaf.add_pin("o[1:4]", ["o1", "o2", "o3", "o4"])
     (pin,) = leaf.pins
@@ -50,6 +49,6 @@ def test_a_pin_named_like_a_bus_groups_existing_ports_by_position():
         _leaf(4).add_pin("o[1:4]", ["o1", "o2", "o3"])
 
 
-def test_add_bus_ports_refuses_an_empty_bus():
+def test_add_bus_ports_refuses_an_empty_bus() -> None:
     with pytest.raises(ValueError, match="at least one port"):
         Component("empty").add_bus_ports("q", [])

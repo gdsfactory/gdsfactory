@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 try:
     from gdsfactory.component_functions.quantum.resonator import _cpw_cross_section

@@ -12,28 +12,37 @@ Passing `enforce_port_ordering=True` keeps the caller's pairing.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
+from typing import Any
+
+from gdsfactory import _gdsf
+
 __all__ = ["route_bundle_sbend"]
 
 
 def route_bundle_sbend(
-    component,
-    ports1,
-    ports2,
-    bend_s="bend_s",
-    sort_ports=True,
-    enforce_port_ordering=False,
-    allow_width_mismatch=None,
-    allow_layer_mismatch=None,
-    allow_type_mismatch=None,
-    port_name="o1",
-    use_port_width=True,
-    auto_taper=True,
-    cross_section=None,
-    layer_transitions=None,
-    start_straight_length=0.0,
-    end_straight_length=0.0,
-    **kwargs,
-):
+    component: _gdsf.Component,
+    ports1: list[_gdsf.Port],
+    ports2: list[_gdsf.Port],
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    sort_ports: bool = True,
+    enforce_port_ordering: bool = False,
+    allow_width_mismatch: Any = None,
+    allow_layer_mismatch: Any = None,
+    allow_type_mismatch: Any = None,
+    port_name: str = "o1",
+    use_port_width: bool = True,
+    auto_taper: bool = True,
+    cross_section: gt.CrossSectionSpec | None = None,
+    layer_transitions: Any = None,
+    start_straight_length: float = 0.0,
+    end_straight_length: float = 0.0,
+    **kwargs: Any,
+) -> Any:
     """Sbend routes between two bundles, as gdsfactory9's.
 
     Re-modeled: returns the placed sbend references (gdsfactory10 has no kfactory

@@ -9,11 +9,13 @@ apply, and a return annotation ending in `Component` is also recognized.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Callable
+
     from gdsfactory.typings import ComponentFactory
 
 
@@ -25,6 +27,8 @@ from typing import Any, Iterable
 from gdsfactory import _gdsf
 from gdsfactory._gdsf import Component
 from gdsfactory._migration import mirrors
+
+__all__ = ["get_cells", "get_cells_from_dict", "is_cell"]
 
 
 def _is_registered_cell(func: Any) -> bool:

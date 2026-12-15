@@ -3,28 +3,28 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import sweep
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.spirals.spiral_inductor import spiral_inductor
 from gdsfactory.component_functions.xsections import metal_routing
+
+__all__ = ["inductor"]
 
 
 def inductor(
-    width=2.0,
-    space=2.1,
-    diameter=25.35,
-    resistance=0.5777,
-    inductance=33.303e-12,
-    turns=1,
-    layer_metal="M3",
-    layer_inductor="M1",
-    layer_metal_pin="WG_PIN",
-    layers_no_fill=("DEVREC", "NO_TILE_SI"),
+    width: float = 2.0,
+    space: float = 2.1,
+    diameter: float = 25.35,
+    resistance: float = 0.5777,
+    inductance: float = 33.303e-12,
+    turns: int = 1,
+    layer_metal: gt.LayerSpec = "M3",
+    layer_inductor: gt.LayerSpec = "M1",
+    layer_metal_pin: gt.LayerSpec = "WG_PIN",
+    layers_no_fill: tuple[str, str] = ("DEVREC", "NO_TILE_SI"),
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Create a 2-turn inductor.
 
     Args:

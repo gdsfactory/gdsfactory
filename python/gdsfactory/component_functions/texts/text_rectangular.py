@@ -1,24 +1,28 @@
 """texts.text_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.texts.text_rectangular_font import (
-    CHARACTERS,
     _pixels,
     rectangular_font,
 )
 
+__all__ = ["text_rectangular", "text_rectangular_multi_layer"]
+
 
 def text_rectangular(
-    text="abcd",
-    size=10.0,
-    position=(0.0, 0.0),
-    justify="left",
-    layer="WG",
-    layers=None,
-    font=None,
-):
+    text: str = "abcd",
+    size: float = 10.0,
+    position: tuple[float, float] = (0.0, 0.0),
+    justify: str = "left",
+    layer: gt.LayerSpec = "WG",
+    layers: Sequence[gt.LayerSpec] | None = None,
+    font: Any = None,
+) -> gf.Component:
     """Pixel based font, guaranteed to be manhattan, without acute angles.
 
     Args:
@@ -79,12 +83,12 @@ def text_rectangular(
 
 
 def text_rectangular_multi_layer(
-    text="abcd",
-    layers=("WG", "M1", "M2", "MTOP"),
-    text_factory="text_rectangular",
-    size=10.0,
-    justify="left",
-):
+    text: str = "abcd",
+    layers: Sequence[gt.LayerSpec] = ("WG", "M1", "M2", "MTOP"),
+    text_factory: gt.ComponentSpecOrComponent = "text_rectangular",
+    size: float = 10.0,
+    justify: str = "left",
+) -> gf.Component:
     """Returns rectangular text in different layers.
 
     Args:

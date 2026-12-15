@@ -1,13 +1,16 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def pads_shorted(
-    pad="pad", columns=8, pad_pitch=150.0, layer_metal="MTOP", metal_width=10.0
-):
+    pad: gt.ComponentSpecOrComponent = "pad",
+    columns: int = 8,
+    pad_pitch: float = 150.0,
+    layer_metal: gt.LayerSpec = "MTOP",
+    metal_width: float = 10.0,
+) -> gf.Component:
     """Returns a 1D array of shorted_pads.
 
     Args:

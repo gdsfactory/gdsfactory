@@ -13,3 +13,6 @@ from gdsfactory._removed import module_getattr
 
 def __getattr__(name: str) -> Any:
     return module_getattr(__name__, name)
+
+
+__all__ = []

@@ -3,20 +3,22 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["torus"]
+
 
 def torus(
-    inner_radius=5.0,
-    outer_radius=10.0,
-    start_angle=0.0,
-    end_angle=360.0,
-    angle_resolution=2.5,
-    layer="WG",
-    port_type=None,
-):
+    inner_radius: float = 5.0,
+    outer_radius: float = 10.0,
+    start_angle: float = 0.0,
+    end_angle: float = 360.0,
+    angle_resolution: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a torus (annular sector / ring sector) centered at origin.
 
     Args:

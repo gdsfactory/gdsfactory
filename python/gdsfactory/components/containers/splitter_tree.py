@@ -1,21 +1,20 @@
 import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.containers._helpers import _as_component
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-from gdsfactory.components.mzis.mzi import mzi1x2_2x2_heater  # noqa: F401
+import gdsfactory.typings as gt
+from gdsfactory.components.mzis.mzi import mzi1x2_2x2_heater
+
+__all__ = ["mzi1x2_2x2_heater", "splitter_tree", "switch_tree"]
 
 
 @gf.cell
 def splitter_tree(
-    coupler="mmi1x2",
-    noutputs=4,
-    spacing=(90.0, 50.0),
-    bend_s="bend_s",
-    bend_s_xsize=0.0,
+    coupler: gt.ComponentSpecOrComponent = "mmi1x2",
+    noutputs: int = 4,
+    spacing: tuple[float, float] = (90.0, 50.0),
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    bend_s_xsize: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Tree of power splitters.
 
     Args:
@@ -49,7 +48,7 @@ def splitter_tree(
 
 
 @gf.cell
-def switch_tree():
+def switch_tree() -> gf.Component:
     """gdsfactory9's `switch_tree`: a `splitter_tree` of `mzi1x2_2x2_heater`s at
     a 500/100 spacing.
 

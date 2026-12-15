@@ -1,27 +1,28 @@
 """waveguides.straight_pin_slot: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
+from gdsfactory.component_functions.xsections import pn
 
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import pin, pn
+__all__ = ["straight_pin_slot", "straight_pn_slot"]
 
 
 def straight_pin_slot(
-    length=500.0,
-    cross_section="pin",
-    via_stack="via_stack_m1_mtop",
-    via_stack_width=10.0,
-    via_stack_slab="via_stack_slab_m1_horizontal",
-    via_stack_slab_top=None,
-    via_stack_slab_bot=None,
-    via_stack_slab_width=None,
-    via_stack_spacing=3.0,
-    via_stack_slab_spacing=2.0,
-    taper="taper_strip_to_ridge",
-    width=None,
+    length: float = 500.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "pin",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_m1_mtop",
+    via_stack_width: float = 10.0,
+    via_stack_slab: gt.ComponentSpecOrComponent = "via_stack_slab_m1_horizontal",
+    via_stack_slab_top: gt.ComponentSpecOrComponent | None = None,
+    via_stack_slab_bot: gt.ComponentSpecOrComponent | None = None,
+    via_stack_slab_width: float | None = None,
+    via_stack_spacing: float = 3.0,
+    via_stack_slab_spacing: float = 2.0,
+    taper: gt.ComponentSpecOrComponent = "taper_strip_to_ridge",
+    width: float | None = None,
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a PIN straight waveguide with slotted via.
 
     <https://doi.org/10.1364/OE.26.029983>
@@ -93,17 +94,17 @@ def straight_pin_slot(
 
 
 def straight_pn_slot(
-    length=500.0,
-    via_stack="via_stack_m1_mtop",
-    via_stack_width=10.0,
-    via_stack_slab="via_stack_slab_m1_horizontal",
-    via_stack_slab_width=None,
-    via_stack_spacing=3.0,
-    via_stack_slab_spacing=2.0,
-    taper="taper_strip_to_ridge",
+    length: float = 500.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_m1_mtop",
+    via_stack_width: float = 10.0,
+    via_stack_slab: gt.ComponentSpecOrComponent = "via_stack_slab_m1_horizontal",
+    via_stack_slab_width: float | None = None,
+    via_stack_spacing: float = 3.0,
+    via_stack_slab_spacing: float = 2.0,
+    taper: gt.ComponentSpecOrComponent = "taper_strip_to_ridge",
     *,
-    straight_pin_slot,
-):
+    straight_pin_slot: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`straight_pin_slot` on the `pn` profile (gdsfactory9's alias).
 
     Args:

@@ -8,6 +8,8 @@ from xml.dom.minidom import Node
 
 from gdsfactory._migration import mirrors
 
+__all__ = ["make_pretty_xml", "strip_xml"]
+
 
 @mirrors("gdsfactory.technology.xml_utils.strip_xml")
 def strip_xml(node: Node) -> None:

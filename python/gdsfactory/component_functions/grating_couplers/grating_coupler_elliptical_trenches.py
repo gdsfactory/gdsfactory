@@ -1,33 +1,38 @@
 """grating_couplers.grating_coupler_elliptical_trenches: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.grating_couplers.functions import _polygon, _tooth
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = [
+    "grating_coupler_elliptical_trenches",
+    "grating_coupler_te",
+    "grating_coupler_tm",
+]
 
 
 def _trenches(
-    name,
-    polarization,
-    taper_length,
-    taper_angle,
-    trenches_extra_angle,
-    wavelength,
-    fiber_angle,
-    grating_line_width,
-    neff,
-    ncladding,
-    layer_trench,
-    p_start,
-    n_periods,
-    end_straight_length,
-    taper,
-    cross_section,
-):
+    name: str,
+    polarization: str,
+    taper_length: float,
+    taper_angle: float,
+    trenches_extra_angle: float,
+    wavelength: float,
+    fiber_angle: float,
+    grating_line_width: float,
+    neff: float,
+    ncladding: float,
+    layer_trench: gt.LayerSpec,
+    p_start: int,
+    n_periods: int,
+    end_straight_length: float,
+    taper: gt.ComponentSpecOrComponent,
+    cross_section: gf.cross_section.CrossSectionSpec,
+) -> gf.Component:
     layer, wg_width = core(cross_section)
     sthc = np.sin(fiber_angle * np.pi / 180)
     d = neff**2 - ncladding**2 * sthc**2
@@ -75,22 +80,22 @@ def _trenches(
 
 
 def grating_coupler_elliptical_trenches(
-    polarization="te",
-    taper_length=16.6,
-    taper_angle=30.0,
-    trenches_extra_angle=9.0,
-    wavelength=1.53,
-    fiber_angle=15.0,
-    grating_line_width=0.343,
-    neff=2.638,
-    ncladding=1.443,
-    layer_trench="SHALLOW_ETCH",
-    p_start=26,
-    n_periods=30,
-    end_straight_length=0.2,
-    taper="taper",
-    cross_section="strip",
-):
+    polarization: str = "te",
+    taper_length: float = 16.6,
+    taper_angle: float = 30.0,
+    trenches_extra_angle: float = 9.0,
+    wavelength: float = 1.53,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.343,
+    neff: float = 2.638,
+    ncladding: float = 1.443,
+    layer_trench: gt.LayerSpec = "SHALLOW_ETCH",
+    p_start: int = 26,
+    n_periods: int = 30,
+    end_straight_length: float = 0.2,
+    taper: gt.ComponentSpecOrComponent = "taper",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Returns Grating coupler with defined trenches.
 
     Some foundries define the grating coupler by a shallow etch step (trenches)
@@ -150,22 +155,22 @@ def grating_coupler_elliptical_trenches(
 
 
 def grating_coupler_te(
-    polarization="te",
-    taper_length=16.6,
-    taper_angle=35.0,
-    trenches_extra_angle=9.0,
-    wavelength=1.53,
-    fiber_angle=15.0,
-    grating_line_width=0.343,
-    neff=2.638,
-    ncladding=1.443,
-    layer_trench="SHALLOW_ETCH",
-    p_start=26,
-    n_periods=30,
-    end_straight_length=0.2,
-    taper="taper",
-    cross_section="strip",
-):
+    polarization: str = "te",
+    taper_length: float = 16.6,
+    taper_angle: float = 35.0,
+    trenches_extra_angle: float = 9.0,
+    wavelength: float = 1.53,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.343,
+    neff: float = 2.638,
+    ncladding: float = 1.443,
+    layer_trench: gt.LayerSpec = "SHALLOW_ETCH",
+    p_start: int = 26,
+    n_periods: int = 30,
+    end_straight_length: float = 0.2,
+    taper: gt.ComponentSpecOrComponent = "taper",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """`grating_coupler_elliptical_trenches` for TE, fanning out at 35
     degrees.
 
@@ -217,22 +222,22 @@ def grating_coupler_te(
 
 
 def grating_coupler_tm(
-    polarization="tm",
-    taper_length=16.6,
-    taper_angle=30.0,
-    trenches_extra_angle=9.0,
-    wavelength=1.53,
-    fiber_angle=15.0,
-    grating_line_width=0.6,
-    neff=1.8,
-    ncladding=1.443,
-    layer_trench="SHALLOW_ETCH",
-    p_start=26,
-    n_periods=30,
-    end_straight_length=0.2,
-    taper="taper",
-    cross_section="strip",
-):
+    polarization: str = "tm",
+    taper_length: float = 16.6,
+    taper_angle: float = 30.0,
+    trenches_extra_angle: float = 9.0,
+    wavelength: float = 1.53,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.6,
+    neff: float = 1.8,
+    ncladding: float = 1.443,
+    layer_trench: gt.LayerSpec = "SHALLOW_ETCH",
+    p_start: int = 26,
+    n_periods: int = 30,
+    end_straight_length: float = 0.2,
+    taper: gt.ComponentSpecOrComponent = "taper",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """`grating_coupler_elliptical_trenches` for TM: wider lines and a lower
     effective index.
 

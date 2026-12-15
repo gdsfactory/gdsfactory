@@ -1,24 +1,24 @@
 """pads.bump_pad: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.regular_polygon import octagon
-from gdsfactory.component_functions.vias.via_stack import via_stack
+
+__all__ = ["bump_pad", "bump_pad_grid"]
 
 
 def bump_pad(
-    size=36.244,
-    layer="MTOP",
-    port_width=10.0,
-    port_layer="M2",
-    add_via=True,
-    port_type="pad",
+    size: float = 36.244,
+    layer: gt.LayerSpec = "MTOP",
+    port_width: float = 10.0,
+    port_layer: gt.LayerSpec = "M2",
+    add_via: bool = True,
+    port_type: str = "pad",
     *,
-    octagon,
-    via_stack,
-):
+    octagon: gt.ComponentSpecOrComponent,
+    via_stack: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns rectangular pad with ports.
 
     Args:
@@ -107,21 +107,21 @@ def bump_pad(
 
 
 def bump_pad_grid(
-    columns=6,
-    rows=6,
-    column_pitch=121.89,
-    row_pitch=132.66,
-    offset=66.33,
-    port_width=10.0,
-    port_layer="M2",
-    size=36.244,
-    layer="MTOP",
-    add_via=True,
-    auto_rename_ports=False,
-    skip_pads=None,
+    columns: int = 6,
+    rows: int = 6,
+    column_pitch: float = 121.89,
+    row_pitch: float = 132.66,
+    offset: float = 66.33,
+    port_width: float = 10.0,
+    port_layer: gt.LayerSpec = "M2",
+    size: float = 36.244,
+    layer: gt.LayerSpec = "MTOP",
+    add_via: bool = True,
+    auto_rename_ports: bool = False,
+    skip_pads: list[tuple[int, int]] | None = None,
     *,
-    bump_pad,
-):
+    bump_pad: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns 2D array of bump pads.
 
     Args:

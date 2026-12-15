@@ -1,24 +1,25 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.mems._helpers import _box
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["comb_drive"]
 
 
 @gf.cell
 def comb_drive(
-    finger_width=0.5,
-    finger_length=10.0,
-    finger_gap=0.5,
-    n_fingers=20,
-    finger_overlap=5.0,
-    shuttle_width=5.0,
-    shuttle_length=30.0,
-    spring_width=0.5,
-    spring_length=20.0,
-    n_spring_folds=4,
-    anchor_size=10.0,
-    layer="WG",
-):
+    finger_width: float = 0.5,
+    finger_length: float = 10.0,
+    finger_gap: float = 0.5,
+    n_fingers: int = 20,
+    finger_overlap: float = 5.0,
+    shuttle_width: float = 5.0,
+    shuttle_length: float = 30.0,
+    spring_width: float = 0.5,
+    spring_length: float = 20.0,
+    n_spring_folds: int = 4,
+    anchor_size: float = 10.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a comb drive actuator with interdigitated fingers and folded springs.
 
     A central shuttle with comb fingers on both sides, fixed electrodes

@@ -1,26 +1,28 @@
-import math
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-from gdsfactory.components.vias.via_stack import via_stack_heater_meander_doped  # noqa: F401
+import gdsfactory.typings as gt
+from gdsfactory.components.vias.via_stack import via_stack_heater_meander_doped
+
+__all__ = ["straight_heater_meander_doped", "via_stack_heater_meander_doped"]
 
 
 @gf.cell(symbol="straight-meander-heater")
 def straight_heater_meander_doped(
-    length=300.0,
-    spacing=2.0,
+    length: float = 300.0,
+    spacing: float = 2.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    heater_width=1.5,
-    extension_length=15.0,
-    layers_doping=("P", "PP", "PPP"),
-    radius=5.0,
-    via_stack="via_stack_heater_meander_doped",
-    port_orientation1=-1.0,
-    port_orientation2=-1.0,
-    straight_widths=(0.8, 0.9, 0.8),
-    taper_length=10.0,
-):
+    heater_width: float = 1.5,
+    extension_length: float = 15.0,
+    layers_doping: tuple[str, ...] = ("P", "PP", "PPP"),
+    radius: float = 5.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_meander_doped",
+    port_orientation1: float | None = -1.0,
+    port_orientation2: float | None = -1.0,
+    straight_widths: Sequence[float] = (0.8, 0.9, 0.8),
+    taper_length: float = 10.0,
+) -> gf.Component:
     """Returns a meander based heater.
 
     based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,

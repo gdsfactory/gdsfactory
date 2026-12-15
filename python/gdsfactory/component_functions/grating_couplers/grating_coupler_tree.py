@@ -1,22 +1,23 @@
 """grating_couplers.grating_coupler_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory import routing
 
-from gdsfactory.component_functions.xsections import strip
+__all__ = ["grating_coupler_tree"]
 
 
 def grating_coupler_tree(
-    n=4,
-    straight_spacing=4.0,
-    grating_coupler="grating_coupler_elliptical_te",
-    with_loopback=False,
-    bend="bend_euler",
-    fanout_length=0.0,
-    cross_section="strip",
+    n: int = 4,
+    straight_spacing: float = 4.0,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_elliptical_te",
+    with_loopback: bool = False,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    fanout_length: float = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    straight_array,
-):
+    straight_array: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Array of straights connected with grating couplers.
 
     useful to align the 4 corners of the chip

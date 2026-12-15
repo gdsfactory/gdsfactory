@@ -1,23 +1,34 @@
 """grating_couplers.functions: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
 
 
-def _snap(values):
+def _snap(values: Any) -> np.ndarray:
     """gdsfactory9's `snap_to_grid` at 1 nm (half up)."""
     return 1e-3 * np.floor(np.asarray(values, dtype=np.float64) / 1e-3 + 0.5)
 
 
-def _ellipse_arc(a, b, x0, theta_min, theta_max, angle_step=0.5):
+def _ellipse_arc(
+    a: float,
+    b: float,
+    x0: float,
+    theta_min: float,
+    theta_max: float,
+    angle_step: float = 0.5,
+) -> np.ndarray:
     theta = np.arange(theta_min, theta_max + angle_step, angle_step) * np.pi / 180
     return _snap(np.column_stack((a * np.cos(theta) + x0, b * np.sin(theta))))
 
 
-def _snap_angle(a):
+def _snap_angle(a: float) -> int:
     a = a % 360
     if -45 < a < 45:
         return 0
@@ -30,7 +41,12 @@ def _snap_angle(a):
     return 0
 
 
-def _extrude_path(points, width, with_manhattan_facing_angles=True, spike_length=0.0):
+def _extrude_path(
+    points: np.ndarray,
+    width: float,
+    with_manhattan_facing_angles: bool = True,
+    spike_length: float = 0.0,
+) -> np.ndarray:
     """gdsfactory9's `extrude_path`: a polygon `width` wide along `points`,
     with optional spikes at its ends, on the 1 nm grid."""
     rolled = np.roll(points, -1, 0)
@@ -64,7 +80,15 @@ def _extrude_path(points, width, with_manhattan_facing_angles=True, spike_length
     return np.round(pts / 1e-3) * 1e-3
 
 
-def _tooth(ap, bp, xp, width, taper_angle, spiked=True, angle_step=1.0):
+def _tooth(
+    ap: float,
+    bp: float,
+    xp: float,
+    width: float,
+    taper_angle: float,
+    spiked: bool = True,
+    angle_step: float = 1.0,
+) -> np.ndarray:
     """One elliptical tooth: an arc of the ellipse `(ap, bp)` at `xp`,
     `width` wide, spiked at its ends."""
     backbone = _ellipse_arc(ap, bp, xp, -taper_angle / 2, taper_angle / 2, angle_step)
@@ -76,7 +100,15 @@ def _tooth(ap, bp, xp, width, taper_angle, spiked=True, angle_step=1.0):
     )
 
 
-def _taper_points(a, b, x0, taper_length, taper_angle, wg_width, angle_step=1.0):
+def _taper_points(
+    a: float,
+    b: float,
+    x0: float,
+    taper_length: float,
+    taper_angle: float,
+    wg_width: float,
+    angle_step: float = 1.0,
+) -> np.ndarray:
     """The elliptical taper: the waveguide end at `x0`, then the arc."""
     arc = _ellipse_arc(
         a, b, taper_length, -taper_angle / 2, taper_angle / 2, angle_step
@@ -84,26 +116,26 @@ def _taper_points(a, b, x0, taper_length, taper_angle, wg_width, angle_step=1.0)
     return np.vstack(([[x0, wg_width / 2], [x0, -wg_width / 2]], arc))
 
 
-def _polygon(c, layer, points):
+def _polygon(c: gf.Component, layer: gt.LayerSpec, points: np.ndarray) -> None:
     c.add_polygon([tuple(p) for p in np.asarray(points).tolist()], layer)
 
 
 def _arbitrary(
-    name,
-    gaps,
-    widths,
-    taper_length,
-    taper_angle,
-    wavelength,
-    fiber_angle,
-    nclad,
-    layer_slab,
-    layer_grating,
-    taper_to_slab_offset,
-    spiked,
-    bias_gap,
-    cross_section,
-):
+    name: str,
+    gaps: Sequence[float] | np.ndarray,
+    widths: Sequence[float] | np.ndarray,
+    taper_length: float,
+    taper_angle: float,
+    wavelength: float,
+    fiber_angle: Any,
+    nclad: Any,
+    layer_slab: gt.LayerSpec,
+    layer_grating: gt.LayerSpec,
+    taper_to_slab_offset: Any,
+    spiked: Any,
+    bias_gap: Any,
+    cross_section: gf.cross_section.CrossSectionSpec,
+) -> gf.Component:
     """gdsfactory9's `grating_coupler_elliptical_arbitrary`: one elliptical
     tooth per `(gap, width)`, each on the ellipse matched to its period."""
     layer_wg, wg_width = core(cross_section)
@@ -149,3 +181,6 @@ def _arbitrary(
         )
     c.add_port("o2", float((taper_length + xis[-1]) / 2), 0, 0, gf.rect(layer_wg, 10.0))
     return c
+
+
+__all__ = []

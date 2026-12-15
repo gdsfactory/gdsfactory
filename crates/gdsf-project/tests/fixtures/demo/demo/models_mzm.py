@@ -5,8 +5,10 @@ Only the receiver's electrical output is measured in volts.
 """
 
 import math
+from typing import Any
 
 import gdsfactory as gf
+
 from demo._native import NativeElectricalModel as E
 
 
@@ -15,7 +17,7 @@ from demo._native import NativeElectricalModel as E
     symbol="bessel-driver",
     ports={"inp": (-100, 0, 180), "out": (100, 0, 0)},
 )
-def bessel3(f3db_Hz=100e9):
+def bessel3(f3db_Hz: float = 100e9) -> Any:
     """Unity-DC-gain driver with a third-order Bessel electrical bandwidth."""
     return E.compiled("std.bessel3", ["inp", "out"], parameters={"f3db_Hz": f3db_Hz})
 
@@ -35,15 +37,15 @@ def bessel3(f3db_Hz=100e9):
     },
 )
 def push_pull_mzm(
-    f3db_Hz=80e9,
-    vpi_V=1.0,
-    bias_phase_rad=0.0,
-    splitter_coupling=0.5,
-    combiner_coupling=0.5,
-    splitter_loss_dB=0.2,
-    combiner_loss_dB=0.2,
-    arm_loss_dB=1.0,
-):
+    f3db_Hz: float = 80e9,
+    vpi_V: float = 1.0,
+    bias_phase_rad: float = 0.0,
+    splitter_coupling: float = 0.5,
+    combiner_coupling: float = 0.5,
+    splitter_loss_dB: float = 0.2,
+    combiner_loss_dB: float = 0.2,
+    arm_loss_dB: float = 1.0,
+) -> Any:
     """Lumped MZM: opposite arm phases, two outputs and Bessel3 bandwidth."""
     return E.compiled(
         "std.push_pull_mzm",
@@ -67,7 +69,7 @@ def push_pull_mzm(
     symbol="cw-laser",
     ports={"p0_re": (100, -20, 0), "p0_im": (100, 20, 0), "drive": (-100, 0, 180)},
 )
-def cw_laser(power_W=1e-3):
+def cw_laser(power_W: float = 1e-3) -> Any:
     """Matched constant optical source; power in watts, no laser dynamics."""
     return E.compiled(
         "std.source",
@@ -81,7 +83,9 @@ def cw_laser(power_W=1e-3):
     symbol="photodetector",
     ports={"p0_re": (-100, -20, 180), "p0_im": (-100, 20, 180), "out": (100, 0, 0)},
 )
-def photodetector(responsivity_A_per_W=0.8, bandwidth_Hz=100e9):
+def photodetector(
+    responsivity_A_per_W: float = 0.8, bandwidth_Hz: float = 100e9
+) -> Any:
     """Matched optical detector with a first-order photocurrent bandwidth."""
     return E.compiled(
         "std.photodetector",
@@ -99,5 +103,5 @@ def photodetector(responsivity_A_per_W=0.8, bandwidth_Hz=100e9):
     symbol="optical-termination",
     ports={"p0_re": (-100, -20, 180), "p0_im": (-100, 20, 180)},
 )
-def optical_termination():
+def optical_termination() -> Any:
     return E.compiled("std.terminator", ["p0_re", "p0_im"], parameters={"r0": 1.0})

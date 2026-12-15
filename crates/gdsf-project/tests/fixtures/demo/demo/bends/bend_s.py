@@ -1,27 +1,18 @@
-import math
-import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions import _numerics
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
-import gdsfactory.component_functions as cf
+from collections.abc import Callable, Sequence
+from typing import Any
 
-from gdsfactory.component_functions.bends.bend_s import (
-    _euler_displacement,
-    _sbend_angle_middle_length,
-    _quarter,
-)
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="sbend")
 def bend_s(
-    size=(11.0, 1.8),
-    npoints=99,
+    size: tuple[float, float] = (11.0, 1.8),
+    npoints: int = 99,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    width=None,
-    allow_min_radius_violation=False,
-):
+    width: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Return S bend with bezier curve.
 
     stores min_bend_radius property in self.info['min_bend_radius']
@@ -51,11 +42,11 @@ def bend_s(
 
 @gf.cell(symbol="sbend")
 def bend_s_mode_converter(
-    size_x=25.0,
-    size_y=3.0,
-    npoints=99,
+    size_x: float = 25.0,
+    size_y: float = 3.0,
+    npoints: int = 99,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `bend_s` 25 um long, offset by 3 um.
 
     Args:
@@ -74,16 +65,16 @@ def bend_s_mode_converter(
 
 @gf.cell(symbol="sbend")
 def bend_s_offset(
-    offset=40.0,
-    radius=0.0,
+    offset: float = 40.0,
+    radius: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    width=0.0,
-    p=1,
-    with_arc_floorplan=False,
-    npoints=0,
-    angular_step=None,
-    with_euler=None,
-):
+    width: float | None = 0.0,
+    p: float = 1,
+    with_arc_floorplan: bool = False,
+    npoints: int | None = 0,
+    angular_step: float | None = None,
+    with_euler: bool | None = None,
+) -> gf.Component:
     """Return S bend made of two bends with a straight section.
 
     Args:
@@ -117,17 +108,24 @@ def bend_s_offset(
 
 @gf.cell(symbol="sbend")
 def bezier(
-    control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)),
-    npoints=201,
-    with_manhattan_facing_angles=True,
-    start_angle=None,
-    end_angle=None,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    bend_radius_error_type=None,
-    allow_min_radius_violation=False,
-    width=None,
-    width_function=None,
-):
+    control_points: Sequence[tuple[float, float]] = (
+        (0.0, 0.0),
+        (5.0, 0.0),
+        (5.0, 1.8),
+        (10.0, 1.8),
+    ),
+    npoints: int = 201,
+    with_manhattan_facing_angles: bool = True,
+    start_angle: int | None = None,
+    end_angle: int | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    bend_radius_error_type: Any = None,
+    allow_min_radius_violation: bool = False,
+    width: float | None = None,
+    width_function: Callable[[float], float]
+    | dict[int, Callable[[float], float]]
+    | None = None,
+) -> gf.Component:
     """Returns Bezier bend.
 
     Args:

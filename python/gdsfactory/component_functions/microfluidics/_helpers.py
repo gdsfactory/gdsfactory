@@ -1,13 +1,21 @@
 """microfluidics._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import clockwise
 from gdsfactory.component_functions.layers import get_layer
 
 
-def _ports(c, lay, ports, port_type):
+def _ports(
+    c: gf.Component,
+    lay: Any,
+    ports: list[tuple[float, float, float, float]],
+    port_type: str | None,
+) -> None:
     """Adds `ports` — `(x, y, angle, width)` — named in clockwise order."""
     if not port_type:
         return
@@ -16,7 +24,9 @@ def _ports(c, lay, ports, port_type):
         c.add_port(f"{prefix}{index + 1}", x, y, angle % 360, gf.rect(lay, width))
 
 
-def _reservoirs(c, lay, centres, radius, n_points):
+def _reservoirs(
+    c: gf.Component, lay: Any, centres: Any, radius: float, n_points: int
+) -> None:
     if radius <= 0:
         return
     angles = np.linspace(0, 2 * np.pi, n_points, endpoint=False)
@@ -33,17 +43,17 @@ def _reservoirs(c, lay, centres, radius, n_points):
 
 
 def _junction(
-    name,
-    main_width,
-    branch_width,
-    main_length,
-    branch_length,
-    reservoir_radius,
-    n_reservoir_points,
-    layer,
-    port_type,
-    branches,
-):
+    name: str,
+    main_width: Any,
+    branch_width: Any,
+    main_length: Any,
+    branch_length: Any,
+    reservoir_radius: Any,
+    n_reservoir_points: int,
+    layer: "gt.LayerSpec",
+    port_type: str | None,
+    branches: Any,
+) -> gf.Component:
     """A main channel centred on the origin with branches up (`branches`
     including 1) and down (-1)."""
     c = gf.Component(name)

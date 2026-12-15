@@ -9,12 +9,12 @@ manual `connect` and the ordinary bend/straight materializer both keep the
 cladding on one side through every turn.
 
 ```gdsf
-from functools import partial
 import tempfile
+from functools import partial
 from pathlib import Path
 
-import numpy as np
 import gdsfactory as gf
+import numpy as np
 from gdsfactory._materializers import Spine, place_bends_at_corners, place_straights
 
 root = next(
@@ -34,8 +34,11 @@ gf.open_store(str(store))
 Declare it as a `@gf.xsection` factory -- registered, so a port can name it.
 
 ```gdsf
+import gdsfactory as gf
+
+
 @gf.xsection
-def asym_xs(width=0.5, band=0.5):
+def asym_xs(width: "float" = 0.5, band: "float" = 0.5) -> "gf.CrossSection":
     return gf.CrossSection(
         "asym_xs",
         [((1, 0), -width / 2, width / 2), ((2, 0), width / 2, width / 2 + band)],
@@ -81,7 +84,10 @@ port's mirror -- so the band stays on one side. Merging the result gives a
 single band polygon.
 
 ```gdsf
-def merged(component):
+import gdsfactory as gf
+
+
+def merged(component: "gf.Component") -> "dict[tuple[int, int], int]":
     flat = gf.Component("flat")
     flat << component
     flat.flatten(merge=True)

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_route_south_mzi_with_bend() -> None:

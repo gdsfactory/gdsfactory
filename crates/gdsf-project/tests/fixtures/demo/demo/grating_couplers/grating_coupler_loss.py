@@ -1,19 +1,18 @@
 import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="grating-loss")
 def grating_coupler_loss(
-    pitch=127.0,
-    grating_coupler="grating_coupler_elliptical_trenches",
+    pitch: float = 127.0,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_elliptical_trenches",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    port_name="o1",
-    rotation=-90,
-    nfibers=10,
-    grating_coupler_spacing=5.0,
-):
+    port_name: str = "o1",
+    rotation: float = -90,
+    nfibers: int = 10,
+    grating_coupler_spacing: float = 5.0,
+) -> gf.Component:
     """Grating coupler test structure for de-embeding fiber array.
 
     Connects channel 1->3, 1->5 ... 1->nfibers with grating couplers.

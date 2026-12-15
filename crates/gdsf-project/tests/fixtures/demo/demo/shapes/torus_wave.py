@@ -1,19 +1,18 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def torus_wave(
-    inner_radius=5.0,
-    outer_radius=10.0,
-    amplitude=0.5,
-    n_oscillations=8,
-    in_phase=True,
-    angle_resolution=1.0,
-    layer="WG",
-):
+    inner_radius: float = 5.0,
+    outer_radius: float = 10.0,
+    amplitude: float = 0.5,
+    n_oscillations: int = 8,
+    in_phase: bool = True,
+    angle_resolution: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a torus (full ring) with sinusoidal boundary modulation.
 
     Inner and outer boundaries oscillate sinusoidally. When in_phase=True,

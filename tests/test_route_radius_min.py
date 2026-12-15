@@ -10,12 +10,20 @@ in the router, outside the bend's body, so a cached bend cannot skip it.
 from __future__ import annotations
 
 import functools
+from collections.abc import Callable
+from typing import Any
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 import pytest
 
 
-def _route(router, xs, radius, bend=None):
+def _route(
+    router: Callable[..., Any],
+    xs: gf.cross_section.CrossSectionSpec,
+    radius: float,
+    bend: gt.ComponentSpecOrComponent | None = None,
+) -> gf.Component:
     c = gf.Component()
     a = c << gf.c.straight(length=5, cross_section=xs)
     b = c << gf.c.straight(length=5, cross_section=xs)
@@ -37,7 +45,7 @@ def _route(router, xs, radius, bend=None):
 
 
 @pytest.mark.parametrize("router", ["route_single", "route_bundle"])
-def test_radius_above_a_large_radius_min_routes(router):
+def test_radius_above_a_large_radius_min_routes(router: Callable[..., Any]) -> None:
     xs = gf.cross_section.strip(width=1.0, radius_min=50)
     c = _route(router, xs, 60)
     assert any("bend" in i.cell.name for i in c.insts)
@@ -45,7 +53,7 @@ def test_radius_above_a_large_radius_min_routes(router):
 
 
 @pytest.mark.parametrize("router", ["route_single", "route_bundle"])
-def test_radius_below_radius_min_raises(router):
+def test_radius_below_radius_min_raises(router: Callable[..., Any]) -> None:
     xs = gf.cross_section.strip()
     with pytest.raises(
         ValueError, match="min_bend_radius 2 < CrossSection.radius_min 3.5"
@@ -54,7 +62,7 @@ def test_radius_below_radius_min_raises(router):
 
 
 @pytest.mark.parametrize("router", ["route_single", "route_bundle"])
-def test_bend_allowing_the_violation_routes(router):
+def test_bend_allowing_the_violation_routes(router: Callable[..., Any]) -> None:
     xs = gf.cross_section.strip()
     bend = functools.partial(gf.c.bend_euler, allow_min_radius_violation=True)
     c = _route(router, xs, 2, bend=bend)

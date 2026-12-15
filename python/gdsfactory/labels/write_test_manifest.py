@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pathlib import Path
     from typing import Iterable, Sequence
+
     from gdsfactory._gdsf import Component
 
 

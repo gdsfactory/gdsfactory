@@ -1,30 +1,34 @@
 """waveguides.straight_heater_meander_doped: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.xsections import strip
 
+__all__ = ["straight_heater_meander_doped"]
+
 
 def straight_heater_meander_doped(
-    length=300.0,
-    spacing=2.0,
-    cross_section="strip",
-    heater_width=1.5,
-    extension_length=15.0,
-    layers_doping=("P", "PP", "PPP"),
-    radius=5.0,
-    via_stack="via_stack_heater_meander_doped",
-    port_orientation1=-1.0,
-    port_orientation2=-1.0,
-    straight_widths=(0.8, 0.9, 0.8),
-    taper_length=10.0,
+    length: float = 300.0,
+    spacing: float = 2.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_width: float = 1.5,
+    extension_length: float = 15.0,
+    layers_doping: tuple[str, ...] = ("P", "PP", "PPP"),
+    radius: float = 5.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_meander_doped",
+    port_orientation1: float | None = -1.0,
+    port_orientation2: float | None = -1.0,
+    straight_widths: Sequence[float] = (0.8, 0.9, 0.8),
+    taper_length: float = 10.0,
     *,
-    straight,
-    taper_cross_section_linear,
-):
+    straight: gt.ComponentSpecOrComponent,
+    taper_cross_section_linear: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a meander based heater.
 
     based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,
@@ -53,7 +57,7 @@ def straight_heater_meander_doped(
     cross_section = gf.get_cross_section(cross_section)
     from gdsfactory import routing
 
-    def snap2(value):
+    def snap2(value: Any) -> Any:
         return 0.002 * math.floor(value / 0.002 + 0.5)
 
     rows = len(straight_widths)
@@ -163,7 +167,7 @@ def straight_heater_meander_doped(
             allow_width_mismatch=True,
         )
 
-        def oriented(ref, orientation):
+        def oriented(ref: gf.Instance, orientation: float) -> list[Any]:
             if orientation < 0:
                 return list(ref.ports)
             return [

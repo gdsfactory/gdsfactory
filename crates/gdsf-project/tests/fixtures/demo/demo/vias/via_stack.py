@@ -1,26 +1,22 @@
-import math
-import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.compass import compass
-from gdsfactory.component_functions.vias._helpers import _VIA_CELLS, _fill
-from gdsfactory.component_functions.vias.via import via
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.vias.via_stack import _stack
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def via_stack(
-    size=(11.0, 11.0),
-    layers=("M1", "M2", "MTOP"),
-    layer_offsets=None,
-    vias=("via1", "via2", None),
-    layer_to_port_orientations=None,
-    correct_size=False,
-    slot_horizontal=False,
-    slot_vertical=False,
-    port_orientations=(180, 90, 0, 270),
-):
+    size: tuple[float, float] = (11.0, 11.0),
+    layers: Sequence[gt.LayerSpec] = ("M1", "M2", "MTOP"),
+    layer_offsets: Sequence[float] | None = None,
+    vias: Sequence[gt.ComponentSpecOrComponent | None] = ("via1", "via2", None),
+    layer_to_port_orientations: dict[str, list[int]] | None = None,
+    correct_size: bool = False,
+    slot_horizontal: bool = False,
+    slot_vertical: bool = False,
+    port_orientations: Sequence[int] = (180, 90, 0, 270),
+) -> gf.Component:
     """Rectangular via array stack.
 
     You can use it to connect different metal layers or metals to silicon.
@@ -63,7 +59,7 @@ def via_stack(
 
 
 @gf.cell
-def via_stack_m1_m3(size_x=11.0, size_y=11.0):
+def via_stack_m1_m3(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """`via_stack` (M1, M2, MTOP).
 
     Args:
@@ -74,7 +70,7 @@ def via_stack_m1_m3(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
+def via_stack_m1_mtop(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """`via_stack` (M1, M2, MTOP).
 
     Args:
@@ -85,7 +81,7 @@ def via_stack_m1_mtop(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_m2_m3(size_x=11.0, size_y=11.0):
+def via_stack_m2_m3(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """An M2-MTOP stack.
 
     Args:
@@ -96,7 +92,7 @@ def via_stack_m2_m3(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_heater_m2(size_x=11.0, size_y=11.0):
+def via_stack_heater_m2(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A HEATER-M2 stack, a VIA1 grid between.
 
     Args:
@@ -107,7 +103,7 @@ def via_stack_heater_m2(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
+def via_stack_heater_mtop(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A HEATER-M2-MTOP stack, VIA1 then VIA2 grids between.
 
     Args:
@@ -118,7 +114,7 @@ def via_stack_heater_mtop(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_heater_m3(size_x=11.0, size_y=11.0):
+def via_stack_heater_m3(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """`via_stack_heater_mtop`.
 
     Args:
@@ -129,7 +125,9 @@ def via_stack_heater_m3(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
+def via_stack_heater_mtop_mini(
+    size_x: float = 4.0, size_y: float = 4.0
+) -> gf.Component:
     """A 4x4 `via_stack_heater_mtop`.
 
     Args:
@@ -140,7 +138,7 @@ def via_stack_heater_mtop_mini(size_x=4.0, size_y=4.0):
 
 
 @gf.cell
-def via_stack_slab_m1(size_x=11.0, size_y=11.0):
+def via_stack_slab_m1(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A SLAB90-M1 stack, a VIAC then a VIA1 grid between.
 
     Args:
@@ -151,7 +149,7 @@ def via_stack_slab_m1(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_slab_m2(size_x=11.0, size_y=11.0):
+def via_stack_slab_m2(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A SLAB90-M1-M2 stack, VIAC then VIA1 grids between.
 
     Args:
@@ -162,7 +160,7 @@ def via_stack_slab_m2(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_slab_m3(size_x=11.0, size_y=11.0):
+def via_stack_slab_m3(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A SLAB90-M1-M2-MTOP stack, VIAC, VIA1 then VIA2 grids between.
 
     Args:
@@ -173,7 +171,7 @@ def via_stack_slab_m3(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_npp_m1(size_x=11.0, size_y=11.0):
+def via_stack_npp_m1(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A WG-NPP-M1 stack, a VIAC grid up to M1.
 
     Args:
@@ -184,7 +182,7 @@ def via_stack_npp_m1(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
+def via_stack_slab_npp_m3(size_x: float = 11.0, size_y: float = 11.0) -> gf.Component:
     """A SLAB90-NPP-M1 stack, a VIAC grid up to M1.
 
     Args:
@@ -195,7 +193,9 @@ def via_stack_slab_npp_m3(size_x=11.0, size_y=11.0):
 
 
 @gf.cell
-def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
+def via_stack_heater_meander_doped(
+    size_x: float = 1.5, size_y: float = 1.5
+) -> gf.Component:
     """A small M1-M2 stack with 0.1 vias for a doped meander heater.
     gdsfactory's `via_stack` with these layers, vias and size.
 
@@ -209,7 +209,7 @@ def via_stack_heater_meander_doped(size_x=1.5, size_y=1.5):
 
 
 @gf.cell
-def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
+def via_stack_heater_ring_pn(size_x: float = 0.5, size_y: float = 0.5) -> gf.Component:
     """A small M1-M2-M3 stack with 0.1 vias for a PN ring heater.
     gdsfactory's `via_stack` with these layers, vias and size.
 
@@ -223,7 +223,9 @@ def via_stack_heater_ring_pn(size_x=0.5, size_y=0.5):
 
 
 @gf.cell
-def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
+def via_stack_slab_m1_horizontal(
+    size_x: float = 11.0, size_y: float = 11.0
+) -> gf.Component:
     """A SLAB90-M1 stack whose vias are horizontal slots. gdsfactory's
     `via_stack` with these layers, vias and `slot_horizontal`.
 
@@ -238,13 +240,13 @@ def via_stack_slab_m1_horizontal(size_x=11.0, size_y=11.0):
 
 @gf.cell
 def via_stack_corner45(
-    width=10.0,
-    layers=("M1", "M2", "MTOP"),
-    layer_offsets=None,
-    vias=("via1", "via2", None),
-    layer_port=None,
-    correct_size=False,
-):
+    width: float = 10.0,
+    layers: Sequence[gt.LayerSpec | None] = ("M1", "M2", "MTOP"),
+    layer_offsets: Sequence[float] | None = None,
+    vias: Sequence[gt.ComponentSpecOrComponent | None] = ("via1", "via2", None),
+    layer_port: gt.LayerSpec | None = None,
+    correct_size: bool = False,
+) -> gf.Component:
     """Rectangular via array stack at a 45 degree angle.
 
     Args:
@@ -274,8 +276,11 @@ def via_stack_corner45(
 
 @gf.cell
 def via_stack_corner45_extended(
-    corner="via_stack_corner45", via_stack="via_stack", width=3.0, length=10.0
-):
+    corner: gt.ComponentSpecOrComponent = "via_stack_corner45",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack",
+    width: float = 3.0,
+    length: float = 10.0,
+) -> gf.Component:
     """Rectangular via array stack at a 45 degree angle.
 
     Args:

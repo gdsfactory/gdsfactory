@@ -1,13 +1,20 @@
 """tapers.taper_hecken: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["taper_hecken"]
 
-def _microstrip_Z(wire_width, dielectric_thickness, eps_r):
+
+def _microstrip_Z(
+    wire_width: float, dielectric_thickness: float, eps_r: float
+) -> tuple[float, float]:
     """The impedance and effective dielectric constant of a microstrip:
     gdsfactory9's Hammerstad–Jensen model."""
     u = wire_width / dielectric_thickness
@@ -24,7 +31,9 @@ def _microstrip_Z(wire_width, dielectric_thickness, eps_r):
     return Z, eps_eff
 
 
-def _microstrip_Z_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq):
+def _microstrip_Z_with_Lk(
+    wire_width: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
+) -> float:
     """The microstrip impedance with kinetic inductance added."""
     Z, eps_eff = _microstrip_Z(wire_width, dielectric_thickness, eps_r)
     eps0, mu0 = 8.854e-12, 4 * np.pi * 1e-7
@@ -33,7 +42,9 @@ def _microstrip_Z_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq):
     return float(np.sqrt((L_m + Lk_per_sq / wire_width) / C_m))
 
 
-def _microstrip_v_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq):
+def _microstrip_v_with_Lk(
+    wire_width: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
+) -> float:
     """The propagation velocity in a microstrip with kinetic inductance."""
     Z, eps_eff = _microstrip_Z(wire_width, dielectric_thickness, eps_r)
     eps0, mu0 = 8.854e-12, 4 * np.pi * 1e-7
@@ -42,11 +53,13 @@ def _microstrip_v_with_Lk(wire_width, dielectric_thickness, eps_r, Lk_per_sq):
     return float(1 / np.sqrt((L_m + Lk_per_sq / wire_width) * C_m))
 
 
-def _find_microstrip_wire_width(Z_target, dielectric_thickness, eps_r, Lk_per_sq):
+def _find_microstrip_wire_width(
+    Z_target: float, dielectric_thickness: float, eps_r: float, Lk_per_sq: float
+) -> float:
     """The wire width whose microstrip impedance is `Z_target`: gdsfactory9
     minimizes the squared error with scipy's Nelder–Mead."""
 
-    def error(wire_width):
+    def error(wire_width: Any) -> float:
         w = float(np.asarray(wire_width).flat[0])
         return (
             _microstrip_Z_with_Lk(w, dielectric_thickness, eps_r, Lk_per_sq) - Z_target
@@ -56,7 +69,7 @@ def _find_microstrip_wire_width(Z_target, dielectric_thickness, eps_r, Lk_per_sq
     return float(width[0])
 
 
-def _G(xi, B):
+def _G(xi: float, B: float) -> float:
     """The Hecken taper's `G` function: `B/sinh(B) · ∫_0^xi I0(B√(1-t²)) dt`,
     integrating with Gauss–Legendre instead of scipy's `quad`."""
     integrand = lambda t: _numerics.bessel_i0(B * np.sqrt(1 - np.asarray(t) ** 2))
@@ -64,18 +77,18 @@ def _G(xi, B):
 
 
 def taper_hecken(
-    length=200,
-    B=4.0091,
-    dielectric_thickness=0.25,
-    eps_r=2,
-    Lk_per_sq=250e-12,
-    Z1=50,
-    Z2=100,
-    width1=0.0,
-    width2=0.0,
-    num_pts=100,
-    layer="WG",
-):
+    length: float = 200,
+    B: float = 4.0091,
+    dielectric_thickness: float = 0.25,
+    eps_r: float = 2,
+    Lk_per_sq: float = 250e-12,
+    Z1: float | None = 50,
+    Z2: float | None = 100,
+    width1: float | None = 0.0,
+    width2: float | None = 0.0,
+    num_pts: int = 100,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Creates a Hecken-tapered microstrip.
 
     Args:

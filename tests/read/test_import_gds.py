@@ -3,9 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.gpdk.layer_map import LAYER
 from gdsfactory.read.import_gds import import_gds, import_gds_multiple_top_cells
 

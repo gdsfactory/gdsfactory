@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import pathlib
+
 import gdsfactory as gf
 import pytest
 
 
 @pytest.fixture(autouse=True)
-def _fresh_store(tmp_path):
+def _fresh_store(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store"))
 
 

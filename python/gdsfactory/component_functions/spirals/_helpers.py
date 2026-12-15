@@ -1,19 +1,22 @@
 """spirals._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
 
-def _theta(n_turns, angle_resolution, start=0.0):
+def _theta(n_turns: int, angle_resolution: float, start: float = 0.0) -> np.ndarray:
     theta_max = n_turns * 2 * np.pi
     return np.linspace(
         start, theta_max, int(np.ceil(theta_max / np.radians(angle_resolution))) + 1
     )
 
 
-def _edges(theta, r, dr, width):
+def _edges(theta: np.ndarray, r: np.ndarray, dr: Any, width: float) -> Any:
     """The centre line `r(theta)` offset by half `width` along its normal, to
     the left (`+`) and the right (`-`)."""
     tx = dr * np.cos(theta) - r * np.sin(theta)
@@ -26,7 +29,7 @@ def _edges(theta, r, dr, width):
     return (x + nx * hw, y + ny * hw), (x - nx * hw, y - ny * hw)
 
 
-def _polygon(name, layer, outer, inner):
+def _polygon(name: str, layer: "gt.LayerSpec", outer: Any, inner: Any) -> gf.Component:
     """A polygon along `outer` and back along `inner`."""
     c = gf.Component(name)
     xs = np.concatenate([outer[0], inner[0][::-1]]).tolist()

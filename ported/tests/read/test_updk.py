@@ -1,10 +1,6 @@
-import pytest as _pytest
-
-
 from pathlib import Path
 
 import pytest
-
 from gdsfactory.config import GDSDIR_TEMP
 from gdsfactory.gpdk import get_generic_pdk
 

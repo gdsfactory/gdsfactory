@@ -1,24 +1,25 @@
 """mmis._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
 
 
 def _mmi(
-    name,
-    ins,
-    outs,
-    width,
-    width_taper,
-    length_taper,
-    length_mmi,
-    width_mmi,
-    cross_section,
-    taper="taper",
-    straight="straight",
-):
+    name: str,
+    ins: Any,
+    outs: Any,
+    width: float,
+    width_taper: float,
+    length_taper: float,
+    length_mmi: float,
+    width_mmi: float,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    taper: "gt.ComponentSpecOrComponent" = "taper",
+    straight: "gt.ComponentSpecOrComponent" = "straight",
+) -> gf.Component:
     """A section of `length_mmi` x `width_mmi` (the `straight` spec at
     `width_mmi`) with tapers at heights `ins` (west) and `outs` (east, turned
     half round), each taper's narrow end a port of the MMI, named `o1`... in

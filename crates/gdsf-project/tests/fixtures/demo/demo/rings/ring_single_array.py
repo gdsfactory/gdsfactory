@@ -1,17 +1,18 @@
+from collections.abc import Sequence
+from typing import Any
+
 import gdsfactory as gf
-from gdsfactory.component_functions.rings.ring_single import ring_single
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-single")
 def ring_single_array(
-    ring="ring_single",
-    spacing=15.0,
-    list_of_dicts=None,
+    ring: gt.ComponentSpecOrComponent = "ring_single",
+    spacing: float = 15.0,
+    list_of_dicts: Sequence[dict[str, Any]] | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Ring of single bus connected with straights.
 
     Args:

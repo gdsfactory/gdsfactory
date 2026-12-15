@@ -1,11 +1,15 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def resolution_test_pattern(radius=50.0, n_spokes=36, width=1.0, layer="WG"):
+def resolution_test_pattern(
+    radius: float = 50.0,
+    n_spokes: int = 36,
+    width: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Radial Siemens star resolution test pattern.
 
     Creates a circle of alternating filled/empty pie-shaped wedges.

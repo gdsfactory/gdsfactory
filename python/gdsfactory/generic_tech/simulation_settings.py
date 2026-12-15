@@ -2,6 +2,4 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from gdsfactory._stub import stub, stub_value
+__all__ = []

@@ -31,34 +31,34 @@ __all__ = [
 ]
 
 
-def Point(x: float, y: float) -> tuple[int, int]:  # noqa: N802
+def Point(x: float, y: float) -> tuple[int, int]:
     """klayout's integer point, as the ``(x, y)`` pair gdsfactory10 takes."""
     return (int(x), int(y))
 
 
-def DPoint(x: float, y: float) -> tuple[float, float]:  # noqa: N802
+def DPoint(x: float, y: float) -> tuple[float, float]:
     """klayout's double point, as the ``(x, y)`` pair gdsfactory10 takes."""
     return (float(x), float(y))
 
 
-def Box(x0: float, y0: float, x1: float, y1: float) -> tuple[int, int, int, int]:  # noqa: N802
+def Box(x0: float, y0: float, x1: float, y1: float) -> tuple[int, int, int, int]:
     """klayout's integer box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
     return (int(x0), int(y0), int(x1), int(y1))
 
 
 def DBox(
     x0: float, y0: float, x1: float, y1: float
-) -> tuple[float, float, float, float]:  # noqa: N802
+) -> tuple[float, float, float, float]:
     """klayout's double box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
     return (float(x0), float(y0), float(x1), float(y1))
 
 
-def Polygon(points: Any) -> list[tuple[int, int]]:  # noqa: N802
+def Polygon(points: Any) -> list[tuple[int, int]]:
     """klayout's integer polygon, as the list of points gdsfactory10 takes."""
     return [(int(x), int(y)) for x, y in points]
 
 
-def DPolygon(points: Any) -> list[tuple[float, float]]:  # noqa: N802
+def DPolygon(points: Any) -> list[tuple[float, float]]:
     """klayout's double polygon, as the list of points gdsfactory10 takes."""
     return [(float(x), float(y)) for x, y in points]
 
@@ -78,12 +78,12 @@ def _transform(args: tuple[Any, ...]) -> _gdsf.Trans:
     )
 
 
-def Trans(*args: Any) -> _gdsf.Trans:  # noqa: N802
+def Trans(*args: Any) -> _gdsf.Trans:
     """klayout's integer transform, as the gdsfactory10 ``Trans``."""
     return _transform(args)
 
 
-def DTrans(*args: Any) -> _gdsf.Trans:  # noqa: N802
+def DTrans(*args: Any) -> _gdsf.Trans:
     """klayout's double transform, as the gdsfactory10 ``Trans``."""
     return _transform(args)
 

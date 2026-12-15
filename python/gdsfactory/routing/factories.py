@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from gdsfactory.typings import RoutingStrategy
@@ -40,7 +42,14 @@ def support_nets(func: RoutingStrategy) -> RoutingStrategy:
     """
 
     @functools.wraps(func)
-    def wrapper(component, nets=None, *, ports1=None, ports2=None, **kwargs):
+    def wrapper(
+        component: _gdsf.Component,
+        nets: Any = None,
+        *,
+        ports1: list[_gdsf.Port] | None = None,
+        ports2: list[_gdsf.Port] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         if nets is not None:
             ports1 = [net[0] for net in nets]
             ports2 = [net[1] for net in nets]
@@ -49,7 +58,7 @@ def support_nets(func: RoutingStrategy) -> RoutingStrategy:
     return wrapper
 
 
-def _strategies():
+def _strategies() -> dict[str, Any]:
     from gdsfactory.routing.route_bundle import route_bundle, route_bundle_electrical
 
     return {
@@ -61,31 +70,31 @@ def _strategies():
 class _LazyStrategies(dict):
     """The routing strategies, built on first use to avoid an import cycle."""
 
-    def _ensure(self):
+    def _ensure(self) -> None:
         if not dict.__len__(self):
             dict.update(self, _strategies())
 
-    def __len__(self):
+    def __len__(self) -> int:
         self._ensure()
         return dict.__len__(self)
 
-    def __iter__(self):
+    def __iter__(self) -> Any:
         self._ensure()
         return dict.__iter__(self)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> Any:
         self._ensure()
         return dict.__getitem__(self, key)
 
-    def items(self):
+    def items(self) -> Any:
         self._ensure()
         return dict.items(self)
 
-    def keys(self):
+    def keys(self) -> Any:
         self._ensure()
         return dict.keys(self)
 
-    def values(self):
+    def values(self) -> Any:
         self._ensure()
         return dict.values(self)
 

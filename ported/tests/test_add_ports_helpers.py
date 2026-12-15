@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import pytest as _pytest
-
-
 from typing import Any, ClassVar
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 try:
     from gdsfactory.add_ports import (

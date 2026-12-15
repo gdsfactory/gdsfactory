@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
+import pathlib
+from collections.abc import Sequence
+
 from gdsfactory._gdsf import write_gds as _write_gds
 from gdsfactory._session import _store
 
 
-def _is_oasis_name(path) -> bool:
+def _is_oasis_name(path: str | pathlib.Path) -> bool:
     """Whether `path`'s name is an OASIS one (`.oas`/`.oasis`)."""
     return str(path).endswith((".oas", ".oasis"))
 
 
-def _warn_oasis_through_gds(path) -> None:
+def _warn_oasis_through_gds(path: str | pathlib.Path) -> None:
     """Warn when an OASIS path is handled by a `*_gds` writer: the canonical
     writer is the extension-agnostic `Component.write`."""
     import warnings
@@ -26,8 +34,8 @@ def _warn_oasis_through_gds(path) -> None:
 
 
 def _write_layout(
-    components,
-    path,
+    components: Sequence[gt.ComponentSpecOrComponent],
+    path: str | pathlib.Path,
     *,
     format: str = "",
     parameterized_names: bool = True,
@@ -46,7 +54,7 @@ def _write_layout(
 
 
 def write_gds(
-    components,
+    components: Sequence[gt.ComponentSpecOrComponent],
     path: str,
     *,
     parameterized_names: bool = True,
@@ -74,7 +82,7 @@ def write_gds(
 
 
 def write_oas(
-    components,
+    components: Sequence[gt.ComponentSpecOrComponent],
     path: str,
     *,
     parameterized_names: bool = True,

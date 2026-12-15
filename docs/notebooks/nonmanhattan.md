@@ -5,26 +5,22 @@
 The same work-list paradigm as `manhattan.ipynb`, but the corners are at arbitrary angles and the references are placed **off grid**: `bend(angle)` is an adapter, and every pass writes with `add_ref_off_grid` so a chain of joints rounds once, at the single flatten before staging.
 
 ```gdsf
-import numpy as np
-import gdsfactory as gf
+import tempfile
 from functools import partial
-from hashlib import md5
+from pathlib import Path
 
+import gdsfactory as gf
+import numpy as np
 from gdsfactory._materializers import (
     Spine,
-    chain,
-    place,
     place_all,
-    plot_spines,
+    place_bends,
     place_crossings,
     place_sbends,
-    place_bends,
     place_straights,
     place_tapers,
+    plot_spines,
 )
-
-import tempfile
-from pathlib import Path
 
 root = next(
     (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
@@ -36,7 +32,7 @@ store = (
     else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
 )
 gf.open_store(str(store))
-import gdsfactory.component_functions.xsections  # noqa: F401
+import gdsfactory.component_functions.xsections
 
 xs = gf.get_cross_section("strip")
 RADIUS = 5.0
@@ -47,7 +43,19 @@ RADIUS = 5.0
 A spine is built by walking a heading and turning between runs. `runs` is a list of `(length, turn_degrees)`; the turn happens before the run.
 
 ```gdsf
-def spine_from_turns(runs, *, start=(0.0, 0.0), heading=0.0, start_xs=xs, end_xs=xs):
+from typing import Any
+
+import gdsfactory as gf
+
+
+def spine_from_turns(
+    runs: Any,
+    *,
+    start: tuple[float, float] = (0.0, 0.0),
+    heading: float = 0.0,
+    start_xs: "gf.CrossSection" = xs,
+    end_xs: "gf.CrossSection" = xs,
+) -> "gf.Spine":
     """Build a Spine from (length, turn_degrees) runs.
 
     `turn_degrees` is applied to the heading before the run, so the first run's
@@ -85,32 +93,47 @@ The bend adapter is parametric on the turn angle; the straight and taper adapter
 # The *crossing adapter*: the pass asks for the cell for a given crossing
 # angle. Only right angles are supported here, so it returns the built-in 90-degree
 # crossing; an all-angle crossing would use the angle.
-def crossing_cell(angle):
+
+from typing import Any
+
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+
+def crossing_cell(angle: float) -> "gf.Component":
     return gf.c.crossing()
 
 
 # The *bend adapter*: the pass hands it a signed turn and it builds the
 # bend for that angle. The placement maths did not change -- it only ever used
 # the two port tangents and the corner.
-def bend_for(angle, cross_section=xs):
+def bend_for(angle: float, cross_section: "gf.CrossSection" = xs) -> "gf.Component":
     return gf.c.bend_euler(angle=angle, radius=RADIUS, cross_section=cross_section)
 
 
 # The *transition adapter*: the built-in generic cross-section taper.
 # The *S-bend adapter*: parametric on the signed lateral offset; its length follows
 # from a fixed length-per-offset "aspect".
-def s_bend(offset, aspect=5.0):
+def s_bend(offset: float, aspect: float = 5.0) -> "gf.Component":
     return gf.c.bend_s(size=(aspect * abs(offset), offset))
 
 
-def cross_section_taper(xs1, xs2, length):
+def cross_section_taper(
+    xs1: "gf.CrossSection",
+    xs2: "gf.CrossSection",
+    length: float,
+) -> "gf.Component":
     return gf.c.taper_cross_section(
         cross_section1=xs1, cross_section2=xs2, length=length
     )
 
 
 # A width taper is slope-limited, so the adapter derives its length.
-def strip_taper(xs1, xs2, slope):
+def strip_taper(
+    xs1: "gf.CrossSection",
+    xs2: "gf.CrossSection",
+    slope: float,
+) -> "gf.Component":
     return cross_section_taper(xs1, xs2, abs(xs2.width - xs1.width) / slope)
 
 
@@ -118,18 +141,18 @@ prefer_narrower = lambda xs: -xs.width
 
 
 def place_nonmanhattan(
-    c,
-    spine,
-    crossing,
-    sbend,
-    bend,
-    transition,
-    straight,
+    c: "gf.Component",
+    spine: "gf.Spine | list[gf.Spine]",
+    crossing: Any,
+    sbend: Any,
+    bend: "gt.ComponentFactory",
+    transition: Any,
+    straight: "gt.ComponentFactory",
     *,
-    max_offset,
-    off_grid=True,
-    prefer=prefer_narrower,
-):
+    max_offset: Any,
+    off_grid: bool = True,
+    prefer: Any = prefer_narrower,
+) -> "list[gf.Spine]":
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.
     leftover = place_crossings(c, spine, crossing, off_grid=off_grid)

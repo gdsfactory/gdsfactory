@@ -1,12 +1,21 @@
 """spirals.spiral_rectangular: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["spiral_rectangular"]
 
-def spiral_rectangular(n_turns=4, width=1.0, start_length=10.0, pitch=3.0, layer="WG"):
+
+def spiral_rectangular(
+    n_turns: int = 4,
+    width: float = 1.0,
+    start_length: float = 10.0,
+    pitch: float = 3.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a rectangular/Manhattan spiral as a polygon.
 
     Each segment grows by pitch per half-turn, building an expanding

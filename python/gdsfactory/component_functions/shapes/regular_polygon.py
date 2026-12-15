@@ -3,13 +3,19 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["hexagon", "octagon", "regular_polygon"]
 
 
 def regular_polygon(
-    sides=6, side_length=10.0, port_width=0.0, layer="WG", port_type="placement"
-):
+    sides: int = 6,
+    side_length: float = 10.0,
+    port_width: float | None = 0.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "placement",
+) -> gf.Component:
     """Returns a regular N-sided polygon, with ports on each edge.
 
     Args:
@@ -47,7 +53,13 @@ def regular_polygon(
     return c
 
 
-def hexagon(side_length=10.0, port_width=0.0, layer="WG", *, regular_polygon):
+def hexagon(
+    side_length: float = 10.0,
+    port_width: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+    *,
+    regular_polygon: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A `regular_polygon` of six sides.
 
     Args:
@@ -69,7 +81,13 @@ def hexagon(side_length=10.0, port_width=0.0, layer="WG", *, regular_polygon):
     return c
 
 
-def octagon(side_length=10.0, port_width=0.0, layer="WG", *, regular_polygon):
+def octagon(
+    side_length: float = 10.0,
+    port_width: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+    *,
+    regular_polygon: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A `regular_polygon` of eight sides.
 
     Args:

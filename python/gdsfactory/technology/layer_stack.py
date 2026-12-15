@@ -9,8 +9,6 @@ source rendering stay here; the model does not.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Sequence
 from typing import Any, TypeVar
 
 from gdsfactory._gdsf import DerivedLayer, LayerLevel, LayerStack, LogicalLayer

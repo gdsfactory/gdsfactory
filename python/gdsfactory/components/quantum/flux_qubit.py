@@ -1,21 +1,24 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["flux_qubit", "flux_qubit_asymmetric"]
 
 
 @gf.cell
 def flux_qubit(
-    loop_width=50.0,
-    loop_height=50.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    alpha_junction_width=0.12,
-    alpha_junction_height=0.25,
-    wire_width=2.0,
-    layer_metal=(1, 0),
-    layer_junction=(2, 0),
-    layer_alpha_junction=(3, 0),
-    port_type="electrical",
-):
+    loop_width: float = 50.0,
+    loop_height: float = 50.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    alpha_junction_width: float = 0.12,
+    alpha_junction_height: float = 0.25,
+    wire_width: float = 2.0,
+    layer_metal: gt.LayerSpec = (1, 0),
+    layer_junction: gt.LayerSpec = (2, 0),
+    layer_alpha_junction: gt.LayerSpec = (3, 0),
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a flux qubit (persistent current qubit).
 
     A flux qubit consists of a superconducting loop interrupted by three Josephson junctions.
@@ -61,19 +64,19 @@ def flux_qubit(
 
 @gf.cell
 def flux_qubit_asymmetric(
-    loop_width=60.0,
-    loop_height=40.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    alpha_junction_width=0.12,
-    alpha_junction_height=0.25,
-    wire_width=2.0,
-    asymmetry_angle=15.0,
-    layer_metal=(1, 0),
-    layer_junction=(2, 0),
-    layer_alpha_junction=(3, 0),
-    port_type="electrical",
-):
+    loop_width: float = 60.0,
+    loop_height: float = 40.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    alpha_junction_width: float = 0.12,
+    alpha_junction_height: float = 0.25,
+    wire_width: float = 2.0,
+    asymmetry_angle: float = 15.0,
+    layer_metal: gt.LayerSpec = (1, 0),
+    layer_junction: gt.LayerSpec = (2, 0),
+    layer_alpha_junction: gt.LayerSpec = (3, 0),
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates an asymmetric flux qubit for reduced flux noise sensitivity.
 
     An asymmetric flux qubit has a loop geometry that is not perfectly symmetric,

@@ -14,7 +14,7 @@ with as a parameter, `cross_section=strip()`, as gdsfactory9's cells take
 """
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.cross_section import (
     gs,
     gsg,
@@ -58,7 +58,12 @@ __all__ = [
 
 
 @gf.xsection
-def cpw(width=10.0, gap=6.0, layer_metal="WG", layer_gap="SLAB150"):
+def cpw(
+    width: float = 10.0,
+    gap: float = 6.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_gap: gt.LayerSpec = "SLAB150",
+) -> gf.CrossSection:
     """A coplanar waveguide: a `width` centre conductor with a `gap` on
     `layer_gap` along each side (gdsfactory9's resonators' `_cpw_cross_section`)."""
     gap_layer = get_layer(layer_gap)
@@ -76,20 +81,20 @@ def cpw(width=10.0, gap=6.0, layer_metal="WG", layer_gap="SLAB150"):
 
 @gf.xsection
 def pn_with_contacts(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    gap_low_doping=0.0,
-    gap_medium_doping=0.5,
-    gap_high_doping=1.0,
-    offset_low_doping=0.0,
-    width_doping=2.425,
-    width_slab=4.85,
-    layer_via="VIAC",
-    width_via=0.5,
-    layer_metal="M1",
-    radius_min=0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    gap_low_doping: float = 0.0,
+    gap_medium_doping: float = 0.5,
+    gap_high_doping: float = 1.0,
+    offset_low_doping: float = 0.0,
+    width_doping: float = 2.425,
+    width_slab: float = 4.85,
+    layer_via: gt.LayerSpec = "VIAC",
+    width_via: float = 0.5,
+    layer_metal: gt.LayerSpec = "M1",
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """A `pn` ridge with a via and a metal contact band outside the doping on
     each side (gdsfactory9's `cross_section_pn`), so an extrusion can put ports
     on the contacts."""

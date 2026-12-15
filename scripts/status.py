@@ -34,7 +34,9 @@ import statistics
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterable, Set
 from pathlib import Path
+from typing import overload
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -91,6 +93,14 @@ def delta(
 # --------------------------------------------------------------------------
 
 
+@overload
+def mirror_counts(text: str) -> dict[str, int]: ...
+
+
+@overload
+def mirror_counts(text: None) -> None: ...
+
+
 def mirror_counts(text: str | None) -> dict[str, int] | None:
     if text is None:
         return None
@@ -115,7 +125,7 @@ def ported_share(counts: dict[str, int] | None) -> float | None:
 # --------------------------------------------------------------------------
 
 
-def divergence_pages(exclude: set[str] = frozenset()) -> list[tuple[str, str]]:
+def divergence_pages(exclude: Set[str] = frozenset()) -> list[tuple[str, str]]:
     """`(title, file)` of every model-divergence page (excluding per-cell pages)."""
     folder = ROOT / "docs/migration/divergences"
     skip = {"index.md", "cells.md"} | exclude
@@ -128,6 +138,14 @@ def divergence_pages(exclude: set[str] = frozenset()) -> list[tuple[str, str]]:
     return pages
 
 
+@overload
+def cell_divergences(text: str) -> dict[str, dict]: ...
+
+
+@overload
+def cell_divergences(text: None) -> None: ...
+
+
 def cell_divergences(text: str | None) -> dict[str, dict] | None:
     return tomllib.loads(text)["cells"] if text is not None else None
 
@@ -137,7 +155,7 @@ def cell_divergences(text: str | None) -> dict[str, dict] | None:
 # --------------------------------------------------------------------------
 
 
-def _median(values):
+def _median(values: Iterable[float | None]) -> float | None:
     values = [v for v in values if v is not None]
     return statistics.median(values) if values else None
 
@@ -288,7 +306,7 @@ def render(records_dir: Path, today: datetime.date) -> str:
     run_now = runs[0] if runs else None
     run_then = run_at(runs, today - WEEK)
 
-    def share(run):
+    def share(run: dict | None) -> float | None:
         if not run:
             return None
         return (

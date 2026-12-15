@@ -1,27 +1,29 @@
 """bends.bend_s: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions._profile import resolve_profile
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
+
+__all__ = ["bend_s", "bend_s_mode_converter", "bend_s_offset", "bezier"]
 
 
 def bend_s(
-    size=(11.0, 1.8),
-    npoints=99,
-    cross_section="strip",
-    width=None,
-    allow_min_radius_violation=False,
+    size: tuple[float, float] = (11.0, 1.8),
+    npoints: int = 99,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width: float | None = None,
+    allow_min_radius_violation: bool = False,
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Return S bend with bezier curve.
 
     stores min_bend_radius property in self.info['min_bend_radius']
@@ -84,8 +86,12 @@ def bend_s(
 
 
 def bend_s_mode_converter(
-    size=(25.0, 3.0), npoints=99, cross_section="strip", *, bend_s
-):
+    size: tuple[float, float] = (25.0, 3.0),
+    npoints: int = 99,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    bend_s: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A `bend_s` 25 um long, offset by 3 um.
 
     Args:
@@ -109,7 +115,7 @@ def bend_s_mode_converter(
     return c
 
 
-def _euler_displacement(radius, angle, p, use_eff):
+def _euler_displacement(radius: float, angle: float, p: float, use_eff: bool) -> float:
     """The y extent of an Euler bend of `angle` degrees (gdsfactory9's
     `gf.path.euler(...).ysize`), for inverting an S-bend's jog."""
     points = geometry.euler(radius, angle, p, use_eff)
@@ -117,7 +123,9 @@ def _euler_displacement(radius, angle, p, use_eff):
     return max(ys) - min(ys)
 
 
-def _sbend_angle_middle_length(jog, radius, p=1, use_eff=False):
+def _sbend_angle_middle_length(
+    jog: float, radius: float, p: float = 1, use_eff: bool = False
+) -> tuple[float, float]:
     """The Euler bend angle and middle straight an S-bend needs for `jog`:
     gdsfactory9's `_get_euler_sbend_angle_middle_length_from_jog`, with the
     bounded Brent minimization over its displacement."""
@@ -132,16 +140,16 @@ def _sbend_angle_middle_length(jog, radius, p=1, use_eff=False):
 
 
 def bend_s_offset(
-    offset=40.0,
-    radius=0.0,
-    cross_section="strip",
-    width=0.0,
-    p=1,
-    with_arc_floorplan=False,
-    npoints=0,
-    angular_step=None,
-    with_euler=None,
-):
+    offset: float = 40.0,
+    radius: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width: float | None = 0.0,
+    p: float = 1,
+    with_arc_floorplan: bool = False,
+    npoints: int | None = 0,
+    angular_step: float | None = None,
+    with_euler: bool | None = None,
+) -> gf.Component:
     """Return S bend made of two bends with a straight section.
 
     Args:
@@ -186,7 +194,7 @@ def bend_s_offset(
     )
     angle = math.copysign(angle, offset)
 
-    def euler_points(sign):
+    def euler_points(sign: Any) -> list[tuple[float, float]]:
         if angular_step is not None:
             return gf.path.euler(
                 radius=radius,
@@ -210,24 +218,31 @@ def bend_s_offset(
     return c
 
 
-def _quarter(angle):
+def _quarter(angle: float) -> Any:
     """`angle` snapped to the nearest quarter turn (gdsfactory9's
     `snap_angle`)."""
     return round(angle / 90.0) * 90.0
 
 
 def bezier(
-    control_points=((0.0, 0.0), (5.0, 0.0), (5.0, 1.8), (10.0, 1.8)),
-    npoints=201,
-    with_manhattan_facing_angles=True,
-    start_angle=None,
-    end_angle=None,
-    cross_section=None,
-    bend_radius_error_type=None,
-    allow_min_radius_violation=False,
-    width=None,
-    width_function=None,
-):
+    control_points: Sequence[tuple[float, float]] = (
+        (0.0, 0.0),
+        (5.0, 0.0),
+        (5.0, 1.8),
+        (10.0, 1.8),
+    ),
+    npoints: int = 201,
+    with_manhattan_facing_angles: bool = True,
+    start_angle: int | None = None,
+    end_angle: int | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    bend_radius_error_type: Any = None,
+    allow_min_radius_violation: bool = False,
+    width: float | None = None,
+    width_function: Callable[[float], float]
+    | dict[int, Callable[[float], float]]
+    | None = None,
+) -> gf.Component:
     """Returns Bezier bend.
 
     Args:
@@ -291,8 +306,8 @@ def bezier(
         t_arc = lengths / lengths[-1] if lengths[-1] else lengths
         last = len(t_arc) - 1
 
-        def _by_arc_length(func):
-            def wrapped(t):
+        def _by_arc_length(func: Callable[[float], float]) -> Callable[[float], float]:
+            def wrapped(t: float) -> float:
                 return func(float(t_arc[min(last, max(0, round(t * last)))]))
 
             return wrapped

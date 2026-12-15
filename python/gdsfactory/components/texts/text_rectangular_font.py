@@ -1,23 +1,20 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.texts.text_rectangular_font import (
-    FONT,
-    _font,
-    CHARACTERS,
-    _pixels,
-)
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.texts.text_rectangular_font import (
     character_a,
     rectangular_font,
 )
 
+__all__ = ["character_a", "pixel_array", "rectangular_font"]
+
 
 @gf.cell
 def pixel_array(
-    pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0, layer="M1"
-):
+    pixels: str = "\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n",
+    pixel_size: float = 10.0,
+    layer: gt.LayerSpec = "M1",
+) -> gf.Component:
     """Returns a pixel component from a string representing the pixels.
 
     Args:

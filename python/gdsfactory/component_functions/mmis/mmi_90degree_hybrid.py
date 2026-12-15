@@ -1,26 +1,26 @@
 """mmis.mmi_90degree_hybrid: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
 from gdsfactory.component_functions.tapers._helpers import profile
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["mmi_90degree_hybrid"]
 
 
 def mmi_90degree_hybrid(
-    width=0.5,
-    width_taper=1.7,
-    length_taper=40.0,
-    length_mmi=175.0,
-    width_mmi=10.0,
-    gap_mmi=0.8,
-    cross_section="strip",
-    straight="straight",
+    width: float = 0.5,
+    width_taper: float = 1.7,
+    length_taper: float = 40.0,
+    length_mmi: float = 175.0,
+    width_mmi: float = 10.0,
+    gap_mmi: float = 0.8,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    straight: gt.ComponentSpecOrComponent = "straight",
     *,
-    taper,
-):
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""90 degree hybrid based on a 4x4 MMI.
 
     Default values from Watanabe et al.,

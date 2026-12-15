@@ -1,18 +1,19 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def verniers(
-    widths=(0.1, 0.2, 0.3, 0.4, 0.5),
-    gap=0.1,
-    xsize=100.0,
-    layer_label="TEXT",
-    straight="straight",
+    widths: Sequence[float] = (0.1, 0.2, 0.3, 0.4, 0.5),
+    gap: float = 0.1,
+    xsize: float = 100.0,
+    layer_label: gt.LayerSpec = "TEXT",
+    straight: gt.ComponentSpecOrComponent = "straight",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns a component with verniers.
 
     Args:

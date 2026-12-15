@@ -1,21 +1,18 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="coupler-bent")
 def coupler_bent_half(
-    gap=0.2,
-    radius=26.0,
-    length=8.6,
-    width1=0.4,
-    width2=0.4,
-    length_straight=10.0,
-    length_straight_exit=18.0,
+    gap: float = 0.2,
+    radius: float = 26.0,
+    length: float = 8.6,
+    width1: float = 0.4,
+    width2: float = 0.4,
+    length_straight: float = 10.0,
+    length_straight_exit: float = 18.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns Broadband SOI curved / straight directional coupler.
 
     Args:
@@ -48,14 +45,14 @@ def coupler_bent_half(
 
 @gf.cell(symbol="coupler-bent")
 def coupler_bent(
-    gap=0.2,
-    radius=26.0,
-    length=8.6,
-    width1=0.4,
-    width2=0.4,
-    length_straight=10.0,
+    gap: float = 0.2,
+    radius: float = 26.0,
+    length: float = 8.6,
+    width1: float = 0.4,
+    width2: float = 0.4,
+    length_straight: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns Broadband SOI curved / straight directional coupler.
 
     based on: <https://doi.org/10.1038/s41598-017-07618-6>.

@@ -6,10 +6,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from typing import Any, Sequence
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBoxes,
@@ -27,7 +28,7 @@ from gdsfactory._migration import mirrors
 __all__ = ["add_pads_bot", "add_pads_top"]
 
 
-def _pin_route_ports(pad_component):
+def _pin_route_ports(pad_component: Any) -> Any:
     """A pin pad's ``(route port, fiber port)`` names, or ``None``.
 
     ``add_pads_bot`` places a bottom pad below the component, so the pin's port
@@ -42,7 +43,7 @@ def _pin_route_ports(pad_component):
     if not ports:
         return None
 
-    def facing(angle):
+    def facing(angle: float) -> Any:
         return next(
             (port for port in ports if int(port.orientation) % 360 == angle),
             None,
@@ -77,12 +78,12 @@ def _pin_route_ports(pad_component):
 )
 def add_pads_bot(
     component: ComponentSpec = "interdigitated_electrodes",
-    select_ports: SelectPorts = None,
+    select_ports: SelectPorts | None = None,
     port_names: Strs | None = None,
     cross_section: CrossSectionSpec = "metal_routing",
     pad_port_name: str = "e1",
     pad: ComponentSpec = "pad_rectangular",
-    bend: ComponentSpec = None,
+    bend: ComponentSpec | None = None,
     straight_separation: float = 15.0,
     pad_pitch: float = 100.0,
     port_type: str = "electrical",
@@ -299,12 +300,12 @@ def add_pads_bot(
 )
 def add_pads_top(
     component: ComponentSpec = "interdigitated_electrodes",
-    select_ports: SelectPorts = None,
+    select_ports: SelectPorts | None = None,
     port_names: Strs | None = None,
     cross_section: CrossSectionSpec = "metal_routing",
     pad_port_name: str = "e1",
     pad: ComponentSpec = "pad_rectangular",
-    bend: ComponentSpec = None,
+    bend: ComponentSpec | None = None,
     straight_separation: float = 15.0,
     pad_pitch: float = 100.0,
     port_type: str = "electrical",

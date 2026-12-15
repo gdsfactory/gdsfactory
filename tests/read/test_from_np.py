@@ -2,10 +2,9 @@
 
 import numpy as np
 import pytest
+from gdsfactory.read.from_np import compute_area_signed, from_np
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
-
-from gdsfactory.read.from_np import compute_area_signed, from_np
 
 
 def test_compute_area_signed_counterclockwise_positive() -> None:

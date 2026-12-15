@@ -3,19 +3,21 @@
 from typing import Annotated
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import metal_routing, strip
+from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["straight", "straight_all_angle", "straight_array", "wire_straight"]
 
 
 def straight(
     length: Annotated[float, gf.Range(1.0, 1000.0)] = 10.0,
-    npoints=2,
-    cross_section="strip",
-    width=None,
-    port_type=None,
-):
+    npoints: int = 2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width: float | None = None,
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a Straight waveguide.
 
     Args:
@@ -54,7 +56,12 @@ def straight(
     return c
 
 
-def wire_straight(length=10.0, npoints=2, cross_section="metal_routing", width=None):
+def wire_straight(
+    length: float = 10.0,
+    npoints: int = 2,
+    cross_section: gf.cross_section.CrossSectionSpec = "metal_routing",
+    width: float | None = None,
+) -> gf.Component:
     """Returns a Straight waveguide.
 
     Args:
@@ -89,7 +96,14 @@ def wire_straight(length=10.0, npoints=2, cross_section="metal_routing", width=N
     return c
 
 
-def straight_array(n=4, spacing=4.0, length=10.0, cross_section="strip", *, straight):
+def straight_array(
+    n: int = 4,
+    spacing: float = 4.0,
+    length: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Array of straights connected with grating couplers.
 
     useful to align the 4 corners of the chip
@@ -128,8 +142,13 @@ def straight_array(n=4, spacing=4.0, length=10.0, cross_section="strip", *, stra
 
 
 def straight_all_angle(
-    length=10.0, npoints=2, cross_section="strip", width=0.0, *, straight
-):
+    length: float = 10.0,
+    npoints: int = 2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    width: float | None = 0.0,
+    *,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a Straight waveguide with offgrid ports.
 
     Args:

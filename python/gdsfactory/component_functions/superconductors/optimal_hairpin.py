@@ -1,22 +1,26 @@
 """superconductors.optimal_hairpin: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from typing import Any
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.snap import snap_to_grid
 
+__all__ = ["optimal_hairpin"]
 
-def _snap(values):
+
+def _snap(values: Any) -> Any:
     """gdsfactory9's `snap_to_grid` at 1 nm (round half up, not numpy's
     ties-to-even), so a half-dbu point lands where gdsfactory9 lands it."""
     return snap_to_grid(values).tolist()
 
 
-def _snap_port(value):
+def _snap_port(value: Any) -> float:
     """The grid point a port centre takes: kfactory rounds the dbu value with
     ties away from zero, where `snap_to_grid` rounds them up, so a negative
     half-dbu port lands one dbu below its `snap_to_grid` result."""
@@ -27,8 +31,13 @@ def _snap_port(value):
 
 
 def optimal_hairpin(
-    width=0.2, pitch=0.6, length=10.0, turn_ratio=4.0, num_pts=50, layer="WG"
-):
+    width: float = 0.2,
+    pitch: float = 0.6,
+    length: float = 10.0,
+    turn_ratio: float = 4.0,
+    num_pts: int = 50,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns an optimally-rounded hairpin geometry, with a 180 degree turn.
 
     based on phidl.geometry

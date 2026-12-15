@@ -1,32 +1,28 @@
 """pcms.cdsem_all: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.pcms.cdsem_bend180 import cdsem_bend180
-from gdsfactory.component_functions.pcms.cdsem_straight import cdsem_straight
-from gdsfactory.component_functions.pcms.cdsem_straight_density import (
-    cdsem_straight_density,
-)
-from gdsfactory.component_functions.xsections import strip
+__all__ = ["cdsem_all"]
 
 
 def cdsem_all(
-    dense_lines_width=0.3,
-    dense_lines_width_difference=20e-3,
-    dense_lines_gap=0.3,
-    dense_lines_labels=("DL", "DM", "DH"),
-    straight="straight",
-    bend90="bend_circular",
-    cross_section="strip",
-    text="text_rectangular",
-    spacing=5.0,
-    cdsem_bend180="cdsem_bend180",
-    text_size=1.0,
-    widths=(0.4, 0.45, 0.5, 0.6, 0.8, 1.0),
+    dense_lines_width: float | None = 0.3,
+    dense_lines_width_difference: float = 20e-3,
+    dense_lines_gap: float = 0.3,
+    dense_lines_labels: tuple[str, ...] = ("DL", "DM", "DH"),
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend90: gt.ComponentSpecOrComponent = "bend_circular",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    text: gt.ComponentSpecOrComponent = "text_rectangular",
+    spacing: float = 5.0,
+    cdsem_bend180: gt.ComponentSpecOrComponent = "cdsem_bend180",
+    text_size: float = 1.0,
+    widths: tuple[float, ...] = (0.4, 0.45, 0.5, 0.6, 0.8, 1.0),
     *,
-    cdsem_straight,
-    cdsem_straight_density,
-):
+    cdsem_straight: gt.ComponentSpecOrComponent,
+    cdsem_straight_density: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Column with all optical PCMs.
 
     Args:

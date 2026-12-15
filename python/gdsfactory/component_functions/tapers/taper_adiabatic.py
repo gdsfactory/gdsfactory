@@ -1,11 +1,15 @@
 """tapers.taper_adiabatic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["neff_TE1550SOI_220nm", "taper_adiabatic"]
 
 _NEFF_TE1550SOI_220NM = np.array(
     [
@@ -29,7 +33,7 @@ _NEFF_TE1550SOI_220NM = np.array(
 )
 
 
-def neff_TE1550SOI_220nm(w):
+def neff_TE1550SOI_220nm(w: float) -> Any:
     """Returns the effective index of the fundamental TE mode for a 220nm-thick core with 3.45 index, fully clad with 1.44 index.
 
     Args:
@@ -46,16 +50,16 @@ def neff_TE1550SOI_220nm(w):
 
 
 def taper_adiabatic(
-    width1=0.5,
-    width2=5.0,
-    length=0,
-    neff_w=None,
-    alpha=1,
-    wavelength=1.55,
-    npoints=200,
-    cross_section="strip",
-    max_length=200,
-):
+    width1: float = 0.5,
+    width2: float = 5.0,
+    length: float = 0,
+    neff_w: Callable[..., Any] | None = None,
+    alpha: float = 1,
+    wavelength: float = 1.55,
+    npoints: int = 200,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    max_length: float = 200,
+) -> gf.Component:
     """Returns a straight adiabatic_taper from an effective index callable.
 
     Args:

@@ -11,23 +11,24 @@ so its expected values are the ones its code describes."""
 from __future__ import annotations
 
 import warnings
-
-import pytest
+from collections.abc import Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory import add_ports as ap
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _rect(component, box, layer):
+def _rect(component: gf.Component, box: Any, layer: Any) -> None:
     x0, y0, x1, y1 = box
     component.add_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], layer=layer)
 
@@ -49,7 +50,7 @@ FUNCTIONS = {
 }
 
 
-def _fixture(markers=MARKERS):
+def _fixture(markers: Any = MARKERS) -> gf.Component:
     component = gf.Component()
     _rect(component, (0, -10, 100, 10), (1, 0))
     for marker in markers:
@@ -57,7 +58,7 @@ def _fixture(markers=MARKERS):
     return component
 
 
-def _ports(component):
+def _ports(component: gf.Component) -> list[Any]:
     """`[name, x, y, orientation, width, port_type, layer]` per port, in order."""
     return [
         [
@@ -430,7 +431,9 @@ CASES = {
 
 
 @pytest.mark.parametrize("case", list(CASES))
-def test_marker_ports_match_gdsfactory(case, capsys):
+def test_marker_ports_match_gdsfactory(
+    case: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
     function, markers, kwargs, expected = CASES[case]
     component = _fixture(markers)
     FUNCTIONS[function](component, pin_layer=(2, 0), **kwargs)
@@ -438,14 +441,14 @@ def test_marker_ports_match_gdsfactory(case, capsys):
     assert capsys.readouterr().out == expected.get("stdout", "")
 
 
-def test_no_pin_layer_warns_and_leaves_the_component():
+def test_no_pin_layer_warns_and_leaves_the_component() -> None:
     component = _fixture([])
     with pytest.warns(UserWarning, match=r"no pin layer \(2, 0\) found"):
         ap.add_ports_from_markers_center(component, pin_layer=(2, 0))
     assert _ports(component) == []
 
 
-def _with_port(name, **kwargs):
+def _with_port(name: Any, **kwargs: Any) -> gf.Component:
     component = _fixture()
     port = dict(center=(99.5, 0), width=2, orientation=0, layer=(1, 0))
     port.update(kwargs)
@@ -484,7 +487,7 @@ COLLISIONS = {
 
 
 @pytest.mark.parametrize("case", list(COLLISIONS))
-def test_collisions_raise_as_gdsfactory(case):
+def test_collisions_raise_as_gdsfactory(case: Any) -> None:
     name, port_kwargs, kwargs, message = COLLISIONS[case]
     component = _with_port(name, **port_kwargs)
     with pytest.raises(ValueError) as error:
@@ -492,7 +495,7 @@ def test_collisions_raise_as_gdsfactory(case):
     assert str(error.value) == message
 
 
-def test_same_place_other_orientation_is_added_and_renamed():
+def test_same_place_other_orientation_is_added_and_renamed() -> None:
     component = _with_port("zz", orientation=90)
     ap.add_ports_from_markers_center(component, pin_layer=(2, 0))
     assert _ports(component) == [
@@ -504,7 +507,7 @@ def test_same_place_other_orientation_is_added_and_renamed():
     ]
 
 
-def test_boxes_renames_existing_ports_without_markers():
+def test_boxes_renames_existing_ports_without_markers() -> None:
     component = gf.Component()
     component.add_port(
         "zz", center=(5, 0), width=1, orientation=0, layer=(1, 0), port_type="optical"
@@ -514,14 +517,14 @@ def test_boxes_renames_existing_ports_without_markers():
 
 
 @gf.cell
-def _marked_child():
+def _marked_child() -> gf.Component:
     component = gf.Component()
     _rect(component, (0, -0.25, 0.2, 0.25), (2, 0))
     _rect(component, (0, -0.25, 10, 0.25), (1, 0))
     return component
 
 
-def test_markers_are_read_through_the_hierarchy():
+def test_markers_are_read_through_the_hierarchy() -> None:
     top = gf.Component()
     top << _marked_child()
     ap.add_ports_from_markers_center(top, pin_layer=(2, 0))
@@ -533,7 +536,12 @@ def test_markers_are_read_through_the_hierarchy():
 # (1, 10) at both ends, asked for port_layer (5, 0), which has no geometry.
 
 
-def _auto_detect(extra=(), function="C", port_layer=(5, 0), **kwargs):
+def _auto_detect(
+    extra: Any = (),
+    function: str = "C",
+    port_layer: tuple[float, float] = (5, 0),
+    **kwargs: Any,
+) -> list[Any]:
     component = gf.Component()
     _rect(component, (0, -0.25, 10, 0.25), (1, 0))
     _rect(component, (-1, -3, 11, 3), (111, 0))
@@ -581,7 +589,7 @@ AUTO_DETECT = {
 
 
 @pytest.mark.parametrize("case", list(AUTO_DETECT))
-def test_auto_detect_port_layer_matches_gdsfactory(case):
+def test_auto_detect_port_layer_matches_gdsfactory(case: Any) -> None:
     extra, function, port_layer, kwargs, expected = AUTO_DETECT[case]
     assert _auto_detect(extra, function, port_layer, **kwargs) == expected
 
@@ -591,7 +599,7 @@ def test_auto_detect_port_layer_matches_gdsfactory(case):
 # describes: square markers only, centred, facing `orientation`.
 
 
-def test_square_markers_face_the_given_orientation():
+def test_square_markers_face_the_given_orientation() -> None:
     component = gf.Component()
     _rect(component, (0, 0, 1, 1), (2, 0))
     _rect(component, (5, 0, 7, 1), (2, 0))
@@ -605,7 +613,7 @@ def test_square_markers_face_the_given_orientation():
     ]
 
 
-def test_square_names_area_and_extra_width():
+def test_square_names_area_and_extra_width() -> None:
     component = gf.Component()
     _rect(component, (0, 0, 1, 1), (2, 0))
     _rect(component, (10, 0, 12, 2), (2, 0))
@@ -622,7 +630,7 @@ def test_square_names_area_and_extra_width():
     assert _ports(component) == [["b", 11.0, 1.0, 90.0, 1.8, "optical", [2, 0]]]
 
 
-def test_square_prefix_follows_port_type():
+def test_square_prefix_follows_port_type() -> None:
     component = gf.Component()
     _rect(component, (0, 0, 1, 1), (2, 0))
     ap.add_ports_from_markers_square(

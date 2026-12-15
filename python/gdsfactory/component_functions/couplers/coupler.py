@@ -1,14 +1,19 @@
 """couplers.coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_s import bend_s
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler", "coupler_straight", "coupler_symmetric"]
 
 
-def coupler_straight(length=10.0, gap=0.27, cross_section="strip", *, straight):
+def coupler_straight(
+    length: float = 10.0,
+    gap: float = 0.27,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Coupler_straight with two parallel straights.
 
     Args:
@@ -41,13 +46,13 @@ def coupler_straight(length=10.0, gap=0.27, cross_section="strip", *, straight):
 
 
 def coupler_symmetric(
-    bend="bend_s",
-    gap=0.234,
-    dy=4.0,
-    dx=10.0,
-    cross_section="strip",
-    allow_min_radius_violation=False,
-):
+    bend: gt.ComponentSpecOrComponent = "bend_s",
+    gap: float = 0.234,
+    dy: float = 4.0,
+    dx: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     r"""Two coupled straights with bends.
 
     Args:
@@ -101,17 +106,17 @@ def coupler_symmetric(
 
 
 def coupler(
-    gap=0.236,
-    length=20.0,
-    dy=4.0,
-    dx=10.0,
-    cross_section="strip",
-    allow_min_radius_violation=False,
-    bend="bend_s",
+    gap: float = 0.236,
+    length: float = 20.0,
+    dy: float = 4.0,
+    dx: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    allow_min_radius_violation: bool = False,
+    bend: gt.ComponentSpecOrComponent = "bend_s",
     *,
-    coupler_straight,
-    coupler_symmetric,
-):
+    coupler_straight: gt.ComponentSpecOrComponent,
+    coupler_symmetric: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""Symmetric coupler.
 
     Args:

@@ -1,8 +1,8 @@
-import gdsfactory as gf
-from gdsfactory.component_functions.shapes.compass import compass
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.shapes.rectangle import _marker
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 # gdsfactory's fiber mark diameter (um).
 fiber_size = 10.4
@@ -10,12 +10,12 @@ fiber_size = 10.4
 
 @gf.cell
 def rectangle(
-    size=(4.0, 2.0),
-    layer="WG",
-    centered=False,
-    port_type=None,
-    port_orientations=(180, 90, 0, -90),
-):
+    size: tuple[float, float] = (4.0, 2.0),
+    layer: gt.LayerSpec = "WG",
+    centered: bool = False,
+    port_type: str | None = None,
+    port_orientations: Sequence[int] = (180, 90, 0, -90),
+) -> gf.Component:
     """Returns a rectangle.
 
     Args:
@@ -41,7 +41,12 @@ def rectangle(
 
 
 @gf.cell
-def marker_te(size_x=10.4, size_y=10.4, layer="TE", centered=True):
+def marker_te(
+    size_x: float = 10.4,
+    size_y: float = 10.4,
+    layer: gt.LayerSpec = "TE",
+    centered: bool = True,
+) -> gf.Component:
     """A centred square on the `TE` layer, marking a TE grating coupler.
 
     Args:
@@ -56,7 +61,12 @@ def marker_te(size_x=10.4, size_y=10.4, layer="TE", centered=True):
 
 
 @gf.cell
-def marker_tm(size_x=10.4, size_y=10.4, layer="TM", centered=True):
+def marker_tm(
+    size_x: float = 10.4,
+    size_y: float = 10.4,
+    layer: gt.LayerSpec = "TM",
+    centered: bool = True,
+) -> gf.Component:
     """A centred square on the `TM` layer, marking a TM grating coupler.
 
     Args:
@@ -72,8 +82,11 @@ def marker_tm(size_x=10.4, size_y=10.4, layer="TM", centered=True):
 
 @gf.cell
 def grating_coupler_dual_pol_unit_cell(
-    size_x=0.3, size_y=0.3, layer="SLAB150", centered=True
-):
+    size_x: float = 0.3,
+    size_y: float = 0.3,
+    layer: gt.LayerSpec = "SLAB150",
+    centered: bool = True,
+) -> gf.Component:
     """One cell of a dual-polarization grating: a centred `rectangle` with no
     ports.
 
@@ -90,8 +103,11 @@ def grating_coupler_dual_pol_unit_cell(
 
 @gf.cell
 def rectangles(
-    size=(4.0, 2.0), offsets=(0.0, 0.0), layers=("WG", "SLAB150"), centered=True
-):
+    size: tuple[float, float] = (4.0, 2.0),
+    offsets: Sequence[float] | None = (0.0, 0.0),
+    layers: Sequence[gt.LayerSpec] = ("WG", "SLAB150"),
+    centered: bool = True,
+) -> gf.Component:
     """Returns overimposed rectangles.
 
     Args:

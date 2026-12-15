@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Annotated, Any
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from typing import Any, Sequence
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBoxes,
@@ -21,24 +25,23 @@ if TYPE_CHECKING:
 
 
 import gdsfactory as gf
+from gdsfactory._migration import mirrors
 
 from .route_fiber_array import _as_component, _optical, route_fiber_array
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["add_fiber_single"]
 
 
 def _fiber_single_first(
-    component,
-    grating_coupler,
-    gc_port_name,
-    cross_section,
-    pitch,
-    port_names,
-    select_ports,
-    **kwargs,
-):
+    component: gf.Component,
+    grating_coupler: gt.ComponentSpecOrComponent,
+    gc_port_name: Any,
+    cross_section: gf.cross_section.CrossSectionSpec,
+    pitch: float,
+    port_names: Sequence[str],
+    select_ports: Any,
+    **kwargs: Any,
+) -> Any:
     """The first pass of `add_fiber_single`: the component turned a quarter and
     one grating row, routed to `port_names`."""
     c1 = gf.Component("add_fiber_single_first")
@@ -116,8 +119,8 @@ def add_fiber_single(
     grating_coupler: ComponentSpecOrList = "grating_coupler_te",
     gc_port_name: str = "o1",
     gc_port_name_fiber: str = "o2",
-    select_ports: SelectPorts = None,
-    cross_section: CrossSectionSpec = None,
+    select_ports: SelectPorts | None = None,
+    cross_section: CrossSectionSpec | None = None,
     input_port_names: Sequence[str] | None = None,
     pitch: float = 70.0,
     with_loopback: bool = True,

@@ -1,13 +1,17 @@
+from typing import Any
+
 import gdsfactory as gf
-from gdsfactory._stub import stub
-from gdsfactory.component_functions._font_glyph import GLYPH, INDENT, WIDTH
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+from gdsfactory._stub import stub
 
 
 @gf.cell
-def text_lines(text="Chip\n01", size=0.4, layer="WG"):
+def text_lines(
+    text: str = "Chip\n01",
+    size: float = 0.4,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a Component from a text lines.
 
     Args:
@@ -26,7 +30,13 @@ def text_lines(text="Chip\n01", size=0.4, layer="WG"):
 
 
 @gf.cell(symbol="text")
-def text(text="abcd", size=10.0, position=(0.0, 0.0), justify="left", layer="WG"):
+def text(
+    text: str = "abcd",
+    size: float = 10.0,
+    position: tuple[float, float] = (0.0, 0.0),
+    justify: str = "left",
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Text shapes.
 
     Args:
@@ -46,5 +56,5 @@ def text(text="abcd", size=10.0, position=(0.0, 0.0), justify="left", layer="WG"
 
 
 @stub(reason="needs: port")
-def text_klayout(*args, **kwargs):
+def text_klayout(*args: Any, **kwargs: Any) -> None:
     """gdsfactory's ``text_klayout`` (a KLayout text cell)."""

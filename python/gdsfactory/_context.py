@@ -47,6 +47,7 @@ import functools
 import os
 import sys
 from typing import Any
+
 from gdsfactory._session import _store
 
 __all__ = [
@@ -413,7 +414,7 @@ def current_library() -> str:
     return _store_library_for_module(module)
 
 
-def enter(module_name: str | None = None):
+def enter(module_name: str | None = None) -> Any:
     """Enter a build's context and activate its owning library store, if the
     build has not entered one yet."""
     if _BUILD.get() is not None:
@@ -431,19 +432,20 @@ def enter(module_name: str | None = None):
     return (build_token, store_token)
 
 
-def enter_library(library: str, *, switch_store: bool = True):
+def enter_library(library: str, *, switch_store: bool = True) -> Any:
     """Explicitly enter a library's tech context and optionally its target store.
 
     Used by `with gf.build(library=...)` and CLI `--library <id>` when a
     tech-less design library or script disambiguates its target PDK.
     """
     import importlib
+
     from gdsfactory import _session
 
     if library and library != "gdsfactory" and library not in sys.modules:
         try:
             importlib.import_module(library)
-        except Exception:  # noqa: BLE001 -- library may not be importable yet
+        except Exception:  # library may not be importable yet
             pass
     root = (
         project_root_of_module(library) if library != "gdsfactory" else gdsf_project()
@@ -469,7 +471,7 @@ def enter_library(library: str, *, switch_store: bool = True):
     return (build_token, store_token)
 
 
-def leave(token) -> None:
+def leave(token: Any) -> None:
     """Leave the build's context and restore the prior active store."""
     if token is None:
         return
@@ -598,7 +600,7 @@ def _flavor_declaration(module_name: str, kind: str, klass: type) -> Any:
     if module is None:
         try:
             module = importlib.import_module(declared)
-        except Exception:  # noqa: BLE001 -- a structure that cannot load is absent
+        except Exception:  # a structure that cannot load is absent
             return None
     found = _instances(module, klass)
     return found[0][1] if found else None
@@ -651,7 +653,7 @@ def context_id_of_root(root: str) -> int:
 
     try:
         importlib.import_module(module)
-    except Exception:  # noqa: BLE001 -- a project that cannot load has no context
+    except Exception:  # a project that cannot load has no context
         return 0
     return declare_context(module)
 
@@ -788,7 +790,7 @@ def declare_context(module_name: str) -> int:
     name = _package_of(root) or module_name.split(".", 1)[0] or flavor
     try:
         context = session.declare_context(name, _process_entries(module_name, flavor))
-    except Exception:  # noqa: BLE001 -- a cache write must not fail a build
+    except Exception:  # a cache write must not fail a build
         return 0
     _declared_contexts()[cache_key] = context
     return context
@@ -930,7 +932,7 @@ def _declared_structure(
     if found_module is not None:
         try:
             importlib.import_module(found_module)
-        except Exception:  # noqa: BLE001 -- one that cannot load is not this project's
+        except Exception:  # one that cannot load is not this project's
             pass
         found = look(found_module)
         if found is not None and found[1] and _assigns(found[1], found[2]):
@@ -939,7 +941,7 @@ def _declared_structure(
     # makes a re-export visible.
     try:
         importlib.import_module(package)
-    except Exception:  # noqa: BLE001 -- a package that cannot load declares nothing
+    except Exception:  # a package that cannot load declares nothing
         return exposed
     for name in loaded():
         found = look(name)
@@ -1018,7 +1020,7 @@ def _declared_layers(package: str, root: str) -> Any | None:
     if name is not None:
         try:
             importlib.import_module(name)
-        except Exception:  # noqa: BLE001 -- a map that cannot load is not this project's
+        except Exception:  # a map that cannot load is not this project's
             pass
     # A package may **re-export** its map (`from myproject.tech import LAYER`),
     # or hold a `LAYERS` mapping of its own, rather than define a `LayerMap`; the
@@ -1029,7 +1031,7 @@ def _declared_layers(package: str, root: str) -> Any | None:
     # exposes, which is the answer the in-process path gives.
     try:
         importlib.import_module(package)
-    except Exception:  # noqa: BLE001 -- a package that cannot load has no map
+    except Exception:  # a package that cannot load has no map
         return None
     for name in sorted(
         (

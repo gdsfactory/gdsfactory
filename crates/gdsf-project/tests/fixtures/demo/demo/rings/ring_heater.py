@@ -1,42 +1,32 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.couplers.coupler_ring import coupler_ring
-from gdsfactory.component_functions.vias.via_stack import via_stack_heater_mtop_mini
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import (
-    heater_metal,
-    strip,
-    strip_heater_metal,
-)
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.rings.ring_heater import _ring_double_heater
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-double-heater")
 def ring_double_heater(
-    gap=0.2,
-    gap_top=None,
-    gap_bot=None,
-    radius=10.0,
-    length_x=1.0,
-    length_y=0.01,
-    coupler_ring="coupler_ring",
-    coupler_ring_top=None,
-    straight="straight",
-    bend="bend_euler",
+    gap: float = 0.2,
+    gap_top: float | None = None,
+    gap_bot: float | None = None,
+    radius: float | None = 10.0,
+    length_x: float = 1.0,
+    length_y: float = 0.01,
+    coupler_ring: gt.ComponentSpecOrComponent = "coupler_ring",
+    coupler_ring_top: gt.ComponentSpecOrComponent | None = None,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
     cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
     cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    via_stack="via_stack_heater_mtop_mini",
-    port_orientation=None,
-    via_stack_offset=(1, 0),
-    via_stack_size=None,
-    with_drop=True,
-    length_extension=None,
-    length_extension_top=None,
-    length_extension_bot=None,
-):
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop_mini",
+    port_orientation: float | None = None,
+    via_stack_offset: tuple[float, float] = (1, 0),
+    via_stack_size: tuple[float, float] | None = None,
+    with_drop: bool = True,
+    length_extension: float | None = None,
+    length_extension_top: float | None = None,
+    length_extension_bot: float | None = None,
+) -> gf.Component:
     """Returns a double bus ring with heater on top.
 
     two couplers (ct: top, cb: bottom)
@@ -120,15 +110,15 @@ def ring_double_heater(
 
 @gf.cell(symbol="ring-single-heater")
 def ring_single_heater(
-    gap=0.2,
-    gap_top=0.0,
-    gap_bot=0.0,
-    radius=10.0,
-    length_x=1.0,
-    length_y=0.01,
-    length_extension=0.0,
+    gap: float = 0.2,
+    gap_top: float = 0.0,
+    gap_bot: float = 0.0,
+    radius: float = 10.0,
+    length_x: float = 1.0,
+    length_y: float = 0.01,
+    length_extension: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`ring_double_heater` without the drop: the top coupler is replaced by two
     heater bends and a straight, so the ring is an all-pass one. Ports `o1`/`o2`
     are the bus, `l_e*`/`r_e*` the via stacks'.

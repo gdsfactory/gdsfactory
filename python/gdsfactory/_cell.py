@@ -8,25 +8,25 @@ compared with gdsfactory9's signature.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from typing import Callable
 
 
-from typing import Any, ParamSpec, Protocol
-from collections.abc import Iterable, Sequence
-
-from gdsfactory import _gdsf, _progress
-from gdsfactory._gdsf import Component
-from gdsfactory._migration import GdsfDivergenceWarning, mirrors
 import functools
-import weakref
 import inspect
 import os
 import sys
 import warnings
+import weakref
+from collections.abc import Iterable, Sequence
+from types import FunctionType
+from typing import Any, ParamSpec, Protocol, cast
+
+from gdsfactory import _gdsf, _progress
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
@@ -34,6 +34,16 @@ from gdsfactory._fingerprints import (
     _source_file,
     _source_line,
 )
+from gdsfactory._gdsf import Component
+from gdsfactory._migration import GdsfDivergenceWarning, mirrors
+from gdsfactory._params import (
+    _canonical_arguments,
+    _Default,
+    _param,
+    _param_specs,
+    _refuse_stale_arguments,
+)
+from gdsfactory._resolve import _rehydrate
 from gdsfactory._session import (
     _build,
     _consume,
@@ -44,14 +54,6 @@ from gdsfactory._session import (
     _relative_source,
     _store,
 )
-from gdsfactory._params import (
-    _Default,
-    _canonical_arguments,
-    _param,
-    _param_specs,
-    _refuse_stale_arguments,
-)
-from gdsfactory._resolve import _rehydrate
 
 
 def _completed_cell(name: str, built: bool) -> None:
@@ -203,7 +205,7 @@ def cell(
         ```
     """
     # Positional-only, as gdsfactory's `_func`: the decorated function.
-    func = _func
+    func = cast(FunctionType, _func)
     tags = tuple(sorted({str(tag) for tag in tags or ()}))
     post_process = tuple(post_process or ())
     ports_definition = (
@@ -237,7 +239,7 @@ def cell(
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
 
-    def _ensure_declared(session) -> None:
+    def _ensure_declared(session: Any) -> None:
         path = session.path
         if path in declared_stores:
             return
@@ -253,7 +255,7 @@ def cell(
         declared_stores.add(path)
 
     @functools.wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
@@ -317,7 +319,7 @@ def cell(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
 
-            def lookup():
+            def lookup() -> Any:
                 # A lookup, not a re-keying: the stored artifact whose recorded
                 # inputs are this process's revisions, or none. Nothing is called
                 # and nothing is written.
@@ -330,7 +332,7 @@ def cell(
 
             built = False
 
-            def run(consumed):
+            def run(consumed: Any) -> Any:
                 nonlocal built
                 built = True
                 # The **innermost** cell of the build is the caller:
@@ -571,7 +573,7 @@ def _label_named_instances(component: Component) -> None:
     named = [inst for inst in component.insts if inst.explicit_name is not None]
     if not named:
         return
-    from gdsfactory.add_pins import add_instance_label, _instance_label_layer
+    from gdsfactory.add_pins import _instance_label_layer, add_instance_label
 
     layer = _instance_label_layer()
     present = {

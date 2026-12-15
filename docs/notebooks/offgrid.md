@@ -3,7 +3,9 @@
 *Generated from [`notebooks/offgrid.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/offgrid.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
 
 ```gdsf
-import os, tempfile
+import os
+import tempfile
+
 import gdsfactory as gf
 
 # A throwaway store: the format version bumped (44 -> 45), so this is fresh.
@@ -35,7 +37,10 @@ print("second o1:     ", second["o1"].center)
 ## flatten bakes; it does not merge
 
 ```gdsf
-def two_tiles():
+import gdsfactory as gf
+
+
+def two_tiles() -> "gf.Component":
     parent = gf.Component("two")
     a = parent.add_ref_off_grid(tile, 0.4, 0.0)
     b = parent.add_ref_off_grid(tile, 0.0, 0.0)
@@ -60,8 +65,11 @@ print("then merge=True, boundaries:", welded.element_count())
 ## A `@cell` returning an off-grid component still stages to the grid
 
 ```gdsf
+import gdsfactory as gf
+
+
 @gf.cell
-def chain_cell():
+def chain_cell() -> "gf.Component":
     c = gf.Component("chain_cell")
     a = c.add_ref_off_grid(tile, 0.4, 0.0)
     b = c.add_ref_off_grid(tile, 0.0, 0.0)

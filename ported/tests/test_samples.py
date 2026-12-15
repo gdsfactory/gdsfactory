@@ -3,7 +3,6 @@
 import subprocess
 
 import pytest
-
 from gdsfactory.config import PATH
 
 scripts_dir = PATH.module / "samples"

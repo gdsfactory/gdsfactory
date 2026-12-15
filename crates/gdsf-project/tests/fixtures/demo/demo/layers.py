@@ -13,12 +13,10 @@ from here; they resolve a name in the context's map, not in a frozen one.
 
 """
 
-from gdsfactory.component_functions.layers import (
-    LAYERS,
-    get_layer,
-    layer_name,
-)
-from demo.tech import LAYER  # noqa: F401
+from gdsfactory.component_functions.layers import get_layer, layer_name
 
-# The demo's own names, shadowing the SDK's map the star import brought in.
+from demo.tech import LAYER
+
+__all__ = ["LAYER", "LAYERS", "get_layer", "layer_name"]
+
 LAYERS = LAYER

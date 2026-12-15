@@ -10,7 +10,7 @@
 def get_import_gds_script(dirpath: PathType, module: str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:102`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L102)*
+*Source: [`python/gdsfactory/write_cells.py:103`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L103)*
 
 The import script for every GDS in a directory, as gdsfactory9's.
 
@@ -38,7 +38,7 @@ gf.write_gds([gf.components.straight(length=10)], str(d / "wg.gds"))
 def get_script(gdspath: PathType, module: str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:46`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L46)*
+*Source: [`python/gdsfactory/write_cells.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L47)*
 
 The import script for one fixed cell, as gdsfactory9's.
 
@@ -63,7 +63,7 @@ get_script("wg_fixed.gds").splitlines()[0]
 def write_cells(gdspath: PathType, dirpath: PathType | None = None) -> dict[str, Path]
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:165`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L165)*
+*Source: [`python/gdsfactory/write_cells.py:166`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L166)*
 
 Write the top cells of a GDS into separate files, as gdsfactory9's.
 
@@ -90,7 +90,7 @@ len(write_cells("top.gds", dirpath=out))
 def write_cells_recursively(gdspath: PathType, dirpath: PathType | None = None) -> dict[str, Path]
 ```
 
-*Source: [`python/gdsfactory/write_cells.py:190`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L190)*
+*Source: [`python/gdsfactory/write_cells.py:191`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/write_cells.py#L191)*
 
 Write every cell of a GDS into separate files, as gdsfactory9's.
 

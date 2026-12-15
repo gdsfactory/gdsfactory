@@ -1,30 +1,35 @@
 """mzis.mzit: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import add_clockwise
 from gdsfactory.component_functions.xsections import strip
 
+__all__ = ["mzit", "mzit_lattice"]
+
 
 def mzit(
-    w0=0.5,
-    w1=0.45,
-    w2=0.55,
-    dy=2.0,
-    delta_length=10.0,
-    length=1.0,
-    coupler_length1=5.0,
-    coupler_length2=10.0,
-    coupler_gap1=0.2,
-    coupler_gap2=0.3,
-    taper="taper",
-    taper_length=5.0,
-    bend90="bend_euler",
-    straight="straight",
-    coupler1="coupler",
-    coupler2="coupler",
-    cross_section="strip",
-):
+    w0: float = 0.5,
+    w1: float = 0.45,
+    w2: float = 0.55,
+    dy: float = 2.0,
+    delta_length: float = 10.0,
+    length: float = 1.0,
+    coupler_length1: float = 5.0,
+    coupler_length2: float = 10.0,
+    coupler_gap1: float = 0.2,
+    coupler_gap2: float = 0.3,
+    taper: gt.ComponentSpecOrComponent = "taper",
+    taper_length: float = 5.0,
+    bend90: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+    coupler1: gt.ComponentSpecOrComponent = "coupler",
+    coupler2: gt.ComponentSpecOrComponent = "coupler",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     r"""Mzi tolerant to fabrication variations.
 
     based on Yufei Xing thesis
@@ -85,7 +90,7 @@ def mzit(
         raise ValueError(f"delta_length={delta_length} must be at least {4 * dy}")
     c = gf.Component("mzit")
 
-    def tapered(width1, width2):
+    def tapered(width1: float, width2: float) -> Any:
         return c << gf.get_component(
             taper,
             width1=width1,
@@ -94,7 +99,7 @@ def mzit(
             cross_section=cross_section,
         )
 
-    def run(width, run_length):
+    def run(width: float, run_length: Any) -> Any:
         return c << gf.get_component(
             straight, length=run_length, cross_section=strip(width=width)
         )
@@ -144,11 +149,11 @@ def mzit(
 
 
 def mzit_lattice(
-    coupler_lengths=(10.0, 20.0),
-    coupler_gaps=(0.2, 0.3),
-    delta_lengths=(10.0,),
-    mzi="mzit",
-):
+    coupler_lengths: Sequence[float] = (10.0, 20.0),
+    coupler_gaps: Sequence[float] = (0.2, 0.3),
+    delta_lengths: Sequence[float] = (10.0,),
+    mzi: gt.ComponentSpecOrComponent = "mzit",
+) -> gf.Component:
     r"""Mzi fab tolerant lattice filter.
 
     Args:

@@ -1,10 +1,6 @@
-import pytest
-import pytest as _pytest
-
-
-import pandas as pd
-
 import gdsfactory as gf
+import pandas as pd
+import pytest
 
 try:
     from gdsfactory.samples.sample_reticle import sample_reticle

@@ -7,13 +7,13 @@ project provides (through the store) and returning the references.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
-    from gdsfactory._materializers import Spine
-    from typing import Any
     from gdsfactory._gdsf import Component
+    from gdsfactory._materializers import Spine
     from gdsfactory.component import Instance
     from gdsfactory.typings import CrossSectionSpec, Port
 
@@ -26,12 +26,12 @@ from gdsfactory._migration import mirrors
 __all__ = ["dubins_path", "place_dubins_path", "route_dubins"]
 
 
-def mod_to_pi(angle):
+def mod_to_pi(angle: float) -> Any:
     """Normalize an angle to the range `[0, 2*pi)`."""
     return angle - 2.0 * m.pi * m.floor(angle / 2.0 / m.pi)
 
 
-def pi_to_pi(angle):
+def pi_to_pi(angle: float) -> float:
     """Constrain an angle to the range `[-pi, pi]`."""
     while angle >= m.pi:
         angle = angle - 2.0 * m.pi
@@ -40,7 +40,7 @@ def pi_to_pi(angle):
     return angle
 
 
-def general_planner(planner, alpha, beta, d):
+def general_planner(planner: Any, alpha: Any, beta: Any, d: Any) -> Any:
     """The optimal path between two points for one Dubins planner."""
     sa = m.sin(alpha)
     sb = m.sin(beta)
@@ -142,7 +142,7 @@ def dubins_path_length(
     return m.sqrt(lex**2.0 + ley**2.0)
 
 
-def linear(start, end, steps):
+def linear(start: float, end: Any, steps: Any) -> tuple[list[Any], list[Any]]:
     """Points on the line between `start` and `end`, as gdsfactory9's."""
     start_x, start_y = start[0], start[1]
     dx = (end[0] - start_x) / steps
@@ -153,7 +153,7 @@ def linear(start, end, steps):
     )
 
 
-def arrow_orientation(angle):
+def arrow_orientation(angle: float) -> Any:
     """The `(x, y)` offsets orienting an arrow at `angle`, as gdsfactory9's."""
     rad = radians(angle)
     return cos(rad), sin(rad)
@@ -191,7 +191,7 @@ def dubins_path(
     """
     from gdsfactory.pdk import get_cross_section
 
-    xs = get_cross_section(cross_section)
+    get_cross_section(cross_section)  # Validate the requested profile.
     (sx, sy, syaw) = start
     (ex, ey, eyaw) = end
     syaw = m.radians(syaw)
@@ -363,7 +363,6 @@ def route_dubins(
         component.record_route_connect(port1, port2)
     # gdsfactory's `route_dubins` returns a route carrying its placed
     # references and length; gdsfactory10's is the spine view with them attached.
-    import numpy as np
 
     from .route_bundle import _route
 

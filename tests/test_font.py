@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_text_freetype_renders_geometry() -> None:

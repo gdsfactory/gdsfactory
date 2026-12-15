@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_array_errors() -> None:

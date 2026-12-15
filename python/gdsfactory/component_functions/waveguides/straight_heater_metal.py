@@ -1,11 +1,9 @@
 """waveguides.straight_heater_metal: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.waveguides.straight import straight
 from gdsfactory.component_functions.xsections import (
     heater_metal,
     strip,
@@ -13,20 +11,28 @@ from gdsfactory.component_functions.xsections import (
     strip_heater_metal_undercut,
 )
 
+__all__ = [
+    "straight_heater_metal",
+    "straight_heater_metal_90_90",
+    "straight_heater_metal_simple",
+    "straight_heater_metal_undercut",
+    "straight_heater_metal_undercut_90_90",
+]
+
 
 def straight_heater_metal_simple(
-    length=320.0,
-    cross_section_heater="heater_metal",
-    cross_section_waveguide_heater="strip_heater_metal",
-    via_stack="via_stack_heater_mtop",
-    port_orientation1=None,
-    port_orientation2=None,
-    heater_taper_length=5.0,
-    ohms_per_square=None,
+    length: float = 320.0,
+    cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    port_orientation1: int | None = None,
+    port_orientation2: int | None = None,
+    heater_taper_length: float = 5.0,
+    ohms_per_square: float | None = None,
     *,
-    straight,
-    taper,
-):
+    straight: gt.ComponentSpecOrComponent,
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a thermal phase shifter that has properly fixed electrical connectivity to extract a suitable electrical netlist and models.
 
     dimensions from <https://doi.org/10.1364/OE.27.010456>.
@@ -111,25 +117,25 @@ def straight_heater_metal_simple(
 
 
 def straight_heater_metal_undercut(
-    length=320.0,
-    length_undercut_spacing=6.0,
-    length_undercut=30.0,
-    length_straight=0.1,
-    length_straight_input=15.0,
-    with_undercut=True,
-    port_orientation1=-1,
-    port_orientation2=-1,
-    heater_taper_length=5.0,
-    ohms_per_square=None,
-    cross_section=strip,
-    cross_section_heater=heater_metal,
-    cross_section_waveguide_heater=strip_heater_metal,
-    cross_section_heater_undercut=strip_heater_metal_undercut,
-    via_stack="via_stack_heater_mtop",
+    length: float = 320.0,
+    length_undercut_spacing: float = 6.0,
+    length_undercut: float = 30.0,
+    length_straight: float = 0.1,
+    length_straight_input: float = 15.0,
+    with_undercut: bool = True,
+    port_orientation1: int | None = -1,
+    port_orientation2: int | None = -1,
+    heater_taper_length: float = 5.0,
+    ohms_per_square: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = strip,
+    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
     *,
-    straight,
-    taper,
-):
+    straight: gt.ComponentSpecOrComponent,
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a thermal phase shifter.
 
     dimensions from <https://doi.org/10.1364/OE.27.010456>
@@ -263,15 +269,15 @@ def straight_heater_metal_undercut(
 
 
 def straight_heater_metal(
-    length=320.0,
-    cross_section=strip,
-    cross_section_heater=heater_metal,
-    cross_section_waveguide_heater=strip_heater_metal,
-    cross_section_heater_undercut=strip_heater_metal_undercut,
-    via_stack="via_stack_heater_mtop",
+    length: float = 320.0,
+    cross_section: gf.cross_section.CrossSectionSpec = strip,
+    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
     *,
-    straight_heater_metal_undercut,
-):
+    straight_heater_metal_undercut: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`straight_heater_metal_undercut` without undercut (gdsfactory9's alias).
 
     Args:
@@ -314,7 +320,11 @@ def straight_heater_metal(
     return c
 
 
-def straight_heater_metal_90_90(length=320.0, *, straight_heater_metal_undercut):
+def straight_heater_metal_90_90(
+    length: float = 320.0,
+    *,
+    straight_heater_metal_undercut: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`straight_heater_metal` with north-facing heater ports (gdsfactory9's alias).
 
     Args:
@@ -345,8 +355,10 @@ def straight_heater_metal_90_90(length=320.0, *, straight_heater_metal_undercut)
 
 
 def straight_heater_metal_undercut_90_90(
-    length=320.0, *, straight_heater_metal_undercut
-):
+    length: float = 320.0,
+    *,
+    straight_heater_metal_undercut: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`straight_heater_metal_undercut` with north-facing heater ports
     (gdsfactory9's alias).
 

@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from functools import partial
 
-import pytest
-
 import gdsfactory as gf
-
+import pytest
 
 A_NAME_COLLISION = (
     "decided: two different realizations can share a display name: a reference "

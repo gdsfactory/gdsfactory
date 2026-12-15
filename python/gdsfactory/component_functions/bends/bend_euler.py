@@ -1,24 +1,25 @@
 """bends.bend_euler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions._profile import resolve_profile
-from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
+
+__all__ = ["bend_euler", "bend_euler180", "bend_euler_all_angle", "bend_euler_s"]
 
 
 def _bend_euler(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section="strip",
-    angular_step=None,
-    bands=False,
-    component=None,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    angular_step: float | None = None,
+    bands: bool = False,
+    component: gf.Component | None = None,
+) -> gf.Component:
     """An Euler bend through `angle` degrees: a fraction `p` of the turn has
     linearly varying curvature, the rest is circular. With `with_arc_floorplan`
     it ends where a circular bend of `radius` would; otherwise `radius` is its
@@ -60,20 +61,20 @@ def _bend_euler(
 
 
 def bend_euler_s(
-    radius=10.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section=None,
-    layer=None,
-    width=None,
-    port1="o1",
-    port2="o2",
-    angular_step=None,
-    allow_min_radius_violation=False,
+    radius: float | None = 10.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
     *,
-    bend_euler,
-):
+    bend_euler: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Sbend made of 2 euler bends.
 
     Args:
@@ -129,15 +130,15 @@ def bend_euler_s(
 
 
 def bend_euler180(
-    radius=10.0,
-    angle=180.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section="strip",
+    radius: float = 10.0,
+    angle: float = 180.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int = 0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    bend_euler,
-):
+    bend_euler: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`bend_euler` turned half round.
 
     Args:
@@ -166,19 +167,19 @@ def bend_euler180(
 
 
 def bend_euler_all_angle(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section=None,
-    layer=None,
-    width=None,
-    angular_step=None,
-    allow_min_radius_violation=False,
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
     *,
-    bend_euler,
-):
+    bend_euler: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Regular degree euler bend.
 
     Args:
@@ -220,17 +221,17 @@ def bend_euler_all_angle(
 
 
 def bend_euler(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section=None,
-    angular_step=None,
-    layer=None,
-    width=None,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    angular_step: float | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Regular degree euler bend.
 
     Args:

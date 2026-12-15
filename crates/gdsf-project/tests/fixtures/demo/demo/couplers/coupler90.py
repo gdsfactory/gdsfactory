@@ -1,28 +1,18 @@
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.couplers.coupler90 import (
-    _band_ports,
-    _coupler90_extruded,
-    _coupler90,
-)
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="coupler90")
 def coupler90(
-    gap=0.2,
-    radius=10.0,
-    length_straight=0.0,
+    gap: float = 0.2,
+    radius: float | None = 10.0,
+    length_straight: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
-    bend="bend_euler",
-    straight="straight",
-):
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Straight coupled to a bend.
 
     Args:
@@ -68,12 +58,12 @@ def coupler90(
 
 @gf.cell(symbol="coupler90")
 def coupler90circular(
-    gap=0.2,
-    radius=10.0,
-    length_straight=0.0,
+    gap: float = 0.2,
+    radius: float = 10.0,
+    length_straight: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_bend: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`coupler90` with a circular bend.
 
     Args:

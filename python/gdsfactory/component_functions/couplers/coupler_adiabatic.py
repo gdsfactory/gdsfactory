@@ -1,27 +1,26 @@
 """couplers.coupler_adiabatic: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_s import bezier
-from gdsfactory.component_functions.couplers.coupler import coupler_straight
-from gdsfactory.component_functions.tapers.taper import taper
+import gdsfactory.typings as gt
 from gdsfactory.cross_section import with_width
+
+__all__ = ["coupler_adiabatic"]
 
 
 def coupler_adiabatic(
-    length1=20.0,
-    length2=50.0,
-    length3=30.0,
-    wg_sep=1.0,
-    input_wg_sep=3.0,
-    output_wg_sep=3.0,
-    dw=0.1,
-    cross_section="strip",
+    length1: float = 20.0,
+    length2: float = 50.0,
+    length3: float = 30.0,
+    wg_sep: float = 1.0,
+    input_wg_sep: float = 3.0,
+    output_wg_sep: float = 3.0,
+    dw: float = 0.1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    bezier,
-    coupler_straight,
-    taper,
-):
+    bezier: gt.ComponentSpecOrComponent,
+    coupler_straight: gt.ComponentSpecOrComponent,
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns 50/50 adiabatic coupler.
 
     Design based on asymmetric adiabatic 3dB coupler designs, such as those.

@@ -9,14 +9,13 @@ A_METAL_PROFILE_HAS_NO_BEND = (
     "defaults to `bend_euler`; gdsfactory picks the profile's bend "
     "(`wire_corner`/`wire_corner_sections`) — a profile-model re-model"
 )
-from pytest_regressions.data_regression import DataRegressionFixture
-
 import gdsfactory as gf
 from gdsfactory import Port
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
 from gdsfactory.routing.route_bundle import route_bundle
 from gdsfactory.typings import AngleInDegrees, Delta
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @pytest.mark.accepted_divergence(

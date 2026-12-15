@@ -1,14 +1,18 @@
 """quantum.flux_qubit: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.snap import snap_to_grid2x
 
+__all__ = ["flux_qubit", "flux_qubit_asymmetric"]
 
-def _snap_away(value):
+
+def _snap_away(value: Any) -> float:
     """Snap a length to the 1nm grid, ties away from zero. This is the rule the
     dbu boundary applies to a reference's move; it is not translation
     invariant, so an anchor must be snapped before a size is added to it."""
@@ -18,7 +22,9 @@ def _snap_away(value):
 
 
 @gf.cell
-def _flux_rect(layer, x0, y0, x1, y1):
+def _flux_rect(
+    layer: gt.LayerSpec, x0: float, y0: float, x1: float, y1: float
+) -> gf.Component:
     """One of `flux_qubit`'s placed rectangles, as a **named** cell.
 
     gdsfactory9 builds each as a bare `rectangle` component; here a `gf.Component`
@@ -30,7 +36,13 @@ def _flux_rect(layer, x0, y0, x1, y1):
     return c
 
 
-def _placed_rect(name, layer, anchor, size, _flux_rect):
+def _placed_rect(
+    name: str,
+    layer: gt.LayerSpec,
+    anchor: Any,
+    size: tuple[float, float],
+    _flux_rect: Any,
+) -> Any:
     """A rectangle placed as gdsfactory9's `rectangle` then moved to `anchor`:
     gdsfactory9 snaps the size to the 2x grid, offsets the polygon by the
     *snapped* half-size, and snaps the move on the dbu grid (ties away from
@@ -54,20 +66,20 @@ def _placed_rect(name, layer, anchor, size, _flux_rect):
 
 
 def flux_qubit(
-    loop_width=50.0,
-    loop_height=50.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    alpha_junction_width=0.12,
-    alpha_junction_height=0.25,
-    wire_width=2.0,
-    layer_metal=(1, 0),
-    layer_junction=(2, 0),
-    layer_alpha_junction=(3, 0),
-    port_type="electrical",
+    loop_width: float = 50.0,
+    loop_height: float = 50.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    alpha_junction_width: float = 0.12,
+    alpha_junction_height: float = 0.25,
+    wire_width: float = 2.0,
+    layer_metal: gt.LayerSpec = (1, 0),
+    layer_junction: gt.LayerSpec = (2, 0),
+    layer_alpha_junction: gt.LayerSpec = (3, 0),
+    port_type: str = "electrical",
     *,
-    _flux_rect,
-):
+    _flux_rect: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Creates a flux qubit (persistent current qubit).
 
     A flux qubit consists of a superconducting loop interrupted by three Josephson junctions.
@@ -102,7 +114,9 @@ def flux_qubit(
     )
     hw, hh = loop_width / 2, loop_height / 2
 
-    def placed(name, layer, anchor, size):
+    def placed(
+        name: str, layer: gt.LayerSpec, anchor: Any, size: tuple[float, float]
+    ) -> Any:
         return _placed_rect(name, layer, anchor, size, _flux_rect)
 
     outer = placed("outer", metal, (-hw, -hh), (loop_width, loop_height))
@@ -181,21 +195,21 @@ def flux_qubit(
 
 
 def flux_qubit_asymmetric(
-    loop_width=60.0,
-    loop_height=40.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    alpha_junction_width=0.12,
-    alpha_junction_height=0.25,
-    wire_width=2.0,
-    asymmetry_angle=15.0,
-    layer_metal=(1, 0),
-    layer_junction=(2, 0),
-    layer_alpha_junction=(3, 0),
-    port_type="electrical",
+    loop_width: float = 60.0,
+    loop_height: float = 40.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    alpha_junction_width: float = 0.12,
+    alpha_junction_height: float = 0.25,
+    wire_width: float = 2.0,
+    asymmetry_angle: float = 15.0,
+    layer_metal: gt.LayerSpec = (1, 0),
+    layer_junction: gt.LayerSpec = (2, 0),
+    layer_alpha_junction: gt.LayerSpec = (3, 0),
+    port_type: str = "electrical",
     *,
-    _flux_rect,
-):
+    _flux_rect: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Creates an asymmetric flux qubit for reduced flux noise sensitivity.
 
     An asymmetric flux qubit has a loop geometry that is not perfectly symmetric,
@@ -235,10 +249,12 @@ def flux_qubit_asymmetric(
     x_offset = loop_height * math.tan(angle)
     right_inset = wire_width / math.cos(angle)
 
-    def right_edge(y):
+    def right_edge(y: float) -> Any:
         return hw + (y + hh) * math.tan(angle)
 
-    def slanted_rectangle(center, width, height):
+    def slanted_rectangle(
+        center: tuple[float, float], width: float, height: float
+    ) -> list[Any]:
         normal = (math.cos(angle), -math.sin(angle))
         tangent = (math.sin(angle), math.cos(angle))
         cx, cy = center
@@ -250,7 +266,7 @@ def flux_qubit_asymmetric(
             for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
         ]
 
-    def flat(name, points):
+    def flat(name: str, points: Sequence[tuple[float, float]]) -> gf.Component:
         component = gf.Component(name)
         component.add_polygon(points, metal)
         return component

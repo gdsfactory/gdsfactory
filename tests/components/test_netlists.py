@@ -3,10 +3,9 @@ from __future__ import annotations
 import collections
 import pathlib
 
+import gdsfactory as gf
 import pytest
 import yaml
-
-import gdsfactory as gf
 from gdsfactory.get_factories import get_cells
 from gdsfactory.get_netlist import legacy_namer
 

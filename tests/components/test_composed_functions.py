@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from functools import partial
 
-import toolz
-
 import gdsfactory as gf
+import toolz
 
 
 def test_compose1() -> None:

@@ -1,20 +1,22 @@
 """microfluidics.t_junction: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.microfluidics._helpers import _junction
+
+__all__ = ["t_junction"]
 
 
 def t_junction(
-    main_width=1.0,
-    branch_width=1.0,
-    main_length=20.0,
-    branch_length=10.0,
-    reservoir_radius=0.0,
-    n_reservoir_points=64,
-    layer="WG",
-    port_type="optical",
-):
+    main_width: float = 1.0,
+    branch_width: float = 1.0,
+    main_length: float = 20.0,
+    branch_length: float = 10.0,
+    reservoir_radius: float = 0.0,
+    n_reservoir_points: int = 64,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "optical",
+) -> "gf.Component":
     """Returns a microfluidic T-junction.
 
     A horizontal main channel with a vertical branch going up from

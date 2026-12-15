@@ -1,10 +1,13 @@
 """tapers._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+from typing import Any
+
 import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory._resolve import _rehydrate
 
 
-def _resolve(cross_section):
+def _resolve(cross_section: gf.cross_section.CrossSectionSpec) -> Any:
     """A cross-section name the PDK resolves, a reference dict, or the object
     itself."""
     if isinstance(cross_section, str):
@@ -18,13 +21,17 @@ def _resolve(cross_section):
     return cross_section
 
 
-def core(cross_section):
+def core(cross_section: gf.cross_section.CrossSectionSpec) -> Any:
     """A profile's core: its first band's layer and width."""
     layer, low, high = _resolve(cross_section).bands()[0]
     return layer, high - low
 
 
-def profile(cross_section, width, layer=None):
+def profile(
+    cross_section: gf.cross_section.CrossSectionSpec,
+    width: float,
+    layer: "gt.LayerSpec | None" = None,
+) -> Any:
     """The profile a port of `width` sits on: `cross_section` when that is its
     core width (and layer), else the built-in profile of `width`.
 

@@ -1,47 +1,44 @@
 """waveguides.straight_heater_doped: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
-from gdsfactory.component_functions.tapers.taper_cross_section import (
-    taper_cross_section,
-)
-from gdsfactory.component_functions.vias.via_stack import (
-    via_stack_m1_mtop,
-    via_stack_npp_m1,
-    via_stack_slab_npp_m3,
-)
-from gdsfactory.component_functions.waveguides.straight import straight
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.xsections import (
     rib_heater_doped,
     strip_heater_doped,
     strip_rib_tip,
 )
 
+__all__ = ["straight_heater_doped_rib", "straight_heater_doped_strip"]
 
-def _sized(spec, size_x, size_y):
+
+def _sized(
+    spec: gt.ComponentSpecOrComponent, size_x: float, size_y: float
+) -> gf.Component:
     """A via spec sized by `size`."""
     return gf.get_component(spec, size=(size_x, size_y))
 
 
 def straight_heater_doped_rib(
-    length=320.0,
-    nsections=3,
-    width=0.5,
-    xoffset_tip1=0.2,
-    xoffset_tip2=0.4,
-    cross_section=None,
-    via_stack=None,
-    via_stack_metal="via_stack_m1_mtop",
-    cross_section_heater=None,
-    via_stack_metal_size=(10.0, 10.0),
-    via_stack_size=(10.0, 10.0),
-    taper="taper_cross_section",
-    heater_width=2.0,
-    heater_gap=0.8,
-    via_stack_gap=0.0,
+    length: float = 320.0,
+    nsections: int = 3,
+    width: float = 0.5,
+    xoffset_tip1: float = 0.2,
+    xoffset_tip2: float = 0.4,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    via_stack: gt.ComponentSpecOrComponent | None = None,
+    via_stack_metal: gt.ComponentSpecOrComponent = "via_stack_m1_mtop",
+    cross_section_heater: gf.cross_section.CrossSectionSpec | None = None,
+    via_stack_metal_size: tuple[float, float] = (10.0, 10.0),
+    via_stack_size: tuple[float, float] = (10.0, 10.0),
+    taper: gt.ComponentSpecOrComponent = "taper_cross_section",
+    heater_width: float = 2.0,
+    heater_gap: float = 0.8,
+    via_stack_gap: float = 0.0,
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""Returns a doped thermal phase shifter.
 
     dimensions from <https://doi.org/10.1364/OE.27.010456>
@@ -112,7 +109,7 @@ def straight_heater_doped_rib(
         and the flatten only changes the hierarchy.
     """
 
-    def snap(value):
+    def snap(value: Any) -> Any:
         return round(value * 1000) / 1000
 
     c = gf.Component("straight_heater_doped_rib")
@@ -194,24 +191,24 @@ def straight_heater_doped_rib(
 
 
 def straight_heater_doped_strip(
-    length=320.0,
-    nsections=3,
-    width=0.5,
-    xoffset_tip1=0.2,
-    xoffset_tip2=0.4,
-    cross_section=None,
-    via_stack="via_stack_npp_m1",
-    via_stack_metal="via_stack_m1_mtop",
-    cross_section_heater=None,
-    via_stack_metal_size=(10.0, 10.0),
-    via_stack_size=(10.0, 10.0),
-    taper="taper_cross_section",
-    heater_width=2.0,
-    heater_gap=0.8,
-    via_stack_gap=0.0,
+    length: float = 320.0,
+    nsections: int = 3,
+    width: float = 0.5,
+    xoffset_tip1: float = 0.2,
+    xoffset_tip2: float = 0.4,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_npp_m1",
+    via_stack_metal: gt.ComponentSpecOrComponent = "via_stack_m1_mtop",
+    cross_section_heater: gf.cross_section.CrossSectionSpec | None = None,
+    via_stack_metal_size: tuple[float, float] = (10.0, 10.0),
+    via_stack_size: tuple[float, float] = (10.0, 10.0),
+    taper: gt.ComponentSpecOrComponent = "taper_cross_section",
+    heater_width: float = 2.0,
+    heater_gap: float = 0.8,
+    via_stack_gap: float = 0.0,
     *,
-    straight_heater_doped_rib,
-):
+    straight_heater_doped_rib: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""Top view.
 
     Args:

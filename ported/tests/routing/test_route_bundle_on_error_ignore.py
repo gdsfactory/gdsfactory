@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import warnings
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.typings import Step
 
 pytestmark = pytest.mark.decided(

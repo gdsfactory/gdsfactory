@@ -1,18 +1,21 @@
 """rings.ring_crow_couplers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import _coincide
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["ring_crow_couplers"]
 
 
 def ring_crow_couplers(
-    radius=(10.0, 10.0, 10.0),
-    bends=None,
-    ring_cross_sections=None,
-    couplers=None,
-    cross_section="strip",
-):
+    radius: Sequence[float] = (10.0, 10.0, 10.0),
+    bends: Sequence[gt.ComponentSpecOrComponent] | None = None,
+    ring_cross_sections: Sequence[gf.cross_section.CrossSectionSpec] | None = None,
+    couplers: Sequence[gt.ComponentSpecOrComponent] | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Coupled ring resonators with coupler components between gaps.
 
     Args:

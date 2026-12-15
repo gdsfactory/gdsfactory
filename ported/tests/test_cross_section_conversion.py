@@ -9,10 +9,9 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
+import gdsfactory as gf
 import kfactory as kf
 import pytest
-
-import gdsfactory as gf
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.typings import ComponentFactory
 

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import pathlib
 from collections import defaultdict, deque
+from typing import Any
 
 import gdsfactory as gf
 import pytest
 
 
 def _graph_from_circuit(
-    circuit: dict, *, opaque_instances: set[str] = ()
+    circuit: dict, *, opaque_instances: tuple[str, ...] = ()
 ) -> dict[str, set[str]]:
     """Undirected connectivity graph over circuit terminals and route instances.
 
@@ -72,7 +74,7 @@ def _are_connected(component: gf.Component, start: str, end: str) -> bool:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_store(tmp_path):
+def _fresh_store(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store"))
 
 
@@ -212,7 +214,7 @@ def test_route_passes_record_the_chain_out_of_spine_order() -> None:
     records the route's chain: each pass links what it places."""
     from gdsfactory._materializers import place_bends_at_corners, place_straights
 
-    def bends_then_straights(component, spines):
+    def bends_then_straights(component: gf.Component, spines: list[gf.Spine]) -> Any:
         spines = place_bends_at_corners(
             component, spines, gf.components.bend_euler(radius=10)
         )
@@ -237,7 +239,7 @@ def test_route_falls_back_to_geometry_for_a_materializer_that_links_nothing() ->
     """A materializer that places cells itself, without the passes, records no
     links; `gf.route` recovers the chain from coincident ports instead."""
 
-    def by_hand(component, spines):
+    def by_hand(component: gf.Component, spines: list[gf.Spine]) -> None:
         for spine in spines:
             (x0, y0), (x1, _) = spine.points[0], spine.points[-1]
             component.add_ref(gf.components.straight(length=x1 - x0), x=x0, y=y0)
@@ -419,7 +421,7 @@ def test_routing_to_coordinate_tuples_or_foreign_ports_records_no_unknown_target
     assert report2["stale_nets"] == []
 
 
-def _crossing_materializer():
+def _crossing_materializer() -> Any:
     """Crossings, then bends, then straights: a chain that reads across spines."""
     from functools import partial
 
@@ -448,7 +450,7 @@ def test_route_materializes_several_routes_in_one_call() -> None:
     seen = []
     crossed = _crossing_materializer()
 
-    def materializer(c, spines):
+    def materializer(c: gf.Component, spines: list[gf.Spine]) -> Any:
         seen.append(len(spines))
         return crossed(c, spines)
 
@@ -510,7 +512,7 @@ def test_route_bundle_hands_the_whole_bundle_to_a_materializer() -> None:
     _COUNTED.clear()
 
     @gf.materializer(name="test_routed_connectivity.counting")
-    def counting(c, spines, radius=10.0):
+    def counting(c: gf.Component, spines: list[gf.Spine], radius: float = 10.0) -> Any:
         _COUNTED.append(len(spines))
         xs = spines[0].start.cross_section
         return place(
@@ -621,7 +623,9 @@ def test_nested_route_in_child_cell_does_not_defeat_geometric_fallback() -> None
     """A non-linking materializer placing a cell that internally called
     `gf.route` still gets the geometric fallback on the outer component."""
 
-    def by_hand_with_nested_route(component, spines):
+    def by_hand_with_nested_route(
+        component: gf.Component, spines: list[gf.Spine]
+    ) -> None:
         for spine in spines:
             (x0, y0), (x1, _) = spine.points[0], spine.points[-1]
             inner = gf.Component(f"inner_{x0}_{x1}")
@@ -654,7 +658,7 @@ def test_bends_and_straights_falls_back_per_spine_in_a_multi_spine_batch() -> No
     from gdsfactory._params import _param
 
     @gf.cell
-    def straight_maybe_portless(length: float = 10.0):
+    def straight_maybe_portless(length: float = 10.0) -> gf.Component:
         cell = gf.Component(f"box_{length}")
         cell.add_polygon(
             [(0, -0.25), (length, -0.25), (length, 0.25), (0, 0.25)], (1, 0)
@@ -721,12 +725,12 @@ def test_sbend_on_width_changing_spine_records_connectivity() -> None:
     narrow = gf.cross_section.strip(width=0.5)
     wide = gf.cross_section.strip(width=2.0)
 
-    def sbend(offset):
+    def sbend(offset: float) -> Any:
         return gf.components.bend_s(
             size=(max(4.0 * abs(offset), 10.0), offset), cross_section=narrow
         )
 
-    def transition(a, b):
+    def transition(a: Any, b: Any) -> Any:
         return gf.components.taper_cross_section(
             cross_section1=a, cross_section2=b, length=10.0
         )

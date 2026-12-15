@@ -54,14 +54,23 @@ HOW TO USE IT
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, TypeGuard
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
 import math
 import weakref
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from hashlib import md5
+from typing import Any
+
+import numpy as np
+import numpy.typing
 
 import gdsfactory as gf
 from gdsfactory import _gdsf
-import numpy as np
 from gdsfactory._resolve import _resolve_pcell
 from gdsfactory._routes import _materialize_bends
 
@@ -96,22 +105,22 @@ _EPS = 1e-9
 # ---------------------------------------------------------------------------
 
 
-def _is_port(end) -> bool:
+def _is_port(end: object) -> TypeGuard[gf.Port]:
     """Whether a spine end is a port (it has a position and a profile)."""
     return hasattr(end, "center") and hasattr(end, "cross_section")
 
 
-def _is_free_port(port) -> bool:
+def _is_free_port(port: gf.Port) -> bool:
     """Whether `port` is a free `gf.Port` (no owning component or cell)."""
     return bool(getattr(port, "is_free", False))
 
 
-def _heading(vector) -> float:
+def _heading(vector: np.ndarray) -> float:
     """The direction of `vector` in degrees."""
     return math.degrees(math.atan2(float(vector[1]), float(vector[0])))
 
 
-def _end_port(end, points, at_start):
+def _end_port(end: object, points: np.ndarray, at_start: bool) -> gf.Port:
     """A spine end as a port: a port as given, or a cross-section as a free
     `gf.Port` at the endpoint, facing out of the spine along its end leg."""
     if _is_port(end):
@@ -156,10 +165,20 @@ class Spine:
     """
 
     points: np.ndarray
-    start: object
-    end: object
+    start: gf.Port
+    end: gf.Port
 
-    def __post_init__(self):
+    if TYPE_CHECKING:
+        # Construction also accepts array-like points and profile shorthand;
+        # __post_init__ normalizes these to an array and two concrete ports.
+        def __init__(
+            self,
+            points: np.typing.ArrayLike,
+            start: gf.Port | gf.CrossSection,
+            end: gf.Port | gf.CrossSection,
+        ) -> None: ...
+
+    def __post_init__(self) -> None:
         points = np.asarray(self.points, dtype=float)
         if points.ndim != 2 or points.shape[1] != 2 or len(points) < 1:
             raise ValueError("spine.points must be an (N, 2) array of points, N >= 1")
@@ -190,7 +209,7 @@ class Spine:
         """Whether both ends carry the same cross-section (not a transition)."""
         return self.start.cross_section == self.end.cross_section
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {
             "points": self.points,
             "start": self.start,
@@ -214,7 +233,7 @@ class _Group:
 
     __slots__ = ("parent", "reals")
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.parent = None
         self.reals = []
 
@@ -224,11 +243,11 @@ class _LinkState:
 
     __slots__ = ("groups", "links")
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.groups: dict[object, _Group] = {}
         self.links: int = 0
 
-    def group(self, port) -> _Group:
+    def group(self, port: gf.Port) -> _Group:
         group = self.groups.get(port)
         if group is None:
             group = _Group()
@@ -248,7 +267,7 @@ class _LinkState:
 _link_states: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
-def _link_state(component) -> _LinkState:
+def _link_state(component: gf.Component) -> _LinkState:
     state = _link_states.get(component)
     if state is None:
         state = _LinkState()
@@ -256,13 +275,13 @@ def _link_state(component) -> _LinkState:
     return state
 
 
-def _links_on(component) -> int:
+def _links_on(component: gf.Component) -> int:
     """How many links have been recorded on `component` so far."""
     state = _link_states.get(component)
     return 0 if state is None else state.links
 
 
-def link(component, a, b) -> None:
+def link(component: gf.Component, a: gf.Port, b: gf.Port) -> None:
     """Record that spine ends `a` and `b` are joined.
 
     A pass calls it for every join it makes: a span's start to the entry port
@@ -316,7 +335,7 @@ def link(component, a, b) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _unit(v) -> np.ndarray:
+def _unit(v: np.ndarray) -> np.ndarray:
     """A direction vector scaled to length 1.
 
     We only ever care about the *direction* of a spine segment (where it
@@ -340,7 +359,7 @@ def _direction(angle_deg: float) -> np.ndarray:
     return np.array([math.cos(r), math.sin(r)])
 
 
-def _intersection(p, d1, q, d2) -> np.ndarray:
+def _intersection(p: Any, d1: np.ndarray, q: Any, d2: np.ndarray) -> np.ndarray:
     """Where the line through ``p`` along ``d1`` meets the one through ``q``
     along ``d2``.
 
@@ -372,7 +391,16 @@ def _intersection(p, d1, q, d2) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 
-def _add_ref(component, cell, x, y, *, angle=0.0, reflection=False, off_grid=False):
+def _add_ref(
+    component: gf.Component,
+    cell: gf.Component,
+    x: float,
+    y: float,
+    *,
+    angle: float = 0.0,
+    reflection: bool = False,
+    off_grid: bool = False,
+) -> gf.Instance:
     """Place ``cell`` into ``component``, off the grid when asked.
 
     ``add_ref`` snaps the reference to the 1 nm database grid; `add_ref_off_grid`
@@ -389,7 +417,14 @@ def _add_ref(component, cell, x, y, *, angle=0.0, reflection=False, off_grid=Fal
     return component.add_ref(cell, x=x, y=y, angle=angle, reflection=reflection)
 
 
-def _bend_transform(bend, in_port, out_port, corner, u, v):
+def _bend_transform(
+    bend: gf.Component,
+    in_port: str,
+    out_port: str,
+    corner: np.ndarray,
+    u: np.ndarray,
+    v: np.ndarray,
+) -> tuple[float, float, float, bool]:
     """The transform ``(x, y, angle, reflection)`` that places ``bend`` so it
     turns from ``u`` to ``v`` at ``corner`` -- the whole placement maths,
     without adding anything to a component.
@@ -447,7 +482,14 @@ def _bend_transform(bend, in_port, out_port, corner, u, v):
     return float(corner[0]) - kx, float(corner[1]) - ky, theta, reflection
 
 
-def _transformed_center(local, x, y, angle, reflection, off_grid=False):
+def _transformed_center(
+    local: Any,
+    x: float,
+    y: float,
+    angle: float,
+    reflection: bool,
+    off_grid: bool = False,
+) -> np.ndarray:
     """A local port centre under a placement, as ``add_ref`` applies it:
     mirror about x, rotate, then translate, with the origin on the grid (or
     exact, for an off-grid placement).
@@ -468,7 +510,16 @@ def _transformed_center(local, x, y, angle, reflection, off_grid=False):
     )
 
 
-def _place_bend(parent, bend, in_port, out_port, corner, u, v, off_grid=False):
+def _place_bend(
+    parent: gf.Component,
+    bend: gf.Component,
+    in_port: str,
+    out_port: str,
+    corner: np.ndarray,
+    u: np.ndarray,
+    v: np.ndarray,
+    off_grid: bool = False,
+) -> gf.Instance:
     """Add one reference to ``bend`` so it turns from ``u`` to ``v`` at
     ``corner``, and return the placed reference.
 
@@ -489,8 +540,15 @@ def _place_bend(parent, bend, in_port, out_port, corner, u, v, off_grid=False):
 
 
 def _split_at_corners(
-    component, spine, bend_for, *, only_90, off_grid, in_port, out_port
-):
+    component: gf.Component,
+    spine: Spine,
+    bend_for: Callable[[float], gf.Component],
+    *,
+    only_90: Any,
+    off_grid: bool,
+    in_port: str,
+    out_port: str,
+) -> list[Spine]:
     """Place a bend on every corner of one ``spine`` and return the leftover
     straight spines.
 
@@ -620,7 +678,13 @@ def _split_at_corners(
     return leftover
 
 
-def _piece(component, leftover, points, start, end) -> None:
+def _piece(
+    component: gf.Component,
+    leftover: list[Spine],
+    points: np.ndarray | list[np.ndarray | tuple[float, float]],
+    start: gf.Port,
+    end: gf.Port,
+) -> None:
     """Hand on the piece of spine from port `start` to port `end`, or link the
     two ports directly when the piece has no length."""
     points = _dedupe(points)
@@ -639,7 +703,7 @@ def _piece(component, leftover, points, start, end) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _handed(bend, bend_reflected):
+def _handed(bend: gf.Component, bend_reflected: Any) -> Any:
     """The ``bend_for(turn)`` adapter :func:`_split_at_corners` asks, from one
     or two realized cells.
 
@@ -655,15 +719,15 @@ def _handed(bend, bend_reflected):
 
 
 def place_bends_at_corners(
-    component,
-    spine,
-    bend,
-    bend_reflected=None,
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    bend: gf.Component,
+    bend_reflected: Any = None,
     *,
-    off_grid=False,
-    in_port="o1",
-    out_port="o2",
-):
+    off_grid: bool = False,
+    in_port: str = "o1",
+    out_port: str = "o2",
+) -> list[Spine]:
     """Place ``bend`` on every 90-degree corner of ``spine``, into ``component``.
 
     The Manhattan rule: ``bend`` is one *realized* 90-degree cell -- say
@@ -700,7 +764,15 @@ def place_bends_at_corners(
     return leftover
 
 
-def place_bends(component, spine, bend, *, off_grid=False, in_port="o1", out_port="o2"):
+def place_bends(
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    bend: Callable[[float], gf.Component],
+    *,
+    off_grid: bool = False,
+    in_port: str = "o1",
+    out_port: str = "o2",
+) -> list[Spine]:
     """Place a bend on every corner of ``spine``, at any angle.
 
     The non-Manhattan counterpart of :func:`place_bends_at_corners`. ``bend``
@@ -742,16 +814,16 @@ def place_bends(component, spine, bend, *, off_grid=False, in_port="o1", out_por
 
 
 def place_straights(
-    component,
-    spine,
-    straight,
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    straight: gt.ComponentFactory,
     *,
-    length_param="length",
-    cross_section_param="cross_section",
-    off_grid=False,
-    in_port="o1",
-    out_port="o2",
-):
+    length_param: str = "length",
+    cross_section_param: str = "cross_section",
+    off_grid: bool = False,
+    in_port: str = "o1",
+    out_port: str = "o2",
+) -> list[Spine]:
     """Place ``straight`` on every straight, uniform-cross-section span, into
     ``component``, and return the spans it could not place.
 
@@ -831,7 +903,7 @@ def place_straights(
 # ---------------------------------------------------------------------------
 
 
-def _compatible(a, b) -> bool:
+def _compatible(a: gf.Port, b: gf.Port) -> bool:
     """Whether two cross-sections make a legal straight join.
 
     Full equality: the transition cell must expose *exactly* the cross-section
@@ -847,16 +919,16 @@ def _compatible(a, b) -> bool:
 
 
 def place_tapers(
-    component,
-    spine,
-    transition,
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    transition: Any,
     *,
-    prefer=None,
-    at="start",
-    off_grid=False,
-    in_port="o1",
-    out_port="o2",
-):
+    prefer: Any = None,
+    at: str = "start",
+    off_grid: bool = False,
+    in_port: str = "o1",
+    out_port: str = "o2",
+) -> list[Spine]:
     """Place a transition cell on every *straight* span whose ends disagree.
 
     The mirror image of :func:`place_straights`: where a plain straight claims
@@ -998,7 +1070,7 @@ def place_tapers(
 # ---------------------------------------------------------------------------
 
 
-def _turns(points) -> list[tuple[int, float]]:
+def _turns(points: np.ndarray) -> list[tuple[int, float]]:
     """The corners of a polyline as ``(index, signed turn degrees)``.
 
     The sign is the handedness (positive = left) and the magnitude is how far
@@ -1019,7 +1091,7 @@ def _turns(points) -> list[tuple[int, float]]:
     return turns
 
 
-def _collinear_between(points, i, j) -> bool:
+def _collinear_between(points: np.ndarray, i: int, j: int) -> bool:
     """Whether every vertex strictly between ``i`` and ``j`` lies on the line
     ``points[i] -> points[j]``. A non-90-degree corner hiding between two
     90-degree ones would make the middle leg no longer the offset, so such a
@@ -1037,7 +1109,7 @@ def _collinear_between(points, i, j) -> bool:
     return True
 
 
-def _dedupe(points) -> np.ndarray:
+def _dedupe(points: np.ndarray | list[np.ndarray | tuple[float, float]]) -> np.ndarray:
     """Drop consecutive duplicate points, so a cut that lands on a vertex
     does not leave a zero-length segment behind."""
     out = [np.asarray(points[0], dtype=float)]
@@ -1049,8 +1121,14 @@ def _dedupe(points) -> np.ndarray:
 
 
 def _place_sbends_on_spine(
-    component, spine, sbend, max_offset, in_port, out_port, off_grid=False
-):
+    component: gf.Component,
+    spine: Spine,
+    sbend: Any,
+    max_offset: Any,
+    in_port: str,
+    out_port: str,
+    off_grid: bool = False,
+) -> list[Spine]:
     """Place the leftmost S-bend-fitting step of one spine, then recurse on
     the two sides.
 
@@ -1184,8 +1262,15 @@ def _place_sbends_on_spine(
 
 
 def place_sbends(
-    component, spine, sbend, *, max_offset, off_grid=False, in_port="o1", out_port="o2"
-):
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    sbend: Any,
+    *,
+    max_offset: Any,
+    off_grid: bool = False,
+    in_port: str = "o1",
+    out_port: str = "o2",
+) -> list[Spine]:
     """Replace S-bend-fitting steps with ``sbend``, before the bend pass.
 
     ``sbend`` is an adapter parametric on the **signed** offset:
@@ -1238,7 +1323,7 @@ def place_sbends(
 # ---------------------------------------------------------------------------
 
 
-def _segments(points):
+def _segments(points: np.ndarray) -> tuple[np.ndarray, list[float]]:
     """A polyline's vertices and their cumulative arc lengths."""
     pts = np.asarray(points, dtype=float)
     cum = [0.0]
@@ -1252,7 +1337,7 @@ def _segments(points):
     return pts, cum
 
 
-def _point_at(points, cum, s):
+def _point_at(points: np.ndarray, cum: Sequence[float], s: float) -> np.ndarray:
     """The point at arc length ``s`` along the polyline."""
     s = max(0.0, min(s, cum[-1]))
     for k in range(len(points) - 1):
@@ -1263,7 +1348,9 @@ def _point_at(points, cum, s):
     return points[-1]
 
 
-def _subspine(points, cum, s0, s1):
+def _subspine(
+    points: np.ndarray, cum: Sequence[float], s0: float, s1: float
+) -> np.ndarray:
     """The sub-polyline between arc lengths ``s0`` and ``s1``, keeping its
     vertices -- so a remnant still carries the corners a later pass must see."""
     out = [np.asarray(_point_at(points, cum, s0), dtype=float)]
@@ -1274,7 +1361,9 @@ def _subspine(points, cum, s0, s1):
     return np.array(out, dtype=float)
 
 
-def _segment_intersection(p1, p2, q1, q2):
+def _segment_intersection(
+    p1: np.ndarray, p2: np.ndarray, q1: np.ndarray, q2: np.ndarray
+) -> tuple[float, float, np.ndarray] | None:
     """The *interior transversal* intersection of segments ``p1p2`` and
     ``q1q2`` as ``(t, u, point)`` with both parameters in ``(0, 1)``, or
     ``None``. Parallel, collinear and endpoint-touching are not crossings."""
@@ -1292,14 +1381,14 @@ def _segment_intersection(p1, p2, q1, q2):
 
 
 def place_crossings(
-    component,
-    spine,
-    crossing,
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    crossing: Any,
     *,
-    off_grid=False,
-    a_ports=("o1", "o3"),
-    b_ports=("o4", "o2"),
-):
+    off_grid: bool = False,
+    a_ports: tuple[str, str] = ("o1", "o3"),
+    b_ports: tuple[str, str] = ("o4", "o2"),
+) -> list[Spine]:
     """Place a crossing wherever two spines cross, then split both there.
 
     The one multi-spine pass. It takes the whole work-list, finds every
@@ -1472,7 +1561,12 @@ def place_crossings(
 # ---------------------------------------------------------------------------
 
 
-def place_extrude(component, spine, *, ports=None):
+def place_extrude(
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    *,
+    ports: list[gf.Port] | None = None,
+) -> list[Spine]:
     """Sweep a uniform profile along each span as **polygons**, not cells.
 
     The electrical counterpart of :func:`place_straights`: a span whose two
@@ -1499,7 +1593,7 @@ def place_extrude(component, spine, *, ports=None):
     return leftover
 
 
-def _cut(points, cross_section):
+def _cut(points: np.ndarray, cross_section: gf.CrossSection) -> gf.Port:
     """A free `gf.Port` at the end of `points`, where a pass cuts a spine
     without placing a cell; the two pieces either side share it."""
     points = np.asarray(points, dtype=float)
@@ -1510,7 +1604,11 @@ def _cut(points, cross_section):
     )
 
 
-def _taper_offsets(start_xs, end_xs, points):
+def _taper_offsets(
+    start_xs: gf.CrossSection,
+    end_xs: gf.CrossSection,
+    points: np.ndarray,
+) -> Any:
     """Per-point band edges interpolating ``start_xs`` into ``end_xs`` along
     ``points``, for ``extrude(band_offsets=…)``; ``None`` when the two profiles
     do not share a band structure (a layer change is a via, not a taper)."""
@@ -1536,8 +1634,14 @@ def _taper_offsets(start_xs, end_xs, points):
 
 
 def place_taper_polygon(
-    component, spine, taper, *, prefer=None, at="start", ports=None
-):
+    component: gf.Component,
+    spine: Spine | list[Spine],
+    taper: Callable[[gf.CrossSection, gf.CrossSection], float],
+    *,
+    prefer: Any = None,
+    at: str = "start",
+    ports: list[gf.Port] | None = None,
+) -> list[Spine]:
     """Place a bounded, fixed-slope width taper as a polygon, leaving uniform
     runs for :func:`place_extrude`.
 
@@ -1616,7 +1720,7 @@ def place_taper_polygon(
 # ---------------------------------------------------------------------------
 
 
-def _describe(spine) -> str:
+def _describe(spine: Spine) -> str:
     """A one-line description of a leftover, for a placer's error message."""
     a, b = spine.points[0], spine.points[-1]
     start = tuple(round(float(v), 3) for v in a)
@@ -1629,7 +1733,9 @@ class UnplacedError(ValueError):
     """A placer ran a materializer that left spines unplaced."""
 
 
-def chain(*materializers):
+def chain(
+    *materializers: Callable[[gf.Component, list[Spine]], list[Spine] | None],
+) -> Callable[[gf.Component, Spine | list[Spine]], list[Spine]]:
     """One materializer that runs ``materializers`` in order, threading
     leftovers.
 
@@ -1639,10 +1745,12 @@ def chain(*materializers):
     with more passes or handed to :func:`place`/:func:`place_all`.
     """
 
-    def materialize(component, spines):
+    def materialize(
+        component: gf.Component, spines: Spine | list[Spine]
+    ) -> list[Spine]:
         # Start from the work-list and let every pass reduce it. A pass that
         # empties it stops the chain: there is nothing left for later passes.
-        leftover = [spines] if isinstance(spines, Spine) else list(spines)
+        leftover: list[Spine] = [spines] if isinstance(spines, Spine) else list(spines)
         for materializer in materializers:
             # A body that places everything may `return None`, as `place`
             # allows; that is no leftovers.
@@ -1654,7 +1762,11 @@ def chain(*materializers):
     return materialize
 
 
-def place(component, materializer, spines):
+def place(
+    component: gf.Component,
+    materializer: Callable[..., Any],
+    spines: Spine | list[Spine],
+) -> list[Spine]:
     """Run ``materializer`` on ``spines`` into ``component``, non-strictly.
 
     Returns the leftovers. This is the composable primitive: because it never
@@ -1669,7 +1781,11 @@ def place(component, materializer, spines):
     return list(materializer(component, batch) or ())
 
 
-def place_all(component, materializer, spines):
+def place_all(
+    component: gf.Component,
+    materializer: Callable[..., Any],
+    spines: Spine | list[Spine],
+) -> gf.Component:
     """Run ``materializer`` and require that it places *everything*.
 
     This is the terminal, **checked** face of the composition. It is
@@ -1687,7 +1803,7 @@ def place_all(component, materializer, spines):
     return component
 
 
-def require_placed(leftover):
+def require_placed(leftover: Any) -> None:
     """Raise :class:`UnplacedError` for a non-empty work-list, else return.
 
     The checked face for a caller that already **ran** a materializer itself:
@@ -1706,7 +1822,9 @@ def require_placed(leftover):
 # ---------------------------------------------------------------------------
 
 
-def plot_spines(spines, materialized=None):
+def plot_spines(
+    spines: Spine | list[Spine] | np.ndarray, materialized: Any = None
+) -> Any:
     """Render one or more spines, and optionally the component on them.
 
     A *tool*, not a notebook helper: the Manhattan and non-Manhattan notebooks
@@ -1747,15 +1865,15 @@ def plot_spines(spines, materialized=None):
 
 
 def bends_and_straights(
-    component,
-    spines,
+    component: gf.Component,
+    spines: list[Spine],
     *,
-    straight=None,
-    bend=None,
-    bend_right=None,
-    radius=10.0,
-    transition=None,
-):
+    straight: gt.ComponentSpecOrComponent | None = None,
+    bend: gt.ComponentSpecOrComponent | None = None,
+    bend_right: Any = None,
+    radius: float = 10.0,
+    transition: Any = None,
+) -> None:
     """The SDK's fallback bend-and-straight materializer.
 
     `straight`/`bend`/`bend_right` are **encoded references** (a JSON string of
@@ -1771,7 +1889,7 @@ def bends_and_straights(
     """
     import json
 
-    def factory(encoded, fallback):
+    def factory(encoded: Any, fallback: Any) -> Any:
         if encoded:
             return _resolve_pcell(json.loads(encoded))
         return (

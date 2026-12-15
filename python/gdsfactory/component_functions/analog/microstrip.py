@@ -3,3 +3,5 @@ carries no scipy dependency.
 """
 
 from __future__ import annotations
+
+__all__ = []

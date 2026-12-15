@@ -6,17 +6,19 @@ stand-ins return that as plain data, so the fixture needs nothing beyond the
 open SDK.
 """
 
+from typing import Any
+
 
 class _Constructors(type):
     """Every attribute is a constructor returning the call as plain data."""
 
-    def __getattr__(cls, kind):
-        def construct(*args, **kwargs):
+    def __getattr__(cls, kind: str) -> Any:
+        def construct(*args: Any, **kwargs: Any) -> dict[str, Any]:
             return {"model": cls.__name__, "kind": kind, "args": args, "kwargs": kwargs}
 
         return construct
 
-    def __call__(cls, *args, **kwargs):
+    def __call__(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
         return {"model": cls.__name__, "kind": "direct", "args": args, "kwargs": kwargs}
 
 

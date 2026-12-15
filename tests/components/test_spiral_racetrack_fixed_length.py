@@ -5,9 +5,8 @@ from __future__ import annotations
 import warnings
 from typing import Any
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize("length", [800, 1000, 1400, 1500])

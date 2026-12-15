@@ -1,26 +1,25 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.grating_couplers.functions import _arbitrary
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_uniform(
-    n_periods=20,
-    period=0.75,
-    fill_factor=0.5,
-    taper_length=16.6,
-    taper_angle=60.0,
-    wavelength=1.554,
-    fiber_angle=15.0,
-    nclad=1.443,
-    layer_slab="SLAB150",
-    layer_grating="",
-    taper_to_slab_offset=-3.0,
-    spiked=True,
-    bias_gap=0.0,
+    n_periods: int = 20,
+    period: float = 0.75,
+    fill_factor: float = 0.5,
+    taper_length: float = 16.6,
+    taper_angle: float = 60.0,
+    wavelength: float = 1.554,
+    fiber_angle: float = 15.0,
+    nclad: float = 1.443,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    layer_grating: gt.LayerSpec = "",
+    taper_to_slab_offset: float = -3.0,
+    spiked: bool = True,
+    bias_gap: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base
@@ -95,21 +94,21 @@ def grating_coupler_elliptical_uniform(
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_arbitrary(
-    gaps=(0.1,) * 10,
-    widths=(0.5,) * 10,
-    taper_length=16.6,
-    taper_angle=60.0,
-    wavelength=1.554,
-    fiber_angle=15.0,
-    nclad=1.443,
-    layer_slab="SLAB150",
-    layer_grating=None,
-    taper_to_slab_offset=-3.0,
-    polarization="te",
-    spiked=True,
-    bias_gap=0,
+    gaps: tuple[float, ...] = (0.1,) * 10,
+    widths: tuple[float, ...] = (0.5,) * 10,
+    taper_length: float = 16.6,
+    taper_angle: float = 60.0,
+    wavelength: float = 1.554,
+    fiber_angle: float = 15.0,
+    nclad: float = 1.443,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    layer_grating: gt.LayerSpec | None = None,
+    taper_to_slab_offset: float = -3.0,
+    polarization: str = "te",
+    spiked: bool = True,
+    bias_gap: float = 0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     The ellipticity is derived from Lumerical knowledge base

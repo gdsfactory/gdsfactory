@@ -1,16 +1,12 @@
 from __future__ import annotations
 
-import pytest as _pytest
-
-
 from collections.abc import Iterator
 
+import gdsfactory as gf
 import kfactory as kf
 import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 from gdsfactory.routing.route_bundle import route_bundle
+from pytest_regressions.data_regression import DataRegressionFixture
 
 try:  # gdsfactory10's router is spine-based and does not expose this helper
     from gdsfactory.routing.route_bundle import _ensure_manhattan_waypoints

@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from functools import partial
 import importlib
-
-import numpy as np
-import pytest
+from functools import partial
 
 import gdsfactory as gf
+import numpy as np
+import pytest
 from gdsfactory.typings import ComponentSpec
 
 route_astar_module = importlib.import_module("gdsfactory.routing.route_astar")

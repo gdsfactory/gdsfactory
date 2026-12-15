@@ -5,9 +5,8 @@
 The electrical polygon materializer reuses the same work-list spine passes, with the one addition that a pass **places polygons** instead of instances. A uniform run is an `extrude` sweep; a width change is a bounded, fixed-slope **real taper**, not the `gdsf.builtin.polygons` neck-to-narrowest hack.
 
 ```gdsf
-import numpy as np
 import gdsfactory as gf
-
+import numpy as np
 from gdsfactory._materializers import (
     Spine,
     place_extrude,
@@ -23,9 +22,20 @@ x10 = gf.get_cross_section("strip", width=1.0)
 ## Adapters and the materializer
 
 ```gdsf
+from collections.abc import Callable
+
 # The *taper adapter*: the length of a bounded, fixed-slope taper. The pass
 # asks for the length; the adapter owns the slope rule.
-def metal_taper(xs1, xs2, slope=0.2):
+from typing import Any
+
+import gdsfactory as gf
+
+
+def metal_taper(
+    xs1: "gf.CrossSection",
+    xs2: "gf.CrossSection",
+    slope: float = 0.2,
+) -> "float":
     return abs(xs2.width - xs1.width) / slope
 
 
@@ -33,7 +43,14 @@ def metal_taper(xs1, xs2, slope=0.2):
 prefer_narrower = lambda xs: -xs.width
 
 
-def place_electrical(c, spine, taper, *, prefer=prefer_narrower, at="start"):
+def place_electrical(
+    c: "gf.Component",
+    spine: "gf.Spine | list[gf.Spine]",
+    taper: "Callable[[gf.CrossSection, gf.CrossSection], float]",
+    *,
+    prefer: Any = prefer_narrower,
+    at: str = "start",
+) -> "list[gf.Spine]":
     # Pass 1 -- a bounded taper where the two ends differ, as a polygon.
     leftover = place_taper_polygon(c, spine, taper, prefer=prefer, at=at)
     # Pass 2 -- sweep the uniform runs as polygons.
@@ -55,7 +72,12 @@ plot_spines(wire, c)
 `(x, width)` at every polygon vertex column: the taper goes 0.5 -> 1.0 over its own length, and the rest is the uniform width it prefers.
 
 ```gdsf
-def widths(component):
+from typing import Any
+
+import gdsfactory as gf
+
+
+def widths(component: "gf.Component") -> "list[tuple[float, float]]":
     out = []
     for polys in component.get_polygons_points().values():
         for poly in polys:

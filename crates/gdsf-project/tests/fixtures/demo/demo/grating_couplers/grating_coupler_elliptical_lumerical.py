@@ -1,25 +1,24 @@
-import gdsfactory as gf
-from gdsfactory.component_functions.grating_couplers.functions import _arbitrary
-from gdsfactory.component_functions.xsections import strip
-import gdsfactory.component_functions as cf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.grating_couplers.grating_coupler_elliptical_lumerical import (
     LUMERICAL,
-    _lumerical,
 )
 
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_lumerical(
-    parameters=LUMERICAL,
-    layer_slab="SLAB150",
-    taper_angle=55.0,
-    taper_length=12.24 + 0.36,
-    fiber_angle=5.0,
-    info=None,
-    bias_gap=0.0,
+    parameters: Any = LUMERICAL,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    taper_angle: float = 55.0,
+    taper_length: float = 12.24 + 0.36,
+    fiber_angle: float = 5.0,
+    info: dict[str, Any] | None = None,
+    bias_gap: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns a grating coupler from lumerical inverse design 3D optimization.
 
     this is a wrapper of components.grating_coupler_elliptical_arbitrary
@@ -80,13 +79,13 @@ def grating_coupler_elliptical_lumerical(
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_lumerical_etch70(
-    layer_slab="SLAB150",
-    taper_angle=55.0,
-    taper_length=12.24 + 0.36,
-    fiber_angle=5.0,
-    bias_gap=0.0,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    taper_angle: float = 55.0,
+    taper_length: float = 12.24 + 0.36,
+    fiber_angle: float = 5.0,
+    bias_gap: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`grating_coupler_elliptical_lumerical` for a 70 nm etch: the same
     geometry; gdsfactory's differs only in its `info`.
 

@@ -1,28 +1,23 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.bends.bend_modified_hermite import _hermite
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="bend-south-west")
 def bend_modified_hermite(
-    radius=15.0,
-    angle=90.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
-):
+    radius: float = 15.0,
+    angle: float = 90.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -67,17 +62,17 @@ def bend_modified_hermite(
 
 @gf.cell(symbol="sbend-vertical")
 def bend_modified_hermite_s(
-    radius=15.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
-):
+    radius: float = 15.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Sbend made of 2 modified Hermite bends.
 
     Args:
@@ -113,15 +108,15 @@ def bend_modified_hermite_s(
 
 @gf.cell(symbol="bend180-south")
 def bend_modified_hermite180(
-    radius=15.0,
-    angle=180.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
+    radius: float = 15.0,
+    angle: float = 180.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`bend_modified_hermite` through 180 degrees.
 
     Args:
@@ -149,19 +144,19 @@ def bend_modified_hermite180(
 
 @gf.cell(symbol="bend-south-west")
 def bend_modified_hermite_all_angle(
-    radius=15.0,
-    angle=90.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
-):
+    radius: float = 15.0,
+    angle: float = 90.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .

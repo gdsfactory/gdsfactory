@@ -1,14 +1,23 @@
 """containers.pack_doe: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import itertools
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory._stub import stub
 from gdsfactory.component_functions.containers._helpers import _as_component
 
+__all__ = ["ANCHORS", "generate_doe", "pack_doe", "pack_doe_grid"]
 
-def _generate_doe(doe, settings, do_permutations=False, function=None):
+
+def _generate_doe(
+    doe: Any,
+    settings: dict[str, Any],
+    do_permutations: bool = False,
+    function: Callable[..., Any] | None = None,
+) -> tuple[list[gf.Component], list[dict[str, Any]]]:
     """A DOE's components and their settings: `settings` zipped column-wise, or
     its product when `do_permutations`. `function`, when given, wraps each
     component."""
@@ -32,14 +41,14 @@ def _generate_doe(doe, settings, do_permutations=False, function=None):
 
 
 def _grid_refs(
-    components,
-    spacing=(5.0, 5.0),
-    shape=None,
-    align_x="center",
-    align_y="center",
-    rotation=0,
-    mirror=False,
-):
+    components: Sequence[gt.ComponentSpecOrComponent],
+    spacing: tuple[float, float] = (5.0, 5.0),
+    shape: tuple[int, int] | None = None,
+    align_x: str = "center",
+    align_y: str = "center",
+    rotation: int = 0,
+    mirror: bool = False,
+) -> tuple[gf.Component, list[gf.Instance]]:
     """Place `components` on a grid in a new component (gdsfactory9's `grid`,
     reimplemented without kfactory): every cell is as wide as the widest
     component plus `spacing` and as tall as the tallest plus `spacing`, and
@@ -120,7 +129,9 @@ def _grid_refs(
     return c, refs
 
 
-def _grid(components, **kwargs):
+def _grid(
+    components: Sequence[gt.ComponentSpecOrComponent], **kwargs: Any
+) -> gf.Component:
     """`_grid_refs` with each component's ports prefixed by its index."""
     c, refs = _grid_refs(components, **kwargs)
     for index, ref in enumerate(refs):
@@ -147,7 +158,7 @@ ANCHORS = {
 }
 
 
-def _anchor(box, anchor):
+def _anchor(box: Any, anchor: Any) -> tuple[float, float]:
     """The point on a bounding box gdsfactory9's `size_info` anchor names."""
     (left, bottom), (right, top) = box
     fx, fy = ANCHORS[anchor]
@@ -155,16 +166,16 @@ def _anchor(box, anchor):
 
 
 def _grid_with_text(
-    components,
-    text="text_rectangular",
-    text_prefix="",
-    text_offsets=None,
-    text_anchors=None,
-    text_mirror=False,
-    text_rotation=0,
-    labels=None,
-    **kwargs,
-):
+    components: Sequence[gt.ComponentSpecOrComponent],
+    text: str = "text_rectangular",
+    text_prefix: str = "",
+    text_offsets: Sequence[tuple[float, float]] | None = None,
+    text_anchors: Sequence[str] | None = None,
+    text_mirror: bool = False,
+    text_rotation: int = 0,
+    labels: Sequence[str] | None = None,
+    **kwargs: Any,
+) -> gf.Component:
     """`_grid` with a text label placed on each component (gdsfactory9's
     `grid_with_text`)."""
     c, refs = _grid_refs(components, **kwargs)
@@ -196,25 +207,25 @@ def _grid_with_text(
 
 
 def pack_doe_grid(
-    doe="straight",
-    settings={"length": (5.0,)},
-    do_permutations=False,
-    function="",
-    with_text=False,
-    spacing=(5.0, 5.0),
-    shape=(),
-    align_x="center",
-    align_y="center",
-    rotation=0,
-    mirror=False,
-    text="text_rectangular",
-    text_prefix="",
-    text_offsets=(),
-    text_anchors=(),
-    text_mirror=False,
-    text_rotation=0,
-    labels=(),
-):
+    doe: gt.ComponentSpecOrComponent | None = "straight",
+    settings: dict[str, Any] = {"length": (5.0,)},
+    do_permutations: bool = False,
+    function: str = "",
+    with_text: bool = False,
+    spacing: tuple[float, float] = (5.0, 5.0),
+    shape: tuple[int, int] | tuple[()] = (),
+    align_x: str = "center",
+    align_y: str = "center",
+    rotation: int = 0,
+    mirror: bool = False,
+    text: str = "text_rectangular",
+    text_prefix: str = "",
+    text_offsets: Sequence[tuple[float, float]] = (),
+    text_anchors: Sequence[str] = (),
+    text_mirror: bool = False,
+    text_rotation: int = 0,
+    labels: Sequence[str] = (),
+) -> gf.Component:
     """Packs a component DOE (Design of Experiment) using grid.
 
     Args:
@@ -299,7 +310,7 @@ generate_doe = _generate_doe
 
 
 @stub(reason="needs: port")
-def pack_doe(*args, **kwargs):
+def pack_doe(*args: Any, **kwargs: Any) -> None:
     """Packs a component DOE (Design of Experiment) using pack.
 
     Args:

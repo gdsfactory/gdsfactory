@@ -1,16 +1,25 @@
 """bends.bend_modified_hermite: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions._profile import resolve_profile
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
 from gdsfactory.cross_section.utils import validate_radius
 
+__all__ = [
+    "bend_modified_hermite",
+    "bend_modified_hermite180",
+    "bend_modified_hermite_all_angle",
+    "bend_modified_hermite_s",
+]
 
-def _hermite(t, p0, m0, p1, m1):
+
+def _hermite(
+    t: np.ndarray, p0: np.ndarray, m0: np.ndarray, p1: np.ndarray, m1: np.ndarray
+) -> np.ndarray:
     """Points of the cubic Hermite curve from `p0` (tangent `m0`) to `p1`
     (tangent `m1`) at parameters `t`."""
     h00 = 1 - 3 * t**2 + 2 * t**3
@@ -20,7 +29,7 @@ def _hermite(t, p0, m0, p1, m1):
     return h00[:, None] * p0 + h10[:, None] * m0 + h11[:, None] * m1 + h01[:, None] * p1
 
 
-def _min_bend_radius(points):
+def _min_bend_radius(points: np.ndarray) -> float:
     """The smallest radius of curvature along `points` (an ``(N, 2)`` array),
     as gdsfactory9's `Path.curvature`: the curvature is the gradient of the
     tangent angle against arc length, and the bend radius its reciprocal."""
@@ -45,19 +54,19 @@ def _min_bend_radius(points):
 
 
 def bend_modified_hermite(
-    radius=15.0,
-    angle=90.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section=None,
-    layer=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
-):
+    radius: float = 15.0,
+    angle: float = 90.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .
@@ -101,20 +110,20 @@ def bend_modified_hermite(
 
 
 def _bend_modified_hermite(
-    radius=15.0,
-    angle=90.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section=None,
-    layer=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
-    component=None,
-):
+    radius: float = 15.0,
+    angle: float = 90.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
+    component: gf.Component | None = None,
+) -> gf.Component:
     """`bend_modified_hermite`, built into `component` (a `ComponentAllAngle` for the
     all-angle variant, issue #29) when one is given."""
     cross_section = resolve_profile(cross_section, layer=layer, default="strip")
@@ -165,19 +174,19 @@ def _bend_modified_hermite(
 
 
 def bend_modified_hermite_s(
-    radius=15.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    cross_section=None,
-    layer=None,
-    width=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
+    radius: float = 15.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
     *,
-    bend_modified_hermite,
-):
+    bend_modified_hermite: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Sbend made of 2 modified Hermite bends.
 
     Args:
@@ -217,17 +226,17 @@ def bend_modified_hermite_s(
 
 
 def bend_modified_hermite180(
-    radius=15.0,
-    angle=180.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section="strip",
+    radius: float = 15.0,
+    angle: float = 180.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    bend_modified_hermite,
-):
+    bend_modified_hermite: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`bend_modified_hermite` through 180 degrees.
 
     Args:
@@ -259,21 +268,21 @@ def bend_modified_hermite180(
 
 
 def bend_modified_hermite_all_angle(
-    radius=15.0,
-    angle=90.0,
-    inner_tangent_magnitude=26.5,
-    outer_tangent_magnitude=30.0,
-    npoints=100,
-    width1=None,
-    width2=None,
-    cross_section=None,
-    layer=None,
-    port1="o1",
-    port2="o2",
-    allow_min_radius_violation=False,
+    radius: float = 15.0,
+    angle: float = 90.0,
+    inner_tangent_magnitude: float = 26.5,
+    outer_tangent_magnitude: float = 30.0,
+    npoints: int = 100,
+    width1: float | None = None,
+    width2: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    allow_min_radius_violation: bool = False,
     *,
-    bend_modified_hermite,
-):
+    bend_modified_hermite: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Modified Hermite curve, described in "Low-Loss Silicon Nitride Bent Waveguides at O-Band with Modified Hermite Curves", Donghao Li et al, <https://www.mdpi.com/2304-6732/13/2/175> .
 
     Default parameters are taken from Table 3 of <https://www.mdpi.com/2304-6732/13/2/175> .

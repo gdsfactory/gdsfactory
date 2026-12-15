@@ -1,26 +1,21 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.layers import layer_name
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+
+__all__ = ["dbr_tapered"]
 
 
 @gf.cell
 def dbr_tapered(
-    length=10.0,
-    period=0.85,
-    dc=0.5,
-    w1=0.4,
-    w2=1.0,
-    taper_length=20.0,
-    fins=False,
-    fin_size=(0.2, 0.05),
+    length: float = 10.0,
+    period: float = 0.85,
+    dc: float = 0.5,
+    w1: float = 0.4,
+    w2: float = 1.0,
+    taper_length: float = 20.0,
+    fins: bool = False,
+    fin_size: tuple[float, float] = (0.2, 0.05),
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Distributed Bragg Reflector Cell class.
 
     Tapers the input straight to a

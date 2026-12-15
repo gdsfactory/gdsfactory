@@ -3,17 +3,18 @@
 Runs under `just python-test`.
 """
 
+import pathlib
 import subprocess
 import sys
-
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory import _gdsf
 from gdsfactory._removed import MigrationError
 
 
-def test_kcl_dbu_is_the_default_and_read_only():
+def test_kcl_dbu_is_the_default_and_read_only() -> None:
     assert gf.kcl.dbu == 0.001
     component = gf.Component()
     assert component.kcl.dbu == 0.001
@@ -25,14 +26,14 @@ def test_kcl_dbu_is_the_default_and_read_only():
         gf.kcl.dbu = 0.0005
 
 
-def test_pdk_dbu_is_read_only():
+def test_pdk_dbu_is_read_only() -> None:
     pdk = gf.Pdk(name="x")
     assert pdk.dbu == 0.001
     with pytest.raises(MigrationError, match="pyproject"):
         pdk.dbu = 0.0005
 
 
-def test_project_dbu_defaults_to_nm(tmp_path):
+def test_project_dbu_defaults_to_nm(tmp_path: pathlib.Path) -> None:
     assert _gdsf.project_dbu(str(tmp_path)) == 0.001
 
     (tmp_path / "pyproject.toml").write_text(
@@ -41,7 +42,7 @@ def test_project_dbu_defaults_to_nm(tmp_path):
     assert _gdsf.project_dbu(str(tmp_path)) == 0.0005
 
 
-def _run(tmp_path, code):
+def _run(tmp_path: pathlib.Path, code: str) -> Any:
     return subprocess.run(
         [sys.executable, "-c", code],
         cwd=tmp_path,
@@ -51,20 +52,20 @@ def _run(tmp_path, code):
     )
 
 
-def _declare(tmp_path, dbu):
+def _declare(tmp_path: pathlib.Path, dbu: Any) -> None:
     (tmp_path / "pyproject.toml").write_text(
         f'[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = {dbu}\n'
     )
 
 
-def test_declaration_sets_the_grid_before_any_store(tmp_path):
+def test_declaration_sets_the_grid_before_any_store(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.0005)
     result = _run(tmp_path, "import gdsfactory as gf; print(gf.kcl.dbu)")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "0.0005"
 
 
-def test_store_records_the_declaration(tmp_path):
+def test_store_records_the_declaration(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.0005)
     first = _run(tmp_path, "import gdsfactory as gf; gf._store(); print(gf.kcl.dbu)")
     assert first.returncode == 0, first.stderr
@@ -76,7 +77,9 @@ def test_store_records_the_declaration(tmp_path):
     assert second.stdout.strip() == "0.0005"
 
 
-def test_a_declaration_that_differs_from_the_store_is_an_error(tmp_path):
+def test_a_declaration_that_differs_from_the_store_is_an_error(
+    tmp_path: pathlib.Path,
+) -> None:
     _declare(tmp_path, 0.0005)
     assert _run(tmp_path, "import gdsfactory as gf; gf._store()").returncode == 0
 

@@ -1,24 +1,22 @@
 """pcms.cdsem_bend180: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.pcms._helpers import LINE_LENGTH
-from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["cdsem_bend180"]
 
 
 def cdsem_bend180(
-    width=0.5,
-    radius=10.0,
-    wg_length=LINE_LENGTH,
-    straight="straight",
-    bend90="bend_circular",
-    cross_section="strip",
-    text="text_rectangular",
-    text_size=1.0,
-):
+    width: float = 0.5,
+    radius: float = 10.0,
+    wg_length: float | None = LINE_LENGTH,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend90: gt.ComponentSpecOrComponent = "bend_circular",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    text: gt.ComponentSpecOrComponent = "text_rectangular",
+    text_size: float = 1.0,
+) -> gf.Component:
     """Returns CDSEM structures.
 
     Args:

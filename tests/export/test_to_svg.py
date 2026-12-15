@@ -1,6 +1,4 @@
 import re
-
-import pytest
 from pathlib import Path
 
 import gdsfactory as gf

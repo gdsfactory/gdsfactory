@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from gdsfactory._stub import stub, stub_value
-
+from gdsfactory._stub import stub_value
 
 Poly = stub_value("gdsfactory.components.analog._geometry.Poly")

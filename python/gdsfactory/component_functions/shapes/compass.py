@@ -1,20 +1,24 @@
 """shapes.compass: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.snap import snap_to_grid2x
 
+__all__ = ["compass"]
+
 
 def compass(
-    size=(4.0, 2.0),
-    layer="WG",
-    port_type="electrical",
-    port_inclusion=0.0,
-    port_orientations=(180, 90, 0, -90),
-    auto_rename_ports=True,
-):
+    size: tuple[float, float] = (4.0, 2.0),
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "electrical",
+    port_inclusion: float = 0.0,
+    port_orientations: Sequence[int] = (180, 90, 0, -90),
+    auto_rename_ports: bool = True,
+) -> gf.Component:
     """Rectangle with ports on each edge (north, south, east, and west).
 
     Args:

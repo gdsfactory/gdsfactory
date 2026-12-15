@@ -1,15 +1,24 @@
 """texts.text_freetype: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import pathlib
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["text_freetype"]
 
 
 def text_freetype(
-    text="a", size=10.0, justify="left", font=None, layer="WG", layers=None
-):
+    text: str = "a",
+    size: float = 10.0,
+    justify: str = "left",
+    font: Any = None,
+    layer: gt.LayerSpec = "WG",
+    layers: Sequence[gt.LayerSpec] | None = None,
+) -> gf.Component:
     """Returns text Component.
 
     Args:

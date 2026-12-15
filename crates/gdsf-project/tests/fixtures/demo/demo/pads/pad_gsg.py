@@ -1,14 +1,12 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import sweep
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.xsections import gs, gsg
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="pad-gs")
-def pad_gs(length=100.0, cross_section: gf.cross_section.CrossSectionSpec = "gs"):
+def pad_gs(
+    length: float = 100.0, cross_section: gf.cross_section.CrossSectionSpec = "gs"
+) -> gf.Component:
     """Returns a ground-signal pad.
 
     Args:
@@ -23,7 +21,9 @@ def pad_gs(length=100.0, cross_section: gf.cross_section.CrossSectionSpec = "gs"
 
 
 @gf.cell(symbol="pad-gsg")
-def pad_gsg(length=100.0, cross_section: gf.cross_section.CrossSectionSpec = "gsg"):
+def pad_gsg(
+    length: float = 100.0, cross_section: gf.cross_section.CrossSectionSpec = "gsg"
+) -> gf.Component:
     """Returns a ground-signal-ground pad with electrical pins.
 
     Args:
@@ -39,14 +39,14 @@ def pad_gsg(length=100.0, cross_section: gf.cross_section.CrossSectionSpec = "gs
 
 @gf.cell
 def pad_gsg_short(
-    size=(22.0, 7.0),
-    layer_metal="MTOP",
-    metal_spacing=5.0,
-    short=True,
-    pad="pad",
-    pad_pitch=150.0,
-    route_xsize=50.0,
-):
+    size: tuple[float, float] = (22.0, 7.0),
+    layer_metal: gt.LayerSpec = "MTOP",
+    metal_spacing: float = 5.0,
+    short: bool = True,
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_pitch: float = 150.0,
+    route_xsize: float = 50.0,
+) -> gf.Component:
     """Returns high speed GSG pads for calibrating the RF probes.
 
     Args:
@@ -77,13 +77,13 @@ def pad_gsg_short(
 
 @gf.cell
 def pad_gsg_open(
-    size=(22.0, 7.0),
-    layer_metal="MTOP",
-    metal_spacing=5.0,
-    pad="pad",
-    pad_pitch=150.0,
-    route_xsize=50.0,
-):
+    size: tuple[float, float] = (22.0, 7.0),
+    layer_metal: gt.LayerSpec = "MTOP",
+    metal_spacing: float = 5.0,
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_pitch: float = 150.0,
+    route_xsize: float = 50.0,
+) -> gf.Component:
     """`pad_gsg_short` with the ground connection open.
 
     Args:

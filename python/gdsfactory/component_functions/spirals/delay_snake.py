@@ -1,25 +1,24 @@
 """spirals.delay_snake: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions._profile import resolve_profile
-from gdsfactory.component_functions.bends.bend_euler import bend_euler180
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["delay_snake"]
 
 
 def delay_snake(
-    length=1600.0,
-    length0=0.0,
-    length2=0.0,
-    n=2,
-    cross_section=None,
-    width=None,
-    bend180="bend_euler180",
+    length: float = 1600.0,
+    length0: float = 0.0,
+    length2: float = 0.0,
+    n: int = 2,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    width: float | None = None,
+    bend180: gt.ComponentSpecOrComponent = "bend_euler180",
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""Returns Snake with a starting bend and 180 bends.
 
     Args:

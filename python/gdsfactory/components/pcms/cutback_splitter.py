@@ -1,26 +1,24 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_euler import bend_euler180
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.pcms._helpers import _sequence
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["cutback_splitter"]
 
 
 @gf.cell
 def cutback_splitter(
-    component="mmi1x2",
-    cols=4,
-    rows=5,
-    port1="o1",
-    port2="o2",
-    port3="o3",
-    bend180="bend_euler180",
-    mirror=False,
-    straight="straight",
-    straight_length=None,
+    component: gt.ComponentSpecOrComponent = "mmi1x2",
+    cols: int = 4,
+    rows: int = 5,
+    port1: str = "o1",
+    port2: str = "o2",
+    port3: str = "o3",
+    bend180: gt.ComponentSpecOrComponent = "bend_euler180",
+    mirror: bool = False,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    straight_length: float | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns a daisy chain of splitters for measuring their loss.
 
     Args:

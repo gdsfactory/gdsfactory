@@ -1,21 +1,23 @@
 """pads.rectangle_with_slits: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["rectangle_with_slits"]
 
 
 def rectangle_with_slits(
-    size=(100.0, 200.0),
-    layer="WG",
-    layer_slit=None,
-    centered=False,
-    port_type=None,
-    slit_size=(1.0, 1.0),
-    slit_column_pitch=20.0,
-    slit_row_pitch=20.0,
-    slit_enclosure=10.0,
-):
+    size: tuple[float, float] = (100.0, 200.0),
+    layer: gt.LayerSpec = "WG",
+    layer_slit: gt.LayerSpec | None = None,
+    centered: bool = False,
+    port_type: str | None = None,
+    slit_size: tuple[float, float] = (1.0, 1.0),
+    slit_column_pitch: float = 20.0,
+    slit_row_pitch: float = 20.0,
+    slit_enclosure: float = 10.0,
+) -> gf.Component:
     """Returns a rectangle with slits.
 
     Metal slits reduce stress.
@@ -70,7 +72,7 @@ def rectangle_with_slits(
     c = gf.Component("rectangle_with_slits")
     x0, y0 = (-size_x / 2, -size_y / 2) if centered else (0.0, 0.0)
 
-    def add_rectangle_ports(component):
+    def add_rectangle_ports(component: gf.Component) -> None:
         if not port_type:
             return
         prefix = "o" if port_type == "optical" else "e"

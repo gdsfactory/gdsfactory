@@ -3,12 +3,16 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import linspace
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["circle"]
 
-def circle(radius=10.0, angle_resolution=2.5, layer="WG"):
+
+def circle(
+    radius: float = 10.0, angle_resolution: float = 2.5, layer: gt.LayerSpec = "WG"
+) -> gf.Component:
     """Generate a circle geometry.
 
     Args:

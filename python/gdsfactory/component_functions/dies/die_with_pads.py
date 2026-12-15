@@ -1,33 +1,32 @@
 """dies.die_with_pads: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.dies._helpers import _die_with_pads
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["die_with_pads"]
 
 
 def die_with_pads(
-    size=(11470.0, 4900.0),
-    ngratings=14,
-    npads=31,
-    grating_pitch=250.0,
-    pad_pitch=300.0,
-    grating_coupler="grating_coupler_te",
-    cross_section="strip",
-    pad="pad",
-    layer_floorplan="FLOORPLAN",
-    edge_to_pad_distance=150.0,
-    edge_to_grating_distance=150.0,
-    with_loopback=True,
-    loopback_radius=0.0,
-    pad_port_name_top="e4",
-    pad_port_name_bot="e2",
+    size: tuple[float, float] = (11470.0, 4900.0),
+    ngratings: int = 14,
+    npads: int = 31,
+    grating_pitch: float = 250.0,
+    pad_pitch: float = 300.0,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_te",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    pad: gt.ComponentSpecOrComponent = "pad",
+    layer_floorplan: gt.LayerSpec = "FLOORPLAN",
+    edge_to_pad_distance: float = 150.0,
+    edge_to_grating_distance: float = 150.0,
+    with_loopback: bool = True,
+    loopback_radius: float | None = 0.0,
+    pad_port_name_top: str = "e4",
+    pad_port_name_bot: str = "e2",
     *,
-    grating_coupler_array,
-    rectangle,
-):
+    grating_coupler_array: gt.ComponentSpecOrComponent,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A die with grating couplers and pads.
 
     Args:

@@ -1,7 +1,6 @@
 """Grating couplers component factories."""
 
-from . import functions
-
+from . import functions as functions
 from .grating_coupler_array import grating_coupler_array
 from .grating_coupler_dual_pol import grating_coupler_dual_pol
 from .grating_coupler_elliptical import (

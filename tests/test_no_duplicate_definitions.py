@@ -35,7 +35,7 @@ PRESETS = (
 )
 
 
-def test_mirrors_targets_are_unique():
+def test_mirrors_targets_are_unique() -> None:
     """Every `@mirrors("<gdsfactory path>")` names its target once in the
     package: a second declaration is a second definition of the same name."""
     seen: dict[str, list[str]] = collections.defaultdict(list)
@@ -67,7 +67,7 @@ def test_mirrors_targets_are_unique():
     assert not repeated, f"@mirrors targets declared more than once: {repeated}"
 
 
-def test_preset_profile_is_named_after_its_function():
+def test_preset_profile_is_named_after_its_function() -> None:
     profile = gf.cross_section.strip()
     assert profile.name == "strip"
     assert gf.cross_section.strip(name="custom").name == "custom"
@@ -75,7 +75,7 @@ def test_preset_profile_is_named_after_its_function():
     assert profile.reference["definition"] == "gdsfactory.cross_section.presets.strip"
 
 
-def test_component_functions_presets_are_the_cross_section_presets():
+def test_component_functions_presets_are_the_cross_section_presets() -> None:
     from gdsfactory.component_functions import xsections
 
     for name in PRESETS:
@@ -91,7 +91,7 @@ def _run(code: str) -> None:
     )
 
 
-def test_get_cross_section_takes_cladding_whatever_imports_first():
+def test_get_cross_section_takes_cladding_whatever_imports_first() -> None:
     """`strip` resolves to the 9.51 signature (with `cladding_layers`) whether
     the library or the preset module is imported first."""
     check = """
@@ -115,7 +115,7 @@ def test_get_cross_section_takes_cladding_whatever_imports_first():
     )
 
 
-def test_one_get_component():
+def test_one_get_component() -> None:
     from gdsfactory.pdk import get_active_pdk
 
     assert gf.pdk.get_component is gf.get_component
@@ -129,7 +129,7 @@ def test_one_get_component():
     )
 
 
-def test_pin_is_dpin():
+def test_pin_is_dpin() -> None:
     import gdsfactory.typings
 
     assert gf.Pin is gf.DPin

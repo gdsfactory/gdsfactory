@@ -1,10 +1,25 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = [
+    "triangle",
+    "triangle2",
+    "triangle2_thin",
+    "triangle4",
+    "triangle4_thin",
+    "triangle_thin",
+]
 
 
 @gf.cell
-def triangle(x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
+def triangle(
+    x: float = 10.0,
+    xtop: float = 0.0,
+    y: float = 20.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""Return triangle.
 
     Args:
@@ -35,7 +50,14 @@ def triangle(x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
 
 
 @gf.cell
-def triangle2(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
+def triangle2(
+    spacing: float = 3.0,
+    x: float = 10.0,
+    xtop: float = 0.0,
+    y: float = 20.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""Return 2 triangles (bot, top).
 
     Args:
@@ -84,7 +106,14 @@ def triangle2(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
 
 
 @gf.cell
-def triangle4(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
+def triangle4(
+    spacing: float = 3.0,
+    x: float = 10.0,
+    xtop: float = 0.0,
+    y: float = 20.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""Return 4 triangles.
 
     Args:
@@ -132,7 +161,13 @@ def triangle4(spacing=3.0, x=10.0, xtop=0.0, y=20.0, ybot=0.0, layer="WG"):
 
 
 @gf.cell
-def triangle_thin(x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG"):
+def triangle_thin(
+    x: float = 2.0,
+    xtop: float = 0.2,
+    y: float = 5.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""A thin `triangle`: 2 um wide, 0.2 um at the top, 5 um high.
 
     Args:
@@ -161,7 +196,14 @@ def triangle_thin(x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG"):
 
 
 @gf.cell
-def triangle2_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG"):
+def triangle2_thin(
+    spacing: float = 3.0,
+    x: float = 2.0,
+    xtop: float = 0.2,
+    y: float = 5.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""`triangle2` of thin triangles.
 
     Args:
@@ -207,7 +249,14 @@ def triangle2_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG"):
 
 
 @gf.cell
-def triangle4_thin(spacing=3.0, x=2.0, xtop=0.2, y=5.0, ybot=0.0, layer="WG"):
+def triangle4_thin(
+    spacing: float = 3.0,
+    x: float = 2.0,
+    xtop: float = 0.2,
+    y: float = 5.0,
+    ybot: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     r"""`triangle4` of thin triangles.
 
     Args:

@@ -1,22 +1,21 @@
-import math
-import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions._geometry import arc, sweep
-from gdsfactory.component_functions.layers import get_layer
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.tapers.taper_meander import (
-    MEANDER_X,
-    MEANDER_W,
-    _meander_width,
-    _snap_width,
-)
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["taper_meander", "taper_meander_arc", "taper_meander_section"]
 
 
 @gf.cell(symbol="taper")
 def taper_meander_section(
-    x_start=1.0, x_end=11.0, num_pts=30, layer="WG", x_taper=None, w_taper=None
-):
+    x_start: float = 1.0,
+    x_end: float = 11.0,
+    num_pts: int = 30,
+    layer: gt.LayerSpec = "WG",
+    x_taper: Sequence[float] | None = None,
+    w_taper: Sequence[float] | None = None,
+) -> gf.Component:
     """One straight section of `taper_meander`: `x_taper`/`w_taper`'s widths
     from `x_start` to `x_end`, linearly (the default profile when unset), laid
     from the origin.
@@ -41,8 +40,13 @@ def taper_meander_section(
 
 @gf.cell(symbol="taper-arc")
 def taper_meander_arc(
-    radius=10.0, width1=1.0, width2=2.0, theta=45.0, angle_resolution=2.5, layer="WG"
-):
+    radius: float = 10.0,
+    width1: float = 1.0,
+    width2: float = 2.0,
+    theta: float = 45.0,
+    angle_resolution: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """One turn of `taper_meander`: an arc of `width1` through `theta`.
     As gdsfactory9's, `o2` sits at the centre of the arc's bounding box and
     faces `theta + 90` degrees, and has width `width2`.
@@ -67,13 +71,13 @@ def taper_meander_arc(
 
 @gf.cell(symbol="taper")
 def taper_meander(
-    x_taper=None,
-    w_taper=None,
-    meander_length=1000.0,
-    spacing_factor=3.0,
-    min_spacing=0.5,
-    layer="WG",
-):
+    x_taper: tuple[float, ...] | None = None,
+    w_taper: tuple[float, ...] | None = None,
+    meander_length: float = 1000.0,
+    spacing_factor: float = 3.0,
+    min_spacing: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Create a meander from arrays of x-positions and widths.
 
     Typically used for creating meandered tapers.

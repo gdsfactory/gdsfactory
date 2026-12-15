@@ -1,19 +1,19 @@
 """couplers.coupler90bend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler90bend"]
 
 
 def coupler90bend(
-    radius=10.0,
-    gap=0.2,
-    cross_section_inner="strip",
-    cross_section_outer="strip",
-    bend="bend_euler",
-):
+    radius: float = 10.0,
+    gap: float = 0.2,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+) -> gf.Component:
     """Returns 2 coupled bends.
 
     Args:

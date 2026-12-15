@@ -1,21 +1,24 @@
+from collections.abc import Callable, Sequence
+from typing import Any
+
 import gdsfactory as gf
-from gdsfactory.component_functions.pads.pad import pad
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def array(
-    component="pad",
-    columns=6,
-    rows=1,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    add_ports=True,
-    centered=False,
-    size=None,
-    auto_rename_ports=False,
-    post_process=None,
-):
+    component: gt.ComponentSpecOrComponent = "pad",
+    columns: int = 6,
+    rows: int = 1,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    add_ports: bool = True,
+    centered: bool = False,
+    size: tuple[float, float] | None = None,
+    auto_rename_ports: bool = False,
+    post_process: Sequence[Callable[..., Any]] | None = None,
+) -> gf.Component:
     """Returns a Component containing a regular array of references.
 
     For an editable array, use `Component.add_ref()` and change the reference's

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bench"))
@@ -21,7 +22,7 @@ import bench
 
 
 class ComparisonLabelTests(unittest.TestCase):
-    def test_unique_short_names_match_across_moves(self):
+    def test_unique_short_names_match_across_moves(self) -> None:
         old = [
             "gdsfactory.components.waveguides.straight",
             "gdsfactory.components.bends.bend_euler",
@@ -34,14 +35,14 @@ class ComparisonLabelTests(unittest.TestCase):
         self.assertEqual(labels[old[0]], labels[new[0]])
         self.assertEqual(labels[old[1]], labels[new[1]])
 
-    def test_ambiguous_names_are_not_collapsed(self):
+    def test_ambiguous_names_are_not_collapsed(self) -> None:
         names = ["gdsfactory.components.a.straight", "gdsfactory.components.b.straight"]
         labels = bench.comparison_labels(names, ["gdsfactory.components.new.straight"])
         self.assertEqual(len(set(labels.values())), 3)
         self.assertEqual(labels[names[0]], "a.straight")
 
-    def test_comparison_matches_moved_cells(self):
-        def record(name, revision, cold):
+    def test_comparison_matches_moved_cells(self) -> None:
+        def record(name: str, revision: Any, cold: Any) -> dict[str, Any]:
             return {
                 "revision": revision,
                 "dirty": False,
@@ -79,7 +80,7 @@ class ComparisonLabelTests(unittest.TestCase):
         )
         self.assertNotIn("different cells", output.getvalue())
 
-    def test_comparison_ignores_upstream_timings_in_older_records(self):
+    def test_comparison_ignores_upstream_timings_in_older_records(self) -> None:
         name = "gdsfactory.components.waveguides.straight.straight"
         old = {
             "revision": "before",

@@ -9,10 +9,15 @@ etched through it.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from typing import Any
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
@@ -39,7 +44,7 @@ class Mesh:
     triangles: list = field(default_factory=list)
 
 
-def _layer_tuple(spec):
+def _layer_tuple(spec: gt.ComponentSpecOrComponent) -> tuple[int, int]:
     """A `(layer, datatype)` pair from a `LogicalLayer`, a pair, or a name."""
     if hasattr(spec, "layer"):
         spec = spec.layer
@@ -50,7 +55,9 @@ def _layer_tuple(spec):
     return tuple(get_layer(spec))
 
 
-def _prism(polygon, zmin, height):
+def _prism(
+    polygon: Sequence[tuple[float, float]], zmin: float, height: float
+) -> Iterator[Any]:
     points = np.asarray(polygon, dtype=float)
     if len(points) >= 2 and np.allclose(points[0], points[-1]):
         points = points[:-1]
@@ -68,7 +75,7 @@ def _prism(polygon, zmin, height):
         yield bottom[i], top[j], top[i]
 
 
-def _extrude_polygons(polygons, zmin, height):
+def _extrude_polygons(polygons: Any, zmin: float, height: float) -> Any:
     """A `trimesh.Trimesh` for `polygons` extruded between `zmin` and
     `zmin + height`."""
     import trimesh
@@ -89,7 +96,7 @@ def _extrude_polygons(polygons, zmin, height):
     return trimesh.util.concatenate(meshes)
 
 
-def _background_mesh(component, level, polygons_of):
+def _background_mesh(component: _gdsf.Component, level: Any, polygons_of: Any) -> Any:
     """The component's bounding box as a solid, with `background_exclude_layers`
     cut through it."""
     import trimesh
@@ -166,7 +173,7 @@ def to_3d(
     if list(flat.insts):
         flat.flatten()
 
-    def polygons_of(layer_tuple):
+    def polygons_of(layer_tuple: Any) -> list[Any]:
         return [np.asarray(p, dtype=float) for p in flat.polygons(layer_tuple)]
 
     geometry = {}

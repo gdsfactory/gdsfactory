@@ -13,7 +13,9 @@
 """
 
 import json
+import pathlib
 from pathlib import Path
+from typing import Any
 
 import klayout.db as db
 
@@ -21,7 +23,7 @@ HERE = Path(__file__).parent
 GDS = HERE / "../../../../../vendor/gdsfactory-test-data/gds"
 
 
-def u(v):
+def u(v: int) -> bytes:
     out = bytearray()
     while True:
         b, v = v & 0x7F, v >> 7
@@ -32,21 +34,21 @@ def u(v):
             return bytes(out)
 
 
-def s(v):
+def s(v: int) -> bytes:
     return u((abs(v) << 1) | (1 if v < 0 else 0))
 
 
-def string(x):
+def string(x: str) -> bytes:
     x = x.encode()
     return u(len(x)) + x
 
 
-def g(dx, dy):
+def g(dx: int, dy: int) -> bytes:
     """g-delta, second form."""
     return u((abs(dx) << 2) | ((1 if dx < 0 else 0) << 1) | 1) + s(dy)
 
 
-def shapes():
+def shapes() -> bytes:
     data = b"%SEMI-OASIS\r\n" + b"\x01" + string("1.0") + u(0) + u(1000) + u(0)
     data += b"\x00" * 12
     # Name tables with explicit and implicit reference numbers.
@@ -137,7 +139,7 @@ def shapes():
     return data
 
 
-def dump(path):
+def dump(path: str | pathlib.Path) -> Any:
     layout = db.Layout()
     layout.read(str(path))
     rows = []
@@ -157,7 +159,7 @@ def dump(path):
     return sorted(rows)
 
 
-def main():
+def main() -> None:
     for name in ("array", "mzi", "ge_detector_straight_si_contacts"):
         layout = db.Layout()
         layout.read(str(GDS / f"{name}.gds"))

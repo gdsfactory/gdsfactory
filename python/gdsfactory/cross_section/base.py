@@ -6,13 +6,37 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from gdsfactory._gdsf import CrossSection
+from gdsfactory._gdsf import CrossSection, LayerValue
 from gdsfactory.kf import AsymmetricCrossSection, SymmetricCrossSection
+
+__all__ = [
+    "AsymmetricCrossSection",
+    "ComponentAlongPath",
+    "CrossSection",
+    "CrossSectionFactory",
+    "CrossSectionSpec",
+    "Section",
+    "SectionSpec",
+    "Sections",
+    "SymmetricCrossSection",
+    "Transition",
+    "TransitionAsymmetric",
+    "cladding_layers_optical",
+    "cladding_offsets_optical",
+    "cladding_simplify_optical",
+    "deprecated",
+    "deprecated_pins",
+    "deprecated_routing",
+    "nm",
+    "port_names_electrical",
+    "port_types_electrical",
+]
 
 # A gdsfactory10 cross-section band is `((layer, datatype), min, max)` in micrometers;
 # gdsfactory's `SectionSpec` admits a kfactory `DCrossSectionLayer` or a
 # `(LayerSpec, min, max)` tuple, where the layer is a PDK name.
-SectionSpec = tuple[tuple[int, int], float, float]
+# A band accepts a layer spec on input and stores a resolved pair.
+SectionSpec = tuple[tuple[int, int] | str | int | LayerValue, float, float]
 Sections = Sequence[SectionSpec]
 CrossSectionFactory = Callable[..., CrossSection]
 CrossSectionSpec = CrossSection | str | dict[str, Any] | CrossSectionFactory

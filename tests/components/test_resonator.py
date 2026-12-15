@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize("layer", [(1, 0), (41, 0)])

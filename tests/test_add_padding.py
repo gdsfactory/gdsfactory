@@ -1,10 +1,9 @@
 import math
 
-from hypothesis import given
-from hypothesis import strategies as st
-
 import gdsfactory as gf
 from gdsfactory.components.bends.bend_circular import bend_circular
+from hypothesis import given
+from hypothesis import strategies as st
 
 
 @given(

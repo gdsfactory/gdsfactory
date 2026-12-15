@@ -1,13 +1,15 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.texts.text import text
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def litho_steps(
-    line_widths=(1.0, 2.0, 4.0, 8.0, 16.0), line_spacing=10.0, height=100.0, layer="WG"
-):
+    line_widths: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0, 16.0),
+    line_spacing: float = 10.0,
+    height: float = 100.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Positive + negative tone linewidth test.
 
     used for lithography resolution test patterning

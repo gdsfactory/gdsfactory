@@ -1,14 +1,18 @@
 """vias._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import math
+from typing import Any
+
 import gdsfactory as gf
 
 
-import math
-
-from gdsfactory.component_functions.vias.via import via1, via2, viac
-
-
-def _fill(c, size_x, size_y, one, center=(0.0, 0.0)):
+def _fill(
+    c: "gf.Component",
+    size_x: float,
+    size_y: float,
+    one: Any,
+    center: tuple[float, float] = (0.0, 0.0),
+) -> None:
     """A grid of `one` filling `size_x` x `size_y`, as many as fit at the via's
     pitch inside its enclosure, centred on `center`. The geometry is
     gdsfactory9's `via_stack`."""

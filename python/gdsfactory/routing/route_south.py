@@ -7,29 +7,30 @@ component, since a gdsfactory10 `Port` is an attached view).
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
-    from gdsfactory._materializers import Spine
     from typing import Sequence
-    import numpy as np
-    from numpy.typing import NDArray
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
+    from gdsfactory._materializers import Spine
     from gdsfactory.component import Instance
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, SelectPorts, Strs
 
 
 from functools import partial
 
-import gdsfactory as gf
-
 from gdsfactory._migration import mirrors
 
 __all__ = ["route_south"]
 
 
-def _temp_port(name, x, y, width, cross_section):
+def _temp_port(
+    name: str, x: float, y: float, width: float, cross_section: gt.CrossSectionSpec
+) -> Any:
     """A port at `(x, y)` facing north, built on a throwaway component."""
     from gdsfactory._gdsf import Component
 
@@ -64,9 +65,9 @@ def route_south(
         ),
     ] = None,
     gc_port_name: str = "o1",
-    bend: ComponentSpec = None,
+    bend: ComponentSpec | None = None,
     straight: ComponentSpec = "straight",
-    select_ports: SelectPorts = None,
+    select_ports: SelectPorts | None = None,
     port_names: Strs | None = None,
     cross_section: CrossSectionSpec = "strip",
     start_straight_length: float = 0.5,
@@ -120,11 +121,10 @@ def route_south(
         c.plot()
         ```
     """
-    import numpy as np
 
     from gdsfactory._resolve import get_component
-    from gdsfactory.port import _select_ports_optical_or_unspecified
     from gdsfactory.pdk import get_cross_section
+    from gdsfactory.port import _select_ports_optical_or_unspecified
     from gdsfactory.routing.route_bundle import route_bundle
     from gdsfactory.routing.utils import (
         direction_ports_from_list_ports,

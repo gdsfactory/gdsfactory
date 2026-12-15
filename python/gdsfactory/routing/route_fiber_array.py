@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Sequence
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import (
@@ -23,26 +26,30 @@ if TYPE_CHECKING:
 
 
 import gdsfactory as gf
-
 from gdsfactory._migration import mirrors
-
-from .route_bundle import get_min_spacing
-from .route_single import _factory, _takes_radius, route_single
-from ._smart import _Box
 from gdsfactory._resolve import _rehydrate
 from gdsfactory._session import _store
+
+from ._smart import _Box
+from .route_bundle import get_min_spacing
+from .route_single import _factory, _takes_radius, route_single
 
 __all__ = ["route_fiber_array"]
 
 
-def _as_component(spec):
+def _as_component(spec: gt.ComponentSpecOrComponent) -> gf.Component:
     """A component spec as a `Component`: itself, or a name/callable resolved."""
     if isinstance(spec, gf.Component):
         return spec
     return gf.get_component(spec)
 
 
-def _resolve_bend(bend, *, cross_section=None, radius=None):
+def _resolve_bend(
+    bend: gt.ComponentSpecOrComponent,
+    *,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    radius: float | None = None,
+) -> Any:
     """Resolve a bend spec (name, callable/partial, dict, or Component) to a Component."""
     if isinstance(bend, gf.Component):
         return bend
@@ -58,7 +65,7 @@ def _resolve_bend(bend, *, cross_section=None, radius=None):
     accepts_kwargs = any(
         p.kind == inspect.Parameter.VAR_KEYWORD for p in parameters.values()
     )
-    bend_kwargs = {}
+    bend_kwargs: dict[str, Any] = {}
     if radius is not None and _takes_radius(factory):
         bend_kwargs["radius"] = radius
     if cross_section is not None and (accepts_kwargs or "cross_section" in parameters):
@@ -66,7 +73,7 @@ def _resolve_bend(bend, *, cross_section=None, radius=None):
     return gf.get_component(factory, **bend_kwargs)
 
 
-def _optical(ports):
+def _optical(ports: gf.Ports | list[gf.Port]) -> list[gf.Port]:
     """Optical ports by profile (gdsfactory9's ``port_type`` equivalent).
 
     A named project profile is optical, as before. A profile resolved lazily
@@ -83,7 +90,7 @@ def _optical(ports):
     ]
 
 
-def _direction_ports(ports):
+def _direction_ports(ports: list[gf.Port]) -> dict[str, list[gf.Port]]:
     """Ports grouped E/N/W/S by orientation, each group sorted like gdsfactory9."""
     direction = {"E": [], "N": [], "W": [], "S": []}
     for port in ports:
@@ -104,22 +111,22 @@ def _direction_ports(ports):
 
 
 def _route(
-    component,
-    ports1,
-    ports2,
+    component: gf.Component,
+    ports1: list[gf.Port],
+    ports2: list[gf.Port],
     *,
-    cross_section,
-    bend,
-    straight,
-    radius,
-    start_straight_length,
-    end_straight_length,
-    separation=0.0,
-    bboxes=(),
-    sort_ports=False,
-    auto_taper=False,
-    **bundle,
-):
+    cross_section: gf.cross_section.CrossSectionSpec,
+    bend: gt.ComponentSpecOrComponent,
+    straight: gt.ComponentSpecOrComponent,
+    radius: float,
+    start_straight_length: float,
+    end_straight_length: float,
+    separation: float = 0.0,
+    bboxes: Any = (),
+    sort_ports: bool = False,
+    auto_taper: bool = False,
+    **bundle: Any,
+) -> None:
     """Route the pairs as one `route_bundle`, as gdsfactory9's.
 
     `auto_taper` tapers a port whose width differs from the route's to the
@@ -161,7 +168,7 @@ def _route(
     )
 
 
-def _publish(component):
+def _publish(component: gf.Component) -> gf.Component:
     """Stage a plain component as a stored cell, so it can be referenced."""
     from gdsfactory._context import context_id
 
@@ -227,10 +234,10 @@ def route_fiber_array(
     gc_rotation: int = -90,
     x_grating_offset: float = 0.0,
     port_names: Strs | None = None,
-    select_ports: PortsFactory = None,
+    select_ports: PortsFactory | None = None,
     radius: float | None = None,
     radius_loopback: float | None = None,
-    cross_section: CrossSectionSpec = None,
+    cross_section: CrossSectionSpec | None = None,
     port_type: str = "optical",
     route_width: float | None = None,
     start_straight_length: float = 0.0,

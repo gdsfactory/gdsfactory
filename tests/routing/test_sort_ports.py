@@ -1,5 +1,4 @@
 import pytest
-
 from gdsfactory import Port as DPort
 from gdsfactory.routing.sort_ports import sort_ports, sort_ports_x, sort_ports_y
 

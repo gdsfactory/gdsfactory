@@ -1,39 +1,26 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.grating_couplers.functions import (
-    _polygon,
-    _snap,
-    _taper_points,
-    _tooth,
-)
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.grating_couplers.grating_coupler_elliptical import (
-    _elliptical,
-)
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical(
-    polarization="te",
-    taper_length=16.6,
-    taper_angle=40.0,
-    wavelength=1.554,
-    fiber_angle=15.0,
-    grating_line_width=0.343,
-    neff=2.638,
-    nclad=1.443,
-    n_periods=30,
-    big_last_tooth=False,
-    layer_slab="SLAB150",
-    slab_xmin=-1.0,
-    slab_offset=2.0,
-    spiked=True,
+    polarization: str = "te",
+    taper_length: float = 16.6,
+    taper_angle: float = 40.0,
+    wavelength: float = 1.554,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.343,
+    neff: float = 2.638,
+    nclad: float = 1.443,
+    n_periods: int = 30,
+    big_last_tooth: bool = False,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    slab_xmin: float = -1.0,
+    slab_offset: float = 2.0,
+    spiked: bool = True,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Grating coupler with parametrization based on Lumerical FDTD simulation.
 
     Args:
@@ -91,22 +78,22 @@ def grating_coupler_elliptical(
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_te(
-    polarization="te",
-    taper_length=16.6,
-    taper_angle=40.0,
-    wavelength=1.554,
-    fiber_angle=15.0,
-    grating_line_width=0.343,
-    neff=2.638,
-    nclad=1.443,
-    n_periods=30,
-    big_last_tooth=False,
-    layer_slab="SLAB150",
-    slab_xmin=-1.0,
-    slab_offset=2.0,
-    spiked=True,
+    polarization: str = "te",
+    taper_length: float = 16.6,
+    taper_angle: float = 40.0,
+    wavelength: float = 1.554,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.343,
+    neff: float = 2.638,
+    nclad: float = 1.443,
+    n_periods: int = 30,
+    big_last_tooth: bool = False,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    slab_xmin: float = -1.0,
+    slab_offset: float = 2.0,
+    spiked: bool = True,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`grating_coupler_elliptical` for TE (its defaults).
 
     Args:
@@ -158,22 +145,22 @@ def grating_coupler_elliptical_te(
 
 @gf.cell(symbol="grating-coupler")
 def grating_coupler_elliptical_tm(
-    polarization="tm",
-    taper_length=30.0,
-    taper_angle=40.0,
-    wavelength=1.554,
-    fiber_angle=15.0,
-    grating_line_width=0.707,
-    neff=1.8,
-    nclad=1.443,
-    n_periods=16,
-    big_last_tooth=False,
-    layer_slab="SLAB150",
-    slab_xmin=-2.0,
-    slab_offset=2.0,
-    spiked=True,
+    polarization: str = "tm",
+    taper_length: float = 30.0,
+    taper_angle: float = 40.0,
+    wavelength: float = 1.554,
+    fiber_angle: float = 15.0,
+    grating_line_width: float = 0.707,
+    neff: float = 1.8,
+    nclad: float = 1.443,
+    n_periods: int = 16,
+    big_last_tooth: bool = False,
+    layer_slab: gt.LayerSpec = "SLAB150",
+    slab_xmin: float = -2.0,
+    slab_offset: float = 2.0,
+    spiked: bool = True,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`grating_coupler_elliptical` for TM: wider teeth, a lower effective
     index and a longer taper.
 

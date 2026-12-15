@@ -19,6 +19,30 @@ from typing import Any
 
 from gdsfactory._migration import mirrors
 
+__all__ = [
+    "GenericConstants",
+    "LayerInfo",
+    "Pdk",
+    "component_settings",
+    "cross_section_settings",
+    "evanescent_coupler_sample",
+    "extract_args_from_docstring",
+    "get_active_pdk",
+    "get_cell",
+    "get_component",
+    "get_constant",
+    "get_cross_section",
+    "get_layer",
+    "get_layer_info",
+    "get_layer_name",
+    "get_layer_stack",
+    "get_layer_tuple",
+    "get_layer_views",
+    "get_material_index",
+    "get_routing_strategies",
+    "nm",
+]
+
 component_settings = ["function", "component", "settings"]
 """gdsfactory's component-name settings keys."""
 
@@ -211,7 +235,7 @@ class _Declarations(Mapping):
             raise ValueError(f"{key!r} is ambiguous: {', '.join(matches)}")
         raise KeyError(key)
 
-    def __iter__(self):
+    def __iter__(self) -> Any:
         return iter(self._names())
 
     def __len__(self) -> int:
@@ -222,7 +246,7 @@ class _Declarations(Mapping):
             return key in self._names() or bool(
                 [name for name in self._names() if name.rpartition(".")[2] == key]
             )
-        except Exception:  # noqa: BLE001 -- a store that cannot answer, not a member
+        except Exception:  # a store that cannot answer, not a member
             return False
 
     def __repr__(self) -> str:
@@ -609,4 +633,4 @@ def get_routing_strategies() -> dict[str, Any]:
 # `gdsfactory.pdk.get_component` is `gdsfactory.get_component`, one object as
 # in gdsfactory. `_resolve` imports this module lazily (inside its functions),
 # so importing it at the end of this module closes without a cycle.
-from gdsfactory._resolve import get_component  # noqa: E402
+from gdsfactory._resolve import get_component

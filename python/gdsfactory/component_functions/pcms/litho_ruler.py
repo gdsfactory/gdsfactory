@@ -1,20 +1,21 @@
 """pcms.litho_ruler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.rectangle import rectangle
+__all__ = ["litho_ruler"]
 
 
 def litho_ruler(
-    height=2.0,
-    width=0.5,
-    spacing=2.0,
-    scale=(3, 1, 1, 1, 1, 2, 1, 1, 1, 1),
-    num_marks=21,
-    layer="WG",
+    height: float = 2.0,
+    width: float = 0.5,
+    spacing: float = 2.0,
+    scale: tuple[float, ...] = (3, 1, 1, 1, 1, 2, 1, 1, 1, 1),
+    num_marks: int = 21,
+    layer: gt.LayerSpec = "WG",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Ruler structure for lithographic measurement.
 
     Includes marks of varying scales to allow for easy reading by eye.

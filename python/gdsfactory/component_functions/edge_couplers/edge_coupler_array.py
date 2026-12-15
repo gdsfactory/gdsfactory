@@ -1,26 +1,30 @@
 """edge_couplers.edge_coupler_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory import routing
-
 from gdsfactory.component_functions._geometry import add_clockwise
 from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.tapers.taper import taper
 from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = [
+    "edge_coupler_array",
+    "edge_coupler_array_with_loopback",
+    "edge_coupler_silicon",
+]
 
 
 def edge_coupler_silicon(
-    length=100.0,
-    width1=0.5,
-    width2=0.2,
-    cross_section="strip",
-    port_names=("o1", "o2"),
-    port_types=("optical", "edge_coupler"),
-    with_two_ports=True,
+    length: float = 100.0,
+    width1: float = 0.5,
+    width2: float = 0.2,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    port_names: tuple[str, str] = ("o1", "o2"),
+    port_types: tuple[str, str] = ("optical", "edge_coupler"),
+    with_two_ports: bool = True,
     *,
-    taper,
-):
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Edge coupler for silicon photonics.
 
     Args:
@@ -54,14 +58,14 @@ def edge_coupler_silicon(
 
 
 def edge_coupler_array(
-    n=5,
-    pitch=127.0,
-    x_reflection=False,
-    edge_coupler="edge_coupler_silicon",
-    text="text_rectangular",
-    text_offset=(10.0, 20.0),
-    text_rotation=0.0,
-):
+    n: int = 5,
+    pitch: float = 127.0,
+    x_reflection: bool = False,
+    edge_coupler: gt.ComponentSpecOrComponent = "edge_coupler_silicon",
+    text: gt.ComponentSpecOrComponent | None = "text_rectangular",
+    text_offset: tuple[float, float] = (10.0, 20.0),
+    text_rotation: float = 0.0,
+) -> gf.Component:
     """Fiber array edge coupler based on an inverse taper.
 
     Each edge coupler adds a ruler for polishing.
@@ -99,18 +103,18 @@ def edge_coupler_array(
 
 
 def edge_coupler_array_with_loopback(
-    cross_section="strip",
-    n=8,
-    pitch=127.0,
-    x_reflection=False,
-    radius=10.0,
-    edge_coupler="edge_coupler_silicon",
-    text="text_rectangular",
-    text_offset=(0.0, 10.0),
-    text_rotation=0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    n: int = 8,
+    pitch: float = 127.0,
+    x_reflection: bool = False,
+    radius: float | None = 10.0,
+    edge_coupler: gt.ComponentSpecOrComponent = "edge_coupler_silicon",
+    text: gt.ComponentSpecOrComponent | None = "text_rectangular",
+    text_offset: tuple[float, float] = (0.0, 10.0),
+    text_rotation: float = 0.0,
     *,
-    edge_coupler_array,
-):
+    edge_coupler_array: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Fiber array edge coupler.
 
     Args:

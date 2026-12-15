@@ -1,8 +1,7 @@
 import pathlib
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.export.to_stl import to_stl
 from gdsfactory.gpdk.layer_map import LAYER
 

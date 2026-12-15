@@ -8,22 +8,28 @@ caller.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from numpy.typing import NDArray
 
+from gdsfactory import _gdsf
+
+from ._trans import _dbu, _Trans, _trans_of, _um
 from .route_manhattan import _route_manhattan_dbu
-from ._trans import _dbu, _trans_of, _um, _Trans
+
+__all__ = ["route_loopback"]
 
 
 def route_loopback(
-    port1,
-    port2,
-    radius,
-    bend180_radius=None,
-    start_straight=0.0,
-    end_straight=0.0,
-    d_loop=200.0,
-    inside=False,
+    port1: _gdsf.Port,
+    port2: _gdsf.Port,
+    radius: float,
+    bend180_radius: Any = None,
+    start_straight: float = 0.0,
+    end_straight: float = 0.0,
+    d_loop: float = 200.0,
+    inside: bool = False,
 ) -> NDArray[np.float64]:
     """kfactory's `route_loopback` backbone, in microns.
 

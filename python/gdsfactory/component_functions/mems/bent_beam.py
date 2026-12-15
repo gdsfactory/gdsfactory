@@ -1,22 +1,25 @@
 """mems.bent_beam: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
+__all__ = ["bent_beam"]
+
 
 def bent_beam(
-    beam_width=1.0,
-    beam_length=40.0,
-    bend_angle=170.0,
-    anchor_width=5.0,
-    anchor_length=5.0,
-    layer="WG",
-    port_type="electrical",
-):
+    beam_width: float = 1.0,
+    beam_length: float = 40.0,
+    bend_angle: float = 170.0,
+    anchor_width: float = 5.0,
+    anchor_length: float = 5.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Returns a V-shaped bent beam thermal actuator.
 
     Two straight beam segments meeting at an apex that points upward,

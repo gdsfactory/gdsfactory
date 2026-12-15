@@ -1,5 +1,7 @@
 """Pcms component factories."""
 
+from gdsfactory.component_functions.pcms.cutback_loss import cutback_loss_spirals
+
 from .alignment_mark_cross import alignment_mark_cross
 from .cavity import cavity
 from .cdsem_all import cdsem_all
@@ -17,7 +19,6 @@ from .cutback_bend import (
     staircase,
 )
 from .cutback_component import cutback_component, cutback_component_mirror
-from gdsfactory.component_functions.pcms.cutback_loss import cutback_loss_spirals
 from .cutback_splitter import cutback_splitter
 from .greek_cross import _electrical_cross, greek_cross, greek_cross_with_pads
 from .litho_calipers import litho_calipers

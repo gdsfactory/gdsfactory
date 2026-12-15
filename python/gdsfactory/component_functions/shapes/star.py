@@ -3,11 +3,18 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["star"]
 
-def star(inner_radius=5.0, outer_radius=10.0, n_points=5, layer="WG"):
+
+def star(
+    inner_radius: float = 5.0,
+    outer_radius: float = 10.0,
+    n_points: int = 5,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a star shape with alternating inner and outer radii.
 
     Args:

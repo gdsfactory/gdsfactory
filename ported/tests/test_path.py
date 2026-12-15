@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
-
 import klayout.db as kdb
 import numpy as np
-import numpy.typing as npt
 import pytest
 
 A_GRID_PRECISION = (
@@ -12,15 +9,9 @@ A_GRID_PRECISION = (
     "different rounding mode and offset sampling tha gdsfactory, so the "
     "area differs at rounding scale (sub-dbu) — a precision divergence"
 )
-from hypothesis import given
-from hypothesis import strategies as st
-from pytest_regressions.data_regression import DataRegressionFixture
 
 import gdsfactory as gf
-from gdsfactory.component import Component
-from gdsfactory.difftest import difftest
-from gdsfactory.gpdk import LAYER
-from gdsfactory.path import Path, _parabolic_transition
+from gdsfactory.path import Path
 
 skip_klayout = pytest.mark.decided(
     reason="these exercise klayout's `kdb` transform and bbox types; gdsfactory10 does "

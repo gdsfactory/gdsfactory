@@ -1,37 +1,30 @@
-import math
+from collections.abc import Sequence
+from typing import Any
 
-from gdsfactory._stub import stub
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import electrical_port, sweep
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.vias.via import via1, via2
-from gdsfactory.component_functions.xsections import metal_routing
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+from gdsfactory._stub import stub
 
-from gdsfactory.component_functions.analog.transformers import (
-    _zip,
-    _mirror_x,
-    _map_y,
-    _via_component_info,
-    _routing_geometric_45,
-    _pgs,
-    _add_via_array,
-    _via_array_at,
-    _stacked_half,
-)
+__all__ = [
+    "get_extended_layer_stack",
+    "stacked_transformer",
+    "symmetric_transformer",
+    "transformer_concentric_secondary",
+    "via3",
+]
 
 
 @gf.cell
 def transformer_concentric_secondary(
-    width=3.0,
-    space=3.1,
-    diameter=50.0,
-    layer_metal="M2",
-    layer_jumper="M1",
-    via_size=3.0,
-    via="via1",
-):
+    width: float = 3.0,
+    space: float = 3.1,
+    diameter: float = 50.0,
+    layer_metal: gt.LayerSpec = "M2",
+    layer_jumper: gt.LayerSpec = "M1",
+    via_size: float = 3.0,
+    via: gt.ComponentSpecOrComponent = "via1",
+) -> gf.Component:
     """Single-turn octagonal coil, the secondary of transformer_concentric.
 
     The two leads jump to a lower metal (layer_jumper) right where
@@ -71,27 +64,27 @@ def transformer_concentric_secondary(
 
 @gf.cell
 def symmetric_transformer(
-    d_out=150.0,
-    N1=2,
-    N2=3,
-    sides=8,
-    width=7.0,
-    spacing=2.0,
-    center_tap_primary=False,
-    center_tap_secondary=False,
-    via_extent=0.0,
-    port_spacing=0.0,
-    resistance=0.5777,
-    inductance=3.3303e-11,
-    add_pgs=False,
-    pgs_diameter=180.0,
-    pgs_width=4.0,
-    pgs_spacing=2.0,
-    layer_winding="M3",
-    layer_underpass="M2",
-    layers_pgs=("M1",),
-    via="via2",
-):
+    d_out: float = 150.0,
+    N1: int = 2,
+    N2: int = 3,
+    sides: int = 8,
+    width: float = 7.0,
+    spacing: float = 2.0,
+    center_tap_primary: bool = False,
+    center_tap_secondary: bool = False,
+    via_extent: float | None = 0.0,
+    port_spacing: float | None = 0.0,
+    resistance: float = 0.5777,
+    inductance: float = 3.3303e-11,
+    add_pgs: bool = False,
+    pgs_diameter: float = 180.0,
+    pgs_width: float = 4.0,
+    pgs_spacing: float = 2.0,
+    layer_winding: gt.LayerSpec = "M3",
+    layer_underpass: gt.LayerSpec = "M2",
+    layers_pgs: Sequence[gt.LayerSpec] = ("M1",),
+    via: gt.ComponentSpecOrComponent = "via2",
+) -> gf.Component:
     """Symmetric (interleaved) transformer.
 
     Two interleaved windings (primary: N1 turns, secondary: N2 turns) share
@@ -165,30 +158,30 @@ def symmetric_transformer(
 
 @gf.cell
 def stacked_transformer(
-    d_out=150.0,
-    N1=3,
-    N2=3,
-    sides=8,
-    width=10.0,
-    spacing=2.0,
-    center_tap_primary=False,
-    center_tap_secondary=False,
-    via_extent=0.0,
-    port_spacing=0.0,
-    via_primary="via3",
-    via_secondary="via1",
-    resistance=0.5777,
-    inductance=3.3303e-11,
-    add_pgs=False,
-    pgs_diameter=180.0,
-    pgs_width=4.0,
-    pgs_spacing=2.0,
-    layer_winding_primary="M4",
-    layer_crossing_primary="M3",
-    layer_winding_secondary="M2",
-    layer_crossing_secondary="M1",
-    layers_pgs=(),
-):
+    d_out: float = 150.0,
+    N1: int = 3,
+    N2: int = 3,
+    sides: int = 8,
+    width: float = 10.0,
+    spacing: float = 2.0,
+    center_tap_primary: bool = False,
+    center_tap_secondary: bool = False,
+    via_extent: float | None = 0.0,
+    port_spacing: float | None = 0.0,
+    via_primary: gt.ComponentSpecOrComponent = "via3",
+    via_secondary: gt.ComponentSpecOrComponent = "via1",
+    resistance: float = 0.5777,
+    inductance: float = 3.3303e-11,
+    add_pgs: bool = False,
+    pgs_diameter: float = 180.0,
+    pgs_width: float = 4.0,
+    pgs_spacing: float = 2.0,
+    layer_winding_primary: gt.LayerSpec = "M4",
+    layer_crossing_primary: gt.LayerSpec = "M3",
+    layer_winding_secondary: gt.LayerSpec = "M2",
+    layer_crossing_secondary: gt.LayerSpec = "M1",
+    layers_pgs: Sequence[gt.LayerSpec] = (),
+) -> gf.Component:
     """Stacked transformer.
 
     The primary winding sits on layer_winding_primary with
@@ -291,7 +284,11 @@ def stacked_transformer(
 
 
 @gf.cell
-def via3(size=(0.7, 0.7), enclosure=1.0, pitch=2.0):
+def via3(
+    size: tuple[float, float] = (0.7, 0.7),
+    enclosure: float = 1.0,
+    pitch: float = 2.0,
+) -> gf.Component:
     """Via connecting M3 <-> M4, mirroring via1/via2/viac's shape (0.7x0.7um squares, 1um enclosure, 2um pitch) but on VIA3_LAYER.
 
     Only meaningful once M4 also has real z-geometry — see
@@ -310,5 +307,5 @@ def via3(size=(0.7, 0.7), enclosure=1.0, pitch=2.0):
 
 
 @stub(reason="needs: pdk")
-def get_extended_layer_stack(*args, **kwargs):
+def get_extended_layer_stack(*args: Any, **kwargs: Any) -> None:
     """gdsfactory9's ``get_extended_layer_stack``; gdsfactory10's generic PDK has no layer stack to extend."""

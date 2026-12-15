@@ -1,21 +1,18 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+from gdsfactory.component_functions.filters.dbr import DW, PERIOD, W0
 
-from gdsfactory.component_functions.filters.dbr import PERIOD, W0, DW
+__all__ = ["dbr", "dbr_cell"]
 
 
 @gf.cell
 def dbr_cell(
-    w1=W0 - DW / 2,
-    w2=W0 + DW / 2,
-    l1=PERIOD / 2,
-    l2=PERIOD / 2,
+    w1: float = W0 - DW / 2,
+    w2: float = W0 + DW / 2,
+    l1: float = PERIOD / 2,
+    l2: float = PERIOD / 2,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Distributed Bragg Reflector unit cell.
 
     Args:
@@ -46,14 +43,14 @@ def dbr_cell(
 
 @gf.cell
 def dbr(
-    w1=W0 - DW / 2,
-    w2=W0 + DW / 2,
-    l1=PERIOD / 2,
-    l2=PERIOD / 2,
-    n=10,
-    straight_length=0.01,
+    w1: float = W0 - DW / 2,
+    w2: float = W0 + DW / 2,
+    l1: float = PERIOD / 2,
+    l2: float = PERIOD / 2,
+    n: int = 10,
+    straight_length: float = 0.01,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Distributed Bragg Reflector.
 
     Args:

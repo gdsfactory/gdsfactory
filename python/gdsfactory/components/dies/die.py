@@ -1,24 +1,24 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.texts.text import text
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["die"]
 
 
 @gf.cell
 def die(
-    size=(10000.0, 10000.0),
-    street_width=100.0,
-    street_length=1000.0,
-    die_name="chip99",
-    text_size=100.0,
-    text_location="SW",
-    layer="FLOORPLAN",
-    bbox_layer="FLOORPLAN",
-    text_layer="WG",
-    text="text",
-    draw_corners=False,
-):
+    size: tuple[float, float] = (10000.0, 10000.0),
+    street_width: float = 100.0,
+    street_length: float = 1000.0,
+    die_name: str | None = "chip99",
+    text_size: float = 100.0,
+    text_location: str = "SW",
+    layer: gt.LayerSpec = "FLOORPLAN",
+    bbox_layer: gt.LayerSpec | None = "FLOORPLAN",
+    text_layer: gt.LayerSpec = "WG",
+    text: gt.ComponentSpecOrComponent = "text",
+    draw_corners: bool = False,
+) -> gf.Component:
     """Returns die with optional markers marking the boundary of the die.
 
     Args:

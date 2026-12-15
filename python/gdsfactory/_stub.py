@@ -90,7 +90,7 @@ class Stub(metaclass=abc.ABCMeta):
         raise StubError(_message(_qualified(type(self))))
 
 
-def _raising_init(self, *args: Any, **kwargs: Any) -> None:
+def _raising_init(self: object, *args: Any, **kwargs: Any) -> None:
     raise StubError(_message(_qualified(type(self))))
 
 

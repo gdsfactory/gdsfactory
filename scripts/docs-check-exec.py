@@ -24,6 +24,7 @@ import sys
 import tempfile
 import traceback
 import types
+from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLOCK = re.compile(r"^(`{3,})gdsf[^\n]*\n(.*?)^\1\s*$", re.DOTALL | re.MULTILINE)
@@ -32,11 +33,16 @@ DATA_FILES = re.compile(r'class="gdsf-files"[^>]*data-files="([^"]+)"')
 
 def _install_ipython_shim(captured: list) -> None:
     class _Image:
-        def __init__(self, data=None, format="png", **kwargs):
+        def __init__(
+            self,
+            data: bytes | bytearray | memoryview | None = None,
+            format: str = "png",
+            **kwargs: Any,
+        ) -> None:
             self.data = bytes(data) if data is not None else b""
             self.format = format
 
-    def _display(obj=None, *args, **kwargs):
+    def _display(obj: Any = None, *args: Any, **kwargs: Any) -> None:
         captured.append(obj)
 
     ipython = types.ModuleType("IPython")

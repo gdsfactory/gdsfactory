@@ -10,15 +10,16 @@ the routines in `_numerics`.
 """
 
 import math
-
-import gdsfactory as gf
 from collections import Counter
+from collections.abc import Callable, Sequence
+from typing import Any
 
-import gdsfactory as gf
 import numpy as np
 
-from gdsfactory.component_functions import _numerics
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory._resolve import _rehydrate
+from gdsfactory.component_functions import _numerics
 
 # gdsfactory's generic PDK: one bend point per 20 nm of arc, and never more
 # than 5 degrees between two points.
@@ -26,7 +27,7 @@ BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0
 
 
-def linspace(start, stop, num):
+def linspace(start: float, stop: float, num: int) -> list[float]:
     """`num` evenly spaced values from `start` to `stop`, both included."""
     if num <= 0:
         return []
@@ -38,7 +39,9 @@ def linspace(start, stop, num):
     return values
 
 
-def rotate(points, angle):
+def rotate(
+    points: Sequence[tuple[float, float]], angle: float
+) -> list[tuple[float, float]]:
     """`points` rotated by `angle` degrees about the origin."""
     if angle == 0:
         return list(points)
@@ -47,14 +50,14 @@ def rotate(points, angle):
     return [(x * cos - y * sin, x * sin + y * cos) for x, y in points]
 
 
-def bend_npoints(angle, radius):
+def bend_npoints(angle: float, radius: float) -> int:
     """gdsfactory9's default point count for a bend through `angle` degrees."""
     npoints = int(abs(angle) / 360 * radius / BEND_POINTS_DISTANCE / 2)
     floor = math.ceil(abs(angle) / MAX_DEGREES_PER_BEND_POINT) + 1
     return max(npoints, floor, 2)
 
 
-def port_orientation(angle):
+def port_orientation(angle: float) -> float:
     """A port orientation as gdsfactory9 stores one: rounded to 8 decimals and
     wrapped into [0, 360). kfactory does this when a port is added, so a turn
     that floating point left a sliver short of a full circle (359.99999999999994)
@@ -62,7 +65,9 @@ def port_orientation(angle):
     return round(angle, 8) % 360
 
 
-def arc(radius, angle, npoints=None):
+def arc(
+    radius: float, angle: float, npoints: int | None = None
+) -> list[tuple[float, float]]:
     """A circular arc from the origin heading +x, turning `angle` degrees
     (counter-clockwise when positive): `gf.path.arc` with its default start."""
     npoints = max(int(npoints), 2) if npoints else bend_npoints(angle, radius)
@@ -73,19 +78,19 @@ def arc(radius, angle, npoints=None):
     ]
 
 
-def straight_points(length, npoints=2):
+def straight_points(length: float, npoints: int = 2) -> list[tuple[float, float]]:
     """`gf.path.straight`: `npoints` along +x over `length`."""
     return [(x, 0.0) for x in linspace(0, length, npoints)]
 
 
-def path_length(points):
+def path_length(points: Sequence[tuple[float, float]]) -> float:
     """The length along `points`: the sum of its segment lengths."""
     return sum(
         math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:])
     )
 
 
-def join(*segments):
+def join(*segments: Any) -> tuple[list[tuple[float, float]], float]:
     """`gf.Path` concatenation: each `(points, start_angle, end_angle)`
     segment turned and moved to continue from the end of the ones before,
     its first point dropped. Returns the points and the end angle."""
@@ -101,7 +106,7 @@ def join(*segments):
     return points, end
 
 
-def _fresnel(t):
+def _fresnel(t: float) -> tuple[float, float]:
     """`(∫₀ᵗ cos τ² dτ, ∫₀ᵗ sin τ² dτ)` by their power series, which converge to
     machine precision in a few terms for the arguments a bend needs."""
     cos_sum = sin_sum = 0.0
@@ -123,7 +128,13 @@ def _fresnel(t):
     return cos_sum, sin_sum
 
 
-def euler(radius, angle, p=0.5, use_eff=False, npoints=None):
+def euler(
+    radius: float,
+    angle: float,
+    p: float = 0.5,
+    use_eff: bool = False,
+    npoints: int | None = None,
+) -> list[tuple[float, float]]:
     """An Euler bend from the origin heading +x, turning `angle` degrees:
     `gf.path.euler`, point for point. A fraction `p` of the turn is clothoid
     (linearly varying curvature), the rest circular. With `use_eff` the bend
@@ -186,7 +197,9 @@ def euler(radius, angle, p=0.5, use_eff=False, npoints=None):
     return points
 
 
-def bezier(control_points, npoints):
+def bezier(
+    control_points: Sequence[tuple[float, float]], npoints: int
+) -> list[tuple[float, float]]:
     """`npoints` points along the Bezier curve of `control_points`."""
     n = len(control_points) - 1
     points = []
@@ -200,7 +213,15 @@ def bezier(control_points, npoints):
     return points
 
 
-def _offset(points, cos_mid, sin_mid, sin_half, offset, start_angle, end_angle):
+def _offset(
+    points: Sequence[tuple[float, float]],
+    cos_mid: Sequence[float],
+    sin_mid: Sequence[float],
+    sin_half: Sequence[float],
+    offset: float | list[float],
+    start_angle: float,
+    end_angle: float,
+) -> list[tuple[float, float]]:
     """`points` offset by `offset` (one value, or one per point) to the right
     of the path, mitered at each vertex, with the two ends offset square to
     `start_angle` / `end_angle` (gdsfactory9's `centerpoint_offset_curve`)."""
@@ -222,7 +243,7 @@ def _offset(points, cos_mid, sin_mid, sin_half, offset, start_angle, end_angle):
     return curve
 
 
-def _shoelace(polygon):
+def _shoelace(polygon: np.ndarray) -> float:
     """Twice the signed area of `polygon` (the shoelace sum), for a zero-area
     test: an empty band must not be stored as a degenerate polygon."""
     x = polygon[:, 0]
@@ -230,7 +251,9 @@ def _shoelace(polygon):
     return float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
 
 
-def _distinct(points, tolerance=1e-9):
+def _distinct(
+    points: Sequence[tuple[float, float]], tolerance: float = 1e-9
+) -> list[tuple[float, float]]:
     """`points` without a repeated consecutive point.
 
     A zero-length step has no heading (`atan2(0, 0)`), and its `sin_half` is
@@ -252,7 +275,7 @@ def _distinct(points, tolerance=1e-9):
     return out
 
 
-def _as_cross_section(value):
+def _as_cross_section(value: Any) -> gf.CrossSection:
     """A `CrossSectionSpec`: a name, a factory, a profile, gdsfactory9's dict
     spec, or the boundary-form reference dict."""
     from gdsfactory.pdk import get_cross_section
@@ -261,16 +284,16 @@ def _as_cross_section(value):
 
 
 def sweep(
-    component,
-    points,
-    cross_section,
-    start_angle,
-    end_angle,
-    ports=("o1", "o2"),
-    extra_ports=None,
-    simplify=None,
-    port_type=None,
-):
+    component: gf.Component,
+    points: Sequence[tuple[float, float]],
+    cross_section: gf.cross_section.CrossSectionSpec,
+    start_angle: float,
+    end_angle: float,
+    ports: tuple[str | None, str | None] | None = ("o1", "o2"),
+    extra_ports: Any = None,
+    simplify: Any = None,
+    port_type: str | None = None,
+) -> None:
     """Draw `cross_section` along `points`, one polygon per band, and add a port
     at each end facing out of the path: `Path.extrude` for a curve.
 
@@ -365,8 +388,14 @@ def sweep(
 
 
 def sweep_varying(
-    component, points, widths, cross_section, start_angle, end_angle, ports=("o1", "o2")
-):
+    component: gf.Component,
+    points: Sequence[tuple[float, float]],
+    widths: Sequence[float],
+    cross_section: gf.cross_section.CrossSectionSpec,
+    start_angle: float,
+    end_angle: float,
+    ports: tuple[str | None, str | None] | None = ("o1", "o2"),
+) -> None:
     """Draw a straight of a per-point `widths` along `points` (gdsfactory9's
     `Path.extrude(width_function=...)`): the core band's edges are offset from
     its centre by half the width at each point, and each other band at its
@@ -433,7 +462,7 @@ def sweep_varying(
         )
 
 
-def _transition(kind, a, b, t):
+def _transition(kind: str, a: float, b: float, t: Sequence[float]) -> list[float]:
     """gdsfactory9's width and offset transitions from `a` to `b` at `t`."""
     if kind == "linear":
         return [a + ti * (b - a) for ti in t]
@@ -445,16 +474,16 @@ def _transition(kind, a, b, t):
 
 
 def transition_sweep(
-    component,
-    points,
-    cross_section1,
-    cross_section2,
-    width_type,
-    offset_type,
-    start_angle,
-    end_angle,
-    ports=("o1", "o2"),
-):
+    component: gf.Component,
+    points: Sequence[tuple[float, float]],
+    cross_section1: gf.cross_section.CrossSectionSpec,
+    cross_section2: gf.cross_section.CrossSectionSpec,
+    width_type: str,
+    offset_type: str,
+    start_angle: float,
+    end_angle: float,
+    ports: tuple[str | None, str | None] | None = ("o1", "o2"),
+) -> None:
     """Draw the transition from `cross_section1` to `cross_section2` along
     `points` (`gf.path.extrude_transition`): each band's width and centre
     move from the first profile's to the second's by `width_type` and
@@ -524,14 +553,16 @@ def transition_sweep(
         component.add_port(last, *points[-1], end_angle % 360, cross_section2)
 
 
-def clockwise(ports):
+def clockwise[*Extra](
+    ports: list[tuple[float, float, float, *Extra]],
+) -> list[tuple[float, float, float, *Extra]]:
     """`ports` — `(x, y, angle, ...)` tuples — in gdsfactory9's
     `auto_rename_ports` order: west ports south to north, then north west to
     east, east north to south, and south east to west. A port's side is its
     angle's quadrant, rounded down as kfactory does: 145 degrees faces north,
     215 west."""
 
-    def side(port):
+    def side(port: tuple[float, float, float, *Extra]) -> str:
         return "ENWS"[int((port[2] % 360 + 1e-9) // 90) % 4]
 
     order = {
@@ -548,7 +579,9 @@ def clockwise(ports):
     return result
 
 
-def add_clockwise(component, ports, prefix="o"):
+def add_clockwise(
+    component: gf.Component, ports: list[gf.Port], prefix: str = "o"
+) -> None:
     """Adds copies of `ports` named `o1`, `o2`, ... in gdsfactory9's
     `auto_rename_ports` order (`clockwise`)."""
     for index, (*_, port) in enumerate(
@@ -557,7 +590,7 @@ def add_clockwise(component, ports, prefix="o"):
         component.add_port(f"{prefix}{index + 1}", port=port)
 
 
-def rename_clockwise_key(port):
+def rename_clockwise_key(port: gf.Port) -> tuple[int, float, float]:
     """kfactory's `rename_clockwise` sort key for a port."""
     internal = int(round(port.orientation / 90.0)) % 4
     a = {2: 0, 1: 1, 0: 2}.get(internal, 3)
@@ -568,7 +601,9 @@ def rename_clockwise_key(port):
     return a, key_1, key_2
 
 
-def auto_rename_ports(component, optical, electrical):
+def auto_rename_ports(
+    component: gf.Component, optical: Any, electrical: Any
+) -> dict[str, gf.Port]:
     """Renames `component`'s ports as gdsfactory9's `auto_rename_ports`
     (`rename_clockwise_multi`): the `optical` ports become `o1`..., the
     `electrical` ones `e1`..., each in `rename_clockwise` order, keeping the
@@ -594,7 +629,7 @@ def auto_rename_ports(component, optical, electrical):
     return by_name
 
 
-def _dbu(um):
+def _dbu(um: float) -> int:
     """`um` microns in dbu (1 nm), snapped as the core does: to the nearest
     unit, ties away from zero (Python's `round` would take ties to even)."""
     value = abs(um) * 1000
@@ -603,7 +638,7 @@ def _dbu(um):
     return snapped if um >= 0 else -snapped
 
 
-def _coincide(p, q):
+def _coincide(p: Any, q: Any) -> bool:
     """Whether ports `p` and `q` sit on the same point, compared in dbu (1 nm).
 
     A closing `connect` replaces the reference's transform, so a cell that
@@ -613,8 +648,16 @@ def _coincide(p, q):
 
 
 def electrical_port(
-    component, name, x, y, angle, width, layer, port_type="electrical", link=None
-):
+    component: gf.Component,
+    name: str,
+    x: float,
+    y: float,
+    angle: float,
+    width: float,
+    layer: "gt.LayerSpec",
+    port_type: str = "electrical",
+    link: Any = None,
+) -> None:
     """An electrical port: a `width`-wide built-in profile on `layer`.
 
     The band is built from the width's half-extents, as a named cross-section
@@ -634,13 +677,13 @@ def electrical_port(
     component.add_port(name, x, y, angle % 360, profile, port_type=port_type, port=link)
 
 
-def _parse_component_name(name):
+def _parse_component_name(name: str) -> tuple[str, bool]:
     """gdsfactory9's `parse_component_name`: a leading `!` on a multi-character
     symbol means the placed reference is flipped about its input port."""
     return (name[1:], True) if len(name) != 1 and name[0] == "!" else (name, False)
 
 
-def _flip_ref(ref, port_name):
+def _flip_ref(ref: gf.Instance, port_name: str) -> gf.Instance:
     """gdsfactory9's `_flip_ref`: mirror the reference about its `port_name`
     port, across the horizontal line at its `y` when the port faces 0 or 180,
     else across the vertical line at its `x`."""
@@ -652,7 +695,13 @@ def _flip_ref(ref, port_name):
     return ref
 
 
-def sequence(c, sequence, symbols, start_orientation=0.0, add_ports=True):
+def sequence(
+    c: gf.Component,
+    sequence: str,
+    symbols: Any,
+    start_orientation: float = 0.0,
+    add_ports: bool = True,
+) -> gf.Component:
     """Places `sequence` in `c` as gdsfactory9's `component_sequence` does:
     each symbol's component connected by its in port to the previous one's
     out port, the first turned `start_orientation`. A `!` before a symbol
@@ -702,7 +751,9 @@ def sequence(c, sequence, symbols, start_orientation=0.0, add_ports=True):
     return c
 
 
-def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
+def topic(
+    radius: float = 10.0, angle: float = 90.0, p: float = 0.1, npoints: int = 100
+) -> tuple[list[tuple[float, float]], float]:
     """A Third Order Polynomial Interconnected Circular (TOPIC) bend from the
     origin heading +x, turning `angle` degrees: `gf.path.topic`, point for
     point. Returns the points and the bend's minimum radius of
@@ -717,20 +768,20 @@ def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
     theta_t = math.radians(angle)
     theta_p = p * theta_t
 
-    def theta_of_s(s, Rc):
+    def theta_of_s(s: float | np.ndarray, Rc: float) -> Any:
         """Accumulated angle along the TOP section."""
         return (4 * Rc * theta_p * np.asarray(s) ** 3 - np.asarray(s) ** 4) / (
             16 * Rc**4 * theta_p**3
         )
 
-    def x0_y0(Rc):
+    def x0_y0(Rc: float) -> tuple[float, float]:
         """Numerically integrate the Fresnel-like integrals for `Rc`."""
         s_max = 2 * Rc * theta_p
         x0_int = _numerics.quad(lambda s: np.cos(theta_of_s(s, Rc)), 0, s_max)
         y0_int = _numerics.quad(lambda s: np.sin(theta_of_s(s, Rc)), 0, s_max)
         return x0_int - Rc * math.sin(theta_p), y0_int + Rc * math.cos(theta_p)
 
-    def constraint(Rc):
+    def constraint(Rc: float) -> float:
         if Rc <= 0:
             return 1e9
         x0, y0 = x0_y0(Rc)
@@ -779,15 +830,15 @@ def topic(radius=10.0, angle=90.0, p=0.1, npoints=100):
 
 
 def transition_adiabatic(
-    w1,
-    w2,
-    neff_w,
-    wavelength=1.55,
-    alpha=1.0,
-    max_length=200,
-    num_points_ODE=2000,
-    substeps=20,
-):
+    w1: Any,
+    w2: Any,
+    neff_w: Callable[..., Any],
+    wavelength: float = 1.55,
+    alpha: float = 1.0,
+    max_length: float = 200,
+    num_points_ODE: int = 2000,
+    substeps: int = 20,
+) -> tuple[np.ndarray, np.ndarray]:
     """The optimal adiabatic transition from `w1` to `w2`: `gf.path.
     transition_adiabatic`, whose first-order ODE `dW/dx = alpha ·
     wavelength / (neff(W) · W)` scipy integrates with `odeint`. It is

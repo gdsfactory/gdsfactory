@@ -13,24 +13,127 @@ import pathlib
 from collections.abc import Callable, Sequence
 from enum import IntEnum
 from functools import partial
-from typing import Any, ClassVar, Literal, ParamSpec, TypeVar, TypedDict
+from typing import Any, ClassVar, Literal, ParamSpec, TypedDict, TypeVar
 
 import numpy as np
 
+from gdsfactory import kdb, kf
 from gdsfactory._gdsf import Port, Ports
-import gdsfactory.kdb as kdb
-import gdsfactory.kf as kf
-from gdsfactory.kf import DPin as Pin, LayerEnum, Pins
+from gdsfactory.kf import DPin as Pin
+from gdsfactory.kf import LayerEnum, Pins
 
 from . import component
 from .component import Instance
 from .cross_section import CrossSectionFactory, CrossSectionSpec
 
+__all__ = [
+    "Anchor",
+    "AngleInDegrees",
+    "AnyComponent",
+    "AnyComponentFactory",
+    "AnyComponentPostProcess",
+    "AnyComponentT",
+    "Array",
+    "ArrayMeta",
+    "Axis",
+    "BoundingBox",
+    "BoundingBoxes",
+    "CellAllAngleSpec",
+    "CellSpec",
+    "ComponentAllAngleFactory",
+    "ComponentAllAngleSpec",
+    "ComponentBaseFactory",
+    "ComponentFactories",
+    "ComponentFactory",
+    "ComponentFactoryDict",
+    "ComponentOrPath",
+    "ComponentOrReference",
+    "ComponentParams",
+    "ComponentSpec",
+    "ComponentSpecDict",
+    "ComponentSpecOrComponent",
+    "ComponentSpecOrList",
+    "ComponentSpecs",
+    "ComponentSpecsOrComponents",
+    "ConductorConductorName",
+    "ConductorViaConductorName",
+    "ConnectivitySpec",
+    "Coordinate",
+    "Coordinates",
+    "CornerMode",
+    "CrossSectionFactory",
+    "CrossSectionSpec",
+    "Delta",
+    "ExtrusionPorts",
+    "Float2",
+    "Float3",
+    "Floats",
+    "IOPorts",
+    "Instance",
+    "InstanceOrVInstance",
+    "Int2",
+    "Int3",
+    "Ints",
+    "Layer",
+    "LayerEnum",
+    "LayerSpec",
+    "LayerSpecs",
+    "LayerTransitions",
+    "Layers",
+    "MaterialSpec",
+    "Metadata",
+    "MultiCrossSectionAngleSpec",
+    "NSEW",
+    "NameToFunctionDict",
+    "Number",
+    "OffsetFunction",
+    "PathType",
+    "PathTypes",
+    "Pin",
+    "Pins",
+    "PixelBufferOptions",
+    "Port",
+    "PortDict",
+    "PortFactory",
+    "PortName",
+    "PortNames",
+    "PortSymmetries",
+    "PortType",
+    "PortTypes",
+    "Ports",
+    "PortsDict",
+    "PortsDictGeneric",
+    "PortsFactory",
+    "Position",
+    "PostProcess",
+    "PostProcesses",
+    "Radius",
+    "Route",
+    "RoutingStrategies",
+    "RoutingStrategy",
+    "STEP_DIRECTIVES",
+    "STEP_DIRECTIVES_ALL_ANGLE",
+    "SelectPorts",
+    "Size",
+    "Spacing",
+    "Sparameters",
+    "Step",
+    "Strs",
+    "TPort",
+    "TypedArray",
+    "WayPoints",
+    "WidthFunction",
+    "WidthTypes",
+    "component",
+    "kdb",
+    "kf",
+]
+
 
 class ArrayMeta(type):
     """Metaclass giving `Array[t]` (gdsfactory9's pydantic `Array`)."""
 
-    def __getitem__(cls, t):
+    def __getitem__(cls, t: float) -> Any:
         return type("Array", (TypedArray,), {"inner_type": t})
 
 
@@ -44,7 +147,7 @@ class TypedArray(np.ndarray):
     inner_type: ClassVar = np.float64
 
     @classmethod
-    def validate_type(cls, val):
+    def validate_type(cls, val: Any) -> Any:
         return np.array(val, dtype=cls.inner_type)
 
 

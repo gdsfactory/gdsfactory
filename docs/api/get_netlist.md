@@ -10,7 +10,7 @@
 def cell_namer(cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")]) -> str
 ```
 
-*Source: [`python/gdsfactory/get_netlist.py:369`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L369)*
+*Source: [`python/gdsfactory/get_netlist.py:392`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L392)*
 
 A component's cell name, as gdsfactory9's.
 
@@ -36,7 +36,7 @@ cell_namer(gf.components.straight(length=10))
 def factory_namer(cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")]) -> str
 ```
 
-*Source: [`python/gdsfactory/get_netlist.py:297`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L297)*
+*Source: [`python/gdsfactory/get_netlist.py:320`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L320)*
 
 A component's factory name, as gdsfactory9's.
 
@@ -62,7 +62,7 @@ factory_namer(gf.components.straight(length=10))
 def function_namer(cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")]) -> str
 ```
 
-*Source: [`python/gdsfactory/get_netlist.py:333`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L333)*
+*Source: [`python/gdsfactory/get_netlist.py:356`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L356)*
 
 A component's function name, falling back to its cell name.
 
@@ -88,7 +88,7 @@ function_namer(gf.components.straight(length=10))
 def get_netlist(cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")], *, on_multi_connect: Annotated[ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)] = 'error', on_dangling_port: ErrorBehavior = 'warn', instance_namer: Annotated[InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)] = None, component_namer: Annotated[ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)] = None, port_matcher: Annotated[PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)] = None, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)] = None, component_names: Annotated[str, MirrorAdded] = 'fqn') -> dict[str, Any]
 ```
 
-*Source: [`python/gdsfactory/get_netlist.py:546`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L546)*
+*Source: [`python/gdsfactory/get_netlist.py:569`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L569)*
 
 A component's netlist, from the recorded circuit, as gdsfactory9's.
 
@@ -140,7 +140,7 @@ nl = get_netlist(c)
 def get_netlist_recursive(cell: Annotated[Component, MirrorTypeDivergence("gdsfactory10 uses Component instead of gdsfactory9's kfactory KCell/DKCell/ProtoTKCell")], *, on_multi_connect: Annotated[ErrorBehavior, MirrorRemoved(_MULTI_CONNECT_REMOVED)] = 'error', on_dangling_port: ErrorBehavior = 'warn', instance_namer: Annotated[InstanceNamer | None, MirrorTypeDivergence(_INSTANCE_NAMER_DIVERGENCE)] = None, component_namer: Annotated[ComponentNamer | None, MirrorTypeDivergence(_COMPONENT_NAMER_DIVERGENCE)] = None, netlist_namer: Annotated[NetlistNamer | None, MirrorTypeDivergence(_NETLIST_NAMER_DIVERGENCE)] = None, port_matcher: Annotated[PortMatcher | None, MirrorRemoved(_PORT_MATCHER_REMOVED)] = None, serialization_max_digits: Annotated[int | None, MirrorTypeDivergence(_MAX_DIGITS_DIVERGENCE)] = None) -> dict[str, Any]
 ```
 
-*Source: [`python/gdsfactory/get_netlist.py:646`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L646)*
+*Source: [`python/gdsfactory/get_netlist.py:669`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_netlist.py#L669)*
 
 The netlists of a cell and its subcells, as gdsfactory9's.
 

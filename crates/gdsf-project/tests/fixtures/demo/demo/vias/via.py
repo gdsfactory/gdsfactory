@@ -1,23 +1,22 @@
-import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.vias.via import _via
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def via(
-    size=(0.7, 0.7),
-    layer="VIAC",
-    enclosure=1.0,
-    pitch=2.0,
-    column_pitch=0.0,
-    row_pitch=0.0,
-    bbox_layers=None,
-    bbox_offset=0.0,
-    bbox_offsets=None,
-):
+    size: tuple[float, float] = (0.7, 0.7),
+    layer: gt.LayerSpec = "VIAC",
+    enclosure: float = 1.0,
+    pitch: float = 2.0,
+    column_pitch: float | None = 0.0,
+    row_pitch: float | None = 0.0,
+    bbox_layers: Sequence[gt.LayerSpec] | None = None,
+    bbox_offset: float = 0.0,
+    bbox_offsets: Sequence[float] | None = None,
+) -> gf.Component:
     """Rectangular via.
 
     Args:
@@ -67,14 +66,14 @@ def via(
 
 @gf.cell
 def via_circular(
-    radius=0.35,
-    layer="VIAC",
-    enclosure=1.0,
-    pitch=2.0,
-    column_pitch=0.0,
-    row_pitch=0.0,
-    angle_resolution=2.5,
-):
+    radius: float = 0.35,
+    layer: gt.LayerSpec = "VIAC",
+    enclosure: float = 1.0,
+    pitch: float | None = 2.0,
+    column_pitch: float | None = 0.0,
+    row_pitch: float | None = 0.0,
+    angle_resolution: float = 2.5,
+) -> gf.Component:
     """Circular via.
 
     Args:
@@ -102,7 +101,9 @@ def via_circular(
 
 
 @gf.cell
-def via1(size_x=0.7, size_y=0.7, layer="VIA1"):
+def via1(
+    size_x: float = 0.7, size_y: float = 0.7, layer: gt.LayerSpec = "VIA1"
+) -> gf.Component:
     """A `via` on `VIA1` (M1 to M2).
 
     Args:
@@ -129,7 +130,9 @@ def via1(size_x=0.7, size_y=0.7, layer="VIA1"):
 
 
 @gf.cell
-def via2(size_x=0.7, size_y=0.7, layer="VIA2"):
+def via2(
+    size_x: float = 0.7, size_y: float = 0.7, layer: gt.LayerSpec = "VIA2"
+) -> gf.Component:
     """A `via` on `VIA2` (M2 to MTOP).
 
     Args:
@@ -156,7 +159,9 @@ def via2(size_x=0.7, size_y=0.7, layer="VIA2"):
 
 
 @gf.cell
-def viac(size_x=0.7, size_y=0.7, layer="VIAC"):
+def viac(
+    size_x: float = 0.7, size_y: float = 0.7, layer: gt.LayerSpec = "VIAC"
+) -> gf.Component:
     """A `via` on `VIAC` (contact to M1).
 
     Args:

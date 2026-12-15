@@ -8,6 +8,9 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.7
     hooks:
+      - id: ruff-check
+        types_or: [python, pyi, jupyter]
+        exclude: '^vendor/|^python/gdsfactory/_gdsf\.pyi$'
       - id: ruff-format
         types_or: [python, pyi, jupyter]
         # Leave vendored files and the Rust-generated extension stub alone.

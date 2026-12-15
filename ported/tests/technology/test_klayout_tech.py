@@ -1,12 +1,8 @@
-import pytest
-import pytest as _pytest
-
-
 import pathlib
 import xml.etree.ElementTree as ET
 
 import aenum
-
+import pytest
 from gdsfactory.technology import LayerViews
 
 try:

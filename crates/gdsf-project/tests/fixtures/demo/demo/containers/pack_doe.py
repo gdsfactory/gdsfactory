@@ -1,40 +1,33 @@
-import itertools
-import gdsfactory as gf
-from gdsfactory._stub import stub
-from gdsfactory.component_functions.containers._helpers import _as_component
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
+from typing import Any
 
-from gdsfactory.component_functions.containers.pack_doe import (
-    _generate_doe,
-    _grid_refs,
-    _grid,
-    ANCHORS,
-    _anchor,
-    _grid_with_text,
-)
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+from gdsfactory._stub import stub
 
 
 @gf.cell
 def pack_doe_grid(
-    doe="straight",
-    settings={"length": (5.0,)},
-    do_permutations=False,
-    function="",
-    with_text=False,
-    spacing=(5.0, 5.0),
-    shape=(),
-    align_x="center",
-    align_y="center",
-    rotation=0,
-    mirror=False,
-    text="text_rectangular",
-    text_prefix="",
-    text_offsets=(),
-    text_anchors=(),
-    text_mirror=False,
-    text_rotation=0,
-    labels=(),
-):
+    doe: gt.ComponentSpecOrComponent | None = "straight",
+    settings: dict[str, Any] = {"length": (5.0,)},
+    do_permutations: bool = False,
+    function: str = "",
+    with_text: bool = False,
+    spacing: tuple[float, float] = (5.0, 5.0),
+    shape: tuple[int, int] | tuple[()] = (),
+    align_x: str = "center",
+    align_y: str = "center",
+    rotation: int = 0,
+    mirror: bool = False,
+    text: str = "text_rectangular",
+    text_prefix: str = "",
+    text_offsets: Sequence[tuple[float, float]] = (),
+    text_anchors: Sequence[str] = (),
+    text_mirror: bool = False,
+    text_rotation: int = 0,
+    labels: Sequence[str] = (),
+) -> gf.Component:
     """Packs a component DOE (Design of Experiment) using grid.
 
     Args:
@@ -102,5 +95,5 @@ def pack_doe_grid(
 
 
 @stub(reason="needs: port")
-def pack_doe(*args, **kwargs):
+def pack_doe(*args: Any, **kwargs: Any) -> None:
     """gdsfactory9's ``pack_doe``; gdsfactory10 has ``pack_doe_grid``."""

@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any
+
+from gdsfactory import _gdsf
 from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
 
 if TYPE_CHECKING:
-    from gdsfactory._materializers import Spine
     from typing import Any, Literal, Sequence
+
     from gdsfactory._gdsf import Component
+    from gdsfactory._materializers import Spine
     from gdsfactory.typings import (
         ComponentSpec,
         Coordinates,
         CrossSectionSpec,
         LayerSpec,
-        Port,
         Ports,
     )
 
@@ -22,9 +24,9 @@ if TYPE_CHECKING:
 import numpy as np
 from numpy.typing import NDArray
 
-from .route_bundle import route_bundle
-
 from gdsfactory._migration import mirrors
+
+from .route_bundle import route_bundle
 
 __all__ = [
     "route_ports_to_side",
@@ -37,19 +39,19 @@ __all__ = [
 ]
 
 
-def sort_key_west_to_east(port) -> float:
+def sort_key_west_to_east(port: _gdsf.Port) -> float:
     return port.x
 
 
-def sort_key_east_to_west(port) -> float:
+def sort_key_east_to_west(port: _gdsf.Port) -> float:
     return -port.x
 
 
-def sort_key_south_to_north(port) -> float:
+def sort_key_south_to_north(port: _gdsf.Port) -> float:
     return port.y
 
 
-def sort_key_north_to_south(port) -> float:
+def sort_key_north_to_south(port: _gdsf.Port) -> float:
     return -port.y
 
 
@@ -366,7 +368,7 @@ def route_ports_to_x(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Annotated[
-    tuple[list[Spine], list[Port]],
+    tuple[list[Spine], NDArray[np.float64]],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
@@ -429,7 +431,7 @@ def route_ports_to_x(
         taper: [pending] as `route_bundle`: long straights are not widened yet.
 
     Returns:
-        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], list[Port]]`.
+        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], NDArray[np.float64]]`.
 
     Example:
         ```gdsf
@@ -490,7 +492,7 @@ def route_ports_to_x(
     routes = []
     new_ports = []
 
-    def add_port(port, y, ssl=start_straight_length):
+    def add_port(port: _gdsf.Port, y: float, ssl: Any = start_straight_length) -> None:
         if side == "west":
             new_angle = 0
         elif side == "east":
@@ -628,7 +630,7 @@ def route_ports_to_y(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Annotated[
-    tuple[list[Spine], list[Port]],
+    tuple[list[Spine], NDArray[np.float64]],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
@@ -691,7 +693,7 @@ def route_ports_to_y(
         taper: [pending] as `route_bundle`: long straights are not widened yet.
 
     Returns:
-        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], list[Port]]`.
+        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], NDArray[np.float64]]`.
 
     Example:
         ```gdsf
@@ -765,7 +767,7 @@ def route_ports_to_y(
     routes = []
     new_ports = []
 
-    def add_port(port, x, ssl=start_straight_length):
+    def add_port(port: _gdsf.Port, x: float, ssl: Any = start_straight_length) -> None:
         if side == "south":
             new_angle = 90
         elif side == "north":

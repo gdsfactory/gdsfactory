@@ -18,13 +18,15 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-
-import numpy as np
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
+import numpy as np
+import pytest
 from gdsfactory._materializers import Spine, chain, place_bends, place_straights
 from gdsfactory.read.import_gds import import_gds_multiple_top_cells
 
@@ -140,7 +142,7 @@ def _leaf(kind: str) -> gf.Component:
     return gf.components.bend_euler_all_angle(angle=37)
 
 
-def _place(holder: gf.Component, child: gf.Component, mode: str):
+def _place(holder: gf.Component, child: gf.Component, mode: str) -> Any:
     if mode == "grid":
         return holder.add_ref(child)
     if mode == "snap":
@@ -254,7 +256,9 @@ def test_route_bundle_all_angle_crack_free_across_cache_and_parents(
 @pytest.mark.parametrize(
     "bend", [gf.components.bend_euler_all_angle, gf.components.bend_circular_all_angle]
 )
-def test_all_angle_materializer_bundle_crack_free(tmp_path: Path, bend) -> None:
+def test_all_angle_materializer_bundle_crack_free(
+    tmp_path: Path, bend: gt.ComponentSpecOrComponent
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     c = gf.Component(f"mat_{bend.__name__}")
@@ -267,7 +271,12 @@ def test_all_angle_materializer_bundle_crack_free(tmp_path: Path, bend) -> None:
         b.rotate(30)
         pairs.append((a.ports["o2"], b.ports["o1"]))
 
-    def spine(p1, p2, out=15.0, back=10.0) -> Spine:
+    def spine(
+        p1: tuple[float, float],
+        p2: tuple[float, float],
+        out: float = 15.0,
+        back: float = 10.0,
+    ) -> Spine:
         a0, b0 = np.array(p1.center), np.array(p2.center)
         da = np.array(
             [np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))]
@@ -340,7 +349,7 @@ def test_four_level_cached_off_grid_hierarchy_is_crack_free(tmp_path: Path) -> N
     ],
 )
 def test_off_grid_rotation_preserves_t_junction_continuity(
-    tmp_path: Path, name: str, factory
+    tmp_path: Path, name: str, factory: Callable[..., Any]
 ) -> None:
     """Baking a rotated hierarchical cell must not open cracks at internal T-junctions."""
     gf.open_store(str(tmp_path / "store.gdsf"))

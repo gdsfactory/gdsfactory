@@ -1,19 +1,20 @@
 """containers.array_polar: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.C import C
+__all__ = ["array_polar"]
 
 
 def array_polar(
-    component="C",
-    n_items=6,
-    radius=50.0,
-    start_angle=0.0,
-    end_angle=360.0,
-    rotate_items=True,
-    add_ports=True,
-):
+    component: gt.ComponentSpecOrComponent = "C",
+    n_items: int = 6,
+    radius: float = 50.0,
+    start_angle: float = 0.0,
+    end_angle: float = 360.0,
+    rotate_items: bool = True,
+    add_ports: bool = True,
+) -> gf.Component:
     """Returns a polar/circular array of components.
 
     Places component refs at equal angular intervals around a circle.

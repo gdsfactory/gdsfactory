@@ -1,0 +1,5057 @@
+{
+  "version": 0,
+  "files": {
+    "bench/bench.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 17,
+        "lineCount": 1
+      }
+    ],
+    "bench/tests/test_stale_extension.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 21,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-project/tests/fixtures/demo/demo/models/circulox/__init__.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 22,
+        "endColumn": 50,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-project/tests/fixtures/demo/demo/models/sax/_sources/attenuator.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-project/tests/fixtures/demo/demo/models/sax/_sources/coupler.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-project/tests/fixtures/demo/demo/models/sax/_sources/phase_shifter.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-project/tests/fixtures/demo/demo/models/sax/_sources/straight.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 10,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-scan/tests/fixtures/fingerprint/fp/__init__.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 0,
+        "endColumn": 28,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-scan/tests/fixtures/fingerprint/fp/cells.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 7,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 6,
+        "endColumn": 13,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 9,
+        "endColumn": 20,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-scan/tests/fixtures/fingerprint/fp/dotted.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 18,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-scan/tests/fixtures/fingerprint/fp/sub/__init__.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 14,
+        "lineCount": 1
+      }
+    ],
+    "crates/gdsf-types/tests/fixtures/oasis/generate.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 11,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "notebooks/all_angle.ipynb": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 36,
+        "endColumn": 49,
+        "lineCount": 1
+      }
+    ],
+    "notebooks/cross_sections.ipynb": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "notebooks/routing-materializers-vs-route-bundle.ipynb": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 11,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 8,
+        "endColumn": 9,
+        "lineCount": 4
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 60,
+        "endColumn": 61,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 63,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 44,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 47,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 17,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/components/bends/test_bends.py": [
+      {
+        "rule": "missing-module-member",
+        "startColumn": 59,
+        "endColumn": 77,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-module-member",
+        "startColumn": 51,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-module-member",
+        "startColumn": 51,
+        "endColumn": 86,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 9,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 9,
+        "endColumn": 5,
+        "lineCount": 6
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 5,
+        "lineCount": 7
+      }
+    ],
+    "ported/tests/components/containers/test_pack_doe.py": [
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 9,
+        "lineCount": 7
+      }
+    ],
+    "ported/tests/components/test_components.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 38,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/components/test_resonator.py": [
+      {
+        "rule": "missing-module-member",
+        "startColumn": 65,
+        "endColumn": 83,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 9,
+        "endColumn": 82,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/components/test_upstream_parity.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 33,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 17,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 16,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 22,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 22,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/conftest.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 9,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/labels/write_test_manifest.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 9,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/read/test_from_yaml_gen_mirror.py": [
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/read/test_import_gds.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "redundant-condition",
+        "startColumn": 11,
+        "endColumn": 12,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/read/test_updk.py": [
+      {
+        "rule": "not-callable",
+        "startColumn": 24,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 67,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/routing/test_route_astar.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 10,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 19,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 50,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/routing/test_route_bundle_on_error_ignore.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 25,
+        "endColumn": 43,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/routing/test_route_single_on_placer_error.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 29,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/routing/test_routing_route_bundle_waypoints.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-module-member",
+        "startColumn": 48,
+        "endColumn": 75,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 5,
+        "lineCount": 3
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 5,
+        "lineCount": 3
+      }
+    ],
+    "ported/tests/technology/test_klayout_tech.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 5,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 5,
+        "lineCount": 5
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 72,
+        "lineCount": 1
+      },
+      {
+        "rule": "unknown-argument",
+        "startColumn": 8,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 5,
+        "lineCount": 5
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 11,
+        "endColumn": 68,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/technology/test_layer_views.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 10,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 10,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 10,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 17,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 24,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 14,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 17,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/technology/test_layerstack.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 17,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 17,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 33,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/technology/test_yaml_utils.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 4,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 4,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 13,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 14,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 14,
+        "endColumn": 39,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_add_ports_helpers.py": [
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 19,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 19,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 19,
+        "endColumn": 9,
+        "lineCount": 7
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 9,
+        "lineCount": 8
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 9,
+        "lineCount": 8
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 32,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 32,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 32,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 32,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 31,
+        "endColumn": 9,
+        "lineCount": 11
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 30,
+        "endColumn": 9,
+        "lineCount": 12
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 81,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 81,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 83,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 82,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 83,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 9,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 9,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 9,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 9,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 17,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 17,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 17,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 12,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_cell.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 14,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 29,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 32,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 32,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 36,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 36,
+        "endColumn": 60,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_component.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 13,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-argument",
+        "startColumn": 8,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-argument",
+        "startColumn": 4,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-argument",
+        "startColumn": 4,
+        "endColumn": 44,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_component_functions.py": [
+      {
+        "rule": "missing-argument",
+        "startColumn": 8,
+        "endColumn": 5,
+        "lineCount": 6
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 29,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 62,
+        "endColumn": 74,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_component_plot.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 15,
+        "endColumn": 39,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_cross_section.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 25,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_cross_section_conversion.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-argument",
+        "startColumn": 4,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 46,
+        "endColumn": 61,
+        "lineCount": 1
+      },
+      {
+        "rule": "unknown-argument",
+        "startColumn": 29,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_diff.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 19,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_doc_redirects.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 9,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 16,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_get_netlist.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-module-member",
+        "startColumn": 39,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 14,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 58,
+        "endColumn": 84,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_kcl.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_path.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 29,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_pdk.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "unknown-argument",
+        "startColumn": 8,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "unknown-argument",
+        "startColumn": 8,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 56,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 24,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 57,
+        "endColumn": 65,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 42,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "ported/tests/test_port_cross_section.py": [
+      {
+        "rule": "unknown-argument",
+        "startColumn": 54,
+        "endColumn": 81,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_cell.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_component.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 14,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 14,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 21,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_fingerprints.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 0,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 19,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 37,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 31,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 27,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "no-matching-overload",
+        "startColumn": 41,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_kcl.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_materializer.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_migration.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 19,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 42,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 38,
+        "endColumn": 59,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_model.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_progress.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_resolve.py": [
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 15,
+        "endColumn": 41,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_routes.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 54,
+        "endColumn": 59,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 32,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 26,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 33,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 22,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 23,
+        "endColumn": 60,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 33,
+        "endColumn": 45,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_session.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_show.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 15,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 13,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_stub.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 25,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_write.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/_xsection.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/add_pins.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 4,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/add_ports.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 31,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 73,
+        "endColumn": 79,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 41,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 43,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/boolean.py": [
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 11,
+        "endColumn": 58,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/bends/_helpers.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 42,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/bends/bend_circular.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 30,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/bends/bend_circular_heater.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 26,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/bends/bend_euler.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 32,
+        "endColumn": 38,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/bends/bend_s.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 44,
+        "endColumn": 58,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/add_fiber_array_optical_south_electrical_north.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 30,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 34,
+        "endColumn": 5,
+        "lineCount": 5
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 19,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 17,
+        "endColumn": 38,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/add_termination.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 30,
+        "endColumn": 40,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/component_sequence.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 60,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 45,
+        "endColumn": 60,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/extension.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 18,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 13,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 13,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 11,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 28,
+        "endColumn": 79,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/pack_doe.py": [
+      {
+        "rule": "not-iterable",
+        "startColumn": 59,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 20,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 13,
+        "endColumn": 59,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 11,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 36,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 16,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 40,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/containers/splitter_tree.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 14,
+        "endColumn": 9,
+        "lineCount": 6
+      }
+    ],
+    "python/gdsfactory/component_functions/couplers/coupler90.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 31,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 12,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 11,
+        "endColumn": 20,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/couplers/coupler_ring.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 43,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/dies/_helpers.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 37,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/dies/die_frame_with_pads.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/filters/terminator_spiral.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 8,
+        "endColumn": 58,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/microfluidics/_helpers.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 19,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/mmis/mmi.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 13,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/mmis/mmi1x2.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 13,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/mmis/mmi2x2.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 13,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/mzis/mzi.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 7,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 61,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 61,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/pads/bump_pad.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 61,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 8,
+        "endColumn": 59,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/pads/pad.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 15,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 11,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 12,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/pcms/cutback_bend.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 33,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 33,
+        "endColumn": 43,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/pcms/greek_cross.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/pcms/version_stamp.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 37,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/rings/ring_crow.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 13,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/rings/ring_double.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 43,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/rings/ring_single.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 43,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/rings/ring_single_array.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 43,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 43,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 15,
+        "endColumn": 88,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 72,
+        "endColumn": 87,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 39,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 39,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 26,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 26,
+        "endColumn": 40,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/shapes/compass.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 65,
+        "endColumn": 82,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 12,
+        "endColumn": 13,
+        "lineCount": 5
+      }
+    ],
+    "python/gdsfactory/component_functions/shapes/nxn.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 52,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/shapes/rect_su_shape.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 56,
+        "endColumn": 61,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/spirals/spiral_heater.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 31,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 23,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 19,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 15,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 15,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/superconductors/optimal_step.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 52,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 64,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 32,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 44,
+        "endColumn": 50,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/vias/via_stack.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 13,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 27,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 27,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 27,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 27,
+        "endColumn": 39,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/vias/via_stack_with_offset.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 18,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "redundant-condition",
+        "startColumn": 7,
+        "endColumn": 11,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/waveguides/straight_heater_doped.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/waveguides/straight_heater_meander.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 62,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/waveguides/straight_heater_meander_doped.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 62,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/component_functions/waveguides/straight_heater_metal.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 15,
+        "endColumn": 30,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/cross_section/pn_junction.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/cross_section/utils.py": [
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 15,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 35,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 49,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 69,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 22,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 29,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 29,
+        "endColumn": 38,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/difftest.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 30,
+        "endColumn": 46,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/export/to_3d.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 15,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 33,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/export/to_gerber.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 55,
+        "endColumn": 62,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/export/to_np.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 61,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/export/to_stl.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 19,
+        "endColumn": 22,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/export/to_svg.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 15,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/gpdk/layer_stack.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 28,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/labels/add_labels.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/name.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 19,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 38,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 62,
+        "endColumn": 73,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/pack.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 82,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/path.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 21,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 24,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "redundant-condition",
+        "startColumn": 30,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 23,
+        "endColumn": 85,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 23,
+        "endColumn": 13,
+        "lineCount": 3
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 62,
+        "endColumn": 81,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 19,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 48,
+        "endColumn": 68,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 30,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 5,
+        "lineCount": 3
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 24,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 40,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 30,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 35,
+        "endColumn": 41,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/port.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 20,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 71,
+        "endColumn": 84,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 32,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 21,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 21,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/read/from_gdspaths.py": [
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 8,
+        "endColumn": 25,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/read/from_yaml.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 46,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "no-matching-overload",
+        "startColumn": 12,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 69,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 55,
+        "endColumn": 74,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 7,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 7,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 18,
+        "endColumn": 28,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_electrical_pads_shortest.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 10,
+        "endColumn": 5,
+        "lineCount": 5
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 16,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 12,
+        "endColumn": 20,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 53,
+        "endColumn": 67,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 22,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_electrical_pads_top.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 16,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 22,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_electrical_pads_top_dc.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 16,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 38,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 32,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 22,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_fiber_array.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 43,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 54,
+        "endColumn": 73,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 10,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 43,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_fiber_single.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 21,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 54,
+        "endColumn": 73,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 29,
+        "endColumn": 9,
+        "lineCount": 3
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 23,
+        "endColumn": 87,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 34,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 23,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 54,
+        "endColumn": 71,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/add_pads.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 16,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 74,
+        "endColumn": 89,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 4,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 43,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/auto_taper.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 43,
+        "endColumn": 50,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/fanout2x2.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/resolve_pins.py": [
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 11,
+        "endColumn": 20,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_astar.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 18,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 41,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 37,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 35,
+        "endColumn": 82,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_bundle.py": [
+      {
+        "rule": "not-iterable",
+        "startColumn": 35,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 35,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 15,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 30,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 29,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 49,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 27,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 27,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 19,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 63,
+        "endColumn": 73,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 13,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 13,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 17,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_bundle_all_angle.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 43,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 41,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 49,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 47,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 59,
+        "endColumn": 72,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 33,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 21,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 42,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_dubins.py": [
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 23,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 23,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 33,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 33,
+        "endColumn": 41,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_fiber_array.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 26,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 26,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 43,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 10,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 23,
+        "endColumn": 44,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 56,
+        "endColumn": 77,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 21,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 24,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 15,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 15,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-operator",
+        "startColumn": 17,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 26,
+        "endColumn": 37,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_ports_to_side.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 23,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/route_single.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 39,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 30,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 40,
+        "endColumn": 53,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 63,
+        "endColumn": 67,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 69,
+        "endColumn": 77,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 29,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 31,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 37,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 15,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 22,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 29,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 52,
+        "endColumn": 71,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 41,
+        "endColumn": 46,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/routing/utils.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 17,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 16,
+        "endColumn": 27,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/schematic.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 13,
+        "lineCount": 3
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 41,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 41,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 41,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 41,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 11,
+        "endColumn": 35,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/serialization.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 26,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 28,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/snap.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 21,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 26,
+        "endColumn": 27,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/symbols.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 25,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 11,
+        "endColumn": 18,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/technology/layer_map.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 12,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/technology/layer_stack.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 0,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 0,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 0,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 0,
+        "endColumn": 18,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/technology/layer_views.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 0,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/technology/materials.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 40,
+        "endColumn": 44,
+        "lineCount": 1
+      }
+    ],
+    "python/gdsfactory/technology/source.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 34,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 30,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 38,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "scripts/check_notebooks.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 7,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "import-not-found",
+        "startColumn": 5,
+        "endColumn": 13,
+        "lineCount": 1
+      }
+    ],
+    "scripts/docs-check-exec.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 24,
+        "lineCount": 1
+      }
+    ],
+    "scripts/gen_migration_docs.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 68,
+        "endColumn": 85,
+        "lineCount": 1
+      },
+      {
+        "rule": "no-matching-overload",
+        "startColumn": 39,
+        "endColumn": 57,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 63,
+        "endColumn": 76,
+        "lineCount": 1
+      },
+      {
+        "rule": "no-matching-overload",
+        "startColumn": 38,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 45,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 72,
+        "endColumn": 85,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 49,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 61,
+        "endColumn": 75,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 64,
+        "endColumn": 81,
+        "lineCount": 1
+      }
+    ],
+    "scripts/ledger_mirror.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 34,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 48,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 51,
+        "endColumn": 66,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 61,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 30,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 53,
+        "lineCount": 1
+      }
+    ],
+    "scripts/triage.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "lost-keyword-for-regular-parameter",
+        "startColumn": 12,
+        "endColumn": 59,
+        "lineCount": 1
+      }
+    ],
+    "tests/components/bends/test_bend_conformance.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 34,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 44,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 46,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 46,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 14,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "tests/components/test_extension.py": [
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 46,
+        "endColumn": 69,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_add_ports_markers.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_bundle_separation.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_cross_section_compat.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 32,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_gdsf.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 11,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 19,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 11,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 66,
+        "endColumn": 76,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 78,
+        "endColumn": 87,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 63,
+        "endColumn": 73,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 75,
+        "endColumn": 84,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 28,
+        "endColumn": 57,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 15,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 29,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 8,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 24,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 14,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 42,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 15,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-parameter-default",
+        "startColumn": 27,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_get_netlist_yaml3.py": [
+      {
+        "rule": "too-many-positional-arguments",
+        "startColumn": 23,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_get_netlist_yaml4.py": [
+      {
+        "rule": "too-many-positional-arguments",
+        "startColumn": 23,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_get_netlist_yaml5.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "too-many-positional-arguments",
+        "startColumn": 23,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_init_reexports.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 24,
+        "endColumn": 41,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_instance_labels_and_arrays.py": [
+      {
+        "rule": "invalid-explicit-return",
+        "startColumn": 11,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 8,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 27,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_materializers.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 19,
+        "endColumn": 28,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 31,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 45,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 54,
+        "endColumn": 61,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 41,
+        "endColumn": 44,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 46,
+        "endColumn": 49,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_migration.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 11,
+        "endColumn": 30,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_off_grid_persistence.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 28,
+        "endColumn": 41,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 26,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 47,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 67,
+        "endColumn": 81,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 67,
+        "endColumn": 81,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 72,
+        "endColumn": 74,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 76,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 30,
+        "endColumn": 69,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 30,
+        "endColumn": 69,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 30,
+        "endColumn": 69,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 59,
+        "endColumn": 72,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 41,
+        "endColumn": 54,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_pads_args.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 28,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_path_core.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 22,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 25,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 13,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 13,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 13,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 13,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 60,
+        "endColumn": 75,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 60,
+        "endColumn": 75,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 27,
+        "endColumn": 35,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_pdk.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 8,
+        "endColumn": 18,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 13,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_port_utils_args.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_release_scripts.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 49,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_routed_connectivity.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 55,
+        "endColumn": 78,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 20,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 35,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_show_connectivity.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 26,
+        "endColumn": 50,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 22,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 15,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_snap.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 35,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "tests/test_tech_materials.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 34,
+        "endColumn": 44,
+        "lineCount": 1
+      }
+    ],
+    "upstream/worker.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 11,
+        "endColumn": 25,
+        "lineCount": 1
+      }
+    ]
+  }
+}

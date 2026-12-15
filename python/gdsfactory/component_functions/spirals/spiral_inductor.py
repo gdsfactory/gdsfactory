@@ -1,11 +1,14 @@
 """spirals.spiral_inductor: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["CHUNK", "spiral_inductor"]
 
 # A whole spiral is one polygon far past the GDSII record's 65531-byte body, so
 # the band is drawn in chunks that share each joint's cap angle: the same angle
@@ -14,8 +17,13 @@ CHUNK = 2000
 
 
 def spiral_inductor(
-    width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer="M1"
-):
+    width: float = 3.0,
+    pitch: float = 3.0,
+    turns: int = 16,
+    outer_diameter: float = 800,
+    tail: float = 50.0,
+    layer: gt.LayerSpec = "M1",
+) -> gf.Component:
     """Polygonal spiral inductor.
 
     Args:
@@ -40,7 +48,7 @@ def spiral_inductor(
     points = [(0.0, 0.0)]
     heading = 0.0
 
-    def append(segment):
+    def append(segment: Any) -> None:
         """`segment` points, drawn from the origin heading +x, turned to begin
         at the running `heading` and moved to the path's end."""
         nonlocal points
@@ -58,10 +66,10 @@ def spiral_inductor(
     heading += 90.0
     append(geometry.straight_points(tail))
 
-    def segment_angle(first, second):
+    def segment_angle(first: Any, second: Any) -> float:
         return math.degrees(math.atan2(second[1] - first[1], second[0] - first[0]))
 
-    def boundary_angle(index):
+    def boundary_angle(index: int) -> float:
         """The heading a chunk's cap at `index` is square to: its incoming
         tangent, or the outgoing one at the path's first point."""
         if index == 0:
@@ -82,7 +90,7 @@ def spiral_inductor(
             ports=None,
         )
 
-    def port_angle(degrees):
+    def port_angle(degrees: Any) -> float:
         """The closing tangent is exactly +x but the accumulated heading leaves
         a float residue, which `% 360` turns into ~360: snap the noise away."""
         return round(degrees, 9) % 360

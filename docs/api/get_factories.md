@@ -10,7 +10,7 @@
 def get_cells(modules: Any, ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False) -> Annotated[dict[str, ComponentFactory], MirrorTypeDivergence('gdsfactory10 returns dict[str, ComponentFactory] (no separate ComponentAllAngleFactory)')]
 ```
 
-*Source: [`python/gdsfactory/get_factories.py:92`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L92)*
+*Source: [`python/gdsfactory/get_factories.py:96`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L96)*
 
 The cell functions in a module or modules, as gdsfactory9's.
 
@@ -39,7 +39,7 @@ len(get_cells([gf.components]))
 def get_cells_from_dict(cells: dict[str, Callable[..., Any]]) -> dict[str, Callable[..., Component]]
 ```
 
-*Source: [`python/gdsfactory/get_factories.py:147`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L147)*
+*Source: [`python/gdsfactory/get_factories.py:151`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L151)*
 
 The valid cell functions in a dict, as gdsfactory9's.
 
@@ -65,7 +65,7 @@ list(get_cells_from_dict({"custom_wg": custom_wg, "other": 42}))
 def is_cell(func: Any, ignore_non_decorated: bool = False, ignore_underscored: bool = True, ignore_partials: bool = False, name: str = '') -> bool
 ```
 
-*Source: [`python/gdsfactory/get_factories.py:36`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L36)*
+*Source: [`python/gdsfactory/get_factories.py:40`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/get_factories.py#L40)*
 
 Whether a function is a gdsfactory10 cell, as gdsfactory9's ``is_cell``.
 

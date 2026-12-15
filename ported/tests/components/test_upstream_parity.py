@@ -42,6 +42,7 @@ import pathlib
 import sys
 import tempfile
 import warnings
+from typing import Any
 
 import pytest
 
@@ -49,7 +50,7 @@ pytest.importorskip("hypothesis")
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "upstream"))
-import upstream  # noqa: E402
+import upstream
 
 if not upstream.available():
     pytest.skip(
@@ -142,13 +143,13 @@ ADVISORY: dict[str, str] = {}
 DIVERGENCES: dict[str, str] = {}
 
 
-def _floats(lo, hi, places=3):
+def _floats(lo: float, hi: float, places: int = 3) -> Any:
     return st.floats(
         min_value=lo, max_value=hi, allow_nan=False, allow_infinity=False
     ).map(lambda v: round(v, places))
 
 
-def _specs(*names):
+def _specs(*names: Any) -> Any:
     return st.sampled_from(list(names))
 
 
@@ -212,12 +213,12 @@ _CASES = {
 }
 
 
-def _params(name):
+def _params(name: Any) -> Any:
     """The local factory's signature (the mirror guarantees it is gdsfactory9's)."""
     return inspect.signature(getattr(gf.components, name)).parameters
 
 
-def _numeric_params(name):
+def _numeric_params(name: Any) -> Any:
     """The numeric parameters with a nonzero default.
 
     A zero default is a sentinel (``npoints=0`` means "sample the path"), not a
@@ -236,7 +237,7 @@ def _numeric_params(name):
     return out
 
 
-def _draw_kwargs(name, data):
+def _draw_kwargs(name: Any, data: dict[str, Any]) -> Any:
     """A few numeric defaults nudged: 0.6x-1.5x for a float, half-to-double for
     an int. Nothing is drawn for a cell with no such parameter."""
     params = _numeric_params(name)
@@ -267,7 +268,7 @@ def _draw_kwargs(name, data):
     return kwargs
 
 
-def _ports_up(ports):
+def _ports_up(ports: list[gf.Port]) -> Any:
     out = []
     for port in ports:
         center = port["center"]
@@ -283,14 +284,14 @@ def _ports_up(ports):
     return sorted(out)
 
 
-def _ports_local(component):
+def _ports_local(component: gf.Component) -> Any:
     return sorted(
         (p.name, p.x, p.y, float(p.orientation), float(p.width))
         for p in component.ports
     )
 
 
-def _ports_close(up, local):
+def _ports_close(up: Any, local: Any) -> bool:
     if [p[0] for p in up] != [p[0] for p in local]:
         return False
     for a, b in zip(up, local):
@@ -301,14 +302,14 @@ def _ports_close(up, local):
     return True
 
 
-def _write_gdsf(component, path):
+def _write_gdsf(component: gf.Component, path: Any) -> None:
     from gdsfactory import _store
     from gdsfactory._gdsf import write_gds
 
     write_gds(_store(), [component], str(path))
 
 
-def _translate(name, up_kwargs):
+def _translate(name: Any, up_kwargs: Any) -> Any:
     """gdsfactory9 kwargs -> local kwargs, mapping `layer`/`width` to `cross_section`."""
     params = _params(name)
     translated = {k: v for k, v in up_kwargs.items() if k in params}
@@ -326,7 +327,7 @@ def _translate(name, up_kwargs):
     return translated
 
 
-def _compare(name, up_kwargs):
+def _compare(name: Any, up_kwargs: Any) -> Any:
     local_kwargs = _translate(name, up_kwargs)
     try:
         up = upstream.build(
@@ -355,7 +356,7 @@ def _compare(name, up_kwargs):
     max_examples=SWEEP_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
 )
 @given(data=st.data())
-def test_upstream_parity(data):
+def test_upstream_parity(data: dict[str, Any]) -> None:
     """A random cell from the whole library, a few arguments nudged."""
     name = data.draw(st.sampled_from(ALL_CELLS), label="cell")
     up_kwargs = _draw_kwargs(name, data)
@@ -373,7 +374,7 @@ _SPEC_CELLS = tuple(name for name in _CASES if name not in _TIME_DEPENDENT)
     max_examples=TABLE_EXAMPLES, deadline=None, suppress_health_check=list(HealthCheck)
 )
 @given(data=st.data())
-def test_upstream_parity_specs(name, data):
+def test_upstream_parity_specs(name: Any, data: dict[str, Any]) -> None:
     """The spec swaps (`bend`, `bend180`, `s_bend`) a numeric draw cannot reach."""
     if SELECTED:
         pytest.skip("GDSF_PARITY_CELLS: only the selected cells are swept")
@@ -383,7 +384,7 @@ def test_upstream_parity_specs(name, data):
     _record(name, up_kwargs, _compare(name, up_kwargs))
 
 
-def _record(name, up_kwargs, outcome):
+def _record(name: Any, up_kwargs: Any, outcome: Any) -> None:
     if outcome == "diverged":
         SLIVERS.add(name)
     elif outcome in ("both-reject", "upstream-reject"):
@@ -392,7 +393,7 @@ def _record(name, up_kwargs, outcome):
         DIVERGENCES.setdefault(name, f"{up_kwargs}: {outcome}")
 
 
-def test_parity_warnings():
+def test_parity_warnings() -> None:
     """Slivers and gdsfactory9-only rejections are reported, not failed."""
     if SLIVERS:
         warnings.warn(
@@ -405,7 +406,7 @@ def test_parity_warnings():
         warnings.warn(f"{name}: {outcome} (tolerated)", UserWarning, stacklevel=1)
 
 
-def test_parity_divergences():
+def test_parity_divergences() -> None:
     """Every real divergence the run drew, reported at once."""
     assert not DIVERGENCES, "parity divergences:\n" + "\n".join(
         f"  {name}: {detail}" for name, detail in sorted(DIVERGENCES.items())

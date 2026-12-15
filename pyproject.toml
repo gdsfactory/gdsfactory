@@ -43,6 +43,7 @@ dev = [
     "shapely>=2",
     "toolz>=0.12",
     "trimesh>=4",
+    "ty==1.4.0",
 ]
 
 [tool.maturin]
@@ -53,6 +54,22 @@ features = ["pyo3/extension-module"]
 [tool.ruff]
 # Keep local formatting consistent with the pre-commit hook.
 extend-exclude = ["vendor", "python/gdsfactory/_gdsf.pyi"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "I", "ANN", "RUF100"]
+# Dynamic metadata and the Python/Rust boundary explicitly use Any.
+ignore = ["ANN401"]
+
+[tool.ty]
+# Track individual outstanding diagnostics rather than switching off rules.
+baseline = "ty-baseline.json"
+
+[tool.ty.environment]
+root = ["python", "bench", "scripts", "upstream", "crates/gdsf-project/tests/fixtures/demo", "."]
+python-version = "3.12"
+
+[tool.ty.src]
+exclude = ["vendor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

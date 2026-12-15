@@ -1,14 +1,21 @@
 """spirals.spiral_archimedes: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.spirals._helpers import _edges, _polygon, _theta
+
+__all__ = ["spiral_archimedes"]
 
 
 def spiral_archimedes(
-    width=1.0, n_turns=5, separation=2.0, angle_resolution=2.0, layer="WG"
-):
+    width: float = 1.0,
+    n_turns: int = 5,
+    separation: float = 2.0,
+    angle_resolution: float = 2.0,
+    layer: gt.LayerSpec = "WG",
+) -> "gf.Component":
     """Returns an Archimedes spiral: r = (separation + width) / (2 * pi) * theta.
 
     Args:

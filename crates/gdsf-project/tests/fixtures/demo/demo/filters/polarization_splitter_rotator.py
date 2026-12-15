@@ -1,29 +1,19 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import (
-    add_clockwise,
-    bezier,
-    transition_sweep,
-)
-from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import (
-    coupler_straight_asymmetric,
-)
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell
 def polarization_splitter_rotator(
-    width_taper_in=(0.54, 0.69, 0.83),
-    length_taper_in=(4.0, 44.0),
-    width_coupler=(0.9, 0.404),
-    length_coupler=7.0,
-    gap=0.15,
-    width_out=0.54,
-    length_out=14.33,
-    dy=5.0,
+    width_taper_in: tuple[float, ...] = (0.54, 0.69, 0.83),
+    length_taper_in: tuple[float, float] = (4.0, 44.0),
+    width_coupler: tuple[float, float] = (0.9, 0.404),
+    length_coupler: float = 7.0,
+    gap: float = 0.15,
+    width_out: float = 0.54,
+    length_out: float = 14.33,
+    dy: float = 5.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns polarization splitter rotator.
 
     "Novel concept for ultracompact polarization splitter-rotator
@@ -69,8 +59,11 @@ def polarization_splitter_rotator(
 
 @gf.cell(symbol="sbend")
 def polarization_splitter_rotator_bend(
-    length_out=14.33, dy=5.0, width1=0.404, width2=0.54
-):
+    length_out: float = 14.33,
+    dy: float = 5.0,
+    width1: float = 0.404,
+    width2: float = 0.54,
+) -> gf.Component:
     """`polarization_splitter_rotator`'s S-bend: a 201-point Bezier whose
     width grows linearly with its length from `width1` to `width2`.
 

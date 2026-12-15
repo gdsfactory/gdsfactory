@@ -1,27 +1,24 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.quantum._helpers import _place
-from gdsfactory.component_functions.shapes.circle import circle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.quantum.transmon import _junction_and_links
+__all__ = ["transmon", "transmon_circular"]
 
 
 @gf.cell
 def transmon(
-    pad_width=200.0,
-    pad_height=100.0,
-    pad_gap=6.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    island_width=10.0,
-    island_height=4.0,
-    layer_metal="WG",
-    layer_junction="SLAB150",
-    layer_island="WG",
-    port_type="electrical",
-):
+    pad_width: float = 200.0,
+    pad_height: float = 100.0,
+    pad_gap: float = 6.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    island_width: float = 10.0,
+    island_height: float = 4.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_junction: gt.LayerSpec = "SLAB150",
+    layer_island: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a transmon qubit with Josephson junction.
 
     A transmon qubit consists of two capacitor pads connected by a Josephson junction.
@@ -65,16 +62,16 @@ def transmon(
 
 @gf.cell
 def transmon_circular(
-    pad_radius=100.0,
-    pad_gap=6.0,
-    junction_width=0.15,
-    junction_height=0.3,
-    island_radius=5.0,
-    layer_metal="WG",
-    layer_junction="SLAB150",
-    layer_island="WG",
-    port_type="electrical",
-):
+    pad_radius: float = 100.0,
+    pad_gap: float = 6.0,
+    junction_width: float = 0.15,
+    junction_height: float = 0.3,
+    island_radius: float = 5.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_junction: gt.LayerSpec = "SLAB150",
+    layer_island: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a circular transmon qubit with Josephson junction.
 
     A circular variant of the transmon qubit with circular capacitor pads.

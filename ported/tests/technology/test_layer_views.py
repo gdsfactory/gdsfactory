@@ -1,23 +1,20 @@
-import pytest as _pytest
-
-
 import pathlib
 import xml.etree.ElementTree as ET
 
 import pytest
-from pydantic_extra_types.color import Color
 
 # gdsfactory10 re-models the layer views: `LayerView` takes no `color`,
 # so the classes are the module's own and the tests below carry the skip.
-from gdsfactory.technology import LayerStack, LayerMap  # noqa: F401
+from gdsfactory.technology import LayerStack
+from pydantic_extra_types.color import Color
 
 
-class LayerViews:  # noqa: D101
+class LayerViews:
     def __init__(self, *args: object, **kwargs: object) -> None:
         pass
 
 
-class LayerView:  # noqa: D101
+class LayerView:
     def __init__(self, **kwargs: object) -> None:
         self.kwargs = kwargs
 

@@ -1,20 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-closed")
 def ring_asymmetric(
-    radius=10.0,
-    length_x=2.0,
-    length_y=4.0,
-    straight="straight",
-    bend="bend_circular",
+    radius: float = 10.0,
+    length_x: float = 2.0,
+    length_y: float = 4.0,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """An asymmetric ring with straight waveguides between the bends.
 
     Args:
@@ -42,16 +39,16 @@ def ring_asymmetric(
 
 @gf.cell(symbol="ring-double")
 def ring_crow(
-    gaps=(0.2, 0.2, 0.2, 0.2),
-    radius=(10.0, 10.0, 10.0),
-    bends=None,
-    ring_cross_sections=None,
-    length_x=0.0,
-    lengths_y=(0.0, 0.0, 0.0),
-    input_straight_cross_section=None,
-    output_straight_cross_section=None,
+    gaps: tuple[float, ...] = (0.2, 0.2, 0.2, 0.2),
+    radius: tuple[float, ...] = (10.0, 10.0, 10.0),
+    bends: tuple[gt.ComponentSpecOrComponent, ...] | None = None,
+    ring_cross_sections: tuple[gf.cross_section.CrossSectionSpec, ...] | None = None,
+    length_x: float = 0.0,
+    lengths_y: tuple[float, ...] = (0.0, 0.0, 0.0),
+    input_straight_cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    output_straight_cross_section: gf.cross_section.CrossSectionSpec | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Coupled ring resonators.
 
     Args:

@@ -1,14 +1,13 @@
+import pathlib
 from typing import Any
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-
-import gdsfactory as gf
 from gdsfactory.component import (
     container,
     ensure_tuple_of_tuples,
 )
-from gdsfactory.gpdk import LAYER
 from gdsfactory.pdk import get_layer
 
 
@@ -574,7 +573,7 @@ def test_component_all_angle_add_port() -> None:
         )
 
 
-def test_component_write_gds(tmp_path) -> None:
+def test_component_write_gds(tmp_path: pathlib.Path) -> None:
     c = gf.Component(name="test_component_all_angle_write_gds")
 
     with pytest.warns(UserWarning, match="gdspath and gdsdir have both been specified"):

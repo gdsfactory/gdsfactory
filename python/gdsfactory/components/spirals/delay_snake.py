@@ -1,21 +1,20 @@
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_euler import bend_euler180
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["delay_snake"]
 
 
 @gf.cell(symbol="sbend")
 def delay_snake(
-    length=1600.0,
-    length0=0.0,
-    length2=0.0,
-    n=2,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    width=None,
-    bend180="bend_euler180",
-):
+    length: float = 1600.0,
+    length0: float = 0.0,
+    length2: float = 0.0,
+    n: int = 2,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    width: float | None = None,
+    bend180: gt.ComponentSpecOrComponent = "bend_euler180",
+) -> gf.Component:
     r"""Returns Snake with a starting bend and 180 bends.
 
     Args:

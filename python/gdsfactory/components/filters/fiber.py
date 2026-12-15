@@ -1,16 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.circle import circle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["fiber"]
 
 
 @gf.cell
 def fiber(
-    core_diameter=10.0,
-    cladding_diameter=125.0,
-    layer_core="WG",
-    layer_cladding="WGCLAD",
-):
+    core_diameter: float = 10.0,
+    cladding_diameter: float = 125.0,
+    layer_core: gt.LayerSpec = "WG",
+    layer_cladding: gt.LayerSpec = "WGCLAD",
+) -> gf.Component:
     """Returns a fiber.
 
     Args:

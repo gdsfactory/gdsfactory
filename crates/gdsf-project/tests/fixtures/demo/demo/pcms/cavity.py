@@ -1,18 +1,16 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers.coupler import coupler
-from gdsfactory.component_functions.filters.dbr import dbr
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def cavity(
-    length=0.1,
-    gap=0.2,
+    length: float = 0.1,
+    gap: float = 0.2,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    component="dbr",
-    coupler="coupler",
-):
+    component: gt.ComponentSpecOrComponent = "dbr",
+    coupler: gt.ComponentSpecOrComponent = "coupler",
+) -> gf.Component:
     r"""Returns  cavity from a coupler and a mirror.
 
     connects the W0 port of the mirror to E1 and W1 coupler ports

@@ -4,11 +4,13 @@ arguments, as gdsfactory10 takes them. Expected values come from gdsfactory 9.51
 from __future__ import annotations
 
 import os
+import pathlib
 import warnings
-
-import pytest
+from collections.abc import Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 from gdsfactory.get_netlist import (
     CountedNamer,
@@ -21,7 +23,7 @@ from gdsfactory.read.import_gds import import_gds, import_gds_multiple_top_cells
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
@@ -75,7 +77,7 @@ def test_a_shared_net_is_not_policed() -> None:
 
 
 @pytest.mark.parametrize("namer", [SmartNamer, CountedNamer])
-def test_instance_namer_names_as_gdsfactory(namer) -> None:
+def test_instance_namer_names_as_gdsfactory(namer: Any) -> None:
     netlist = get_netlist(
         _chain(3), instance_namer=namer(function_namer), on_dangling_port="ignore"
     )
@@ -96,7 +98,7 @@ def test_component_namer_function_namer_gives_the_leaf() -> None:
 
 
 def test_serialization_max_digits_rounds_settings() -> None:
-    def lengths(length, **kwargs):
+    def lengths(length: float, **kwargs: Any) -> list[Any]:
         c = gf.Component()
         c << gf.components.straight(length=length)
         netlist = get_netlist(c, on_dangling_port="ignore", **kwargs)
@@ -150,7 +152,7 @@ def test_get_netlist_recursive_takes_the_netlist_namer() -> None:
     assert list(netlists) == ["top"]
 
 
-def _two_top_cells(tmp_path) -> str:
+def _two_top_cells(tmp_path: pathlib.Path) -> str:
     path = os.fspath(tmp_path / "two.gds")
     gf.write_gds(
         [gf.components.straight(length=10), gf.components.mzi(delta_length=10)], path
@@ -158,13 +160,17 @@ def _two_top_cells(tmp_path) -> str:
     return path
 
 
-def test_import_gds_with_several_top_cells_needs_a_cellname(tmp_path) -> None:
+def test_import_gds_with_several_top_cells_needs_a_cellname(
+    tmp_path: pathlib.Path,
+) -> None:
     path = _two_top_cells(tmp_path)
     with pytest.raises(ValueError, match="GDS file has multiple top cells"):
         import_gds(path)
 
 
-def test_import_gds_multiple_top_cells_reads_only_top_cells(tmp_path) -> None:
+def test_import_gds_multiple_top_cells_reads_only_top_cells(
+    tmp_path: pathlib.Path,
+) -> None:
     path = _two_top_cells(tmp_path)
     cells = import_gds_multiple_top_cells(path)
     assert len(cells) == 2
@@ -174,11 +180,11 @@ def test_import_gds_multiple_top_cells_reads_only_top_cells(tmp_path) -> None:
         import_gds_multiple_top_cells(path, cellnames=["nope"])
 
 
-def test_import_gds_runs_post_process(tmp_path) -> None:
+def test_import_gds_runs_post_process(tmp_path: pathlib.Path) -> None:
     path = _two_top_cells(tmp_path)
     top = sorted(import_gds_multiple_top_cells(path))[0]
 
-    def mark(component):
+    def mark(component: gf.Component) -> None:
         component.info["pp"] = 1
 
     assert import_gds(path, cellname=top, post_process=[mark]).info["pp"] == 1
@@ -187,7 +193,9 @@ def test_import_gds_runs_post_process(tmp_path) -> None:
 
 
 @pytest.mark.parametrize("name", ["rename_duplicated_cells", "skip_new_cells"])
-def test_import_gds_drops_the_klayout_conflict_options(tmp_path, name) -> None:
+def test_import_gds_drops_the_klayout_conflict_options(
+    tmp_path: pathlib.Path, name: Any
+) -> None:
     path = _two_top_cells(tmp_path)
     top = sorted(import_gds_multiple_top_cells(path))[0]
     with pytest.warns(GdsfDivergenceWarning, match=name):
@@ -196,7 +204,6 @@ def test_import_gds_drops_the_klayout_conflict_options(tmp_path, name) -> None:
 
 def test_clean_value_json_none_digits_cleans_float_noise_only() -> None:
     import numpy as np
-
     from gdsfactory.serialization import clean_value_json
 
     cleaned = clean_value_json(

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
@@ -17,6 +18,22 @@ from typing import Any
 
 from gdsfactory._migration import mirrors
 from gdsfactory.serialization import clean_value_json
+
+__all__ = [
+    "assert_first_letters_are_different",
+    "clean_name",
+    "clean_value",
+    "component_type_to_name",
+    "dict2hash",
+    "dict2name",
+    "get_component_name",
+    "get_instance_name_from_alias",
+    "get_instance_name_from_label",
+    "get_name_short",
+    "join_first_letters",
+    "print_first_letters_warning",
+    "test_clean_name",
+]
 
 
 def assert_first_letters_are_different(**kwargs: Any) -> None:
@@ -90,7 +107,7 @@ def clean_name(
     )
 
 
-def clean_value(value):
+def clean_value(value: Any) -> str:
     """A value's cleaned, string form, as gdsfactory9's."""
     return str(clean_value_json(value))
 
@@ -98,7 +115,7 @@ def clean_value(value):
 component_type_to_name = {"phidl": "phidl"}
 
 
-def dict2hash(**kwargs):
+def dict2hash(**kwargs: Any) -> str:
     """A hash of the kwargs' names and cleaned values, as gdsfactory9's."""
     ignore_from_name = kwargs.pop("ignore_from_name", [])
     digest = hashlib.sha256()
@@ -108,7 +125,7 @@ def dict2hash(**kwargs):
     return digest.hexdigest()
 
 
-def dict2name(prefix="", **kwargs):
+def dict2name(prefix: str = "", **kwargs: Any) -> str:
     """A name from a dict, as gdsfactory9's."""
     ignore_from_name = kwargs.pop("ignore_from_name", [])
     kv = []
@@ -122,7 +139,7 @@ def dict2name(prefix="", **kwargs):
     return clean_name(prefix + "_".join(kv))
 
 
-def get_component_name(component_type, *args, **kwargs):
+def get_component_name(component_type: Any, *args: Any, **kwargs: Any) -> str:
     """A concatenated `Key_Value` name, as gdsfactory9's."""
     name = component_type + "_".join([clean_value(a) for a in args])
     for key, value in component_type_to_name.items():
@@ -215,7 +232,7 @@ def get_instance_name_from_label(
     name = getattr(reference, "name", None) or reference.cell.name
     text = clean_name(f"{name}_{x}_{y}")
 
-    def parts(label):
+    def parts(label: str) -> Any:
         if isinstance(label, tuple):
             label_text, lx, ly, label_layer, datatype = label
             return str(label_text), (lx, ly), (label_layer, datatype)

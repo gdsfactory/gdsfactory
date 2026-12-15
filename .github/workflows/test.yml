@@ -49,6 +49,9 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Rebuild the extension and test the Python SDK
         run: uv run --locked --reinstall-package gdsfactory pytest
+      - name: Type-check Python and notebooks
+        if: matrix.python-version == '3.12'
+        run: uv run --locked ty check
 
   pre-commit:
     runs-on: ubuntu-latest

@@ -1,25 +1,24 @@
 """filters.terminator: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers.taper_cross_section import (
-    taper_cross_section,
-)
 from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["terminator"]
 
 
 def terminator(
-    length=50.0,
-    tapered_width=0.2,
-    doping_layers=("NPP",),
-    doping_offset=1.0,
-    cross_section="strip",
-    cross_section_input=None,
-    cross_section_tip=None,
+    length: float | None = 50.0,
+    tapered_width: float = 0.2,
+    doping_layers: tuple[str] = ("NPP",),
+    doping_offset: float = 1.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_input: gf.cross_section.CrossSectionSpec | None = None,
+    cross_section_tip: gf.cross_section.CrossSectionSpec | None = None,
     *,
-    taper_cross_section,
-):
+    taper_cross_section: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns doped taper to terminate waveguides.
 
     Args:

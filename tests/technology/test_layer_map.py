@@ -1,7 +1,6 @@
 import pathlib
 
 import pytest
-
 from gdsfactory.technology.layer_map import lyp_to_dataclass
 
 

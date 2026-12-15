@@ -1,27 +1,29 @@
-import math
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.xsections import heater_metal, strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["straight_heater_meander"]
 
 
 @gf.cell(symbol="straight-meander-heater")
 def straight_heater_meander(
-    length=300.0,
-    spacing=2.0,
+    length: float = 300.0,
+    spacing: float = 2.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    heater_width=2.5,
-    extension_length=15.0,
-    layer_heater="HEATER",
-    radius=0.0,
-    via_stack="via_stack_heater_mtop",
-    port_orientation1=-1.0,
-    port_orientation2=-1.0,
-    heater_taper_length=10.0,
-    straight_widths=(),
-    taper_length=10.0,
-    n=3,
-):
+    heater_width: float = 2.5,
+    extension_length: float = 15.0,
+    layer_heater: gt.LayerSpec = "HEATER",
+    radius: float | None = 0.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    port_orientation1: float | None = -1.0,
+    port_orientation2: float | None = -1.0,
+    heater_taper_length: float = 10.0,
+    straight_widths: Sequence[float] = (),
+    taper_length: float = 10.0,
+    n: int | None = 3,
+) -> gf.Component:
     """Returns a meander based heater.
 
     based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,

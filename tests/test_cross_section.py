@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from functools import partial
 
-import pytest
-from hypothesis import given
-from hypothesis import strategies as st
-
 import gdsfactory as gf
+import pytest
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.gpdk import LAYER
+from hypothesis import given
+from hypothesis import strategies as st
 
 
 @given(

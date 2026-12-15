@@ -21,6 +21,8 @@ import shutil
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 
+__all__ = ["copy", "make_link", "remove_path_or_dir"]
+
 removed(
     "gdsfactory.install",
     "clone_or_update_repository",

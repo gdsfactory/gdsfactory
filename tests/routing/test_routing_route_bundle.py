@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory import Port
 from gdsfactory.component import Component
 from gdsfactory.routing.route_bundle import route_bundle

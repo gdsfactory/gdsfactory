@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import numpy as np
 from hypothesis import given
 from hypothesis import strategies as st
-
-import gdsfactory as gf
 
 # ---------------------------------------------------------------------------
 # Hypothesis strategies

@@ -1,12 +1,14 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import linspace
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def ellipse(radii=(10.0, 5.0), angle_resolution=2.5, layer="WG"):
+def ellipse(
+    radii: tuple[float, float] = (10.0, 5.0),
+    angle_resolution: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns ellipse component.
 
     Args:

@@ -1,29 +1,32 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["mzit", "mzit_lattice"]
 
 
 @gf.cell(symbol="mzi-folded")
 def mzit(
-    w0=0.5,
-    w1=0.45,
-    w2=0.55,
-    dy=2.0,
-    delta_length=10.0,
-    length=1.0,
-    coupler_length1=5.0,
-    coupler_length2=10.0,
-    coupler_gap1=0.2,
-    coupler_gap2=0.3,
-    taper="taper",
-    taper_length=5.0,
-    bend90="bend_euler",
-    straight="straight",
-    coupler1="coupler",
-    coupler2="coupler",
+    w0: float = 0.5,
+    w1: float = 0.45,
+    w2: float = 0.55,
+    dy: float = 2.0,
+    delta_length: float = 10.0,
+    length: float = 1.0,
+    coupler_length1: float = 5.0,
+    coupler_length2: float = 10.0,
+    coupler_gap1: float = 0.2,
+    coupler_gap2: float = 0.3,
+    taper: gt.ComponentSpecOrComponent = "taper",
+    taper_length: float = 5.0,
+    bend90: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+    coupler1: gt.ComponentSpecOrComponent = "coupler",
+    coupler2: gt.ComponentSpecOrComponent = "coupler",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     r"""Mzi tolerant to fabrication variations.
 
     based on Yufei Xing thesis
@@ -102,11 +105,11 @@ def mzit(
 
 @gf.cell(symbol="mzi-folded")
 def mzit_lattice(
-    coupler_lengths=(10.0, 20.0),
-    coupler_gaps=(0.2, 0.3),
-    delta_lengths=(10.0,),
-    mzi="mzit",
-):
+    coupler_lengths: Sequence[float] = (10.0, 20.0),
+    coupler_gaps: Sequence[float] = (0.2, 0.3),
+    delta_lengths: Sequence[float] = (10.0,),
+    mzi: gt.ComponentSpecOrComponent = "mzit",
+) -> gf.Component:
     r"""Mzi fab tolerant lattice filter.
 
     Args:

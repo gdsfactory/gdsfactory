@@ -1,20 +1,20 @@
 """pcms.litho_steps: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.texts.text import text
+__all__ = ["litho_steps"]
 
 
 def litho_steps(
-    line_widths=(1.0, 2.0, 4.0, 8.0, 16.0),
-    line_spacing=10.0,
-    height=100.0,
-    layer="WG",
+    line_widths: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0, 16.0),
+    line_spacing: float = 10.0,
+    height: float = 100.0,
+    layer: gt.LayerSpec = "WG",
     *,
-    rectangle,
-    text,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+    text: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Positive + negative tone linewidth test.
 
     used for lithography resolution test patterning

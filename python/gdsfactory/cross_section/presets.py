@@ -6,19 +6,18 @@ cross-sections.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from gdsfactory.typings import Floats, IOPorts, LayerSpec, LayerSpecs, PathType
 
 
-from gdsfactory._migration import mirrors  # noqa: F401
-
 from typing import Any
 
+from gdsfactory._migration import mirrors
 from gdsfactory._stub import stub
-
 from gdsfactory.cross_section.base import (
     CrossSection,
     Sections,
@@ -30,6 +29,30 @@ from gdsfactory.cross_section.utils import (
     cross_section,
     xsection,
 )
+
+__all__ = [
+    "gs",
+    "gsg",
+    "heater_metal",
+    "l_with_trenches",
+    "metal1",
+    "metal2",
+    "metal3",
+    "metal_routing",
+    "nitride",
+    "npp",
+    "radius_nitride",
+    "radius_rib",
+    "rib",
+    "rib2",
+    "rib_bbox",
+    "rib_with_trenches",
+    "slot",
+    "strip",
+    "strip_nitride_tip",
+    "strip_no_ports",
+    "strip_rib_tip",
+]
 
 radius_nitride = 20
 radius_rib = 20
@@ -911,7 +934,7 @@ def metal1(
     name: str | None = None,
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
@@ -984,7 +1007,7 @@ def metal2(
     name: str | None = None,
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
@@ -1057,7 +1080,7 @@ def metal3(
     name: str | None = None,
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
@@ -1107,7 +1130,7 @@ def metal3(
 
 
 @stub(reason="needs: port")
-def strip_no_ports(*args, **kwargs):
+def strip_no_ports(*args: Any, **kwargs: Any) -> None:
     """gdsfactory9's ``strip_no_ports``; a gdsfactory10 profile carries no port names (they belong to ``extrude``)."""
 
 
@@ -1207,7 +1230,7 @@ def heater_metal(
     name: str | None = None,
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "electrical",
 ) -> CrossSection:
     """Return Metal Strip cross_section.
@@ -1280,7 +1303,7 @@ def npp(
     name: str | None = None,
     kcl: Any = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     domain: Annotated[str, MirrorAdded] = "optical",
 ) -> CrossSection:
     """Return Doped NPP cross_section.

@@ -5,15 +5,17 @@ The `@mirrors` declaration on `gdsfactory.cell` accepts and drops every gdsfacto
 call. Runs under `just python-test`.
 """
 
+import pathlib
 import warnings
+from typing import Any
 
 import gdsfactory as gf
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
-def _cell(**kwargs):
+def _cell(**kwargs: Any) -> Any:
     @gf.cell(**kwargs)
-    def made(length=1.0):
+    def made(length: "float" = 1.0) -> gf.Component:
         component = gf.Component("made")
         component.add_rectangle((1, 0), 0, 0, length, 1.0)
         return component
@@ -21,7 +23,7 @@ def _cell(**kwargs):
     return made
 
 
-def test_kfactory_mechanic_is_ignored_with_one_warning(tmp_path):
+def test_kfactory_mechanic_is_ignored_with_one_warning(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -34,7 +36,7 @@ def test_kfactory_mechanic_is_ignored_with_one_warning(tmp_path):
     assert made() is not None
 
 
-def test_removed_port_arguments_warn_with_their_reason(tmp_path):
+def test_removed_port_arguments_warn_with_their_reason(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     for argument, reason in (
         ("snap_ports", "snapping happens when GDS is written"),
@@ -53,7 +55,7 @@ def test_removed_port_arguments_warn_with_their_reason(tmp_path):
         assert made() is not None
 
 
-def test_typo_warns(tmp_path):
+def test_typo_warns(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -63,13 +65,13 @@ def test_typo_warns(tmp_path):
     assert "lenght" in str(caught[0].message)
 
 
-def test_honored_arguments_do_not_warn(tmp_path):
+def test_honored_arguments_do_not_warn(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
         @gf.cell
-        def bare(length=1.0):
+        def bare(length: "float" = 1.0) -> None:
             return None
 
         @gf.cell(
@@ -78,7 +80,7 @@ def test_honored_arguments_do_not_warn(tmp_path):
             tags=("bends",),
             basename="b",
         )
-        def full(length=1.0):
+        def full(length: "float" = 1.0) -> None:
             return None
 
     assert [str(w.message) for w in caught] == []

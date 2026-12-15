@@ -9,10 +9,13 @@ column and row to its own children.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from typing import Literal
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         Anchor,
@@ -31,7 +34,15 @@ from gdsfactory._migration import mirrors
 __all__ = ["grid", "grid_with_text"]
 
 
-def _anchor(reference, name):
+@overload
+def _anchor(reference: _gdsf.Instance, name: Anchor) -> tuple[float, float]: ...
+
+
+@overload
+def _anchor(reference: _gdsf.Instance, name: str) -> tuple[float, float] | float: ...
+
+
+def _anchor(reference: _gdsf.Instance, name: str) -> tuple[float, float] | float:
     """The point `name` of `reference`'s bounding box, as kfactory's `SizeInfo`.
 
     `name` is one of `center`/`cc`, `sw`, `nw`, `se`, `ne`, `cw`, `ce`, `sc`,
@@ -65,7 +76,9 @@ def _anchor(reference, name):
     return points[name]
 
 
-def _alignment(reference, align_x, align_y):
+def _alignment(
+    reference: _gdsf.Instance, align_x: str, align_y: str
+) -> tuple[float, float]:
     """The move that puts `reference`'s aligned bbox point on the origin."""
     match align_x:
         case "xmin":
@@ -89,8 +102,16 @@ def _alignment(reference, align_x, align_y):
 
 
 def _place_grid(
-    c, components, spacing, shape, align_x, align_y, rotation, mirror, flex
-):
+    c: _gdsf.Component,
+    components: Sequence[_gdsf.Component],
+    spacing: Spacing | float,
+    shape: tuple[int, int] | None,
+    align_x: str,
+    align_y: str,
+    rotation: int,
+    mirror: bool,
+    flex: bool,
+) -> list[_gdsf.Instance]:
     """Place `components` in `c` as kfactory's `grid`/`flexgrid`; the references in order.
 
     `shape` is `(rows, columns)`, filled row by row; it must hold every
@@ -117,7 +138,7 @@ def _place_grid(
         references.append(reference)
     columns = shape[1] if shape is not None else max(len(references), 1)
 
-    def cell(index):
+    def cell(index: int) -> tuple[int, int]:
         return index % columns, index // columns
 
     if not flex:

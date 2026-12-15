@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
-from gdsfactory.get_netlist import PortCenterMatcher, SmartPortMatcher, legacy_namer
+import pytest
+from gdsfactory.get_netlist import legacy_namer
 
 
 def test_netlist_simple() -> None:

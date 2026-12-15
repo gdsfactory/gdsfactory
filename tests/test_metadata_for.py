@@ -3,28 +3,30 @@
 Runs under `just python-test`.
 """
 
+import pathlib
 import warnings
+from typing import Any
 
 import gdsfactory as gf
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
-def _cell():
+def _cell() -> Any:
     @gf.cell(tags=["a"], basename="demo_mmi")
-    def demo_mmi():
+    def demo_mmi() -> gf.Component:
         return gf.Component("demo_mmi")
 
     return demo_mmi
 
 
-def test_metadata_for_extracts_tags_and_warns(tmp_path):
+def test_metadata_for_extracts_tags_and_warns(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     mmi = _cell()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
         @gf.kcl.metadata_for(mmi.cell_name)
-        def mmi_metadata():
+        def mmi_metadata() -> dict[str, Any]:
             return {
                 "tags": ["b"],
                 "models": [{"name": "m"}],
@@ -47,18 +49,18 @@ def test_metadata_for_extracts_tags_and_warns(tmp_path):
     assert mmi.cell_name in gf.factories_by_tag("b")
 
 
-def test_metadata_for_direct_call_and_provider_error(tmp_path):
+def test_metadata_for_direct_call_and_provider_error(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     mmi = _cell()
 
-    def provider():
+    def provider() -> dict[str, Any]:
         return {"tags": ["c"]}
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert gf.kcl.metadata_for(mmi.cell_name, provider) is provider
 
-        def boom():
+        def boom() -> None:
             raise RuntimeError("kaboom")
 
         gf.kcl.metadata_for(mmi.cell_name, boom)
@@ -67,13 +69,13 @@ def test_metadata_for_direct_call_and_provider_error(tmp_path):
     assert any("provider raised" in str(w.message) for w in caught)
 
 
-def test_no_provider_for_a_missing_cell_warns(tmp_path):
+def test_no_provider_for_a_missing_cell_warns(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
         @gf.kcl.metadata_for("not.declared.anywhere")
-        def metadata():
+        def metadata() -> dict[str, Any]:
             return {"tags": ["x"]}
 
     assert len(caught) == 1

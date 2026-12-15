@@ -1,35 +1,33 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["mmi_tapered"]
 
 
 @gf.cell(symbol="mmi1x2")
 def mmi_tapered(
-    inputs=1,
-    outputs=2,
-    width=0.0,
-    width_taper_in=2.0,
-    length_taper_in=1.0,
-    width_taper_out=0.0,
-    length_taper_out=0.0,
-    width_taper=1.0,
-    length_taper=10.0,
-    length_taper_start=0.0,
-    length_taper_end=0.0,
-    length_mmi=5.5,
-    width_mmi=5.0,
-    width_mmi_inner=0.0,
-    gap_input_tapers=0.25,
-    gap_output_tapers=0.25,
+    inputs: int = 1,
+    outputs: int = 2,
+    width: float | None = 0.0,
+    width_taper_in: float = 2.0,
+    length_taper_in: float = 1.0,
+    width_taper_out: float | None = 0.0,
+    length_taper_out: float | None = 0.0,
+    width_taper: float = 1.0,
+    length_taper: float = 10.0,
+    length_taper_start: float | None = 0.0,
+    length_taper_end: float | None = 0.0,
+    length_mmi: float = 5.5,
+    width_mmi: float = 5.0,
+    width_mmi_inner: float | None = 0.0,
+    gap_input_tapers: float = 0.25,
+    gap_output_tapers: float = 0.25,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    taper="taper",
-    input_positions=None,
-    output_positions=None,
-):
+    taper: gt.ComponentSpecOrComponent = "taper",
+    input_positions: list[float] | None = None,
+    output_positions: list[float] | None = None,
+) -> gf.Component:
     """Mxn MultiMode Interferometer (MMI).
 
     This is jut a more general version of the mmi component.

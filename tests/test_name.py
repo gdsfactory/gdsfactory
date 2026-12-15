@@ -8,7 +8,6 @@ the specified behaviors directly.
 from types import SimpleNamespace
 
 import pytest
-
 from gdsfactory.name import (
     assert_first_letters_are_different,
     clean_name,

@@ -1,11 +1,16 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_s import bend_s
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["splitter_chain"]
 
 
 @gf.cell
-def splitter_chain(columns=3, splitter="mmi1x2", bend="bend_s"):
+def splitter_chain(
+    columns: int = 3,
+    splitter: gt.ComponentSpecOrComponent = "mmi1x2",
+    bend: gt.ComponentSpecOrComponent = "bend_s",
+) -> gf.Component:
     """Chain of splitters.
 
     Args:

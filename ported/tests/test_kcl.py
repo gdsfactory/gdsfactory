@@ -1,8 +1,6 @@
 from typing import ClassVar
 
 import pytest
-
-
 from gdsfactory import _kcl
 
 

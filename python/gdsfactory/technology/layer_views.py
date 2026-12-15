@@ -56,7 +56,6 @@ def test_load_lyp() -> None:
     """
     import pathlib
     import tempfile
-
     import xml.etree.ElementTree as ET
 
     root = ET.Element("layer-properties")

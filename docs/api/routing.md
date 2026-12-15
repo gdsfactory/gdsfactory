@@ -7,7 +7,7 @@
 ## `gdsfactory.routing.add_electrical_pads_shortest.add_electrical_pads_shortest`
 
 ```python
-def add_electrical_pads_shortest(component: ComponentSpec = 'wire_straight', pad: ComponentSpec = 'pad', pad_port_spacing: float = 50.0, pad_size: Size | None = None, select_ports: PortsFactory = None, port_names: Strs | None = None, port_orientation: AngleInDegrees = 90, layer: LayerSpec = 'M3') -> Component
+def add_electrical_pads_shortest(component: ComponentSpec = 'wire_straight', pad: ComponentSpec = 'pad', pad_port_spacing: float = 50.0, pad_size: Size | None = None, select_ports: PortsFactory | None = None, port_names: Strs | None = None, port_orientation: AngleInDegrees = 90, layer: LayerSpec = 'M3') -> Component
 ```
 
 *Source: [`python/gdsfactory/routing/add_electrical_pads_shortest.py:24`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_electrical_pads_shortest.py#L24)*
@@ -40,10 +40,10 @@ c.plot()
 ## `gdsfactory.routing.add_electrical_pads_top.add_electrical_pads_top`
 
 ```python
-def add_electrical_pads_top(component: ComponentSpec, direction: Literal['top', 'right'] = 'top', spacing: Float2 = (0.0, 100.0), pad_array: ComponentSpec = 'pad_array', select_ports: SelectPorts = None, port_names: Strs | None = None, layer: LayerSpec = 'MTOP') -> Component
+def add_electrical_pads_top(component: ComponentSpec, direction: Literal['top', 'right'] = 'top', spacing: Float2 = (0.0, 100.0), pad_array: ComponentSpec = 'pad_array', select_ports: SelectPorts | None = None, port_names: Strs | None = None, layer: LayerSpec = 'MTOP') -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_electrical_pads_top.py:18`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_electrical_pads_top.py#L18)*
+*Source: [`python/gdsfactory/routing/add_electrical_pads_top.py:19`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_electrical_pads_top.py#L19)*
 
 A component with its electrical ports routed to a pad array, as gdsfactory9's.
 
@@ -73,10 +73,10 @@ c.plot()
 ## `gdsfactory.routing.add_electrical_pads_top_dc.add_electrical_pads_top_dc`
 
 ```python
-def add_electrical_pads_top_dc(component: ComponentSpec, spacing: Float2 = (0.0, 100.0), pad_array: ComponentSpec = 'pad_array270', select_ports: SelectPorts = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', route_width: Annotated[float | None, MirrorAdded] = None, start_straight_length: Annotated[float, MirrorAdded] = 0.0, end_straight_length: Annotated[float, MirrorAdded] = 0.0, separation: Annotated[float, MirrorAdded] = 3.0, sort_ports: Annotated[bool, MirrorAdded] = False, auto_taper: Annotated[bool, MirrorAdded] = False, taper: Annotated[ComponentSpec | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = (), waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
+def add_electrical_pads_top_dc(component: ComponentSpec, spacing: Float2 = (0.0, 100.0), pad_array: ComponentSpec = 'pad_array270', select_ports: SelectPorts | None = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', route_width: Annotated[float | None, MirrorAdded] = None, start_straight_length: Annotated[float, MirrorAdded] = 0.0, end_straight_length: Annotated[float, MirrorAdded] = 0.0, separation: Annotated[float, MirrorAdded] = 3.0, sort_ports: Annotated[bool, MirrorAdded] = False, auto_taper: Annotated[bool, MirrorAdded] = False, taper: Annotated[ComponentSpec | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = (), waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_electrical_pads_top_dc.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_electrical_pads_top_dc.py#L44)*
+*Source: [`python/gdsfactory/routing/add_electrical_pads_top_dc.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_electrical_pads_top_dc.py#L47)*
 
 A component with its electrical ports routed to a top pad array, as gdsfactory9's.
 
@@ -152,10 +152,10 @@ c.plot()
 ## `gdsfactory.routing.add_fiber_array`
 
 ```python
-def add_fiber_array(component: ComponentSpec = 'straight', grating_coupler: ComponentSpecOrList = 'grating_coupler_te', gc_port_name: str = 'o1', select_ports: PortsFactory = None, cross_section: CrossSectionSpec = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, mirror_grating_coupler: bool = False, pitch: Annotated[float, MirrorAdded] = 127.0, with_loopback: Annotated[bool, MirrorAdded] = True, fanout_length: Annotated[Any, MirrorAdded] = None, bend: Annotated[str, MirrorAdded] = 'bend_euler', straight: Annotated[str, MirrorAdded] = 'straight', excluded_ports: Annotated[Sequence[Port] | None, MirrorAdded] = None, max_y0_optical: Annotated[Any, MirrorAdded] = None, with_loopback_inside: Annotated[bool, MirrorAdded] = True, straight_separation: Annotated[float, MirrorAdded] = 6.0, straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0, nb_optical_ports_lines: Annotated[int, MirrorAdded] = 1, force_manhattan: Annotated[bool, MirrorAdded] = False, grating_indices: Annotated[list[int] | None, MirrorAdded] = None, gc_port_name_fiber: Annotated[str, MirrorAdded] = 'o2', gc_rotation: Annotated[int, MirrorAdded] = -90, x_grating_offset: Annotated[float, MirrorAdded] = 0.0, port_names: Annotated[Strs | None, MirrorAdded] = None, radius: Annotated[float | None, MirrorAdded] = None, radius_loopback: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str, MirrorAdded] = 'optical', route_width: Annotated[float | None, MirrorAdded] = None, auto_taper: Annotated[bool, MirrorAdded] = True, waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = None, avoid_component_bbox: Annotated[bool, MirrorAdded] = True, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
+def add_fiber_array(component: ComponentSpec = 'straight', grating_coupler: ComponentSpecOrList = 'grating_coupler_te', gc_port_name: str = 'o1', select_ports: PortsFactory | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, mirror_grating_coupler: bool = False, pitch: Annotated[float, MirrorAdded] = 127.0, with_loopback: Annotated[bool, MirrorAdded] = True, fanout_length: Annotated[Any, MirrorAdded] = None, bend: Annotated[str, MirrorAdded] = 'bend_euler', straight: Annotated[str, MirrorAdded] = 'straight', excluded_ports: Annotated[Sequence[Port] | None, MirrorAdded] = None, max_y0_optical: Annotated[Any, MirrorAdded] = None, with_loopback_inside: Annotated[bool, MirrorAdded] = True, straight_separation: Annotated[float, MirrorAdded] = 6.0, straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0, nb_optical_ports_lines: Annotated[int, MirrorAdded] = 1, force_manhattan: Annotated[bool, MirrorAdded] = False, grating_indices: Annotated[list[int] | None, MirrorAdded] = None, gc_port_name_fiber: Annotated[str, MirrorAdded] = 'o2', gc_rotation: Annotated[int, MirrorAdded] = -90, x_grating_offset: Annotated[float, MirrorAdded] = 0.0, port_names: Annotated[Strs | None, MirrorAdded] = None, radius: Annotated[float | None, MirrorAdded] = None, radius_loopback: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str, MirrorAdded] = 'optical', route_width: Annotated[float | None, MirrorAdded] = None, auto_taper: Annotated[bool, MirrorAdded] = True, waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = None, avoid_component_bbox: Annotated[bool, MirrorAdded] = True, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_fiber_array.py:34`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_fiber_array.py#L34)*
+*Source: [`python/gdsfactory/routing/add_fiber_array.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_fiber_array.py#L35)*
 
 A component with a south fiber array, as `gf.routing.add_fiber_array`.
 
@@ -244,10 +244,10 @@ c.plot()
 ## `gdsfactory.routing.add_fiber_single`
 
 ```python
-def add_fiber_single(component: ComponentSpec = 'straight', grating_coupler: ComponentSpecOrList = 'grating_coupler_te', gc_port_name: str = 'o1', gc_port_name_fiber: str = 'o2', select_ports: SelectPorts = None, cross_section: CrossSectionSpec = None, input_port_names: Sequence[str] | None = None, pitch: float = 70.0, with_loopback: bool = True, loopback_spacing: float = 100.0, straight: ComponentSpec = 'straight', mirror_grating_coupler: bool = False, bend: Annotated[ComponentSpec, MirrorAdded] = 'bend_euler', fanout_length: Annotated[float | None, MirrorAdded] = None, max_y0_optical: Annotated[Any, MirrorAdded] = None, with_loopback_inside: Annotated[bool, MirrorAdded] = True, straight_separation: Annotated[float, MirrorAdded] = 6.0, straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0, nb_optical_ports_lines: Annotated[int, MirrorAdded] = 1, force_manhattan: Annotated[bool, MirrorAdded] = False, excluded_ports: Annotated[list[str] | None, MirrorAdded] = None, grating_indices: Annotated[list[int] | None, MirrorAdded] = None, gc_rotation: Annotated[int, MirrorAdded] = -90, x_grating_offset: Annotated[float, MirrorAdded] = 0.0, radius: Annotated[float | None, MirrorAdded] = None, radius_loopback: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str, MirrorAdded] = 'optical', route_width: Annotated[float | None, MirrorAdded] = None, start_straight_length: Annotated[float, MirrorAdded] = 0.0, end_straight_length: Annotated[float, MirrorAdded] = 0.0, auto_taper: Annotated[bool, MirrorAdded] = True, waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = None, avoid_component_bbox: Annotated[bool, MirrorAdded] = True, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
+def add_fiber_single(component: ComponentSpec = 'straight', grating_coupler: ComponentSpecOrList = 'grating_coupler_te', gc_port_name: str = 'o1', gc_port_name_fiber: str = 'o2', select_ports: SelectPorts | None = None, cross_section: CrossSectionSpec | None = None, input_port_names: Sequence[str] | None = None, pitch: float = 70.0, with_loopback: bool = True, loopback_spacing: float = 100.0, straight: ComponentSpec = 'straight', mirror_grating_coupler: bool = False, bend: Annotated[ComponentSpec, MirrorAdded] = 'bend_euler', fanout_length: Annotated[float | None, MirrorAdded] = None, max_y0_optical: Annotated[Any, MirrorAdded] = None, with_loopback_inside: Annotated[bool, MirrorAdded] = True, straight_separation: Annotated[float, MirrorAdded] = 6.0, straight_to_grating_spacing: Annotated[float, MirrorAdded] = 5.0, nb_optical_ports_lines: Annotated[int, MirrorAdded] = 1, force_manhattan: Annotated[bool, MirrorAdded] = False, excluded_ports: Annotated[list[str] | None, MirrorAdded] = None, grating_indices: Annotated[list[int] | None, MirrorAdded] = None, gc_rotation: Annotated[int, MirrorAdded] = -90, x_grating_offset: Annotated[float, MirrorAdded] = 0.0, radius: Annotated[float | None, MirrorAdded] = None, radius_loopback: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str, MirrorAdded] = 'optical', route_width: Annotated[float | None, MirrorAdded] = None, start_straight_length: Annotated[float, MirrorAdded] = 0.0, end_straight_length: Annotated[float, MirrorAdded] = 0.0, auto_taper: Annotated[bool, MirrorAdded] = True, waypoints: Annotated[Coordinates | None, MirrorAdded] = None, steps: Annotated[Sequence[Step] | None, MirrorAdded] = None, bboxes: Annotated[BoundingBoxes | None, MirrorAdded] = None, avoid_component_bbox: Annotated[bool, MirrorAdded] = True, start_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, end_angles: Annotated[float | Sequence[float] | None, MirrorAdded] = None, layer_label: Annotated[LayerSpec | None, MirrorAdded] = None, show_waypoints: Annotated[bool, MirrorAdded] = False, layer_marker: Annotated[LayerSpec | None, MirrorAdded] = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_fiber_single.py:62`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_fiber_single.py#L62)*
+*Source: [`python/gdsfactory/routing/add_fiber_single.py:65`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_fiber_single.py#L65)*
 
 A component with a grating coupler at each side, as `gf.routing.add_fiber_single`.
 
@@ -337,10 +337,10 @@ c.plot()
 ## `gdsfactory.routing.add_pads.add_pads_bot`
 
 ```python
-def add_pads_bot(component: ComponentSpec = 'interdigitated_electrodes', select_ports: SelectPorts = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', pad_port_name: str = 'e1', pad: ComponentSpec = 'pad_rectangular', bend: ComponentSpec = None, straight_separation: float = 15.0, pad_pitch: float = 100.0, port_type: str = 'electrical', allow_width_mismatch: bool = True, fanout_length: float | None = None, route_width: float | None = None, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = False, auto_taper: bool = True, straight: str = 'straight', max_y0_optical: Any = None, with_loopback_inside: bool = True, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: Sequence[Port] | None = None, grating_indices: Any = None, gc_rotation: int = -90, x_grating_offset: float = 0.0, radius: float | None = None, radius_loopback: Any = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: Any = None, steps: Any = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
+def add_pads_bot(component: ComponentSpec = 'interdigitated_electrodes', select_ports: SelectPorts | None = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', pad_port_name: str = 'e1', pad: ComponentSpec = 'pad_rectangular', bend: ComponentSpec | None = None, straight_separation: float = 15.0, pad_pitch: float = 100.0, port_type: str = 'electrical', allow_width_mismatch: bool = True, fanout_length: float | None = None, route_width: float | None = None, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = False, auto_taper: bool = True, straight: str = 'straight', max_y0_optical: Any = None, with_loopback_inside: bool = True, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: Sequence[Port] | None = None, grating_indices: Any = None, gc_rotation: int = -90, x_grating_offset: float = 0.0, radius: float | None = None, radius_loopback: Any = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: Any = None, steps: Any = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_pads.py:56`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_pads.py#L56)*
+*Source: [`python/gdsfactory/routing/add_pads.py:57`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_pads.py#L57)*
 
 A component with its ports connected to bottom pads, as gdsfactory9's.
 
@@ -418,10 +418,10 @@ Returns:
 ## `gdsfactory.routing.add_pads.add_pads_top`
 
 ```python
-def add_pads_top(component: ComponentSpec = 'interdigitated_electrodes', select_ports: SelectPorts = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', pad_port_name: str = 'e1', pad: ComponentSpec = 'pad_rectangular', bend: ComponentSpec = None, straight_separation: float = 15.0, pad_pitch: float = 100.0, port_type: str = 'electrical', allow_width_mismatch: bool = True, fanout_length: float | None = None, route_width: float | None = 0, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = False, auto_taper: bool = True, straight: str = 'straight', max_y0_optical: Any = None, with_loopback_inside: bool = True, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: Sequence[Port] | None = None, grating_indices: Any = None, gc_rotation: int = -90, x_grating_offset: float = 0.0, radius: float | None = None, radius_loopback: Any = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: Any = None, steps: Any = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
+def add_pads_top(component: ComponentSpec = 'interdigitated_electrodes', select_ports: SelectPorts | None = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'metal_routing', pad_port_name: str = 'e1', pad: ComponentSpec = 'pad_rectangular', bend: ComponentSpec | None = None, straight_separation: float = 15.0, pad_pitch: float = 100.0, port_type: str = 'electrical', allow_width_mismatch: bool = True, fanout_length: float | None = None, route_width: float | None = 0, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = False, auto_taper: bool = True, straight: str = 'straight', max_y0_optical: Any = None, with_loopback_inside: bool = True, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: Sequence[Port] | None = None, grating_indices: Any = None, gc_rotation: int = -90, x_grating_offset: float = 0.0, radius: float | None = None, radius_loopback: Any = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: Any = None, steps: Any = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/add_pads.py:278`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_pads.py#L278)*
+*Source: [`python/gdsfactory/routing/add_pads.py:279`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/add_pads.py#L279)*
 
 A component with its ports connected to top pads, as gdsfactory9's.
 
@@ -497,7 +497,7 @@ Returns:
 def add_auto_tapers(component: Component, ports: Ports, cross_section: CrossSectionSpec, layer_transitions: LayerTransitions | None = None) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/routing/auto_taper.py:52`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L52)*
+*Source: [`python/gdsfactory/routing/auto_taper.py:62`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L62)*
 
 Add tapers to the ports of a component, as gdsfactory9's.
 
@@ -533,7 +533,7 @@ c.plot()
 def auto_taper_to_cross_section(component: Component, port: Port, cross_section: CrossSectionSpec, layer_transitions: LayerTransitions | None = None) -> Port
 ```
 
-*Source: [`python/gdsfactory/routing/auto_taper.py:127`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L127)*
+*Source: [`python/gdsfactory/routing/auto_taper.py:137`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L137)*
 
 Taper a port to a cross-section, as gdsfactory9's.
 
@@ -564,7 +564,7 @@ round(p.width, 3)
 def support_nets(func: RoutingStrategy) -> RoutingStrategy
 ```
 
-*Source: [`python/gdsfactory/routing/factories.py:18`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/factories.py#L18)*
+*Source: [`python/gdsfactory/routing/factories.py:20`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/factories.py#L20)*
 
 Adapt a `ports1`/`ports2` bundle router to also accept schematic nets.
 
@@ -589,7 +589,7 @@ callable(router)
 ## `gdsfactory.routing.fanout2x2`
 
 ```python
-def fanout2x2(component: ComponentSpec = 'mmi2x2', port_spacing: float = 20.0, bend_length: float | None = None, npoints: int = 101, select_ports: PortsFactory = None, cross_section: CrossSectionSpec = None, port1: str = 'o1', port2: str = 'o2', port3: str = 'o3', port4: str = 'o4') -> 'gdsfactory.Component'
+def fanout2x2(component: ComponentSpec = 'mmi2x2', port_spacing: float = 20.0, bend_length: float | None = None, npoints: int = 101, select_ports: PortsFactory | None = None, cross_section: CrossSectionSpec | None = None, port1: str = 'o1', port2: str = 'o2', port3: str = 'o3', port4: str = 'o4') -> gf.Component
 ```
 
 *Source: [`python/gdsfactory/routing/fanout2x2.py:25`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/fanout2x2.py#L25)*
@@ -683,7 +683,7 @@ p1, p2 = resolve_pins([s.ports["o1"]], [s.ports["o2"]])
 def astar_grid(blocked: NDArray[np.bool_], start_node: tuple[int, int], end_node: tuple[int, int]) -> list[tuple[int, int]]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L47)*
+*Source: [`python/gdsfactory/routing/route_astar.py:70`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L70)*
 
 A shortest Manhattan grid path, as gdsfactory9's ``astar_grid``.
 
@@ -713,7 +713,7 @@ len(astar_grid(grid, (0, 0), (4, 4)))
 def count_bends(waypoints: Annotated[Sequence[Coordinate], MirrorTypeDivergence("gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]")]) -> int
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:128`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L128)*
+*Source: [`python/gdsfactory/routing/route_astar.py:151`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L151)*
 
 The number of direction changes along a polyline, as gdsfactory9's.
 
@@ -741,7 +741,7 @@ count_bends([(0, 0), (10, 0), (10, 10), (20, 10)])
 def get_route_bend_count(route: Route) -> int
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:530`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L530)*
+*Source: [`python/gdsfactory/routing/route_astar.py:562`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L562)*
 
 The number of 90° bends in a route, as gdsfactory9's.
 
@@ -766,7 +766,7 @@ get_route_bend_count([(0, 0), (10, 0), (10, 10), (20, 10)])
 def nearest_open_node(node: tuple[int, int], blocked: NDArray[np.bool_]) -> tuple[int, int]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1026`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1026)*
+*Source: [`python/gdsfactory/routing/route_astar.py:1058`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1058)*
 
 The closest unblocked grid node (local BFS), as gdsfactory9's.
 
@@ -792,7 +792,7 @@ nearest_open_node((2, 2), grid)
 def path_from_nodes(blocked_grid: NDArray[np.bool_] | None, start_node: tuple[int, int], end_node: tuple[int, int]) -> list[tuple[int, int]]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1071`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1071)*
+*Source: [`python/gdsfactory/routing/route_astar.py:1103`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1103)*
 
 The grid path between two nodes of a blocked grid, as gdsfactory9's.
 
@@ -824,10 +824,10 @@ len(path_from_nodes(grid, (0, 0), (3, 3)))
 ## `gdsfactory.routing.route_astar.route_astar`
 
 ```python
-def route_astar(component: Component, port1: Port, port2: Port, resolution: float = 1, avoid_layers: Sequence[LayerSpec] | None = None, distance: float = 8, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec = None, radius: Annotated[float | None, MirrorAdded] = None) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
+def route_astar(component: Component, port1: Port, port2: Port, resolution: float = 1, avoid_layers: Sequence[LayerSpec] | None = None, distance: float = 8, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec | None = None, radius: Annotated[float | None, MirrorAdded] = None) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:780`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L780)*
+*Source: [`python/gdsfactory/routing/route_astar.py:812`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L812)*
 
 An A* router that picks the fewest-bend route, as gdsfactory9's.
 
@@ -864,10 +864,10 @@ c.plot()
 ## `gdsfactory.routing.route_astar.route_astar_single`
 
 ```python
-def route_astar_single(component: Component, port1: Port, port2: Port, resolution: float = 1, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec = None, G: Annotated[Any, MirrorTypeDivergence('gdsfactory10 does not depend on networkx')] = None, x: NDArray[np.number[Any]] | None = None, y: NDArray[np.number[Any]] | None = None, start_node: tuple[int, int] | None = None, end_node: tuple[int, int] | None = None, blocked_grid: NDArray[np.bool_] | None = None) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
+def route_astar_single(component: Component, port1: Port, port2: Port, resolution: float = 1, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec | None = None, G: Annotated[Any, MirrorTypeDivergence('gdsfactory10 does not depend on networkx')] = None, x: NDArray[np.number[Any]] | None = None, y: NDArray[np.number[Any]] | None = None, start_node: tuple[int, int] | None = None, end_node: tuple[int, int] | None = None, blocked_grid: NDArray[np.bool_] | None = None) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:677`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L677)*
+*Source: [`python/gdsfactory/routing/route_astar.py:709`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L709)*
 
 A single A* route between two ports, as gdsfactory9's.
 
@@ -920,10 +920,10 @@ c.plot()
 ## `gdsfactory.routing.route_astar.route_astar_waypoints`
 
 ```python
-def route_astar_waypoints(*, port1: Port, port2: Port, resolution: float, G: Annotated[Any, MirrorRemoved('gdsfactory10 does not depend on networkx — it builds the graph itself')] = None, blocked_grid: NDArray[np.bool_] | None = None, x: NDArray[np.number[Any]] = None, y: NDArray[np.number[Any]] = None, start_node: tuple[int, int] = None, end_node: tuple[int, int] = None) -> Annotated[list[Coordinate], MirrorTypeDivergence("gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]")]
+def route_astar_waypoints(*, port1: Port, port2: Port, resolution: float, G: Annotated[Any, MirrorRemoved('gdsfactory10 does not depend on networkx — it builds the graph itself')] = None, blocked_grid: NDArray[np.bool_] | None = None, x: NDArray[np.number[Any]] | None = None, y: NDArray[np.number[Any]] | None = None, start_node: tuple[int, int] | None = None, end_node: tuple[int, int] | None = None) -> Annotated[list[Coordinate], MirrorTypeDivergence("gdsfactory10 returns list[Coordinate] tuples instead of gdsfactory9's list[kdb.DPoint]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:561`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L561)*
+*Source: [`python/gdsfactory/routing/route_astar.py:593`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L593)*
 
 The waypoints of an A* route, as gdsfactory9's.
 
@@ -979,7 +979,7 @@ len(pts)
 def simplify_path(waypoints: Coordinates, tolerance: float) -> list[Coordinate]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1110`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1110)*
+*Source: [`python/gdsfactory/routing/route_astar.py:1142`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1142)*
 
 Douglas-Peucker-simplified waypoints, as gdsfactory9's.
 
@@ -1001,10 +1001,10 @@ simplify_path([(0, 0), (5, 0.01), (10, 0), (10, 10)], tolerance=0.1)
 ## `gdsfactory.routing.route_bundle`
 
 ```python
-def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | None = None, ports2: Port | Ports | list[Pin] | None = None, *, config: Annotated[Any, MirrorAdded] = None, bend: ComponentSpec = None, straight: ComponentSpec = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_bundle(component: Component, ports1: Port | Ports | list[Pin] | None = None, ports2: Port | Ports | list[Pin] | None = None, *, config: Annotated[Any, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), sort_ports: bool = False, layer_label: LayerSpec | None = None, port1: Annotated[Port | None, MirrorAlternative('ports1')] = None, port2: Annotated[Port | None, MirrorAlternative('ports2')] = None, waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:347`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L347)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:380`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L380)*
 
 Route a bundle of port pairs, as `gf.routing.route_bundle`.
 
@@ -1087,7 +1087,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1043`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1043)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1091`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1091)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1115,7 +1115,7 @@ get_min_spacing([a.ports["o2"], a.ports["o3"]], [a.ports["o2"], a.ports["o3"]])
 def route_bundle_all_angle(component: ComponentSpec, ports1: list[Port], ports2: list[Port], backbone: Coordinates | None = None, separation: list[float] | float = 3.0, straight: CellAllAngleSpec = 'straight_all_angle', bend: CellAllAngleSpec = 'bend_euler_all_angle', bend_ports: tuple[str, str] = ('o1', 'o2'), straight_ports: tuple[str, str] = ('o1', 'o2'), cross_section: CrossSectionSpec | None = None) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle_all_angle.py:375`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle_all_angle.py#L375)*
+*Source: [`python/gdsfactory/routing/route_bundle_all_angle.py:398`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle_all_angle.py#L398)*
 
 Route a bundle of ports to another with non-manhattan ports, as gdsfactory9's.
 
@@ -1166,7 +1166,7 @@ c.plot()
 def route_bundle_electrical(component: Component, ports1: Port | Ports | list[Pin] | None, ports2: Port | Ports | list[Pin] | None = None, *, layer: Annotated[LayerSpec | None, MirrorAlternative('cross_section')] = None, width: Annotated[float | None, MirrorAdded] = None, route_width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, separation: float = 3.0, sort_ports: bool = False, auto_taper: bool = False, taper: ComponentSpec | None = None, bboxes: Annotated[Sequence[BoundingBox] | None, MirrorTypeDivergence("gdsfactory10 uses BoundingBox tuples instead of gdsfactory9's kdb.DBox/Box")] = (), waypoints: Annotated[Coordinates | Sequence[Coordinate] | None, MirrorTypeDivergence("gdsfactory10 uses Coordinate tuples instead of gdsfactory9's kdb.DPoint/Point")] = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:794`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L794)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:842`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L842)*
 
 Route a bundle of electrical port pairs, as `gf.routing.route_bundle_electrical`.
 
@@ -1378,10 +1378,10 @@ c.plot()
 ## `gdsfactory.routing.route_fiber_array`
 
 ```python
-def route_fiber_array(component: Component, component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], pitch: float = 127.0, grating_coupler: ComponentSpecOrList = 'grating_coupler_te', bend: ComponentSpec = 'bend_euler', straight: ComponentSpec = 'straight', fanout_length: float | None = None, max_y0_optical: None = None, with_loopback: bool = True, with_loopback_inside: bool = True, straight_separation: float = 6.0, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: list[str] | None = None, grating_indices: list[int] | None = None, gc_port_name: str = 'o1', gc_port_name_fiber: str = 'o2', gc_rotation: int = -90, x_grating_offset: float = 0.0, port_names: Strs | None = None, select_ports: PortsFactory = None, radius: float | None = None, radius_loopback: float | None = None, cross_section: CrossSectionSpec = None, port_type: str = 'optical', route_width: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, auto_taper: bool = True, waypoints: Coordinates | None = None, steps: Sequence[Step] | None = None, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = True, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
+def route_fiber_array(component: Component, component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], pitch: float = 127.0, grating_coupler: ComponentSpecOrList = 'grating_coupler_te', bend: ComponentSpec = 'bend_euler', straight: ComponentSpec = 'straight', fanout_length: float | None = None, max_y0_optical: None = None, with_loopback: bool = True, with_loopback_inside: bool = True, straight_separation: float = 6.0, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: list[str] | None = None, grating_indices: list[int] | None = None, gc_port_name: str = 'o1', gc_port_name_fiber: str = 'o2', gc_rotation: int = -90, x_grating_offset: float = 0.0, port_names: Strs | None = None, select_ports: PortsFactory | None = None, radius: float | None = None, radius_loopback: float | None = None, cross_section: CrossSectionSpec | None = None, port_type: str = 'optical', route_width: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, auto_taper: bool = True, waypoints: Coordinates | None = None, steps: Sequence[Step] | None = None, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = True, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/route_fiber_array.py:178`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_fiber_array.py#L178)*
+*Source: [`python/gdsfactory/routing/route_fiber_array.py:185`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_fiber_array.py#L185)*
 
 Place a fiber array under `component_to_route` and route to it, as gdsfactory9's.
 
@@ -1472,7 +1472,7 @@ c.plot()
 def route_ports_to_side(component: Component, cross_section: CrossSectionSpec, ports: Ports | None = None, side: Literal['north', 'east', 'south', 'west'] = 'north', x: float | None | Literal['east', 'west'] = None, y: float | None | Literal['north', 'south'] = None, separation: Annotated[float, MirrorAdded] = 10.0, radius: Annotated[float, MirrorAdded] = 10.0, extension_length: Annotated[float, MirrorAdded] = 0.0, extend_bottom: Annotated[float, MirrorAdded] = 0.0, extend_top: Annotated[float, MirrorAdded] = 0.0, extend_left: Annotated[float, MirrorAdded] = 0.0, extend_right: Annotated[float, MirrorAdded] = 0.0, y0_bottom: Annotated[Any, MirrorAdded] = None, y0_top: Annotated[Any, MirrorAdded] = None, x0_left: Annotated[Any, MirrorAdded] = None, x0_right: Annotated[Any, MirrorAdded] = None, backward_port_side_split_index: Annotated[int, MirrorAdded] = 0, start_straight_length: Annotated[float, MirrorAdded] = 0.01, dx_start: Annotated[Any, MirrorAdded] = None, dy_start: Annotated[Any, MirrorAdded] = None, bend: Annotated[ComponentSpec | None, MirrorAdded] = None, straight: Annotated[ComponentSpec | None, MirrorAdded] = None, end_straight_length: Annotated[float, MirrorAdded] = 0.0, bboxes: Annotated[tuple[float, ...], MirrorAdded] = (), sort_ports: Annotated[bool, MirrorAdded] = False, config: Annotated[Any, MirrorAdded] = None, waypoints: Coordinates | None = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[tuple[list[Spine], NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns (list[Spine] routes, port_coords) (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's tuple[list[ManhattanRoute], list[kf.DPort]]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_ports_to_side.py:56`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L56)*
+*Source: [`python/gdsfactory/routing/route_ports_to_side.py:58`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L58)*
 
 Route ports to a given side, as `gf.routing.route_ports_to_side`.
 
@@ -1562,10 +1562,10 @@ c.plot()
 ## `gdsfactory.routing.route_ports_to_x`
 
 ```python
-def route_ports_to_x(component: Component, ports: Ports, cross_section: CrossSectionSpec, x: float | Literal['east', 'west'] = 'east', separation: float = 10.0, radius: float = 10.0, extend_bottom: float = 0.0, extend_top: float = 0.0, extension_length: float = 0.0, y0_bottom: float | None = None, y0_top: float | None = None, backward_port_side_split_index: int = 0, start_straight_length: float = 0.01, dx_start: float | None = None, dy_start: float | None = None, side: Literal['east', 'west'] = 'east', bend: Annotated[ComponentSpec | None, MirrorAdded] = None, straight: Annotated[ComponentSpec | None, MirrorAdded] = None, end_straight_length: Annotated[float, MirrorAdded] = 0.0, bboxes: Annotated[tuple[float, ...], MirrorAdded] = (), sort_ports: Annotated[bool, MirrorAdded] = False, config: Annotated[Any, MirrorAdded] = None, waypoints: Coordinates | None = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[tuple[list[Spine], list[Port]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_ports_to_x(component: Component, ports: Ports, cross_section: CrossSectionSpec, x: float | Literal['east', 'west'] = 'east', separation: float = 10.0, radius: float = 10.0, extend_bottom: float = 0.0, extend_top: float = 0.0, extension_length: float = 0.0, y0_bottom: float | None = None, y0_top: float | None = None, backward_port_side_split_index: int = 0, start_straight_length: float = 0.01, dx_start: float | None = None, dy_start: float | None = None, side: Literal['east', 'west'] = 'east', bend: Annotated[ComponentSpec | None, MirrorAdded] = None, straight: Annotated[ComponentSpec | None, MirrorAdded] = None, end_straight_length: Annotated[float, MirrorAdded] = 0.0, bboxes: Annotated[tuple[float, ...], MirrorAdded] = (), sort_ports: Annotated[bool, MirrorAdded] = False, config: Annotated[Any, MirrorAdded] = None, waypoints: Coordinates | None = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[tuple[list[Spine], NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_ports_to_side.py:303`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L303)*
+*Source: [`python/gdsfactory/routing/route_ports_to_side.py:305`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L305)*
 
 Route ports to a vertical side, as gdsfactory9's `route_ports_to_x`.
 
@@ -1625,7 +1625,7 @@ gdsfactory9 Args:
     taper: [pending] as `route_bundle`: long straights are not widened yet.
 
 Returns:
-    [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], list[Port]]`.
+    [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], NDArray[np.float64]]`.
 
 !!! note "Argument dispositions"
     - **Alternative:** `layer` → `cross_section`, `route_width` → `cross_section`
@@ -1646,10 +1646,10 @@ c.plot()
 ## `gdsfactory.routing.route_ports_to_y`
 
 ```python
-def route_ports_to_y(component: Component, ports: Ports, cross_section: CrossSectionSpec, y: float | Literal['north', 'south'] = 'north', separation: float = 10.0, radius: float = 10.0, x0_left: float | None = None, x0_right: float | None = None, extension_length: float = 0.0, extend_left: float = 0.0, extend_right: float = 0.0, backward_port_side_split_index: int = 0, start_straight_length: float = 0.01, dx_start: float | None = None, dy_start: float | None = None, side: Literal['north', 'south'] = 'north', bend: Annotated[ComponentSpec | None, MirrorAdded] = None, straight: Annotated[ComponentSpec | None, MirrorAdded] = None, end_straight_length: Annotated[float, MirrorAdded] = 0.0, bboxes: Annotated[tuple[float, ...], MirrorAdded] = (), sort_ports: Annotated[bool, MirrorAdded] = False, config: Annotated[Any, MirrorAdded] = None, waypoints: Coordinates | None = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[tuple[list[Spine], list[Port]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_ports_to_y(component: Component, ports: Ports, cross_section: CrossSectionSpec, y: float | Literal['north', 'south'] = 'north', separation: float = 10.0, radius: float = 10.0, x0_left: float | None = None, x0_right: float | None = None, extension_length: float = 0.0, extend_left: float = 0.0, extend_right: float = 0.0, backward_port_side_split_index: int = 0, start_straight_length: float = 0.01, dx_start: float | None = None, dy_start: float | None = None, side: Literal['north', 'south'] = 'north', bend: Annotated[ComponentSpec | None, MirrorAdded] = None, straight: Annotated[ComponentSpec | None, MirrorAdded] = None, end_straight_length: Annotated[float, MirrorAdded] = 0.0, bboxes: Annotated[tuple[float, ...], MirrorAdded] = (), sort_ports: Annotated[bool, MirrorAdded] = False, config: Annotated[Any, MirrorAdded] = None, waypoints: Coordinates | None = None, steps: Sequence[dict[str, float]] | None = None, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Annotated[tuple[list[Spine], NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_ports_to_side.py:565`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L565)*
+*Source: [`python/gdsfactory/routing/route_ports_to_side.py:567`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_ports_to_side.py#L567)*
 
 Route ports to a horizontal side, as gdsfactory9's `route_ports_to_y`.
 
@@ -1709,7 +1709,7 @@ gdsfactory9 Args:
     taper: [pending] as `route_bundle`: long straights are not widened yet.
 
 Returns:
-    [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], list[Port]]`.
+    [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `tuple[list[Spine], NDArray[np.float64]]`.
 
 !!! note "Argument dispositions"
     - **Alternative:** `layer` → `cross_section`, `route_width` → `cross_section`
@@ -1733,7 +1733,7 @@ c.plot()
 def route_quad(component: Component, port1: Port, port2: Port, width1: float | None = None, width2: float | None = None, layer: LayerSpec = (1, 0)) -> None
 ```
 
-*Source: [`python/gdsfactory/routing/route_quad.py:58`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_quad.py#L58)*
+*Source: [`python/gdsfactory/routing/route_quad.py:60`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_quad.py#L60)*
 
 Route a quadrilateral polygon between two ports, as `gf.routing.route_quad`.
 
@@ -1774,7 +1774,7 @@ c.plot()
 def route_sharp(component: Component, port1: Port, port2: Port, width: float | None = None, path_type: str = 'manhattan', manual_path: Path | None = None, layer: LayerSpec | None = None, cross_section: CrossSectionSpec | None = None, port_names: tuple[str, str] = ('o1', 'o2'), length1: float | None = None, left1: float | None = None, length2: float | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/routing/route_sharp.py:293`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_sharp.py#L293)*
+*Source: [`python/gdsfactory/routing/route_sharp.py:304`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_sharp.py#L304)*
 
 Returns Component route between ports.
 
@@ -1812,10 +1812,10 @@ c.plot()
 ## `gdsfactory.routing.route_single`
 
 ```python
-def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[Any, MirrorAdded] = None, bend: ComponentSpec = None, straight: ComponentSpec = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
+def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[Any, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[Spine, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:399`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L399)*
+*Source: [`python/gdsfactory/routing/route_single.py:429`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L429)*
 
 Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
@@ -1878,10 +1878,10 @@ c.plot()
 ## `gdsfactory.routing.route_single_electrical`
 
 ```python
-def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> Spine
+def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> Spine
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:556`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L556)*
+*Source: [`python/gdsfactory/routing/route_single.py:586`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L586)*
 
 Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 
@@ -1925,7 +1925,7 @@ c.plot()
 def route_bundle_sbend(component: Component, port1: Port, port2: Port, bend_s: ComponentSpec = 'bend_s', cross_section: CrossSectionSpec = 'strip', allow_layer_mismatch: bool = False, allow_width_mismatch: bool = False, start_straight_length: float = 0.0, end_straight_length: float = 0.0) -> Annotated[Instance, MirrorTypeDivergence("gdsfactory10 returns Instance instead of gdsfactory9's ComponentReference")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single_sbend.py:41`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single_sbend.py#L41)*
+*Source: [`python/gdsfactory/routing/route_single_sbend.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single_sbend.py#L44)*
 
 An Sbend connecting two ports, as gdsfactory9's.
 
@@ -1962,10 +1962,10 @@ c.plot()
 ## `gdsfactory.routing.route_south.route_south`
 
 ```python
-def route_south(component: Component, component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], optical_routing_type: int = 1, excluded_ports: Sequence[str] | None = None, straight_separation: float = 4.0, io_gratings_lines: Annotated[list[list[Instance]] | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None, gc_port_name: str = 'o1', bend: ComponentSpec = None, straight: ComponentSpec = 'straight', select_ports: SelectPorts = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'strip', start_straight_length: float = 0.5, port_type: str | None = None, allow_width_mismatch: bool = False, auto_taper: bool = True) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
+def route_south(component: Component, component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], optical_routing_type: int = 1, excluded_ports: Sequence[str] | None = None, straight_separation: float = 4.0, io_gratings_lines: Annotated[list[list[Instance]] | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None, gc_port_name: str = 'o1', bend: ComponentSpec | None = None, straight: ComponentSpec = 'straight', select_ports: SelectPorts | None = None, port_names: Strs | None = None, cross_section: CrossSectionSpec = 'strip', start_straight_length: float = 0.5, port_type: str | None = None, allow_width_mismatch: bool = False, auto_taper: bool = True) -> Annotated[list[Spine], MirrorTypeDivergence("gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_south.py:41`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_south.py#L41)*
+*Source: [`python/gdsfactory/routing/route_south.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_south.py#L42)*
 
 Route a component's ports to the south, as gdsfactory9's.
 
@@ -2016,7 +2016,7 @@ c.plot()
 def get_port_x(port: Port) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/sort_ports.py:14`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L14)*
+*Source: [`python/gdsfactory/routing/sort_ports.py:18`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L18)*
 
 A port's center x, as gdsfactory9's.
 
@@ -2039,7 +2039,7 @@ get_port_x(gf.components.straight(length=10).ports["o2"])
 def get_port_y(port: Port) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/sort_ports.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L35)*
+*Source: [`python/gdsfactory/routing/sort_ports.py:39`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L39)*
 
 A port's center y, as gdsfactory9's.
 
@@ -2062,7 +2062,7 @@ get_port_y(gf.components.straight(length=10).ports["o2"])
 def sort_ports(ports1: Ports, ports2: Ports, enforce_port_ordering: bool) -> tuple[list[Port], list[Port]]
 ```
 
-*Source: [`python/gdsfactory/routing/sort_ports.py:108`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L108)*
+*Source: [`python/gdsfactory/routing/sort_ports.py:113`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L113)*
 
 Two sorted port lists, as `gf.routing.sort_ports.sort_ports`.
 
@@ -2092,7 +2092,7 @@ p1, p2 = sort_ports([a.ports["o3"], a.ports["o2"]], [a.ports["o2"], a.ports["o3"
 def sort_ports_x(ports: Ports) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/routing/sort_ports.py:56`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L56)*
+*Source: [`python/gdsfactory/routing/sort_ports.py:60`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L60)*
 
 Ports sorted west-to-east by center x, as gdsfactory9's.
 
@@ -2115,7 +2115,7 @@ from gdsfactory.routing.sort_ports import sort_ports_x
 def sort_ports_y(ports: Ports) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/routing/sort_ports.py:79`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L79)*
+*Source: [`python/gdsfactory/routing/sort_ports.py:81`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/sort_ports.py#L81)*
 
 Ports sorted south-to-north by center y, as gdsfactory9's.
 
@@ -2138,7 +2138,7 @@ from gdsfactory.routing.sort_ports import sort_ports_y
 def check_ports_have_equal_spacing(list_ports: Sequence[Port]) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L27)*
+*Source: [`python/gdsfactory/routing/utils.py:35`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L35)*
 
 The port separation, raising unless it is constant, as gdsfactory9's.
 
@@ -2163,7 +2163,7 @@ check_ports_have_equal_spacing(ports)
 def direction_ports_from_list_ports(optical_ports: Sequence[Port]) -> dict[str, list[Port]]
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:65`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L65)*
+*Source: [`python/gdsfactory/routing/utils.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L73)*
 
 Ports grouped E/N/W/S, each sorted like gdsfactory9's.
 
@@ -2187,7 +2187,7 @@ grouped = direction_ports_from_list_ports(list(gf.components.mmi1x2().ports))
 def get_default_bend(port_type: str, cross_section: CrossSection) -> str
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:106`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L106)*
+*Source: [`python/gdsfactory/routing/utils.py:114`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L114)*
 
 The default bend for a Manhattan route, as gdsfactory9's.
 
@@ -2214,7 +2214,7 @@ get_default_bend("optical", gf.cross_section.strip())
 def get_list_ports_angle(list_ports: Sequence[Port]) -> float | None
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:133`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L133)*
+*Source: [`python/gdsfactory/routing/utils.py:141`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L141)*
 
 The shared orientation of a list of ports, as gdsfactory9's.
 
@@ -2238,7 +2238,7 @@ get_list_ports_angle([a.ports["o2"], a.ports["o3"]])
 def validate_bend90(bend90: ComponentSpec, port_type: str, default_bend: str) -> None
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:159`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L159)*
+*Source: [`python/gdsfactory/routing/utils.py:167`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L167)*
 
 Raise unless a bend can be placed on a route, as gdsfactory9's.
 

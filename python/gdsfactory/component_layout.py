@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from typing import Any, Sequence
+
     from numpy.typing import NDArray
+
     from gdsfactory.typings import Axis, Coordinate
 
 
@@ -17,6 +19,14 @@ from numpy.linalg import norm
 
 from gdsfactory._gdsf import Port
 from gdsfactory._migration import mirrors
+
+__all__ = [
+    "parse_coordinate",
+    "parse_move",
+    "pprint_ports",
+    "reflect_points",
+    "rotate_points",
+]
 
 
 @mirrors("gdsfactory.component_layout.parse_coordinate")

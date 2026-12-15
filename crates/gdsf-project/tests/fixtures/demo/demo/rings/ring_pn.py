@@ -1,27 +1,15 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.vias.via_stack import (
-    via_stack_heater_ring_pn,
-    via_stack_slab_m3,
-)
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import npp, pn_with_contacts, rib
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.rings.ring_pn import _contact_ports
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-arc")
 def _ring_arc(
-    radius=5.0,
-    angle=-250.0,
+    radius: float = 5.0,
+    angle: float = -250.0,
     cross_section: gf.cross_section.CrossSectionSpec = "pn_with_contacts",
-    slab_simplify=0.0,
-):
+    slab_simplify: float = 0.0,
+) -> gf.Component:
     return cf._ring_arc(
         radius=radius,
         angle=angle,
@@ -32,13 +20,13 @@ def _ring_arc(
 
 @gf.cell(symbol="ring-pn-contacts")
 def _pn_ring(
-    radius=5.0,
-    doping_angle=250.0,
-    pn_vias_width=3.0,
-    slab_simplify=0.05,
-    pn_cross_section="pn_with_contacts",
-    pn_vias="via_stack_slab_m3",
-):
+    radius: float = 5.0,
+    doping_angle: float = 250.0,
+    pn_vias_width: float = 3.0,
+    slab_simplify: float = 0.05,
+    pn_cross_section: str = "pn_with_contacts",
+    pn_vias: str = "via_stack_slab_m3",
+) -> gf.Component:
     return cf._pn_ring(
         radius=radius,
         doping_angle=doping_angle,
@@ -51,7 +39,7 @@ def _pn_ring(
 
 
 @gf.cell(symbol="ring-pn-core")
-def _pn_ring_double(radius=5.0, doping_angle=85.0):
+def _pn_ring_double(radius: float = 5.0, doping_angle: float = 85.0) -> gf.Component:
     return cf._pn_ring_double(
         radius=radius, doping_angle=doping_angle, _ring_arc="_ring_arc"
     )
@@ -59,20 +47,20 @@ def _pn_ring_double(radius=5.0, doping_angle=85.0):
 
 @gf.cell(symbol="ring-double-pn")
 def ring_double_pn(
-    add_gap=0.3,
-    drop_gap=0.3,
-    radius=5.0,
-    doping_angle=85,
+    add_gap: float = 0.3,
+    drop_gap: float = 0.3,
+    radius: float = 5.0,
+    doping_angle: float = 85,
     cross_section: gf.cross_section.CrossSectionSpec = "rib",
-    pn_cross_section="pn_with_contacts",
-    doped_heater=True,
-    doped_heater_angle_buffer=10,
-    doped_heater_layer="NPP",
-    doped_heater_width=0.5,
-    doped_heater_waveguide_offset=2.175,
-    heater_vias="via_stack_heater_ring_pn",
-    with_drop=True,
-):
+    pn_cross_section: str = "pn_with_contacts",
+    doped_heater: bool = True,
+    doped_heater_angle_buffer: float = 10,
+    doped_heater_layer: gt.LayerSpec = "NPP",
+    doped_heater_width: float = 0.5,
+    doped_heater_waveguide_offset: float = 2.175,
+    heater_vias: gt.ComponentSpecOrComponent = "via_stack_heater_ring_pn",
+    with_drop: bool = True,
+) -> gf.Component:
     """Returns add-drop pn ring with optional doped heater.
 
     Args:
@@ -117,20 +105,20 @@ def ring_double_pn(
 
 @gf.cell(symbol="ring-single-pn")
 def ring_single_pn(
-    gap=0.3,
-    radius=5.0,
-    doping_angle=250.0,
+    gap: float = 0.3,
+    radius: float = 5.0,
+    doping_angle: float = 250.0,
     cross_section: gf.cross_section.CrossSectionSpec = "rib",
-    pn_cross_section="pn_with_contacts",
-    doped_heater=True,
-    doped_heater_angle_buffer=10.0,
-    doped_heater_layer="NPP",
-    doped_heater_width=0.5,
-    doped_heater_waveguide_offset=1.175,
-    heater_vias="via_stack_heater_ring_pn",
-    pn_vias="via_stack_slab_m3",
-    pn_vias_width=3.0,
-):
+    pn_cross_section: gf.cross_section.CrossSectionSpec = "pn_with_contacts",
+    doped_heater: bool = True,
+    doped_heater_angle_buffer: float = 10.0,
+    doped_heater_layer: gt.LayerSpec = "NPP",
+    doped_heater_width: float = 0.5,
+    doped_heater_waveguide_offset: float = 1.175,
+    heater_vias: gt.ComponentSpecOrComponent = "via_stack_heater_ring_pn",
+    pn_vias: gt.ComponentSpecOrComponent = "via_stack_slab_m3",
+    pn_vias_width: float = 3.0,
+) -> gf.Component:
     """Returns single pn ring with optional doped heater.
 
     Args:

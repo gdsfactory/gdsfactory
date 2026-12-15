@@ -1,10 +1,9 @@
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 import gdsfactory as gf
-from gdsfactory.difftest import DiffResult, diff, difftest
+import pytest
+from gdsfactory.difftest import diff, difftest
 
 
 def assert_xor_fails(

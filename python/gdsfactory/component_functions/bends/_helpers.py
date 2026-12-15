@@ -1,9 +1,7 @@
 """bends._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
-
-
 import math
+from typing import Any
 
 import numpy as np
 
@@ -11,26 +9,38 @@ from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions import _numerics
 
 
-def euler_end(radius=10.0, angle=90.0, p=0.5, with_arc_floorplan=True, npoints=0):
+def euler_end(
+    radius: float = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int = 0,
+) -> Any:
     """Where `bend_euler` with these parameters ends (its `o2`), for cells that
     place one and must know its far port without reading it."""
     return geometry.euler(radius, angle, p, with_arc_floorplan, npoints or None)[-1]
 
 
-def arc_end(radius=10.0, angle=90.0):
+def arc_end(radius: float = 10.0, angle: float = 90.0) -> Any:
     """Where a circular bend ends: `(R sin a, R (1 - cos a))`."""
     a = math.radians(angle)
     return radius * math.sin(a), radius * (1 - math.cos(a))
 
 
 def find_min_curv_bezier_control_points(
-    start_point, end_point, start_angle, end_angle, npoints=201, alpha=0.05, nb_pts=2
-):
+    start_point: Any,
+    end_point: Any,
+    start_angle: float,
+    end_angle: float,
+    npoints: int = 201,
+    alpha: float = 0.05,
+    nb_pts: int = 2,
+) -> tuple[Any, ...]:
     """The Bezier control points that minimize curvature (gdsfactory9's),
     Nelder-Mead over the interior points."""
     t = np.linspace(0, 1, npoints)
 
-    def objective(p):
+    def objective(p: Any) -> float:
         controls = [start_point, *zip(p[::2], p[1::2]), end_point]
         path = geometry.bezier(controls, npoints)
         max_curv = float(np.abs(_numerics.curvature(path, t)).max())

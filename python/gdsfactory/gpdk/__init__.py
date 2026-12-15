@@ -11,17 +11,21 @@ from __future__ import annotations
 from typing import Any
 
 from gdsfactory._removed import module_getattr, removed
-from gdsfactory.gpdk._generic import (  # noqa: F401
-    LAYER_CONNECTIVITY,
+from gdsfactory.gpdk._generic import LAYER_CONNECTIVITY as LAYER_CONNECTIVITY
+from gdsfactory.gpdk._generic import (
     LAYER_VIEWS,
-    PORT_LAYER_TO_TYPE,
-    PORT_MARKER_LAYER_TO_TYPE,
-    PORT_TYPE_TO_MARKER_LAYER,
     get_generic_pdk,
+)
+from gdsfactory.gpdk._generic import PORT_LAYER_TO_TYPE as PORT_LAYER_TO_TYPE
+from gdsfactory.gpdk._generic import (
+    PORT_MARKER_LAYER_TO_TYPE as PORT_MARKER_LAYER_TO_TYPE,
+)
+from gdsfactory.gpdk._generic import (
+    PORT_TYPE_TO_MARKER_LAYER as PORT_TYPE_TO_MARKER_LAYER,
 )
 from gdsfactory.gpdk.layer_map import LAYER
 from gdsfactory.gpdk.layer_stack import LAYER_STACK
-from gdsfactory.typings import RoutingStrategy  # noqa: F401
+from gdsfactory.typings import RoutingStrategy as RoutingStrategy
 
 __all__ = ["LAYER", "LAYER_STACK", "LAYER_VIEWS", "get_generic_pdk"]
 

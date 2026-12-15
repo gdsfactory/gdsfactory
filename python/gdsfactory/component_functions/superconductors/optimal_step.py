@@ -1,21 +1,26 @@
 """superconductors.optimal_step: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
+
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _numerics
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["optimal_step"]
+
 
 def optimal_step(
-    start_width=10,
-    end_width=22,
-    num_pts=50,
-    width_tol=1e-3,
-    anticrowding_factor=1.2,
-    symmetric=False,
-    layer=(1, 0),
-):
+    start_width: float = 10,
+    end_width: float = 22,
+    num_pts: int = 50,
+    width_tol: float = 1e-3,
+    anticrowding_factor: float = 1.2,
+    symmetric: bool = False,
+    layer: gt.LayerSpec = (1, 0),
+) -> gf.Component:
     """Returns an optimally-rounded step geometry.
 
     Args:
@@ -38,7 +43,7 @@ def optimal_step(
         with its endpoints found by inverting the curve.
     """
 
-    def step_points(eta, width, a):
+    def step_points(eta: Any, width: float, a: float) -> Any:
         gamma = (a**2 + width**2) / (a**2 - width**2)
         w = np.exp(1j * eta)
         zeta = (
@@ -51,8 +56,10 @@ def optimal_step(
         )
         return np.real(zeta), np.imag(zeta)
 
-    def invert_step_point(x_desired=-10, y_desired=None, width=1, a=2):
-        def error(eta):
+    def invert_step_point(
+        x_desired: int = -10, y_desired: Any = None, width: float = 1, a: float = 2
+    ) -> Any:
+        def error(eta: Any) -> float:
             guessed_x, guessed_y = step_points(eta, width + 0j, a + 0j)
             if y_desired is None:
                 return (guessed_x - x_desired) ** 2

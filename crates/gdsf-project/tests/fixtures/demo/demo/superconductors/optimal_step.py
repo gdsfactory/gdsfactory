@@ -1,20 +1,18 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _numerics
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def optimal_step(
-    start_width=10,
-    end_width=22,
-    num_pts=50,
-    width_tol=0.001,
-    anticrowding_factor=1.2,
-    symmetric=False,
-    layer=(1, 0),
-):
+    start_width: float = 10,
+    end_width: float = 22,
+    num_pts: int = 50,
+    width_tol: float = 0.001,
+    anticrowding_factor: float = 1.2,
+    symmetric: bool = False,
+    layer: gt.LayerSpec = (1, 0),
+) -> gf.Component:
     """Returns an optimally-rounded step geometry.
 
     Args:

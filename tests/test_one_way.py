@@ -17,7 +17,7 @@ from gdsfactory._gdsf import Session
 SOURCES = pathlib.Path(__file__).resolve().parents[1] / "src"
 
 
-def test_the_extension_imports_nothing_from_gdsfactory():
+def test_the_extension_imports_nothing_from_gdsfactory() -> None:
     needle = re.compile(r"""import\(\s*"gdsfactory""")
     offenders = [
         f"{path.relative_to(SOURCES)}:{number}"
@@ -28,7 +28,7 @@ def test_the_extension_imports_nothing_from_gdsfactory():
     assert offenders == []
 
 
-def test_the_extension_owns_the_current_session(tmp_path):
+def test_the_extension_owns_the_current_session(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     current = _gdsf.current_session()
     assert current is not None
@@ -36,7 +36,7 @@ def test_the_extension_owns_the_current_session(tmp_path):
     assert current.path == str(tmp_path / "store.gdsf")
 
 
-def test_a_directly_constructed_session_is_not_current(tmp_path):
+def test_a_directly_constructed_session_is_not_current(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "a.gdsf"))
     current = _gdsf.current_session()
     other = Session(str(tmp_path / "b.gdsf"))
@@ -45,11 +45,11 @@ def test_a_directly_constructed_session_is_not_current(tmp_path):
     assert gf.kcl.dbu == 0.001
 
 
-def test_the_factory_registry_is_the_extensions(tmp_path):
+def test_the_factory_registry_is_the_extensions(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
-    def registered(length: float = 1.0):
+    def registered(length: float = 1.0) -> gf.Component:
         component = gf.Component()
         component.add_polygon([(0, 0), (length, 0), (length, 1)], layer=(1, 0))
         return component
@@ -59,11 +59,11 @@ def test_the_factory_registry_is_the_extensions(tmp_path):
     assert registered.cell_name in _gdsf.factory_names("cell")
 
 
-def test_a_stored_reference_rehydrates_in_the_extension(tmp_path):
+def test_a_stored_reference_rehydrates_in_the_extension(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
-    def rehydrated(length: float = 2.0):
+    def rehydrated(length: float = 2.0) -> gf.Component:
         component = gf.Component()
         component.add_polygon([(0, 0), (length, 0), (length, 1)], layer=(1, 0))
         return component
@@ -78,11 +78,13 @@ def test_a_stored_reference_rehydrates_in_the_extension(tmp_path):
     assert gf._rehydrate({"no": "kind"}) == {"no": "kind"}
 
 
-def test_a_loaded_cell_takes_its_settings_from_its_artifact(tmp_path):
+def test_a_loaded_cell_takes_its_settings_from_its_artifact(
+    tmp_path: pathlib.Path,
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
-    def child(length: float = 4.0):
+    def child(length: float = 4.0) -> gf.Component:
         component = gf.Component()
         component.add_polygon([(0, 0), (length, 0), (length, 1)], layer=(1, 0))
         return component
@@ -92,7 +94,7 @@ def test_a_loaded_cell_takes_its_settings_from_its_artifact(tmp_path):
     assert dict(reference.cell.settings) == {"length": 5.0}
 
 
-def test_the_wrapper_values_are_sequences():
+def test_the_wrapper_values_are_sequences() -> None:
     component = gf.Component()
     component.add_polygon([(0, 0), (1, 0), (1, 1)], layer=(1, 0))
     port = component.add_port(

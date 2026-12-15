@@ -1,20 +1,22 @@
 """filters.terminator_spiral: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
 from gdsfactory.component_functions._geometry import transition_sweep
 from gdsfactory.component_functions.xsections import strip
 
+__all__ = ["terminator_spiral"]
+
 
 def terminator_spiral(
-    separation=3.0,
-    width_tip=0.2,
-    number_of_loops=1.0,
-    npoints=1000,
-    min_bend_radius=3.5,
-    cross_section="strip",
-):
+    separation: float = 3.0,
+    width_tip: float = 0.2,
+    number_of_loops: float = 1.0,
+    npoints: int = 1000,
+    min_bend_radius: float | None = 3.5,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Returns doped taper to terminate waveguides.
 
     Args:

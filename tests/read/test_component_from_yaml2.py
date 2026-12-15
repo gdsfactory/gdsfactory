@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory.difftest import difftest
+from pytest_regressions.data_regression import DataRegressionFixture
 
 mirror_port = """
 name: mirror_port
@@ -105,7 +106,7 @@ yaml_list = [mirror_port, mirror_x, rotation, dxdy]
 def test_components(
     yaml_index: int,
     data_regression: DataRegressionFixture,
-    gds_ref,
+    gds_ref: Any,
     check: bool = True,
 ) -> None:
     yaml = yaml_list[yaml_index]

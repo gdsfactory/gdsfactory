@@ -25,20 +25,22 @@ extension converts at the boundary, snapping to the store's grid.
 
 from __future__ import annotations
 
-# Every import below is a re-export: the root holds no implementation.
-# ruff: noqa: F401
+# Explicit aliases preserve qualified access without adding private machinery
+# or compatibility helpers to the wildcard API.
+# isort: skip_file
+# Install the fingerprint hook before loading the factory modules.
 
 from functools import partial  # gdsfactory's `gf.partial`
 from typing import Any
 
 # The import hook goes in first, so every project module loaded after it records
 # the source it ran.
-from . import _fingerprints  # noqa: F401
-from . import _gdsf
-from . import _model
+from . import _fingerprints as _fingerprints
+from . import _gdsf as _gdsf
+from . import _model as _model
 from ._model import model, models
 from ._gdsf import (
-    builtin_cross_section as _builtin_cross_section,
+    builtin_cross_section as _builtin_cross_section,  # noqa: F401
     Component,
     CrossSection,
     Instance,
@@ -50,30 +52,33 @@ from ._gdsf import (
     merge,
     cell_name,
     content_key,
-    klayout_sync as _klayout_sync,
+    klayout_sync as _klayout_sync,  # noqa: F401
     leaf_of,
     module_of,
-    parse_cell_name,
+    parse_cell_name as parse_cell_name,
     qr_matrix,
     read_gds,
-    read_top_cell,
+    read_top_cell as read_top_cell,
     rect,
-    render_png as _render_png,
+    render_png as _render_png,  # noqa: F401
     simplify,
-    snap as _snap,
+    snap as _snap,  # noqa: F401
     text_freetype,
-    validate_layout_vs_symbol_port_order as _validate_layout_vs_symbol_port_order,
-    write_gds as _write_gds,
+    validate_layout_vs_symbol_port_order as _validate_layout_vs_symbol_port_order,  # noqa: F401
+    write_gds as _write_gds,  # noqa: F401
 )
-from ._migration import GdsfDivergenceWarning, mirrors
-from ._removed import MigrationError, module_getattr, removed
-from ._version import __version__
+from ._migration import (
+    GdsfDivergenceWarning as GdsfDivergenceWarning,
+    mirrors as mirrors,
+)
+from ._removed import MigrationError as MigrationError, module_getattr, removed
+from ._version import __version__ as __version__
 
 # The gdsfactory surface this package mirrors: each name is
 # re-exported from its mirror module, so `gf.<name>` sits where gdsfactory's
 # does. `components`/`component_functions`/`c` are the SDK's own library now, resolved lazily by `__getattr__` below; only `samples/`
 # remains a declared exception.
-from . import (  # noqa: F401
+from . import (
     add_pins,
     add_ports,
     config,
@@ -92,9 +97,9 @@ from . import (  # noqa: F401
 )
 from . import kdb, kf
 from ._cell import cell_with_module_name, schematic_cell, vcell
-from .config import CONF
+from .config import CONF as CONF
 from ._kcl import clear_cache
-from ._stub import stub_value as _stub_value
+from ._stub import stub_value as _stub_value  # noqa: F401
 from .add_padding import (
     add_padding,
     add_padding_container,
@@ -108,7 +113,7 @@ from .cross_section import (
     ComponentAlongPath,
     # Private: `CrossSectionSpec` lives at `gdsfactory.cross_section` /
     # `gdsfactory.typings`, as it does in gdsfactory, and is not a top-level export.
-    CrossSectionSpec as _CrossSectionSpec,
+    CrossSectionSpec as _CrossSectionSpec,  # noqa: F401
     Section,
     SymmetricCrossSection,
     get_cross_sections,
@@ -142,74 +147,74 @@ from .read import import_gds, import_oas
 # The implementation lives in one-concern private modules, each importing only
 # the ones below it; the root binds their names.
 #
-from ._fingerprints import (  # noqa: F401
-    _closure_text,
-    _code_changes,
-    _code_index,
-    _code_text,
-    _compiled,
-    _declare_code,
-    _declared_files,
-    _digest,
-    _ENVIRONMENT,
-    _environment_paths,
-    _exec_module,
-    _executed,
-    _file_fingerprint,
-    _fingerprint,
-    _fingerprint_root,
-    _fingerprint_root_of,
-    _FOREIGN,
-    _forget_fingerprints,
-    _forked_child,
-    _get_code,
-    _global_values,
-    _IGNORED_DIRS,
-    _import_root,
-    _import_roots,
-    _in_project,
-    _is_environment,
-    _live_runs,
-    _loaded_by_module,
-    _loaded_code,
-    _local,
-    _module_file,
-    _next_generation,
-    _PROCESS,
-    _process_started_ns,
-    _project_file,
-    _purged,
-    _pytest_loaded,
-    _ran_the_files,
-    _record_loaded,
-    _refresh_project,
-    _refuse_if_reloaded,
-    _refuse_if_stale,
-    _same_definitions,
-    _snapshot,
-    _source_exec_module,
-    _source_file,
-    _source_get_code,
-    _source_line,
-    _UNFINGERPRINTABLE,
-    _verify_frames,
-    _windows_process_started_ns,
+from ._fingerprints import (
+    _closure_text as _closure_text,
+    _code_changes as _code_changes,
+    _code_index as _code_index,
+    _code_text as _code_text,
+    _compiled as _compiled,
+    _declare_code as _declare_code,
+    _declared_files as _declared_files,
+    _digest as _digest,
+    _ENVIRONMENT as _ENVIRONMENT,
+    _environment_paths as _environment_paths,
+    _exec_module as _exec_module,
+    _executed as _executed,
+    _file_fingerprint as _file_fingerprint,
+    _fingerprint as _fingerprint,
+    _fingerprint_root as _fingerprint_root,
+    _fingerprint_root_of as _fingerprint_root_of,
+    _FOREIGN as _FOREIGN,
+    _forget_fingerprints as _forget_fingerprints,
+    _forked_child as _forked_child,
+    _get_code as _get_code,
+    _global_values as _global_values,
+    _IGNORED_DIRS as _IGNORED_DIRS,
+    _import_root as _import_root,
+    _import_roots as _import_roots,
+    _in_project as _in_project,
+    _is_environment as _is_environment,
+    _live_runs as _live_runs,
+    _loaded_by_module as _loaded_by_module,
+    _loaded_code as _loaded_code,
+    _local as _local,
+    _module_file as _module_file,
+    _next_generation as _next_generation,
+    _PROCESS as _PROCESS,
+    _process_started_ns as _process_started_ns,
+    _project_file as _project_file,
+    _purged as _purged,
+    _pytest_loaded as _pytest_loaded,
+    _ran_the_files as _ran_the_files,
+    _record_loaded as _record_loaded,
+    _refresh_project as _refresh_project,
+    _refuse_if_reloaded as _refuse_if_reloaded,
+    _refuse_if_stale as _refuse_if_stale,
+    _same_definitions as _same_definitions,
+    _snapshot as _snapshot,
+    _source_exec_module as _source_exec_module,
+    _source_file as _source_file,
+    _source_get_code as _source_get_code,
+    _source_line as _source_line,
+    _UNFINGERPRINTABLE as _UNFINGERPRINTABLE,
+    _verify_frames as _verify_frames,
+    _windows_process_started_ns as _windows_process_started_ns,
 )
-from ._session import (  # noqa: F401
-    _build,
-    _consume,
-    _default_store_path,
-    _flush,
-    _frames,
-    _install_declared_dbu,
-    _observe,
-    _observed,
-    _project_root,
-    _project_root_of,
-    _recheck_observed,
-    _relative_source,
-    _require_session,
-    _store,
+from ._session import (
+    _build as _build,
+    _consume as _consume,
+    _default_store_path as _default_store_path,
+    _flush as _flush,
+    _frames as _frames,
+    _install_declared_dbu as _install_declared_dbu,
+    _observe as _observe,
+    _observed as _observed,
+    _project_root as _project_root,
+    _project_root_of as _project_root_of,
+    _recheck_observed as _recheck_observed,
+    _relative_source as _relative_source,
+    _require_session as _require_session,
+    _store as _store,
     build,
     definition,
     definitions,
@@ -218,118 +223,118 @@ from ._session import (  # noqa: F401
     revision,
     store_path,
 )
-from ._params import (  # noqa: F401
-    _annotation_type,
-    _ANNOTATIONS,
-    _canonical_arguments,
-    _Default,
-    _DEFAULT_TYPES,
-    _param,
-    _param_specs,
-    _refuse_stale_arguments,
-    _require_defaults,
+from ._params import (
+    _annotation_type as _annotation_type,
+    _ANNOTATIONS as _ANNOTATIONS,
+    _canonical_arguments as _canonical_arguments,
+    _Default as _Default,
+    _DEFAULT_TYPES as _DEFAULT_TYPES,
+    _param as _param,
+    _param_specs as _param_specs,
+    _refuse_stale_arguments as _refuse_stale_arguments,
+    _require_defaults as _require_defaults,
     Range,
 )
-from ._resolve import (  # noqa: F401
-    _as_cross_section,
-    _cross_section_ref,
-    _cross_section_reference,
-    _rehydrate,
-    _resolve_cell_name,
-    _resolve_component_reference,
-    _resolve_cross_section,
-    _resolve_cross_section_name,
-    _resolve_pcell,
-    _rust_extrude,
+from ._resolve import (
+    _as_cross_section as _as_cross_section,
+    _cross_section_ref as _cross_section_ref,
+    _cross_section_reference as _cross_section_reference,
+    _rehydrate as _rehydrate,
+    _resolve_cell_name as _resolve_cell_name,
+    _resolve_component_reference as _resolve_component_reference,
+    _resolve_cross_section as _resolve_cross_section,
+    _resolve_cross_section_name as _resolve_cross_section_name,
+    _resolve_pcell as _resolve_pcell,
+    _rust_extrude as _rust_extrude,
     extrude,
     get_component,
 )
-from ._cell import (  # noqa: F401
+from ._cell import (
     cell,
 )
-from ._xsection import (  # noqa: F401
+from ._xsection import (
     xsection,
 )
-from ._materializer import (  # noqa: F401
-    _resolve_materializer,
-    ConfiguredMaterializer,
+from ._materializer import (
+    _resolve_materializer as _resolve_materializer,
+    ConfiguredMaterializer as ConfiguredMaterializer,
     materializer,
 )
-from ._routes import (  # noqa: F401
-    _accepts_radius,
-    _anchor,
-    _bend_at,
-    _heading_angle,
-    _leaves_horizontally,
-    _materialize_bends,
-    _materialize_config,
-    _route_modules,
-    _same_profile,
-    _simplify_spine,
-    _unit,
+from ._routes import (
+    _accepts_radius as _accepts_radius,
+    _anchor as _anchor,
+    _bend_at as _bend_at,
+    _heading_angle as _heading_angle,
+    _leaves_horizontally as _leaves_horizontally,
+    _materialize_bends as _materialize_bends,
+    _materialize_config as _materialize_config,
+    _route_modules as _route_modules,
+    _same_profile as _same_profile,
+    _simplify_spine as _simplify_spine,
+    _unit as _unit,
     materialize_routes,
     route,
     route_placements,
     route_spine,
 )
-from ._realize import (  # noqa: F401
-    _accepted,
+from ._realize import (
+    _accepted as _accepted,
     cleanup,
     compact,
     realize,
 )
-from ._write import (  # noqa: F401
-    _is_oasis_name,
-    _warn_oasis_through_gds,
-    _write_layout,
+from ._write import (
+    _is_oasis_name as _is_oasis_name,
+    _warn_oasis_through_gds as _warn_oasis_through_gds,
+    _write_layout as _write_layout,
     write_gds,
     write_oas,
 )
-from ._show import (  # noqa: F401
-    _app_show_realization,
-    _DisplayPng,
-    _json_document,
-    _mcp_tool_call,
-    _Png,
-    _show_gdsf,
-    _show_matplotlib,
-    _show_standalone,
-    _stored_cell_name,
-    _tool_error_message,
-    _viewer_binary,
+from ._show import (
+    _app_show_realization as _app_show_realization,
+    _DisplayPng as _DisplayPng,
+    _json_document as _json_document,
+    _mcp_tool_call as _mcp_tool_call,
+    _Png as _Png,
+    _show_gdsf as _show_gdsf,
+    _show_matplotlib as _show_matplotlib,
+    _show_standalone as _show_standalone,
+    _stored_cell_name as _stored_cell_name,
+    _tool_error_message as _tool_error_message,
+    _viewer_binary as _viewer_binary,
     klayout_sync,
     plot,
     show,
 )
-from ._circuit import (  # noqa: F401
+from ._circuit import (
     get_dschematic,
     get_kfnetlist,
     read_circuit,
     realize_circuit,
     validate_layout_vs_symbol_port_order,
 )
-from ._component import (  # noqa: F401
-    _bases,
-    _component_add_port,
-    _component_base,
-    _component_fill,
-    _component_plot,
-    _component_read,
-    _component_show,
-    _component_to_3d,
-    _component_to_dict,
-    _component_vinsts,
-    _component_write,
-    _component_write_gds,
-    _component_write_oas,
-    _is_spec,
-    _rust_add_port,
-    _rust_fill,
-    _rust_to_dict,
-    VirtualInstance,
+from ._component import (
+    _bases as _bases,
+    _component_add_port as _component_add_port,
+    _component_base as _component_base,
+    _component_fill as _component_fill,
+    _component_plot as _component_plot,
+    _component_read as _component_read,
+    _component_show as _component_show,
+    _component_to_3d as _component_to_3d,
+    _component_to_dict as _component_to_dict,
+    _component_vinsts as _component_vinsts,
+    _component_write as _component_write,
+    _component_write_gds as _component_write_gds,
+    _component_write_oas as _component_write_oas,
+    _is_spec as _is_spec,
+    _rust_add_port as _rust_add_port,
+    _rust_fill as _rust_fill,
+    _rust_to_dict as _rust_to_dict,
+    VirtualInstance as VirtualInstance,
 )
-from ._kcl import kcl  # noqa: F401
-from ._log import logger  # noqa: F401
+from ._kcl import kcl
+from ._log import logger
 
 # `Region = kdb.Region` in gdsfactory; klayout is gone, so it is a removed
 # name below.
@@ -457,7 +462,7 @@ __all__ = [
 
 # gdsfactory's `gf.snap` is the module, not a rounder; expose the mirror, and
 # keep the rounder as `_snap` above.
-from . import snap  # noqa: E402,F401
+from . import snap as snap
 
 # gdsfactory9's `gf.PATH` is its fixed paths; gdsfactory10 has none, so reaching it
 # raises `MigrationError` rather than handing back a stub. `gf.CONF` is the exception — a permissive compatibility namespace
@@ -510,10 +515,10 @@ def __getattr__(name: str) -> Any:
 # The SDK's fallback bend-and-straight materializer, which `_materializers`
 # registers with the extension when it is imported.
 #
-from gdsfactory._materializers import bends_and_straights as _bends_and_straights  # noqa: E402,F401
-from gdsfactory._materializers import Spine  # noqa: E402,F401
+from gdsfactory._materializers import bends_and_straights as _bends_and_straights  # noqa: F401
+from gdsfactory._materializers import Spine
 
 # The build context is derived in `_context`; importing it hands the extension
 # its provider.
 #
-from gdsfactory import _context  # noqa: E402,F401
+from gdsfactory import _context as _context

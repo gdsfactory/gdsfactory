@@ -1,23 +1,26 @@
 """couplers.coupler_bent: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.xsections import strip
 
+__all__ = ["coupler_bent", "coupler_bent_half"]
+
 
 def coupler_bent_half(
-    gap=0.2,
-    radius=26.0,
-    length=8.6,
-    width1=0.4,
-    width2=0.4,
-    length_straight=10.0,
-    length_straight_exit=18.0,
-    cross_section="strip",
-):
+    gap: float = 0.2,
+    radius: float = 26.0,
+    length: float = 8.6,
+    width1: float = 0.4,
+    width2: float = 0.4,
+    length_straight: float = 10.0,
+    length_straight_exit: float = 18.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Returns Broadband SOI curved / straight directional coupler.
 
     Args:
@@ -41,10 +44,10 @@ def coupler_bent_half(
     radius_inner = radius - (width2 + gap) / 2
     alpha = round(math.degrees(length / (2 * radius)), 4)
 
-    def arc(r, angle):
+    def arc(r: float, angle: float) -> Any:
         return geometry.arc(r, angle), 0, angle
 
-    def run(length):
+    def run(length: float) -> Any:
         return geometry.straight_points(length, 100), 0, 0
 
     outer, outer_end = geometry.join(
@@ -82,16 +85,16 @@ def coupler_bent_half(
 
 
 def coupler_bent(
-    gap=0.2,
-    radius=26.0,
-    length=8.6,
-    width1=0.4,
-    width2=0.4,
-    length_straight=10.0,
-    cross_section="strip",
+    gap: float = 0.2,
+    radius: float = 26.0,
+    length: float = 8.6,
+    width1: float = 0.4,
+    width2: float = 0.4,
+    length_straight: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    coupler_bent_half,
-):
+    coupler_bent_half: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns Broadband SOI curved / straight directional coupler.
 
     based on: <https://doi.org/10.1038/s41598-017-07618-6>.

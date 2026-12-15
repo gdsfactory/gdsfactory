@@ -76,7 +76,7 @@ def qualified(module: str, leaf: str) -> str:
     return f"{module}.cells.{leaf}"
 
 
-def test_a_view_is_the_stores_declarations():
+def test_a_view_is_the_stores_declarations() -> None:
     """The view is the store's list of that kind, under that prefix."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
@@ -90,7 +90,7 @@ def test_a_view_is_the_stores_declarations():
     assert len(pdk.cells) == 1 and module in repr(pdk)
 
 
-def test_a_view_is_current_without_being_refreshed():
+def test_a_view_is_current_without_being_refreshed() -> None:
     """A declaration made *after* the Pdk was built is visible at once.
 
     This is the point of a view over a snapshot: nothing has to notice, and
@@ -114,7 +114,7 @@ def test_a_view_is_current_without_being_refreshed():
     assert set(pdk.cells) == {qualified(module, "probe")}
 
 
-def test_a_leaf_resolves_and_a_qualified_name_resolves_alike():
+def test_a_leaf_resolves_and_a_qualified_name_resolves_alike() -> None:
     """gdsfactory9's code writes leaves; a store name is qualified."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
@@ -129,7 +129,7 @@ def test_a_leaf_resolves_and_a_qualified_name_resolves_alike():
     assert pdk.cross_sections["probe_profile"] is not None
 
 
-def test_a_prefix_binds_a_view_to_its_own_declarations():
+def test_a_prefix_binds_a_view_to_its_own_declarations() -> None:
     """Two projects in one process: no registry, and no bleed."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
@@ -141,7 +141,7 @@ def test_a_prefix_binds_a_view_to_its_own_declarations():
     assert {qualified(first, "probe"), qualified(second, "probe")} <= set(Pdk().cells)
 
 
-def test_an_unknown_name_raises_a_key_error():
+def test_an_unknown_name_raises_a_key_error() -> None:
     """A miss is a `KeyError`, as a mapping's is."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
@@ -155,7 +155,7 @@ def test_an_unknown_name_raises_a_key_error():
         raise AssertionError("a missing name should raise KeyError")
 
 
-def test_a_pdk_resolves_a_recorded_cross_section_reference():
+def test_a_pdk_resolves_a_recorded_cross_section_reference() -> None:
     """A cell setting or port records a profile as gdsfactory10's own reference; the
     same spec resolves back to the profile."""
     tmp = tempfile.mkdtemp()
@@ -179,7 +179,7 @@ def test_a_pdk_resolves_a_recorded_cross_section_reference():
     assert builtin.width == 2.0
 
 
-def test_a_recorded_reference_rehydrates_a_nested_profile():
+def test_a_recorded_reference_rehydrates_a_nested_profile() -> None:
     """The recorded shape is boundary-form all the way down: a profile's own
     parameter may be another recorded profile, and it is rehydrated too."""
     tmp = tempfile.mkdtemp()

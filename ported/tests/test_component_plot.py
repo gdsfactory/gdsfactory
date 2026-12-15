@@ -1,8 +1,7 @@
 """Test Component.plot() pixel buffer options functionality."""
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.component import Component
 from gdsfactory.typings import PixelBufferOptions
 

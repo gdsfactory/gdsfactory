@@ -1,9 +1,13 @@
 """texts.text_rectangular_font: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory._stub import stub_value
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["CHARACTERS", "FONT", "character_a", "pixel_array", "rectangular_font"]
 
 FONT = """\
 A
@@ -255,7 +259,7 @@ _
 """
 
 
-def _font():
+def _font() -> Any:
     """The pixel table as `{character: [row, ...]}`, rows top to bottom."""
     characters = {}
     lines = FONT.split("\n")
@@ -271,7 +275,9 @@ def _font():
 CHARACTERS = _font()
 
 
-def _pixels(rows, pixel_size, x0, y0):
+def _pixels(
+    rows: list[str], pixel_size: float, x0: float, y0: float
+) -> list[tuple[float, float]]:
     """The squares a glyph's rows draw, bottom row at `y0`."""
     squares = []
     for j, row in enumerate(reversed([row for row in rows if row])):
@@ -282,8 +288,10 @@ def _pixels(rows, pixel_size, x0, y0):
 
 
 def pixel_array(
-    pixels="\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n", pixel_size=10.0, layer="M1"
-):
+    pixels: str = "\n XXX\nX   X\nXXXXX\nX   X\nX   X\n\n",
+    pixel_size: float = 10.0,
+    layer: gt.LayerSpec = "M1",
+) -> gf.Component:
     """Returns a pixel component from a string representing the pixels.
 
     Args:

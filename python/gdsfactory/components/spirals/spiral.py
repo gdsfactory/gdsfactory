@@ -1,19 +1,19 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["spiral"]
 
 
 @gf.cell
 def spiral(
-    length=100.0,
+    length: float = 100.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    spacing=3.0,
-    n_loops=6,
-    bend="bend_euler",
-    straight="straight",
-):
+    spacing: float = 3.0,
+    n_loops: int = 6,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
     Args:

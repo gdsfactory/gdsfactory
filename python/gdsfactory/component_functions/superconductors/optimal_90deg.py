@@ -1,13 +1,21 @@
 """superconductors.optimal_90deg: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["optimal_90deg"]
 
-def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer="WG"):
+
+def optimal_90deg(
+    width: float = 100.0,
+    num_pts: int = 15,
+    length_adjust: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns optimally-rounded 90 degree bend that is sharp on the outer corner.
 
     Args:

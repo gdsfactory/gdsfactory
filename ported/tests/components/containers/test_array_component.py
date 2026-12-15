@@ -1,8 +1,7 @@
 from unittest.mock import Mock
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.accepted_divergence(

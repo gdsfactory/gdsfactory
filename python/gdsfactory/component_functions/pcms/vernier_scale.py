@@ -1,20 +1,22 @@
 """pcms.vernier_scale: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["vernier_scale"]
 
 
 def vernier_scale(
-    n_divisions=10,
-    pitch_main=10.0,
-    pitch_vernier=9.8,
-    mark_width=1.0,
-    mark_height_main=20.0,
-    mark_height_vernier=15.0,
-    layer_main="WG",
-    layer_vernier="SLAB150",
-):
+    n_divisions: int = 10,
+    pitch_main: float = 10.0,
+    pitch_vernier: float = 9.8,
+    mark_width: float = 1.0,
+    mark_height_main: float = 20.0,
+    mark_height_vernier: float = 15.0,
+    layer_main: gt.LayerSpec = "WG",
+    layer_vernier: gt.LayerSpec = "SLAB150",
+) -> gf.Component:
     """Vernier scale for overlay measurement.
 
     Creates two rows of rectangular marks: a main scale and a vernier scale.

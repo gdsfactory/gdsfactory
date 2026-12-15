@@ -11,6 +11,7 @@ reproducible; `GDSF_LEDGER_SEED` picks another.
 <!-- runs:start -->
 | Date | Commit | Passed | Failed | Errors | Import errors | Skipped (decided/accepted/open) | Xfail |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-15 | `9ede2b5c7*` | 377 | 0 | 0 | 0 | 378 (309/67/2) | 0 |
 | 2026-12-15 | `25f27ec*` | 9 | 0 | 0 | 0 | 379 (310/67/2) | 0 |
 | 2026-12-14 | `4014df1*` | 1641 | 4 | 0 | 0 | 514 (410/97/7) | 72 |
 | 2026-12-14 | `4014df1` | 1640 | 16 | 0 | 0 | 503 (410/86/7) | 72 |
@@ -575,7 +576,7 @@ reproducible; `GDSF_LEDGER_SEED` picks another.
 
 ## Current run
 
-Commit `25f27ec*`, hypothesis seed `0`. 9 passed, 0 failed, 0 errors, 0 import errors, 379 skipped (310 decided, 67 accepted, 2 open), 0 xfailed.
+Commit `9ede2b5c7*`, hypothesis seed `0`. 377 passed, 0 failed, 0 errors, 0 import errors, 378 skipped (309 decided, 67 accepted, 2 open), 0 xfailed.
 
 | Disposition | Count | Meaning |
 | --- | --- | --- |
@@ -591,7 +592,7 @@ no tag is classified by the hand-kept rules above instead.
 
 | Kind | Count |
 | --- | --- |
-| decided | 310 |
+| decided | 309 |
 | accepted divergence | 67 |
 | open | 2 |
 
@@ -611,8 +612,7 @@ no tag is classified by the hand-kept rules above instead.
 | 25 | decided: decided: gdsfactory10 does not expose the private `_apply_inside_position` |
 | 24 | decided: uses KLayout `c.kdb_cell` in `_has_marker` and global `PDK.model_copy`/`PDK.activate`, both removed in gdsfactory10 |
 | 18 | decided: gdsfactory10 bends do not carry gdsfactory9 allow_min_radius_violation or get_min_sbend_size |
-| 14 | decided: gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry |
-| 13 | decided: decided: gdsfactory9's ridge endpoint profiles come from the strip_rib_tip/rib2 presets, a per-port mirror flag and CrossSection.radius_min; gdsfactory10 re-models the port profile |
+| 13 | decided: decided: gdsfactory's ridge endpoint profiles come from the strip_rib_tip/rib2 presets, a per-port mirror flag and CrossSection.radius_min; gdsfactory10 re-models the port profile |
 | 12 | decided: gdsfactory10 re-models `LayerView` construction, which does not take `color` |
 | 9 | decided: gdsfactory10 does not expose the private `_apply_inside_position` |
 | 7 | decided: these exercise klayout's `kdb`/kfactory layout types (`kdb.Region`, `kdb.DPolygon`, `kf.DInstance`); gdsfactory10 does not depend on klayout |
@@ -620,9 +620,11 @@ no tag is classified by the hand-kept rules above instead.
 | 7 | decided: Component.locked is KLayout's cell lock and the test expects kfactory's LockedError. gdsfactory10 needs no lock to model: a store read is a projection, so mutating one never reaches the store and two reads are different objects |
 | 6 | decided: decided: gdsfactory10 has no A* router (its routing is spine-based) |
 | 6 | decided: decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9) |
+| 5 | decided: gdsfactory10 resolves specs with gf.get_component, not a component_functions PDK fallback |
 | 5 | decided: `KLayoutTechnology` removed |
+| 4 | decided: gdsfactory10 resolves component specs without a CellAlias type |
 | 4 | decided: gdsfactory10 raises ValueError when the bend radius does not fit the polyline instead of honoring kfactory's `on_collision`/`on_placer_error` fallback policies, and the assertions also read removed `gf.CONF.layer_error_path` and `gf.kdb.Region` |
-| 4 | decided: gdsfactory10 names a cell <module>.<leaf> and does not carry gdsfactory9's param-encoded name/settings metadata in the GDS |
+| 4 | decided: gdsfactory10 names a cell <module>.<leaf> and does not carry gdsfactory's param-encoded name/settings metadata in the GDS |
 | 4 | decided: `on_placer_error` is kfactory's placer-error policy; gdsfactory10 routes place or raise |
 | 4 | decided: `TechnologyDumper` removed |
 | 3 | decided: gdsfactory10 replaces the kfactory layout cache with the store and Session; there is no KCLayout cleanup to test |
@@ -631,7 +633,8 @@ no tag is classified by the hand-kept rules above instead.
 | 2 | decided: two different realizations can share a display name: a reference parameter is spelled by its definition leaf, and a built-in profile by its layer and width only, so specs differing in their own parameters or extra bands collide (gdsfactory disambiguates with a hash) — deferred, see TODO |
 | 2 | decided: this exercises klayout's `kdb` types/the 3D script; gdsfactory10 does not depend on klayout |
 | 2 | decided: kfactory's layout registry, temporary kcl and post-process hook; gdsfactory10's Rust reader has none of it |
-| 2 | decided: gdsfactory10's `CrossSection` carries no electrical kind, so a metal profile's ports report 'optical', and its built-in layer+width profile has no radius (gdsfactory9's is the width) — a profile-model re-model |
+| 2 | decided: gdsfactory10's `CrossSection` carries no electrical kind, so a metal profile's ports report 'optical', and its built-in layer+width profile has no radius (gdsfactory's is the width) — a profile-model re-model |
+| 2 | decided: gdsfactory10 does not implement pack_doe |
 | 2 | decided: gdsfactory10 does not expose the private `_flip_port` or gdsfactory9's `legacy_namer`, and re-models the netlist port-matching (deferred_decisions.md entry 9) |
 | 1 | decided: these exercise klayout's `kdb` transform and bbox types; gdsfactory10 does not depend on klayout |
 | 1 | decided: the trailing assertion reads `Path().kcl`, which gdsfactory10 removed ; the transform itself is covered by test_path_transform_drans and test_path_transform_matches_klayout |
@@ -642,16 +645,18 @@ no tag is classified by the hand-kept rules above instead.
 | 1 | decided: needs `gdsfactory.samples`, a docs-only module |
 | 1 | decided: gdsfactory10's `pack` is a re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried |
 | 1 | decided: gdsfactory10's `pack` is a decided: re-modeled shelf packer and `pack_doe`/`generate_doe` are not carried |
-| 1 | decided: gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry, so there is no name to walk |
-| 1 | decided: gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so an s-bend's ports are named `o1`/`o2` rather tha gdsfactory9's `e1`/`e2` and the electrical route cannot connect — a profile-model re-model |
+| 1 | decided: gdsfactory10's `CrossSection`/`Port` carry no electrical kind, so an s-bend's ports are named `o1`/`o2` rather tha gdsfactory's `e1`/`e2` and the electrical route cannot connect — a profile-model re-model |
 | 1 | decided: gdsfactory10's `CrossSection` keeps one `radius` and drops gdsfactory9's `radius_min`, so `validate_radius(x, x.radius)` cannot fire on a minimum |
 | 1 | decided: gdsfactory10's `CrossSection` carries no bbox/cladding layers, so `cross_section(bbox_layers=...)` draws none to extract |
-| 1 | decided: gdsfactory10 warns and continues on a bundle it cannot run (entry 8, implemented), but it keeps no **steps** that outlive the route: the `.pic.yml` steps *are* the route's waypoints here, so a route that did not run leaves nothing to assert. gdsfactory9's kfactory keeps the step list beside a failed route. |
-| 1 | decided: gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE, so the nested `splitter_tree` carries labels (`coupler_0_0`, ...) that gdsfactory9's lacks; gdsfactory labels only `from_yaml`'s own instances |
+| 1 | decided: gdsfactory10 warns and continues on a bundle it cannot run (entry 8, implemented), but it keeps no **steps** that outlive the route: the `.pic.yml` steps *are* the route's waypoints here, so a route that did not run leaves nothing to assert. gdsfactory's kfactory keeps the step list beside a failed route. |
+| 1 | decided: gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE, so the nested `splitter_tree` carries labels (`coupler_0_0`, ...) that gdsfactory's lacks; gdsfactory labels only `from_yaml`'s own instances |
 | 1 | decided: gdsfactory10 has no virtual cells: `vcell` is `cell` with a warning, and the `is_gf_vcell` flag is not carried |
 | 1 | decided: gdsfactory10 has no A* router (its routing is spine-based) |
+| 1 | decided: gdsfactory10 does not use global PDK overrides |
 | 1 | decided: gdsfactory10 does not expose the private `_cpw_cross_section` |
 | 1 | decided: gdsfactory10 does not carry gdsfactory9's `is_gf_cell` flag; `get_factories.is_cell` recognizes a gdsfactory10 cell, covered by test_is_cell |
+| 1 | decided: gdsfactory10 discovers cell definitions through the store, not a global PDK registry |
+| 1 | decided: gdsfactory10 caches cell realizations, not Python object identity |
 | 1 | decided: asserts through `gf.kcl.factories`/`gf.kcl.virtual_factories`, names gdsfactory10 removed with the global config |
 | 1 | decided: asserts through `gf.kcl.cells()`, a name gdsfactory10 removed with the global config |
 | 1 | decided: asserts identity with kfactory's `kf.DCrossSection`/`DAsymmetricCrossSection`; gdsfactory10 does not depend on kfactory |
@@ -660,7 +665,7 @@ no tag is classified by the hand-kept rules above instead.
 
 | Count | Reason |
 | --- | --- |
-| 19 | accepted-divergence: gdsfactory10's `Route.length` sums the placed cells' recorded lengths, while gdsfactory9's `ManhattanRoute.length` carries the exact spine lengths (sub-dbu): the two differ by <1 dbu per route (a routing precision divergence) |
+| 19 | accepted-divergence: gdsfactory10's `Route.length` sums the placed cells' recorded lengths, while gdsfactory's `ManhattanRoute.length` carries the exact spine lengths (sub-dbu): the two differ by <1 dbu per route (a routing precision divergence) |
 | 4 | accepted-divergence: resonator_lumped does not propagate `port_type` overrides to all ports (its output port stays 'unspecified') and its netlist has 8 nets vs gdsfactory's 7 (see divergences.toml) |
 | 4 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's recorded YAML expects dbu |
 | 3 | accepted-divergence: gdsfactory10's Component.plot is gdsfactory.plot — the headless gdsf-scene renderer returning PNG bytes, not a matplotlib figure, so there is no figure or axes to inspect |
@@ -670,11 +675,11 @@ no tag is classified by the hand-kept rules above instead.
 | 2 | accepted-divergence: gdsfactory10's `CrossSection` carries `radius_min`, not gdsfactory 9's bend `radius`: the profile is its own re-model, so `radius` is a constructor argument reduced by the 9 compatibility tier, not an attribute |
 | 2 | accepted-divergence: gdsfactory10 snaps the extruded polygon to the database grid with a different rounding mode and offset sampling tha gdsfactory, so the area differs at rounding scale (sub-dbu) — a precision divergence |
 | 2 | accepted-divergence: gdsfactory10 records default parameter values (including `port_type`) in `Component.settings.model_dump()`, whereas gdsfactory omits unset defaults |
-| 2 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's 12000 dbu on every route here |
-| 2 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which equals the placed cells' summed `info["length"]` here (170.405 µm at radius 20, 171.087 at 50) |
-| 1 | accepted-divergence: with no backbone each pair turns through two bends; gdsfactory10 sets the first corner one bend tangent (for the actual turn) ahead of the port, while kfactory's `optimize_route` sizes that first bend for the supplementary angle (180 - turn) and so turns ~19 um out: gdsfactory10's routes are 78/80 um against gdsfactory9's 84/86 um, both reaching the ports on their axis |
+| 2 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's 12000 dbu on every route here |
+| 2 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which equals the placed cells' summed `info["length"]` here (170.405 µm at radius 20, 171.087 at 50) |
+| 1 | accepted-divergence: with no backbone each pair turns through two bends; gdsfactory10 sets the first corner one bend tangent (for the actual turn) ahead of the port, while kfactory's `optimize_route` sizes that first bend for the supplementary angle (180 - turn) and so turns ~19 um out: gdsfactory10's routes are 78/80 um against gdsfactory's 84/86 um, both reaching the ports on their axis |
 | 1 | accepted-divergence: the store caches the cell body, so a warning emitted only on a build miss is not re-emitted (gdsfactory10's caching divergence) |
-| 1 | accepted-divergence: the `route_bundle_from_waypoints` strategy builds the bundle through the corridor (measured: two routes, at the waypoints), but gdsfactory10 materializes it into its own cells, so `Route.length` — kfactory's area rule — reads 2033185.9 against gdsfactory9's 2036548 dbu; the route key is gdsfactory10's `route1-b,e11-t,e11`, which is gdsfactory9's own `<bundle>-<from>-<to>` rule (the test's literal `optical-...` is a stale port) |
+| 1 | accepted-divergence: the `route_bundle_from_waypoints` strategy builds the bundle through the corridor (measured: two routes, at the waypoints), but gdsfactory10 materializes it into its own cells, so `Route.length` — kfactory's area rule — reads 2033185.9 against gdsfactory9's 2036548 dbu; the route key is gdsfactory10's `route1-b,e11-t,e11`, which is gdsfactory's own `<bundle>-<from>-<to>` rule (the test's literal `optical-...` is a stale port) |
 | 1 | accepted-divergence: gdsfactory10's `fix_spacing` defaults to `recursive=False` (operating on the component's own polygons and never mutating referenced shared child cells, unlike gdsfactory9's recursive `begin_shapes_rec` rebake), leaving the referenced `ring_single` slab untouched at 558.210068 um^2; even on a flattened ring, `geo`'s miter-join buffer yields 558.224232 um^2 vs gdsfactory9's 558.356648 um^2 |
 | 1 | accepted-divergence: gdsfactory10's `LogicalLayer(layer=LAYER.N)` preserves the layer name ('N') rather than flattening a named `LayerValue` to its `(20, 0)` pair, so `LayerStack` round-trips by name through JSON and source interchange (tested in `tests/test_tech_interchange.py::test_a_named_layer_keeps_its_name`); `LayerValue` compares equal to `(20, 0)`, not `'N'` |
 | 1 | accepted-divergence: gdsfactory10 keys `get_polygons(by='index')` by the layer pair, not kfactory's per-layout layer-index enum; `test_functions.py` covers the gdsfactory10 model |
@@ -684,13 +689,13 @@ no tag is classified by the hand-kept rules above instead.
 | 1 | accepted-divergence: `route_bundle(port1=, port2=, steps=)` is not honored by gdsf: the route is not built, so no 'Routing failed' warning is emitted |
 | 1 | accepted-divergence: `post_process` is a cell parameter, so the persistent store caches the realized cell and the side effect runs only on a cold store ; gdsfactory's cache is per-process, so it always reruns |
 | 1 | accepted-divergence: `Route.length` sums the placed cells' recorded lengths, while gdsfactory9's carries the exact spine length: gdsfactory10 reads 72023.41 against 72024.356 dbu, 0.95 dbu short (a routing precision divergence) |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's recorded 700000 and 1060000 dbu here |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's recorded 290000 dbu here |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's 680000 dbu on both routes here (`.length` reads 700.0) |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's 168274.356 dbu here (`.length` reads 175.0) |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, which reads gdsfactory9's 107774.356 dbu here (`.length` reads 114.5) |
-| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory9's route length is `Route.route_length`, and the `layer_label` text carries it in µm: 107.774 on both routes, as gdsfactory |
-| 1 | accepted-divergence: `Route.length` is kfactory's area rule (each placed cell's layer area over the width), and gdsfactory10 materializes a corridor into its own cells: the route follows the waypoints exactly (measured) but the cell areas sum to 276548.7 against gdsfactory9's 343097.4 dbu |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's recorded 700000 and 1060000 dbu here |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's recorded 290000 dbu here |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's 680000 dbu on both routes here (`.length` reads 700.0) |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's 168274.356 dbu here (`.length` reads 175.0) |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, which reads gdsfactory's 107774.356 dbu here (`.length` reads 114.5) |
+| 1 | accepted-divergence: `Route.length` is the routed `gf.Spine`'s polyline length in microns (gdsfactory10 routes return a Spine, `specs/gdsf-python.md`); gdsfactory's route length is `Route.route_length`, and the `layer_label` text carries it in µm: 107.774 on both routes, as gdsfactory |
+| 1 | accepted-divergence: `Route.length` is kfactory's area rule (each placed cell's layer area over the width), and gdsfactory10 materializes a corridor into its own cells: the route follows the waypoints exactly (measured) but the cell areas sum to 276548.7 against gdsfactory's 343097.4 dbu |
 
 ## Red tests
 

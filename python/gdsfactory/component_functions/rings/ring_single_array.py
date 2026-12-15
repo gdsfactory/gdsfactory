@@ -1,20 +1,22 @@
 """rings.ring_single_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
-from gdsfactory.component_functions.rings.ring_single import ring_single
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = ["ring_single_array"]
 
 
 def ring_single_array(
-    ring="ring_single",
-    spacing=15.0,
-    list_of_dicts=None,
-    cross_section="strip",
+    ring: gt.ComponentSpecOrComponent = "ring_single",
+    spacing: float = 15.0,
+    list_of_dicts: Sequence[dict[str, Any]] | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Ring of single bus connected with straights.
 
     Args:

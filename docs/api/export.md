@@ -10,7 +10,7 @@
 def to_3d(component: Component, layer_views: LayerViews | str | PathType | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None) -> Any
 ```
 
-*Source: [`python/gdsfactory/export/to_3d.py:123`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L123)*
+*Source: [`python/gdsfactory/export/to_3d.py:130`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L130)*
 
 A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
@@ -44,7 +44,7 @@ except ModuleNotFoundError as err:
 def decimal_digits(resolution: float) -> int
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:76`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L76)*
+*Source: [`python/gdsfactory/export/to_gerber.py:78`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L78)*
 
 The Gerber decimal digits for a linear resolution, as gdsfactory9's.
 
@@ -66,7 +66,7 @@ decimal_digits(0.001)
 def file_unit_scale(layout_unit: LayoutUnit, mode: Literal['mm', 'in']) -> float
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:122`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L122)*
+*Source: [`python/gdsfactory/export/to_gerber.py:124`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L124)*
 
 The scale from component units into Gerber `%MO` units, as gdsfactory9's.
 
@@ -89,7 +89,7 @@ file_unit_scale("um", "mm")
 def format_specification(int_size: int, digits: int) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:101`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L101)*
+*Source: [`python/gdsfactory/export/to_gerber.py:103`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L103)*
 
 A spec-compliant Gerber `%FS` command, as gdsfactory9's.
 
@@ -112,7 +112,7 @@ format_specification(4, 6)
 def linestring(pp: PolygonPoints, decimal_digits: int = 4) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:238`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L238)*
+*Source: [`python/gdsfactory/export/to_gerber.py:240`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L240)*
 
 Format a polyline as Gerber draw commands.
 
@@ -135,7 +135,7 @@ linestring([(0, 0), (2, 0), (2, 1)], decimal_digits=2)
 def number(n: float, decimal_digits: int = 4) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:143`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L143)*
+*Source: [`python/gdsfactory/export/to_gerber.py:145`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L145)*
 
 Format a coordinate for Gerber, as gdsfactory9's.
 
@@ -158,7 +158,7 @@ number(1.25, decimal_digits=4)
 def points(pp: PolygonPoints, decimal_digits: int = 4) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:173`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L173)*
+*Source: [`python/gdsfactory/export/to_gerber.py:175`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L175)*
 
 Format a point sequence as Gerber move/draw commands.
 
@@ -181,7 +181,7 @@ points([(0, 0), (1, 0), (1, 1)], decimal_digits=2)
 def polygon(pp: PolygonPoints, decimal_digits: int = 4) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:259`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L259)*
+*Source: [`python/gdsfactory/export/to_gerber.py:261`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L261)*
 
 Format a filled polygon region as Gerber commands.
 
@@ -204,7 +204,7 @@ polygon([(0, 0), (2, 0), (2, 1), (0, 1)], decimal_digits=2)
 def rect(x0: float, y0: float, x1: float, y1: float, decimal_digits: int = 4) -> str
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:205`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L205)*
+*Source: [`python/gdsfactory/export/to_gerber.py:207`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L207)*
 
 Format a rectangle outline as Gerber draw commands.
 
@@ -230,7 +230,7 @@ rect(0, 0, 2, 1, decimal_digits=2)
 def to_gerber(component: Component, dirpath: Path, layermap_to_gerber_layer: dict[LayerSpec, GerberLayer], options: GerberOptions | None = None, board: BoardOptions | None = None, write_job: bool = True) -> list[Path]
 ```
 
-*Source: [`python/gdsfactory/export/to_gerber.py:326`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L326)*
+*Source: [`python/gdsfactory/export/to_gerber.py:330`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_gerber.py#L330)*
 
 Write each layer to a Gerber file and an optional Ucamco `.gbrjob`.
 
@@ -264,7 +264,7 @@ any(out.glob("*.gbr"))
 def to_np(component: Component, nm_per_pixel: int = 20, layers: Layers | None = ((1, 0),), values: Floats | None = None, pad_width: int = 1) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/export/to_np.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_np.py#L43)*
+*Source: [`python/gdsfactory/export/to_np.py:45`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_np.py#L45)*
 
 A pixelated numpy array from a component's polygons, as gdsfactory9's.
 
@@ -295,7 +295,7 @@ arr.shape
 def to_stl(component: Component, filepath: PathType, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, hull_invalid_polygons: bool = False, scale: float | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_stl.py:68`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L68)*
+*Source: [`python/gdsfactory/export/to_stl.py:73`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L73)*
 
 Write each layer's geometry as an ASCII STL, as gdsfactory9's.
 
@@ -331,7 +331,7 @@ any(pathlib.Path(".").glob("slab*.stl"))
 def to_svg(component: Component, layer_views: LayerViews | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, filename: str = 'component.svg', scale: float = 1.0) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_svg.py:27`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L27)*
+*Source: [`python/gdsfactory/export/to_svg.py:28`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_svg.py#L28)*
 
 Write a 2D SVG file from a component, as gdsfactory9's.
 

@@ -1,13 +1,16 @@
 """shapes.fractal: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Callable, Sequence
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["fractal"]
 
-def _sierpinski_triangle(depth, size):
+
+def _sierpinski_triangle(depth: int, size: float) -> list[list[tuple[float, float]]]:
     h = size * math.sqrt(3) / 2
     if depth == 0:
         return [[(-size / 2, -h / 3), (size / 2, -h / 3), (0, 2 * h / 3)]]
@@ -16,11 +19,13 @@ def _sierpinski_triangle(depth, size):
     return [[(x + ox, y + oy) for x, y in poly] for ox, oy in offsets for poly in sub]
 
 
-def _square_fractal(offsets):
+def _square_fractal(
+    offsets: Sequence[tuple[float, float]],
+) -> Callable[[int, float], list[list[tuple[float, float]]]]:
     """A fractal of squares: each square is replaced by thirds at `offsets`
     (in units of a third)."""
 
-    def generate(depth, size):
+    def generate(depth: int, size: float) -> list[list[tuple[float, float]]]:
         hs = size / 2
         if depth == 0:
             return [[(-hs, -hs), (hs, -hs), (hs, hs), (-hs, hs)]]
@@ -45,7 +50,12 @@ _FRACTALS = {
 }
 
 
-def fractal(fractal_type="sierpinski_triangle", depth=4, size=100.0, layer="WG"):
+def fractal(
+    fractal_type: str = "sierpinski_triangle",
+    depth: int = 4,
+    size: float = 100.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a fractal pattern.
 
     Args:

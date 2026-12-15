@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from typing import Any, Sequence
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBoxes,
@@ -23,10 +25,9 @@ if TYPE_CHECKING:
 
 
 import gdsfactory as gf
+from gdsfactory._migration import mirrors
 
 from .route_fiber_array import _as_component, _optical, route_fiber_array
-
-from gdsfactory._migration import mirrors
 
 __all__ = ["add_fiber_array"]
 
@@ -90,8 +91,8 @@ def add_fiber_array(
     component: ComponentSpec = "straight",
     grating_coupler: ComponentSpecOrList = "grating_coupler_te",
     gc_port_name: str = "o1",
-    select_ports: PortsFactory = None,
-    cross_section: CrossSectionSpec = None,
+    select_ports: PortsFactory | None = None,
+    cross_section: CrossSectionSpec | None = None,
     start_straight_length: float = 0.0,
     end_straight_length: float = 0.0,
     mirror_grating_coupler: bool = False,

@@ -51,21 +51,21 @@ def record(
 
 
 class BenchGateTests(unittest.TestCase):
-    def test_a_slower_row_warns(self):
+    def test_a_slower_row_warns(self) -> None:
         lines, warned = bench_gate.compare(
             record("base", import_ms=300.0), record("head", import_ms=400.0), 20.0
         )
         self.assertTrue(warned)
         self.assertTrue(any("1.33x" in line and ":warning:" in line for line in lines))
 
-    def test_a_smaller_change_does_not_warn(self):
+    def test_a_smaller_change_does_not_warn(self) -> None:
         lines, warned = bench_gate.compare(
             record("base", import_ms=300.0), record("head", import_ms=330.0), 20.0
         )
         self.assertFalse(warned)
         self.assertTrue(any("1.10x" in line for line in lines))
 
-    def test_a_different_machine_is_named_not_compared_silently(self):
+    def test_a_different_machine_is_named_not_compared_silently(self) -> None:
         lines, _ = bench_gate.compare(
             record("base", machine="Linux x86_64"),
             record("head", machine="Darwin arm64"),
@@ -73,7 +73,7 @@ class BenchGateTests(unittest.TestCase):
         )
         self.assertTrue(any("different machines" in line for line in lines))
 
-    def test_a_faster_row_does_not_warn(self):
+    def test_a_faster_row_does_not_warn(self) -> None:
         _, warned = bench_gate.compare(
             record("base", library_ms=1000.0), record("head", library_ms=200.0), 20.0
         )

@@ -1,14 +1,17 @@
 """containers.add_termination: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = ["add_termination"]
 
 
 def add_termination(
-    component="straight",
-    port_names=(),
-    terminator="taper_terminator",
-    terminator_port_name="",
-):
+    component: gt.ComponentSpecOrComponent = "straight",
+    port_names: tuple[str, ...] | None = (),
+    terminator: gt.ComponentSpecOrComponent = "taper_terminator",
+    terminator_port_name: str | None = "",
+) -> gf.Component:
     """Returns component with terminator on some ports.
 
     Args:

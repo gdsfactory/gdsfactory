@@ -1,8 +1,7 @@
 from itertools import pairwise
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 YAML_STEPS = """
 instances:

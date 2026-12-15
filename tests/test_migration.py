@@ -4,11 +4,11 @@ Runs under `just python-test` and as a plain script
 (`python tests/test_migration.py`).
 """
 
-from typing import Annotated
 import warnings
+from typing import Annotated, Any
 
+import gdsfactory as gf
 import pytest
-
 from gdsfactory._migration import (
     GdsfDivergenceWarning,
     MirrorAdded,
@@ -23,17 +23,34 @@ from gdsfactory._migration import (
 
 
 @mirrors("gdsfactory.routing.route_single", alternative={"layer": "cross_section"})
-def route_single(component, port1, port2, *, cross_section=None, radius=None):
+def route_single(
+    component: "gf.Component",
+    port1: "gf.Port",
+    port2: "gf.Port",
+    *,
+    cross_section: "gf.cross_section.CrossSectionSpec | None" = None,
+    radius: float | None = None,
+) -> Any:
     return (component, port1, port2, cross_section, radius)
 
 
 @mirrors("gdsfactory.routing.route_bundle")
-def route_bundle(ports1, ports2=None, *, separation=0.0):
+def route_bundle(
+    ports1: "list[gf.Port]",
+    ports2: "list[gf.Port] | None" = None,
+    *,
+    separation: float = 0.0,
+) -> Any:
     return (ports1, ports2, separation)
 
 
 @mirrors("gdsfactory.routing.route_bundle", pending=["on_collision"])
-def route_bundle_pending(ports1, ports2=None, *, separation=0.0):
+def route_bundle_pending(
+    ports1: "list[gf.Port]",
+    ports2: "list[gf.Port] | None" = None,
+    *,
+    separation: float = 0.0,
+) -> Any:
     return (ports1, ports2, separation)
 
 
@@ -42,19 +59,24 @@ def route_bundle_pending(ports1, ports2=None, *, separation=0.0):
     removed={"on_collision": "gdsfactory10 routes never collide"},
     review=["on_placer_error"],
 )
-def route_bundle_disposed(ports1, ports2=None, *, separation=0.0):
+def route_bundle_disposed(
+    ports1: "list[gf.Port]",
+    ports2: "list[gf.Port] | None" = None,
+    *,
+    separation: float = 0.0,
+) -> Any:
     return (ports1, ports2, separation)
 
 
-def test_a_kwargs_pass_through_is_refused():
+def test_a_kwargs_pass_through_is_refused() -> None:
     with pytest.raises(TypeError, match="takes \\*\\*kwargs"):
 
         @mirrors("gdsfactory.cross_section.presets.strip")
-        def strip(width=0.5, **kwargs):
+        def strip(width: float = 0.5, **kwargs: Any) -> float:
             return width
 
 
-def test_unknown_gdsfactory_argument_warns_and_is_dropped():
+def test_unknown_gdsfactory_argument_warns_and_is_dropped() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         result = route_single("c", "p1", "p2", layer=(1, 0))
@@ -68,7 +90,7 @@ def test_unknown_gdsfactory_argument_warns_and_is_dropped():
     assert "try `cross_section` instead" in message
 
 
-def test_undeclared_unknown_argument_still_warns():
+def test_undeclared_unknown_argument_still_warns() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         route_bundle([], on_collision="error")
@@ -77,7 +99,7 @@ def test_undeclared_unknown_argument_still_warns():
     assert "use `" not in str(caught[0].message)
 
 
-def test_declared_pending_argument_says_so():
+def test_declared_pending_argument_says_so() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         route_bundle_pending([], on_collision="error")
@@ -87,7 +109,7 @@ def test_declared_pending_argument_says_so():
     assert "not implemented by gdsfactory10 yet" in message
 
 
-def test_declared_removed_argument_quotes_the_reason():
+def test_declared_removed_argument_quotes_the_reason() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         route_bundle_disposed([], on_collision="error")
@@ -97,7 +119,7 @@ def test_declared_removed_argument_quotes_the_reason():
     assert "gdsfactory10 has removed it: gdsfactory10 routes never collide" in message
 
 
-def test_declared_review_argument_says_so():
+def test_declared_review_argument_says_so() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         route_bundle_disposed([], on_placer_error="error")
@@ -107,7 +129,7 @@ def test_declared_review_argument_says_so():
     assert "gdsfactory10 has not decided whether to carry it" in message
 
 
-def test_accepted_arguments_do_not_warn():
+def test_accepted_arguments_do_not_warn() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         result = route_single("c", "p1", "p2", cross_section="strip", radius=5)
@@ -119,11 +141,13 @@ def test_accepted_arguments_do_not_warn():
     "gdsfactory.difftest.diff",
     removed={"sliver_tolerance": "not supported in gdsfactory10"},
 )
-def diff_with_kept_removed_param(ref_file, run_file, sliver_tolerance=1):
+def diff_with_kept_removed_param(
+    ref_file: Any, run_file: Any, sliver_tolerance: int = 1
+) -> Any:
     return (ref_file, run_file, sliver_tolerance)
 
 
-def test_removed_argument_still_in_signature_warns_when_passed():
+def test_removed_argument_still_in_signature_warns_when_passed() -> None:
     # Omitting the removed parameter does not warn.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -156,7 +180,7 @@ def test_removed_argument_still_in_signature_warns_when_passed():
     )
 
 
-def test_review_dict_type_divergence_and_annotated_markers():
+def test_review_dict_type_divergence_and_annotated_markers() -> None:
     @mirrors(
         "gdsfactory.demo.fn",
         review={"legacy": "removed: replaced by Rust pipeline"},

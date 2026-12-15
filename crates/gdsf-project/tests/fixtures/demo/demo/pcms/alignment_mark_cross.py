@@ -1,10 +1,15 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def alignment_mark_cross(arm_width=2.0, arm_length=20.0, layer="WG", port_type=""):
+def alignment_mark_cross(
+    arm_width: float = 2.0,
+    arm_length: float = 20.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "",
+) -> gf.Component:
     """Custom alignment cross mark for lithography alignment.
 
     Creates a cross shape centered at the origin composed of two

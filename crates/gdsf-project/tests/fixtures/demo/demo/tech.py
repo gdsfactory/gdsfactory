@@ -17,7 +17,6 @@ Generated from those two files and the generic map by
 
 """
 
-from gdsfactory.technology import source
 from gdsfactory.technology.layer_map import LayerMap
 from gdsfactory.technology.layer_stack import (
     DerivedLayer,

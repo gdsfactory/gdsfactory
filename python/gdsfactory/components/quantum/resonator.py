@@ -1,36 +1,23 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.analog.interdigital_capacitor import (
-    interdigital_capacitor,
-)
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.quantum._helpers import _place
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import cpw
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.quantum.resonator import (
-    _add_meander,
-    _meander_length,
-)
+__all__ = ["resonator_cpw", "resonator_lumped", "resonator_quarter_wave"]
 
 
 @gf.cell
 def resonator_cpw(
-    length=1000.0,
-    width=10.0,
-    gap=6.0,
-    meander_pitch=50.0,
-    meander_width=200.0,
-    coupling_gap=5.0,
-    coupling_length=100.0,
-    layer_metal="WG",
-    layer_gap="SLAB150",
-    port_type="electrical",
-):
+    length: float = 1000.0,
+    width: float = 10.0,
+    gap: float = 6.0,
+    meander_pitch: float = 50.0,
+    meander_width: float = 200.0,
+    coupling_gap: float = 5.0,
+    coupling_length: float = 100.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_gap: gt.LayerSpec = "SLAB150",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a half-wave coplanar waveguide (CPW) resonator.
 
     The resonator is a meandered coplanar waveguide: a center conductor on
@@ -77,16 +64,16 @@ def resonator_cpw(
 
 @gf.cell
 def resonator_quarter_wave(
-    length=2500.0,
-    width=10.0,
-    gap=6.0,
-    short_stub_length=50.0,
-    coupling_gap=5.0,
-    coupling_length=100.0,
-    layer_metal="WG",
-    layer_gap="SLAB150",
-    port_type="electrical",
-):
+    length: float = 2500.0,
+    width: float = 10.0,
+    gap: float = 6.0,
+    short_stub_length: float = 50.0,
+    coupling_gap: float = 5.0,
+    coupling_length: float = 100.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_gap: gt.LayerSpec = "SLAB150",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a quarter-wave coplanar waveguide resonator.
 
     A quarter-wave resonator is shorted at one end and has maximum electric field
@@ -127,18 +114,18 @@ def resonator_quarter_wave(
 
 @gf.cell
 def resonator_lumped(
-    capacitor_fingers=4,
-    capacitor_finger_length=20.0,
-    capacitor_finger_gap=2.0,
-    capacitor_thickness=5.0,
-    inductor_width=2.0,
-    inductor_turns=3,
-    inductor_radius=20.0,
-    inductor_run=60.0,
-    coupling_gap=5.0,
-    layer_metal=(1, 0),
-    port_type="electrical",
-):
+    capacitor_fingers: int = 4,
+    capacitor_finger_length: float = 20.0,
+    capacitor_finger_gap: float = 2.0,
+    capacitor_thickness: float = 5.0,
+    inductor_width: float = 2.0,
+    inductor_turns: int = 3,
+    inductor_radius: float = 20.0,
+    inductor_run: float = 60.0,
+    coupling_gap: float = 5.0,
+    layer_metal: gt.LayerSpec = (1, 0),
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates a lumped element resonator: an interdigital capacitor in series with a meander inductor.
 
     The interdigital capacitor and the meander inductor are galvanically

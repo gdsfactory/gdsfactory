@@ -10,11 +10,8 @@ pytest.skip(
     "gdsfactory10 has no KLayout CLI; its command line is a separate `gdsf` distribution",
     allow_module_level=True,
 )
-from typer.testing import CliRunner
-
 from gdsfactory.cli import app
-
-import pytest as _pytest
+from typer.testing import CliRunner
 
 
 @pytest.fixture

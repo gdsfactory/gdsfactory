@@ -29,3 +29,6 @@ removed("gdsfactory.cli", "write_cells", _CLI_GONE)
 
 def __getattr__(name: str) -> object:
     return module_getattr("gdsfactory.cli", name)
+
+
+__all__ = []

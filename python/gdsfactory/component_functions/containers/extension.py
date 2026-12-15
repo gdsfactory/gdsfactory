@@ -1,14 +1,15 @@
 """containers.extension: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
-from typing import TypedDict, Unpack
+from collections.abc import Sequence
+from typing import Any, TypedDict, Unpack
 
-import gdsfactory as gf
 import numpy as np
 
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = ["ExtendPortsOptions", "extend_ports", "line", "move_polar_rad_copy"]
 
 
 class ExtendPortsOptions(TypedDict, total=False):
@@ -28,7 +29,11 @@ class ExtendPortsOptions(TypedDict, total=False):
     clockwise: bool
 
 
-def line(p_start, p_end, width=None):
+def line(
+    p_start: gf.Port | tuple[float, float],
+    p_end: gf.Port | tuple[float, float],
+    width: float | None = None,
+) -> tuple[np.ndarray, ...]:
     """The four corners of the `width`-wide rectangle spanning `p_start` to
     `p_end`, as numpy arrays about the direction of travel (gdsfactory9's
     `line`). Each end is a port or an `(x, y)` pair; a port supplies the width
@@ -54,7 +59,7 @@ def line(p_start, p_end, width=None):
     )
 
 
-def move_polar_rad_copy(pos, angle, length):
+def move_polar_rad_copy(pos: Any, angle: float, length: float) -> Any:
     """Returns the points of a position (pos) with angle, shifted by length.
 
     Args:
@@ -73,22 +78,22 @@ def move_polar_rad_copy(pos, angle, length):
 
 
 def extend_ports(
-    component="mmi1x2",
-    length=5.0,
-    cross_section=None,
-    extension=None,
-    port_names=None,
-    extension_port_names=None,
-    auto_taper=True,
-    centered=False,
-    allow_width_mismatch=False,
-    port1=None,
-    port2=None,
-    port_type="optical",
+    component: gt.ComponentSpecOrComponent = "mmi1x2",
+    length: float = 5.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    extension: gt.ComponentSpecOrComponent | None = None,
+    port_names: Sequence[str] | None = None,
+    extension_port_names: list[str] | None = None,
+    auto_taper: bool = True,
+    centered: bool = False,
+    allow_width_mismatch: bool = False,
+    port1: str | None = None,
+    port2: str | None = None,
+    port_type: str = "optical",
     *,
-    straight,
+    straight: gt.ComponentSpecOrComponent,
     **kwargs: Unpack[ExtendPortsOptions],
-):
+) -> gf.Component:
     """Returns a new component with some ports extended.
 
     You can define extension Spec

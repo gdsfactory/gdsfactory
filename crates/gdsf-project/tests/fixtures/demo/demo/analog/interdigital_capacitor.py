@@ -1,15 +1,16 @@
-import math
-from itertools import chain
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def interdigital_capacitor(
-    fingers=4, finger_length=20.0, finger_gap=2.0, thickness=5.0, layer="M1"
-):
+    fingers: int = 4,
+    finger_length: float = 20.0,
+    finger_gap: float = 2.0,
+    thickness: float = 5.0,
+    layer: gt.LayerSpec = "M1",
+) -> gf.Component:
     """Generate an interdigital capacitor component with ports on both ends.
 
     An interdigital capacitor consists of interleaved metal fingers that create

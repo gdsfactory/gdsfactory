@@ -5,17 +5,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import gdsfactory.typings as gt
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, PortsFactory
 
 
 import gdsfactory as gf
-
 from gdsfactory._migration import mirrors
 
 __all__ = ["fanout2x2"]
 
 
-def _as_component(spec):
+def _as_component(spec: gt.ComponentSpecOrComponent) -> gf.Component:
     """A component spec as a `Component`: itself, or a name/callable resolved."""
     if isinstance(spec, gf.Component):
         return spec
@@ -28,13 +28,13 @@ def fanout2x2(
     port_spacing: float = 20.0,
     bend_length: float | None = None,
     npoints: int = 101,
-    select_ports: PortsFactory = None,
-    cross_section: CrossSectionSpec = None,
+    select_ports: PortsFactory | None = None,
+    cross_section: CrossSectionSpec | None = None,
     port1: str = "o1",
     port2: str = "o2",
     port3: str = "o3",
     port4: str = "o4",
-) -> "gdsfactory.Component":
+) -> gf.Component:
     """Fan a 2x2 component's ports out with four S-bends, as `gf.routing.fanout2x2`.
 
     The four S-bends are `bend_s` cells (`size=(bend_length, port_spacing/2 -

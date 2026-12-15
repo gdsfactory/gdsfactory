@@ -12,16 +12,16 @@ keep an asymmetric profile's bands on one side.
 import tempfile
 from pathlib import Path
 
-import numpy as np
 import gdsfactory as gf
-from gdsfactory._materializers import (  # noqa: F401
+import numpy as np
+from gdsfactory._materializers import (
     Spine,
-    plot_spines,
     place_bends,
     place_bends_at_corners,
     place_crossings,
     place_straights,
     place_tapers,
+    plot_spines,
 )
 
 root = next(
@@ -34,7 +34,7 @@ store = (
     else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
 )
 gf.open_store(str(store))
-import gdsfactory.component_functions.xsections  # noqa: F401
+import gdsfactory.component_functions.xsections
 ```
 
 ## Define the spine
@@ -77,7 +77,12 @@ A span whose two ends disagree is a transition. `place_tapers` claims it with a
 transition cell built for the width change and hands the uniform spans on.
 
 ```gdsf
-def transition(start, end, slope=0.1):
+from typing import Any
+
+
+def transition(
+    start: "gf.CrossSection", end: "gf.CrossSection", slope: float = 0.1
+) -> "gf.Component":
     return gf.c.taper_cross_section(
         cross_section1=start,
         cross_section2=end,
@@ -118,13 +123,23 @@ The passes compose into a **materializer**: a plain function that takes a spine,
 places bends, then tapers, then straights, and returns the leftovers.
 
 ```gdsf
-def manhattan_materializer(c, spines, radius=5.0, taper_slope=0.1):
+import gdsfactory as gf
+
+
+def manhattan_materializer(
+    c: "gf.Component",
+    spines: "list[gf.Spine]",
+    radius: float = 5.0,
+    taper_slope: float = 0.1,
+) -> "list[gf.Spine]":
     """Place bends, then tapers, then straights; return whatever is left."""
     leftover = []
     for spine in spines:
         xs = spine.start.cross_section
 
-        def transition(start, end):
+        def transition(
+            start: "gf.CrossSection", end: "gf.CrossSection"
+        ) -> "gf.Component":
             return gf.c.taper_cross_section(
                 cross_section1=start,
                 cross_section2=end,
@@ -177,7 +192,9 @@ plot_spines([horizontal, vertical], crossing)
 route. Nothing here is a multiple of 45 degrees.
 
 ```gdsf
-def spine_from_turns(runs, start=(0.0, 0.0), heading=0.0):
+def spine_from_turns(
+    runs: Any, start: tuple[float, float] = (0.0, 0.0), heading: float = 0.0
+) -> "gf.Spine":
     """A spine from (length, turn_degrees) runs; the turn is applied first."""
     points = [np.asarray(start, float)]
     heading_ = heading
@@ -217,8 +234,13 @@ cells -- `bend_euler(angle=-90)` for a right turn -- and it never reflects, so
 the band stays put.
 
 ```gdsf
+from typing import Any
+
+import gdsfactory as gf
+
+
 @gf.xsection
-def asym_xs(width=0.5, band=0.5):
+def asym_xs(width: "float" = 0.5, band: "float" = 0.5) -> "gf.CrossSection":
     return gf.CrossSection(
         "asym_xs",
         [((1, 0), -width / 2, width / 2), ((2, 0), width / 2, width / 2 + band)],
@@ -231,7 +253,7 @@ asym_spine = Spine(
 )
 
 
-def merged(component):
+def merged(component: "gf.Component") -> "dict[tuple[int, int], int]":
     flat = gf.Component("flat")
     flat << component
     flat.flatten(merge=True)

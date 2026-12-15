@@ -1,32 +1,24 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _numerics
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.tapers.taper_hecken import (
-    _microstrip_Z,
-    _microstrip_Z_with_Lk,
-    _microstrip_v_with_Lk,
-    _find_microstrip_wire_width,
-    _G,
-)
+__all__ = ["taper_hecken"]
 
 
 @gf.cell(symbol="taper")
 def taper_hecken(
-    length=200,
-    B=4.0091,
-    dielectric_thickness=0.25,
-    eps_r=2,
-    Lk_per_sq=2.5e-10,
-    Z1=50,
-    Z2=100,
-    width1=0.0,
-    width2=0.0,
-    num_pts=100,
-    layer="WG",
-):
+    length: float = 200,
+    B: float = 4.0091,
+    dielectric_thickness: float = 0.25,
+    eps_r: float = 2,
+    Lk_per_sq: float = 2.5e-10,
+    Z1: float | None = 50,
+    Z2: float | None = 100,
+    width1: float | None = 0.0,
+    width2: float | None = 0.0,
+    num_pts: int = 100,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Creates a Hecken-tapered microstrip.
 
     Args:

@@ -1,19 +1,19 @@
 from typing import Annotated
+
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import metal_routing, strip
 import gdsfactory.component_functions as cf
+
+__all__ = ["straight", "straight_all_angle", "straight_array", "wire_straight"]
 
 
 @gf.cell(symbol="straight")
 def straight(
     length: Annotated[float, gf.Range(1.0, 1000.0)] = 10.0,
-    npoints=2,
+    npoints: int = 2,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    width=None,
-    port_type=None,
-):
+    width: float | None = None,
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a Straight waveguide.
 
     Args:
@@ -44,11 +44,11 @@ def straight(
 
 @gf.cell(symbol="wire-straight")
 def wire_straight(
-    length=10.0,
-    npoints=2,
+    length: float = 10.0,
+    npoints: int = 2,
     cross_section: gf.cross_section.CrossSectionSpec = "metal_routing",
-    width=None,
-):
+    width: float | None = None,
+) -> gf.Component:
     """Returns a Straight waveguide.
 
     Args:
@@ -73,11 +73,11 @@ def wire_straight(
 
 @gf.cell(symbol="straight-array")
 def straight_array(
-    n=4,
-    spacing=4.0,
-    length=10.0,
+    n: int = 4,
+    spacing: float = 4.0,
+    length: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Array of straights connected with grating couplers.
 
     useful to align the 4 corners of the chip
@@ -102,11 +102,11 @@ def straight_array(
 
 @gf.cell(symbol="straight")
 def straight_all_angle(
-    length=10.0,
-    npoints=2,
+    length: float = 10.0,
+    npoints: int = 2,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    width=0.0,
-):
+    width: float | None = 0.0,
+) -> gf.Component:
     """Returns a Straight waveguide with offgrid ports.
 
     Args:

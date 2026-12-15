@@ -8,17 +8,19 @@ are factory calls held unresolved until the call (`_Default`).
 
 from __future__ import annotations
 
-from gdsfactory import _gdsf
-from gdsfactory._gdsf import Component
-from gdsfactory._gdsf import CrossSection
-from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
-from gdsfactory.typings import LayerSpec as _LayerSpec
 import functools
 import inspect
+from collections.abc import Callable
+from typing import Any
+
+from gdsfactory import _gdsf
+from gdsfactory._gdsf import Component, CrossSection
 from gdsfactory._session import _store
+from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
+from gdsfactory.typings import LayerSpec as _LayerSpec
 
 
-def _canonical_arguments(bound, param_specs) -> None:
+def _canonical_arguments(bound: inspect.BoundArguments, param_specs: Any) -> None:
     """Give the body the values its call key names:
     `10.0` for a float parameter given `10`, `10` for an int one given
     `10.0`, as the store canonicalizes them."""
@@ -71,7 +73,7 @@ def _canonical_arguments(bound, param_specs) -> None:
             bound.arguments[name] = int(value)
 
 
-def _refuse_stale_arguments(bound, name: str) -> None:
+def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     """Refuse an argument made by a revision of its factory that this process
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
@@ -91,7 +93,7 @@ def _refuse_stale_arguments(bound, name: str) -> None:
             )
 
 
-def _require_defaults(signature, kind: str, qualified: str) -> None:
+def _require_defaults(signature: inspect.Signature, kind: str, qualified: str) -> None:
     """Every parameter of a declared factory must have a default, so a host can
     list and select the factory's **default realization** before any call. A required parameter would make the
     declaration invisible until something realized it.
@@ -129,21 +131,23 @@ class _Default:
 
     __slots__ = ("factory", "args", "keywords")
 
-    def __init__(self, factory, *args, **keywords):
+    def __init__(
+        self, factory: Callable[..., Any], *args: Any, **keywords: Any
+    ) -> None:
         self.factory = factory
         self.args = args
         self.keywords = keywords
 
-    def resolve(self):
+    def resolve(self) -> Any:
         return self.factory(*self.args, **self.keywords)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         name = getattr(self.factory, "__name__", self.factory)
         tail = "(…)" if (self.args or self.keywords) else "()"
         return f"<default {name}{tail}>"
 
 
-def _param(value):
+def _param(value: Any) -> Any:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
@@ -243,6 +247,7 @@ _ANNOTATIONS = {
     #
     CrossSection: "cross_section",
     _CrossSectionSpec: "cross_section",
+    _CrossSectionSpec | None: "cross_section",
     Component: "cell",
     # A layer parameter declares its type, so the editor offers the layer
     # map's names.
@@ -277,25 +282,25 @@ class Range:
 
     __slots__ = ("min", "max")
 
-    def __init__(self, min, max):
+    def __init__(self, min: float, max: float) -> None:
         self.min = float(min)
         self.max = float(max)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"gdsfactory.Range({self.min}, {self.max})"
 
-    def __eq__(self, other):
+    def __eq__(self, other: Any) -> bool:
         return (
             isinstance(other, Range) and self.min == other.min and self.max == other.max
         )
 
     # Hashable so an `Annotated[float, Range(...)]` annotation (which hashes its
     # metadata) can be looked up in the type table.
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((self.min, self.max))
 
 
-def _annotation_type(annotation):
+def _annotation_type(annotation: Any) -> str | None:
     """The base type an annotation names, unwrapping ``Annotated[...]``.
 
     The bounds an ``Annotated`` carries are the scanner's to read; the runtime
@@ -310,7 +315,7 @@ def _annotation_type(annotation):
     return _ANNOTATIONS.get(_typing.get_origin(annotation))
 
 
-def _param_specs(signature) -> list:
+def _param_specs(signature: inspect.Signature) -> list:
     """Build `(name, type, has_default, default)` from a function signature.`
 
     The type comes from the annotation, else the default's type, else `float`;

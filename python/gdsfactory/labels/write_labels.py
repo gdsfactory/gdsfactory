@@ -6,11 +6,14 @@ elements through the Rust `Component.labels()`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
     from typing import Iterable, Iterator
+
+    import gdsfactory.typings as gt
     from gdsfactory.typings import LayerSpec, PathType
 
 
@@ -22,7 +25,7 @@ from gdsfactory._migration import mirrors
 __all__ = ["find_labels", "write_labels"]
 
 
-def _collect(gdspath, layer_label, prefixes):
+def _collect(gdspath: Any, layer_label: gt.LayerSpec, prefixes: Any) -> Iterator[Any]:
     from gdsfactory._gdsf import read_gds
     from gdsfactory.pdk import get_layer_tuple
 

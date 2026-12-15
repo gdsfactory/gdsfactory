@@ -27,9 +27,8 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-import numpy as np
-
 import gdsfactory as gf
+import numpy as np
 from gdsfactory._materializers import Spine, chain, place_bends, place_straights
 
 # A disposable store outside the repository, never a project's `.gdsf`.
@@ -161,6 +160,8 @@ Take three cells: a **child** C, a **parent** P that places C, and a **grandpare
 C is either an ordinary straight (`grid`) or a 37° all-angle bend (`exact`). P may **export** C's ports.
 
 ```gdsf
+from typing import Any
+
 MODES = ["grid", "snap", "exact", "rot30"]
 
 
@@ -170,7 +171,7 @@ def leaf(kind: str) -> gf.Component:
     return gf.components.bend_euler_all_angle(angle=37)
 
 
-def place(holder: gf.Component, child: gf.Component, mode: str):
+def place(holder: gf.Component, child: gf.Component, mode: str) -> "gf.Instance":
     if mode == "grid":
         return holder.add_ref(child)
     if mode == "snap":
@@ -293,11 +294,13 @@ The layout: three straights on the left, three straights moved to (150, 60 + 10i
 A clean bundle of three routes is **3 regions and 0 cracks**. Any extra region is a crack splitting a route.
 
 ```gdsf
+import gdsfactory as gf
+
 LAYER = (1, 0)
 CRACK_DBU = 5  # spaces narrower than 5 dbu count as cracks
 
 
-def _seg_dist(points, a, b):
+def _seg_dist(points: Any, a: Any, b: Any) -> Any:
     # Smallest distance from any of `points` to the segments a[i] -> b[i].
     ab = b - a
     t = ((points[:, None, :] - a[None]) * ab[None]).sum(-1)
@@ -308,14 +311,14 @@ def _seg_dist(points, a, b):
     return d.min(), points[i]
 
 
-def _gap(p, q):
+def _gap(p: Any, q: Any) -> Any:
     # Edge-to-edge distance between two polygons (dbu) and where it occurs (dbu).
     d1, w1 = _seg_dist(p, q, np.roll(q, -1, 0))
     d2, w2 = _seg_dist(q, p, np.roll(p, -1, 0))
     return (d1, w1) if d1 <= d2 else (d2, w2)
 
 
-def measure(label, c):
+def measure(label: str, c: "gf.Component") -> Any:
     path = WORK / f"{c.name}.gds"
     c.write_gds(path)
     polys = gf.import_gds(path).get_polygons_points(merge=True, layer=LAYER)
@@ -323,7 +326,7 @@ def measure(label, c):
 
     parent = list(range(len(polys)))
 
-    def root(i):
+    def root(i: int) -> int:
         while parent[i] != i:
             i = parent[i]
         return i
@@ -353,7 +356,11 @@ def measure(label, c):
 ### With `route_bundle_all_angle`
 
 ```gdsf
-def bundle_route(bend):
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+
+def bundle_route(bend: str) -> "gf.Component":
     c = gf.Component(f"bundle_route_{bend}")
     for i in range(3):
         a = c << gf.components.straight(length=10)
@@ -395,7 +402,12 @@ for bend, c in bundles.items():
 The same six straights, but no `route_bundle_all_angle`. Each route is a hand-written spine: out of the start port, a corner 15 µm along it, a corner 10 µm back from the end port, then the end port. `place_bends` puts an all-angle bend at each corner, sized by the signed turn, and `place_straights` fills the rest with all-angle straights. Both write exact references (`off_grid=True`), so every joint is exact.
 
 ```gdsf
-def ends(name):
+from typing import Any
+
+import gdsfactory as gf
+
+
+def ends(name: str) -> Any:
     c = gf.Component(name)
     pairs = []
     for i in range(3):
@@ -408,7 +420,12 @@ def ends(name):
     return c, pairs
 
 
-def spine(p1, p2, out=15.0, back=10.0):
+def spine(
+    p1: gf.Port,
+    p2: gf.Port,
+    out: float = 15.0,
+    back: float = 10.0,
+) -> "gf.Spine":
     a0, b0 = np.array(p1.center), np.array(p2.center)
     da = np.array(
         [np.cos(np.radians(p1.orientation)), np.sin(np.radians(p1.orientation))]
@@ -419,7 +436,7 @@ def spine(p1, p2, out=15.0, back=10.0):
     return Spine(np.array([a0, a0 + out * da, b0 + back * db, b0]), p1, p2)
 
 
-def materialized(bend):
+def materialized(bend: "gt.ComponentFactory") -> "gf.Component":
     c, pairs = ends(f"materialized_{bend.__name__}")
     materializer = chain(
         partial(

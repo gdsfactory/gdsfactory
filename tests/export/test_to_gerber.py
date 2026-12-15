@@ -7,10 +7,9 @@ handoff: um layout units, millimetre Gerber, closed G36 regions, and `.gbrjob`.
 import json
 from pathlib import Path
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-
-import gdsfactory as gf
 from gdsfactory.export.to_gerber import (
     BoardOptions,
     GerberLayer,

@@ -13,14 +13,13 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
-from gdsfactory._migration import mirrors
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
 from gdsfactory._gdsf import Material
+from gdsfactory._migration import mirrors
 
 __all__ = [
     "SIMULATION_SETTINGS_LUMERICAL_FDTD",

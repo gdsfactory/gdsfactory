@@ -1,26 +1,25 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.ellipse import ellipse
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.waveguides.crossing_waveguide import (
-    _crossing_ports,
-    _arms,
-)
+__all__ = [
+    "crossing",
+    "crossing45",
+    "crossing_arm",
+    "crossing_etched",
+    "crossing_linear_taper",
+]
 
 
 @gf.cell(symbol="crossing-arm")
 def crossing_arm(
-    r1=3.0,
-    r2=1.1,
-    w=1.2,
-    L=3.4,
-    layer_slab="SLAB150",
+    r1: float = 3.0,
+    r2: float = 1.1,
+    w: float = 1.2,
+    L: float = 3.4,
+    layer_slab: gt.LayerSpec = "SLAB150",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns crossing arm.
 
     Args:
@@ -47,7 +46,7 @@ def crossing_arm(
 
 
 @gf.cell(symbol="crossing")
-def crossing(arm="crossing_arm"):
+def crossing(arm: gt.ComponentSpecOrComponent = "crossing_arm") -> gf.Component:
     """Waveguide crossing.
 
     Args:
@@ -61,8 +60,14 @@ def crossing(arm="crossing_arm"):
 
 @gf.cell(symbol="crossing")
 def crossing_etched(
-    width=0.5, r1=3.0, r2=1.1, w=1.2, L=3.4, layer_wg="WG", layer_slab="SLAB150"
-):
+    width: float = 0.5,
+    r1: float = 3.0,
+    r2: float = 1.1,
+    w: float = 1.2,
+    L: float = 3.4,
+    layer_wg: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB150",
+) -> gf.Component:
     """Waveguide crossing.
 
     Full crossing has to be on WG layer (to start with a 220nm slab).
@@ -95,12 +100,12 @@ def crossing_etched(
 
 @gf.cell(symbol="crossing")
 def crossing_linear_taper(
-    width1=2.5,
-    width2=0.5,
-    length=3.0,
+    width1: float = 2.5,
+    width2: float = 0.5,
+    length: float = 3.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    taper="taper",
-):
+    taper: gt.ComponentSpecOrComponent = "taper",
+) -> gf.Component:
     """Returns Crossing based on a taper.
 
     The default is a dummy taper.
@@ -127,14 +132,14 @@ def crossing_linear_taper(
 
 @gf.cell(symbol="crossing45")
 def crossing45(
-    crossing="crossing",
-    port_spacing=40.0,
-    dx=0.0,
-    alpha=0.08,
-    npoints=101,
+    crossing: gt.ComponentSpecOrComponent = "crossing",
+    port_spacing: float = 40.0,
+    dx: float = 0.0,
+    alpha: float = 0.08,
+    npoints: int = 101,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_bends: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     r"""Returns 45deg crossing with bends.
 
     Args:

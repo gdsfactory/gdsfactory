@@ -1,20 +1,20 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def rectangle_with_slits(
-    size=(100.0, 200.0),
-    layer="WG",
-    layer_slit=None,
-    centered=False,
-    port_type=None,
-    slit_size=(1.0, 1.0),
-    slit_column_pitch=20.0,
-    slit_row_pitch=20.0,
-    slit_enclosure=10.0,
-):
+    size: tuple[float, float] = (100.0, 200.0),
+    layer: gt.LayerSpec = "WG",
+    layer_slit: gt.LayerSpec | None = None,
+    centered: bool = False,
+    port_type: str | None = None,
+    slit_size: tuple[float, float] = (1.0, 1.0),
+    slit_column_pitch: float = 20.0,
+    slit_row_pitch: float = 20.0,
+    slit_enclosure: float = 10.0,
+) -> gf.Component:
     """Returns a rectangle with slits.
 
     Metal slits reduce stress.

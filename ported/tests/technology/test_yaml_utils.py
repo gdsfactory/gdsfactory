@@ -1,9 +1,6 @@
-import pytest
-import pytest as _pytest
-
-
 from io import StringIO
 
+import pytest
 from pydantic_extra_types.color import Color
 
 try:

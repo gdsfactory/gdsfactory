@@ -9,10 +9,12 @@ labels and the `csvpath` placement file follow gdsfactory9's.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from typing import Sequence
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import Anchor, ComponentSpec, Float2
 
@@ -32,7 +34,9 @@ class TextFunction(Protocol):
     def __call__(self, text: str) -> Any: ...
 
 
-def _shelf_bbox(sizes, spacing, width):
+def _shelf_bbox(
+    sizes: Sequence[tuple[float, float]], spacing: float, width: float
+) -> Any:
     """Width and height of packing `sizes` into rows no wider than `width`.
 
     The same rules as the placement loop in `pack`: a shape that does not fit
@@ -53,7 +57,12 @@ def _shelf_bbox(sizes, spacing, width):
     return used_width, y + row_height
 
 
-def _row_width(sizes, spacing, aspect_ratio, max_width):
+def _row_width(
+    sizes: Sequence[tuple[float, float]],
+    spacing: float,
+    aspect_ratio: Any,
+    max_width: Any,
+) -> float:
     """Shelf width whose bounding box is closest to `aspect_ratio`.
 
     Widening the row shortens the packing, and the aspect only changes when
@@ -77,7 +86,7 @@ def _row_width(sizes, spacing, aspect_ratio, max_width):
         high = min(high, float(max_width))
         low = min(low, high)
 
-    def ratio_at(width):
+    def ratio_at(width: float) -> float:
         packed_width, packed_height = _shelf_bbox(sizes, spacing, width)
         if packed_height <= 0.0 or packed_width <= 0.0:
             return target
@@ -99,7 +108,7 @@ def _row_width(sizes, spacing, aspect_ratio, max_width):
             above = mid
             right = mid
 
-    def error(width):
+    def error(width: float) -> tuple[float, float]:
         return abs(ratio_at(width) - target), width
 
     _error, width = min((error(below), error(above)))

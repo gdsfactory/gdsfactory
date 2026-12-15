@@ -7,6 +7,8 @@ from typing import Any
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 
+__all__ = ["get_default_settings_dict", "split_default_settings_from_yaml"]
+
 removed(
     "gdsfactory.read.from_yaml_template",
     "cell_from_yaml_template",

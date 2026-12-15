@@ -10,7 +10,7 @@
 def is_component_spec(obj: Any) -> TypeGuard[ComponentSpec]
 ```
 
-*Source: [`python/gdsfactory/utils.py:20`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/utils.py#L20)*
+*Source: [`python/gdsfactory/utils.py:24`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/utils.py#L24)*
 
 Whether `obj` names, builds or is a component, as gdsfactory9's.
 
@@ -35,7 +35,7 @@ from gdsfactory.utils import is_component_spec
 def to_kdb_dpoints(points: Coordinates | NDArray[np.floating[Any]]) -> Annotated[list[tuple[float, float]], MirrorTypeDivergence("gdsfactory10 returns list[tuple[float, float]] instead of gdsfactory9's list[kdb.DPoint]")]
 ```
 
-*Source: [`python/gdsfactory/utils.py:43`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/utils.py#L43)*
+*Source: [`python/gdsfactory/utils.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/utils.py#L47)*
 
 Points as `(x, y)` pairs, as gdsfactory9's `to_kdb_dpoints`.
 

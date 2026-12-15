@@ -7,14 +7,16 @@ resolution options that cannot fire there; gdsfactory10 reads each file on its o
 
 from __future__ import annotations
 
+import pathlib
 from typing import TYPE_CHECKING, Annotated
 
 from gdsfactory._migration import MirrorRemoved
 
 if TYPE_CHECKING:
-    from gdsfactory.typings import PostProcesses
     from pathlib import Path
+
     from gdsfactory._gdsf import Component
+    from gdsfactory.typings import PostProcesses
 
 
 from typing import Any
@@ -23,8 +25,15 @@ from gdsfactory._gdsf import read_gds
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 
+__all__ = [
+    "import_gds",
+    "import_gds_multiple_top_cells",
+    "import_gds_with_conflicts",
+    "import_oas",
+]
 
-def _is_oasis_file(path) -> bool:
+
+def _is_oasis_file(path: str | pathlib.Path) -> bool:
     """Whether `path` holds an OASIS stream, by its magic bytes."""
     try:
         with open(path, "rb") as handle:
@@ -33,7 +42,7 @@ def _is_oasis_file(path) -> bool:
         return False
 
 
-def _warn_oasis_through_gds(path) -> None:
+def _warn_oasis_through_gds(path: str | pathlib.Path) -> None:
     """Warn when an OASIS file is read through a `*_gds` name: the canonical
     reader is the extension-agnostic one (`Component.read`)."""
     import warnings
@@ -50,7 +59,7 @@ def _warn_oasis_through_gds(path) -> None:
 _NO_CONFLICT = "KLayout's conflict resolution applies to cells already in the target layout, and gdsfactory reads into a fresh temporary layout, so the option has no observable effect in 9.51 either; gdsfactory10 reads each file on its own, with no shared layout to conflict with"
 
 
-def _read_cells(path) -> list[Component]:
+def _read_cells(path: str | pathlib.Path) -> list[Component]:
     try:
         return read_gds(str(path))
     except OSError as error:
@@ -126,7 +135,7 @@ def import_gds(
     return component
 
 
-def import_oas(oaspath, cellname=None):
+def import_oas(oaspath: Any, cellname: str | None = None) -> Any:
     """Read an OASIS file and return a cell (a gdsfactory10 addition: gdsfactory9 has
     no OASIS-named reader).
 

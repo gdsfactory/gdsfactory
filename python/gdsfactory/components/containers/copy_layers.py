@@ -1,10 +1,18 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.cross import cross
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["copy_layers"]
 
 
 @gf.cell
-def copy_layers(factory="cross", layers=((1, 0), (2, 0)), flatten=False):
+def copy_layers(
+    factory: gt.ComponentSpecOrComponent = "cross",
+    layers: Sequence[gt.LayerSpec] = ((1, 0), (2, 0)),
+    flatten: bool = False,
+) -> gf.Component:
     """Returns a component with the geometry copied in different layers.
 
     Args:

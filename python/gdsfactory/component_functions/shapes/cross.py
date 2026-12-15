@@ -1,11 +1,18 @@
 """shapes.cross: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["cross"]
 
-def cross(length=10.0, width=3.0, layer="WG", port_type=None):
+
+def cross(
+    length: float = 10.0,
+    width: float = 3.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a cross from two rectangles of length and width.
 
     Args:

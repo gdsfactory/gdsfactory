@@ -1,27 +1,39 @@
 """pads.pad: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import (
     auto_rename_ports as _auto_rename_ports,
 )
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.compass import compass
+
+__all__ = [
+    "pad",
+    "pad_array",
+    "pad_array0",
+    "pad_array180",
+    "pad_array270",
+    "pad_array90",
+    "pad_rectangular",
+    "pad_small",
+]
 
 
 def pad(
-    size=(100.0, 100.0),
-    layer="MTOP",
-    port_orientation=0,
-    port_type="pad",
-    port_orientations=(180, 90, 0, -90),
-    bbox_layers=None,
-    bbox_offsets=None,
-    port_inclusion=0.0,
+    size: tuple[float, float] = (100.0, 100.0),
+    layer: gt.LayerSpec = "MTOP",
+    port_orientation: float = 0,
+    port_type: str = "pad",
+    port_orientations: Sequence[int] = (180, 90, 0, -90),
+    bbox_layers: tuple[gt.LayerSpec, ...] | None = None,
+    bbox_offsets: tuple[float, ...] | None = None,
+    port_inclusion: float = 0.0,
     *,
-    compass,
-):
+    compass: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns rectangular pad with ports.
 
     Args:
@@ -76,18 +88,18 @@ def pad(
 
 
 def _pad_array(
-    name,
-    columns,
-    rows,
-    column_pitch,
-    row_pitch,
-    port_orientation,
-    size,
-    layer,
-    pad,
-    centered_ports=False,
-    auto_rename_ports=False,
-):
+    name: str,
+    columns: int,
+    rows: int,
+    column_pitch: float,
+    row_pitch: float,
+    port_orientation: float,
+    size: tuple[float, float],
+    layer: gt.LayerSpec,
+    pad: gt.ComponentSpecOrComponent,
+    centered_ports: bool = False,
+    auto_rename_ports: bool = False,
+) -> gf.Component:
     """The grid `pad_array` and its rotated siblings build, named for the cell.
 
     **One array reference**, as gdsfactory9 places one: the grid is a property of
@@ -142,17 +154,17 @@ def _pad_array(
 
 
 def pad_array(
-    columns=6,
-    rows=1,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    port_orientation=0,
-    size=None,
-    layer="MTOP",
-    pad=None,
-    centered_ports=False,
-    auto_rename_ports=False,
-):
+    columns: int = 6,
+    rows: int = 1,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    port_orientation: float = 0,
+    size: tuple[float, float] | None = None,
+    layer: gt.LayerSpec = "MTOP",
+    pad: gt.ComponentSpecOrComponent | None = None,
+    centered_ports: bool = False,
+    auto_rename_ports: bool = False,
+) -> gf.Component:
     """Returns 2D array of pads.
 
     Args:
@@ -189,13 +201,13 @@ def pad_array(
 
 
 def pad_array90(
-    columns=6,
-    rows=1,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    size=(100.0, 100.0),
-    layer="MTOP",
-):
+    columns: int = 6,
+    rows: int = 1,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    size: tuple[float, float] = (100.0, 100.0),
+    layer: gt.LayerSpec = "MTOP",
+) -> gf.Component:
     """A `pad_array` whose pads face north.
 
     Args:
@@ -221,13 +233,13 @@ def pad_array90(
 
 
 def pad_array180(
-    columns=1,
-    rows=3,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    size=(100.0, 100.0),
-    layer="MTOP",
-):
+    columns: int = 1,
+    rows: int = 3,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    size: tuple[float, float] = (100.0, 100.0),
+    layer: gt.LayerSpec = "MTOP",
+) -> gf.Component:
     """A `pad_array` whose pads face west.
 
     Args:
@@ -253,13 +265,13 @@ def pad_array180(
 
 
 def pad_array270(
-    columns=6,
-    rows=1,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    size=(100.0, 100.0),
-    layer="MTOP",
-):
+    columns: int = 6,
+    rows: int = 1,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    size: tuple[float, float] = (100.0, 100.0),
+    layer: gt.LayerSpec = "MTOP",
+) -> gf.Component:
     """A `pad_array` whose pads face south.
 
     Args:
@@ -285,13 +297,13 @@ def pad_array270(
 
 
 def pad_array0(
-    columns=1,
-    rows=3,
-    column_pitch=150.0,
-    row_pitch=150.0,
-    size=(100.0, 100.0),
-    layer="MTOP",
-):
+    columns: int = 1,
+    rows: int = 3,
+    column_pitch: float = 150.0,
+    row_pitch: float = 150.0,
+    size: tuple[float, float] = (100.0, 100.0),
+    layer: gt.LayerSpec = "MTOP",
+) -> gf.Component:
     """A one-column `pad_array` whose pads face east.
 
     Args:
@@ -316,7 +328,13 @@ def pad_array0(
     )
 
 
-def pad_small(size=(80.0, 80.0), layer="MTOP", port_orientation=0, *, pad):
+def pad_small(
+    size: tuple[float, float] = (80.0, 80.0),
+    layer: gt.LayerSpec = "MTOP",
+    port_orientation: float = 0,
+    *,
+    pad: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """An 80 um `pad`.
 
     Args:
@@ -340,7 +358,7 @@ def pad_small(size=(80.0, 80.0), layer="MTOP", port_orientation=0, *, pad):
     return c
 
 
-def pad_rectangular(*, pad):
+def pad_rectangular(*, pad: gt.ComponentSpecOrComponent) -> gf.Component:
     """An 80x80 `pad`: the generic PDK's `pad_size`, which gdsfactory9's
     `pad_rectangular` reads from the PDK.
 

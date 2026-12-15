@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from typing import Callable
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec, LayerSpecs
 
@@ -71,7 +72,6 @@ def floorplan_with_block_letters(
         ```
     """
     from gdsfactory._gdsf import Component, text_freetype
-    from gdsfactory.functions import get_polygons
     from gdsfactory.pdk import get_layer_tuple
 
     (xmin, ymin), (xmax, ymax) = component.bbox
@@ -131,7 +131,7 @@ def symbol_from_cell(func: _F, to_symbol: ToSymbol) -> _F:
     """
 
     @functools.wraps(func)
-    def _symbol(*args, **kwargs):
+    def _symbol(*args: Any, **kwargs: Any) -> Any:
         component = func(*args, **kwargs)
         name = getattr(func, "__name__", str(func))
         return to_symbol(component, prefix=f"SYMBOL_{name}")

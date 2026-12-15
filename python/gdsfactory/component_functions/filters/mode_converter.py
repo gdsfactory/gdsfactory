@@ -1,27 +1,23 @@
 """filters.mode_converter: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.bends.bend_s import bend_s_mode_converter
-from gdsfactory.component_functions.couplers.coupler_straight_asymmetric import (
-    coupler_straight_asymmetric,
-)
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
+__all__ = ["mode_converter"]
 
 
 def mode_converter(
-    gap=0.3,
-    length=10.0,
-    coupler_straight_asymmetric="coupler_straight_asymmetric",
-    bend="bend_s_mode_converter",
-    taper="taper",
-    mm_width=1.2,
-    mc_mm_width=1.0,
-    sm_width=0.5,
-    taper_length=25.0,
-    cross_section="strip",
-):
+    gap: float = 0.3,
+    length: float = 10.0,
+    coupler_straight_asymmetric: gt.ComponentSpecOrComponent = "coupler_straight_asymmetric",
+    bend: gt.ComponentSpecOrComponent = "bend_s_mode_converter",
+    taper: gt.ComponentSpecOrComponent = "taper",
+    mm_width: float = 1.2,
+    mc_mm_width: float = 1.0,
+    sm_width: float = 0.5,
+    taper_length: float = 25.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     r"""Returns Mode converter from TE0 to TE1.
 
     By matching the effective indices of two waveguides with different widths,

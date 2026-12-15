@@ -1,21 +1,22 @@
 """pcms.litho_calipers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.rectangle import rectangle
+__all__ = ["litho_calipers"]
 
 
 def litho_calipers(
-    notch_size=(2.0, 5.0),
-    notch_spacing=2.0,
-    num_notches=11,
-    offset_per_notch=0.1,
-    row_spacing=0.0,
-    layer1="WG",
-    layer2="SLAB150",
+    notch_size: tuple[float, float] = (2.0, 5.0),
+    notch_spacing: float = 2.0,
+    num_notches: int = 11,
+    offset_per_notch: float = 0.1,
+    row_spacing: float = 0.0,
+    layer1: gt.LayerSpec = "WG",
+    layer2: gt.LayerSpec = "SLAB150",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Vernier caliper structure to test lithography alignment.
 
     Only the middle finger is aligned and the rest are offset.

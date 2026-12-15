@@ -1,21 +1,14 @@
 from __future__ import annotations
 
-import pathlib
 import re
 from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-import yaml
-
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
 import gdsfactory as gf
-from gdsfactory.config import PATH
-from gdsfactory.difftest import GeometryDifference, difftest
+import pytest
 from gdsfactory.get_factories import get_cells
-from gdsfactory.serialization import clean_value_json
+from pytest_regressions.data_regression import DataRegressionFixture
 
 cells = get_cells([gf.components])
 

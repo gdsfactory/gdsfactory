@@ -6,20 +6,25 @@ Runs under `just python-test` (uv + maturin + pytest) and as a plain script
 Every length is in microns; the store's grid is 1 nm.
 """
 
+import io
 import json
 import math
 import os
-from pathlib import Path
+import pathlib
 import tempfile
 import time
 import warnings
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import gdsfactory as gf
-import io
+import gdsfactory.typings as gt
 import numpy as np
+import pytest
 
 
-def _cli_command(operation, *args):
+def _cli_command(operation: Any, *args: Any) -> list[Any]:
     """The command that runs an open SDK operation in a fresh interpreter.
 
     The `gdsf` command line ships in a separate distribution, so these tests drive the open Python functions the command line
@@ -63,7 +68,7 @@ def _cli_command(operation, *args):
 
 
 @gf.cell
-def demo_straight(length=1.0, width=0.5):
+def demo_straight(length: "float" = 1.0, width: "float" = 0.5) -> gf.Component:
     component = gf.Component("demo_straight")
     component.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
     xs = gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
@@ -73,20 +78,20 @@ def demo_straight(length=1.0, width=0.5):
 
 
 @gf.xsection
-def demo_strip(width=0.5, radius=10.0):
+def demo_strip(width: "float" = 0.5, radius: "float" = 10.0) -> gf.CrossSection:
     """A single-layer waveguide profile, for the router tests."""
     return gf.CrossSection("box", [((1, 0), -width / 2, width / 2)], radius_min=radius)
 
 
 @gf.cell
-def sbend(length=2.0, width=0.5):
+def sbend(length: "float" = 2.0, width: "float" = 0.5) -> gf.Component:
     component = gf.Component("sbend")
     component.add_ref(demo_straight(length=length, width=width), 0, 0)
     return component
 
 
 @gf.cell(schematic="circuits/demo.json")
-def derived_demo(length=1.0):
+def derived_demo(length: "float" = 1.0) -> gf.Component:
     """A parameterless-in-spirit cell whose circuit it realizes is hand-authored."""
     component = gf.Component("derived_demo")
     component.add_ref(demo_straight(length=length), 0, 0)
@@ -94,7 +99,7 @@ def derived_demo(length=1.0):
 
 
 @gf.cell
-def _tile(length=1.0):
+def _tile(length: "float" = 1.0) -> gf.Component:
     """A rectangle with a west and an east port, for the off-grid tests."""
     component = gf.Component("_tile")
     component.add_rectangle((1, 0), 0, 0, length, 0.5)
@@ -105,7 +110,7 @@ def _tile(length=1.0):
 
 
 @gf.cell
-def _off_grid_chain():
+def _off_grid_chain() -> gf.Component:
     """Two `_tile`s joined at an unrounded origin."""
     c = gf.Component("_off_grid_chain")
     t = _tile()
@@ -116,7 +121,7 @@ def _off_grid_chain():
 
 
 @gf.cell
-def _on_grid_holder():
+def _on_grid_holder() -> gf.Component:
     """`_off_grid_chain` placed on the grid (issue #29)."""
     c = gf.Component("_on_grid_holder")
     c.add_ref(_off_grid_chain(), 0, 2)
@@ -130,7 +135,7 @@ def _run() -> None:
     # A cell registers its schema when it is defined, not only when it is
     # realized -- the body must not run.
     @gf.cell
-    def defined_but_never_called(length=1.0, width=0.5):
+    def defined_but_never_called(length: "float" = 1.0, width: "float" = 0.5) -> None:
         raise AssertionError("the body must not run")
 
     registered = gf.definition(defined_but_never_called.cell_name)
@@ -258,7 +263,7 @@ def _run() -> None:
     _circuit_checks()
 
 
-def _port_specs(component):
+def _port_specs(component: gf.Component) -> list[Any]:
     """A component's ports as `(name, cross-section summary)` pairs."""
     return [(port.name, port.cross_section_name) for port in component.ports]
 
@@ -316,7 +321,7 @@ def _circuit_checks() -> None:
 
     # `schematic` also accepts a `pathlib.Path`.
     @gf.cell(schematic=Path("circuits/demo_path.json"))
-    def derived_from_path():
+    def derived_from_path() -> gf.Component:
         component = gf.Component("derived_from_path")
         component.add_ref(demo_straight(length=1.0), 0, 0)
         return component
@@ -343,7 +348,7 @@ def _circuit_checks() -> None:
     assert len(moved.get_circuit()["nets"]) == 1
 
 
-def test_a_nested_store_finds_its_project_root(tmp_path) -> None:
+def test_a_nested_store_finds_its_project_root(tmp_path: pathlib.Path) -> None:
     """A store one level below the project (a host's `.gdsf/store`) resolves
     the project above it, not its own directory."""
     (tmp_path / "pyproject.toml").write_text(
@@ -364,7 +369,7 @@ def test_a_nested_store_finds_its_project_root(tmp_path) -> None:
     assert gf._PROJECT_ROOT == os.path.dirname(loose)
 
 
-def test_a_project_symbol_validates_against_its_layout(tmp_path) -> None:
+def test_a_project_symbol_validates_against_its_layout(tmp_path: pathlib.Path) -> None:
     """A path-valued `symbol=` is read from the definition's package and
     checked like a bundled symbol."""
     import subprocess
@@ -412,7 +417,9 @@ def test_a_project_symbol_validates_against_its_layout(tmp_path) -> None:
     assert result.stdout.strip() == "ok"
 
 
-def test_compose_circuit_builds_in_the_placing_projects_context(tmp_path) -> None:
+def test_compose_circuit_builds_in_the_placing_projects_context(
+    tmp_path: pathlib.Path,
+) -> None:
     """A circuit is a parameter-less pcell: composing it enters the context of
     the project it is placed in, so that project's own realizations resolve."""
     import subprocess
@@ -469,7 +476,7 @@ def test_compose_circuit_builds_in_the_placing_projects_context(tmp_path) -> Non
     assert result.stdout.strip() == "1"
 
 
-def test_from_yaml_composes_inside_a_cell_build(tmp_path) -> None:
+def test_from_yaml_composes_inside_a_cell_build(tmp_path: pathlib.Path) -> None:
     """A cell body may read a `.pic.yml`: the instances realize in the enclosing
     build and the composition reads its staged cells, so it finds them."""
     import subprocess
@@ -509,7 +516,9 @@ def test_from_yaml_composes_inside_a_cell_build(tmp_path) -> None:
     assert result.stdout.strip() == "1"
 
 
-def test_from_yaml_instance_inherits_the_enclosing_projects_context(tmp_path) -> None:
+def test_from_yaml_instance_inherits_the_enclosing_projects_context(
+    tmp_path: pathlib.Path,
+) -> None:
     """A `.pic.yml` instance from another project resolves in the **enclosing**
     build's process, not its own: the composed chip draws the
     placing project's layers."""
@@ -587,7 +596,9 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(tmp_path) ->
     assert "(2, 0)" not in result.stdout, result.stdout
 
 
-def test_pic_yml_route_takes_its_cross_section_from_the_ports(tmp_path) -> None:
+def test_pic_yml_route_takes_its_cross_section_from_the_ports(
+    tmp_path: pathlib.Path,
+) -> None:
     """A route bundle that names no cross-section routes with the ports'
     profile; gdsfactory routes with those too."""
     import subprocess
@@ -630,7 +641,7 @@ def test_pic_yml_route_takes_its_cross_section_from_the_ports(tmp_path) -> None:
     assert result.stdout.strip() == "1"
 
 
-def test_from_yaml_honours_its_routing_strategies(tmp_path) -> None:
+def test_from_yaml_honours_its_routing_strategies(tmp_path: pathlib.Path) -> None:
     """A caller's `routing_strategies` map names the strategy a bundle runs,
     before the PDK's and gdsfactory10's own."""
     import subprocess
@@ -758,7 +769,7 @@ def test_an_mzi_records_the_combiner_lower_port() -> None:
     )
 
 
-def test_a_composed_circuit_keeps_its_instance_ports(tmp_path) -> None:
+def test_a_composed_circuit_keeps_its_instance_ports(tmp_path: pathlib.Path) -> None:
     """An instance of a composed circuit reports its child's ports, as
     gdsfactory's does, without opening a nested store read."""
     import json
@@ -816,7 +827,7 @@ def test_a_stored_realization_projects_its_circuit() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def composed(length=1.0):
+    def composed(length: "float" = 1.0) -> gf.Component:
         component = gf.Component("composed")
         a = component.add_ref(demo_straight(length=length, width=0.5), 0, 0, name="a")
         b = component.add_ref(
@@ -972,7 +983,7 @@ def test_instances_and_settings_survive_gds() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def stamped(width=2.0):
+    def stamped(width: "float" = 2.0) -> gf.Component:
         component = gf.Component("stamped")
         component.add_rectangle((1, 0), 0, 0, width, 1)
         xs = gf.CrossSection("box", [((1, 0), -0.5, 0.5)])
@@ -980,7 +991,7 @@ def test_instances_and_settings_survive_gds() -> None:
         return component
 
     @gf.cell
-    def stamped_parent(width=2.0):
+    def stamped_parent(width: "float" = 2.0) -> gf.Component:
         component = gf.Component("stamped_parent")
         component.add_ref(stamped(width=width), 0, 0, name="A1")
         return component
@@ -1017,7 +1028,7 @@ def test_show_writes_a_layout_and_launches_the_viewer() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def shown(width=1.0):
+    def shown(width: "float" = 1.0) -> gf.Component:
         component = gf.Component("shown")
         component.add_rectangle((1, 0), 0, 0, width, 1)
         return component
@@ -1060,7 +1071,7 @@ def test_klayout_sync_streams_a_layout_to_a_listener() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def streamed(width=1.0):
+    def streamed(width: "float" = 1.0) -> gf.Component:
         component = gf.Component("streamed")
         component.add_rectangle((1, 0), 0, 0, width, 1)
         return component
@@ -1118,7 +1129,6 @@ def test_cli_realize() -> None:
     """`gdsf realize` realizes a pcell from its module path."""
     import json
     import subprocess
-    import sys
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "proj_mod.py"), "w") as handle:
@@ -1189,7 +1199,6 @@ def test_cli_realize_materializer() -> None:
     realization at the given parameters."""
     import json
     import subprocess
-    import sys
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "mat_cli_mod.py"), "w") as handle:
@@ -1212,11 +1221,12 @@ def test_cli_realize_materializer() -> None:
     assert result.stdout.strip() == "mat_cli_mod.sweep"
 
 
-def test_cli_declare_then_realize_with_an_imported_materializer(tmp_path) -> None:
+def test_cli_declare_then_realize_with_an_imported_materializer(
+    tmp_path: pathlib.Path,
+) -> None:
     """Host startup and cell evaluation share a project that imports its
     materializer. Exercise the compiled lookup signature on both paths."""
     import subprocess
-    import sys
 
     package = tmp_path / "startup_project"
     package.mkdir()
@@ -1254,7 +1264,7 @@ def test_cli_declare_then_realize_with_an_imported_materializer(tmp_path) -> Non
     assert result.stdout.strip().startswith("startup_project.cells.straight")
 
 
-def test_a_cross_section_name_imports_its_module(tmp_path) -> None:
+def test_a_cross_section_name_imports_its_module(tmp_path: pathlib.Path) -> None:
     """A cross-section name resolves by importing its module, as a cell name
     does: a materializer's default config is built at import, before the
     project's cross-sections have necessarily loaded, so the PDK's declaration
@@ -1288,7 +1298,7 @@ def test_a_cross_section_name_imports_its_module(tmp_path) -> None:
 
 
 def test_a_materializer_declared_before_its_cross_section_still_resolves_it(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """A declaration default is realized after the whole project import, with
     cross-sections first: a materializer imported before the
@@ -1356,7 +1366,6 @@ def test_a_materializer_declared_before_its_cross_section_still_resolves_it(
 
 def test_select_ports_filters_by_name_and_orientation() -> None:
     """`gdsfactory.port.select_ports` filters a port list."""
-    import gdsfactory.port
 
     component = gf.Component("selected")
     xs = gf.CrossSection("box", [((1, 0), -0.25, 0.25)])
@@ -1387,7 +1396,7 @@ _evaluations = 0
 
 
 @gf.cell
-def leaf(n=1):
+def leaf(n: "int" = 1) -> gf.Component:
     global _evaluations
     _evaluations += 1
     component = gf.Component("leaf")
@@ -1396,7 +1405,7 @@ def leaf(n=1):
 
 
 @gf.cell
-def pair(n=1):
+def pair(n: "int" = 1) -> gf.Component:
     component = gf.Component("pair")
     component.add_ref(leaf(n=n), 0, 0)
     component.add_ref(leaf(n=n), 10, 0)
@@ -1434,7 +1443,7 @@ def test_a_result_records_what_it_consumed_and_a_hit_runs_nothing() -> None:
 
 
 @gf.cell
-def annotated(width=1.0):
+def annotated(width: "float" = 1.0) -> gf.Component:
     component = gf.Component("annotated")
     component.add_rectangle((1, 0), 0, 0, width, 1)
     component.info["polarization"] = "te"
@@ -1444,7 +1453,7 @@ def annotated(width=1.0):
 
 
 @gf.cell
-def consumer(width=1.0):
+def consumer(width: "float" = 1.0) -> gf.Component:
     child = annotated(width=width)
     component = gf.Component("consumer")
     component.add_ref(child, 0, 0)
@@ -1529,7 +1538,7 @@ def test_a_none_parameter_is_a_value() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def nullable(x=None, width=1.0):
+    def nullable(x: "float | None" = None, width: "float" = 1.0) -> gf.Component:
         component = gf.Component("nullable")
         # The body branches on `None`, so `None` must reach it as `None`, and a
         # number must not be turned into one.
@@ -1559,7 +1568,11 @@ def test_an_unannotated_none_default_is_unconstrained() -> None:
     pcell's whole contract."""
     import inspect
 
-    def factory(radius: float = 10.0, cross_section=None, width=1.0):
+    def factory(
+        radius: float = 10.0,
+        cross_section=None,  # noqa: ANN001 - test inference without an annotation
+        width: float = 1.0,
+    ) -> None:
         pass
 
     specs = {name: ty for name, ty, *_ in gf._param_specs(inspect.signature(factory))}
@@ -1584,7 +1597,7 @@ def test_a_layer_spec_annotation_declares_a_layer_parameter() -> None:
         optional: LayerSpec | None = None,
         bounded: Annotated[LayerSpec, "doc"] = "SLAB",
         name: str = "WG",
-    ):
+    ) -> None:
         pass
 
     specs = {
@@ -1668,7 +1681,6 @@ def test_editing_a_child_rebuilds_its_parent_and_a_revert_hits_again() -> None:
     old results stay stored, so reverting the edit is a hit."""
     import json
     import subprocess
-    import sys
     import textwrap
 
     root = tempfile.mkdtemp()
@@ -1691,7 +1703,7 @@ def test_editing_a_child_rebuilds_its_parent_and_a_revert_hits_again() -> None:
     )
     store = os.path.join(root, "edit.gdsf")
 
-    def realize(width):
+    def realize(width: float) -> Any:
         with open(os.path.join(root, "edit_mod.py"), "w") as handle:
             # The edit is inside `leaf`'s body, so only its fingerprint moves.
             handle.write(source.replace("WIDTH", str(width)))
@@ -1715,7 +1727,7 @@ def test_cross_section() -> None:
     gf.open_store(store)
 
     @gf.xsection(name="demo.demo_strip")
-    def demo_xs(width=0.5):
+    def demo_xs(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection(
             "demo_strip", [((1, 0), -width / 2, width / 2), ((2, 0), -3.0, 3.0)]
         )
@@ -1755,7 +1767,7 @@ def test_extrude_extra_ports() -> None:
     gf.open_store(store)
 
     @gf.xsection(name="demo.doped")
-    def doped(width=0.5):
+    def doped(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection(
             "doped",
             [
@@ -1797,11 +1809,14 @@ def test_reference_parameter() -> None:
     gf.open_store(store)
 
     @gf.xsection(name="refs.demo_strip")
-    def refs_xs(width=0.5):
+    def refs_xs(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection("demo_strip", [((1, 0), -width / 2, width / 2)])
 
     @gf.cell
-    def waveguide(length=1.0, xs=refs_xs(width=0.5)):
+    def waveguide(
+        length: "float" = 1.0,
+        xs: "gf.cross_section.CrossSectionSpec" = refs_xs(width=0.5),
+    ) -> gf.Component:
         component = gf.Component("waveguide")
         gf.extrude(component, xs, [(0, 0), (length, 0)])
         return component
@@ -1969,7 +1984,7 @@ def test_a_layer_is_a_pair() -> None:
 
     # A nonzero datatype survives a band, the store and the built-in profile.
     @gf.xsection(name="demo.cladded")
-    def cladded(width=0.5):
+    def cladded(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection("cladded", [((1, 5), -width / 2, width / 2)])
 
     assert cladded().bands() == [((1, 5), -0.25, 0.25)]
@@ -1993,7 +2008,7 @@ def test_a_layer_is_a_pair() -> None:
 
 
 @gf.cell
-def quarter(radius=0.5, width=0.5):
+def quarter(radius: "float" = 0.5, width: "float" = 0.5) -> gf.Component:
     """A quarter turn with a port at each end (for routing tests)."""
     component = gf.Component("quarter")
     component.add_rectangle((1, 0), 0, 0, radius, radius)
@@ -2003,7 +2018,12 @@ def quarter(radius=0.5, width=0.5):
     return component
 
 
-def _bends_and_straights_config(straight, bend, radius, transition=None):
+def _bends_and_straights_config(
+    straight: "gt.ComponentSpecOrComponent",
+    bend: "gt.ComponentSpecOrComponent",
+    radius: float,
+    transition: Any = None,
+) -> dict[str, Any]:
     """An encoded `gdsf.builtin.bends_and_straights` config, for the tests."""
     import json
 
@@ -2045,7 +2065,7 @@ def test_materialize_polygons() -> None:
     gf.open_store(store)
 
     @gf.xsection(name="route.demo_strip")
-    def route_xs(width=0.5):
+    def route_xs(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection("demo_strip", [((1, 0), -width / 2, width / 2)])
 
     component = gf.Component("routed")
@@ -2187,7 +2207,7 @@ def test_route_bundle_returns_spines() -> None:
 
 
 @gf.cell
-def _fiber_straight(length=10.0):
+def _fiber_straight(length: "float" = 10.0) -> gf.Component:
     """A straight whose ports carry `demo_strip()`, for the fiber-array test."""
     component = gf.Component("_fiber_straight")
     component.add_rectangle((1, 0), 0, -0.25, length, 0.25)
@@ -2198,7 +2218,7 @@ def _fiber_straight(length=10.0):
 
 
 @gf.cell
-def _grating_coupler_te():
+def _grating_coupler_te() -> gf.Component:
     """A placeholder grating coupler: a west input and a south fiber port."""
     component = gf.Component("_grating_coupler_te")
     component.add_rectangle((1, 0), -0.5, -20.0, 0.5, 0.0)
@@ -2209,7 +2229,7 @@ def _grating_coupler_te():
 
 
 @gf.cell
-def _fanout_mmi():
+def _fanout_mmi() -> gf.Component:
     """A 2x2 with a west and an east pair of ports."""
     component = gf.Component("_fanout_mmi")
     component.add_rectangle((1, 0), 0, -0.5, 1.0, 0.5)
@@ -2332,7 +2352,9 @@ def test_materializer_declaration() -> None:
     gf.open_store(store)
 
     @gf.materializer(name="route.polygons")
-    def polygons(c, spines, width=0.5):
+    def polygons(
+        c: "gf.Component", spines: "list[gf.Spine]", width: "float" = 0.5
+    ) -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
@@ -2351,7 +2373,9 @@ def test_a_materializer_factory_is_parameterized() -> None:
     gf.open_store(store)
 
     @gf.materializer(name="route.parameterized")
-    def parameterized(c, spines, width=0.5):
+    def parameterized(
+        c: "gf.Component", spines: "list[gf.Spine]", width: "float" = 0.5
+    ) -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
@@ -2385,13 +2409,15 @@ def test_a_declared_factory_requires_defaults() -> None:
     with pytest.raises(TypeError, match="no default"):
 
         @gf.xsection
-        def xs_without_defaults(width):
+        def xs_without_defaults(width: "float") -> gf.CrossSection:
             return gf.CrossSection("bad", [((1, 0), -width / 2, width / 2)])
 
     with pytest.raises(TypeError, match="no default"):
 
         @gf.materializer
-        def mat_without_defaults(c, spines, width):
+        def mat_without_defaults(
+            c: "gf.Component", spines: "list[gf.Spine]", width: "float"
+        ) -> None:
             pass
 
 
@@ -2405,7 +2431,9 @@ def test_a_materializer_accepts_realized_components() -> None:
     gf.open_store(store)
 
     @gf.materializer(name="e2e.component_ref")
-    def component_ref(c, spines, radius=10.0):
+    def component_ref(
+        c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
+    ) -> None:
         for spine in spines:
             c << gf.components.bend_euler(
                 radius=radius, cross_section=spine.start.cross_section
@@ -2424,7 +2452,9 @@ def test_a_polygons_materializer_keeps_its_own_profile_first() -> None:
     gf.open_store(store)
 
     @gf.materializer(name="e2e.wide", domain="optical")
-    def wide(c, spines, width=10.0):
+    def wide(
+        c: "gf.Component", spines: "list[gf.Spine]", width: "float" = 10.0
+    ) -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
@@ -2472,7 +2502,7 @@ def test_materialize_routes_keeps_a_materializers_own_polygons() -> None:
     gf.open_store(store)
 
     @gf.materializer(name="test_gdsf.swept_metal", domain="electrical")
-    def swept_metal(c, spines):
+    def swept_metal(c: "gf.Component", spines: "list[gf.Spine]") -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
@@ -2500,7 +2530,6 @@ def test_cli_materialize_routes() -> None:
     """`gdsf materialize-routes` builds several routes into the store in one call."""
     import json
     import subprocess
-    import sys
     import textwrap
 
     root = tempfile.mkdtemp()
@@ -2600,7 +2629,7 @@ def test_cli_materialize_routes() -> None:
 
 
 @gf.cell
-def demo_taper(length=0.5, width=0.5):
+def demo_taper(length: "float" = 0.5, width: "float" = 0.5) -> gf.Component:
     """A short transition segment (for routing tests)."""
     component = gf.Component("demo_taper")
     component.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
@@ -2644,7 +2673,7 @@ def test_a_store_hit_leaves_the_store_consistent() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def thing(length=10):
+    def thing(length: "float" = 10) -> gf.Component:
         component = gf.Component("thing")
         component.add_rectangle((1, 0), 0, 0, length, 10)
         return component
@@ -2670,13 +2699,13 @@ def test_a_build_block_publishes_once() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def block_a(n=1):
+    def block_a(n: "int" = 1) -> gf.Component:
         component = gf.Component("block_a")
         component.add_rectangle((1, 0), 0, 0, n, 1)
         return component
 
     @gf.cell
-    def block_b(n=1):
+    def block_b(n: "int" = 1) -> gf.Component:
         component = gf.Component("block_b")
         component.add_ref(block_a(n=n), 0, 0)
         return component
@@ -2736,11 +2765,11 @@ def test_the_fingerprint_matches_the_scanner() -> None:
     root = os.path.abspath(root)
     assert (
         gf._fingerprint(os.path.join(root, "fp", "cells.py"))
-        == 3_734_929_070_760_645_820
+        == 17_091_483_018_092_108_343
     )
     assert (
         gf._fingerprint(os.path.join(root, "fp", "helpers.py"))
-        == 15_004_685_582_808_414_948
+        == 14_286_114_926_550_479_645
     )
     assert (
         gf._fingerprint(os.path.join(root, "fp", "dotted.py"))
@@ -2754,7 +2783,6 @@ def test_editing_a_helper_module_rebuilds_its_importers() -> None:
     else."""
     import json
     import subprocess
-    import sys
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "pyproject.toml"), "w") as handle:
@@ -2774,7 +2802,7 @@ def test_editing_a_helper_module_rebuilds_its_importers() -> None:
         )
     store = os.path.join(root, "helped.gdsf")
 
-    def realize(name):
+    def realize(name: str) -> Any:
         result = subprocess.run(
             _cli_command("realize", root, store, name, json.dumps({"n": 2})),
             capture_output=True,
@@ -2796,7 +2824,6 @@ def test_concurrent_processes_share_a_store() -> None:
     key."""
     import json
     import subprocess
-    import sys
     import textwrap
 
     root = tempfile.mkdtemp()
@@ -2858,7 +2885,6 @@ def test_cli_cleanup_removes_what_no_current_result_reaches() -> None:
     current ones."""
     import json
     import subprocess
-    import sys
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "pyproject.toml"), "w") as handle:
@@ -2866,7 +2892,7 @@ def test_cli_cleanup_removes_what_no_current_result_reaches() -> None:
     module = os.path.join(root, "kept_mod.py")
     store = os.path.join(root, "kept.gdsf")
 
-    def realize(width):
+    def realize(width: float) -> Any:
         with open(module, "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.cell\ndef kept(n=1):\n    c = gdsfactory.Component('kept')\n"
@@ -2903,13 +2929,13 @@ def test_write_gds_inside_a_build_sees_the_staged_cells() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def staged_leaf(n=1):
+    def staged_leaf(n: "int" = 1) -> gf.Component:
         component = gf.Component("staged_leaf")
         component.add_rectangle((1, 0), 0, 0, n, 1)
         return component
 
     @gf.cell
-    def staged_top(n=1):
+    def staged_top(n: "int" = 1) -> gf.Component:
         component = gf.Component("staged_top")
         component.add_ref(staged_leaf(n=n), 0, 0)
         return component
@@ -2922,7 +2948,7 @@ def test_write_gds_inside_a_build_sees_the_staged_cells() -> None:
     assert names == {top.cell_name(), staged_leaf(n=2).cell_name()}
 
 
-def test_write_gds_parameterizes_names(tmp_path) -> None:
+def test_write_gds_parameterizes_names(tmp_path: pathlib.Path) -> None:
     """`write_gds` names a realization after its factory and parameters."""
     root = tmp_path / "proj"
     root.mkdir()
@@ -2930,7 +2956,7 @@ def test_write_gds_parameterizes_names(tmp_path) -> None:
     gf.open_store(str(root / "store.gdsf"))
 
     @gf.cell
-    def named(length=10.0):
+    def named(length: "float" = 10.0) -> gf.Component:
         component = gf.Component("named")
         component.add_rectangle((1, 0), 0, -0.25, length, 0.25)
         return component
@@ -3066,7 +3092,7 @@ def test_a_closure_over_an_unfingerprintable_value_is_refused() -> None:
     try:
 
         @gf.cell
-        def configured(n=1):
+        def configured(n: "int" = 1) -> gf.Component:
             c = gf.Component("configured")
             c.add_rectangle((1, 0), 0, 0, n, settings.width)
             return c
@@ -3119,9 +3145,9 @@ def test_closures_over_different_values_are_different_revisions() -> None:
     not share results."""
     gf.open_store(os.path.join(tempfile.mkdtemp(), "closure.gdsf"))
 
-    def make(width):
+    def make(width: float) -> Any:
         @gf.cell
-        def made(n=1):
+        def made(n: "int" = 1) -> gf.Component:
             c = gf.Component("made")
             c.add_rectangle((1, 0), 0, 0, n, width)
             return c
@@ -3139,7 +3165,7 @@ def test_an_int_and_a_float_name_the_same_call() -> None:
     gf.open_store(os.path.join(tempfile.mkdtemp(), "numbers.gdsf"))
 
     @gf.cell
-    def numbered(length=1.0):
+    def numbered(length: "float" = 1.0) -> gf.Component:
         c = gf.Component("numbered")
         c.add_rectangle((1, 0), 0, 0, length, 1)
         return c
@@ -3251,14 +3277,14 @@ def test_threads_build_separately() -> None:
     gf.open_store(os.path.join(tempfile.mkdtemp(), "threads.gdsf"))
 
     @gf.cell
-    def strand(n=1):
+    def strand(n: "int" = 1) -> gf.Component:
         time.sleep(0.001)
         c = gf.Component("strand")
         c.add_rectangle((1, 0), 0, 0, n, 1)
         return c
 
     @gf.cell
-    def rope(n=1):
+    def rope(n: "int" = 1) -> gf.Component:
         c = gf.Component("rope")
         for index in range(3):
             time.sleep(0.001)
@@ -3267,7 +3293,7 @@ def test_threads_build_separately() -> None:
 
     results = {}
 
-    def work(n):
+    def work(n: int) -> None:
         results[n] = rope(n=n)
 
     threads = [threading.Thread(target=work, args=(n,)) for n in range(1, 5)]
@@ -3293,7 +3319,7 @@ def test_a_long_lived_interpreter_realizes_the_edited_code() -> None:
         handle.write('[project]\nname = "pyo"\nversion = "0.0.0"\n')
     module = os.path.join(root, "pyo_mod.py")
 
-    def write(width):
+    def write(width: float) -> None:
         with open(module, "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.cell\ndef wire(n=1):\n    c = gdsfactory.Component('wire')\n"
@@ -3302,7 +3328,7 @@ def test_a_long_lived_interpreter_realizes_the_edited_code() -> None:
 
     store = os.path.join(root, "pyo.gdsf")
 
-    def realize():
+    def realize() -> Any:
         return gf.realize(root, store, "pyo_mod.wire", {"n": 2})
 
     try:
@@ -3358,7 +3384,7 @@ def test_a_lazy_import_does_not_consume_declaration_builds() -> None:
             )
         )
 
-    def key(eager):
+    def key(eager: Any) -> Any:
         store = os.path.join(tempfile.mkdtemp(), "order.gdsf")
         script = (
             f"import sys, gdsfactory; sys.path.insert(0, {root!r}); gdsfactory.open_store({store!r}); "
@@ -3381,14 +3407,13 @@ def test_a_body_reading_another_modules_default_is_not_stale() -> None:
     out-of-project module would be environment, which is not tracked."""
     import json
     import subprocess
-    import sys
     import time
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "pyproject.toml"), "w") as handle:
         handle.write('[project]\nname = "reader"\nversion = "0.0.0"\n')
 
-    def write_pdk(count):
+    def write_pdk(count: int) -> None:
         with open(os.path.join(root, "readpdk.py"), "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.cell\ndef straight(n=1):\n    c = gdsfactory.Component('straight')\n"
@@ -3403,7 +3428,7 @@ def test_a_body_reading_another_modules_default_is_not_stale() -> None:
         )
     store = os.path.join(root, "reader.gdsf")
 
-    def realize(n):
+    def realize(n: int) -> Any:
         result = subprocess.run(
             _cli_command("realize", root, store, "reader.top", json.dumps({"n": n})),
             capture_output=True,
@@ -3507,14 +3532,13 @@ def test_cli_compact_writes_a_smaller_copy() -> None:
     """After a cleanup the file keeps its size; `gdsf compact` writes a copy
     that is smaller and holds the same store."""
     import subprocess
-    import sys
 
     root = tempfile.mkdtemp()
     store = os.path.join(root, "big.gdsf")
     gf.open_store(store)
 
     @gf.cell
-    def bulky(n=1):
+    def bulky(n: "int" = 1) -> gf.Component:
         c = gf.Component("bulky")
         for i in range(200):
             c.add_rectangle((1, 0), i, n, i + 1, n + 1)
@@ -3571,13 +3595,12 @@ def test_a_stale_declaration_leftover_does_not_fail_the_next_build() -> None:
     import importlib
     import subprocess
     import sys
-    import time
 
     root = tempfile.mkdtemp()
     with open(os.path.join(root, "pyproject.toml"), "w") as handle:
         handle.write('[project]\nname = "left"\nversion = "0.0.0"\n')
 
-    def write_strip(width, root=root):
+    def write_strip(width: float, root: Any = root) -> None:
         with open(os.path.join(root, "left_s.py"), "w") as handle:
             handle.write(
                 "import gdsfactory\n\n@gdsfactory.xsection\ndef demo_strip(width=0.5):\n"
@@ -3819,7 +3842,7 @@ def test_the_body_gets_the_canonical_values() -> None:
     gf.open_store(os.path.join(tempfile.mkdtemp(), "canon.gdsf"))
 
     @gf.cell
-    def label(value=1.0):
+    def label(value: "float" = 1.0) -> gf.Component:
         c = gf.Component("label")
         for i, _ in enumerate(str(value)):
             c.add_rectangle((1, 0), i, 0, i + 1, 1)
@@ -3844,7 +3867,7 @@ def _code_project(name: str, files: dict) -> str:
     return root
 
 
-def _drop_project(root: str, modules) -> None:
+def _drop_project(root: str, modules: Any) -> None:
     import sys
 
     sys.path.remove(root)
@@ -3852,7 +3875,7 @@ def _drop_project(root: str, modules) -> None:
         sys.modules.pop(name, None)
 
 
-def _rebuilt_locally(factory, file: str, elements: int) -> None:
+def _rebuilt_locally(factory: Callable[..., Any], file: str, elements: int) -> None:
     """The factory runs the code loaded (`elements` rectangles) under a
     revision of this process, not under the file's fingerprint."""
     assert factory.code_hash != gf._fingerprint(os.path.abspath(file)), (
@@ -3861,7 +3884,7 @@ def _rebuilt_locally(factory, file: str, elements: int) -> None:
     assert factory().element_count() == elements
 
 
-def _refused(call, phrase: str) -> None:
+def _refused(call: Any, phrase: str) -> None:
     try:
         call()
     except RuntimeError as error:
@@ -3959,12 +3982,12 @@ def test_code_replaced_in_place_is_refused() -> None:
     """An autoreload that swaps a function's code keeps the wrapper and its
     revision; the call is refused."""
 
-    def body(n=1):
+    def body(n: int = 1) -> gf.Component:
         return gf.Component("swapped")
 
     wrapped = gf.cell(body)
 
-    def other(n=1):
+    def other(n: int = 1) -> gf.Component:
         component = gf.Component("swapped")
         component.add_rectangle((1, 0), 0, 0, 1, 1)
         return component
@@ -3980,7 +4003,7 @@ def test_two_lambdas_on_one_line_are_two_revisions() -> None:
     assert one().key != two().key
 
 
-def _lambda_box(count):
+def _lambda_box(count: int) -> gf.Component:
     component = gf.Component("lam")
     for i in range(count):
         component.add_rectangle((1, 0), i, 0, i + 1, 1)
@@ -3991,9 +4014,9 @@ def test_a_captured_list_is_refused() -> None:
     """A list could change after it was folded."""
     sizes = [1]
 
-    def make():
+    def make() -> Any:
         @gf.cell
-        def listed(n=1):
+        def listed(n: "int" = 1) -> gf.Component:
             return _lambda_box(len(sizes))
 
         return listed
@@ -4010,7 +4033,7 @@ def test_an_integer_beyond_64_bits_is_refused() -> None:
     """Call keys hold 64-bit integers; a larger one is refused, not wrapped."""
 
     @gf.cell
-    def big(n: int = 1):
+    def big(n: int = 1) -> gf.Component:
         return gf.Component("big")
 
     try:
@@ -4025,9 +4048,9 @@ def test_an_argument_from_a_redeclared_factory_is_refused() -> None:
     """The store resolves a reference at the declared revision; an object
     from another one is refused rather than used."""
 
-    def strip_factory(width):
+    def strip_factory(width: float) -> Any:
         @gf.xsection(name="cstale.demo_strip")
-        def stale_xs(w=0.5):
+        def stale_xs(w: "float" = 0.5) -> gf.CrossSection:
             return gf.CrossSection("demo_strip", [((1, 0), -width / 2, width / 2)])
 
         return stale_xs
@@ -4036,7 +4059,7 @@ def test_an_argument_from_a_redeclared_factory_is_refused() -> None:
     strip_factory(1.0)  # redeclared: another revision is current
 
     @gf.cell
-    def guide(xs=old):
+    def guide(xs: "gf.cross_section.CrossSectionSpec" = old) -> gf.Component:
         return gf.Component("guide")
 
     _refused(lambda: guide(xs=old), "another revision")
@@ -4198,9 +4221,9 @@ def test_a_captured_module_edited_after_import_is_rebuilt_then_refused() -> None
             # same-size edit made within the same second (Python's limit).
             handle.write("def size():\n    return 3  # edited\n")
 
-        def make(fn):
+        def make(fn: Callable[..., Any]) -> Any:
             @gf.cell
-            def capt(n=1):
+            def capt(n: "int" = 1) -> gf.Component:
                 return _lambda_box(fn())
 
             return capt
@@ -4352,7 +4375,7 @@ def test_an_ide_run_cell_is_rebuilt_locally_not_filed_under_the_file() -> None:
         _drop_project(root, ("rc_cells",))
 
 
-def _child():
+def _child() -> Any:
     """The child gdsf-sdk's reference tests use, with gdsfactory's numbers:
     a 10 x 6 um box from (0, -1), o1 at the origin facing 180, o2 at (10, 5)
     facing 90."""
@@ -4364,7 +4387,7 @@ def _child():
     return child
 
 
-def _placed(reference):
+def _placed(reference: Any) -> list[Any]:
     return [(p.name, round(p.x, 3), round(p.y, 3), p.angle) for p in reference.ports]
 
 
@@ -4430,7 +4453,7 @@ def test_ports_bounds_and_re_exported_ports() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def pair(gap=2.0):
+    def pair(gap: "float" = 2.0) -> gf.Component:
         c = gf.Component("pair")
         first = c << demo_straight(length=10)
         second = (c << demo_straight(length=10)).connect("o1", first.ports["o2"])
@@ -4617,7 +4640,7 @@ def test_flatten_to_grid_bakes_only_off_grid_references() -> None:
     assert len(reexport.insts) == 1, "an off-grid port alone bakes nothing"
 
 
-def test_plot_renders_png_bytes(tmp_path) -> None:
+def test_plot_renders_png_bytes(tmp_path: pathlib.Path) -> None:
     """`plot` rasterizes a component in-process."""
     gf.open_store(os.path.join(tmp_path, "store.gdsf"))
     component = gf.Component("plot_me")
@@ -4630,7 +4653,7 @@ def test_plot_renders_png_bytes(tmp_path) -> None:
     assert png[20:24] == (600).to_bytes(4, "big"), "the default height"
 
 
-def test_plot_bytes_carry_a_compact_repr(tmp_path) -> None:
+def test_plot_bytes_carry_a_compact_repr(tmp_path: pathlib.Path) -> None:
     """The PNG is still `bytes`, but its `repr` is a size label.
 
     A notebook cell ending in `c.plot()` would otherwise render the whole image
@@ -4645,7 +4668,7 @@ def test_plot_bytes_carry_a_compact_repr(tmp_path) -> None:
     assert repr(png) == "<PNG 64x48>"
 
 
-def test_plot_displays_through_a_rich_repr(tmp_path) -> None:
+def test_plot_displays_through_a_rich_repr(tmp_path: pathlib.Path) -> None:
     """A displaying `plot` returns a rich `_Png`.
 
     The notebook shows the picture through `_repr_png_`/`_repr_html_` rather
@@ -4662,7 +4685,7 @@ def test_plot_displays_through_a_rich_repr(tmp_path) -> None:
 
 
 def test_a_plot_carries_its_layout_for_the_layer_selector(
-    tmp_path, monkeypatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A displaying `plot` carries its layout and render options.
 
@@ -4679,7 +4702,9 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     component.add_rectangle((1, 0), -5.0, -3.0, 5.0, 3.0)
     component.add_rectangle((2, 0), -1.0, -1.0, 1.0, 1.0)
     shown = gf.plot(component, width=320, height=200, theme="light")
-    layout = shown._repr_mimebundle_()["application/vnd.gdsf.layout+json"]
+    mime = shown._repr_mimebundle_()
+    assert mime is not None
+    layout = mime["application/vnd.gdsf.layout+json"]
     # The active PDK's layer stack rides along for the `mesh_order` draw order.
     options = dict(layout["options"])
     assert json.loads(options.pop("layer_stack"))["layers"]
@@ -4695,7 +4720,9 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     assert gf.plot(component)._repr_mimebundle_() is None
 
 
-def test_a_bare_component_displays_as_its_plot(tmp_path, monkeypatch) -> None:
+def test_a_bare_component_displays_as_its_plot(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A cell ending in a bare `c` shows the plot's bundle."""
     from gdsfactory import _show
 
@@ -4705,14 +4732,16 @@ def test_a_bare_component_displays_as_its_plot(tmp_path, monkeypatch) -> None:
     bundle = component._repr_mimebundle_()
     assert set(bundle) == {"image/png", "text/html", "application/vnd.gdsf.layout+json"}
 
-    def broken(*args, **kwargs):
+    def broken(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("no renderer")
 
     monkeypatch.setattr(_show, "_render_png", broken)
     assert component._repr_mimebundle_() is None, "a failed render falls back to repr"
 
 
-def test_show_targets_dispatch(tmp_path, monkeypatch) -> None:
+def test_show_targets_dispatch(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`show` dispatches on `target`."""
     import pytest
 
@@ -4750,7 +4779,9 @@ def test_show_targets_dispatch(tmp_path, monkeypatch) -> None:
     assert gf.show(component) == "standalone"
 
 
-def test_show_passes_klayout_options_as_gdsfactory(tmp_path, monkeypatch) -> None:
+def test_show_passes_klayout_options_as_gdsfactory(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`show` and `Component.show` take gdsfactory's KLayout options for the
     `"klayout"` target, warn when another target is asked to use them, and
     drop the options with no gdsfactory10 counterpart with a `GdsfDivergenceWarning`."""
@@ -4758,7 +4789,6 @@ def test_show_passes_klayout_options_as_gdsfactory(tmp_path, monkeypatch) -> Non
     import warnings
 
     import pytest
-
     from gdsfactory import _show
     from gdsfactory._migration import GdsfDivergenceWarning
 
@@ -4804,7 +4834,7 @@ def test_show_passes_klayout_options_as_gdsfactory(tmp_path, monkeypatch) -> Non
             gf.show(component, target="klayout", **{name: None})
 
 
-def test_a_stored_component_is_named_by_its_real_key(tmp_path) -> None:
+def test_a_stored_component_is_named_by_its_real_key(tmp_path: pathlib.Path) -> None:
     """`_stored_cell_name` reads `Component.key` as the property it is.
 
     `Component.key` is a property returning an `int`, not a method, so a
@@ -4823,7 +4853,9 @@ def test_a_stored_component_is_named_by_its_real_key(tmp_path) -> None:
     assert gf._stored_cell_name("layout.gds") is None
 
 
-def test_a_component_in_another_library_store_is_named(tmp_path, monkeypatch) -> None:
+def test_a_component_in_another_library_store_is_named(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A component realized into another library's store is still showable.
 
     In a project, `gf.c.*` realizes into `.gdsf/stores/gdsfactory` while the
@@ -4848,7 +4880,9 @@ def test_a_component_in_another_library_store_is_named(tmp_path, monkeypatch) ->
     assert _session._store().path.endswith("mine"), "the current store is restored"
 
 
-def test_the_default_store_is_the_project_store(tmp_path, monkeypatch) -> None:
+def test_the_default_store_is_the_project_store(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Before `open_store`, the SDK uses the project's default library store
     under `.gdsf/stores/<default_library>`.
     """
@@ -4876,7 +4910,7 @@ def test_the_default_store_is_the_project_store(tmp_path, monkeypatch) -> None:
     )
 
 
-def test_the_app_show_channel_speaks_mcp(tmp_path) -> None:
+def test_the_app_show_channel_speaks_mcp(tmp_path: pathlib.Path) -> None:
     """The show channel sends the MCP handshake and the tool call."""
     import json
     import socket
@@ -4894,7 +4928,7 @@ def test_the_app_show_channel_speaks_mcp(tmp_path) -> None:
     with open(os.path.join(store, "app.json"), "w") as handle:
         json.dump({"port": port, "pid": os.getpid()}, handle)
 
-    def serve():
+    def serve() -> None:
         connection, _ = server.accept()
         reader = connection.makefile("rb")
         initialize = json.loads(reader.readline())
@@ -4934,7 +4968,7 @@ def test_the_app_show_channel_speaks_mcp(tmp_path) -> None:
     }
 
 
-def test_a_refused_tool_call_falls_back(tmp_path) -> None:
+def test_a_refused_tool_call_falls_back(tmp_path: pathlib.Path) -> None:
     """An MCP tool error is a refusal, so `show` must fall back.
 
     A host reports a failed command as `isError: true` on the *result*, not a
@@ -4956,7 +4990,7 @@ def test_a_refused_tool_call_falls_back(tmp_path) -> None:
     with open(os.path.join(store, "app.json"), "w") as handle:
         json.dump({"port": port, "pid": os.getpid()}, handle)
 
-    def serve():
+    def serve() -> None:
         connection, _ = server.accept()
         reader = connection.makefile("rb")
         initialize = json.loads(reader.readline())
@@ -4994,7 +5028,9 @@ def test_a_refused_tool_call_falls_back(tmp_path) -> None:
     worker.join()
 
 
-def test_matplotlib_target_needs_matplotlib(tmp_path, monkeypatch) -> None:
+def test_matplotlib_target_needs_matplotlib(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`target='matplotlib'` imports matplotlib lazily."""
     import pytest
 
@@ -5006,7 +5042,7 @@ def test_matplotlib_target_needs_matplotlib(tmp_path, monkeypatch) -> None:
 
     real_import = builtins.__import__
 
-    def refuse(name, *args, **kwargs):
+    def refuse(name: str, *args: Any, **kwargs: Any) -> Any:
         if name.startswith("matplotlib"):
             raise ImportError("no matplotlib")
         return real_import(name, *args, **kwargs)
@@ -5028,7 +5064,7 @@ def test_the_spec_resolvers_match_gdsfactory() -> None:
     """
     import pytest
 
-    def length(component):
+    def length(component: gf.Component) -> Any:
         return component.settings.model_dump()["length"]
 
     # a cross-section spec: the name is required, and the settings are nested
@@ -5091,12 +5127,12 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
     gf.open_store(store)
 
     @gf.cell
-    def child(length=1.0):
+    def child(length: "float" = 1.0) -> gf.Component:
         component = gf.Component("child")
         component.add_rectangle((1, 0), 0, -0.25, length, 0.25)
         return component
 
-    def length(component):
+    def length(component: gf.Component) -> Any:
         return component.settings.model_dump()["length"]
 
     reference = {
@@ -5157,7 +5193,6 @@ def test_the_netlist_writes_fqns_and_a_lossy_leaf() -> None:
     a `ValueError`.
     """
     import pytest
-
     from gdsfactory._migration import GdsfDivergenceWarning
 
     component = gf.components.add_termination()
@@ -5179,7 +5214,7 @@ def test_the_netlist_writes_fqns_and_a_lossy_leaf() -> None:
         component.get_netlist(component_names="bogus")
 
 
-def _canonical_netlist(netlist):
+def _canonical_netlist(netlist: Any) -> Any:
     """A netlist with each net unordered, and the net list sorted.
 
     The two ends of a net are a **set**, and the list of nets is not ordered: a
@@ -5314,9 +5349,14 @@ def test_a_factory_reference_round_trips() -> None:
 def test_mapping_parameter_declarations_are_distinct_from_sequences() -> None:
     import inspect
     from typing import Annotated
+
     from gdsfactory._params import _canonical_arguments
 
-    def factory(symbols={"a": 1.0}, aliases: dict[str, str] = None, points=(1.0, 2.0)):
+    def factory(
+        symbols: dict[str, Any] = {"a": 1.0},
+        aliases: dict[str, str] = None,
+        points: tuple[float, float] = (1.0, 2.0),
+    ) -> None:
         pass
 
     specs = gf._param_specs(inspect.signature(factory))
@@ -5365,7 +5405,7 @@ def test_a_mapping_parameter_records_its_values() -> None:
     import gdsfactory as gf
 
     @gf.cell
-    def pick(symbols={"a": 1.0}):
+    def pick(symbols: "dict[str, Any]" = {"a": 1.0}) -> gf.Component:
         component = gf.Component()
         component.add_polygon([(0, 0), (0, symbols["a"]), (10, 10)], layer=(1, 0))
         return component
@@ -5570,7 +5610,7 @@ def test_dictionary_discriminators_remain_literal_parameters() -> None:
     from gdsfactory._params import _param
 
     @gf.cell
-    def dictionary_cell(settings: dict = None):
+    def dictionary_cell(settings: dict = None) -> gf.Component:
         return gf.Component()
 
     for kind in ("custom", "cell", "cross_section", "map"):
@@ -5585,15 +5625,15 @@ def test_dictionary_discriminators_remain_literal_parameters() -> None:
 
 def test_recorded_child_keeps_nested_references_and_literal_maps() -> None:
     @gf.xsection
-    def nested_profile(width=0.5):
+    def nested_profile(width: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection("nested_profile", [((1, 0), -width / 2, width / 2)])
 
     @gf.cell
-    def child(xs: gf.CrossSection = None, settings: dict = None):
+    def child(xs: gf.CrossSection = None, settings: dict = None) -> gf.Component:
         return gf.Component()
 
     @gf.cell
-    def parent(component: gf.Component = None):
+    def parent(component: gf.Component = None) -> gf.Component:
         result = gf.Component()
         result.add_ref(component)
         return result
@@ -5611,7 +5651,7 @@ def test_recorded_child_keeps_nested_references_and_literal_maps() -> None:
 
 def test_profile_dictionary_parameters_are_decoded_once() -> None:
     @gf.xsection
-    def dictionary_profile(settings: dict = None):
+    def dictionary_profile(settings: dict = None) -> gf.CrossSection:
         assert settings == {"kind": "map", "entries": {"x": 1}}
         return gf.CrossSection("dictionary_profile", [((1, 0), -0.25, 0.25)])
 

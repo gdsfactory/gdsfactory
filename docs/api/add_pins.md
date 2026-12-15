@@ -10,7 +10,7 @@
 def add_bbox(component: Component, bbox_layer: LayerSpec = 'DEVREC', top: float = 0, bottom: float = 0, left: float = 0, right: float = 0) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:70`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L70)*
+*Source: [`python/gdsfactory/add_pins.py:81`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L81)*
 
 Add a bbox outline to a component, as gdsfactory9's.
 
@@ -43,7 +43,7 @@ c.plot()
 def add_bbox_siepic(component: Component, bbox_layer: LayerSpec = 'DEVREC', remove_layers: LayerSpecs = ('PORT', 'PORTE')) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:560`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L560)*
+*Source: [`python/gdsfactory/add_pins.py:576`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L576)*
 
 A copy of `component` without the port layers, plus a bbox, as gdsfactory9's.
 
@@ -72,7 +72,7 @@ add_bbox_siepic(c, bbox_layer=(68, 0)).plot()
 def add_electrical_pins(component: Component, port_pin_mapping: dict[str, list[str]] | None = None, pin_layer_map: dict[LayerSpec, LayerSpec] | None = None, pin_label_layer_map: dict[LayerSpec, LayerSpec] | None = None, default_pin_layer: LayerSpec | None = None, default_label_layer: LayerSpec | None = None, pin_function: AddPinFunction = add_pin_rectangle_inside, pin_type: Annotated[str, MirrorRemoved("gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read")] = 'DC') -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:607`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L607)*
+*Source: [`python/gdsfactory/add_pins.py:623`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L623)*
 
 Draw pin markers and record logical pins for electrical ports, as gdsfactory9's.
 
@@ -114,7 +114,7 @@ len(c.pins)
 def add_instance_label(component: Component, reference: InstanceOrVInstance, layer: LayerSpec | None = None, instance_name: str | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:699`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L699)*
+*Source: [`python/gdsfactory/add_pins.py:715`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L715)*
 
 Add a label at a reference in a component, as gdsfactory9's.
 
@@ -146,7 +146,7 @@ len(c.labels())
 def add_pin_path(component: Component, port: Port, pin_length: float = 2 * nm, layer: LayerSpec = 'PORT', layer_label: LayerSpec | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:270`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L270)*
+*Source: [`python/gdsfactory/add_pins.py:281`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L281)*
 
 Add a half-out path pin to a port, as gdsfactory9's (SiEPIC-compatible).
 
@@ -176,7 +176,7 @@ len(c.paths((1, 10)))
 def add_pin_rectangle(component: Component, port: Port, pin_length: float = 0.1, layer: LayerSpec | None = 'PORT', layer_label: LayerSpec | None = 'TEXT', port_margin: float = 0.0) -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:213`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L213)*
+*Source: [`python/gdsfactory/add_pins.py:224`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L224)*
 
 Add a half-out rectangle pin to a port, as gdsfactory9's.
 
@@ -207,7 +207,7 @@ c.plot()
 def add_pin_rectangle_inside(component: Component, port: Port, pin_length: float = 0.1, layer: LayerSpec = 'PORT', layer_label: LayerSpec | None = 'TEXT') -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:172`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L172)*
+*Source: [`python/gdsfactory/add_pins.py:183`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L183)*
 
 Add a square pin towards the inside of a port, as gdsfactory9's.
 
@@ -237,7 +237,7 @@ c.plot()
 def add_pin_triangle(component: Component, port: Port, layer: LayerSpec = 'PORT', layer_label: LayerSpec | None = 'TEXT') -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:137`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L137)*
+*Source: [`python/gdsfactory/add_pins.py:148`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L148)*
 
 Add a triangle pin pointing out of a port, as gdsfactory9's.
 
@@ -266,7 +266,7 @@ c.plot()
 def add_pins_and_outline(component: Component, reference: Annotated[Instance | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None, add_outline_function: AddInstanceLabelFunction | None = add_outline, add_pins_function: AddPinsFunction | None = add_pins, add_settings_function: AddInstanceLabelFunction | None = add_settings_label, add_instance_label_function: AddInstanceLabelFunction | None = add_settings_label) -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:497`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L497)*
+*Source: [`python/gdsfactory/add_pins.py:513`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L513)*
 
 Add pins and the component outline, as gdsfactory9's.
 
@@ -301,7 +301,7 @@ c.plot()
 def add_settings_label(component: Component, reference: Annotated[Instance | None, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")] = None, layer_label: LayerSpec = 'LABEL_SETTINGS', with_yaml_format: bool = False) -> None
 ```
 
-*Source: [`python/gdsfactory/add_pins.py:421`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L421)*
+*Source: [`python/gdsfactory/add_pins.py:437`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_pins.py#L437)*
 
 Add the component's (or `reference`'s cell's) info as a label, as gdsfactory9's.
 

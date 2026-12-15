@@ -1,11 +1,13 @@
 """pcms.version_stamp: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["pixel", "qrcode", "version_stamp"]
 
-def pixel(size=1, layer="WG"):
+
+def pixel(size: int = 1, layer: gt.LayerSpec = "WG") -> gf.Component:
     """Returns a square pixel, the building block of the QR code.
 
     Args:
@@ -21,7 +23,9 @@ def pixel(size=1, layer="WG"):
     return c
 
 
-def qrcode(data="mask01", psize=1, layer="WG"):
+def qrcode(
+    data: str = "mask01", psize: int = 1, layer: gt.LayerSpec = "WG"
+) -> gf.Component:
     """Returns QRCode.
 
     Args:
@@ -50,16 +54,16 @@ def qrcode(data="mask01", psize=1, layer="WG"):
 
 
 def version_stamp(
-    labels=("demo_label",),
-    with_qr_code=False,
-    layer="WG",
-    pixel_size=1,
-    version="",
-    text_size=10,
+    labels: tuple[str, ...] = ("demo_label",),
+    with_qr_code: bool = False,
+    layer: gt.LayerSpec = "WG",
+    pixel_size: int = 1,
+    version: str | None = "",
+    text_size: int = 10,
     *,
-    qrcode,
-    text,
-):
+    qrcode: gt.ComponentSpecOrComponent,
+    text: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Component with module version and date.
 
     Args:

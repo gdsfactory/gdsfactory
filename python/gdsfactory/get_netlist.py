@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorAdded, MirrorRemoved, MirrorTypeDivergence
 
 if TYPE_CHECKING:
@@ -12,8 +13,30 @@ if TYPE_CHECKING:
 from typing import Any, Literal, Protocol
 
 from gdsfactory._migration import mirrors
-from gdsfactory._stub import stub
-from gdsfactory.name import get_instance_name_from_alias as legacy_namer  # noqa: F401
+from gdsfactory.name import get_instance_name_from_alias as legacy_namer
+
+__all__ = [
+    "ComponentNamer",
+    "CountedNamer",
+    "CountedNetlistNamer",
+    "ErrorBehavior",
+    "FlexiblePortMatcher",
+    "Instance",
+    "InstanceNamer",
+    "MatchResult",
+    "NetlistNamer",
+    "OriginalNamer",
+    "PortCenterMatcher",
+    "PortMatcher",
+    "SmartNamer",
+    "SmartPortMatcher",
+    "cell_namer",
+    "factory_namer",
+    "function_namer",
+    "get_netlist",
+    "get_netlist_recursive",
+    "legacy_namer",
+]
 
 
 class ComponentNamer(Protocol):

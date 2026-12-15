@@ -5,10 +5,12 @@ and analyses; no legacy runtime is called by these models.
 """
 
 import math
+from typing import Any
 
 import gdsfactory as gf
+
+from demo._native import NativeElectricalModel as E
 from demo._native import (
-    NativeElectricalModel as E,
     NativeOpticalModel,
     NativeOpticalSource,
 )
@@ -19,7 +21,7 @@ from demo._native import (
     symbol="resistor-p1-p2",
     ports={"p1": (-100, 0, 180), "p2": (100, 0, 0)},
 )
-def resistor(R=1e3):
+def resistor(R: float = 1e3) -> Any:
     return E.resistor(["p1", "p2"], resistance_ohm=R)
 
 
@@ -28,7 +30,7 @@ def resistor(R=1e3):
     symbol="capacitor-p1-p2",
     ports={"p1": (-100, 0, 180), "p2": (100, 0, 0)},
 )
-def capacitor(C=1e-12):
+def capacitor(C: float = 1e-12) -> Any:
     return E.capacitor(["p1", "p2"], capacitance_f=C)
 
 
@@ -37,7 +39,7 @@ def capacitor(C=1e-12):
     symbol="inductor-p1-p2",
     ports={"p1": (-100, 0, 180), "p2": (100, 0, 0)},
 )
-def inductor(L=1e-9):
+def inductor(L: float = 1e-9) -> gf.Component:
     return E.inductor(["p1", "p2"], inductance_h=L)
 
 
@@ -46,14 +48,14 @@ def inductor(L=1e-9):
     symbol="diode-p1-p2",
     ports={"p1": (-100, 0, 180), "p2": (100, 0, 0)},
 )
-def diode(Is=1e-12, n=1.0, Vt=0.02585):
+def diode(Is: float = 1e-12, n: float = 1.0, Vt: float = 0.02585) -> Any:
     return E.diode(
         ["p1", "p2"], saturation_current_a=Is, ideality=n, thermal_voltage_v=Vt
     )
 
 
 @gf.model(engine="circulox", symbol="ground-p1-east", ports={"p1": (0, 0, 0)})
-def ground():
+def ground() -> Any:
     return E.ground("p1")
 
 
@@ -63,7 +65,7 @@ def ground():
     symbol="vsource-p1-p2",
     ports={"p1": (-100, 0, 180), "p2": (100, 0, 0)},
 )
-def voltage_source(V=1.0, delay=0.0):
+def voltage_source(V: float = 1.0, delay: float = 0.0) -> Any:
     return E.voltage_source(["p1", "p2"], voltage_v=V, delay_s=delay)
 
 
@@ -72,7 +74,13 @@ def voltage_source(V=1.0, delay=0.0):
     symbol="pmos-gds",
     ports={"d": (0, -100, 90), "g": (-100, 0, 180), "s": (0, 100, 270)},
 )
-def pmos(Kp=2e-5, W=1e-5, L=1e-6, Vth=-1.0, lam=0.0):
+def pmos(
+    Kp: float = 2e-5,
+    W: float = 1e-5,
+    L: float = 1e-6,
+    Vth: float = -1.0,
+    lam: float = 0.0,
+) -> Any:
     return E.pmos(
         ["d", "g", "s"],
         kp_a_per_v2=Kp,
@@ -93,11 +101,11 @@ def pmos(Kp=2e-5, W=1e-5, L=1e-6, Vth=-1.0, lam=0.0):
         "in_m": (-100, 50, 180),
     },
 )
-def opamp(A=1e6):
+def opamp(A: float = 1e6) -> Any:
     return E.opamp(["out_p", "out_m", "in_p", "in_m"], gain=A)
 
 
-def _waveguide(length_um, neff, ng, loss_dB_cm):
+def _waveguide(length_um: float, neff: float, ng: float, loss_dB_cm: float) -> Any:
     """Standard OSDI waveguide: negative carrier phase and physical group delay."""
     return NativeOpticalModel.compiled(
         "std.waveguide",
@@ -115,24 +123,37 @@ def _waveguide(length_um, neff, ng, loss_dB_cm):
 @gf.model(
     engine="circulox", cells=["demo.waveguides.straight.straight"], symbol="straight"
 )
-def straight(length=10.0, neff=2.34, ng=3.4, loss_dB_cm=0.0, **layout):
+def straight(
+    length: float = 10.0,
+    neff: float = 2.34,
+    ng: float = 3.4,
+    loss_dB_cm: float = 0.0,
+    **layout: Any,
+) -> gf.Component:
     return _waveguide(length, neff, ng, loss_dB_cm)
 
 
 @gf.model(engine="circulox", cells=["demo.bends.bend_euler.bend_euler"])
-def bend_euler(radius=10.0, angle=90.0, neff=2.34, ng=3.4, loss_dB_cm=0.1, **layout):
+def bend_euler(
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    neff: float = 2.34,
+    ng: float = 3.4,
+    loss_dB_cm: float = 0.1,
+    **layout: Any,
+) -> gf.Component:
     return _waveguide(radius * math.radians(angle), neff, ng, loss_dB_cm)
 
 
 @gf.model(engine="circulox", cells=["demo.mmis.mmi1x2.mmi1x2"])
-def mmi1x2(**layout):
+def mmi1x2(**layout: Any) -> gf.Component:
     return NativeOpticalModel.compiled(
         "std.splitter", ["o1", "o2", "o3"], {"coupling": 0.5}
     )
 
 
 @gf.model(engine="circulox", cells=["demo.mmis.mmi2x2.mmi2x2"])
-def mmi2x2(**layout):
+def mmi2x2(**layout: Any) -> gf.Component:
     # p2 is the through output (o4); p3 is the negative-quadrature output (o3).
     return NativeOpticalModel.compiled(
         "std.coupler", ["o1", "o2", "o4", "o3"], {"coupling": 0.5}
@@ -140,7 +161,7 @@ def mmi2x2(**layout):
 
 
 @gf.model(engine="circulox", cells=["demo.couplers.coupler_ring.coupler_ring"])
-def coupler_ring(**_layout):
+def coupler_ring(**_layout: Any) -> gf.Component:
     """Bus o1–o4 and ring side o2–o3, with a fixed power coupling.
 
     `coupler_ring` flattens its geometry, so the stored circuit keeps the four
@@ -154,7 +175,13 @@ def coupler_ring(**_layout):
 
 
 @gf.model(engine="circulox", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)})
-def zener_diode(Vz=5.1, Is=1e-12, n=1.0, Vt=0.02585, **layout):
+def zener_diode(
+    Vz: float = 5.1,
+    Is: float = 1e-12,
+    n: float = 1.0,
+    Vt: float = 0.02585,
+    **layout: Any,
+) -> Any:
     return E.zener_diode(
         ["p1", "p2"],
         breakdown_voltage_v=Vz,
@@ -168,7 +195,14 @@ def zener_diode(Vz=5.1, Is=1e-12, n=1.0, Vt=0.02585, **layout):
     engine="circulox",
     ports={"d": (0, -100, 90), "g": (-100, 0, 180), "s": (0, 100, 270)},
 )
-def nmos(Kp=2e-5, W=1e-5, L=1e-6, Vth=1.0, lam=0.0, **layout):
+def nmos(
+    Kp: float = 2e-5,
+    W: float = 1e-5,
+    L: float = 1e-6,
+    Vth: float = 1.0,
+    lam: float = 0.0,
+    **layout: Any,
+) -> Any:
     return E.nmos(
         ["d", "g", "s"],
         kp_a_per_v2=Kp,
@@ -180,7 +214,9 @@ def nmos(Kp=2e-5, W=1e-5, L=1e-6, Vth=1.0, lam=0.0, **layout):
 
 
 @gf.model(engine="circulox", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)})
-def transmission_line(tau=1e-12, z0=50.0, attenuation=0.0, **layout):
+def transmission_line(
+    tau: float = 1e-12, z0: float = 50.0, attenuation: float = 0.0, **layout: Any
+) -> Any:
     """attenuation is a field-amplitude multiplier; the historical default is zero."""
     return E.transmission_line(
         ["p1", "p2"], delay_s=tau, impedance_ohm=z0, attenuation=attenuation
@@ -190,14 +226,22 @@ def transmission_line(tau=1e-12, z0=50.0, attenuation=0.0, **layout):
 @gf.model(
     engine="circulox", source="current", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)}
 )
-def current_source(I=1e-3, **layout):  # noqa: E741 - preserved authored source parameter
+def current_source(
+    I: float = 1e-3, **layout: Any
+) -> Any:  # preserved authored source parameter
     return E.current_source(["p1", "p2"], current_a=I)
 
 
 @gf.model(
     engine="circulox", source="voltage", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)}
 )
-def voltage_source_ac(V=1.0, freq=1e9, phase=0.0, delay=0.0, **layout):
+def voltage_source_ac(
+    V: float = 1.0,
+    freq: float = 1e9,
+    phase: float = 0.0,
+    delay: float = 0.0,
+    **layout: Any,
+) -> Any:
     return E.waveform_source(
         ["p1", "p2"],
         "voltage",
@@ -215,7 +259,9 @@ def voltage_source_ac(V=1.0, freq=1e9, phase=0.0, delay=0.0, **layout):
 @gf.model(
     engine="circulox", source="voltage", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)}
 )
-def smooth_pulse(V=1.0, delay=0.0, tr=1e-12, **layout):
+def smooth_pulse(
+    V: float = 1.0, delay: float = 0.0, tr: float = 1e-12, **layout: Any
+) -> Any:
     return E.waveform_source(
         ["p1", "p2"],
         "voltage",
@@ -233,8 +279,15 @@ def smooth_pulse(V=1.0, delay=0.0, tr=1e-12, **layout):
     engine="circulox", source="voltage", ports={"p1": (0, 0, 180), "p2": (0, 0, 0)}
 )
 def pulse_voltage_source(
-    v1=0.0, v2=1.0, td=0.0, tr=1e-12, tf=1e-12, pw=1e-9, per=2e-9, **layout
-):
+    v1: float = 0.0,
+    v2: float = 1.0,
+    td: float = 0.0,
+    tr: float = 1e-12,
+    tf: float = 1e-12,
+    pw: float = 1e-9,
+    per: float = 2e-9,
+    **layout: Any,
+) -> Any:
     return E.waveform_source(
         ["p1", "p2"],
         "voltage",
@@ -256,7 +309,7 @@ def pulse_voltage_source(
     source="optical_field",
     ports={"p1": (0, 0, 180), "p2": (0, 0, 0)},
 )
-def optical_source(power=1.0, phase=0.0, **layout):
+def optical_source(power: float = 1.0, phase: float = 0.0, **layout: Any) -> Any:
     """Differential total field, positive p1 relative to p2, power in W."""
     return NativeOpticalSource(
         ["p1", "p2"], {"kind": "constant", "value": math.sqrt(power)}, phase_rad=phase
@@ -268,7 +321,13 @@ def optical_source(power=1.0, phase=0.0, **layout):
     source="optical_field",
     ports={"p1": (0, 0, 180), "p2": (0, 0, 0)},
 )
-def optical_source_pulse(power=1.0, phase=0.0, delay=0.0, rise=1e-12, **layout):
+def optical_source_pulse(
+    power: float = 1.0,
+    phase: float = 0.0,
+    delay: float = 0.0,
+    rise: float = 1e-12,
+    **layout: Any,
+) -> Any:
     """Legacy optical logistic envelope: direct rise seconds, field sqrt(power)."""
     return NativeOpticalSource(
         ["p1", "p2"],

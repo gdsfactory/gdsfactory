@@ -7,9 +7,8 @@ asserted pinned on `route_length`."""
 
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_route_bundle_small_route_length() -> None:

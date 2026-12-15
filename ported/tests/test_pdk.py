@@ -1,11 +1,9 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import gdsfactory as gf
 import kfactory as kf
 import pytest
-
-
-import gdsfactory as gf
 from gdsfactory import partial
 
 try:

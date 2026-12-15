@@ -1,18 +1,20 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.couplers.coupler import coupler
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["ring_crow_couplers"]
 
 
 @gf.cell(symbol="ring-double")
 def ring_crow_couplers(
-    radius=(10.0, 10.0, 10.0),
-    bends=None,
-    ring_cross_sections=None,
-    couplers=None,
+    radius: Sequence[float] = (10.0, 10.0, 10.0),
+    bends: Sequence[gt.ComponentSpecOrComponent] | None = None,
+    ring_cross_sections: Sequence[gf.cross_section.CrossSectionSpec] | None = None,
+    couplers: Sequence[gt.ComponentSpecOrComponent] | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Coupled ring resonators with coupler components between gaps.
 
     Args:

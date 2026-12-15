@@ -1,15 +1,16 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def wafer(
-    reticle="die",
-    cols=(2, 6, 6, 8, 8, 6, 6, 2),
-    xspacing=0.0,
-    yspacing=0.0,
-    die_name_col_row=False,
-):
+    reticle: gt.ComponentSpecOrComponent = "die",
+    cols: tuple[int, ...] = (2, 6, 6, 8, 8, 6, 6, 2),
+    xspacing: float | None = 0.0,
+    yspacing: float | None = 0.0,
+    die_name_col_row: bool = False,
+) -> gf.Component:
     """Returns complete wafer. Useful for mask aligner steps.
 
     Args:

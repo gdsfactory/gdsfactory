@@ -1,17 +1,17 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.fractal import (
-    _sierpinski_triangle,
-    _square_fractal,
-    _FRACTALS,
-)
+__all__ = ["fractal"]
 
 
 @gf.cell
-def fractal(fractal_type="sierpinski_triangle", depth=4, size=100.0, layer="WG"):
+def fractal(
+    fractal_type: str = "sierpinski_triangle",
+    depth: int = 4,
+    size: float = 100.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a fractal pattern.
 
     Args:

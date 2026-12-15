@@ -8,6 +8,10 @@ library must not freeze its own process numbers.
 
 """
 
+from gdsfactory.typings import LayerSpec
+
+__all__ = ["LAYERS", "get_layer", "layer_name"]
+
 LAYERS = {
     "WG": (1, 0),
     "SLAB150": (2, 0),
@@ -55,7 +59,7 @@ LAYERS = {
 }
 
 
-def get_layer(name) -> tuple[int, int]:
+def get_layer(name: LayerSpec) -> tuple[int, int]:
     """The `(layer, datatype)` pair a layer name stands for in the build's
     context, or a pair passed through."""
     if isinstance(name, (tuple, list)) and len(name) == 2:
@@ -71,7 +75,7 @@ def get_layer(name) -> tuple[int, int]:
         ) from None
 
 
-def layer_name(pair) -> str:
+def layer_name(pair: tuple[int, int]) -> str:
     """The first name the build's context gives a `(layer, datatype)` pair.
 
     Falls back to gdsfactory10's own map for a pair no project names.

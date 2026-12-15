@@ -8,6 +8,7 @@ renders it as the call that builds it, with the import it needs.
 from __future__ import annotations
 
 import json
+import pathlib
 
 import pytest
 from gdsfactory.technology import LibraryMaterial, MaterialLibrary, source
@@ -30,7 +31,7 @@ def test_a_library_round_trips_through_json() -> None:
     assert MaterialLibrary.from_json(text) == library
 
 
-def test_to_json_writes_the_file_from_json_reads(tmp_path) -> None:
+def test_to_json_writes_the_file_from_json_reads(tmp_path: pathlib.Path) -> None:
     library = _library()
     path = tmp_path / "materials.json"
     library.to_json(path)
@@ -58,7 +59,7 @@ def test_get_matches_name_or_alias_case_insensitively() -> None:
     assert library.get("gold") is None
 
 
-def test_write_renders_the_library_and_imports_it(tmp_path) -> None:
+def test_write_renders_the_library_and_imports_it(tmp_path: pathlib.Path) -> None:
     module = tmp_path / "tech.py"
     module.write_text('"""tech"""\n')
     source.write(module, "MATERIALS", _library())
@@ -69,5 +70,5 @@ def test_write_renders_the_library_and_imports_it(tmp_path) -> None:
     # A field at its default is left out.
     assert "wavelength" not in text
     namespace: dict = {}
-    exec(compile(text, str(module), "exec"), namespace)  # noqa: S102
+    exec(compile(text, str(module), "exec"), namespace)
     assert namespace["MATERIALS"] == _library()

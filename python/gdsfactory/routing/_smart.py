@@ -11,7 +11,10 @@ point-for-point (dbu arithmetic) so their output is XOR-clean.
 
 from __future__ import annotations
 
-from ._trans import _dbu, _trans_of, _um, _Trans
+from collections.abc import Sequence
+from typing import Any, Self
+
+from ._trans import _Trans, _trans_of
 
 _ANGLE_180 = 2
 _ANGLE_270 = 3
@@ -22,36 +25,41 @@ class _Box:
 
     __slots__ = ("x0", "y0", "x1", "y1")
 
-    def __init__(self, p1=None, p2=None):
+    def __init__(
+        self,
+        p1: tuple[float, float] | None = None,
+        p2: tuple[float, float] | None = None,
+    ) -> None:
         if p1 is None:
             self.x0 = self.y0 = 0
             self.x1 = self.y1 = -1
         else:
+            assert p2 is not None
             self.x0 = min(int(p1[0]), int(p2[0]))
             self.x1 = max(int(p1[0]), int(p2[0]))
             self.y0 = min(int(p1[1]), int(p2[1]))
             self.y1 = max(int(p1[1]), int(p2[1]))
 
     @classmethod
-    def from_dbu(cls, x0, y0, x1, y1):
+    def from_dbu(cls, x0: int, y0: int, x1: int, y1: int) -> Self:
         box = cls()
         box.x0, box.y0, box.x1, box.y1 = int(x0), int(y0), int(x1), int(y1)
         return box
 
     @property
-    def left(self):
+    def left(self) -> int:
         return self.x0
 
     @property
-    def right(self):
+    def right(self) -> int:
         return self.x1
 
     @property
-    def bottom(self):
+    def bottom(self) -> int:
         return self.y0
 
     @property
-    def top(self):
+    def top(self) -> int:
         return self.y1
 
     def empty(self) -> bool:
@@ -63,7 +71,7 @@ class _Box:
     def center(self) -> tuple[int, int]:
         return ((self.x0 + self.x1) // 2, (self.y0 + self.y1) // 2)
 
-    def contains(self, point) -> bool:
+    def contains(self, point: tuple[float, float]) -> bool:
         if self.empty():
             return False
         return self.x0 <= point[0] <= self.x1 and self.y0 <= point[1] <= self.y1
@@ -91,7 +99,7 @@ class _Box:
             min(self.y1, other.y1),
         )
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: Any) -> Self:
         if isinstance(other, _Box):
             if other.empty():
                 return self
@@ -119,7 +127,7 @@ class _Box:
             self.y1 = max(self.y1, int(point[1]))
         return self
 
-    def __add__(self, other):
+    def __add__(self, other: Any) -> Any:
         result = self.dup()
         result += other
         return result
@@ -128,7 +136,7 @@ class _Box:
 class _Side:
     """One end of a `_Router`: its transform and the points so far."""
 
-    def __init__(self, router: "_Router", trans: _Trans, pts=None):
+    def __init__(self, router: "_Router", trans: _Trans, pts: Any = None) -> None:
         self.router = router
         self._t = trans
         self.pts = [tuple(p) for p in pts] if pts else [trans.disp()]
@@ -188,12 +196,12 @@ class _Router:
         separation: int,
         start: _Trans,
         end: _Trans,
-        start_steps=(),
-        end_steps=(),
+        start_steps: Any = (),
+        end_steps: Any = (),
         width: int = 0,
         start_index: int = 0,
         end_index: int = 0,
-    ):
+    ) -> None:
         self.r = int(r)
         self.separation = int(separation)
         self.width = int(width)
@@ -292,7 +300,7 @@ class _Router:
         return self.start.pts
 
 
-def route_to_bbox(routers, bbox: _Box, separation: int, bbox_routing: str) -> None:
+def route_to_bbox(routers: Any, bbox: _Box, separation: int, bbox_routing: str) -> None:
     """Extend each router's start straight out to `bbox`, as kfactory's does."""
     if bbox.empty():
         return
@@ -328,7 +336,7 @@ def route_to_bbox(routers, bbox: _Box, separation: int, bbox_routing: str) -> No
         raise ValueError(f"routing mode {bbox_routing=} is not supported")
 
 
-def _sort_routers(routers):
+def _sort_routers(routers: Any) -> Any:
     angle = routers[0].end.t.angle
     if angle == 0:
         return sorted(routers, key=lambda router: -router.end.t.y)
@@ -339,13 +347,13 @@ def _sort_routers(routers):
     return sorted(routers, key=lambda router: -router.end.t.x)
 
 
-def _route_p(sorted_routers, start_bbox: _Box, separation: int) -> None:
+def _route_p(sorted_routers: Any, start_bbox: _Box, separation: int) -> None:
     _route_p_side(sorted_routers, start_bbox, separation, reverse_order=False)
     _route_p_side(sorted_routers, start_bbox, separation, reverse_order=True)
 
 
 def _route_p_side(
-    sorted_routers, start_bbox: _Box, separation: int, reverse_order: bool
+    sorted_routers: Any, start_bbox: _Box, separation: int, reverse_order: bool
 ) -> None:
     box = _Box()
     extend = 0
@@ -421,7 +429,7 @@ def _route_p_side(
 
 
 def _route_group(
-    router_groups, separation: int, bbox: _Box, reverse: bool = False
+    router_groups: Any, separation: int, bbox: _Box, reverse: bool = False
 ) -> None:
     for router_group in router_groups:
         delta = 0
@@ -434,7 +442,7 @@ def _route_group(
 
 
 def _route_to_side(
-    routers,
+    routers: Any,
     clockwise: bool,
     bbox: _Box,
     separation: int,
@@ -443,7 +451,7 @@ def _route_to_side(
 ) -> _Box:
     bbox = bbox.dup()
 
-    def sort_route(side) -> int:
+    def sort_route(side: Any) -> int:
         y = (_Trans(0, 0, -side.t.angle) * (side.t.x, side.t.y))[1]
         return -y if clockwise else y
 
@@ -487,7 +495,7 @@ def _route_to_side(
 
 
 def route_loosely(
-    routers,
+    routers: Any,
     separation: int,
     bbox_routing: str,
     start_bbox: _Box | None = None,
@@ -510,7 +518,7 @@ def route_loosely(
     for router in sorted_routers:
         routers_per_angle[(router.start.t.angle - angle + 2) % 4].append(router)
 
-    def route_one_angle(key, clockwise, reverse):
+    def route_one_angle(key: int, clockwise: bool, reverse: bool) -> None:
         nonlocal router_start_box
         group = (
             list(reversed(routers_per_angle[key]))
@@ -544,7 +552,6 @@ def route_loosely(
     reverse_groups = []
     forward_groups = []
     s = 0
-    delta = 0
     group = []
     group_bbox = _Box()
     for router in sorted_routers:
@@ -552,7 +559,6 @@ def route_loosely(
         if y == 0:
             if group:
                 (reverse_groups if s == -1 else forward_groups).append(group)
-            delta = 0
             router.auto_route()
             s = 0
         elif y > 0:
@@ -603,7 +609,7 @@ def route_loosely(
     _route_group(reverse_groups, separation, start_bbox, reverse=False)
 
 
-def _sort_trans_bank(transformations):
+def _sort_trans_bank(transformations: Any) -> Any:
     if not transformations:
         return []
     angle = transformations[0].angle
@@ -616,7 +622,9 @@ def _sort_trans_bank(transformations):
     return sorted(transformations, key=lambda t: t.x)
 
 
-def _sort_transformations(transformations, target_side, box, split, clockwise):
+def _sort_transformations(
+    transformations: Any, target_side: Any, box: Any, split: Any, clockwise: bool
+) -> Any:
     by_dir = {0: [], 1: [], 2: [], 3: []}
     for trans in transformations:
         by_dir[trans.angle].append(trans)
@@ -657,8 +665,13 @@ def _sort_transformations(transformations, target_side, box, split, clockwise):
 
 
 def _bundle_block(
-    all_routers, widths, separation, bend90_radius, bbox_routing, bboxes=()
-):
+    all_routers: Any,
+    widths: Sequence[float],
+    separation: int,
+    bend90_radius: Any,
+    bbox_routing: Any,
+    bboxes: Any = (),
+) -> Any:
     """The bundle grouping and routing shared by both `route_smart` paths."""
     router_bboxes = [
         _Box((r.start.t.x, r.start.t.y), (r.end.t.x, r.end.t.y)).enlarged(r.width // 2)
@@ -916,17 +929,17 @@ def _bundle_block(
 
 
 def route_smart(
-    start_ports,
-    end_ports,
-    widths=None,
-    bend90_radius=None,
-    separation=None,
-    starts=(),
-    ends=(),
-    bboxes=None,
-    sort_ports=False,
-    bbox_routing="minimal",
-):
+    start_ports: Any,
+    end_ports: Any,
+    widths: Sequence[int] | None = None,
+    bend90_radius: Any = None,
+    separation: int | None = None,
+    starts: Any = (),
+    ends: Any = (),
+    bboxes: Any = None,
+    sort_ports: bool = False,
+    bbox_routing: str = "minimal",
+) -> Any:
     """kfactory's `route_smart`, as the spine a router materializes.
 
     `start_ports`/`end_ports` are `(x, y, angle)` tuples or gdsfactory10 ports;

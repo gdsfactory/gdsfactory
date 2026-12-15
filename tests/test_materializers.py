@@ -9,10 +9,10 @@ import json
 import os
 import tempfile
 from functools import partial
+from typing import Any
 
 import gdsfactory as gf
 import numpy as np
-
 from gdsfactory._materializers import (
     Spine,
     UnplacedError,
@@ -28,11 +28,11 @@ from gdsfactory._materializers import (
 )
 
 
-def _open_store():
+def _open_store() -> None:
     gf.open_store(os.path.join(tempfile.mkdtemp(), "store.gdsf"))
 
 
-def _widths(component):
+def _widths(component: gf.Component) -> Any:
     """`(x, width)` at every polygon vertex column, for the taper checks."""
     out = set()
     for polygons in component.get_polygons_points().values():
@@ -93,7 +93,11 @@ def test_a_width_change_is_a_real_taper() -> None:
     x10 = gf.get_cross_section("strip", width=1.0)
     spine = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), x05, x10)
 
-    def taper(xs1, xs2, slope=0.2):
+    def taper(
+        xs1: gf.cross_section.CrossSectionSpec,
+        xs2: gf.cross_section.CrossSectionSpec,
+        slope: float = 0.2,
+    ) -> Any:
         return abs(xs2.width - xs1.width) / slope
 
     component = gf.Component("taper")
@@ -131,14 +135,18 @@ def test_the_decorator_declares_a_domain_and_a_junction_capability() -> None:
     _open_store()
 
     @gf.materializer(domain="optical", handles_junctions=True)
-    def a_materializer(c, spines, radius=10.0):  # never called; the declaration is read
+    def a_materializer(
+        c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
+    ) -> None:  # never called; the declaration is read
         return None
 
     assert a_materializer.domain == "optical"
     assert a_materializer.handles_junctions is True
 
     @gf.materializer
-    def an_undeclared(c, spines, radius=10.0):
+    def an_undeclared(
+        c: "gf.Component", spines: "list[gf.Spine]", radius: "float" = 10.0
+    ) -> None:
         return None
 
     assert an_undeclared.domain is None
@@ -150,7 +158,9 @@ def test_materialize_config_runs_a_function_materializer() -> None:
     Spine over the route's points."""
     _open_store()
 
-    def implementation(component, spines, radius=10.0):
+    def implementation(
+        component: gf.Component, spines: "list[gf.Spine]", radius: float = 10.0
+    ) -> None:
         for spine in spines:
             gf.extrude(component, spine.start.cross_section, spine.points)
 
@@ -178,7 +188,9 @@ def test_the_new_shape_materializer_is_the_implementation() -> None:
     _open_store()
 
     @gf.materializer(domain="optical")
-    def a_route(c, spines, width=0.5):
+    def a_route(
+        c: "gf.Component", spines: "list[gf.Spine]", width: "float" = 0.5
+    ) -> None:
         for spine in spines:
             gf.extrude(c, spine.start.cross_section, spine.points)
 
@@ -212,7 +224,7 @@ def test_chain_treats_a_none_return_as_no_leftovers() -> None:
     xs = gf.get_cross_section("strip")
     spine = Spine(np.array([[0.0, 0.0], [20.0, 0.0]]), xs, xs)
 
-    def everything(component, spines):
+    def everything(component: gf.Component, spines: "list[gf.Spine]") -> None:
         place_extrude(component, spines)
 
     component = gf.Component("chained")
@@ -227,7 +239,9 @@ def test_a_straight_length_is_on_the_grid() -> None:
     xs = gf.get_cross_section("strip")
     lengths = []
 
-    def straight(length, cross_section=None):
+    def straight(
+        length: float, cross_section: gf.cross_section.CrossSectionSpec | None = None
+    ) -> gf.Component:
         lengths.append(length)
         return gf.get_component(
             "gdsfactory.components.waveguides.straight.straight",
@@ -308,7 +322,7 @@ def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
     assert place_straights(component, leftover, straight) == [spine]
 
 
-def _merged(component):
+def _merged(component: gf.Component) -> Any:
     """Polygon count per layer after welding the placed cells together."""
     flat = gf.Component("flat")
     flat << component
@@ -322,7 +336,7 @@ def test_handed_bends_keep_an_asymmetric_band_continuous() -> None:
     _open_store()
 
     @gf.xsection
-    def asym_xs(width=0.5, band=0.5):
+    def asym_xs(width: "float" = 0.5, band: "float" = 0.5) -> gf.CrossSection:
         return gf.CrossSection(
             "asym_xs",
             [((1, 0), -width / 2, width / 2), ((2, 0), width / 2, width / 2 + band)],
@@ -360,7 +374,7 @@ def test_place_sbends_takes_a_signed_offset() -> None:
         .cross_section
     )
 
-    def sbend(offset):
+    def sbend(offset: float) -> gf.Component:
         length = max(4.0 * abs(offset), 10.0)
         return gf.get_component(
             "gdsfactory.components.bends.bend_s.bend_s",

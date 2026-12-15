@@ -4,7 +4,6 @@ import warnings
 
 import numpy as np
 import pytest
-
 from gdsfactory.components.bends.bend_circular import bend_circular
 from gdsfactory.components.bends.bend_circular_heater import bend_circular_heater
 from gdsfactory.components.bends.bend_modified_hermite import bend_modified_hermite180

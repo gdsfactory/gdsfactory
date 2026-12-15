@@ -1,18 +1,18 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["coupler90bend"]
 
 
 @gf.cell(symbol="coupler90-bend")
 def coupler90bend(
-    radius=10.0,
-    gap=0.2,
+    radius: float = 10.0,
+    gap: float = 0.2,
     cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
-    bend="bend_euler",
-):
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+) -> gf.Component:
     """Returns 2 coupled bends.
 
     Args:

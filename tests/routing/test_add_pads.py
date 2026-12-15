@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @gf.cell
@@ -32,7 +31,7 @@ def component(request: pytest.FixtureRequest) -> Any:
     return request.param()
 
 
-def test_gds(component: Component, gds_ref) -> None:
+def test_gds(component: Component, gds_ref: Any) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
     difftest(component, dirpath=gds_ref)
 

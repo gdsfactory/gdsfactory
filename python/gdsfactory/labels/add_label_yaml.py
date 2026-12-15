@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from typing import Any
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec
 
@@ -21,7 +24,7 @@ __all__ = ["add_label_json", "add_label_yaml"]
 _ANCHORS = ("n", "s", "e", "w", "ne", "nw", "se", "sw", "c", "center")
 
 
-def _anchor_point(component, anchor):
+def _anchor_point(component: _gdsf.Component, anchor: Any) -> Any:
     """The `(x, y)` of an anchor on the component's bbox."""
     (xmin, ymin), (xmax, ymax) = component.bbox
     xs = {"w": xmin, "e": xmax, "c": (xmin + xmax) / 2, "center": (xmin + xmax) / 2}

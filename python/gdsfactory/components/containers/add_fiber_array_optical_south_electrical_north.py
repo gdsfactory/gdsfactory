@@ -1,33 +1,32 @@
+from typing import Unpack
+
 import gdsfactory as gf
-from gdsfactory import routing
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.containers.add_fiber_array_optical_south_electrical_north import (
     AddFiberArrayOpticalSouthElectricalNorthOptions,
 )
-from gdsfactory.component_functions.containers.array_component import array
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.xsections import metal_routing, strip
-import gdsfactory.component_functions as cf
-from typing import Unpack
+
+__all__ = ["add_fiber_array_optical_south_electrical_north"]
 
 
 @gf.cell
 def add_fiber_array_optical_south_electrical_north(
-    component="straight_heater_metal",
-    pad="pad",
-    grating_coupler="grating_coupler_te",
+    component: gt.ComponentSpecOrComponent = "straight_heater_metal",
+    pad: gt.ComponentSpecOrComponent = "pad",
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_te",
     cross_section_metal: gf.cross_section.CrossSectionSpec = "metal_routing",
-    with_loopback=True,
-    pad_pitch=100.0,
-    pitch=127.0,
-    pad_gc_spacing=250.0,
-    electrical_port_names=(),
-    electrical_port_orientation=90.0,
-    npads=0,
-    port_types_grating_couplers=None,
-    auto_taper_pads=True,
+    with_loopback: bool = True,
+    pad_pitch: float = 100.0,
+    pitch: float = 127.0,
+    pad_gc_spacing: float = 250.0,
+    electrical_port_names: tuple[str, ...] | list[str] | None = (),
+    electrical_port_orientation: float = 90.0,
+    npads: int | None = 0,
+    port_types_grating_couplers: list[str] | None = None,
+    auto_taper_pads: bool = True,
     **kwargs: Unpack[AddFiberArrayOpticalSouthElectricalNorthOptions],
-):
+) -> gf.Component:
     """Returns a fiber array with Optical gratings on South and Electrical pads on North.
 
     This a test configuration for DC pads.

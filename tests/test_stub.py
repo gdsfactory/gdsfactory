@@ -10,12 +10,12 @@ from gdsfactory._stub import Stub, StubError, registry, stub
 
 
 @stub
-def bare(a, b=2):
+def bare(a: int, b: int = 2) -> None:
     """gdsfactory9's ``bare``; gdsfactory10 has no equivalent yet."""
 
 
 @stub(reason="needs: pdk", outcome="port", diverges="takes a layer pair")
-def noted(x):
+def noted(x: float) -> None:
     """gdsfactory9's ``noted``; the real gdsfactory10 call will differ."""
 
 
@@ -24,7 +24,7 @@ class Refused:
     """gdsfactory's ``Refused``; kfactory is not a dependency."""
 
 
-def test_function_stub_raises_and_keeps_shape():
+def test_function_stub_raises_and_keeps_shape() -> None:
     try:
         bare(1)
     except StubError as exc:
@@ -34,14 +34,19 @@ def test_function_stub_raises_and_keeps_shape():
         raise AssertionError("stubbed call did not raise")
     assert inspect.signature(bare) == inspect.Signature(
         [
-            inspect.Parameter("a", inspect.Parameter.POSITIONAL_OR_KEYWORD),
-            inspect.Parameter("b", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=2),
-        ]
+            inspect.Parameter(
+                "a", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=int
+            ),
+            inspect.Parameter(
+                "b", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=2, annotation=int
+            ),
+        ],
+        return_annotation=None,
     )
     assert bare.__name__ == "bare"
 
 
-def test_reason_and_notes_reach_the_message_and_the_registry():
+def test_reason_and_notes_reach_the_message_and_the_registry() -> None:
     record = next(r for r in registry().values() if r.name.endswith(".noted"))
     assert record.kind == "function"
     assert record.reason == "needs: pdk"
@@ -56,7 +61,7 @@ def test_reason_and_notes_reach_the_message_and_the_registry():
         raise AssertionError("stubbed call did not raise")
 
 
-def test_class_stub_is_virtual_subclass_and_subclassable():
+def test_class_stub_is_virtual_subclass_and_subclassable() -> None:
     assert issubclass(Refused, Stub)
     try:
         Refused()
@@ -66,7 +71,7 @@ def test_class_stub_is_virtual_subclass_and_subclassable():
         raise AssertionError("stubbed class was instantiable")
 
     class Real(Refused):
-        def __init__(self, value):
+        def __init__(self, value: int) -> None:
             self.value = value
 
     assert Real(7).value == 7

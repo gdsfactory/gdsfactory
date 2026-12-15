@@ -8,7 +8,9 @@ polygon, not a bends-and-straights route.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -17,19 +19,19 @@ if TYPE_CHECKING:
 
 import math
 
-import gdsfactory as gf
-
 from gdsfactory._migration import mirrors
 
+__all__ = ["route_quad"]
 
-def _center(port) -> tuple[float, float]:
+
+def _center(port: _gdsf.Port) -> tuple[float, float]:
     center = getattr(port, "center", None)
     if center is not None:
         return (float(center[0]), float(center[1]))
     return (float(port.x), float(port.y))
 
 
-def _port_width(port, override) -> float:
+def _port_width(port: _gdsf.Port, override: Any) -> float:
     if override is not None:
         return float(override)
     width = getattr(port, "width", None)
@@ -43,7 +45,7 @@ def _port_width(port, override) -> float:
     raise ValueError("route_quad needs a width1/width2, or a port carrying a width")
 
 
-def _edges(port, width):
+def _edges(port: _gdsf.Port, width: float) -> Any:
     """The two corners across the port's face, `width` apart (a port's edge)."""
     theta = math.radians(float(port.angle))
     across = (-math.sin(theta), math.cos(theta))

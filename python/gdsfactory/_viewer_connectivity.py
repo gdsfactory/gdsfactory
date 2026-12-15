@@ -2,20 +2,23 @@
 
 from collections.abc import Mapping, Sequence
 from numbers import Integral
+from typing import Any
+
+import gdsfactory.typings as gt
 
 
-def viewer_connectivity(connectivity):
+def viewer_connectivity(connectivity: Any) -> dict[str, Any]:
     from .pdk import get_active_pdk
 
     pdk = None
 
-    def active_pdk():
+    def active_pdk() -> Any:
         nonlocal pdk
         if pdk is None:
             pdk = get_active_pdk()
         return pdk
 
-    def layer_pair(layer):
+    def layer_pair(layer: "gt.LayerSpec") -> Any:
         if isinstance(layer, str):
             layer = active_pdk().get_layer(layer)
         if isinstance(layer, Integral):
@@ -34,7 +37,7 @@ def viewer_connectivity(connectivity):
             raise ValueError("connectivity layer and datatype must fit i16")
         return pair
 
-    def expression(layer):
+    def expression(layer: "gt.LayerSpec") -> Any:
         if isinstance(layer, str):
             return layer
         number, datatype = layer_pair(layer)

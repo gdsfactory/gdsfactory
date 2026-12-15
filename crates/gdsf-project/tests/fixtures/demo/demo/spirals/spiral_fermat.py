@@ -1,11 +1,16 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.spirals._helpers import _edges, _polygon, _theta
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def spiral_fermat(width=1.0, n_turns=5, a=5.0, angle_resolution=2.0, layer="WG"):
+def spiral_fermat(
+    width: float = 1.0,
+    n_turns: int = 5,
+    a: float = 5.0,
+    angle_resolution: float = 2.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a Fermat spiral: r = a * sqrt(theta).
 
     Args:

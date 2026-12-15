@@ -1,21 +1,21 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers.coupler import coupler_straight
-from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def cdsem_coupler(
-    length=420.0,
-    gaps=(0.15, 0.2, 0.25),
+    length: float = 420.0,
+    gaps: Sequence[float] = (0.15, 0.2, 0.25),
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    text="text_rectangular",
-    spacing=7.0,
-    positions=None,
-    width=0.0,
-    text_size=1.0,
-):
+    text: gt.ComponentSpecOrComponent | None = "text_rectangular",
+    spacing: float = 7.0,
+    positions: Sequence[float | None] | None = None,
+    width: float | None = 0.0,
+    text_size: float = 1.0,
+) -> gf.Component:
     """Returns 2 coupled waveguides gap sweep.
 
     Args:

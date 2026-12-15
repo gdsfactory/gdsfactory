@@ -7,7 +7,6 @@ import attrs
 import numpy as np
 import pydantic
 import toolz
-
 from gdsfactory.gpdk import LAYER
 from gdsfactory.path import Path as GFPath
 from gdsfactory.serialization import (

@@ -1,13 +1,19 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import linspace
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["taper_parabolic"]
 
 
 @gf.cell(symbol="taper")
 def taper_parabolic(
-    length=20.0, width1=0.5, width2=5.0, exp=0.5, npoints=100, layer="WG"
-):
+    length: float = 20.0,
+    width1: float = 0.5,
+    width2: float = 5.0,
+    exp: float = 0.5,
+    npoints: int = 100,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a parabolic_taper.
 
     Args:

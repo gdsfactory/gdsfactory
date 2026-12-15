@@ -1,24 +1,23 @@
 import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="grating-coupler-array")
 def grating_coupler_array(
-    grating_coupler="grating_coupler_elliptical",
-    pitch=127.0,
-    n=6,
-    port_name="o1",
-    rotation=-90,
-    with_loopback=False,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_elliptical",
+    pitch: float = 127.0,
+    n: int = 6,
+    port_name: str = "o1",
+    rotation: int = -90,
+    with_loopback: bool = False,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    straight_to_grating_spacing=10.0,
-    centered=True,
-    radius=0.0,
-    bend="bend_euler",
-    mirror_grating_coupler=False,
-):
+    straight_to_grating_spacing: float = 10.0,
+    centered: bool = True,
+    radius: float | None = 0.0,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    mirror_grating_coupler: bool = False,
+) -> gf.Component:
     """Array of grating couplers.
 
     Args:

@@ -1,22 +1,23 @@
 """shapes.rect_su_shape: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import clockwise
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.rectangle import rectangle
+
+__all__ = ["rect_su_shape"]
 
 
 def rect_su_shape(
-    L1=10.0,
-    L2=10.0,
-    L3=20.0,
-    width=1.0,
-    layer="WG",
-    port_type="electrical",
+    L1: float = 10.0,
+    L2: float = 10.0,
+    L3: float = 20.0,
+    width: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "electrical",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a rectangular S- or U-shaped routing structure.
 
     The shape consists of three connected rectangular segments forming

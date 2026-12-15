@@ -25,6 +25,8 @@ from typing import Any
 from gdsfactory._migration import GdsfDivergenceWarning, mirrors
 from gdsfactory._removed import module_getattr, removed
 
+__all__ = ["CONF", "ErrorType", "get_number_of_cores"]
+
 removed(
     "gdsfactory.config",
     "Config",

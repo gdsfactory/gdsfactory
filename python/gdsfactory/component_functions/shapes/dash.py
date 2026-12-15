@@ -1,12 +1,17 @@
 """shapes.dash: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["dash"]
 
-def _bezier3(px, py, n):
+
+def _bezier3(
+    px: list[float], py: list[float], n: int
+) -> tuple[list[float], list[float]]:
     """gdsfactory9's `dash` cubic Bezier through four control points."""
     t = np.linspace(0, 1, n)
     x = (
@@ -25,14 +30,14 @@ def _bezier3(px, py, n):
 
 
 def dash(
-    width=10.0,
-    width_end=1.0,
-    length=20.0,
-    taper_length=5.0,
-    tip_length=2.0,
-    n_bezier_points=30,
-    layer="WG",
-):
+    width: float = 10.0,
+    width_end: float = 1.0,
+    length: float = 20.0,
+    taper_length: float = 5.0,
+    tip_length: float = 2.0,
+    n_bezier_points: int = 30,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a dash shape with Bezier-curved tapered tips.
 
     An elongated shape wider in the middle (width) that tapers via

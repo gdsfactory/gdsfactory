@@ -2,21 +2,22 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
+
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
 
 
-from typing import Any
-
+from gdsfactory._gdsf import boolean
 from gdsfactory._migration import mirrors
 
-from gdsfactory._gdsf import boolean
+__all__ = ["boolean", "get_ref_shapes"]
 
 
 @mirrors(

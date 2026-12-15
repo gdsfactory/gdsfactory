@@ -12,10 +12,10 @@ use gdsf_scan::fingerprint::{fingerprint, read_modules};
 /// `from fp import sub`) and `fp/sub/deep.py` (imported inside a function) —
 /// and not `fp/__init__.py` or `fp/unrelated.py`.
 #[allow(dead_code)]
-pub const CELLS: u64 = 3_734_929_070_760_645_820;
+pub const CELLS: u64 = 17_091_483_018_092_108_343;
 /// `fp/helpers.py`: imports nothing.
 #[allow(dead_code)]
-pub const HELPERS: u64 = 15_004_685_582_808_414_948;
+pub const HELPERS: u64 = 14_286_114_926_550_479_645;
 /// `fp/dotted.py`: `import fp.sub.deep` with `fp.sub.deep.DEPTH` read names
 /// the symbol `DEPTH` on `fp.sub.deep`, so only `fp/sub/deep.py` counts — not
 /// `fp`, `fp.sub` nor `fp/__init__.py` (the packages are junctions).

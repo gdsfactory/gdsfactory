@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from gdsfactory.typings import Floats, LayerSpec, LayerSpecs, PathType
 
 
-from gdsfactory._migration import mirrors
 from typing import Any
 
+from gdsfactory._migration import mirrors
 from gdsfactory.cross_section.base import (
     CrossSection,
     Sections,
@@ -28,6 +29,15 @@ from gdsfactory.cross_section.utils import (
     cross_section,
     xsection,
 )
+
+__all__ = [
+    "l_wg_doped_with_trenches",
+    "pin",
+    "pn",
+    "pn_ge_detector_si_contacts",
+    "pn_with_trenches",
+    "pn_with_trenches_asymmetric",
+]
 
 
 @xsection

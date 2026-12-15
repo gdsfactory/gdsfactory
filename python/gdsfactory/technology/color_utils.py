@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from gdsfactory._migration import mirrors
 
+__all__ = ["Color", "ensure_six_digit_hex_color"]
+
 
 class Color:
     """A color as a `#rrggbb` string, the stand-in for gdsfactory9's pydantic

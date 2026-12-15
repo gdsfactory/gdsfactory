@@ -1,21 +1,22 @@
 """filters.fiber_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.circle import circle
+
+__all__ = ["fiber_array"]
 
 
 def fiber_array(
-    n=8,
-    pitch=127.0,
-    core_diameter=10.0,
-    cladding_diameter=125.0,
-    layer_core="WG",
-    layer_cladding="WGCLAD",
+    n: int = 8,
+    pitch: float = 127.0,
+    core_diameter: float = 10.0,
+    cladding_diameter: float = 125.0,
+    layer_core: gt.LayerSpec = "WG",
+    layer_cladding: gt.LayerSpec = "WGCLAD",
     *,
-    circle,
-):
+    circle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a fiber array.
 
     Args:

@@ -1,17 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def litho_ruler(
-    height=2.0,
-    width=0.5,
-    spacing=2.0,
-    scale=(3, 1, 1, 1, 1, 2, 1, 1, 1, 1),
-    num_marks=21,
-    layer="WG",
-):
+    height: float = 2.0,
+    width: float = 0.5,
+    spacing: float = 2.0,
+    scale: tuple[float, ...] = (3, 1, 1, 1, 1, 2, 1, 1, 1, 1),
+    num_marks: int = 21,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Ruler structure for lithographic measurement.
 
     Includes marks of varying scales to allow for easy reading by eye.

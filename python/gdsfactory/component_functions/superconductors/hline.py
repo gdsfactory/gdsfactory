@@ -1,11 +1,18 @@
 """superconductors.hline: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["hline"]
 
-def hline(length=10.0, width=0.5, layer="WG", port_type="optical"):
+
+def hline(
+    length: float = 10.0,
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "optical",
+) -> gf.Component:
     """Creates a horizontal straight line component with ports on east and west sides.
 
     This component is commonly used in photonic and superconducting circuits as a basic

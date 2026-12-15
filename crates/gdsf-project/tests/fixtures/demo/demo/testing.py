@@ -13,7 +13,7 @@ from demo.layers import get_layer
 
 
 @gf.cell
-def slow(delay=0.0):
+def slow(delay: float = 0.0) -> gf.Component:
     """A small box, after sleeping `delay` seconds.
 
     The cancellation tests build it with a non-zero delay, so a build lasts

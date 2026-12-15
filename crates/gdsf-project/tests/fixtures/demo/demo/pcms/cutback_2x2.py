@@ -1,20 +1,16 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_circular import bend_circular180
-from gdsfactory.component_functions.mmis.mmi2x2 import mmi2x2
-from gdsfactory.component_functions.pcms._helpers import _sequence
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def bendu_double(
-    component="mmi2x2",
+    component: str = "mmi2x2",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    bend180="bend_circular180",
-    port1="o1",
-    port2="o2",
-):
+    bend180: str = "bend_circular180",
+    port1: str = "o1",
+    port2: str = "o2",
+) -> gf.Component:
     """Returns double bend.
 
     Args:
@@ -40,13 +36,13 @@ def bendu_double(
 
 @gf.cell
 def straight_double(
-    component="mmi2x2",
+    component: str = "mmi2x2",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    port1="o1",
-    port2="o2",
-    straight_length=None,
-    straight="straight",
-):
+    port1: str = "o1",
+    port2: str = "o2",
+    straight_length: float | None = None,
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Returns double straight.
 
     Args:
@@ -73,19 +69,19 @@ def straight_double(
 
 @gf.cell
 def cutback_2x2(
-    component="mmi2x2",
-    cols=4,
-    rows=5,
-    port1="o1",
-    port2="o2",
-    port3="o3",
-    port4="o4",
-    bend180="bend_circular180",
-    mirror=False,
-    straight_length=None,
+    component: gt.ComponentSpecOrComponent = "mmi2x2",
+    cols: int = 4,
+    rows: int = 5,
+    port1: str = "o1",
+    port2: str = "o2",
+    port3: str = "o3",
+    port4: str = "o4",
+    bend180: gt.ComponentSpecOrComponent = "bend_circular180",
+    mirror: bool = False,
+    straight_length: float | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    straight="straight",
-):
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Returns a daisy chain of splitters for measuring their loss.
 
     Args:

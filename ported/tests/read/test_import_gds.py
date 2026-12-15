@@ -2,19 +2,16 @@ from __future__ import annotations
 
 import json
 import warnings
-from collections.abc import Callable
 from pathlib import Path
 
+import gdsfactory as gf
 import jsondiff
 import kfactory as kf
 import pandas as pd
 import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
-from gdsfactory.gpdk.layer_map import LAYER
-from gdsfactory.read.import_gds import import_gds, import_gds_multiple_top_cells
+from gdsfactory.read.import_gds import import_gds
 from gdsfactory.serialization import clean_value_json
+from pytest_regressions.data_regression import DataRegressionFixture
 
 # `post_process`/`cellnames`/cross-section conflicts are kfactory's layout
 # registry and temporary-kcl model; gdsfactory10's Rust reader has none of it, which the `import_gds` docstrings record.

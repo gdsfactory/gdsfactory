@@ -1,23 +1,24 @@
 """mmis.mmi2x2: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.couplers._helpers import snap2
 from gdsfactory.component_functions.mmis._helpers import _mmi
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["mmi2x2"]
 
 
 def mmi2x2(
-    width=0.0,
-    width_taper=1.0,
-    length_taper=10.0,
-    length_mmi=5.5,
-    width_mmi=2.5,
-    gap_mmi=0.25,
-    cross_section="strip",
-    taper="taper",
-    straight="straight",
-):
+    width: float | None = 0.0,
+    width_taper: float = 1.0,
+    length_taper: float = 10.0,
+    length_mmi: float = 5.5,
+    width_mmi: float = 2.5,
+    gap_mmi: float = 0.25,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    taper: gt.ComponentSpecOrComponent = "taper",
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     r"""Mmi 2x2.
 
     Args:

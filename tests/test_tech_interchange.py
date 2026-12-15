@@ -13,17 +13,19 @@ difference between the two.
 from __future__ import annotations
 
 import json
+import pathlib
+from typing import Any
 
-from gdsfactory.technology.layer_views import LayerView, LayerViews
 from gdsfactory.technology.layer_stack import LayerLevel, LayerStack
+from gdsfactory.technology.layer_views import LayerView, LayerViews
 
 
-def _normalised(value):
+def _normalised(value: Any) -> Any:
     """A dict as JSON sees it: a tuple is a list, a `_LayerValue` is a pair."""
     return json.loads(json.dumps(value))
 
 
-def _tech(tmp_path) -> tuple[LayerViews, LayerStack]:
+def _tech(tmp_path: pathlib.Path) -> tuple[LayerViews, LayerStack]:
     """A small tech: two views, one of them `color`-aliased, and one level."""
     views = LayerViews()
     views.add_layer_view("WG", (3, 0), color="#ff0000", hatch_pattern="dotted")
@@ -44,7 +46,7 @@ def _tech(tmp_path) -> tuple[LayerViews, LayerStack]:
     return views, stack
 
 
-def test_the_views_round_trip_through_the_apps_file(tmp_path):
+def test_the_views_round_trip_through_the_apps_file(tmp_path: pathlib.Path) -> None:
     """`to_json` writes what `from_json` reads: a host's `layer_properties.json`."""
     views, _ = _tech(tmp_path)
     views.to_json(tmp_path / "layer_properties.json")
@@ -52,7 +54,7 @@ def test_the_views_round_trip_through_the_apps_file(tmp_path):
     assert _normalised(reloaded.to_dict()) == _normalised(views.to_dict())
 
 
-def test_the_constructor_reads_a_yaml_path(tmp_path):
+def test_the_constructor_reads_a_yaml_path(tmp_path: pathlib.Path) -> None:
     """`LayerViews(path)` reads the file, as gdsfactory 9 did — no `from_yaml`."""
     views, _ = _tech(tmp_path)
     views.to_yaml(tmp_path / "layers.yaml")
@@ -60,7 +62,7 @@ def test_the_constructor_reads_a_yaml_path(tmp_path):
     assert _normalised(reloaded.to_dict()) == _normalised(views.to_dict())
 
 
-def test_the_constructor_reads_a_json_path(tmp_path):
+def test_the_constructor_reads_a_json_path(tmp_path: pathlib.Path) -> None:
     """A `.json` path is detected from the extension; a `str` works too."""
     views, _ = _tech(tmp_path)
     views.to_json(tmp_path / "layer_properties.json")
@@ -68,7 +70,7 @@ def test_the_constructor_reads_a_json_path(tmp_path):
     assert _normalised(reloaded.to_dict()) == _normalised(views.to_dict())
 
 
-def test_the_constructor_reads_a_lyp_path(tmp_path):
+def test_the_constructor_reads_a_lyp_path(tmp_path: pathlib.Path) -> None:
     """A `.lyp` is KLayout XML, detected from the extension."""
     lyp = tmp_path / "layers.lyp"
     lyp.write_text(
@@ -84,7 +86,9 @@ def test_the_constructor_reads_a_lyp_path(tmp_path):
     assert views.layer_views["WG"].layer == (3, 0)
 
 
-def test_the_constructor_detects_the_format_from_the_content(tmp_path):
+def test_the_constructor_detects_the_format_from_the_content(
+    tmp_path: pathlib.Path,
+) -> None:
     """No telltale extension: the content sniff decides (a `.lyp.yaml` is YAML)."""
     views, _ = _tech(tmp_path)
     views.to_yaml(tmp_path / "layers.lyp.yaml")
@@ -92,13 +96,13 @@ def test_the_constructor_detects_the_format_from_the_content(tmp_path):
     assert _normalised(reloaded.to_dict()) == _normalised(views.to_dict())
 
 
-def test_the_constructor_still_takes_a_mapping():
+def test_the_constructor_still_takes_a_mapping() -> None:
     """A dict is still the mapping form, not a path."""
     views = LayerViews({"WG": LayerView(layer=(3, 0))})
     assert views.layer_views["WG"].layer == (3, 0)
 
 
-def test_a_colour_is_carried_as_a_colour(tmp_path):
+def test_a_colour_is_carried_as_a_colour(tmp_path: pathlib.Path) -> None:
     """The `color` alias sets both colours and is not written back."""
     views, _ = _tech(tmp_path)
     views.to_json(tmp_path / "layer_properties.json")
@@ -111,7 +115,7 @@ def test_a_colour_is_carried_as_a_colour(tmp_path):
     assert written["layer_views"]["SLAB"]["visible"] is False
 
 
-def test_a_group_member_survives_the_round_trip(tmp_path):
+def test_a_group_member_survives_the_round_trip(tmp_path: pathlib.Path) -> None:
     """A view's own views are nested, not flattened."""
     views, _ = _tech(tmp_path)
     views.to_json(tmp_path / "layer_properties.json")
@@ -120,7 +124,7 @@ def test_a_group_member_survives_the_round_trip(tmp_path):
     assert inner.layer == (7, 0)
 
 
-def test_a_named_layer_keeps_its_name(tmp_path):
+def test_a_named_layer_keeps_its_name(tmp_path: pathlib.Path) -> None:
     """A level that names its layer keeps the name across the interchange, and a
     declaration written back keeps it too.
 
@@ -146,7 +150,7 @@ def test_a_named_layer_keeps_its_name(tmp_path):
     assert "layer=(2, 0)" in stack.to_source()
 
 
-def test_the_stack_source_round_trips():
+def test_the_stack_source_round_trips() -> None:
     """`to_source` writes every field the model holds, so a `LayerLevel(...)`
     read back gives the stack the file said — `z_to_bias`, `name` and the rest,
     and a level that carried no name gains none.
@@ -154,8 +158,8 @@ def test_the_stack_source_round_trips():
     from gdsfactory.technology.layer_stack import (
         DerivedLayer,
         LayerLevel,
-        LogicalLayer,
         LayerStack,
+        LogicalLayer,
     )
 
     stack = LayerStack.from_json(
@@ -190,11 +194,11 @@ def test_the_stack_source_round_trips():
         "LogicalLayer": LogicalLayer,
         "DerivedLayer": DerivedLayer,
     }
-    reloaded = eval(stack.to_source(), namespace)  # noqa: S307 -- our own output
+    reloaded = eval(stack.to_source(), namespace)  # our own output
     assert _normalised(reloaded.to_dict()) == _normalised(stack.to_dict())
 
 
-def test_the_stack_round_trips_through_the_apps_file(tmp_path):
+def test_the_stack_round_trips_through_the_apps_file(tmp_path: pathlib.Path) -> None:
     """`to_json` wraps the levels under `layers`, which is what a host reads."""
     _, stack = _tech(tmp_path)
     stack.to_json(tmp_path / "layer_stack.json")
@@ -205,7 +209,7 @@ def test_the_stack_round_trips_through_the_apps_file(tmp_path):
     assert reloaded.layers["core"].thickness == 0.22
 
 
-def test_the_class_form_is_the_same_map_as_the_value_form():
+def test_the_class_form_is_the_same_map_as_the_value_form() -> None:
     """`class LAYER(LayerMap): ...` yields the value the call does."""
     from gdsfactory.technology.layer_map import LayerMap
 
@@ -223,7 +227,9 @@ def test_the_class_form_is_the_same_map_as_the_value_form():
     assert LAYER.get_layer("RIB") == (6, 0)
 
 
-def test_a_class_declaration_binds_and_writes_the_value_form(tmp_path):
+def test_a_class_declaration_binds_and_writes_the_value_form(
+    tmp_path: pathlib.Path,
+) -> None:
     """A `ClassDef` is a binding, and an edit rewrites it as the call."""
     from gdsfactory.technology import source
     from gdsfactory.technology.layer_map import LayerMap

@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
 from gdsfactory.difftest import difftest
-from gdsfactory.read.from_yaml import from_yaml, sample_all_angle, sample_mmis
+from gdsfactory.read.from_yaml import from_yaml, sample_mmis
+from pytest_regressions.data_regression import DataRegressionFixture
 
 sample_connections = """
 name: sample_connections

@@ -2078,6 +2078,16 @@ reads the `.pyo3i0` section that `pyo3/experimental-inspect` (the crate's
 the code and the stub change together. Because PyO3's introspection cannot see
 through the `numpy` crate's array types, `scripts/pyi-numpy-types.py` restores
 those annotations (`numpy.typing.ArrayLike`, `NDArray`) after generation.
+The same step reads the methods and properties installed by `_component.py`
+from its syntax tree, adding signatures that PyO3 cannot see, and supplies the
+missing getter type (`Never`) for the write-only `display_name` setter. The
+Rust layer extractor advertises all four input forms: pair, integer, name and
+`LayerValue`.
+
+Public Python modules declare `__all__`. These lists describe wildcard exports,
+not every import used internally. Migration-only modules export nothing;
+explicit lookups still explain removed names. The export regression imports
+each public module and resolves every listed name.
 
 From the repository root:
 

@@ -7,31 +7,32 @@ on (1, 0) and electrical `l_e1`..`l_e4`/`r_e1`..`r_e4` on (49, 0)."""
 from __future__ import annotations
 
 import warnings
-
-import pytest
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory import port as P
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _heater():
+def _heater() -> Any:
     return gf.components.straight_heater_metal()
 
 
-def _ports():
+def _ports() -> Any:
     return {port.name: port for port in _heater().ports}
 
 
-def _names(component):
+def _names(component: gf.Component) -> list[Any]:
     return [port.name for port in component.ports]
 
 
@@ -49,7 +50,9 @@ def test_select_ports_placement_keeps_only_placement_ports() -> None:
 
 
 @pytest.mark.parametrize("function", ["select_ports_list", "get_ports_list"])
-def test_select_ports_list_forwards_port_type_and_layer(function) -> None:
+def test_select_ports_list_forwards_port_type_and_layer(
+    function: Callable[..., Any],
+) -> None:
     select = getattr(P, function)
     assert [p.name for p in select(_heater().ports, port_type="optical")] == [
         "o1",
@@ -208,7 +211,7 @@ def test_auto_rename_ports_keeps_unspecified_as_optical() -> None:
     # gdsfactory10's documented divergence: an `unspecified` port counts as optical by
     # default; passing gdsfactory's `select_ports_optical` leaves it alone.
     @gf.cell
-    def _unspecified():
+    def _unspecified() -> gf.Component:
         c = gf.Component("unspecified_ports")
         profile = gf.rect((49, 0), 10.0)
         c.add_port("e1", -5.0, 0.0, 180, profile)

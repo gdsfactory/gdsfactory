@@ -1,12 +1,17 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["optimal_90deg"]
 
 
 @gf.cell
-def optimal_90deg(width=100.0, num_pts=15, length_adjust=1.0, layer="WG"):
+def optimal_90deg(
+    width: float = 100.0,
+    num_pts: int = 15,
+    length_adjust: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns optimally-rounded 90 degree bend that is sharp on the outer corner.
 
     Args:

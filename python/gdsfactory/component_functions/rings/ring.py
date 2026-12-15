@@ -3,18 +3,20 @@
 import math
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["ring"]
 
 
 def ring(
-    radius=10.0,
-    width=0.5,
-    angle_resolution=2.5,
-    layer="WG",
-    angle=360.0,
-    distance_resolution=None,
-):
+    radius: float = 10.0,
+    width: float = 0.5,
+    angle_resolution: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+    angle: float = 360.0,
+    distance_resolution: float | None = None,
+) -> gf.Component:
     """Returns a ring.
 
     Args:

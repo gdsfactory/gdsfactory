@@ -2,11 +2,9 @@ from __future__ import annotations
 
 from functools import partial
 
-import toolz
-
-import pytest
-
 import gdsfactory as gf
+import pytest
+import toolz
 
 extend_ports1 = partial(gf.components.extend_ports, length=1)
 extend_ports2 = partial(gf.components.extend_ports, length=10)

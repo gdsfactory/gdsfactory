@@ -5,28 +5,29 @@ gdsfactory10 forwards the same arguments explicitly."""
 from __future__ import annotations
 
 import warnings
-
-import pytest
+from collections.abc import Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _routed(**kwargs):
+def _routed(**kwargs: Any) -> Any:
     top = gf.Component()
     ref = top << gf.components.mmi1x2()
     gf.routing.route_fiber_array(top, ref, with_loopback=False, **kwargs)
     return top
 
 
-def _grating_xs(component):
+def _grating_xs(component: gf.Component) -> Any:
     return sorted(round(i.x, 3) for i in component.insts if "grating" in i.cell.name)
 
 
@@ -53,7 +54,7 @@ def test_grating_indices_must_fill_a_line() -> None:
 
 
 def test_waypoints_reach_route_bundle() -> None:
-    def columns(component):
+    def columns(component: gf.Component) -> Any:
         return {
             round(i.x, 2)
             for i in component.insts
@@ -73,7 +74,7 @@ def test_layer_label_labels_every_route() -> None:
 
 
 @pytest.mark.parametrize("name", ["taper", "sbend"])
-def test_pending_arguments_warn(name) -> None:
+def test_pending_arguments_warn(name: Any) -> None:
     with pytest.raises(GdsfDivergenceWarning, match=name):
         _routed(**{name: "taper"})
 

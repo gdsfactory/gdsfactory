@@ -1,15 +1,14 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_s import bend_s
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="coupler")
 def coupler_straight(
-    length=10.0, gap=0.27, cross_section: gf.cross_section.CrossSectionSpec = "strip"
-):
+    length: float = 10.0,
+    gap: float = 0.27,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Coupler_straight with two parallel straights.
 
     Args:
@@ -34,13 +33,13 @@ def coupler_straight(
 
 @gf.cell(symbol="coupler")
 def coupler_symmetric(
-    bend="bend_s",
-    gap=0.234,
-    dy=4.0,
-    dx=10.0,
+    bend: gt.ComponentSpecOrComponent = "bend_s",
+    gap: float = 0.234,
+    dy: float = 4.0,
+    dx: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    allow_min_radius_violation=False,
-):
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     r"""Two coupled straights with bends.
 
     Args:
@@ -80,14 +79,14 @@ def coupler_symmetric(
 
 @gf.cell(symbol="coupler")
 def coupler(
-    gap=0.236,
-    length=20.0,
-    dy=4.0,
-    dx=10.0,
+    gap: float = 0.236,
+    length: float = 20.0,
+    dy: float = 4.0,
+    dx: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    allow_min_radius_violation=False,
-    bend="bend_s",
-):
+    allow_min_radius_violation: bool = False,
+    bend: gt.ComponentSpecOrComponent = "bend_s",
+) -> gf.Component:
     r"""Symmetric coupler.
 
     Args:

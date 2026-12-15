@@ -1,12 +1,16 @@
 """containers.splitter_chain: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.bends.bend_s import bend_s
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
+__all__ = ["splitter_chain"]
 
 
-def splitter_chain(columns=3, splitter="mmi1x2", bend="bend_s"):
+def splitter_chain(
+    columns: int = 3,
+    splitter: gt.ComponentSpecOrComponent = "mmi1x2",
+    bend: gt.ComponentSpecOrComponent = "bend_s",
+) -> gf.Component:
     """Chain of splitters.
 
     Args:

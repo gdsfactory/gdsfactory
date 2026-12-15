@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import sys
 import warnings
-
-import numpy as np
-import pytest
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import gdsfactory as gf
+import numpy as np
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 from gdsfactory.port import select_ports_electrical
 
@@ -20,22 +21,22 @@ route_fiber_array_module = sys.modules["gdsfactory.routing.route_fiber_array"]
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _wire():
+def _wire() -> Any:
     return gf.components.wire_straight(length=200)
 
 
-def _dc(**kwargs):
+def _dc(**kwargs: Any) -> Any:
     return gf.routing.add_electrical_pads_top_dc(_wire(), **kwargs)
 
 
-def _routes(component):
+def _routes(component: gf.Component) -> list[Any]:
     """The metal route polygons (the wire and the pads are closed rectangles)."""
     return [
         np.asarray(polygon)
@@ -44,23 +45,23 @@ def _routes(component):
     ]
 
 
-def _pad_end_width(route):
+def _pad_end_width(route: Any) -> Any:
     """A route's width where it lands on its pad (its topmost edge)."""
     top = route[np.isclose(route[:, 1], route[:, 1].max())]
     return round(float(np.ptp(top[:, 0])), 3)
 
 
-def _first_corner_y(route):
+def _first_corner_y(route: Any) -> Any:
     """The centre line of a route's first corner, above its start port."""
     ys = sorted({round(float(y), 3) for y in route[:, 1]})
     return (ys[1] + ys[2]) / 2
 
 
-def _spy(monkeypatch, module, name):
+def _spy(monkeypatch: pytest.MonkeyPatch, module: Any, name: Any) -> Any:
     calls = []
     original = getattr(module, name)
 
-    def spy(*args, **kwargs):
+    def spy(*args: Any, **kwargs: Any) -> Any:
         calls.append(kwargs)
         return original(*args, **kwargs)
 
@@ -88,7 +89,9 @@ DC_FORWARDED = {
 
 
 @pytest.mark.parametrize("name", sorted(DC_FORWARDED))
-def test_add_electrical_pads_top_dc_forwards(monkeypatch, name) -> None:
+def test_add_electrical_pads_top_dc_forwards(
+    monkeypatch: pytest.MonkeyPatch, name: Any
+) -> None:
     calls = _spy(monkeypatch, route_bundle_module, "route_bundle_electrical")
     value = DC_FORWARDED[name]
     if name == "waypoints":
@@ -138,7 +141,7 @@ def test_add_electrical_pads_top_dc_markers_need_a_layer() -> None:
 
 
 @pytest.mark.parametrize("name", ["radius", "bend", "port1", "allow_width_mismatch"])
-def test_add_electrical_pads_top_dc_removed_arguments_warn(name) -> None:
+def test_add_electrical_pads_top_dc_removed_arguments_warn(name: Any) -> None:
     with pytest.raises(GdsfDivergenceWarning, match=name):
         _dc(**{name: 5})
 
@@ -158,7 +161,7 @@ def test_select_ports_electrical_skips_optical_ports() -> None:
 
 
 def test_route_bundle_electrical_route_width_overrides_the_cross_section() -> None:
-    def width(**kwargs):
+    def width(**kwargs: Any) -> Any:
         c = gf.Component()
         p1 = c << gf.components.pad_array(columns=1, port_orientation=90)
         p2 = c << gf.components.pad_array(columns=1, port_orientation=270)
@@ -193,7 +196,9 @@ PADS_FORWARDED = {
 
 @pytest.mark.parametrize("function", ["add_pads_bot", "add_pads_top"])
 @pytest.mark.parametrize("name", sorted(PADS_FORWARDED))
-def test_add_pads_forwards(monkeypatch, function, name) -> None:
+def test_add_pads_forwards(
+    monkeypatch: pytest.MonkeyPatch, function: Callable[..., Any], name: Any
+) -> None:
     calls = _spy(monkeypatch, route_fiber_array_module, "route_fiber_array")
     kwargs = {name: PADS_FORWARDED[name]}
     if name == "show_waypoints":
@@ -214,19 +219,19 @@ def test_add_pads_bot_layer_label_labels_every_route() -> None:
 
 
 @pytest.mark.parametrize("function", ["add_pads_bot", "add_pads_top"])
-def test_add_pads_defaults_do_not_warn(function) -> None:
+def test_add_pads_defaults_do_not_warn(function: Callable[..., Any]) -> None:
     # `allow_width_mismatch=True` is gdsfactory's default; it stays in the
     # signature and is no longer handed to `route_fiber_array`, which refuses it.
     getattr(gf.routing, function)()
 
 
 @pytest.mark.parametrize("function", ["add_pads_bot", "add_pads_top"])
-def test_add_pads_allow_width_mismatch_is_removed(function) -> None:
+def test_add_pads_allow_width_mismatch_is_removed(function: Callable[..., Any]) -> None:
     with pytest.raises(GdsfDivergenceWarning, match="width matching"):
         getattr(gf.routing, function)(allow_width_mismatch=False)
 
 
 @pytest.mark.parametrize("name", ["taper", "sbend"])
-def test_add_pads_pending_arguments_warn(name) -> None:
+def test_add_pads_pending_arguments_warn(name: Any) -> None:
     with pytest.raises(GdsfDivergenceWarning, match=name):
         gf.routing.add_pads_bot(**{name: "taper"})

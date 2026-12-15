@@ -1,16 +1,17 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.spirals.spiral_inductor import CHUNK
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="inductor-electrical")
 def spiral_inductor(
-    width=3.0, pitch=3.0, turns=16, outer_diameter=800, tail=50.0, layer="M1"
-):
+    width: float = 3.0,
+    pitch: float = 3.0,
+    turns: int = 16,
+    outer_diameter: float = 800,
+    tail: float = 50.0,
+    layer: gt.LayerSpec = "M1",
+) -> gf.Component:
     """Polygonal spiral inductor.
 
     Args:

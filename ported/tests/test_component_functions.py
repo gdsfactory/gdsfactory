@@ -2,37 +2,24 @@
 
 from __future__ import annotations
 
-import pytest as _pytest
-
-
+import ast
 import contextlib
 import inspect
 from collections.abc import Callable, Iterator
 from functools import partial
 from typing import Any
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory import component_functions as cf
 from gdsfactory.gpdk import PDK
 from gdsfactory.typings import ComponentSpec, CrossSectionSpec, Delta, Ints, LayerSpec
 
 MARKER = "DRC_MARKER"
 
-# Parameters a gf.components cell fixes instead of passing through, by cell name.
-FIXED_PARAMETERS: dict[str, set[str]] = {}
-
-try:
-    component_function_names = sorted(
-        name
-        for name in getattr(cf, "__all__", [])
-        if inspect.isfunction(getattr(cf, name)) and name != "get_component"
-    )
-except (
-    AttributeError
-):  # gdsfactory10's `gdsfactory.components` is not gdsfactory9's namespace
-    component_function_names = []
+component_function_names = sorted(
+    name for name in cf.__all__ if inspect.isfunction(getattr(cf, name))
+)
 
 
 @pytest.fixture
@@ -398,32 +385,46 @@ def _has_marker(c: gf.Component) -> bool:
     return not c.kdb_cell.bbox(gf.get_layer(MARKER)).empty()
 
 
-@pytest.mark.skipif(
-    not component_function_names,
-    reason="decided: gdsfactory10's `component_functions.__all__` and namespace are "
-    "module metadata gdsfactory10 does not carry, so there is no name to "
-    "walk",
-)
 @pytest.mark.parametrize("name", component_function_names)
 def test_cell_matches_component_function(name: str) -> None:
-    """Each gf.components cell re-exposes its component function's arguments."""
+    """Compare public signatures, checking rather than ignoring injected cells."""
     function = getattr(cf, name)
     cell = getattr(gf.components, name)
-    fixed = FIXED_PARAMETERS.get(name, set())
-
-    function_signature = inspect.signature(function)
-    cell_signature = inspect.signature(cell)
-    expected = [
-        p for p in function_signature.parameters.values() if p.name not in fixed
-    ]
+    function_signature = inspect.signature(function, eval_str=True)
+    cell_signature = inspect.signature(cell, eval_str=True)
+    expected = []
+    injected = set()
+    for param in function_signature.parameters.values():
+        if param.kind == param.KEYWORD_ONLY and param.default is param.empty:
+            # gdsfactory10's undecorated functions require their dependencies;
+            # the wrapper supplies them, usually by the cell's registered name.
+            injected.add(param.name)
+            if name == "mzi_pads_center" and param.name == "mzi":
+                expected.insert(
+                    2, param.replace(kind=param.POSITIONAL_OR_KEYWORD, default="mzi")
+                )
+            continue
+        if name == "via_corner" and param.name == "cross_section":
+            # Declared defaults store profile names, not Python factories.
+            param = param.replace(
+                default=tuple((xs.__name__, angles) for xs, angles in param.default)
+            )
+        expected.append(param)
+    if injected:
+        tree = ast.parse(inspect.getsource(cell))
+        (call,) = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == f"cf.{name}"
+        ]
+        assert injected <= {kw.arg for kw in call.keywords}
     assert list(cell_signature.parameters.values()) == expected
     assert cell_signature.return_annotation == function_signature.return_annotation
-    if not fixed:
-        assert inspect.getdoc(cell) == inspect.getdoc(function)
+    assert inspect.getdoc(cell) == inspect.getdoc(function)
 
 
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 caches cell realizations, not Python object identity"
 )
 def test_component_functions_are_not_cached() -> None:
     assert cf.straight() is not cf.straight()
@@ -431,7 +432,7 @@ def test_component_functions_are_not_cached() -> None:
 
 
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 discovers cell definitions through the store, not a global PDK registry"
 )
 def test_component_functions_not_registered_as_pdk_cells() -> None:
     functions = {getattr(cf, name) for name in component_function_names}
@@ -454,7 +455,7 @@ def test_pdk_override_applies_inside_components(restore_pdk: None) -> None:
 
 
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 resolves specs with gf.get_component, not a component_functions PDK fallback"
 )
 def test_fallback_to_gf_components_warns(restore_pdk: None) -> None:
     _activate_pdk("missing_taper", {k: v for k, v in PDK.cells.items() if k != "taper"})
@@ -472,7 +473,7 @@ def test_fallback_to_gf_components_warns(restore_pdk: None) -> None:
 
 
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 resolves specs with gf.get_component, not a component_functions PDK fallback"
 )
 def test_get_component_takes_component_setting() -> None:
     """Containers can get their own ``component`` setting as a keyword."""
@@ -483,7 +484,7 @@ def test_get_component_takes_component_setting() -> None:
 
 @pytest.mark.parametrize("fallback", [False, True])
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 resolves specs with gf.get_component, not a component_functions PDK fallback"
 )
 def test_get_component_settings_precedence(restore_pdk: None, fallback: bool) -> None:
     """Spec settings, then kwargs, then settings, with or without fallback."""
@@ -507,7 +508,7 @@ def test_get_component_settings_precedence(restore_pdk: None, fallback: bool) ->
 
 
 @pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
+    "gdsfactory10 resolves specs with gf.get_component, not a component_functions PDK fallback"
 )
 def test_unknown_component_raises() -> None:
     with pytest.raises(ValueError, match="not in PDK"):
@@ -611,9 +612,7 @@ def test_pdk_override_applies_inside_waveguides(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 does not use global PDK overrides")
 def test_cached_component_sequence_is_not_modified(restore_pdk: None) -> None:
     """straight_heater_metal_undercut works when a PDK caches its sequence."""
     cached = gf.cell(
@@ -772,9 +771,7 @@ def test_pdk_override_applies_inside_vias(restore_pdk: None) -> None:
         assert _has_marker(getattr(gf.components, name)()), name
 
 
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 resolves component specs without a CellAlias type")
 def test_cell_alias_matches_partial() -> None:
     """A CellAlias serializes, names its cells and shows its signature like a partial."""
     from gdsfactory.serialization import clean_value_json
@@ -787,18 +784,14 @@ def test_cell_alias_matches_partial() -> None:
     assert alias() is plain()
 
 
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 resolves component specs without a CellAlias type")
 def test_cell_alias_of_alias_is_flattened() -> None:
     alias = cf.CellAlias(gf.components.via1, size=(1, 1))
     assert alias.func is gf.components.via
     assert alias.keywords == {**gf.components.via1.keywords, "size": (1, 1)}
 
 
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 resolves component specs without a CellAlias type")
 def test_cell_alias_takes_keywords_only() -> None:
     with pytest.raises(TypeError):
         cf.CellAlias(gf.components.via, (1, 1))
@@ -819,9 +812,7 @@ def test_cell_alias_resolves_base_cell_by_name(restore_pdk: None) -> None:
     assert gf.components.via1().settings["layer"] == "VIA1"
 
 
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 resolves component specs without a CellAlias type")
 def test_partials_of_cells_are_cell_aliases() -> None:
     """Every partial of a cell in gf.components is a CellAlias."""
     cells = gf.get_active_pdk().cells
@@ -992,9 +983,7 @@ def test_pdk_override_applies_inside_containers(restore_pdk: None) -> None:
 
 
 @pytest.mark.parametrize("name", ["pack_doe", "pack_doe_grid"])
-@pytest.mark.decided(
-    "gdsfactory10's `component_functions.__all__` and namespace are module metadata gdsfactory10 does not carry"
-)
+@pytest.mark.decided("gdsfactory10 does not implement pack_doe")
 def test_doe_of_cell_with_settings_parameter(name: str) -> None:
     """A DOE can sweep the ``settings`` parameter of its cell, e.g. pack_doe."""
     lengths = [5.0, 7.0]

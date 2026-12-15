@@ -1,14 +1,16 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import linspace
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def circle_wave(
-    radius=10.0, amplitude=1.0, n_oscillations=8, angle_resolution=1.0, layer="WG"
-):
+    radius: float = 10.0,
+    amplitude: float = 1.0,
+    n_oscillations: int = 8,
+    angle_resolution: float = 1.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a circle with a sinusoidal boundary variation.
 
     The boundary radius varies as r(theta) = radius + amplitude * sin(n * theta).

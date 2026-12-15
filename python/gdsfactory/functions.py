@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Literal, Sequence
+
     from numpy.typing import NDArray
+
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import LayerSpec, LayerSpecs
@@ -22,7 +26,38 @@ import numpy as np
 
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
-from gdsfactory._stub import stub
+
+__all__ = [
+    "DEG2RAD",
+    "GetPolygonsResult",
+    "RAD2DEG",
+    "angles_deg",
+    "angles_rad",
+    "area",
+    "centered_diff",
+    "centered_diff2",
+    "curvature",
+    "extract",
+    "extrude_path",
+    "get_layers",
+    "get_point_inside",
+    "get_polygons",
+    "get_polygons_points",
+    "mirror",
+    "move_port",
+    "move_port_to_zero",
+    "move_to_center",
+    "path_length",
+    "radius_of_curvature",
+    "remove_shapes_near_exclusion",
+    "rotate",
+    "rotate180",
+    "rotate270",
+    "rotate90",
+    "sign_shape",
+    "snap_angle",
+    "trim",
+]
 
 
 DEG2RAD = pi / 180.0
@@ -425,7 +460,7 @@ def get_polygons(
         {k: len(v) for k, v in polys.items()}
         ```
     """
-    from gdsfactory.pdk import get_layer_name, get_layer_tuple
+    from gdsfactory.pdk import get_layer_name
 
     if not hasattr(component_or_instance, "polygons"):
         raise TypeError(
@@ -709,7 +744,7 @@ def radius_of_curvature(
     return 1 / curvature(points, t)
 
 
-def _bbox(polygon):
+def _bbox(polygon: Sequence[tuple[float, float]]) -> Any:
     points = np.asarray(polygon, dtype=float)
     return (
         points[:, 0].min(),
@@ -719,7 +754,7 @@ def _bbox(polygon):
     )
 
 
-def _intersects(a, b):
+def _intersects(a: Any, b: Any) -> bool:
     return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
 
 
@@ -917,13 +952,13 @@ def snap_angle(a: float) -> float:
     return 0
 
 
-def _clip_polygon(subject, clip):
+def _clip_polygon(subject: Any, clip: Any) -> list[tuple[float, float]]:
     """Sutherland–Hodgman clip of a polygon against a convex `clip` polygon."""
 
-    def inside(p, a, b):
+    def inside(p: Any, a: Any, b: Any) -> bool:
         return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-12
 
-    def intersect(p, q, a, b):
+    def intersect(p: Any, q: Any, a: Any, b: Any) -> Any:
         # line p-q against the clip edge a-b
         denom = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0])
         if abs(denom) < 1e-18:

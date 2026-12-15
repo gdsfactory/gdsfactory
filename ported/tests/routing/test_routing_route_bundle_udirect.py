@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-
 import pathlib
 from functools import partial
 
+import gdsfactory as gf
 import pytest
 import yaml
-from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 from gdsfactory import Component, Port
 from gdsfactory.typings import AngleInDegrees, Delta, Layer
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @pytest.mark.accepted_divergence(

@@ -3,16 +3,14 @@ from __future__ import annotations
 import math
 from functools import partial
 
-import pytest
-from numpy.testing import assert_allclose
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.add_ports import (
     add_ports_from_labels,
-    add_ports_from_markers_inside,
     add_ports_from_siepic_pins,
 )
 from gdsfactory.gpdk import LAYER
+from numpy.testing import assert_allclose
 
 
 def test_add_ports() -> None:

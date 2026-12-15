@@ -1,24 +1,25 @@
 """rings.ring_double_bend_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["ring_double_bend_coupler"]
 
 
 def ring_double_bend_coupler(
-    radius=5.0,
-    gap=0.2,
-    coupling_angle_coverage=70.0,
-    bend="bend_circular_all_angle",
-    length_x=0.6,
-    length_y=0.6,
-    cross_section_inner="strip",
-    cross_section_outer="strip",
+    radius: float = 5.0,
+    gap: float = 0.2,
+    coupling_angle_coverage: float = 70.0,
+    bend: gt.ComponentSpecOrComponent = "bend_circular_all_angle",
+    length_x: float = 0.6,
+    length_y: float = 0.6,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    coupler_ring_bend,
-    straight,
-):
+    coupler_ring_bend: gt.ComponentSpecOrComponent,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns ring with double curved couplers.
 
     Args:

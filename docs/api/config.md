@@ -10,7 +10,7 @@
 def get_number_of_cores() -> int
 ```
 
-*Source: [`python/gdsfactory/config.py:204`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/config.py#L204)*
+*Source: [`python/gdsfactory/config.py:206`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/config.py#L206)*
 
 The number of cores/threads available, as gdsfactory9's.
 

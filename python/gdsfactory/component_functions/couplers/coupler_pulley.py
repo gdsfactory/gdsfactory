@@ -1,15 +1,23 @@
 """couplers.coupler_pulley: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler_pulley"]
 
 
-def _cubic_bezier(p0, p1, p2, p3, n):
+def _cubic_bezier(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    n: int,
+) -> list[tuple[float, float]]:
     t = np.linspace(0, 1, n)[:, None]
     return (
         (1 - t) ** 3 * np.array(p0)
@@ -20,16 +28,16 @@ def _cubic_bezier(p0, p1, p2, p3, n):
 
 
 def coupler_pulley(
-    radius=10.0,
-    ring_width=0.0,
-    gap=0.2,
-    coupling_angle=60.0,
-    wg_length=40.0,
-    wg_height=10.0,
-    n_segments=128,
-    layer="WG",
-    cross_section="strip",
-):
+    radius: float = 10.0,
+    ring_width: float | None = 0.0,
+    gap: float = 0.2,
+    coupling_angle: float = 60.0,
+    wg_length: float = 40.0,
+    wg_height: float = 10.0,
+    n_segments: int = 128,
+    layer: gt.LayerSpec = "WG",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Returns a disc or ring with a pulley-coupled waveguide.
 
     A waveguide wraps symmetrically around the top of a disc/ring

@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from gdsfactory import _gdsf
+
 if TYPE_CHECKING:
     from typing import Sequence
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec, Ports
 
@@ -15,7 +19,12 @@ from gdsfactory._migration import mirrors
 __all__ = ["add_port_labels"]
 
 
-def _add_label(component, text, position, layer):
+def _add_label(
+    component: _gdsf.Component,
+    text: str,
+    position: tuple[float, float],
+    layer: gt.LayerSpec,
+) -> None:
     """A text label via the Rust `Component.add_label`."""
     component.add_label(tuple(layer), float(position[0]), float(position[1]), str(text))
 

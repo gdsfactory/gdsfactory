@@ -1,29 +1,29 @@
 """grating_couplers.grating_coupler_rectangular_arbitrary: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["grating_coupler_rectangular_arbitrary"]
 
 
 def grating_coupler_rectangular_arbitrary(
-    gaps=(0.2,) * 10,
-    widths=(0.5,) * 10,
-    width_grating=11.0,
-    length_taper=150.0,
-    polarization="te",
-    wavelength=1.55,
-    layer_grating=None,
-    layer_slab=None,
-    slab_xmin=-1.0,
-    slab_offset=1.0,
-    fiber_angle=15,
-    cross_section="strip",
+    gaps: tuple[float, ...] = (0.2,) * 10,
+    widths: tuple[float, ...] = (0.5,) * 10,
+    width_grating: float = 11.0,
+    length_taper: float = 150.0,
+    polarization: str = "te",
+    wavelength: float = 1.55,
+    layer_grating: gt.LayerSpec | None = None,
+    layer_slab: gt.LayerSpec | None = None,
+    slab_xmin: float = -1.0,
+    slab_offset: float = 1.0,
+    fiber_angle: float = 15,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    taper,
-):
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     r"""Grating coupler uniform with rectangular shape (not elliptical).
 
     Therefore it needs a longer taper.

@@ -1,14 +1,18 @@
 """couplers.coupler_straight_asymmetric: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler_straight_asymmetric"]
 
 
 def coupler_straight_asymmetric(
-    length=10.0, gap=0.27, width_top=0.5, width_bot=1.0, cross_section="strip"
-):
+    length: float = 10.0,
+    gap: float = 0.27,
+    width_top: float = 0.5,
+    width_bot: float = 1.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Coupler with two parallel straights of different widths.
 
     Args:

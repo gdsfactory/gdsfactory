@@ -2,14 +2,15 @@ import math
 
 import gdsfactory as gf
 
-from .helpers import width
 from fp import sub
+
+from .helpers import width
 
 SUBMODULE = sub
 
 
 @gf.cell
-def wire(length=1.0):
+def wire(length: float = 1.0) -> gf.Component:
     from fp.sub.deep import DEPTH
 
     component = gf.Component("wire")

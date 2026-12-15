@@ -9,16 +9,27 @@ if TYPE_CHECKING:
     from gdsfactory.typings import CrossSectionSpec, LayerSpec, Port
 
 
-from gdsfactory._migration import mirrors
-
 from typing import Any
 
 import numpy as np
 
+from gdsfactory._migration import mirrors
 from gdsfactory.path import Path, transition
 
+__all__ = [
+    "path_C",
+    "path_J",
+    "path_L",
+    "path_U",
+    "path_V",
+    "path_Z",
+    "path_manhattan",
+    "path_straight",
+    "route_sharp",
+]
 
-def _get_rotated_basis(theta):
+
+def _get_rotated_basis(theta: float) -> Any:
     """Basis vectors rotated CCW by `theta` degrees, as gdsfactory9's."""
     theta = np.radians(theta)
     return np.array([np.cos(theta), np.sin(theta)]), np.array(
@@ -370,7 +381,7 @@ def route_sharp(
         )
 
     from gdsfactory.cross_section.utils import cross_section as _cross_section
-    from gdsfactory.pdk import get_cross_section, get_layer_tuple
+    from gdsfactory.pdk import get_cross_section
 
     if cross_section:
         d = p.extrude(cross_section=get_cross_section(cross_section))

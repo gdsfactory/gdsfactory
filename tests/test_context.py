@@ -11,15 +11,17 @@ project-wide.
 from __future__ import annotations
 
 import os
+import pathlib
 import sys
 import types
+from typing import Any
 
+import gdsfactory.typings as gt
 import pytest
-
 from gdsfactory import _context
 
 
-def _project(tmp_path, *flavors):
+def _project(tmp_path: pathlib.Path, *flavors: Any) -> Any:
     """A project whose package declares one layer map per flavor."""
     root = tmp_path
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "pkg"\n')
@@ -36,7 +38,7 @@ def _project(tmp_path, *flavors):
     return root
 
 
-def _register(module_name, file):
+def _register(module_name: str, file: Any) -> Any:
     """A module in `sys.modules` named `module_name` and living at `file`."""
     module = types.ModuleType(module_name)
     module.__file__ = str(file)
@@ -44,7 +46,7 @@ def _register(module_name, file):
     return module
 
 
-def _clear():
+def _clear() -> None:
     """Forget every context cache, so a fresh temp project is seen."""
     for function in (
         _context._declaration_module,
@@ -58,7 +60,7 @@ def _clear():
         function.cache_clear()
 
 
-def test_a_flavor_resolves_in_its_own_package(tmp_path):
+def test_a_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) -> None:
     root = _project(tmp_path, "si220", "si500")
     cells = root / "pkg" / "si220" / "cells"
     cells.mkdir()
@@ -69,7 +71,7 @@ def test_a_flavor_resolves_in_its_own_package(tmp_path):
     assert _context._flavor_module("pkg.si220.cells.mzi") == "pkg.si220.layers"
 
 
-def test_the_other_flavor_resolves_in_its_own_package(tmp_path):
+def test_the_other_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) -> None:
     root = _project(tmp_path, "si220", "si500")
     cells = root / "pkg" / "si500" / "cells"
     cells.mkdir()
@@ -82,7 +84,9 @@ def test_the_other_flavor_resolves_in_its_own_package(tmp_path):
     assert _context._flavor_module("pkg.si500.cells.mzi") == "pkg.si500.layers"
 
 
-def test_a_project_with_one_map_at_the_root_still_resolves(tmp_path):
+def test_a_project_with_one_map_at_the_root_still_resolves(
+    tmp_path: pathlib.Path,
+) -> None:
     root = _project(tmp_path)
     (root / "pkg" / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\nLAYER = LayerMap('pkg', WG=(1, 0))\n"
@@ -93,12 +97,12 @@ def test_a_project_with_one_map_at_the_root_still_resolves(tmp_path):
     assert _context._flavor_module("pkg.deep.mzi") == "pkg.layers"
 
 
-def test_gdsf_itself_has_no_flavor(tmp_path):
+def test_gdsf_itself_has_no_flavor(tmp_path: pathlib.Path) -> None:
     _clear()
     assert _context._flavor_module("gdsfactory.components.straight") is None
 
 
-def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path):
+def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path: pathlib.Path) -> None:
     """The scan names a module declaring `class LAYER(LayerMap):` too."""
     root = tmp_path
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "pkg"\n')
@@ -117,7 +121,7 @@ def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path):
     )
 
 
-def test_the_process_encoding_is_data_only():
+def test_the_process_encoding_is_data_only() -> None:
     """A structure's value is data, and a non-data value is named loudly.
 
     A callable is no longer accepted (materials are data now),
@@ -142,7 +146,9 @@ def test_the_process_encoding_is_data_only():
         json.dumps(_context._process_data({"fn": _context._flavor_module}))
 
 
-def test_two_flavors_of_one_library_call_do_not_collide(tmp_path, monkeypatch):
+def test_two_flavors_of_one_library_call_do_not_collide(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The same factory at the same params in two flavors is two artifacts.
 
     A shared library cell resolves the layer name in the build's process, so
@@ -154,7 +160,7 @@ def test_two_flavors_of_one_library_call_do_not_collide(tmp_path, monkeypatch):
 
     import gdsfactory as gf
 
-    def flavor(name, layer):
+    def flavor(name: str, layer: gt.LayerSpec) -> None:
         directory = tmp_path / "pkg" / name
         directory.mkdir()
         (directory / "__init__.py").write_text("")
@@ -189,7 +195,7 @@ def test_two_flavors_of_one_library_call_do_not_collide(tmp_path, monkeypatch):
     assert a.cell_name() != b.cell_name()
 
 
-def _shared_flavor_project(tmp_path):
+def _shared_flavor_project(tmp_path: pathlib.Path) -> None:
     """Two flavors and one library cell both call, declared once.
 
     `sharedflavors.lib.cells.shared` lives in a single module, so the two
@@ -231,7 +237,9 @@ def _shared_flavor_project(tmp_path):
     )
 
 
-def test_a_shared_library_cell_does_not_collide_across_flavors(tmp_path, monkeypatch):
+def test_a_shared_library_cell_does_not_collide_across_flavors(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """One factory, one call, two flavors, one store: two artifacts.
 
     The sibling two-flavor test calls two *differently named* factories, which
@@ -263,7 +271,7 @@ def test_a_shared_library_cell_does_not_collide_across_flavors(tmp_path, monkeyp
         assert sorted(two.get_polygons()) == expected[second]
 
 
-def test_a_shared_library_cell_survives_a_store_reopen(tmp_path):
+def test_a_shared_library_cell_survives_a_store_reopen(tmp_path: pathlib.Path) -> None:
     """The same shared call, built by a later process, is that process's own.
 
     A context-blind cache serves the first process's artifact after reopen; the
@@ -304,7 +312,9 @@ def test_a_shared_library_cell_survives_a_store_reopen(tmp_path):
             assert result.stdout.strip() == expected[flavor], (flavor, result.stdout)
 
 
-def test_a_library_cells_own_call_does_not_leak_into_a_project(tmp_path, monkeypatch):
+def test_a_library_cells_own_call_does_not_leak_into_a_project(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The recorded finding, in one store, either build order.
 
     A top-level call of a library cell is a build of its own, and enters the
@@ -348,7 +358,9 @@ def test_a_library_cells_own_call_does_not_leak_into_a_project(tmp_path, monkeyp
         assert nested.key != alone.key
 
 
-def test_a_build_stores_its_process_and_context(tmp_path, monkeypatch):
+def test_a_build_stores_its_process_and_context(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A build writes its process and Context to the store."""
     import importlib
 
@@ -394,7 +406,9 @@ def test_a_build_stores_its_process_and_context(tmp_path, monkeypatch):
         assert " 0x" not in text, kind
 
 
-def test_a_flavors_own_stack_and_views_are_stored(tmp_path, monkeypatch):
+def test_a_flavors_own_stack_and_views_are_stored(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The process holds the flavor's own declarations, not only the map."""
     import importlib
 
@@ -437,7 +451,9 @@ def test_a_flavors_own_stack_and_views_are_stored(tmp_path, monkeypatch):
     assert stack is not None and "core" in stack
 
 
-def test_a_distribution_name_maps_to_its_declared_package(tmp_path):
+def test_a_distribution_name_maps_to_its_declared_package(
+    tmp_path: pathlib.Path,
+) -> None:
     """`[project] name` is a distribution name; the shipped package is what
     counts, and a hyphen is not an import name.
     """
@@ -451,7 +467,7 @@ def test_a_distribution_name_maps_to_its_declared_package(tmp_path):
     assert _context._package_of(str(tmp_path)) == "my_pdk"
 
 
-def test_a_src_layout_declared_package_is_found(tmp_path):
+def test_a_src_layout_declared_package_is_found(tmp_path: pathlib.Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "my-pdk"\n'
         "[tool.hatch.build.targets.wheel]\n"
@@ -463,7 +479,7 @@ def test_a_src_layout_declared_package_is_found(tmp_path):
     assert _context._package_of(str(tmp_path)) == "my_pdk"
 
 
-def test_a_declared_package_wins_over_other_directories(tmp_path):
+def test_a_declared_package_wins_over_other_directories(tmp_path: pathlib.Path) -> None:
     """The declared package is the project's, not whichever directory sorts
     first.
     """
@@ -478,21 +494,23 @@ def test_a_declared_package_wins_over_other_directories(tmp_path):
     assert _context._package_of(str(tmp_path)) == "my_pdk"
 
 
-def test_a_package_is_found_by_structure_when_the_name_differs(tmp_path):
+def test_a_package_is_found_by_structure_when_the_name_differs(
+    tmp_path: pathlib.Path,
+) -> None:
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "My PDK"\n')
     (tmp_path / "the_pdk").mkdir()
     (tmp_path / "the_pdk" / "__init__.py").write_text("")
     assert _context._package_of(str(tmp_path)) == "the_pdk"
 
 
-def test_a_workspace_root_has_no_package(tmp_path):
+def test_a_workspace_root_has_no_package(tmp_path: pathlib.Path) -> None:
     """A root with no package of its own is `""` — the generic PDK."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "my-pdk"\n')
     (tmp_path / "crates").mkdir()
     assert _context._package_of(str(tmp_path)) == ""
 
 
-def test_the_first_package_wins_when_there_are_several(tmp_path):
+def test_the_first_package_wins_when_there_are_several(tmp_path: pathlib.Path) -> None:
     """Several top-level packages: pick the first (for now)."""
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "my-pdk"\n')
     for name in ("alpha", "beta"):
@@ -501,7 +519,9 @@ def test_the_first_package_wins_when_there_are_several(tmp_path):
     assert _context._package_of(str(tmp_path)) == "alpha"
 
 
-def test_a_map_is_found_through_a_hyphenated_name(tmp_path, monkeypatch):
+def test_a_map_is_found_through_a_hyphenated_name(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The whole path: a hyphenated distribution name still declares its tech."""
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "my-pdk"\n'
@@ -522,7 +542,9 @@ def test_a_map_is_found_through_a_hyphenated_name(tmp_path, monkeypatch):
     assert layers["MYWG"] == (7, 0)
 
 
-def test_cached_ports_resolve_profiles_in_the_build_context(tmp_path):
+def test_cached_ports_resolve_profiles_in_the_build_context(
+    tmp_path: pathlib.Path,
+) -> None:
     """A cold process connects a cached cell without re-running its profile.
 
     Resolving against the generic context loses the named profile; looking
@@ -587,7 +609,9 @@ def test_cached_ports_resolve_profiles_in_the_build_context(tmp_path):
         assert result.returncode == 0, result.stderr
 
 
-def test_the_gdsf_project_walk_does_not_leave_the_install_environment(tmp_path):
+def test_the_gdsf_project_walk_does_not_leave_the_install_environment(
+    tmp_path: pathlib.Path,
+) -> None:
     """A `gdsfactory` wheel installed into a project's own `.venv` sits under that
     project's `pyproject.toml`; the walk must stop at the environment, or the
     **consuming** project is mistaken for gdsfactory10's own and every module of it is
@@ -604,7 +628,9 @@ def test_the_gdsf_project_walk_does_not_leave_the_install_environment(tmp_path):
     assert _context._nearest_pyproject(str(package), str(venv)) is None
 
 
-def test_gdsf_project_stays_inside_the_install_environment(monkeypatch, tmp_path):
+def test_gdsf_project_stays_inside_the_install_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
     """`gdsf_project()` returns a directory under the install environment, never
     the consuming project above it."""
     project = tmp_path / "consumer"
@@ -621,7 +647,9 @@ def test_gdsf_project_stays_inside_the_install_environment(monkeypatch, tmp_path
         _context.gdsf_project.cache_clear()
 
 
-def test_a_symlinked_project_root_resolves_to_its_real_path(tmp_path):
+def test_a_symlinked_project_root_resolves_to_its_real_path(
+    tmp_path: pathlib.Path,
+) -> None:
     """The scanner canonicalizes a symlinked project root; Python must too, or
     the context (and the cache key) differs between the scan and the SDK."""
     from gdsfactory import _session

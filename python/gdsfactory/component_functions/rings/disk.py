@@ -1,30 +1,27 @@
 """rings.disk: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from typing import Any
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import layer_name
-from gdsfactory.component_functions.shapes.circle import circle
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.vias.via_stack import via_stack_heater_mtop
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["disk", "disk_heater"]
 
 
 def disk(
-    radius=10.0,
-    gap=0.2,
-    wrap_angle_deg=180.0,
-    parity=1,
-    cross_section="strip",
+    radius: float = 10.0,
+    gap: float = 0.2,
+    wrap_angle_deg: float = 180.0,
+    parity: int = 1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    bend_circular,
-    circle,
-    straight,
-):
+    bend_circular: gt.ComponentSpecOrComponent,
+    circle: gt.ComponentSpecOrComponent,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Disk Resonator.
 
     Args:
@@ -55,7 +52,7 @@ def disk(
     if wrap_angle_deg != 0:
         # gdsfactory extrudes arcs turning right; that is a circular bend
         # turning left, mirrored.
-        def right_arc(angle):
+        def right_arc(angle: float) -> Any:
             return (
                 c
                 << gf.get_cell(bend_circular)(
@@ -99,21 +96,21 @@ def disk(
 
 
 def disk_heater(
-    radius=10.0,
-    gap=0.2,
-    wrap_angle_deg=180.0,
-    parity=1,
-    cross_section="strip",
-    heater_layer="HEATER",
-    via_stack="via_stack_heater_mtop",
-    heater_width=5.0,
-    heater_extent=2.0,
-    via_width=10.0,
-    port_orientation=90,
+    radius: float = 10.0,
+    gap: float = 0.2,
+    wrap_angle_deg: float = 180.0,
+    parity: int = 1,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_layer: gt.LayerSpec = "HEATER",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    heater_width: float = 5.0,
+    heater_extent: float = 2.0,
+    via_width: float = 10.0,
+    port_orientation: float = 90,
     *,
-    disk,
-    rectangle,
-):
+    disk: gt.ComponentSpecOrComponent,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Disk Resonator with top metal heater.
 
     Args:

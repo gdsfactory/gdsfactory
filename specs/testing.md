@@ -15,9 +15,20 @@ extension from the checkout), and all pre-commit hooks. Both test jobs
 initialise the reference-data submodule; none requires repository secrets.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
-Pre-commit runs Ruff format on Python files, type stubs and notebooks. It
-excludes `vendor/` and `python/gdsfactory/_gdsf.pyi` so that the committed
-extension stub matches the Rust generator's output.
+Pre-commit runs `ruff check` and `ruff format` on Python files, type stubs and
+notebooks. Both exclude `vendor/` and `python/gdsfactory/_gdsf.pyi` so that the
+committed extension stub matches its generator. Ruff checks syntax, Pyflakes,
+import order, unused `noqa` directives and function annotations, including tests
+and fixtures. Explicit
+`Any` is allowed for dynamic APIs. A test of inference without an annotation
+leaves its input unannotated on purpose.
+
+The Python 3.12 job also runs `uv run --locked ty check` with the SDK's locked
+dependencies. It checks the repository, including notebooks and the generated
+stub, excluding `vendor/`. `ty-baseline.json` records individual outstanding
+diagnostics rather than exempting whole files or rules. When fixing one, run
+`uv run --locked ty check --update-baseline` and review the diff for removals;
+do not refresh the baseline to accept new errors.
 
 The final `correctness` check succeeds only if all jobs succeed; failures,
 cancellations and skipped prerequisites fail the gate. Branch rules should
@@ -58,6 +69,11 @@ serve from its cache. The committed type stub is checked as described in
 [`gdsf-python.md`](gdsf-python.md), "Type stubs".
 
 ## The ported gdsfactory suite
+
+The component-function regression walks `component_functions.__all__`. It
+compares evaluated annotations, argument order, defaults and docstrings with
+`gf.components`, checking that wrappers supply required keyword-only dependencies
+rather than comparing those injected arguments to user-facing settings.
 
 The root `tests/` suite runs ported SDK regressions, including the default
 GDS, netlist and settings checks. `ported/tests/` retains the remaining

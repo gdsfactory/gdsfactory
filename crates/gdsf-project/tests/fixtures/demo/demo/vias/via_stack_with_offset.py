@@ -1,21 +1,20 @@
-import gdsfactory as gf
-from gdsfactory.component_functions.shapes.compass import compass
-from gdsfactory.component_functions.vias._helpers import _VIA_CELLS, _fill
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.vias.via_stack_with_offset import _offset_stack
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def via_stack_with_offset(
-    layers=("PPP", "M1"),
-    size=(10.0, 10.0),
-    sizes=None,
-    layer_offsets=None,
-    vias=(None, "viac"),
-    offsets=None,
-    layer_to_port_orientations=None,
-):
+    layers: Sequence[gt.LayerSpec] = ("PPP", "M1"),
+    size: tuple[float, float] = (10.0, 10.0),
+    sizes: Sequence[tuple[float, float]] | None = None,
+    layer_offsets: Sequence[float] | None = None,
+    vias: Sequence[gt.ComponentSpecOrComponent | None] = (None, "viac"),
+    offsets: Sequence[float] | None = None,
+    layer_to_port_orientations: dict[str, list[int]] | None = None,
+) -> gf.Component:
     """Rectangular layer transition with offset between layers.
 
     Args:
@@ -66,7 +65,9 @@ def via_stack_with_offset(
 
 
 @gf.cell
-def via_stack_with_offset_ppp_m1(size_x=10.0, size_y=10.0):
+def via_stack_with_offset_ppp_m1(
+    size_x: float = 10.0, size_y: float = 10.0
+) -> gf.Component:
     """`via_stack_with_offset` (PPP to M1).
 
     Args:
@@ -97,7 +98,9 @@ def via_stack_with_offset_ppp_m1(size_x=10.0, size_y=10.0):
 
 
 @gf.cell
-def via_stack_with_offset_m1_m3(size_x=10.0, size_y=10.0):
+def via_stack_with_offset_m1_m3(
+    size_x: float = 10.0, size_y: float = 10.0
+) -> gf.Component:
     """`via_stack_with_offset` from M1 through M2 to MTOP.
 
     Args:

@@ -1,11 +1,12 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def resistance_meander_row(length_row=24.0, width=1.0, res_layer="MTOP"):
+def resistance_meander_row(
+    length_row: float = 24.0, width: float = 1.0, res_layer: str = "MTOP"
+) -> gf.Component:
     """Returns a meander row with the corner square that joins it to the next row.
 
     Args:
@@ -23,7 +24,12 @@ def resistance_meander_row(length_row=24.0, width=1.0, res_layer="MTOP"):
 
 
 @gf.cell
-def resistance_meander_net(num_rows=23, length_row=24.0, width=1.0, res_layer="MTOP"):
+def resistance_meander_net(
+    num_rows: int = 23,
+    length_row: float = 24.0,
+    width: float = 1.0,
+    res_layer: str = "MTOP",
+) -> gf.Component:
     """Returns the meander wire, without the pads.
 
     Args:
@@ -48,12 +54,12 @@ def resistance_meander_net(num_rows=23, length_row=24.0, width=1.0, res_layer="M
 
 @gf.cell
 def resistance_meander(
-    pad_size=(50.0, 50.0),
-    num_squares=1000,
-    width=1.0,
-    res_layer="MTOP",
-    pad_layer="MTOP",
-):
+    pad_size: tuple[float, float] = (50.0, 50.0),
+    num_squares: int = 1000,
+    width: float = 1.0,
+    res_layer: gt.LayerSpec = "MTOP",
+    pad_layer: gt.LayerSpec = "MTOP",
+) -> gf.Component:
     """Return meander to test resistance.
 
     based on phidl.geometry

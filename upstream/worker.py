@@ -25,14 +25,14 @@ import ast
 import contextlib
 import importlib
 import json
-import os
 import pathlib
 import sys
 import tempfile
 import traceback
+from typing import Any
 
 
-def _resolve(factory: str):
+def _resolve(factory: str) -> Any:
     module_name, _, attr = factory.rpartition(".")
     if not module_name:
         raise ValueError(f"factory must be a dotted `module.attr`, got {factory!r}")
@@ -40,7 +40,7 @@ def _resolve(factory: str):
     return getattr(module, attr)
 
 
-def _required(value) -> list[str]:
+def _required(value: Any) -> list[str]:
     """The parameters `value` requires (no default)."""
     import inspect
 
@@ -56,7 +56,7 @@ def _required(value) -> list[str]:
     ]
 
 
-def _factories(gf) -> dict:
+def _factories(gf: Any) -> dict:
     """Each gdsfactory9 cell factory by name: `(dotted path, callable)`.
 
     A `gdsfactory.components` export wins. A cell gdsfactory9 defines but does not
@@ -67,7 +67,7 @@ def _factories(gf) -> dict:
     import inspect
     import pkgutil
 
-    def usable(name, value):
+    def usable(name: str, value: Any) -> bool:
         return (
             callable(value) and not inspect.isclass(value) and not name.startswith("__")
         )
@@ -81,7 +81,7 @@ def _factories(gf) -> dict:
     for info in pkgutil.walk_packages(gf.components.__path__, "gdsfactory.components."):
         try:
             module = importlib.import_module(info.name)
-        except Exception:  # noqa: BLE001 -- a module gdsfactory9 cannot import has no cells
+        except Exception:  # a module gdsfactory9 cannot import has no cells
             continue
         for name, value in sorted(vars(module).items()):
             if (
@@ -99,7 +99,7 @@ def _factories(gf) -> dict:
     return found
 
 
-def _resolve_components(value):
+def _resolve_components(value: Any) -> Any:
     """Build every `{"__gdsf_component__": name}` in `value`, at any depth."""
     import gdsfactory as gf
 
@@ -112,7 +112,7 @@ def _resolve_components(value):
     return value
 
 
-def _ports(component) -> list[dict]:
+def _ports(component: Any) -> list[dict]:
     ports = []
     for port in component.ports:
         entry = {
@@ -132,7 +132,7 @@ def _ports(component) -> list[dict]:
     return ports
 
 
-def _info(component):
+def _info(component: Any) -> dict[str, Any]:
     try:
         return dict(component.info)
     except Exception:
@@ -216,7 +216,7 @@ def main() -> int:
     return 0
 
 
-def _boot_gdsfactory():
+def _boot_gdsfactory() -> Any:
     import gdsfactory as gf
     import kfactory as kf
 
@@ -233,7 +233,7 @@ def _boot_gdsfactory():
     return gf
 
 
-def _build_one(gf, request: dict) -> dict:
+def _build_one(gf: Any, request: dict) -> dict:
     out_dir = pathlib.Path(
         request.get("out_dir") or tempfile.mkdtemp(prefix="gdsf-upstream-")
     )
@@ -285,7 +285,7 @@ def _serve() -> int:
             with contextlib.redirect_stdout(sys.stderr):
                 result = _build_one(gf, request)
             reply = {"ok": result}
-        except Exception:  # noqa: BLE001 - traceback returned to caller
+        except Exception:  # traceback returned to caller
             reply = {"error": traceback.format_exc()}
         json.dump(reply, sys.stdout)
         sys.stdout.write("\n")
@@ -296,6 +296,6 @@ def _serve() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(_serve() if "--serve" in sys.argv[1:] else main())
-    except Exception:  # noqa: BLE001 - the traceback is the diagnostic
+    except Exception:  # the traceback is the diagnostic
         traceback.print_exc()
         raise SystemExit(1)

@@ -6,7 +6,7 @@ Numerical laws live in the source packs declared by demo/model-packs.json.
 import gdsfactory as gf
 
 
-def _two_port(length):
+def _two_port(length: float) -> gf.Component:
     c = gf.Component()
     c.add_polygon(
         [(0, -0.25), (length, -0.25), (length, 0.25), (0, 0.25)], layer=(1, 0)

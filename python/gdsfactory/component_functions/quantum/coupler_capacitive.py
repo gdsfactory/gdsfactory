@@ -1,24 +1,28 @@
 """quantum.coupler_capacitive: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.quantum._helpers import _place
 
+__all__ = ["coupler_capacitive", "coupler_interdigital", "coupler_tunable"]
+
 
 def _pads_and_feeds(
-    c,
-    pad_width,
-    pad_height,
-    gap,
-    feed_width,
-    feed_length,
-    layer,
-    port_type="electrical",
+    c: gf.Component,
+    pad_width: Any,
+    pad_height: Any,
+    gap: float,
+    feed_width: Any,
+    feed_length: Any,
+    layer: gt.LayerSpec,
+    port_type: str = "electrical",
     *,
-    rectangle,
-):
+    rectangle: Any,
+) -> None:
     """Two pads `gap` apart about the origin, each fed from outside; ports
     `left` and `right` at the feeds' ends."""
     _place(
@@ -81,16 +85,16 @@ def _pads_and_feeds(
 
 
 def coupler_capacitive(
-    pad_width=20.0,
-    pad_height=50.0,
-    gap=2.0,
-    feed_width=10.0,
-    feed_length=30.0,
-    layer_metal="WG",
-    port_type="electrical",
+    pad_width: float = 20.0,
+    pad_height: float = 50.0,
+    gap: float = 2.0,
+    feed_width: float = 10.0,
+    feed_length: float = 30.0,
+    layer_metal: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Creates a capacitive coupler for quantum circuits.
 
     A capacitive coupler consists of two metal pads separated by a small gap,
@@ -137,20 +141,20 @@ def coupler_capacitive(
 
 
 def coupler_tunable(
-    pad_width=30.0,
-    pad_height=40.0,
-    gap=3.0,
-    tuning_pad_width=15.0,
-    tuning_pad_height=20.0,
-    tuning_gap=1.0,
-    feed_width=10.0,
-    feed_length=30.0,
-    layer_metal="WG",
-    layer_tuning="SLAB90",
-    port_type="electrical",
+    pad_width: float = 30.0,
+    pad_height: float = 40.0,
+    gap: float = 3.0,
+    tuning_pad_width: float = 15.0,
+    tuning_pad_height: float = 20.0,
+    tuning_gap: float = 1.0,
+    feed_width: float = 10.0,
+    feed_length: float = 30.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_tuning: gt.LayerSpec = "SLAB90",
+    port_type: str = "electrical",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Creates a tunable capacitive coupler with voltage control.
 
     A tunable coupler includes additional electrodes that can be voltage-biased
@@ -270,18 +274,18 @@ def coupler_tunable(
 
 
 def coupler_interdigital(
-    fingers=6,
-    finger_length=30.0,
-    finger_width=2.0,
-    finger_gap_vertical=2.0,
-    finger_gap_horizontal=3.0,
-    feed_width=10.0,
-    feed_length=30.0,
-    layer_metal="WG",
-    port_type="electrical",
+    fingers: int = 6,
+    finger_length: float = 30.0,
+    finger_width: float = 2.0,
+    finger_gap_vertical: float = 2.0,
+    finger_gap_horizontal: float = 3.0,
+    feed_width: float = 10.0,
+    feed_length: float = 30.0,
+    layer_metal: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Creates an interdigital capacitive coupler.
 
     Each side includes a base column (a vertical metal block) to which the fingers are attached.

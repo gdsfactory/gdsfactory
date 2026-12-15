@@ -1,20 +1,20 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions._geometry import transition_sweep
-from gdsfactory.component_functions.xsections import rib2, strip_rib_tip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="taper")
 def taper_cross_section(
     cross_section1: gf.cross_section.CrossSectionSpec = "strip_rib_tip",
     cross_section2: gf.cross_section.CrossSectionSpec = "rib2",
-    length=10.0,
-    npoints=100,
-    linear=False,
-    width_type="sine",
-    exclude_layers=None,
-):
+    length: float = 10.0,
+    npoints: int = 100,
+    linear: bool = False,
+    width_type: str = "sine",
+    exclude_layers: Sequence[gt.LayerSpec] | None = None,
+) -> gf.Component:
     r"""Returns taper transition between cross_section1 and cross_section2.
 
     Args:
@@ -58,9 +58,9 @@ def taper_cross_section(
 def taper_cross_section_linear(
     cross_section1: gf.cross_section.CrossSectionSpec = "strip_rib_tip",
     cross_section2: gf.cross_section.CrossSectionSpec = "rib2",
-    length=10.0,
-    npoints=2,
-):
+    length: float = 10.0,
+    npoints: int = 2,
+) -> gf.Component:
     r"""A `taper_cross_section` that changes linearly, sampled at its ends.
 
     Args:
@@ -93,9 +93,9 @@ def taper_cross_section_linear(
 def taper_cross_section_sine(
     cross_section1: gf.cross_section.CrossSectionSpec = "strip_rib_tip",
     cross_section2: gf.cross_section.CrossSectionSpec = "rib2",
-    length=10.0,
-    npoints=101,
-):
+    length: float = 10.0,
+    npoints: int = 101,
+) -> gf.Component:
     r"""A `taper_cross_section` that changes as a half cosine.
 
     Args:
@@ -128,9 +128,9 @@ def taper_cross_section_sine(
 def taper_cross_section_parabolic(
     cross_section1: gf.cross_section.CrossSectionSpec = "strip_rib_tip",
     cross_section2: gf.cross_section.CrossSectionSpec = "rib2",
-    length=10.0,
-    npoints=101,
-):
+    length: float = 10.0,
+    npoints: int = 101,
+) -> gf.Component:
     r"""A `taper_cross_section` that changes as a square root.
 
     Args:

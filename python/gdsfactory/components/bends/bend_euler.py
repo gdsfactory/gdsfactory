@@ -1,23 +1,24 @@
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.bends.bend_euler import (
     _bend_euler as _bend_euler_impl,
 )
-from gdsfactory.component_functions.xsections import strip
-import gdsfactory.component_functions as cf
+
+__all__ = ["bend_euler", "bend_euler180", "bend_euler_all_angle", "bend_euler_s"]
 
 
 @gf.cell
 def _bend_euler(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    angular_step=None,
-    bands=False,
-):
+    angular_step: float | None = None,
+    bands: bool = False,
+) -> gf.Component:
     """`bend_euler` with its `bands` flag, as `coupler90` needs it.
 
     The public `bend_euler` drops the flag on purpose; `coupler90` surfaces a
@@ -39,17 +40,17 @@ def _bend_euler(
 
 @gf.cell(symbol="bend")
 def bend_euler(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    angular_step=None,
-    layer=None,
-    width=None,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    angular_step: float | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Regular degree euler bend.
 
     Args:
@@ -86,18 +87,18 @@ def bend_euler(
 
 @gf.cell(symbol="sbend")
 def bend_euler_s(
-    radius=10.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    port1="o1",
-    port2="o2",
-    angular_step=None,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 10.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Sbend made of 2 euler bends.
 
     Args:
@@ -148,13 +149,13 @@ def bend_euler_s(
 
 @gf.cell(symbol="bend180")
 def bend_euler180(
-    radius=10.0,
-    angle=180.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
+    radius: float = 10.0,
+    angle: float = 180.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int = 0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`bend_euler` turned half round.
 
     Args:
@@ -178,17 +179,17 @@ def bend_euler180(
 
 @gf.cell(symbol="bend")
 def bend_euler_all_angle(
-    radius=10.0,
-    angle=90.0,
-    p=0.5,
-    with_arc_floorplan=True,
-    npoints=0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    angular_step=None,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    p: float = 0.5,
+    with_arc_floorplan: bool = True,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Regular degree euler bend.
 
     Args:

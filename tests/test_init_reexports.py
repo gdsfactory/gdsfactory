@@ -9,6 +9,8 @@ downward only, never through the root package. Runs under `just python-test`.
 
 import ast
 import pathlib
+import subprocess
+import sys
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[1] / "python" / "gdsfactory"
 
@@ -53,20 +55,22 @@ def _allowed(node: ast.stmt) -> bool:
     return False
 
 
-def test_public_exports_resolve():
+def test_public_exports_resolve() -> None:
+    # Importing every submodule binds names on its parent (e.g. gdsfactory.kcl
+    # shadows gf.kcl). Do not leak those bindings into unrelated tests.
+    subprocess.run([sys.executable, __file__], check=True)
+
+
+def _check_exports() -> None:
     from importlib import import_module
 
     from gdsfactory._removed import lookup
 
-    for path in (
-        "gdsfactory",
-        "gdsfactory.components",
-        "gdsfactory.read",
-        "gdsfactory.read.from_updk",
-        "gdsfactory.read.from_yaml_gen",
-        "gdsfactory.technology.klayout_tech",
-        "gdsfactory.technology.yaml_utils",
-    ):
+    for source in sorted(PACKAGE.rglob("*.py")):
+        if source.stem.startswith("_") and source.stem != "__init__":
+            continue
+        path = ".".join(source.relative_to(PACKAGE.parent).with_suffix("").parts)
+        path = path.removesuffix(".__init__")
         module = import_module(path)
         assert len(module.__all__) == len(set(module.__all__))
         for name in module.__all__:
@@ -74,7 +78,7 @@ def test_public_exports_resolve():
             getattr(module, name)
 
 
-def test_every_init_is_re_exports_only():
+def test_every_init_is_re_exports_only() -> None:
     offenders = []
     for init in sorted(PACKAGE.rglob("__init__.py")):
         for node in ast.parse(init.read_text()).body:
@@ -83,7 +87,7 @@ def test_every_init_is_re_exports_only():
     assert offenders == []
 
 
-def test_the_machinery_imports_downward_only():
+def test_the_machinery_imports_downward_only() -> None:
     # `_gdsf` is the compiled extension, not a `.py` file.
     submodules = (
         {"_gdsf"}
@@ -110,3 +114,7 @@ def test_the_machinery_imports_downward_only():
                 if other in order and order[other] >= order[name]:
                     offenders.append(f"{name} imports {other}, which is not below it")
     assert offenders == []
+
+
+if __name__ == "__main__":
+    _check_exports()

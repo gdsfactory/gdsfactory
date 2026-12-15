@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Any
+
     from gdsfactory.component import Instance
     from gdsfactory.typings import ComponentSpec, Coordinate, LayerSpecs
 
@@ -17,10 +19,18 @@ from gdsfactory._gdsf import Component
 from gdsfactory._migration import mirrors
 from gdsfactory.component import container
 
+__all__ = [
+    "add_padding",
+    "add_padding_container",
+    "add_padding_to_size",
+    "add_padding_to_size_container",
+    "get_padding_points",
+]
+
 
 @mirrors("gdsfactory.add_padding.add_padding")
 def add_padding(
-    component: ComponentSpec,
+    component: ComponentSpec | Component,
     layers: LayerSpecs = ("PADDING",),
     default: float = 50.0,
     top: float | None = None,
@@ -73,7 +83,7 @@ add_padding_container = partial(container, function=add_padding)
 
 @mirrors("gdsfactory.add_padding.add_padding_to_size")
 def add_padding_to_size(
-    component: ComponentSpec,
+    component: ComponentSpec | Component,
     layers: LayerSpecs = ("PADDING",),
     xsize: float | None = None,
     ysize: float | None = None,

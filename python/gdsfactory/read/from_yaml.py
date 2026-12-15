@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from gdsfactory import _gdsf
+
 if TYPE_CHECKING:
     from pathlib import Path
-    from typing import Callable, IO
+    from typing import IO, Callable
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import InstanceOrVInstance, RoutingStrategies
 
@@ -19,6 +23,53 @@ from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 from gdsfactory._resolve import _resolve_cell_name
 from gdsfactory._session import _store
+
+__all__ = [
+    "ConnectionsByTransformedInst",
+    "LabelInstanceFunction",
+    "PlacementConf",
+    "cell_from_yaml",
+    "from_yaml",
+    "make_connection",
+    "mirror",
+    "mirror_demo",
+    "pad_array",
+    "port_array_electrical",
+    "port_array_electrical2",
+    "port_array_optical",
+    "same_placement",
+    "sample2",
+    "sample_2x2_connections",
+    "sample_add_gratings",
+    "sample_add_gratings_doe",
+    "sample_all_angle",
+    "sample_array",
+    "sample_array_connect_error",
+    "sample_connections",
+    "sample_docstring",
+    "sample_doe",
+    "sample_doe_function",
+    "sample_mirror",
+    "sample_mirror_simple",
+    "sample_mmis",
+    "sample_pdk",
+    "sample_pdk_mzi",
+    "sample_pdk_mzi_lattice",
+    "sample_pdk_mzi_settings",
+    "sample_rotation",
+    "sample_rotation_hacky",
+    "sample_route_bundle_electrical",
+    "sample_width_missmatch",
+    "sample_yaml_xmin",
+    "transform_connections_dict",
+    "valid_anchor_keywords",
+    "valid_anchor_point_keywords",
+    "valid_anchor_value_keywords",
+    "valid_placement_keys",
+    "valid_route_keys",
+    "valid_top_level_keys",
+    "yaml_anchor",
+]
 
 ConnectionsByTransformedInst = dict[str, dict[str, str]]
 """A `{instance: {port: transformed port}}` mapping, as gdsfactory's."""
@@ -79,7 +130,7 @@ def cell_from_yaml(
         ```
     """
 
-    def factory():
+    def factory() -> Any:
         return from_yaml(
             yaml_str=yaml_str,
             routing_strategies=routing_strategies,
@@ -260,7 +311,9 @@ def from_yaml(
     return component
 
 
-def _label_instances(component, instance_names, label_instance_function=None):
+def _label_instances(
+    component: _gdsf.Component, instance_names: Any, label_instance_function: Any = None
+) -> None:
     """Name the composed instances after the netlist and label each, as
     gdsfactory9's `from_yaml` does.
 
@@ -285,7 +338,12 @@ def _label_instances(component, instance_names, label_instance_function=None):
     _mark_instances_labelled(component)
 
 
-def _run_routes(component, instance_names, yaml_str, routing_strategies=None):
+def _run_routes(
+    component: _gdsf.Component,
+    instance_names: Any,
+    yaml_str: Any,
+    routing_strategies: Any = None,
+) -> Any:
     """Run a netlist's route bundles and materialize each bundle as a cell.
 
     gdsfactory9's `from_yaml` runs each bundle's strategy on the composed cell;
@@ -381,7 +439,7 @@ def _run_routes(component, instance_names, yaml_str, routing_strategies=None):
     return cells, routes
 
 
-def _port_names(spec):
+def _port_names(spec: gt.ComponentSpecOrComponent) -> list[Any]:
     """The port names a `.pic.yml` terminal's port part names.
 
     gdsfactory9's rule: at most one `-`, an inclusive **directional** range —
@@ -405,7 +463,9 @@ def _port_names(spec):
     ]
 
 
-def _terminals(by_name, terminal, staging, cross_section):
+def _terminals(
+    by_name: Any, terminal: Any, staging: Any, cross_section: gt.CrossSectionSpec
+) -> list[Any]:
     """The ports a terminal names: one, or a **bundle** when its port part is a
     range."""
     instance, _, ports = terminal.partition(",")
@@ -415,7 +475,9 @@ def _terminals(by_name, terminal, staging, cross_section):
     ]
 
 
-def _terminal(by_name, terminal, staging, cross_section):
+def _terminal(
+    by_name: Any, terminal: Any, staging: Any, cross_section: gt.CrossSectionSpec
+) -> Any:
     """A route terminal `instance,port`, as a port of the staging component.
 
     Re-modeled: a composed cell's references carry no placed ports
@@ -606,7 +668,7 @@ valid_top_level_keys = [
 """The recognized top-level keys."""
 
 
-def _parse_maybe_arrayed_instance(inst_spec):
+def _parse_maybe_arrayed_instance(inst_spec: Any) -> Any:
     """Parse an instance specifier that may or may not be arrayed."""
     left = inst_spec.find("<")
     if left == -1 or not inst_spec.endswith(">"):

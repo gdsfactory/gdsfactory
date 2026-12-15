@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
-    MirrorPending,
     MirrorRemoved,
 )
 
@@ -22,30 +22,28 @@ if TYPE_CHECKING:
     )
 
 
-from gdsfactory import _gdsf
-
 import warnings
 from collections.abc import Mapping, Sequence
 from inspect import signature
 from types import ModuleType
 from typing import Any, ParamSpec, Protocol
 
+from gdsfactory import _gdsf
 from gdsfactory._migration import (
     GdsfDeprecationWarning,
     GdsfDivergenceWarning,
     mirrors,
 )
+from gdsfactory._xsection import xsection
 
 from .base import (
-    ComponentAlongPath,
     CrossSection,
     CrossSectionFactory,
     CrossSectionSpec,
     Section,
-    SectionSpec,
     Sections,
+    SectionSpec,
 )
-from gdsfactory._xsection import xsection
 
 # gdsfactory 9's profile-level port names and main-section name, which every
 # profile factory accepts and gdsfactory10 answers the same way.
@@ -104,7 +102,7 @@ class _RegisteredCrossSections(Mapping):
             key = matches[0]
         return _gdsf.factory(key, "xsection")
 
-    def __iter__(self):
+    def __iter__(self) -> Any:
         return iter(self._names())
 
     def __len__(self) -> int:
@@ -183,7 +181,7 @@ def cross_section(
     kcl: Annotated[Any, MirrorAdded] = None,
     domain: Annotated[str | None, MirrorAdded] = None,
     port_type: Annotated[str | None, MirrorAdded] = None,
-    port_types: Annotated[IOPorts, MirrorAdded] = None,
+    port_types: Annotated[IOPorts | None, MirrorAdded] = None,
     simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None,
 ) -> CrossSection:
     """Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
@@ -625,7 +623,7 @@ def section_cross_section(section: Any, kcl: Any = None) -> tuple[CrossSection, 
 def validate_radius(
     xs: CrossSection,
     radius: float,
-    error_type: str = None,
+    error_type: str | None = None,
 ) -> None:
     """Check a bend against the profile's design radius, as gdsfactory9's.
 

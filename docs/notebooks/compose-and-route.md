@@ -39,11 +39,12 @@ gf.open_store(str(store))
 its ports; `c.add_port(port=...)` re-exports a child's port at the parent.
 
 ```gdsf
+import gdsfactory as gf
 import gdsfactory.components as gc
 
 
 @gf.cell
-def arm(length=5.0, radius=5.0):
+def arm(length: "float" = 5.0, radius: "float" = 5.0) -> "gf.Component":
     c = gf.Component("arm")
     s1 = c.add_ref(gc.straight(length=length))
     bend = c.add_ref(gc.bend_euler(radius=radius))

@@ -3,26 +3,27 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import gdsfactory as gf
 import numpy as np
 import pytest
 
-import gdsfactory as gf
 
-
-def _segments(spine):
+def _segments(spine: gf.Spine) -> list[Any]:
     points = np.asarray(spine, dtype=float)
     return list(zip(points, points[1:]))
 
 
-def _distance(a, b, c, d):
+def _distance(a: Any, b: Any, c: gf.Component, d: Any) -> Any:
     """The shortest distance between segments `ab` and `cd`."""
 
-    def point_segment(p, s, e):
+    def point_segment(p: Any, s: float, e: Any) -> float:
         v = e - s
         t = 0.0 if not v.any() else np.clip(np.dot(p - s, v) / np.dot(v, v), 0, 1)
         return float(np.hypot(*(p - (s + t * v))))
 
-    def cross(o, p, q):
+    def cross(o: Any, p: Any, q: Any) -> Any:
         return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
 
     if cross(a, b, c) * cross(a, b, d) < 0 and cross(c, d, a) * cross(c, d, b) < 0:
@@ -35,7 +36,7 @@ def _distance(a, b, c, d):
     )
 
 
-def _gap(spine1, spine2):
+def _gap(spine1: Any, spine2: Any) -> Any:
     return min(
         _distance(a, b, c, d)
         for a, b in _segments(spine1)
@@ -43,7 +44,7 @@ def _gap(spine1, spine2):
     )
 
 
-def _all_angle_bundle(separation):
+def _all_angle_bundle(separation: float) -> Any:
     c = gf.Component(f"all_angle_{separation}")
     w1 = c << gf.components.array(
         gf.components.straight, rows=3, columns=1, row_pitch=10
@@ -62,7 +63,7 @@ def _all_angle_bundle(separation):
 
 
 @pytest.mark.parametrize("separation", [3.0, 5.0])
-def test_route_bundle_all_angle_keeps_separation(separation):
+def test_route_bundle_all_angle_keeps_separation(separation: float) -> None:
     routes, p1, _ = _all_angle_bundle(separation)
     width = p1[0].width
     pitch = width + separation
@@ -71,7 +72,7 @@ def test_route_bundle_all_angle_keeps_separation(separation):
         assert _gap(first, second) >= pitch - 0.01
 
 
-def test_route_bundle_all_angle_ends_on_port_axis():
+def test_route_bundle_all_angle_ends_on_port_axis() -> None:
     routes, _, p2 = _all_angle_bundle(3.0)
     for route, port in zip(routes, p2):
         last = route.points[-1] - route.points[-2]
@@ -80,7 +81,7 @@ def test_route_bundle_all_angle_ends_on_port_axis():
         assert heading == pytest.approx((port.orientation + 180) % 360, abs=0.01)
 
 
-def test_route_bundle_waypoints_keeps_separation():
+def test_route_bundle_waypoints_keeps_separation() -> None:
     c = gf.Component("bundle_waypoints_lanes")
     starts, ends = [], []
     for i in range(3):
@@ -108,7 +109,7 @@ def test_route_bundle_waypoints_keeps_separation():
         assert tuple(route.points[-1]) == pytest.approx(tuple(end.center))
 
 
-def test_route_bundle_waypoint_lanes_fan_out_without_crossing():
+def test_route_bundle_waypoint_lanes_fan_out_without_crossing() -> None:
     # The corridor ends heading north, so both routes loop over onto ports
     # just below its end: as kfactory, the fan-out is planned as one sorted
     # bundle and the loops nest, the outer lane looping highest.
@@ -133,7 +134,7 @@ def test_route_bundle_waypoint_lanes_fan_out_without_crossing():
     ]
 
 
-def test_route_bundle_sbend_sorts_both_lists():
+def test_route_bundle_sbend_sorts_both_lists() -> None:
     c = gf.Component("sbend_sorted")
     c1 = c << gf.components.nxn(east=3, ysize=20)
     c2 = c << gf.components.nxn(west=3)

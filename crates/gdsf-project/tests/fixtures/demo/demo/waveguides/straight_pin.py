@@ -1,18 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import pin, pn
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="straight-pin")
 def straight_pin(
-    length=500.0,
+    length: float = 500.0,
     cross_section: gf.cross_section.CrossSectionSpec = "pin",
-    via_stack="via_stack_slab_m3",
-    via_stack_width=10.0,
-    via_stack_spacing=2.0,
-    taper="taper_strip_to_ridge",
-):
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_slab_m3",
+    via_stack_width: float = 10.0,
+    via_stack_spacing: float = 2.0,
+    taper: gt.ComponentSpecOrComponent = "taper_strip_to_ridge",
+) -> gf.Component:
     """Returns rib waveguide with doping and via_stacks used for PN and PIN modulators.
 
     For PIN:
@@ -56,12 +55,12 @@ def straight_pin(
 
 @gf.cell(symbol="straight-pin")
 def straight_pn(
-    length=2000.0,
-    via_stack="via_stack_slab_m3",
-    via_stack_width=10.0,
-    via_stack_spacing=2.0,
-    taper="taper_strip_to_ridge",
-):
+    length: float = 2000.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_slab_m3",
+    via_stack_width: float = 10.0,
+    via_stack_spacing: float = 2.0,
+    taper: gt.ComponentSpecOrComponent = "taper_strip_to_ridge",
+) -> gf.Component:
     """`straight_pin` on the `pn` profile (gdsfactory's alias).
 
     Args:

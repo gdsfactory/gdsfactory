@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-
-import gdsfactory as gf
 from gdsfactory.components.containers import extension
 from gdsfactory.components.containers.extension import extend_ports, move_polar_rad_copy
 

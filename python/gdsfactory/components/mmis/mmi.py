@@ -1,27 +1,27 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.mmis._helpers import _mmi
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["mmi"]
 
 
 @gf.cell
 def mmi(
-    inputs=1,
-    outputs=4,
-    width=0.0,
-    width_taper=1.0,
-    length_taper=10.0,
-    length_mmi=5.5,
-    width_mmi=5.0,
-    gap_input_tapers=0.25,
-    gap_output_tapers=0.25,
+    inputs: int = 1,
+    outputs: int = 4,
+    width: float | None = 0.0,
+    width_taper: float = 1.0,
+    length_taper: float = 10.0,
+    length_mmi: float = 5.5,
+    width_mmi: float = 5.0,
+    gap_input_tapers: float = 0.25,
+    gap_output_tapers: float = 0.25,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    taper="taper",
-    straight="straight",
-    input_positions=None,
-    output_positions=None,
-):
+    taper: gt.ComponentSpecOrComponent = "taper",
+    straight: gt.ComponentSpecOrComponent = "straight",
+    input_positions: list[float] | None = None,
+    output_positions: list[float] | None = None,
+) -> gf.Component:
     r"""Mxn MultiMode Interferometer (MMI).
 
     Args:

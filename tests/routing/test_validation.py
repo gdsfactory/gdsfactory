@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.port import Port
 from gdsfactory.routing.utils import RouteWarning
 from gdsfactory.routing.validation import is_invalid_bundle_topology, make_error_traces

@@ -10,7 +10,7 @@
 def ensure_six_digit_hex_color(color: str | int) -> str
 ```
 
-*Source: [`python/gdsfactory/technology/color_utils.py:36`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/color_utils.py#L36)*
+*Source: [`python/gdsfactory/technology/color_utils.py:38`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/color_utils.py#L38)*
 
 A `#rrggbb` color string, as gdsfactory9's.
 
@@ -35,7 +35,7 @@ ensure_six_digit_hex_color("#f0a")
 def lyp_to_dataclass(lyp_filepath: str | Path, overwrite: bool = True, sort_by_name: bool = True, map_name: str = 'LayerMapFab', output_filepath: Path | str | None = None) -> str
 ```
 
-*Source: [`python/gdsfactory/technology/layer_map.py:91`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_map.py#L91)*
+*Source: [`python/gdsfactory/technology/layer_map.py:97`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/layer_map.py#L97)*
 
 A Python `LayerMap` script from a KLayout `.lyp` file, as gdsfactory9's.
 
@@ -83,7 +83,7 @@ test_load_lyp()
 def make_pretty_xml(root: ET.Element) -> bytes
 ```
 
-*Source: [`python/gdsfactory/technology/xml_utils.py:40`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/xml_utils.py#L40)*
+*Source: [`python/gdsfactory/technology/xml_utils.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/xml_utils.py#L42)*
 
 Pretty-print an ElementTree element as bytes, as gdsfactory9's.
 
@@ -108,7 +108,7 @@ make_pretty_xml(root).decode()
 def strip_xml(node: Node) -> None
 ```
 
-*Source: [`python/gdsfactory/technology/xml_utils.py:12`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/xml_utils.py#L12)*
+*Source: [`python/gdsfactory/technology/xml_utils.py:14`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/technology/xml_utils.py#L14)*
 
 Strip excess whitespace text nodes from an XML DOM, as gdsfactory9's.
 

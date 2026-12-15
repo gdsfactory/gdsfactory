@@ -1,18 +1,19 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["gear"]
 
 
 @gf.cell
 def gear(
-    n_teeth=20,
-    module_size=2.0,
-    pressure_angle=20.0,
-    hub_radius=0.0,
-    hub_hole_radius=0.0,
-    layer="WG",
-):
+    n_teeth: int = 20,
+    module_size: float = 2.0,
+    pressure_angle: float = 20.0,
+    hub_radius: float | None = 0.0,
+    hub_hole_radius: float = 0.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a gear with simplified trapezoidal teeth.
 
     Args:

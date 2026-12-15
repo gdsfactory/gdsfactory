@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-
-import pytest
-import pytest as _pytest
-
-
 from typing import TYPE_CHECKING
 
+import pytest
 from gdsfactory.read.from_yaml import from_yaml
 
 try:

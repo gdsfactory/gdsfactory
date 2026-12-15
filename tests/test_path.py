@@ -5,7 +5,7 @@ from __future__ import annotations
 from gdsfactory import path
 
 
-def test_path_iadd_connects_in_place():
+def test_path_iadd_connects_in_place() -> None:
     p = path.Path()
     original = id(p)
 

@@ -1,19 +1,22 @@
 """mzis.mzi_lattice: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.couplers.coupler import coupler
-from gdsfactory.component_functions.mzis.mzi import mzi
+
+__all__ = ["mzi_lattice", "mzi_lattice_mmi"]
 
 
 def mzi_lattice(
-    coupler_lengths=(10.0, 20.0),
-    coupler_gaps=(0.2, 0.3),
-    delta_lengths=(10.0,),
-    mzi="mzi_coupler",
-    splitter="coupler",
-):
+    coupler_lengths: Sequence[float] = (10.0, 20.0),
+    coupler_gaps: Sequence[float] = (0.2, 0.3),
+    delta_lengths: Sequence[float] = (10.0,),
+    mzi: str = "mzi_coupler",
+    splitter: gt.ComponentSpecOrComponent = "coupler",
+) -> gf.Component:
     """Mzi lattice filter.
 
     Args:
@@ -58,7 +61,12 @@ def mzi_lattice(
         raise ValueError("coupler_lengths must be one longer than delta_lengths")
     c = gf.Component("mzi_lattice")
 
-    def stage(splitter, combiner, with_splitter, delta_length):
+    def stage(
+        splitter: gt.ComponentSpecOrComponent,
+        combiner: gt.ComponentSpecOrComponent,
+        with_splitter: Any,
+        delta_length: float,
+    ) -> gf.Component:
         return gf.get_component(
             mzi,
             splitter=splitter,
@@ -96,19 +104,19 @@ def mzi_lattice(
 
 
 def mzi_lattice_mmi(
-    coupler_widths=(0.0, 0.0),
-    coupler_widths_tapers=(1.0, 1.0),
-    coupler_lengths_tapers=(10.0, 10.0),
-    coupler_lengths_mmis=(5.5, 5.5),
-    coupler_widths_mmis=(2.5, 2.5),
-    coupler_gaps_mmis=(0.25, 0.25),
-    taper_functions_mmis=("taper", "taper"),
-    straight_functions_mmis=("straight", "straight"),
-    cross_sections_mmis=("strip", "strip"),
-    delta_lengths=(10.0,),
-    mzi="mzi2x2_2x2",
-    splitter="mmi2x2",
-):
+    coupler_widths: tuple[float | None, float | None] = (0.0, 0.0),
+    coupler_widths_tapers: tuple[float, ...] = (1.0, 1.0),
+    coupler_lengths_tapers: tuple[float, ...] = (10.0, 10.0),
+    coupler_lengths_mmis: tuple[float, ...] = (5.5, 5.5),
+    coupler_widths_mmis: tuple[float, ...] = (2.5, 2.5),
+    coupler_gaps_mmis: tuple[float, ...] = (0.25, 0.25),
+    taper_functions_mmis: tuple[str, ...] = ("taper", "taper"),
+    straight_functions_mmis: tuple[str, ...] = ("straight", "straight"),
+    cross_sections_mmis: tuple[str, ...] = ("strip", "strip"),
+    delta_lengths: tuple[float, ...] = (10.0,),
+    mzi: str = "mzi2x2_2x2",
+    splitter: gt.ComponentSpecOrComponent = "mmi2x2",
+) -> gf.Component:
     """Mzi lattice filter, with MMI couplers.
 
     Args:
@@ -174,7 +182,7 @@ def mzi_lattice_mmi(
         raise ValueError("coupler_widths must be one longer than delta_lengths")
     c = gf.Component("mzi_lattice_mmi")
 
-    def mmi(index):
+    def mmi(index: int) -> gf.Component:
         return gf.get_component(
             splitter,
             width=coupler_widths[index],
@@ -188,7 +196,12 @@ def mzi_lattice_mmi(
             cross_section=cross_sections_mmis[index],
         )
 
-    def stage(splitter_component, combiner, with_splitter, delta_length):
+    def stage(
+        splitter_component: Any,
+        combiner: gt.ComponentSpecOrComponent,
+        with_splitter: Any,
+        delta_length: float,
+    ) -> gf.Component:
         return gf.get_component(
             mzi,
             splitter=splitter_component,

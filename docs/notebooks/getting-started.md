@@ -42,8 +42,11 @@ numbered layers, and ports that record their position, orientation and
 cross-section.
 
 ```gdsf
+import gdsfactory as gf
+
+
 @gf.cell
-def waveguide(length=10.0, width=0.5):
+def waveguide(length: "float" = 10.0, width: "float" = 0.5) -> "gf.Component":
     """A straight waveguide: one rectangle with a port at each end."""
     c = gf.Component("waveguide")
     c.add_rectangle((1, 0), 0, -width / 2, length, width / 2)
@@ -79,8 +82,11 @@ A `CrossSection` describes the layers a port carries; `@gf.xsection` declares
 one as a cached factory. The built-in `strip` is the default.
 
 ```gdsf
+import gdsfactory as gf
+
+
 @gf.xsection
-def my_strip(width=0.5):
+def my_strip(width: "float" = 0.5) -> "gf.CrossSection":
     return gf.CrossSection("box", [((1, 0), -width / 2, width / 2)])
 
 

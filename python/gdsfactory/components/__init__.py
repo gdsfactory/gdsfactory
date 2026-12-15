@@ -17,6 +17,8 @@ imports the full list.
 
 from __future__ import annotations
 
+from typing import Any
+
 _CATEGORIES = (
     "analog",
     "bends",
@@ -424,7 +426,7 @@ _EXPORTS = {
 # fmt: on
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     """Import the category that declares `name`, as an eager import would have."""
     import importlib
 

@@ -10,16 +10,16 @@ from the scan — would list nothing.
 """
 
 import gdsfactory as gf
-
 import gdsfactory.component_functions.xsections as _impl
+import gdsfactory.typings as gt
 
 
 @gf.xsection
 def strip(
-    width=0.5,
-    layer="WG",
-    radius_min=3.5,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    radius_min: float = 3.5,
+) -> gf.CrossSection:
     """A single-layer waveguide core, `width` wide."""
     return _impl.strip(
         width=width,
@@ -30,12 +30,12 @@ def strip(
 
 @gf.xsection
 def rib(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    slab_offset=3.0,
-    radius_min=7.0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    slab_offset: float = 3.0,
+    radius_min: float = 7.0,
+) -> gf.CrossSection:
     """A rib waveguide: the core over a slab `slab_offset` wider on each side."""
     return _impl.rib(
         width=width,
@@ -48,9 +48,9 @@ def rib(
 
 @gf.xsection
 def metal_routing(
-    width=10.0,
-    layer="M3",
-):
+    width: float = 10.0,
+    layer: gt.LayerSpec = "M3",
+) -> gf.CrossSection:
     """A metal wire (gdsfactory's `metal3`, its `metal_routing`)."""
     return _impl.metal_routing(
         width=width,
@@ -60,9 +60,9 @@ def metal_routing(
 
 @gf.xsection
 def heater_metal(
-    width=2.5,
-    layer="HEATER",
-):
+    width: float = 2.5,
+    layer: gt.LayerSpec = "HEATER",
+) -> gf.CrossSection:
     """A heater wire."""
     return _impl.heater_metal(
         width=width,
@@ -72,11 +72,11 @@ def heater_metal(
 
 @gf.xsection
 def strip_heater_metal(
-    width=0.5,
-    heater_width=2.5,
-    layer="WG",
-    layer_heater="HEATER",
-):
+    width: float = 0.5,
+    heater_width: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+    layer_heater: gt.LayerSpec = "HEATER",
+) -> gf.CrossSection:
     """A strip waveguide with a heater drawn over it."""
     return _impl.strip_heater_metal(
         width=width,
@@ -88,11 +88,11 @@ def strip_heater_metal(
 
 @gf.xsection
 def cpw(
-    width=10.0,
-    gap=6.0,
-    layer_metal="WG",
-    layer_gap="SLAB150",
-):
+    width: float = 10.0,
+    gap: float = 6.0,
+    layer_metal: gt.LayerSpec = "WG",
+    layer_gap: gt.LayerSpec = "SLAB150",
+) -> gf.CrossSection:
     """A coplanar waveguide: a `width` centre conductor with a `gap` on"""
     return _impl.cpw(
         width=width,
@@ -104,11 +104,11 @@ def cpw(
 
 @gf.xsection
 def gs(
-    trace_width=140.0,
-    layer="M3",
-    gap=120.0,
-    layer_port="M3_ABSTRACT",
-):
+    trace_width: float = 140.0,
+    layer: gt.LayerSpec = "M3",
+    gap: float = 120.0,
+    layer_port: gt.LayerSpec = "M3_ABSTRACT",
+) -> gf.CrossSection:
     """A ground-signal pair of `trace_width` metal lines `gap` apart, over a"""
     return _impl.gs(
         trace_width=trace_width,
@@ -120,10 +120,10 @@ def gs(
 
 @gf.xsection
 def gsg(
-    trace_width=140.0,
-    layer="M3",
-    gap=100.0,
-):
+    trace_width: float = 140.0,
+    layer: gt.LayerSpec = "M3",
+    gap: float = 100.0,
+) -> gf.CrossSection:
     """A ground-signal-ground line: a `trace_width` signal between two"""
     return _impl.gsg(
         trace_width=trace_width,
@@ -134,12 +134,12 @@ def gsg(
 
 @gf.xsection
 def strip_rib_tip(
-    width=0.5,
-    width_tip=0.2,
-    layer="WG",
-    layer_slab="SLAB90",
-    radius_min=5.0,
-):
+    width: float = 0.5,
+    width_tip: float = 0.2,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    radius_min: float = 5.0,
+) -> gf.CrossSection:
     """A strip with a `width_tip` slab under it: a rib's tip, where a taper"""
     return _impl.strip_rib_tip(
         width=width,
@@ -152,12 +152,12 @@ def strip_rib_tip(
 
 @gf.xsection
 def rib2(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    width_slab=6.0,
-    radius_min=0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    width_slab: float = 6.0,
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """A rib on a `width_slab` slab (gdsfactory's `rib2`: the slab's width"""
     return _impl.rib2(
         width=width,
@@ -170,14 +170,14 @@ def rib2(
 
 @gf.xsection
 def strip_heater_metal_undercut(
-    width=0.5,
-    heater_width=2.5,
-    trench_width=6.5,
-    trench_gap=2.0,
-    layer="WG",
-    layer_heater="HEATER",
-    layer_trench="DEEPTRENCH",
-):
+    width: float = 0.5,
+    heater_width: float = 2.5,
+    trench_width: float = 6.5,
+    trench_gap: float = 2.0,
+    layer: gt.LayerSpec = "WG",
+    layer_heater: gt.LayerSpec = "HEATER",
+    layer_trench: gt.LayerSpec = "DEEPTRENCH",
+) -> gf.CrossSection:
     """A strip waveguide with a metal heater and an undercut trench each side."""
     return _impl.strip_heater_metal_undercut(
         width=width,
@@ -192,10 +192,10 @@ def strip_heater_metal_undercut(
 
 @gf.xsection
 def strip_heater_doped(
-    width=0.5,
-    heater_width=2.0,
-    heater_gap=0.8,
-):
+    width: float = 0.5,
+    heater_width: float = 2.0,
+    heater_gap: float = 0.8,
+) -> gf.CrossSection:
     """A strip waveguide with N++ doped heaters on both sides."""
     return _impl.strip_heater_doped(
         width=width,
@@ -206,11 +206,11 @@ def strip_heater_doped(
 
 @gf.xsection
 def rib_heater_doped(
-    width=0.5,
-    heater_width=2.0,
-    heater_gap=0.8,
-    slab_gap=0.2,
-):
+    width: float = 0.5,
+    heater_width: float = 2.0,
+    heater_gap: float = 0.8,
+    slab_gap: float = 0.2,
+) -> gf.CrossSection:
     """A rib waveguide with N++ doped heaters on both sides."""
     return _impl.rib_heater_doped(
         width=width,
@@ -222,10 +222,10 @@ def rib_heater_doped(
 
 @gf.xsection
 def npp(
-    width=0.5,
-    layer="NPP",
-    radius_min=0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "NPP",
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """An N++ doped band (gdsfactory's PDK `npp`), an electrical contact"""
     return _impl.npp(
         width=width,
@@ -236,16 +236,16 @@ def npp(
 
 @gf.xsection
 def pin(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    layer_p="PPP",
-    layer_n="NPP",
-    via_stack_width=9.0,
-    via_stack_gap=0.55,
-    slab_gap=-0.2,
-    radius_min=3.5,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    layer_p: gt.LayerSpec = "PPP",
+    layer_n: gt.LayerSpec = "NPP",
+    via_stack_width: float = 9.0,
+    via_stack_gap: float = 0.55,
+    slab_gap: float = -0.2,
+    radius_min: float = 3.5,
+) -> gf.CrossSection:
     """A rib PIN modulator profile (gdsfactory's `pin`): a `width` ridge on a"""
     return _impl.pin(
         width=width,
@@ -262,23 +262,23 @@ def pin(
 
 @gf.xsection
 def pn(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    gap_low_doping=0.0,
-    gap_medium_doping=0.5,
-    gap_high_doping=1.0,
-    offset_low_doping=0.0,
-    width_doping=8.0,
-    width_slab=7.0,
-    layer_p="P",
-    layer_pp="PP",
-    layer_ppp="PPP",
-    layer_n="N",
-    layer_np="NP",
-    layer_npp="NPP",
-    radius_min=0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    gap_low_doping: float = 0.0,
+    gap_medium_doping: float = 0.5,
+    gap_high_doping: float = 1.0,
+    offset_low_doping: float = 0.0,
+    width_doping: float = 8.0,
+    width_slab: float = 7.0,
+    layer_p: gt.LayerSpec = "P",
+    layer_pp: gt.LayerSpec = "PP",
+    layer_ppp: gt.LayerSpec = "PPP",
+    layer_n: gt.LayerSpec = "N",
+    layer_np: gt.LayerSpec = "NP",
+    layer_npp: gt.LayerSpec = "NPP",
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """A rib PN junction profile (gdsfactory's `pn`): a `width` ridge over a"""
     return _impl.pn(
         width=width,
@@ -302,20 +302,20 @@ def pn(
 
 @gf.xsection
 def pn_with_contacts(
-    width=0.5,
-    layer="WG",
-    layer_slab="SLAB90",
-    gap_low_doping=0.0,
-    gap_medium_doping=0.5,
-    gap_high_doping=1.0,
-    offset_low_doping=0.0,
-    width_doping=2.425,
-    width_slab=4.85,
-    layer_via="VIAC",
-    width_via=0.5,
-    layer_metal="M1",
-    radius_min=0,
-):
+    width: float = 0.5,
+    layer: gt.LayerSpec = "WG",
+    layer_slab: gt.LayerSpec = "SLAB90",
+    gap_low_doping: float = 0.0,
+    gap_medium_doping: float = 0.5,
+    gap_high_doping: float = 1.0,
+    offset_low_doping: float = 0.0,
+    width_doping: float = 2.425,
+    width_slab: float = 4.85,
+    layer_via: gt.LayerSpec = "VIAC",
+    width_via: float = 0.5,
+    layer_metal: gt.LayerSpec = "M1",
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """A `pn` ridge with a via and a metal contact band outside the doping on"""
     return _impl.pn_with_contacts(
         width=width,
@@ -336,22 +336,22 @@ def pn_with_contacts(
 
 @gf.xsection
 def pn_ge_detector_si_contacts(
-    width_si=6.0,
-    layer_si="WG",
-    width_ge=3.0,
-    layer_ge="GE",
-    gap_low_doping=0.6,
-    gap_medium_doping=0.9,
-    gap_high_doping=1.1,
-    width_doping=8.0,
-    layer_p="P",
-    layer_pp="PP",
-    layer_ppp="PPP",
-    layer_n="N",
-    layer_np="NP",
-    layer_npp="NPP",
-    radius_min=0,
-):
+    width_si: float = 6.0,
+    layer_si: gt.LayerSpec = "WG",
+    width_ge: float = 3.0,
+    layer_ge: gt.LayerSpec = "GE",
+    gap_low_doping: float = 0.6,
+    gap_medium_doping: float = 0.9,
+    gap_high_doping: float = 1.1,
+    width_doping: float = 8.0,
+    layer_p: gt.LayerSpec = "P",
+    layer_pp: gt.LayerSpec = "PP",
+    layer_ppp: gt.LayerSpec = "PPP",
+    layer_n: gt.LayerSpec = "N",
+    layer_np: gt.LayerSpec = "NP",
+    layer_npp: gt.LayerSpec = "NPP",
+    radius_min: float = 0,
+) -> gf.CrossSection:
     """A Ge photodetector profile (gdsfactory's `pn_ge_detector_si_contacts`):"""
     return _impl.pn_ge_detector_si_contacts(
         width_si=width_si,

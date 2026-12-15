@@ -10,6 +10,8 @@ uses the checked face).
 
 """
 
+from typing import Any
+
 import gdsfactory as gf
 
 from demo.bends import bend_euler, bend_s
@@ -18,7 +20,12 @@ from demo.waveguides import straight
 
 
 @gf.materializer(domain="optical")
-def bend_and_straight(c, spines, radius=10.0, route_spacing=3.0):
+def bend_and_straight(
+    c: gf.Component,
+    spines: list[gf.Spine],
+    radius: float = 10.0,
+    route_spacing: float = 3.0,
+) -> list[gf.Spine]:
     """Place floorplan bends and straights: a starting point to edit."""
     from functools import partial
 
@@ -40,7 +47,13 @@ def bend_and_straight(c, spines, radius=10.0, route_spacing=3.0):
 
 
 @gf.materializer(domain="optical")
-def smooth(c, spines, radius=10.0, taper_slope=0.1, max_sbend=None):
+def smooth(
+    c: gf.Component,
+    spines: list[gf.Spine],
+    radius: float = 10.0,
+    taper_slope: float = 0.1,
+    max_sbend: Any = None,
+) -> list[gf.Spine]:
     """S-bends, bends, real tapers and straights, composed from the SDK passes.
 
     A step that cannot fit two bends (shorter than `max_sbend`, by default
@@ -60,7 +73,10 @@ def smooth(c, spines, radius=10.0, taper_slope=0.1, max_sbend=None):
 
     max_offset = 2.0 * radius if max_sbend is None else max_sbend
 
-    def transition(start_xs, end_xs):
+    def transition(
+        start_xs: gf.CrossSection,
+        end_xs: gf.CrossSection,
+    ) -> gf.Component:
         length = max(abs(end_xs.width - start_xs.width) / taper_slope, 1.0)
         return taper_cross_section(
             cross_section1=start_xs,
@@ -72,7 +88,7 @@ def smooth(c, spines, radius=10.0, taper_slope=0.1, max_sbend=None):
     for spine in spines:
         xs = spine.start.cross_section
 
-        def sbend(offset, xs=xs):
+        def sbend(offset: float, xs: gf.CrossSection = xs) -> gf.Component:
             length = max(4.0 * abs(offset), 10.0)
             return bend_s(size=(length, offset), cross_section=xs)
 
@@ -95,7 +111,9 @@ def smooth(c, spines, radius=10.0, taper_slope=0.1, max_sbend=None):
 
 
 @gf.materializer(domain="electrical")
-def polygon(c, spines, taper_slope=0.2):
+def polygon(
+    c: gf.Component, spines: list[gf.Spine], taper_slope: float = 0.2
+) -> list[gf.Spine]:
     """Sweep the route's profile as polygons; a width change is a real taper.
 
     The electrical counterpart of `bend_and_straight`. A uniform span is swept
@@ -107,7 +125,10 @@ def polygon(c, spines, taper_slope=0.2):
     """
     from gdsfactory._materializers import chain, place_extrude, place_taper_polygon
 
-    def taper(start_xs, end_xs):
+    def taper(
+        start_xs: gf.CrossSection,
+        end_xs: gf.CrossSection,
+    ) -> float:
         return max(abs(end_xs.width - start_xs.width) / taper_slope, 1.0)
 
     composed = chain(

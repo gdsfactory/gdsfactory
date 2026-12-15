@@ -9,7 +9,6 @@ reference and absorbing it.
 from __future__ import annotations
 
 import pytest
-
 from gdsfactory import Component, boolean
 
 LAYER = (1, 0)
@@ -21,7 +20,7 @@ def _rect(width: float, height: float, name: str = "rect") -> Component:
     return component
 
 
-def test_absorb_is_surgical_and_keeps_siblings():
+def test_absorb_is_surgical_and_keeps_siblings() -> None:
     leaf = _rect(2, 2, "leaf")
     mid = Component("mid")
     mid.add_ref(leaf)
@@ -36,7 +35,7 @@ def test_absorb_is_surgical_and_keeps_siblings():
     assert len(parent.insts) == 1
 
 
-def test_absorb_promotes_one_level():
+def test_absorb_promotes_one_level() -> None:
     leaf = _rect(2, 2, "leaf")
     mid = Component("mid")
     mid.add_ref(leaf)
@@ -51,20 +50,20 @@ def test_absorb_promotes_one_level():
     assert len(parent.insts) == 2
 
 
-def test_absorb_refuses_a_foreign_reference():
+def test_absorb_refuses_a_foreign_reference() -> None:
     ref = Component("a").add_ref(_rect(1, 1))
     with pytest.raises(ValueError):
         Component("b").absorb(ref)
 
 
-def test_absorb_refuses_negative_levels():
+def test_absorb_refuses_negative_levels() -> None:
     component = Component("a")
     ref = component.add_ref(_rect(1, 1))
     with pytest.raises(ValueError):
         component.absorb(ref, levels=-1)
 
 
-def test_to_component_leaves_the_parent_untouched():
+def test_to_component_leaves_the_parent_untouched() -> None:
     holder = Component("holder")
     ref = holder << _rect(4, 4, "r")
     ref.move((5, 0))
@@ -75,7 +74,7 @@ def test_to_component_leaves_the_parent_untouched():
     assert moved.area(LAYER) == 16
 
 
-def test_boolean_takes_an_instance():
+def test_boolean_takes_an_instance() -> None:
     pattern = Component("pattern")
     x = pattern << _rect(4, 4, "r1")
     y = pattern << _rect(4, 4, "r2")
@@ -93,12 +92,12 @@ def test_boolean_takes_an_instance():
     assert over_instances.area(LAYER) == over_components.area(LAYER)
 
 
-def test_boolean_rejects_another_type():
+def test_boolean_rejects_another_type() -> None:
     with pytest.raises(TypeError):
         boolean("r1", "r2", operation="or", layer=LAYER)
 
 
-def test_boolean_flattens_an_operand_with_references():
+def test_boolean_flattens_an_operand_with_references() -> None:
     """An operand that places children contributes their geometry, not only
     its own (empty) polygons."""
     holder = Component("holder")

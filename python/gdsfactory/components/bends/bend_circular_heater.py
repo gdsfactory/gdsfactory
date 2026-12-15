@@ -1,22 +1,21 @@
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["bend_circular_heater"]
 
 
 @gf.cell(symbol="bend")
 def bend_circular_heater(
-    radius=10.0,
-    angle=90.0,
-    npoints=0,
-    heater_to_wg_distance=1.2,
-    heater_width=0.5,
-    layer_heater="HEATER",
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    npoints: int | None = 0,
+    heater_to_wg_distance: float = 1.2,
+    heater_width: float = 0.5,
+    layer_heater: gt.LayerSpec = "HEATER",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    allow_min_radius_violation=False,
-):
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Creates an arc of arclength `theta` starting at angle `start_angle`.
 
     Args:

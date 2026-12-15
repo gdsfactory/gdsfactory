@@ -10,22 +10,41 @@ only when it is flat — so `xor` and `diff` show which sliver is whose.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections import Counter
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from gdsfactory._gdsf import Component
 
 
 import pathlib
 import tempfile
-
-import gdsfactory as gf
 from dataclasses import dataclass, field
 from typing import Any
 
+import gdsfactory as gf
 from gdsfactory._migration import mirrors
+
+__all__ = [
+    "DiffResult",
+    "GeometryDifference",
+    "LayerDiff",
+    "PathType",
+    "SLIVER_IOU",
+    "classify",
+    "diff",
+    "difftest",
+    "overwrite",
+    "read_top_cell",
+    "report",
+    "xor",
+    "xor_metrics",
+]
 
 
 @dataclass
@@ -62,7 +81,7 @@ class LayerDiff:
 PathType = str | pathlib.Path
 
 
-def _only(component, layer):
+def _only(component: gf.Component, layer: Any) -> gf.Component:
     """A cell holding just `component`'s own polygons on `layer`."""
     piece = gf.Component()
     for polygon in component.polygons(layer):
@@ -70,7 +89,7 @@ def _only(component, layer):
     return piece
 
 
-def _hierarchy_names(cell):
+def _hierarchy_names(cell: Any) -> set[str]:
     """The names of `cell` and every cell it places, at any depth."""
     names = set()
     pending = [cell]
@@ -83,7 +102,7 @@ def _hierarchy_names(cell):
     return names
 
 
-def _cell_names(path):
+def _cell_names(path: Any) -> set[str]:
     """The names of every cell defined in the layout file at `path`.
 
     A GDS file is scanned for its structure names (STRNAME records), so a
@@ -107,7 +126,7 @@ def _cell_names(path):
     return names
 
 
-def _xor_region(old, new, test_name):
+def _xor_region(old: Any, new: Any, test_name: Any) -> Any:
     """The per-layer XOR of `old` and `new`, as one cell (`{test_name}_xor`).
 
     Both are flattened first: a placed child's polygons are not
@@ -129,7 +148,9 @@ def _xor_region(old, new, test_name):
     return cell
 
 
-def _comparison(old, new, test_name, *, region, stagger):
+def _comparison(
+    old: Any, new: Any, test_name: Any, *, region: Any, stagger: Any
+) -> Any:
     """gdsfactory9's `old`/`new`/`xor` comparison cell (`{test_name}_difftest`).
 
     The old layout above, the new one below (`stagger`), the XOR region between
@@ -278,7 +299,9 @@ def xor(
     return _comparison(old, new, test_name, region=region, stagger=stagger)
 
 
-def _resolve_ignores(ignore_sliver, ignore_cell_names, ignore_labels):
+def _resolve_ignores(
+    ignore_sliver: Any, ignore_cell_names: Any, ignore_labels: Any
+) -> Any:
     """gdsfactory9's `CONF.difftest_*` defaults for the `None` spellings.
 
     gdsfactory10's `CONF` is a namespace gdsfactory10 never reads, so `None`
@@ -291,9 +314,8 @@ def _resolve_ignores(ignore_sliver, ignore_cell_names, ignore_labels):
     )
 
 
-def _labels(component):
+def _labels(component: gf.Component) -> Counter[tuple[str, int, int, int, int]]:
     """The multiset of `(text, x, y, layer, datatype)` labels, on the 1 nm grid."""
-    from collections import Counter
 
     return Counter(
         (text, round(x * 1000), round(y * 1000), layer, datatype)
@@ -301,7 +323,7 @@ def _labels(component):
     )
 
 
-def _is_sliver(region, layer, sliver_tolerance):
+def _is_sliver(region: Any, layer: Any, sliver_tolerance: Any) -> bool:
     """Whether an XOR region vanishes when shrunk by `sliver_tolerance` dbu.
 
     gdsfactory9's test: `region_xor.sized(-sliver_tolerance)` is empty. The
@@ -489,7 +511,16 @@ def diff(
     return DiffResult(has_differences=differ)
 
 
-def _write_or_show(differ, old, new, test_name, xor, stagger, out_file, show):
+def _write_or_show(
+    differ: Any,
+    old: Any,
+    new: Any,
+    test_name: Any,
+    xor: Any,
+    stagger: Any,
+    out_file: Any,
+    show: Any,
+) -> None:
     """Write and/or show the comparison cell, when the files differ and asked."""
     if not differ or (out_file is None and not show):
         return
@@ -550,9 +581,9 @@ def overwrite(ref_file: Path, run_file: Path) -> None:
 def difftest(
     component: Component,
     test_name: str | None = None,
-    dirpath: Path = None,
+    dirpath: Path | None = None,
     xor: bool = True,
-    dirpath_run: Path = None,
+    dirpath_run: Path | None = None,
     ignore_sliver_differences: bool | None = None,
     sliver_tolerance: int = 1,
 ) -> None:
@@ -632,8 +663,8 @@ def difftest(
     ref_path = dirpath / f"{filename}.gds"
     run_path = dirpath_run / f"{filename}.gds"
 
-    from gdsfactory._session import _store
     from gdsfactory._gdsf import write_gds
+    from gdsfactory._session import _store
 
     # The current store, not a fresh one: the component's children live there.
     write_gds(_store(), [component], str(run_path))
@@ -677,7 +708,7 @@ def difftest(
 SLIVER_IOU = 0.99
 
 
-def xor_metrics(a, b) -> dict[str, Any]:
+def xor_metrics(a: Any, b: Any) -> dict[str, Any]:
     """How far two components are apart: XOR, union and intersection areas.
 
     Returns `xor_area`, `union_area` and `intersection_area` (µm²), `iou` (the
@@ -693,7 +724,7 @@ def xor_metrics(a, b) -> dict[str, Any]:
     return json.loads(component_xor_metrics(a, b))
 
 
-def classify(ref_file, run_file, *, tolerance=SLIVER_IOU):
+def classify(ref_file: Any, run_file: Any, *, tolerance: float = SLIVER_IOU) -> Any:
     """Bucket a run against a reference.
 
     `identical` is an empty XOR; `diverged` is slivers only — every differing
@@ -716,15 +747,15 @@ def classify(ref_file, run_file, *, tolerance=SLIVER_IOU):
 
 
 def report(
-    cases,
-    references,
+    cases: Any,
+    references: Any,
     *,
-    gaps=None,
-    tolerance=SLIVER_IOU,
-    oracle=None,
-    phase=None,
-    out=None,
-):
+    gaps: Sequence[float] | None = None,
+    tolerance: float = SLIVER_IOU,
+    oracle: Any = None,
+    phase: Any = None,
+    out: Any = None,
+) -> Any:
     """Grade every case against `references` and return the progress ledger.
 
     The acceptance a port reports: `cases` is a name →
@@ -741,8 +772,8 @@ def report(
     import pathlib
     import tempfile
 
-    from gdsfactory._session import _store
     from gdsfactory._gdsf import write_gds
+    from gdsfactory._session import _store
 
     references = pathlib.Path(references)
     run_dir = pathlib.Path(tempfile.mkdtemp()) / "gdsf-report"

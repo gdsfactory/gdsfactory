@@ -1,31 +1,28 @@
-import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.pads.pad import pad
-from gdsfactory.component_functions.vias.via_stack import (
-    via_stack_m1_mtop,
-    via_stack_npp_m1,
-)
-from gdsfactory.component_functions.xsections import metal_routing
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.pcms.greek_cross import _as_component
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["greek_cross", "greek_cross_with_pads"]
 
 
 @gf.cell
-def _electrical_cross(length, width, layer):
+def _electrical_cross(length: float, width: float, layer: gt.LayerSpec) -> gf.Component:
+    """A `cross` with the four electrical end ports gdsfactory9's `cross`
+    carries (`port_type="electrical"`)."""
     return cf._electrical_cross(length=length, width=width, layer=layer)
 
 
 @gf.cell
 def greek_cross(
-    length=30.0,
-    layers=("WG", "N"),
-    widths=(2.0, 3.0),
-    offsets=None,
-    via_stack="via_stack_npp_m1",
-    layer_index=0,
-):
+    length: float = 30.0,
+    layers: Sequence[gt.LayerSpec] = ("WG", "N"),
+    widths: Sequence[float] = (2.0, 3.0),
+    offsets: Sequence[float] | None = None,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_npp_m1",
+    layer_index: int = 0,
+) -> gf.Component:
     """Simple greek cross with via stacks at the endpoints.
 
     Process control monitor for dopant sheet resistivity and linewidth variation.
@@ -79,16 +76,16 @@ def greek_cross(
 
 @gf.cell(symbol="greek-cross")
 def greek_cross_with_pads(
-    pad="pad",
-    pad_pitch=150.0,
-    greek_cross_component="greek_cross",
-    pad_via="via_stack_m1_mtop",
+    pad: gt.ComponentSpecOrComponent = "pad",
+    pad_pitch: float = 150.0,
+    greek_cross_component: gt.ComponentSpecOrComponent = "greek_cross",
+    pad_via: gt.ComponentSpecOrComponent = "via_stack_m1_mtop",
     cross_section: gf.cross_section.CrossSectionSpec = {
         "cross_section": "metal_routing",
         "settings": {"layer": "M1"},
     },
-    pad_port_name="e4",
-):
+    pad_port_name: str = "e4",
+) -> gf.Component:
     """A `greek_cross` under four probe pads, each pad wired to the cross by a
     `route_single_electrical`.
 

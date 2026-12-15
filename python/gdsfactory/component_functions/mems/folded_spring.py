@@ -1,22 +1,24 @@
 """mems.folded_spring: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
+__all__ = ["folded_spring"]
+
 
 def folded_spring(
-    beam_width=0.5,
-    beam_length=20.0,
-    n_folds=4,
-    fold_gap=1.0,
-    anchor_width=5.0,
-    anchor_length=3.0,
-    layer="WG",
-    port_type="electrical",
-):
+    beam_width: float = 0.5,
+    beam_length: float = 20.0,
+    n_folds: int = 4,
+    fold_gap: float = 1.0,
+    anchor_width: float = 5.0,
+    anchor_length: float = 3.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Returns a folded flexure spring (serpentine meander).
 
     Alternating horizontal beams connected at their ends forming a

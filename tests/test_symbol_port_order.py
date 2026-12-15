@@ -14,14 +14,16 @@ glyph depicts its entire named interface, including electrical contacts.
 
 from __future__ import annotations
 
-import pytest
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
 import gdsfactory.components
+import pytest
 from gdsfactory.get_factories import is_cell
 
 
-def _cells_declaring_a_symbol():
+def _cells_declaring_a_symbol() -> Any:
     """Every exported `gdsfactory.components` cell with a `symbol=` declaration."""
     cells = []
     for name in gf.components.__all__:
@@ -34,15 +36,15 @@ def _cells_declaring_a_symbol():
 
 
 @pytest.mark.parametrize("cell", _cells_declaring_a_symbol())
-def test_a_layouts_ports_follow_its_declared_symbol(cell):
+def test_a_layouts_ports_follow_its_declared_symbol(cell: Any) -> None:
     gf.validate_layout_vs_symbol_port_order(cell)
 
 
-def test_a_realized_component_resolves_its_declared_symbol():
+def test_a_realized_component_resolves_its_declared_symbol() -> None:
     gf.validate_layout_vs_symbol_port_order(gf.components.mmi2x2())
 
 
-def test_a_port_on_the_wrong_edge_is_reported():
+def test_a_port_on_the_wrong_edge_is_reported() -> None:
     component = gf.Component("wrong_edge")
     profile = gf.rect((1, 0), 0.5)
     # The layout puts `o2` on the west edge; the crossing symbol draws it north.
@@ -61,7 +63,9 @@ def test_a_port_on_the_wrong_edge_is_reported():
         (("e1",), "text", "e1: missing from symbol"),
     ],
 )
-def test_interfaces_must_match_completely(names, symbol, message):
+def test_interfaces_must_match_completely(
+    names: Sequence[str], symbol: Any, message: str
+) -> None:
     component = gf.Component("interface_mismatch")
     profile = gf.rect((1, 0), 0.5)
     for i, name in enumerate(names):
@@ -70,7 +74,7 @@ def test_interfaces_must_match_completely(names, symbol, message):
         gf.validate_layout_vs_symbol_port_order(component, symbol=symbol)
 
 
-def test_heater_ports_cannot_be_omitted_from_a_ring_symbol():
+def test_heater_ports_cannot_be_omitted_from_a_ring_symbol() -> None:
     component = gf.components.ring_double_pn()
     with pytest.raises(ValueError) as error:
         gf.validate_layout_vs_symbol_port_order(component, symbol="ring-double")
@@ -79,7 +83,7 @@ def test_heater_ports_cannot_be_omitted_from_a_ring_symbol():
     gf.validate_layout_vs_symbol_port_order(component)
 
 
-def test_a_cell_without_a_symbol_needs_one_named():
+def test_a_cell_without_a_symbol_needs_one_named() -> None:
     component = gf.Component("anonymous")
     with pytest.raises(ValueError, match="no symbol declared"):
         gf.validate_layout_vs_symbol_port_order(component)

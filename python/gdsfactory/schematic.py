@@ -7,7 +7,8 @@ schema stay in review (those dependencies are outside numpy).
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
@@ -301,7 +302,7 @@ def to_graphviz(
         )
         all_ports[name] = list(get_component(component).ports)
 
-    def _value(placement, key):
+    def _value(placement: Any, key: str) -> Any:
         return getattr(placement, key) if hasattr(placement, key) else placement[key]
 
     lines = [

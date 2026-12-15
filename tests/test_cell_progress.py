@@ -1,19 +1,25 @@
 """A host's opt-in build progress stream."""
 
+import pathlib
+
 import gdsfactory as gf
 import pytest
 from gdsfactory import _progress
 
 
-def test_cell_progress(tmp_path, monkeypatch, capfd):
+def test_cell_progress(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
-    def progress_leaf():
+    def progress_leaf() -> gf.Component:
         return gf.Component()
 
     @gf.cell
-    def progress_parent():
+    def progress_parent() -> gf.Component:
         c = gf.Component()
         c.add_ref(progress_leaf())
         c.add_ref(progress_leaf())
@@ -33,7 +39,11 @@ def test_cell_progress(tmp_path, monkeypatch, capfd):
     assert not capfd.readouterr().err
 
 
-def test_fill_reports_a_balanced_phase_even_on_error(tmp_path, monkeypatch, capfd):
+def test_fill_reports_a_balanced_phase_even_on_error(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     parent = gf.Component()
     tile = gf.Component()

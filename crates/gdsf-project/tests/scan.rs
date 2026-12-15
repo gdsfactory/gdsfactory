@@ -168,7 +168,7 @@ fn finds_the_demo_pcells_with_locations_and_params() {
             },
             Param {
                 name: "npoints".to_owned(),
-                annotation: None,
+                annotation: Some("int".to_owned()),
                 default: Some("2".to_owned()),
                 variadic: false,
             },
@@ -183,7 +183,7 @@ fn finds_the_demo_pcells_with_locations_and_params() {
             },
             Param {
                 name: "width".to_owned(),
-                annotation: None,
+                annotation: Some("float | None".to_owned()),
                 default: Some("None".to_owned()),
                 variadic: false,
             },
@@ -191,7 +191,7 @@ fn finds_the_demo_pcells_with_locations_and_params() {
                 // gdsfactory9 declares this inside `**kwargs: Unpack[ExtrusionPorts]`;
                 // gdsfactory10 names the field explicitly.
                 name: "port_type".to_owned(),
-                annotation: None,
+                annotation: Some("str | None".to_owned()),
                 default: Some("None".to_owned()),
                 variadic: false,
             },

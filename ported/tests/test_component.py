@@ -1,13 +1,11 @@
 from collections.abc import Callable
-from typing import Any
 
+import gdsfactory as gf
 import kfactory as kf
 import klayout.db as kdb
 import numpy as np
 import pytest
 from kfactory.exceptions import LockedError
-
-import gdsfactory as gf
 
 skip_klayout = pytest.mark.decided(
     "these exercise klayout's `kdb`/kfactory layout types (`kdb.Region`, "
@@ -15,13 +13,10 @@ skip_klayout = pytest.mark.decided(
     ""
 )
 from gdsfactory.component import (
-    container,
     copy,
-    ensure_tuple_of_tuples,
     points_to_polygon,
     size,
 )
-from gdsfactory.config import GDSDIR_TEMP
 from gdsfactory.gpdk import LAYER
 from gdsfactory.pdk import get_layer
 

@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.config import GDSDIR_TEMP, PATH
 from gdsfactory.write_cells import write_cells_recursively
 

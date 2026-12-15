@@ -1,21 +1,18 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.shapes.dash import _bezier3
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def dash(
-    width=10.0,
-    width_end=1.0,
-    length=20.0,
-    taper_length=5.0,
-    tip_length=2.0,
-    n_bezier_points=30,
-    layer="WG",
-):
+    width: float = 10.0,
+    width_end: float = 1.0,
+    length: float = 20.0,
+    taper_length: float = 5.0,
+    tip_length: float = 2.0,
+    n_bezier_points: int = 30,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a dash shape with Bezier-curved tapered tips.
 
     An elongated shape wider in the middle (width) that tapers via

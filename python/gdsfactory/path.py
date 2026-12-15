@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Annotated
+
+from gdsfactory import _gdsf
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
@@ -12,7 +15,10 @@ from gdsfactory._migration import (
 
 if TYPE_CHECKING:
     from typing import Sequence
+
     from numpy.typing import NDArray
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.cross_section.base import Transition, TransitionAsymmetric
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, Port, WidthTypes
@@ -23,13 +29,34 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 import numpy as np
-
 import numpy.typing as npt
 
-from gdsfactory._migration import mirrors
-
 from gdsfactory._gdsf import extrude as _extrude
+from gdsfactory._migration import mirrors
 from gdsfactory.functions import path_length
+
+__all__ = [
+    "DEFAULT_BEND_POINTS_DISTANCE",
+    "MAX_DEGREES_PER_BEND_POINT",
+    "Path",
+    "PathFactory",
+    "T",
+    "adiabatic_polyfit_TE1550SOI_220nm",
+    "along_path",
+    "arc",
+    "euler",
+    "extrude",
+    "extrude_transition",
+    "reflect_points",
+    "smooth",
+    "spiral_archimedean",
+    "straight",
+    "topic",
+    "transition",
+    "transition_adiabatic",
+    "transition_asymmetric",
+    "transition_exponential",
+]
 
 # gdsfactory9 reads this from the active PDK; gdsfactory10 has no PDK, so it uses the
 # generic PDK's default (`bend_points_distance = 20 nm`).
@@ -37,7 +64,7 @@ DEFAULT_BEND_POINTS_DISTANCE = 0.02
 MAX_DEGREES_PER_BEND_POINT = 5.0
 
 
-def _bend_npoints_floor(angle):
+def _bend_npoints_floor(angle: float) -> int:
     """gdsfactory9's minimum auto-computed bend points: a curve, not a chord."""
     return math.ceil(abs(angle) / MAX_DEGREES_PER_BEND_POINT) + 1
 
@@ -49,7 +76,12 @@ class Path:
     points and the start/end angles, and `straight`/`arc` build it.
     """
 
-    def __init__(self, points=None, start_angle=None, end_angle=None):
+    def __init__(
+        self,
+        points: Sequence[tuple[float, float]] | np.ndarray | Path | None = None,
+        start_angle: float | None = None,
+        end_angle: float | None = None,
+    ) -> None:
         if isinstance(points, Path):
             points = points.points
         if points is None:
@@ -71,7 +103,7 @@ class Path:
             self.end_angle = end_angle
         self.info = {}
 
-    def append(self, points):
+    def append(self, points: Sequence[tuple[float, float]] | np.ndarray | Path) -> None:
         """Append `points`; a `Path` connects at this path's end, rotated so it
         continues smoothly, and a list of paths appends each in turn
         (gdsfactory9's `Path.append`)."""
@@ -100,19 +132,19 @@ class Path:
         self.end_angle = (end_angle + angle) % 360
         self.points = np.vstack([self.points, pts[1:]])
 
-    def length(self):
+    def length(self) -> float:
         # gdsfactory rounds the polyline length to 3 decimals
         # (`gdsfactory/path.py` `Path.length`).
         return round(path_length(self.points), 3)
 
-    def copy(self):
+    def copy(self) -> Path:
         copy = Path(self.points.copy())
         copy.start_angle = self.start_angle
         copy.end_angle = self.end_angle
         copy.info = dict(self.info)
         return copy
 
-    def invert(self):
+    def invert(self) -> Path:
         """Reverse the path in place, as gdsfactory9's `Path.invert`: the shape
         is unchanged, its start becomes its end."""
         self.points = self.points[::-1]
@@ -122,14 +154,16 @@ class Path:
         )
         return self
 
-    def mirror(self, p1=(0, 0), p2=(1, 0)):
+    def mirror(
+        self, p1: tuple[float, float] = (0, 0), p2: tuple[float, float] = (1, 0)
+    ) -> Path:
         """Reflect the path across the `p1`-`p2` line, as gdsfactory9's."""
         self.points = reflect_points(self.points, p1, p2)
         self.start_angle = 180 - self.start_angle
         self.end_angle = 180 - self.end_angle
         return self
 
-    def rotate(self, angle=45):
+    def rotate(self, angle: float = 45) -> Path:
         """Rotate the path in place, as gdsfactory9's."""
         from gdsfactory.component_layout import rotate_points
 
@@ -138,7 +172,11 @@ class Path:
         self.end_angle = (self.end_angle + angle) % 360
         return self
 
-    def move(self, origin=(0, 0), destination=None):
+    def move(
+        self,
+        origin: tuple[float, float] = (0, 0),
+        destination: tuple[float, float] | None = None,
+    ) -> Path:
         """Translate the path in place, as gdsfactory9's."""
         if destination is None:
             destination = origin
@@ -149,7 +187,7 @@ class Path:
         self.points = self.points + delta
         return self
 
-    def mirror_y(self, y0=0):
+    def mirror_y(self, y0: float = 0) -> Path:
         """Reflect across the horizontal line y=`y0`, as gdsfactory9's."""
         self.points = np.asarray(self.points, dtype=np.float64).copy()
         self.points[:, 1] = 2 * y0 - self.points[:, 1]
@@ -157,7 +195,7 @@ class Path:
         self.end_angle = (-self.end_angle) % 360
         return self
 
-    def mirror_x(self, x0=0):
+    def mirror_x(self, x0: float = 0) -> Path:
         """Reflect across the vertical line x=`x0`, as gdsfactory9's."""
         self.points = np.asarray(self.points, dtype=np.float64).copy()
         self.points[:, 0] = 2 * x0 - self.points[:, 0]
@@ -165,7 +203,7 @@ class Path:
         self.end_angle = (180 - self.end_angle) % 360
         return self
 
-    def drotate(self, angle=45):
+    def drotate(self, angle: float = 45) -> Path:
         """Rotate about the path's first point, as gdsfactory9's `drotate`."""
         if not len(self.points):
             return self
@@ -175,7 +213,7 @@ class Path:
         self.move((0, 0), origin)
         return self
 
-    def transform(self, trans):
+    def transform(self, trans: Any) -> Path:
         """Apply a KLayout transform in place, as gdsfactory9's `Path.transform`.
 
         KLayout applies magnification, then mirroring at the x-axis, then
@@ -216,13 +254,13 @@ class Path:
         self.end_angle %= 360
         return self
 
-    def __add__(self, other):
+    def __add__(self, other: Any) -> Path:
         """This path with `other` connected at its end."""
         result = self.copy()
         result.append(other)
         return result
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: Any) -> Path:
         """`path += other`: connect `other` at this path's end, in place
         (gdsfactory9's `Path.__iadd__`)."""
         self.append(other)
@@ -230,17 +268,19 @@ class Path:
 
     def extrude(
         self,
-        cross_section=None,
-        simplify=None,
-        ports=None,
-        width=None,
-        all_angle=False,
-        add_bbox=False,
-        width_function=None,
-        offset_function=None,
-        insets=None,
-        hidden=False,
-    ):
+        cross_section: gt.CrossSectionSpec | None = None,
+        simplify: Any = None,
+        ports: list[_gdsf.Port] | None = None,
+        width: float | None = None,
+        all_angle: bool = False,
+        add_bbox: bool = False,
+        width_function: Callable[[float], float]
+        | dict[int, Callable[[float], float]]
+        | None = None,
+        offset_function: Callable[[float], float] | None = None,
+        insets: Any = None,
+        hidden: bool = False,
+    ) -> _gdsf.Component:
         """Extrude this path into a component, as gdsfactory9's `Path.extrude`."""
         return extrude(
             self,
@@ -258,15 +298,15 @@ class Path:
 
     def extrude_transition(
         self,
-        transition,
-        all_angle=False,
+        transition: Any,
+        all_angle: bool = False,
         *,
-        ports=None,
-        section_pairs=None,
-        skip_transition=(),
-        hidden=(),
-        simplify=None,
-    ):
+        ports: list[_gdsf.Port] | None = None,
+        section_pairs: Any = None,
+        skip_transition: Any = (),
+        hidden: Any = (),
+        simplify: Any = None,
+    ) -> _gdsf.Component:
         """Extrude between two profiles, as gdsfactory9's
         `Path.extrude_transition`."""
         return extrude_transition(
@@ -280,7 +320,7 @@ class Path:
             simplify=simplify,
         )
 
-    def hash_geometry(self, precision=1e-4):
+    def hash_geometry(self, precision: float = 1e-4) -> int:
         """A stable hash of the path's geometry, as gdsfactory9's
         `Path.hash_geometry`."""
         import hashlib
@@ -290,17 +330,19 @@ class Path:
             hashlib.blake2b(rounded.tobytes(), digest_size=8).digest(), "little"
         )
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         """gdsfactory9's `Path.__hash__`: the geometry's hash."""
         return self.hash_geometry()
 
-    def bbox_np(self):
+    def bbox_np(self) -> np.ndarray:
         """The bounds as `[[xmin, ymin], [xmax, ymax]]`, as gdsfactory9's."""
         if not len(self.points):
             return np.zeros((2, 2))
         return np.array([self.points.min(axis=0), self.points.max(axis=0)])
 
-    def centerpoint_offset_curve(self, points, offset_distance):
+    def centerpoint_offset_curve(
+        self, points: np.ndarray, offset_distance: float
+    ) -> np.ndarray:
         """Each point of `points` moved by `offset_distance` along the local
         normal (right of travel), as gdsfactory9's `centerpoint_offset_curve`."""
         points = np.asarray(points, dtype=np.float64)
@@ -333,7 +375,7 @@ class Path:
             moved.append(np.array([tangent[1], -tangent[0]]) * offsets[i])
         return points + np.array(moved)
 
-    def offset(self, offset=0):
+    def offset(self, offset: float = 0) -> Path:
         """Offset the path to the right of travel, in place. `offset` is a
         distance, or a callable `f(t)` with `t` from 0 to 1, as gdsfactory9's."""
         if callable(offset):
@@ -341,10 +383,10 @@ class Path:
         self.points = self.centerpoint_offset_curve(self.points, offset)
         return self
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.points)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Path({len(self.points)} points)"
 
 
@@ -411,8 +453,11 @@ def extrude(
         ),
     ] = False,
     add_bbox: Annotated[bool, MirrorAdded] = False,
-    width_function: Annotated[Callable[..., Any] | None, MirrorAdded] = None,
-    offset_function: Annotated[Callable[..., Any] | None, MirrorAdded] = None,
+    width_function: Annotated[
+        Callable[[float], float] | dict[int, Callable[[float], float]] | None,
+        MirrorAdded,
+    ] = None,
+    offset_function: Annotated[Callable[[float], float] | None, MirrorAdded] = None,
     insets: Annotated[Any, MirrorAdded] = None,
     hidden: Annotated[bool, MirrorAdded] = False,
 ) -> Annotated[
@@ -701,7 +746,7 @@ def arc(
     return path
 
 
-def _fresnel_cos_sin(x):
+def _fresnel_cos_sin(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """`(C(x), S(x))` Fresnel integrals, as gdsfactory9's (scipy if present)."""
     x = np.asarray(x, dtype=np.float64)
     try:
@@ -725,7 +770,7 @@ def _fresnel_cos_sin(x):
     return np.interp(x, grid, dc), np.interp(x, grid, ds)
 
 
-def _fresnel(R0, s, num_pts):
+def _fresnel(R0: float, s: float, num_pts: int) -> np.ndarray:
     """The Fresnel integral, as gdsfactory9's `_fresnel`."""
     t = np.linspace(0, s / float(np.sqrt(2) * R0), num_pts)
     cos_fresnel, sin_fresnel = _fresnel_cos_sin(t * np.sqrt(2 / np.pi))
@@ -737,7 +782,7 @@ def _fresnel(R0, s, num_pts):
     )
 
 
-def _fresnel_angular(R0, s, num_pts, n_iter=8):
+def _fresnel_angular(R0: float, s: float, num_pts: int, n_iter: int = 8) -> np.ndarray:
     """The Fresnel integral with uniform angular sampling, as gdsfactory9's.
 
     `n_iter` is accepted for compatibility and ignored.
@@ -896,22 +941,22 @@ def euler(
     return path
 
 
-def _linear_transition(y1, y2):
+def _linear_transition(y1: float, y2: float) -> Callable[[np.ndarray], np.ndarray]:
     dy = y2 - y1
     return lambda t: y1 + t * dy
 
 
-def _sinusoidal_transition(y1, y2):
+def _sinusoidal_transition(y1: float, y2: float) -> Callable[[np.ndarray], np.ndarray]:
     dy = y2 - y1
     return lambda t: y1 + (1 - np.cos(np.pi * t)) * dy / 2
 
 
-def _parabolic_transition(y1, y2):
+def _parabolic_transition(y1: float, y2: float) -> Callable[[np.ndarray], np.ndarray]:
     dy = y2 - y1
     return lambda t: y1 + np.sqrt(t) * dy
 
 
-def _compute_offset_directions(points):
+def _compute_offset_directions(points: np.ndarray) -> Any:
     """`(cos_theta_mid, sin_theta_mid, sin_half_dtheta_int)` for offset curves."""
     dx = np.diff(points[:, 0])
     dy = np.diff(points[:, 1])
@@ -923,14 +968,14 @@ def _compute_offset_directions(points):
 
 
 def _offset_curve_from_directions(
-    points,
-    offset_distance,
-    cos_theta_mid,
-    sin_theta_mid,
-    sin_half,
-    start_angle=None,
-    end_angle=None,
-):
+    points: np.ndarray,
+    offset_distance: float,
+    cos_theta_mid: Any,
+    sin_theta_mid: Any,
+    sin_half: Any,
+    start_angle: float | None = None,
+    end_angle: float | None = None,
+) -> Any:
     new_points = points.copy()
     offset_array = offset_distance / sin_half
     new_points[:, 0] -= offset_array * cos_theta_mid
@@ -951,8 +996,15 @@ def _offset_curve_from_directions(
 
 
 def _apply_offsets(
-    points, upper, lower, ctm, stm, sin_half, start_angle=None, end_angle=None
-):
+    points: np.ndarray,
+    upper: Any,
+    lower: Any,
+    ctm: Any,
+    stm: Any,
+    sin_half: Any,
+    start_angle: float | None = None,
+    end_angle: float | None = None,
+) -> Any:
     return (
         _offset_curve_from_directions(
             points, upper, ctm, stm, sin_half, start_angle, end_angle
@@ -963,7 +1015,7 @@ def _apply_offsets(
     )
 
 
-def _section_ports(bands, ports):
+def _section_ports(bands: Any, ports: list[_gdsf.Port]) -> list[_gdsf.Port]:
     """Choose extrusion ports; explicit maps override the index convention."""
     if ports is not None:
         return ports
@@ -976,8 +1028,17 @@ def _section_ports(bands, ports):
 
 
 def _add_section_port(
-    component, name, port_type, bands, index, points1, points2, end, angle, mirror=False
-):
+    component: _gdsf.Component,
+    name: str,
+    port_type: str,
+    bands: Any,
+    index: int,
+    points1: Any,
+    points2: Any,
+    end: Any,
+    angle: float,
+    mirror: bool = False,
+) -> None:
     if not name:
         return
     from gdsfactory.cross_section.utils import cross_section as _cross_section
@@ -1085,7 +1146,7 @@ def extrude_transition(
     )
     t = lengths / lengths[-1]
 
-    def interpolate(kind, a, b):
+    def interpolate(kind: str, a: float, b: float) -> Any:
         if callable(kind):
             return kind(t, a, b)
         return {
@@ -1183,7 +1244,7 @@ def reflect_points(
     return reflected[0] if return_single_point else reflected
 
 
-def _compute_segments(points):
+def _compute_segments(points: np.ndarray) -> Any:
     """`(points, normals, ds, theta, dtheta)` for a waypoint path."""
     import warnings
 
@@ -1209,7 +1270,7 @@ def _compute_segments(points):
 def smooth(
     points: NDArray[np.floating[Any]] | Path,
     radius: float = 4.0,
-    bend: PathFactory = None,
+    bend: PathFactory | None = None,
 ) -> Path:
     """A smooth `Path` from a series of waypoints, as gdsfactory9's.
 
@@ -1332,12 +1393,12 @@ def straight(length: float = 10.0, npoints: int = 2) -> Path:
     return path
 
 
-def _topic_theta_of_s(s, Rc, theta_p):
+def _topic_theta_of_s(s: float, Rc: float, theta_p: float) -> Any:
     """Accumulated angle along the TOP spiral section."""
     return (4 * Rc * theta_p * s**3 - s**4) / (16 * Rc**4 * theta_p**3)
 
 
-def _topic_x0_y0(Rc, theta_p, n=2000):
+def _topic_x0_y0(Rc: float, theta_p: float, n: int = 2000) -> tuple[float, float]:
     """The circular arc's centre `(x0, y0)`, by a trapezoid rule (no scipy)."""
     s_max = 2 * Rc * theta_p
     s = np.linspace(0, s_max, n)
@@ -1351,7 +1412,7 @@ def _topic_x0_y0(Rc, theta_p, n=2000):
     return float(x0), float(y0)
 
 
-def _topic_top_coordinates(Rc, theta_p, n_points=300):
+def _topic_top_coordinates(Rc: float, theta_p: float, n_points: int = 300) -> Any:
     """`(x, y)` along the TOP section, by cumulative trapezoids."""
     l_max = 2 * Rc * theta_p
     l_vals = np.linspace(0, l_max, n_points)
@@ -1372,7 +1433,9 @@ def _topic_top_coordinates(Rc, theta_p, n_points=300):
     return x_top, y_top
 
 
-def _bisect(equation, lo, hi, iterations=200):
+def _bisect(
+    equation: Callable[..., Any], lo: float, hi: float, iterations: int = 200
+) -> float:
     """A root of `equation` in `[lo, hi]` by bisection."""
     f_lo = equation(lo)
     f_hi = equation(hi)
@@ -1436,7 +1499,7 @@ def topic(
     theta_t = np.radians(angle)
     theta_p = p * theta_t
 
-    def constraint(Rc):
+    def constraint(Rc: float) -> float:
         if Rc <= 0:
             return 1e9
         x0, y0 = _topic_x0_y0(Rc, theta_p)

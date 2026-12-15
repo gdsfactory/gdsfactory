@@ -6,7 +6,7 @@ sequence works), so a bare `Port` is accepted too.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from gdsfactory.typings import Pin, Port
@@ -19,7 +19,7 @@ from gdsfactory._migration import mirrors
 __all__ = ["resolve_pin_pair", "resolve_pins"]
 
 
-def _ports_of(pin):
+def _ports_of(pin: Any) -> Any:
     """A pin's ports, or the single port when a bare `Port` was given."""
     ports = getattr(pin, "ports", None)
     return list(ports) if ports is not None else [pin]

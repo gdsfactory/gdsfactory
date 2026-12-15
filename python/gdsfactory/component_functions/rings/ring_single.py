@@ -1,24 +1,22 @@
 """rings.ring_single: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.couplers.coupler_ring import coupler_ring
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+__all__ = ["ring_single"]
 
 
 def ring_single(
-    gap=0.2,
-    radius=10.0,
-    length_x=4.0,
-    length_y=0.6,
-    length_extension=0.0,
-    cross_section="strip",
-    bend="bend_euler",
-    straight="straight",
-    coupler_ring="coupler_ring",
-):
+    gap: float = 0.2,
+    radius: float | None = 10.0,
+    length_x: float = 4.0,
+    length_y: float = 0.6,
+    length_extension: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+    coupler_ring: gt.ComponentSpecOrComponent = "coupler_ring",
+) -> gf.Component:
     """Returns a single ring resonator with a directional coupler.
 
     This component creates a ring resonator that consists of:

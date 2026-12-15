@@ -10,7 +10,7 @@
 def floorplan_with_block_letters(component: Component, copy_layers: LayerSpecs = ('WG',), text_layer: LayerSpec = (2, 0), bbox_layer: LayerSpec = (90, 0)) -> Component
 ```
 
-*Source: [`python/gdsfactory/symbols.py:41`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L41)*
+*Source: [`python/gdsfactory/symbols.py:42`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/symbols.py#L42)*
 
 A symbol keeping the component floorplan, as gdsfactory9's.
 

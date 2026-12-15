@@ -17,7 +17,7 @@ any object, so a class statement yields a map.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,17 +57,23 @@ class _LayerMapMeta(type):
 
     """
 
-    def __new__(mcls, name, bases, namespace, **kwargs):
+    def __new__(
+        mcls: type[_LayerMapMeta],
+        name: str,
+        bases: tuple[type, ...],
+        namespace: dict[str, Any],
+        **kwargs: Any,
+    ) -> type | _LayerMap:
         if bases:
             return _LayerMap(name, **_layer_pairs(namespace))
         # The facade has no bases and is an ordinary class; keep `type.__new__`'s
         # default `__init__` path for it.
         return super().__new__(mcls, name, bases, namespace, **kwargs)
 
-    def __call__(cls, *args, **kwargs):
+    def __call__(cls, *args: str, **kwargs: Layer) -> _LayerMap:
         return _LayerMap(*args, **kwargs)
 
-    def __instancecheck__(cls, instance):
+    def __instancecheck__(cls, instance: Any) -> bool:
         return isinstance(instance, _LayerMap)
 
 

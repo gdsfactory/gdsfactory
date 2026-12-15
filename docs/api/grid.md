@@ -10,7 +10,7 @@
 def grid(components: ComponentSpecs = ('rectangle', 'triangle'), spacing: Spacing | float = (5.0, 5.0), shape: tuple[int, int] | None = None, align_x: Literal['origin', 'xmin', 'xmax', 'center'] = 'center', align_y: Literal['origin', 'ymin', 'ymax', 'center'] = 'center', rotation: int = 0, mirror: bool = False, flex: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/grid.py:163`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/grid.py#L163)*
+*Source: [`python/gdsfactory/grid.py:184`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/grid.py#L184)*
 
 A component holding a 1D or 2D grid of components, as gdsfactory9's.
 
@@ -47,7 +47,7 @@ c.plot()
 def grid_with_text(components: Sequence[ComponentSpec] = ('rectangle', 'triangle'), text_prefix: str = '', text_offsets: Sequence[Float2] | None = None, text_anchors: Sequence[Anchor] | None = None, text_mirror: bool = False, text_rotation: int = 0, text: ComponentSpec | None = 'text_rectangular', spacing: Spacing | float = (5.0, 5.0), shape: tuple[int, int] | None = None, align_x: Literal['origin', 'xmin', 'xmax', 'center'] = 'center', align_y: Literal['origin', 'ymin', 'ymax', 'center'] = 'center', rotation: int = 0, mirror: bool = False, labels: Sequence[str] | None = None, flex: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/grid.py:217`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/grid.py#L217)*
+*Source: [`python/gdsfactory/grid.py:238`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/grid.py#L238)*
 
 A grid of components with text labels, as gdsfactory9's.
 

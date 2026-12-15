@@ -1,21 +1,20 @@
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="bend")
 def bend_circular(
-    radius=10.0,
-    angle=90.0,
-    npoints=0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    angular_step=None,
-    allow_min_radius_violation=False,
-    port_type=None,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a radial arc.
 
     Args:
@@ -48,11 +47,11 @@ def bend_circular(
 
 @gf.cell(symbol="bend180")
 def bend_circular180(
-    radius=10.0,
-    angle=180.0,
-    npoints=0,
+    radius: float = 10.0,
+    angle: float = 180.0,
+    npoints: int = 0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`bend_circular` turned half round.
 
     Args:
@@ -72,15 +71,15 @@ def bend_circular180(
 
 @gf.cell(symbol="bend")
 def bend_circular_all_angle(
-    radius=10.0,
-    angle=90.0,
-    npoints=0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    angular_step=None,
-    allow_min_radius_violation=False,
-):
+    radius: float | None = 10.0,
+    angle: float = 90.0,
+    npoints: int | None = 0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    angular_step: float | None = None,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Returns a radial arc.
 
     Args:

@@ -7517,13 +7517,22 @@ struct Layer(i16, i16);
 impl<'a, 'py> FromPyObject<'a, 'py> for Layer {
     type Error = PyErr;
 
-    /// A `(layer, datatype)` pair, for the generated type stub.
+    /// Accept the same layer specs as `resolve_layer_spec`; only the resolved
+    /// result is always a `(layer, datatype)` pair.
     #[cfg(feature = "stubs")]
-    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = pyo3::type_hint_subscript!(
-        pyo3::type_hint_identifier!("builtins", "tuple"),
-        pyo3::type_hint_identifier!("builtins", "int"),
-        pyo3::type_hint_identifier!("builtins", "int")
-    );
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = {
+        use pyo3::{type_hint_identifier, type_hint_subscript, type_hint_union};
+        type_hint_union!(
+            type_hint_subscript!(
+                type_hint_identifier!("builtins", "tuple"),
+                type_hint_identifier!("builtins", "int"),
+                type_hint_identifier!("builtins", "int")
+            ),
+            type_hint_identifier!("builtins", "int"),
+            type_hint_identifier!("builtins", "str"),
+            <LayerValue as pyo3::PyTypeInfo>::TYPE_HINT
+        )
+    };
 
     /// Extracts a layer pair, refusing an unknown layer with an error that says
     /// what a layer is. A `LayerValue` (what `LAYER.WG` is) is not a tuple, so

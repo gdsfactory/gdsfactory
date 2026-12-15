@@ -10,19 +10,21 @@ string `port_type` is a compatibility surface over the domain plus the port's
 from __future__ import annotations
 
 import warnings
-
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 
 
-def _cell(cross_section, **port):
+def _cell(
+    cross_section: gf.cross_section.CrossSectionSpec, **port: Any
+) -> gf.Component:
     c = gf.Component()
     c.add_port("o1", 0, 0, 180, cross_section, **port)
     return c
 
 
-def test_a_port_takes_its_cross_section_domain():
+def test_a_port_takes_its_cross_section_domain() -> None:
     with pytest.warns(UserWarning, match="without `domain=`"):
         plain = gf.CrossSection("plain", [((1, 0), -0.25, 0.25)])
     assert plain.domain == "unspecified"
@@ -50,7 +52,7 @@ def test_a_port_takes_its_cross_section_domain():
     assert c.ports["o1"].port_type == "electrical"
 
 
-def test_port_types_transfer_into_cross_section_domain():
+def test_port_types_transfer_into_cross_section_domain() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         xs_single = gf.CrossSection(
@@ -88,7 +90,7 @@ def test_port_types_transfer_into_cross_section_domain():
     assert mixed.domain == "unspecified"
 
 
-def test_a_project_cross_section_overrides_the_generic_domain():
+def test_a_project_cross_section_overrides_the_generic_domain() -> None:
     """A QPDK-style `cpw` that is optical, unlike the generic one."""
     from gdsfactory.component_functions.xsections import cpw
 
@@ -98,7 +100,7 @@ def test_a_project_cross_section_overrides_the_generic_domain():
     assert _cell(project).ports["o1"].domain == "optical"
 
 
-def test_the_generic_metal_cross_sections_are_electrical():
+def test_the_generic_metal_cross_sections_are_electrical() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         for name in ("metal_routing", "metal1", "metal2", "metal3", "heater_metal"):
@@ -109,7 +111,7 @@ def test_the_generic_metal_cross_sections_are_electrical():
 
 
 @pytest.mark.filterwarnings("ignore:Port type")
-def test_changing_domain_or_cross_section_clears_stale_port_type():
+def test_changing_domain_or_cross_section_clears_stale_port_type() -> None:
     strip = gf.get_cross_section("strip")
     metal = gf.get_cross_section("metal_routing")
     c = _cell(strip, port_type="vertical_te")
@@ -129,14 +131,14 @@ def test_changing_domain_or_cross_section_clears_stale_port_type():
     assert dst.ports["e1"].port_type == "electrical"
 
 
-def test_a_port_overrides_its_domain():
+def test_a_port_overrides_its_domain() -> None:
     metal = gf.CrossSection("wire", [((49, 0), -1.0, 1.0)], domain="electrical")
     assert _cell(metal, domain="optical").ports["o1"].domain == "optical"
     assert _cell(metal, port_type="optical").ports["o1"].domain == "optical"
 
 
 @pytest.mark.filterwarnings("ignore:Port type")
-def test_a_legacy_port_type_is_kept_in_info():
+def test_a_legacy_port_type_is_kept_in_info() -> None:
     xs = gf.get_cross_section("strip")
     port = _cell(xs, port_type="vertical_te").ports["o1"]
     assert port.domain == "optical"
@@ -147,7 +149,7 @@ def test_a_legacy_port_type_is_kept_in_info():
     assert placement.port_type == "placement"
 
 
-def test_a_port_carries_info():
+def test_a_port_carries_info() -> None:
     xs = gf.get_cross_section("strip")
     c = _cell(xs, info={"mode": "te0"})
     assert c.ports["o1"].info["mode"] == "te0"
@@ -155,6 +157,6 @@ def test_a_port_carries_info():
     assert c.ports["o1"].info["mode"] == "tm0"
 
 
-def test_an_unknown_domain_is_refused():
+def test_an_unknown_domain_is_refused() -> None:
     with pytest.raises(ValueError):
         gf.CrossSection("bad", [((1, 0), -0.25, 0.25)], domain="thermal")

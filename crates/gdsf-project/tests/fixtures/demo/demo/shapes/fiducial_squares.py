@@ -1,10 +1,16 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
-def fiducial_squares(layers=("WG",), size=(5.0, 5.0), offset=0.14):
+def fiducial_squares(
+    layers: Sequence[gt.LayerSpec] = ("WG",),
+    size: tuple[float, float] = (5.0, 5.0),
+    offset: float = 0.14,
+) -> gf.Component:
     """Returns fiducials with two squares.
 
     Args:

@@ -1,22 +1,17 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers.taper_cross_section import (
-    taper_cross_section,
-)
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell
 def terminator(
-    length=50.0,
-    tapered_width=0.2,
-    doping_layers=("NPP",),
-    doping_offset=1.0,
+    length: float | None = 50.0,
+    tapered_width: float = 0.2,
+    doping_layers: tuple[str] = ("NPP",),
+    doping_offset: float = 1.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_input: gf.cross_section.CrossSectionSpec = None,
-    cross_section_tip: gf.cross_section.CrossSectionSpec = None,
-):
+    cross_section_input: gf.cross_section.CrossSectionSpec | None = None,
+    cross_section_tip: gf.cross_section.CrossSectionSpec | None = None,
+) -> gf.Component:
     """Returns doped taper to terminate waveguides.
 
     Args:

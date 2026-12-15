@@ -1,34 +1,38 @@
 """waveguides.straight_heater_meander: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory import routing
+from gdsfactory.component_functions.xsections import heater_metal
 
-from gdsfactory.component_functions.xsections import heater_metal, strip
+__all__ = ["straight_heater_meander"]
 
 
 def straight_heater_meander(
-    length=300.0,
-    spacing=2.0,
-    cross_section="strip",
-    heater_width=2.5,
-    extension_length=15.0,
-    layer_heater="HEATER",
-    radius=0.0,
-    via_stack="via_stack_heater_mtop",
-    port_orientation1=-1.0,
-    port_orientation2=-1.0,
-    heater_taper_length=10.0,
-    straight_widths=(),
-    taper_length=10.0,
-    n=3,
+    length: float = 300.0,
+    spacing: float = 2.0,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_width: float = 2.5,
+    extension_length: float = 15.0,
+    layer_heater: gt.LayerSpec = "HEATER",
+    radius: float | None = 0.0,
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    port_orientation1: float | None = -1.0,
+    port_orientation2: float | None = -1.0,
+    heater_taper_length: float = 10.0,
+    straight_widths: Sequence[float] = (),
+    taper_length: float = 10.0,
+    n: int | None = 3,
     *,
-    straight,
-    taper,
-    taper_cross_section_linear,
-    extend_ports,
-):
+    straight: gt.ComponentSpecOrComponent,
+    taper: gt.ComponentSpecOrComponent,
+    taper_cross_section_linear: gt.ComponentSpecOrComponent,
+    extend_ports: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a meander based heater.
 
     based on SungWon Chung, Makoto Nakai, and Hossein Hashemi,
@@ -182,7 +186,7 @@ def straight_heater_meander(
                 allow_type_mismatch=True,
             )
 
-        def oriented(ref, orientation):
+        def oriented(ref: gf.Instance, orientation: float) -> list[Any]:
             if orientation < 0:
                 return list(ref.ports)
             return [

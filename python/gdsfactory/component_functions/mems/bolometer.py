@@ -1,24 +1,27 @@
 """mems.bolometer: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.mems._helpers import _box
 
+__all__ = ["bolometer"]
+
 
 def bolometer(
-    absorber_width=20.0,
-    absorber_length=20.0,
-    leg_width=0.5,
-    leg_length=15.0,
-    n_legs=4,
-    pad_width=5.0,
-    pad_length=5.0,
-    layer="WG",
-    port_type="electrical",
-):
+    absorber_width: float = 20.0,
+    absorber_length: float = 20.0,
+    leg_width: float = 0.5,
+    leg_length: float = 15.0,
+    n_legs: int = 4,
+    pad_width: float = 5.0,
+    pad_length: float = 5.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Returns a bolometer thermal detector.
 
     A central absorber rectangle with thin L-shaped support legs extending

@@ -1,14 +1,10 @@
-import pytest as _pytest
-
-
 import importlib
 from itertools import pairwise
 from types import SimpleNamespace
 
+import gdsfactory as gf
 import numpy as np
 import pytest
-
-import gdsfactory as gf
 
 route_astar_module = importlib.import_module("gdsfactory.routing.route_astar")
 

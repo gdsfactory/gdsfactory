@@ -7,7 +7,9 @@ polygons by `(layer, datatype)` (no klayout layer index).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -284,7 +286,9 @@ def _gerber_filename(name: str) -> str:
     return f"{name.replace(' ', '_')}.gbr"
 
 
-def _job_file(component, gerber_files, options, board):
+def _job_file(
+    component: _gdsf.Component, gerber_files: Any, options: dict[str, Any], board: Any
+) -> dict[str, Any]:
     board = board or BoardOptions()
     to_mm = _MM[options.layout_unit]
     size = board.size or (component.xsize * to_mm, component.ysize * to_mm)

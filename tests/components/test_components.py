@@ -6,15 +6,13 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-import yaml
-
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
-
 import gdsfactory as gf
+import pytest
+import yaml
 from gdsfactory.difftest import GeometryDifference, difftest
 from gdsfactory.get_factories import get_cells
 from gdsfactory.serialization import clean_value_json
+from pytest_regressions.data_regression import DataRegressionFixture
 
 cells = get_cells([gf.components])
 
@@ -168,7 +166,7 @@ def test_gds(component_name: str, gds_ref: pathlib.Path) -> None:
 _ADDRESS = re.compile(r"@[0-9a-f]{16,}")
 
 
-def _canonical_settings(value):
+def _canonical_settings(value: Any) -> Any:
     """Settings compared without a child's content address.
 
     A child a factory realizes is named by its factory and parameters now, where

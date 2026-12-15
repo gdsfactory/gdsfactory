@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Annotated
+
+from gdsfactory import _gdsf
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Sequence
+
     from numpy.typing import NDArray
+
     from gdsfactory.typings import Coordinates
 
 
@@ -15,10 +20,30 @@ from typing import Any
 
 import numpy as np
 
+from gdsfactory._gdsf import Component, Instance
 from gdsfactory._migration import mirrors
 from gdsfactory._removed import module_getattr, removed
 
-from gdsfactory._gdsf import Component, Instance
+__all__ = [
+    "AddPortError",
+    "Component",
+    "ComponentAllAngle",
+    "ComponentBase",
+    "Instance",
+    "Route",
+    "boolean_and",
+    "boolean_not",
+    "boolean_operations",
+    "boolean_or",
+    "boolean_xor",
+    "cell_without_validator",
+    "container",
+    "copy",
+    "ensure_tuple_of_tuples",
+    "nets_to_connections",
+    "points_to_polygon",
+    "size",
+]
 
 
 class AddPortError(ValueError):
@@ -302,7 +327,12 @@ cell_without_validator = _LazyCellWithoutValidator()
 """`gdsfactory.cell`, as gdsfactory's `cell_without_validator`."""
 
 
-def container(component, function=None, copy_ports=True, **kwargs):
+def container(
+    component: _gdsf.Component,
+    function: Callable[..., Any] | None = None,
+    copy_ports: bool = True,
+    **kwargs: Any,
+) -> _gdsf.Component:
     """A new component holding a reference to `component`, as gdsfactory9's.
 
     `function(component=c, **kwargs)` runs after the reference is placed, so
@@ -322,7 +352,9 @@ def container(component, function=None, copy_ports=True, **kwargs):
     return c
 
 
-def _offset_polygon(points, offset):
+def _offset_polygon(
+    points: Sequence[tuple[float, float]] | NDArray[np.float64], offset: float
+) -> NDArray[np.float64]:
     """A polygon offset outward by `offset` (vertex bisectors, exact for a box)."""
 
     pts = np.asarray(points, dtype=np.float64)
@@ -339,7 +371,7 @@ def _offset_polygon(points, offset):
         p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % n]
         e1, e2 = p1 - p0, p2 - p1
 
-        def outward(edge):
+        def outward(edge: NDArray[np.float64]) -> NDArray[np.float64]:
             v = np.array([edge[1], -edge[0]])
             length = np.linalg.norm(v)
             return v / length if length else v

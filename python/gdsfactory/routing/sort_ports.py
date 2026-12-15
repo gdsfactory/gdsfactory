@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from gdsfactory import _gdsf
 
 if TYPE_CHECKING:
     from gdsfactory.typings import Port, Ports
 
 
 from gdsfactory._migration import mirrors
+
+__all__ = ["get_port_x", "get_port_y", "sort_ports", "sort_ports_x", "sort_ports_y"]
 
 
 @mirrors("gdsfactory.routing.sort_ports.get_port_x")
@@ -71,9 +75,7 @@ def sort_ports_x(ports: Ports) -> list[Port]:
         [p.name for p in sort_ports_x(gf.components.mmi1x2().ports)]
         ```
     """
-    ports = list(ports)
-    ports.sort(key=get_port_x)
-    return ports
+    return sorted(ports, key=get_port_x)
 
 
 @mirrors("gdsfactory.routing.sort_ports.sort_ports_y")
@@ -94,12 +96,15 @@ def sort_ports_y(ports: Ports) -> list[Port]:
         [p.name for p in sort_ports_y(gf.components.mmi1x2().ports)]
         ```
     """
-    ports = list(ports)
-    ports.sort(key=get_port_y)
-    return ports
+    return sorted(ports, key=get_port_y)
 
 
-def _sort(key_func, ports1, enforce_port_ordering, ports2):
+def _sort(
+    key_func: Any,
+    ports1: list[_gdsf.Port],
+    enforce_port_ordering: Any,
+    ports2: list[_gdsf.Port],
+) -> None:
     ports1.sort(key=key_func)
     if not enforce_port_ordering:
         ports2.sort(key=key_func)

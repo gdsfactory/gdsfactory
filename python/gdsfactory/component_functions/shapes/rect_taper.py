@@ -1,18 +1,20 @@
 """shapes.rect_taper: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
+
+__all__ = ["rect_taper"]
 
 
 def rect_taper(
-    rect_width=1.0,
-    rect_length=10.0,
-    taper_length=5.0,
-    taper_width=4.0,
-    layer="WG",
-    port_type="optical",
-):
+    rect_width: float = 1.0,
+    rect_length: float = 10.0,
+    taper_length: float = 5.0,
+    taper_width: float = 4.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = "optical",
+) -> gf.Component:
     """Returns a rectangle connected to a linear taper.
 
     The rectangle of width rect_width and length rect_length is connected

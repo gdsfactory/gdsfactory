@@ -7,7 +7,7 @@ does not expose.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from gdsfactory._gdsf import Component
@@ -16,25 +16,25 @@ if TYPE_CHECKING:
 
 import math
 import warnings
-from typing import Any
 
 import numpy as np
 
 from gdsfactory._migration import mirrors
-from gdsfactory._stub import stub
 from gdsfactory.routing.utils import RouteWarning
 
+__all__ = ["is_invalid_bundle_topology", "make_error_traces"]
 
-def _segment_intersects_fast(a1, a2, b1, b2):
+
+def _segment_intersects_fast(a1: Any, a2: Any, b1: Any, b2: Any) -> bool:
     """Fast segment intersection test (colinear cases excluded)."""
 
-    def ccw(p1, p2, p3):
+    def ccw(p1: tuple[float, float], p2: tuple[float, float], p3: Any) -> bool:
         return (p3[1] - p1[1]) * (p2[0] - p1[0]) > (p2[1] - p1[1]) * (p3[0] - p1[0])
 
     return ccw(a1, b1, b2) != ccw(a2, b1, b2) and ccw(a1, a2, b1) != ccw(a1, a2, b2)
 
 
-def _any_intersection(center_pairs):
+def _any_intersection(center_pairs: Any) -> bool:
     """Whether any of the centre-to-centre lines intersect (O(n^2))."""
     n = len(center_pairs)
     for i in range(n):

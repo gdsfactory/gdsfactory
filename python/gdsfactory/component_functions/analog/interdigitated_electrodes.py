@@ -1,21 +1,23 @@
 """analog.interdigitated_electrodes: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["interdigitated_electrodes"]
+
 
 def interdigitated_electrodes(
-    n_fingers=10,
-    finger_width=0.5,
-    finger_length=10.0,
-    finger_gap=0.5,
-    bus_width=2.0,
-    bus_length=0.0,
-    layer="MTOP",
-    port_type="electrical",
-):
+    n_fingers: int = 10,
+    finger_width: float = 0.5,
+    finger_length: float = 10.0,
+    finger_gap: float = 0.5,
+    bus_width: float = 2.0,
+    bus_length: float | None = 0.0,
+    layer: gt.LayerSpec = "MTOP",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Interdigitated electrode pattern.
 
     Two horizontal bus bars (top and bottom) with alternating fingers extending

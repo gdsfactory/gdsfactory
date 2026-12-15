@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.components.containers.extension import extend_ports
 
 

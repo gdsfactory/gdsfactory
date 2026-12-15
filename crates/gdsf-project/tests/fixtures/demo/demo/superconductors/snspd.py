@@ -1,23 +1,19 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.shapes.compass import compass
-from gdsfactory.component_functions.superconductors.optimal_hairpin import (
-    optimal_hairpin,
-)
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="nanowire-detector")
 def snspd(
-    wire_width=0.2,
-    wire_pitch=0.6,
-    size=(10.0, 8.0),
-    num_squares=0,
-    turn_ratio=4.0,
-    terminals_same_side=False,
-    layer="WG",
-    port_type="electrical",
-):
+    wire_width: float = 0.2,
+    wire_pitch: float = 0.6,
+    size: tuple[float, float] = (10.0, 8.0),
+    num_squares: int | None = 0,
+    turn_ratio: float = 4.0,
+    terminals_same_side: bool = False,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Creates an optimally-rounded SNSPD.
 
     Args:

@@ -1,21 +1,21 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.texts.text_rectangular import text_rectangular
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.pcms.cdsem_straight_density import gaps, widths
+
+__all__ = ["cdsem_straight_density", "gaps", "widths"]
 
 
 @gf.cell
 def cdsem_straight_density(
-    widths=(0.3,) * 10,
-    gaps=(0.3,) * 10,
-    length=420.0,
-    label="",
-    text_size=1.0,
-    text="text_rectangular",
+    widths: tuple[float, ...] = (0.3,) * 10,
+    gaps: tuple[float, ...] = (0.3,) * 10,
+    length: float = 420.0,
+    label: str = "",
+    text_size: float = 1.0,
+    text: gt.ComponentSpecOrComponent | None = "text_rectangular",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns sweep of dense straight lines.
 
     Args:

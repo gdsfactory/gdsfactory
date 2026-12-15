@@ -1,26 +1,20 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.couplers.coupler_pulley import _cubic_bezier
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-single")
 def coupler_pulley(
-    radius=10.0,
-    ring_width=0.0,
-    gap=0.2,
-    coupling_angle=60.0,
-    wg_length=40.0,
-    wg_height=10.0,
-    n_segments=128,
-    layer="WG",
+    radius: float = 10.0,
+    ring_width: float | None = 0.0,
+    gap: float = 0.2,
+    coupling_angle: float = 60.0,
+    wg_length: float = 40.0,
+    wg_height: float = 10.0,
+    n_segments: int = 128,
+    layer: gt.LayerSpec = "WG",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns a disc or ring with a pulley-coupled waveguide.
 
     A waveguide wraps symmetrically around the top of a disc/ring

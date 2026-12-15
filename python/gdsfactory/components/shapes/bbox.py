@@ -1,13 +1,20 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.rectangle import rectangle
 import gdsfactory.component_functions as cf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.shapes.bbox import bbox_to_points
+
+__all__ = ["bbox", "bbox_to_points"]
 
 
 @gf.cell
-def bbox(component="rectangle", layer="WG", top=0.0, bottom=0.0, left=0.0, right=0.0):
+def bbox(
+    component: gt.ComponentSpecOrComponent = "rectangle",
+    layer: gt.LayerSpec = "WG",
+    top: float = 0.0,
+    bottom: float = 0.0,
+    left: float = 0.0,
+    right: float = 0.0,
+) -> gf.Component:
     """Returns bounding box rectangle from coordinates.
 
     Args:

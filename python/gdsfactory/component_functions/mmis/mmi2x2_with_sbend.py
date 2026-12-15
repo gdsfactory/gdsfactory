@@ -1,17 +1,21 @@
 """mmis.mmi2x2_with_sbend: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
-from gdsfactory.component_functions.bends.bend_s import bend_s
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["mmi2x2_with_sbend"]
 
 
 def mmi2x2_with_sbend(
-    with_sbend=True, s_bend="bend_s", cross_section="strip", *, taper
-):
+    with_sbend: bool = True,
+    s_bend: str = "bend_s",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    taper: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns mmi2x2 for Cband.
 
     C_band 2x2MMI in 220nm thick silicon

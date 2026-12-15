@@ -1,23 +1,18 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_s import bezier
-from gdsfactory.component_functions.couplers.coupler import coupler_straight
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="coupler")
 def coupler_adiabatic(
-    length1=20.0,
-    length2=50.0,
-    length3=30.0,
-    wg_sep=1.0,
-    input_wg_sep=3.0,
-    output_wg_sep=3.0,
-    dw=0.1,
+    length1: float = 20.0,
+    length2: float = 50.0,
+    length3: float = 30.0,
+    wg_sep: float = 1.0,
+    input_wg_sep: float = 3.0,
+    output_wg_sep: float = 3.0,
+    dw: float = 0.1,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns 50/50 adiabatic coupler.
 
     Design based on asymmetric adiabatic 3dB coupler designs, such as those.

@@ -1,23 +1,18 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory import routing
-from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.filters.awg import _free_propagation_region
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def free_propagation_region(
-    width1=2.0,
-    width2=20.0,
-    length=20.0,
-    wg_width=0.5,
-    inputs=1,
-    outputs=10,
+    width1: float = 2.0,
+    width2: float = 20.0,
+    length: float = 20.0,
+    wg_width: float = 0.5,
+    inputs: int = 1,
+    outputs: int = 10,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     r"""Free propagation region.
 
     Args:
@@ -55,14 +50,14 @@ def free_propagation_region(
 
 @gf.cell
 def free_propagation_region_input(
-    width1=2.0,
-    width2=20.0,
-    length=20.0,
-    wg_width=0.5,
-    inputs=1,
-    outputs=10,
+    width1: float = 2.0,
+    width2: float = 20.0,
+    length: float = 20.0,
+    wg_width: float = 0.5,
+    inputs: int = 1,
+    outputs: int = 10,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     r"""A `free_propagation_region` with one input.
 
     Args:
@@ -95,14 +90,14 @@ def free_propagation_region_input(
 
 @gf.cell
 def free_propagation_region_output(
-    width1=10.0,
-    width2=20.0,
-    length=20.0,
-    wg_width=0.5,
-    inputs=10,
-    outputs=10,
+    width1: float = 10.0,
+    width2: float = 20.0,
+    length: float = 20.0,
+    wg_width: float = 0.5,
+    inputs: int = 10,
+    outputs: int = 10,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     r"""A `free_propagation_region` with ten inputs over a 10 um side.
 
     Args:
@@ -135,15 +130,15 @@ def free_propagation_region_output(
 
 @gf.cell
 def awg(
-    arms=10,
-    outputs=3,
-    free_propagation_region_input_function="free_propagation_region_input",
-    free_propagation_region_output_function="free_propagation_region_output",
-    fpr_spacing=50.0,
-    arm_spacing=1.0,
-    length_increment=0.0,
+    arms: int = 10,
+    outputs: int = 3,
+    free_propagation_region_input_function: gt.ComponentSpecOrComponent = "free_propagation_region_input",
+    free_propagation_region_output_function: gt.ComponentSpecOrComponent = "free_propagation_region_output",
+    fpr_spacing: float = 50.0,
+    arm_spacing: float = 1.0,
+    length_increment: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns an Arrayed Waveguide grating.
 
     To simulate you can use

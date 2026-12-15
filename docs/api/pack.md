@@ -10,7 +10,7 @@
 def pack(component_list: Sequence[ComponentSpec], spacing: float = 10.0, aspect_ratio: Float2 = (1.0, 1.0), max_size: tuple[float | None, float | None] = (None, None), sort_by_area: bool = True, density: float = 1.1, precision: float = 0.01, text: TextFunction | None = None, text_prefix: str = '', text_mirror: bool = False, text_rotation: int = 0, text_offsets: tuple[Float2, ...] = ((0, 0),), text_anchors: tuple[Anchor, ...] = ('cc',), name_prefix: str | None = None, rotation: int = 0, h_mirror: bool = False, v_mirror: bool = False, add_ports_prefix: bool = True, add_ports_suffix: bool = False, csvpath: str | None = None) -> list[Component]
 ```
 
-*Source: [`python/gdsfactory/pack.py:114`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pack.py#L114)*
+*Source: [`python/gdsfactory/pack.py:123`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pack.py#L123)*
 
 Pack components into as few components as possible, as gdsfactory9's `pack`.
 

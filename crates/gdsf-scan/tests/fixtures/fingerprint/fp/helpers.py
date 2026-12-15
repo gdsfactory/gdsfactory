@@ -1,5 +1,5 @@
 WIDTH = 0.5
 
 
-def width():
+def width() -> float:
     return WIDTH

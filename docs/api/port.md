@@ -10,7 +10,7 @@
 def auto_rename_ports(component: Component, function: Callable[..., None] = _rename_ports_clockwise, select_ports_optical: Callable[..., list[Port]] | None = _select_ports_optical_or_unspecified, select_ports_electrical: Callable[..., list[Port]] | None = select_ports_electrical, select_ports_placement: Callable[..., list[Port]] | None = select_ports_placement, prefix: str = '', prefix_optical: str = 'o', prefix_electrical: str = 'e', prefix_placement: str = 'p', port_type: str | None = None, layers_excluded: LayerSpecs | None = None, layer: Annotated[LayerSpec | None, MirrorAdded] = None, suffix: Annotated[str | None, MirrorAdded] = None, orientation: Annotated[AngleInDegrees | None, MirrorAdded] = None, width: Annotated[float | None, MirrorAdded] = None, names: Annotated[Sequence[str] | None, MirrorAdded] = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/port.py:456`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L456)*
+*Source: [`python/gdsfactory/port.py:522`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L522)*
 
 A copy of `component` with ports renumbered, as gdsfactory9's.
 
@@ -70,7 +70,7 @@ c = auto_rename_ports(gf.components.straight_heater_metal())
 def auto_rename_ports_layer_orientation(component: Component, function: Callable[..., None] = _rename_ports_facing_side) -> Component
 ```
 
-*Source: [`python/gdsfactory/port.py:592`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L592)*
+*Source: [`python/gdsfactory/port.py:658`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L658)*
 
 A copy of `component` with ports named by layer and orientation (`1_0_W0`).
 
@@ -103,7 +103,7 @@ c = auto_rename_ports_layer_orientation(gf.components.straight_heater_metal())
 def core_port(port: Port) -> Port
 ```
 
-*Source: [`python/gdsfactory/port.py:626`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L626)*
+*Source: [`python/gdsfactory/port.py:692`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L692)*
 
 A port on the core alone, as gdsfactory9's.
 
@@ -129,7 +129,7 @@ core_port(gf.components.straight(length=10).ports["o1"]).name
 def csv2port(csvpath: PathType) -> dict[str, list[str]]
 ```
 
-*Source: [`python/gdsfactory/port.py:650`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L650)*
+*Source: [`python/gdsfactory/port.py:716`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L716)*
 
 Ports read from a CSV file, as gdsfactory9's.
 
@@ -154,7 +154,7 @@ list(csv2port(csv).keys())
 def deco_rename_ports(component_factory: ComponentFactory) -> ComponentFactory
 ```
 
-*Source: [`python/gdsfactory/port.py:677`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L677)*
+*Source: [`python/gdsfactory/port.py:743`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L743)*
 
 A decorator that renames a factory's ports, as gdsfactory9's.
 
@@ -183,7 +183,7 @@ def my_wg():
 def flipped(port: Port) -> Port
 ```
 
-*Source: [`python/gdsfactory/port.py:710`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L710)*
+*Source: [`python/gdsfactory/port.py:776`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L776)*
 
 The same port facing the other way, as `gf.port.flipped`.
 
@@ -210,7 +210,7 @@ p = gf.components.straight(length=10).ports["o1"]
 def get_port_definitions(ports: Ports) -> str
 ```
 
-*Source: [`python/gdsfactory/port.py:735`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L735)*
+*Source: [`python/gdsfactory/port.py:801`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L801)*
 
 Port definitions as `add_port` calls, as gdsfactory9's.
 
@@ -236,7 +236,7 @@ get_port_definitions(gf.components.straight(length=10).ports)
 def get_ports_facing(ports: Sequence[Port], direction: str = 'W') -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/port.py:764`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L764)*
+*Source: [`python/gdsfactory/port.py:830`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L830)*
 
 The ports facing a direction (E/N/W/S), as `gf.port.get_ports_facing`.
 
@@ -264,7 +264,7 @@ from gdsfactory.port import get_ports_facing
 def map_ports_layer_to_orientation(ports: PortDict, function: Callable[..., None] = _rename_ports_facing_side, layer: LayerSpec | None = None, prefix: str | None = None, suffix: str | None = None, orientation: AngleInDegrees | None = None, width: float | None = None, layers_excluded: Sequence[tuple[int, int]] | None = None, port_type: str | None = None, names: Sequence[str] | None = None, clockwise: bool = True, sort_ports: bool = False) -> dict[str, str]
 ```
 
-*Source: [`python/gdsfactory/port.py:830`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L830)*
+*Source: [`python/gdsfactory/port.py:896`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L896)*
 
 A `{renamed: original}` mapping by layer and orientation (`1_0_W0`), as gdsfactory9's.
 
@@ -303,7 +303,7 @@ map_ports_layer_to_orientation(gf.components.straight_heater_metal().ports)
 def map_ports_to_orientation_cw(ports: PortDict, function: Callable[..., None] = _rename_ports_facing_side, layer: LayerSpec | None = None, prefix: str | None = None, suffix: str | None = None, orientation: AngleInDegrees | None = None, width: float | None = None, layers_excluded: Sequence[tuple[int, int]] | None = None, port_type: str | None = None, names: Sequence[str] | None = None, clockwise: bool = True, sort_ports: bool = False) -> dict[str, str]
 ```
 
-*Source: [`python/gdsfactory/port.py:893`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L893)*
+*Source: [`python/gdsfactory/port.py:959`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L959)*
 
 A `{renamed: original}` port mapping clockwise, as gdsfactory9's.
 
@@ -341,7 +341,7 @@ map_ports_to_orientation_cw(gf.components.straight_heater_metal().ports)
 def move_copy(port: Port, x: int = 0, y: int = 0) -> Port
 ```
 
-*Source: [`python/gdsfactory/port.py:961`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L961)*
+*Source: [`python/gdsfactory/port.py:1027`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1027)*
 
 The port at a centre shifted by `(x, y)`, as `gf.port.move_copy`.
 
@@ -374,7 +374,7 @@ p2.center
 def port_array(center: tuple[float, float] = (0.0, 0.0), width: float = 0.5, orientation: AngleInDegrees = 0, pitch: tuple[float, float] = (10.0, 0.0), n: int = 2, layer: LayerSpec | None = None, port_type: str | None = None, cross_section: CrossSectionSpec | None = None, info: Any = None) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/port.py:1000`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1000)*
+*Source: [`python/gdsfactory/port.py:1066`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1066)*
 
 A list of ports placed in an array, as gdsfactory9's.
 
@@ -412,7 +412,7 @@ ports = port_array(n=3, pitch=(0.0, 5.0), cross_section=gf.cross_section.strip()
 def pprint_ports(ports: Ports) -> None
 ```
 
-*Source: [`python/gdsfactory/port.py:1067`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1067)*
+*Source: [`python/gdsfactory/port.py:1133`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1133)*
 
 Print the ports as a plain text table.
 
@@ -438,7 +438,7 @@ pprint_ports(gf.components.straight(length=10).ports)
 def read_port_markers(component: Component, layers: LayerSpecs = ('PORT',)) -> Component
 ```
 
-*Source: [`python/gdsfactory/port.py:1108`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1108)*
+*Source: [`python/gdsfactory/port.py:1174`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1174)*
 
 A component of the port marker polygons, as gdsfactory9's.
 
@@ -465,10 +465,10 @@ read_port_markers(c, layers=((1, 10),)).plot()
 ## `gdsfactory.port.rename_ports_by_orientation`
 
 ```python
-def rename_ports_by_orientation(component: Component, layers_excluded: LayerSpecs | None = None, select_ports: SelectPorts = None, function: Callable[..., None] = _rename_ports_facing_side, prefix: str = 'o', layer: Annotated[LayerSpec | None, MirrorAdded] = None, suffix: Annotated[str | None, MirrorAdded] = None, orientation: Annotated[AngleInDegrees | None, MirrorAdded] = None, width: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str | None, MirrorAdded] = None, names: Annotated[Sequence[str] | None, MirrorAdded] = None) -> Component
+def rename_ports_by_orientation(component: Component, layers_excluded: LayerSpecs | None = None, select_ports: SelectPorts | None = None, function: Callable[..., None] = _rename_ports_facing_side, prefix: str = 'o', layer: Annotated[LayerSpec | None, MirrorAdded] = None, suffix: Annotated[str | None, MirrorAdded] = None, orientation: Annotated[AngleInDegrees | None, MirrorAdded] = None, width: Annotated[float | None, MirrorAdded] = None, port_type: Annotated[str | None, MirrorAdded] = None, names: Annotated[Sequence[str] | None, MirrorAdded] = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/port.py:377`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L377)*
+*Source: [`python/gdsfactory/port.py:441`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L441)*
 
 A copy of `component` with ports named by orientation (E/N/W/S), as gdsfactory9's.
 
@@ -515,7 +515,7 @@ c = rename_ports_by_orientation(gf.components.straight_heater_metal())
 def select_ports(ports: Annotated[Ports | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], prefix: str | None = None, suffix: str | None = None, orientation: AngleInDegrees | None = None, width: float | None = None, names: Sequence[str] | None = None, clockwise: bool = True, sort_ports: bool = False, layer: LayerSpec | None = None, layers_excluded: Sequence[tuple[int, int]] | None = None, port_type: str | None = None) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/port.py:59`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L59)*
+*Source: [`python/gdsfactory/port.py:100`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L100)*
 
 Select ports by name, orientation, width or layer, as `gf.port.select_ports`.
 
@@ -554,7 +554,7 @@ from gdsfactory.port import select_ports
 def select_ports_list(ports: Annotated[Ports | Ports | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], layer: LayerSpec | None = None, prefix: Annotated[str | None, MirrorAdded] = None, suffix: Annotated[str | None, MirrorAdded] = None, orientation: Annotated[Any, MirrorAdded] = None, width: Annotated[float | None, MirrorAdded] = None, layers_excluded: Sequence[tuple[int, int]] | None = None, port_type: str | None = None, names: Annotated[Any, MirrorAdded] = None, sort_ports: Annotated[bool, MirrorAdded] = False, clockwise: Annotated[bool, MirrorAdded] = True) -> Ports
 ```
 
-*Source: [`python/gdsfactory/port.py:1141`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1141)*
+*Source: [`python/gdsfactory/port.py:1207`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1207)*
 
 The selected ports, as `gf.port.select_ports_list`.
 
@@ -594,7 +594,7 @@ from gdsfactory.port import select_ports_list
 def sort_ports_clockwise(ports: Sequence[TPort]) -> list[TPort]
 ```
 
-*Source: [`python/gdsfactory/port.py:1221`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1221)*
+*Source: [`python/gdsfactory/port.py:1287`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1287)*
 
 Ports in clockwise order around the component, as gdsfactory9's.
 
@@ -620,7 +620,7 @@ from gdsfactory.port import sort_ports_clockwise
 def sort_ports_counter_clockwise(ports: Sequence[TPort]) -> list[TPort]
 ```
 
-*Source: [`python/gdsfactory/port.py:1265`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1265)*
+*Source: [`python/gdsfactory/port.py:1331`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1331)*
 
 Ports in counter-clockwise order, as gdsfactory9's.
 
@@ -643,7 +643,7 @@ from gdsfactory.port import sort_ports_counter_clockwise
 def to_dict(port: Annotated[Any, MirrorTypeDivergence('gdsfactory10 has no kfactory type (kf.port.ProtoPort[Any])')]) -> dict[str, Any]
 ```
 
-*Source: [`python/gdsfactory/port.py:1306`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1306)*
+*Source: [`python/gdsfactory/port.py:1372`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/port.py#L1372)*
 
 A port as a dict, as `gf.port.to_dict`.
 

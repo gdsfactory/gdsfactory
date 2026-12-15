@@ -1,9 +1,8 @@
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.difftest import DiffResult, diff
 
 
@@ -116,7 +115,6 @@ def test_diff_identical_files_do_not_write_output(tmp_path: Path) -> None:
 
 def test_diff_missing_layer(tmp_path: Path) -> None:
     """A layer present in only one file gets IoU=0 and correct present_in."""
-    import gdsfactory as gf
 
     # ref has layers (1,0) and (2,0); run has only (1,0)
     ref = gf.Component()

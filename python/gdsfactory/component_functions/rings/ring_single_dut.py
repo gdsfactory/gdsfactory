@@ -1,29 +1,27 @@
 """rings.ring_single_dut: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import _coincide
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.couplers.coupler_ring import coupler_ring
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["ring_single_dut"]
 
 
 def ring_single_dut(
-    component="straight",
-    gap=0.2,
-    length_x=4.0,
-    length_y=0.0,
-    radius=10.0,
-    coupler="coupler_ring",
-    bend="bend_euler",
-    with_component=True,
-    port_name="o1",
-    length_extension=None,
-    cross_section="strip",
+    component: gt.ComponentSpecOrComponent = "straight",
+    gap: float = 0.2,
+    length_x: float = 4.0,
+    length_y: float = 0.0,
+    radius: float | None = 10.0,
+    coupler: gt.ComponentSpecOrComponent = "coupler_ring",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    with_component: bool = True,
+    port_name: str = "o1",
+    length_extension: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    straight,
-):
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Single bus ring made of two couplers (ct: top, cb: bottom) connected.
 
     with two vertical straights (wyl: left, wyr: right) (Component Under Test) in

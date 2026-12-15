@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gdsfactory as gf
 from gdsfactory.component import Component
-from pathlib import Path
 
 _NETLISTS = Path(__file__).parent / "netlists"
 

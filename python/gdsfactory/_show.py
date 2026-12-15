@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any, Literal, overload
+
+from gdsfactory import _gdsf
 from gdsfactory._migration import (
     GdsfDivergenceWarning,
     MirrorAdded,
@@ -10,21 +12,20 @@ from gdsfactory._migration import (
 )
 
 if TYPE_CHECKING:
-    from typing import Literal
-    from gdsfactory._gdsf import Component
+    import gdsfactory.typings as gt
     from gdsfactory.technology.layer_stack import LayerStack
 
 
-from gdsfactory._gdsf import klayout_sync as _klayout_sync
-from gdsfactory._gdsf import render_png as _render_png
-from gdsfactory._migration import mirrors
-from gdsfactory._version import __version__
-from typing import Any
 import json
 import os
 import tempfile
+
 from gdsfactory import _session
+from gdsfactory._gdsf import klayout_sync as _klayout_sync
+from gdsfactory._gdsf import render_png as _render_png
+from gdsfactory._migration import mirrors
 from gdsfactory._session import _store
+from gdsfactory._version import __version__
 from gdsfactory._write import _write_layout, write_gds
 
 _KLAYOUT_ONLY = ("lyrdb", "l2n", "technology", "file_format")
@@ -47,7 +48,7 @@ _KLAYOUT_ONLY = ("lyrdb", "l2n", "technology", "file_format")
     adds=("connectivity", "layer_stack", "target", "wait"),
 )
 def show(
-    component: Component,
+    component: _gdsf.Component | str | os.PathLike[str],
     *,
     target: Annotated[Literal["gdsf", "klayout", "matplotlib"], MirrorAdded] = "gdsf",
     layer_stack: Annotated[LayerStack | None, MirrorAdded] = None,
@@ -74,7 +75,7 @@ def show(
             "default 'gds', a deliberate divergence: gdsfactory10's GDS writer is its reference stream; gdsfactory9 defaults to 'oas', still available as file_format='oas'"
         ),
     ] = "gds",
-) -> Any:
+) -> str | bytes:
     """Show a component (or a `.gds` path).
 
     `target` picks where. `"gdsf"` (the default) shows a store-backed component
@@ -118,7 +119,7 @@ def show(
         use_libraries: [removed] saves other KCLayouts as KLayout libraries; gdsfactory10 has no KCLayout registry, so every placed cell is written into the one file.
 
     Returns:
-        Result of type `Any`.
+        The displayed cell name or layout path, or PNG bytes for matplotlib.
 
     Example:
         ```gdsf
@@ -168,7 +169,13 @@ def show(
     )
 
 
-def _show_gdsf(component, *, layer_stack=None, wait=False, connectivity=None):
+def _show_gdsf(
+    component: _gdsf.Component | str | os.PathLike[str],
+    *,
+    layer_stack: Any = None,
+    wait: bool = False,
+    connectivity: Any = None,
+) -> str:
     """The `"gdsf"` target: a running host on the same project, else the viewer."""
     cell = _stored_cell_name(component)
     comp_store = getattr(component, "store_path", None)
@@ -182,7 +189,9 @@ def _show_gdsf(component, *, layer_stack=None, wait=False, connectivity=None):
     )
 
 
-def _stored_cell_name(component):
+def _stored_cell_name(
+    component: _gdsf.Component | str | os.PathLike[str],
+) -> str | None:
     """`component`'s store cell name when the store holds it, else `None`."""
     if isinstance(component, (str, os.PathLike)):
         return None
@@ -206,7 +215,7 @@ def _stored_cell_name(component):
     return component.cell_name()
 
 
-def _store_holds(key, store_path=None):
+def _store_holds(key: int, store_path: Any = None) -> bool:
     """Whether the store `store_path` (the current store when `None`) holds `key`.
 
     A component built from another library (`gf.c.*` in a project whose
@@ -232,7 +241,13 @@ def _store_holds(key, store_path=None):
         _session._restore_library_store(token)
 
 
-def _show_standalone(component, *, layer_stack=None, wait=False, connectivity=None):
+def _show_standalone(
+    component: _gdsf.Component | str | os.PathLike[str],
+    *,
+    layer_stack: Any = None,
+    wait: bool = False,
+    connectivity: Any = None,
+) -> str:
     """Open `component` in the `gdsf-viewer` binary."""
     from ._viewer_connectivity import viewer_connectivity
 
@@ -269,7 +284,7 @@ def _app_discovery_path(store_path: str | None = None) -> tuple[str, str | None]
     return os.path.join(store_path, "app.json"), library
 
 
-def _app_show_realization(cell, *, store_path: str | None = None):
+def _app_show_realization(cell: str, *, store_path: str | None = None) -> bool:
     """Ask a running host application on this project to show a stored realization.
 
     A host publishes its loopback port in `<project>/.gdsf/app.json`
@@ -301,7 +316,7 @@ def _app_show_realization(cell, *, store_path: str | None = None):
     return True
 
 
-def _mcp_tool_call(stream, name, arguments):
+def _mcp_tool_call(stream: Any, name: str, arguments: dict[str, Any]) -> Any:
     """One MCP `tools/call` over a newline-delimited JSON-RPC stream.
 
     The host serves an MCP server on the socket;
@@ -309,10 +324,10 @@ def _mcp_tool_call(stream, name, arguments):
     """
     buffer = b""
 
-    def send(message):
+    def send(message: dict[str, Any]) -> None:
         stream.sendall((json.dumps(message) + "\n").encode("utf-8"))
 
-    def receive():
+    def receive() -> Any:
         nonlocal buffer
         while b"\n" not in buffer:
             chunk = stream.recv(65536)
@@ -360,7 +375,7 @@ def _mcp_tool_call(stream, name, arguments):
     return result
 
 
-def _tool_error_message(result) -> str:
+def _tool_error_message(result: Any) -> str:
     """The text of an MCP tool-error result, else a generic refusal."""
     for block in result.get("content") or ():
         if (
@@ -372,7 +387,7 @@ def _tool_error_message(result) -> str:
     return "the host refused the call"
 
 
-def _show_matplotlib(component):
+def _show_matplotlib(component: _gdsf.Component | str | os.PathLike[str]) -> bytes:
     """The `"matplotlib"` target: render and show in a matplotlib window."""
     try:
         import matplotlib.pyplot as plt
@@ -424,14 +439,14 @@ def _viewer_binary() -> str:
 
 
 def klayout_sync(
-    component,
+    component: _gdsf.Component | str | os.PathLike[str],
     *,
-    keep_position=True,
-    lyrdb=None,
-    l2n=None,
-    technology=None,
-    file_format="gds",
-):
+    keep_position: bool = True,
+    lyrdb: str | os.PathLike[str] | None = None,
+    l2n: str | os.PathLike[str] | None = None,
+    technology: str | None = None,
+    file_format: str = "gds",
+) -> str:
     """Stream a component (or a layout path) to KLayout via Klive.
 
     Writes a `Component` to a temporary layout and sends the Klive message to
@@ -510,7 +525,9 @@ class _DisplayPng(_Png):
     a layer selector; other front ends ignore it.
     """
 
-    def _repr_png_(self):
+    _layout: dict | None
+
+    def _repr_png_(self) -> bytes:
         return bytes(self)
 
     def _repr_html_(self) -> str:
@@ -519,7 +536,9 @@ class _DisplayPng(_Png):
         encoded = base64.b64encode(self).decode("ascii")
         return f'<img src="data:image/png;base64,{encoded}" alt="layout" />'
 
-    def _repr_mimebundle_(self, include=None, exclude=None):
+    def _repr_mimebundle_(
+        self, include: Any = None, exclude: Any = None
+    ) -> dict[str, Any] | None:
         layout = getattr(self, "_layout", None)
         if layout is None:
             return None
@@ -552,20 +571,54 @@ def _layout_payload(layout: str, options: dict) -> dict | None:
     return {"gds": base64.b64encode(data).decode("ascii"), "options": dict(options)}
 
 
+@overload
 def plot(
-    component,
+    component: _gdsf.Component | str | os.PathLike[str],
     *,
-    out=None,
-    layer_views=None,
-    layer_stack=None,
-    width=None,
-    height=None,
-    pixel_size=None,
-    margin=None,
-    theme="dark",
-    depth=None,
-    show=None,
-):
+    out: None = None,
+    layer_views: Any = None,
+    layer_stack: Any = None,
+    width: float | None = None,
+    height: float | None = None,
+    pixel_size: float | None = None,
+    margin: float | None = None,
+    theme: str = "dark",
+    depth: int | None = None,
+    show: Literal[True] | None = None,
+) -> _DisplayPng: ...
+
+
+@overload
+def plot(
+    component: _gdsf.Component | str | os.PathLike[str],
+    *,
+    out: str | os.PathLike[str] | None = None,
+    layer_views: Any = None,
+    layer_stack: Any = None,
+    width: float | None = None,
+    height: float | None = None,
+    pixel_size: float | None = None,
+    margin: float | None = None,
+    theme: str = "dark",
+    depth: int | None = None,
+    show: bool | None = None,
+) -> _Png: ...
+
+
+def plot(
+    component: _gdsf.Component | str | os.PathLike[str],
+    *,
+    out: str | os.PathLike[str] | None = None,
+    layer_views: Any = None,
+    layer_stack: Any = None,
+    width: float | None = None,
+    height: float | None = None,
+    pixel_size: float | None = None,
+    margin: float | None = None,
+    theme: str = "dark",
+    depth: int | None = None,
+    show: bool | None = None,
+) -> _Png:
     """Render a component (or a `.gds` path) to PNG bytes.
 
     `gdsfactory.plot` is the headless half of viewing: it draws the layout in-process
@@ -626,7 +679,7 @@ def plot(
     return _Png(png)
 
 
-def _json_document(value) -> str:
+def _json_document(value: Any) -> str:
     """A `LayerViews`/`LayerStack` value as a JSON document string."""
     if isinstance(value, (str, os.PathLike)):
         text = os.fspath(value)
@@ -649,7 +702,7 @@ def _json_document(value) -> str:
     return json.dumps(value)
 
 
-def _resolve_stack_layer(spec):
+def _resolve_stack_layer(spec: gt.LayerSpec) -> Any:
     """Resolve named layer specs (e.g. 'VIAC') to `[layer, datatype]` via the active PDK."""
     if isinstance(spec, str):
         try:
@@ -669,7 +722,7 @@ def _resolve_stack_layer(spec):
     return spec
 
 
-def _layer_stack_json(value) -> str:
+def _layer_stack_json(value: Any) -> str:
     """Serialize a `LayerStack` as JSON with named layers resolved to `[layer, datatype]`."""
     raw = _json_document(value)
     try:

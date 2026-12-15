@@ -1,31 +1,33 @@
 """dies._helpers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import auto_rename_ports
 
 
 def _die_with_pads(
-    name,
-    floorplan,
-    size_x,
-    size_y,
-    ngratings,
-    npads,
-    grating_pitch,
-    pad_pitch,
-    grating_coupler,
-    cross_section,
-    pad_component,
-    edge_to_pad_distance,
-    edge_to_grating_distance,
-    with_loopback,
-    loopback_radius,
-    pad_port_name_top,
-    pad_port_name_bot,
+    name: str,
+    floorplan: Any,
+    size_x: float,
+    size_y: float,
+    ngratings: Any,
+    npads: Any,
+    grating_pitch: Any,
+    pad_pitch: Any,
+    grating_coupler: "gt.ComponentSpecOrComponent",
+    cross_section: gf.cross_section.CrossSectionSpec,
+    pad_component: Any,
+    edge_to_pad_distance: Any,
+    edge_to_grating_distance: Any,
+    with_loopback: Any,
+    loopback_radius: Any,
+    pad_port_name_top: Any,
+    pad_port_name_bot: Any,
     *,
-    grating_coupler_array,
-):
+    grating_coupler_array: Any,
+) -> gf.Component:
     """A floorplan with a `grating_coupler_array` on each side and pads north and
     south, the ports renamed as gdsfactory9's `auto_rename_ports`."""
     c = gf.Component(name)

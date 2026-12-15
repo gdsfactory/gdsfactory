@@ -8,13 +8,12 @@ from functools import partial
 from types import SimpleNamespace
 from typing import Any, Literal
 
+import gdsfactory as gf
+import gdsfactory.config as gdsf_config
 import kfactory as kf
 import pytest
 from hypothesis import settings
 from pytest_regressions.file_regression import FileRegressionFixture
-
-import gdsfactory as gf
-import gdsfactory.config as gdsf_config
 
 # gdsfactory10's first build (opening the store, scanning the project) can take longer
 # than hypothesis's 200 ms deadline while a later build is sub-millisecond, so a
@@ -34,7 +33,7 @@ _REPO = _SUITE.parent.parent
 _MODULE = pathlib.Path(gf.__file__).resolve().parent
 
 
-def _klayout_lyp():
+def _klayout_lyp() -> Any:
     """The KLayout layer-properties file the ported tech tests load.
 
     gdsfactory10 ships no `.lyp` (its generic tech is `gdsfactory.gpdk`), so the harness uses
@@ -47,7 +46,7 @@ def _klayout_lyp():
         import sys
 
         sys.path.insert(0, str(_REPO / "upstream"))
-        import upstream  # noqa: PLC0415
+        import upstream
 
         return upstream.root() / "generic_tech" / "klayout" / "layers.lyp"
     except Exception:

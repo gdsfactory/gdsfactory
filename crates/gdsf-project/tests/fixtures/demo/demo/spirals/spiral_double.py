@@ -1,19 +1,16 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def _spiral_archimedean(
-    min_bend_radius=10.0,
-    separation=2.0,
-    number_of_loops=3.0,
-    npoints=1000,
+    min_bend_radius: float = 10.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     return cf._spiral_archimedean(
         min_bend_radius=min_bend_radius,
         separation=separation,
@@ -25,13 +22,13 @@ def _spiral_archimedean(
 
 @gf.cell
 def spiral_double(
-    min_bend_radius=10.0,
-    separation=2.0,
-    number_of_loops=3.0,
-    npoints=1000,
+    min_bend_radius: float = 10.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    bend="bend_circular",
-):
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
+) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
     Args:

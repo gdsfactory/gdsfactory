@@ -1,19 +1,20 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["ytron_round"]
 
 
 @gf.cell
 def ytron_round(
-    rho=1.0,
-    arm_lengths=(500.0, 300.0),
-    source_length=500.0,
-    arm_widths=(200.0, 200.0),
-    theta=2.5,
-    theta_resolution=10.0,
-    layer="WG",
-):
+    rho: float = 1.0,
+    arm_lengths: tuple[float, float] = (500.0, 300.0),
+    source_length: float = 500.0,
+    arm_widths: tuple[float, float] = (200.0, 200.0),
+    theta: float = 2.5,
+    theta_resolution: float = 10.0,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Ytron structure for superconducting nanowires.
 
     McCaughan, A. N., Abebe, N. S., Zhao, Q.-Y. & Berggren, K. K.

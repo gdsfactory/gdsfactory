@@ -7,6 +7,7 @@ new: the top-level cell is a miss while its children are hits.
 """
 
 import importlib
+from typing import Any
 
 import gdsfactory as gf
 
@@ -14,17 +15,17 @@ PITCH = 500.0
 COLUMNS = 40
 
 
-def _factory(name):
+def _factory(name: Any) -> Any:
     module, function = name.rsplit(".", 1)
     return getattr(importlib.import_module(module), function)
 
 
-def _position(index):
+def _position(index: int) -> Any:
     return (index % COLUMNS) * PITCH, (index // COLUMNS) * PITCH
 
 
 @gf.cell
-def chip(children="", count=1000, variant=0):
+def chip(children: "str" = "", count: "int" = 1000, variant: "int" = 0) -> gf.Component:
     """`count` references to `children`, in a grid."""
     c = gf.Component("chip")
     factories = [_factory(name) for name in children.split(",")]

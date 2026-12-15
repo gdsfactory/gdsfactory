@@ -1,25 +1,23 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.couplers.coupler_ring import coupler_ring
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="ring-double")
 def ring_double(
-    gap=0.2,
-    gap_top=0.0,
-    gap_bot=0.0,
-    radius=10.0,
-    length_x=0.01,
-    length_y=0.01,
-    bend="bend_euler",
-    length_extension=0.0,
+    gap: float = 0.2,
+    gap_top: float | None = 0.0,
+    gap_bot: float | None = 0.0,
+    radius: float | None = 10.0,
+    length_x: float = 0.01,
+    length_y: float = 0.01,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    length_extension: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    straight="straight",
-    coupler_ring="coupler_ring",
-    coupler_ring_top=None,
-):
+    straight: gt.ComponentSpecOrComponent = "straight",
+    coupler_ring: gt.ComponentSpecOrComponent = "coupler_ring",
+    coupler_ring_top: gt.ComponentSpecOrComponent | None = None,
+) -> gf.Component:
     """Returns a double bus ring.
 
     two couplers (ct: top, cb: bottom)

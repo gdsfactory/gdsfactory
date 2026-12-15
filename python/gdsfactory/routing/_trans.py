@@ -8,6 +8,13 @@ one transform model.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeIs
+
+from gdsfactory import _gdsf
+
 # Database units of a micron: the default 1 nm grid.
 _NM = 1000
 
@@ -20,7 +27,7 @@ def _um(value: int) -> float:
     return value / _NM
 
 
-def _rotate(angle: int, x: float, y: float) -> tuple[float, float]:
+def _rotate(angle: int, x: int, y: int) -> tuple[int, int]:
     """Rotate a vector by `angle` quarter turns counter-clockwise."""
     angle %= 4
     if angle == 0:
@@ -37,7 +44,7 @@ class _Trans:
 
     __slots__ = ("x", "y", "angle")
 
-    def __init__(self, x: int = 0, y: int = 0, angle: int = 0):
+    def __init__(self, x: int = 0, y: int = 0, angle: int = 0) -> None:
         self.x = int(x)
         self.y = int(y)
         self.angle = angle % 4
@@ -48,7 +55,7 @@ class _Trans:
     def disp(self) -> tuple[int, int]:
         return (self.x, self.y)
 
-    def __mul__(self, other):
+    def __mul__(self, other: Any) -> Any:
         if isinstance(other, _Trans):
             x, y = _rotate(self.angle, other.x, other.y)
             return _Trans(self.x + x, self.y + y, (self.angle + other.angle) % 4)
@@ -65,10 +72,16 @@ class _Trans:
         return _rotate(self.angle, vector[0], vector[1])
 
 
-def _trans_of(port) -> _Trans:
+def _is_placement_port(
+    value: _gdsf.Port | tuple[float, float, float],
+) -> TypeIs[_gdsf.Port]:
+    return hasattr(value, "x") and hasattr(value, "y")
+
+
+def _trans_of(port: _gdsf.Port | _Trans | tuple[float, float, float]) -> _Trans:
     """A port's transform in dbu: a `Port`/placement port, `(x, y, angle)`, or a `_Trans`."""
     if isinstance(port, _Trans):
         return port
-    if hasattr(port, "x") and hasattr(port, "y"):
+    if _is_placement_port(port):
         return _Trans(_dbu(port.x), _dbu(port.y), round(port.angle / 90.0) % 4)
     return _Trans(_dbu(port[0]), _dbu(port[1]), round(port[2] / 90.0) % 4)

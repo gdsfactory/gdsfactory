@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import inspect
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-
+from types import FunctionType
+from typing import Any, cast
 
 # The sole native numerical contract used by a bare declaration.
 _DEFAULT_ENGINE = "circulox"
@@ -50,15 +52,15 @@ _lock = threading.Lock()
 
 
 def model(
-    func=None,
+    func: Callable[..., Any] | None = None,
     *,
     engine: str = _DEFAULT_ENGINE,
     name: str | None = None,
-    cells=None,
-    ports=None,
-    symbol=None,
+    cells: Any = None,
+    ports: dict[str, object] | None = None,
+    symbol: Any = None,
     source: str | None = None,
-):
+) -> Any:
     """Declare a model for an engine.
 
     Use `@gdsfactory.model(engine="circulox")` or, bare, `@gdsfactory.model`. `engine` names the
@@ -86,6 +88,7 @@ def model(
         )
     if source not in (None, "voltage", "current", "optical_field"):
         raise ValueError("model source must be voltage, current or optical_field")
+    func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
     try:
         parameters = tuple(inspect.signature(func).parameters)

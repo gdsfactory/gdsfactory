@@ -1,28 +1,27 @@
 """vias.via_chain: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.vias.via import via1
-from gdsfactory.component_functions.vias.via_stack import via_stack_m2_m3
+__all__ = ["via_chain"]
 
 
 def via_chain(
-    num_vias=100,
-    cols=10,
-    via="via1",
-    contact="via_stack_m2_m3",
-    layers_bot=("M1",),
-    layers_top=("M2",),
-    offsets_top=(0,),
-    offsets_bot=(0,),
-    via_min_enclosure=1.0,
-    min_metal_spacing=1.0,
-    contact_offset=0.0,
+    num_vias: int = 100,
+    cols: int = 10,
+    via: gt.ComponentSpecOrComponent = "via1",
+    contact: gt.ComponentSpecOrComponent = "via_stack_m2_m3",
+    layers_bot: tuple[str] = ("M1",),
+    layers_top: tuple[str] = ("M2",),
+    offsets_top: tuple[float, ...] = (0,),
+    offsets_bot: tuple[float, ...] = (0,),
+    via_min_enclosure: float = 1.0,
+    min_metal_spacing: float = 1.0,
+    contact_offset: float = 0.0,
     *,
-    rectangle,
-    rectangles,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+    rectangles: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Via chain to extract via resistance.
 
     Args:

@@ -1,29 +1,36 @@
 """vias.via_stack_with_offset: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import warnings
+from collections.abc import Sequence
+from typing import Any
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.shapes.compass import compass
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.vias._helpers import _fill
 from gdsfactory.component_functions.vias.via_stack import _add_layer_ports
 
+__all__ = [
+    "via_stack_with_offset",
+    "via_stack_with_offset_m1_m3",
+    "via_stack_with_offset_ppp_m1",
+]
+
 
 def _offset_stack(
-    name,
-    size_x,
-    size_y,
-    layers,
-    vias,
-    layer_to_port_orientations=None,
-    port_orientations=(180, 90, 0, 270),
-    sizes=None,
-    layer_offsets=None,
-    offsets=None,
+    name: str,
+    size_x: float,
+    size_y: float,
+    layers: Sequence[gt.LayerSpec],
+    vias: Any,
+    layer_to_port_orientations: dict[str, list[int]] | None = None,
+    port_orientations: Sequence[int] = (180, 90, 0, 270),
+    sizes: Sequence[tuple[float, float]] | None = None,
+    layer_offsets: Sequence[float] | None = None,
+    offsets: Sequence[float] | None = None,
     *,
-    compass,
-):
+    compass: Any,
+) -> gf.Component:
     """`layers` stacked at `y0`, each a `compass` plate grown by its
     `layer_offsets` entry (positive grows, negative shrinks), joined by the
     `vias` at the same indices (`None` skips), with the layer ports of
@@ -109,16 +116,16 @@ def _offset_stack(
 
 
 def via_stack_with_offset(
-    layers=("PPP", "M1"),
-    size=(10.0, 10.0),
-    sizes=None,
-    layer_offsets=None,
-    vias=(None, "viac"),
-    offsets=None,
-    layer_to_port_orientations=None,
+    layers: Sequence[gt.LayerSpec] = ("PPP", "M1"),
+    size: tuple[float, float] = (10.0, 10.0),
+    sizes: Sequence[tuple[float, float]] | None = None,
+    layer_offsets: Sequence[float] | None = None,
+    vias: Sequence[gt.ComponentSpecOrComponent | None] = (None, "viac"),
+    offsets: Sequence[float] | None = None,
+    layer_to_port_orientations: dict[str, list[int]] | None = None,
     *,
-    compass,
-):
+    compass: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Rectangular layer transition with offset between layers.
 
     Args:
@@ -175,7 +182,9 @@ def via_stack_with_offset(
     )
 
 
-def via_stack_with_offset_ppp_m1(size=(10.0, 10.0), *, compass):
+def via_stack_with_offset_ppp_m1(
+    size: tuple[float, float] = (10.0, 10.0), *, compass: gt.ComponentSpecOrComponent
+) -> gf.Component:
     """`via_stack_with_offset` (PPP to M1).
 
     Args:
@@ -212,7 +221,9 @@ def via_stack_with_offset_ppp_m1(size=(10.0, 10.0), *, compass):
     )
 
 
-def via_stack_with_offset_m1_m3(size=(10.0, 10.0), *, compass):
+def via_stack_with_offset_m1_m3(
+    size: tuple[float, float] = (10.0, 10.0), *, compass: gt.ComponentSpecOrComponent
+) -> gf.Component:
     """`via_stack_with_offset` from M1 through M2 to MTOP.
 
     Args:

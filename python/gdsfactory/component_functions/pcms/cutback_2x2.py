@@ -3,20 +3,21 @@
 from collections import Counter
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import _coincide
 from gdsfactory.component_functions.containers._helpers import _as_component
 from gdsfactory.component_functions.pcms._helpers import _sequence
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["bendu_double", "cutback_2x2", "straight_double"]
 
 
 def bendu_double(
-    component="mmi2x2",
-    cross_section="strip",
-    bend180="bend_circular180",
-    port1="o1",
-    port2="o2",
-):
+    component: gt.ComponentSpecOrComponent = "mmi2x2",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    bend180: str = "bend_circular180",
+    port1: str = "o1",
+    port2: str = "o2",
+) -> gf.Component:
     """Returns double bend.
 
     Args:
@@ -46,13 +47,13 @@ def bendu_double(
 
 
 def straight_double(
-    component="mmi2x2",
-    cross_section="strip",
-    port1="o1",
-    port2="o2",
-    straight_length=None,
-    straight="straight",
-):
+    component: gt.ComponentSpecOrComponent = "mmi2x2",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    port1: str = "o1",
+    port2: str = "o2",
+    straight_length: float | None = None,
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Returns double straight.
 
     Args:
@@ -82,22 +83,22 @@ def straight_double(
 
 
 def cutback_2x2(
-    component="mmi2x2",
-    cols=4,
-    rows=5,
-    port1="o1",
-    port2="o2",
-    port3="o3",
-    port4="o4",
-    bend180="bend_circular180",
-    mirror=False,
-    straight_length=None,
-    cross_section="strip",
-    straight="straight",
+    component: gt.ComponentSpecOrComponent = "mmi2x2",
+    cols: int = 4,
+    rows: int = 5,
+    port1: str = "o1",
+    port2: str = "o2",
+    port3: str = "o3",
+    port4: str = "o4",
+    bend180: gt.ComponentSpecOrComponent = "bend_circular180",
+    mirror: bool = False,
+    straight_length: float | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    straight: gt.ComponentSpecOrComponent = "straight",
     *,
-    bendu_double,
-    straight_double,
-):
+    bendu_double: gt.ComponentSpecOrComponent,
+    straight_double: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a daisy chain of splitters for measuring their loss.
 
     Args:

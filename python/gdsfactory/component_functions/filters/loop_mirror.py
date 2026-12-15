@@ -1,15 +1,18 @@
 """filters.loop_mirror: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory import routing
-
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
 from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["loop_mirror"]
 
 
-def loop_mirror(component="mmi1x2", bend90="bend_euler", cross_section="strip"):
+def loop_mirror(
+    component: gt.ComponentSpecOrComponent = "mmi1x2",
+    bend90: gt.ComponentSpecOrComponent = "bend_euler",
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """Returns Sagnac loop_mirror.
 
     Args:

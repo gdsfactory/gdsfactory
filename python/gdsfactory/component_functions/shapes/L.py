@@ -1,12 +1,19 @@
 """shapes.L: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions._geometry import electrical_port
 from gdsfactory.component_functions.layers import get_layer
 
+__all__ = ["L"]
 
-def L(width=1.0, size=(10.0, 20.0), layer="MTOP", port_type="electrical"):
+
+def L(
+    width: float = 1.0,
+    size: tuple[float, float] = (10.0, 20.0),
+    layer: gt.LayerSpec = "MTOP",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Generates an 'L' geometry with ports on both ends.
 
     Based on phidl.

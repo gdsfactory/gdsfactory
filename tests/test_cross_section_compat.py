@@ -6,20 +6,21 @@ The legacy carriers are accepted on the class itself and through
 
 """
 
-import pytest
+import pathlib
 
 import gdsfactory as gf
+import pytest
 from gdsfactory._migration import GdsfDeprecationWarning, GdsfDivergenceWarning
 from gdsfactory._session import _store
 
 
-def test_top_level_carriers(tmp_path):
+def test_top_level_carriers(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     assert gf.cross_section.Section is gf.Section
     assert gf.cross_section.ComponentAlongPath is gf.ComponentAlongPath
 
 
-def test_legacy_section_constructor(tmp_path):
+def test_legacy_section_constructor(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     section = gf.Section(width=0.5, offset=0.0, layer="WG")
     with pytest.warns(GdsfDeprecationWarning):
@@ -38,7 +39,7 @@ def test_legacy_section_constructor(tmp_path):
     assert xs3.bands() == xs.bands()
 
 
-def test_legacy_section_relocations_warn(tmp_path):
+def test_legacy_section_relocations_warn(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     section = gf.Section(width=0.5, layer="WG", port_names=("o1", "o2"), simplify=1e-3)
     with pytest.warns(GdsfDeprecationWarning) as caught:
@@ -53,7 +54,7 @@ def test_legacy_section_relocations_warn(tmp_path):
     assert "Section.simplify" in " ".join(str(w.message) for w in caught)
 
 
-def test_cladding_simplify_lands_on_the_cladding_bands(tmp_path):
+def test_cladding_simplify_lands_on_the_cladding_bands(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     xs = gf.cross_section.cross_section(
         width=0.5,
@@ -73,7 +74,7 @@ def test_cladding_simplify_lands_on_the_cladding_bands(tmp_path):
         )
 
 
-def test_simplify_slab_lands_on_the_slab(tmp_path):
+def test_simplify_slab_lands_on_the_slab(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     xs = gf.cross_section.rib_with_trenches(simplify_slab=0.02)
     ((band, tolerance),) = xs.simplify
@@ -83,21 +84,21 @@ def test_simplify_slab_lands_on_the_slab(tmp_path):
     assert gf.cross_section.rib2().simplify == [(1, 0.05)]
 
 
-def test_simplify_survives_with_width(tmp_path):
+def test_simplify_survives_with_width(tmp_path: pathlib.Path) -> None:
     from gdsfactory.cross_section.utils import with_width
 
     gf.open_store(str(tmp_path / "store.gdsf"))
     assert with_width(gf.cross_section.rib(), 0.8).simplify == [(1, 0.05)]
 
 
-def test_simplify_names_a_real_band():
+def test_simplify_names_a_real_band() -> None:
     with pytest.raises(ValueError, match="simplify names band 3"):
         gf.CrossSection(
             "x", [((1, 0), -0.25, 0.25)], domain="optical", simplify=[(3, 0.01)]
         )
 
 
-def test_legacy_ignored_arguments_warn(tmp_path):
+def test_legacy_ignored_arguments_warn(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with pytest.warns(GdsfDivergenceWarning):
         gf.cross_section.cross_section(
@@ -109,7 +110,7 @@ def test_legacy_ignored_arguments_warn(tmp_path):
         gf.CrossSection(sections=(((1, 0), -0.25, 0.25),), radius=10.0)
 
 
-def test_bbox_and_insets_point_at_their_alternatives(tmp_path):
+def test_bbox_and_insets_point_at_their_alternatives(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
     with pytest.warns(GdsfDivergenceWarning, match="add_padding"):
         gf.cross_section.strip(bbox_layers=((68, 0),), bbox_offsets=(1.0,))
@@ -119,7 +120,7 @@ def test_bbox_and_insets_point_at_their_alternatives(tmp_path):
         gf.cross_section.pn(slab_inset=1.0)
 
 
-def test_one_xsection_decorator_declares_in_the_store(tmp_path):
+def test_one_xsection_decorator_declares_in_the_store(tmp_path: pathlib.Path) -> None:
     """`gf.cross_section.xsection` is `gf.xsection`, as in gdsfactory: one
     decorator, store-declaring, and `cross_sections` reads what it registered."""
     gf.open_store(str(tmp_path / "store.gdsf"))
@@ -127,7 +128,7 @@ def test_one_xsection_decorator_declares_in_the_store(tmp_path):
     assert gf.cross_section.utils.xsection is gf.xsection
 
     @gf.cross_section.xsection(name="dedupe.strip_via_utils")
-    def strip_via_utils(width=0.5):
+    def strip_via_utils(width: float = 0.5) -> gf.CrossSection:
         return gf.CrossSection("s", [((1, 0), -width / 2, width / 2)])
 
     assert ("dedupe.strip_via_utils", "xsection") in _store().definitions()
@@ -137,7 +138,7 @@ def test_one_xsection_decorator_declares_in_the_store(tmp_path):
     assert strip_via_utils.cross_section_name in gf.cross_section.cross_sections
 
 
-def test_library_presets_are_store_factories(tmp_path):
+def test_library_presets_are_store_factories(tmp_path: pathlib.Path) -> None:
     """The presets are `@xsection` factories: registered, store-declared on use,
     and still screened by `@mirrors`."""
     gf.open_store(str(tmp_path / "store.gdsf"))

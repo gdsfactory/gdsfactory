@@ -1,25 +1,22 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.couplers.coupler import coupler_straight
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="coupler-broadband")
 def coupler_broadband(
-    w_sc=0.5,
-    gap_sc=0.2,
-    w_top=0.6,
-    gap_pc=0.3,
-    legnth_taper=1.0,
-    length_coupler_straight=12.4,
-    lenght_coupler_big_gap=4.7,
-    radius=10.0,
+    w_sc: float = 0.5,
+    gap_sc: float = 0.2,
+    w_top: float = 0.6,
+    gap_pc: float = 0.3,
+    legnth_taper: float = 1.0,
+    length_coupler_straight: float = 12.4,
+    lenght_coupler_big_gap: float = 4.7,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    bend="bend_euler",
-    coupler_straight="coupler_straight",
-):
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    coupler_straight: gt.ComponentSpecOrComponent = "coupler_straight",
+) -> gf.Component:
     """Returns broadband coupler component.
 
     <https://docs.flexcompute.com/projects/tidy3d/en/latest/notebooks/BroadbandDirectionalCoupler.html>

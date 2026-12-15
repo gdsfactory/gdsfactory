@@ -1,8 +1,7 @@
 from collections.abc import Callable
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def test_interdigital_capacitor_defaults_to_electrical_ports_on_metal() -> None:

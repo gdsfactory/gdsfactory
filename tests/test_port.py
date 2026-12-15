@@ -1,9 +1,8 @@
 from __future__ import annotations
 
+import gdsfactory as gf
 import pytest
 from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 
 
 def test_get_ports_sort_clockwise() -> None:

@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
-from gdsfactory._migration import MirrorAdded, MirrorReview, MirrorTypeDivergence
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Annotated
+
+from gdsfactory import _gdsf
+from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Callable, Sequence
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import (
@@ -25,14 +30,50 @@ if TYPE_CHECKING:
 
 import csv
 import warnings
-
 from functools import partial
 from typing import Any, TypedDict
 
 import numpy as np
 
-from gdsfactory._migration import mirrors
 from gdsfactory._gdsf import Port
+from gdsfactory._migration import mirrors
+
+__all__ = [
+    "Port",
+    "PortKwargs",
+    "PortNotOnGridError",
+    "PortOrientationError",
+    "PortTypeError",
+    "auto_rename_ports",
+    "auto_rename_ports_counter_clockwise",
+    "auto_rename_ports_electrical",
+    "auto_rename_ports_layer_orientation",
+    "auto_rename_ports_orientation",
+    "core_port",
+    "csv2port",
+    "deco_rename_ports",
+    "flipped",
+    "get_port_definitions",
+    "get_ports_facing",
+    "get_ports_list",
+    "map_ports_layer_to_orientation",
+    "map_ports_to_orientation_ccw",
+    "map_ports_to_orientation_cw",
+    "move_copy",
+    "port_array",
+    "pprint_ports",
+    "read_port_markers",
+    "rename_ports_by_orientation",
+    "select_ports",
+    "select_ports_electrical",
+    "select_ports_list",
+    "select_ports_optical",
+    "select_ports_placement",
+    "sort_ports_clockwise",
+    "sort_ports_counter_clockwise",
+    "to_dict",
+    "valid_error_types",
+]
 
 
 class PortKwargs(TypedDict, total=False):
@@ -130,6 +171,7 @@ def select_ports(
         selected = [port for port in selected if port.port_type == port_type]
     if layer is not None:
         import warnings
+
         from gdsfactory import get_layer
         from gdsfactory._migration import GdsfDeprecationWarning
 
@@ -146,6 +188,7 @@ def select_ports(
         ]
     if layers_excluded:
         import warnings
+
         from gdsfactory import get_layer
         from gdsfactory._migration import GdsfDeprecationWarning
 
@@ -169,7 +212,11 @@ def select_ports(
     return selected
 
 
-def _select_by_cross_section(ports, cross_section=None, **kwargs):
+def _select_by_cross_section(
+    ports: list[_gdsf.Port],
+    cross_section: gt.CrossSectionSpec | None = None,
+    **kwargs: Any,
+) -> Any:
     """`select_ports` then filter by cross-section name, if given.
 
     The `select_ports_optical`/`_electrical`/`_placement` partials select by
@@ -200,7 +247,7 @@ select_ports_placement = partial(_select_by_cross_section, port_type="placement"
 """The placement ports, as gdsfactory's `partial(select_ports, port_type="placement")`."""
 
 
-def _renamed_copy(component, renames):
+def _renamed_copy(component: _gdsf.Component, renames: Any) -> _gdsf.Component:
     """A copy of `component` with ports renamed by `{original: new}`.
 
     gdsfactory10 ports are read-only views, so a renamer returns a
@@ -228,21 +275,23 @@ class _RenamedPort:
 
     __slots__ = ("port", "name", "name_original")
 
-    def __init__(self, port):
+    def __init__(self, port: _gdsf.Port) -> None:
         self.port = port
         self.name = port.name
         self.name_original = port.name
 
-    def __getattr__(self, attribute):
+    def __getattr__(self, attribute: str) -> Any:
         return getattr(self.port, attribute)
 
 
-def _direction_ports(ports):
+def _direction_ports(ports: list[_gdsf.Port]) -> dict[str, list[_RenamedPort]]:
     """`{"E"|"N"|"W"|"S": [_RenamedPort, ...]}`, as gdsfactory9's renamers bucket them."""
     return _orientation_buckets([_RenamedPort(port) for port in ports])
 
 
-def _rename_mapping(ports, function, **kwargs):
+def _rename_mapping(
+    ports: list[_gdsf.Port], function: Callable[..., Any], **kwargs: Any
+) -> dict[str, str]:
     """`{original: new}` from `function(direction_ports, **kwargs)`, as
     gdsfactory9's renamers name the ports, without mutating a port."""
     direction_ports = _direction_ports(ports)
@@ -251,7 +300,9 @@ def _rename_mapping(ports, function, **kwargs):
     return {port.name_original: port.name for port in renamed}
 
 
-def _rename_ports_facing_side(direction_ports, prefix=""):
+def _rename_ports_facing_side(
+    direction_ports: dict[str, list[_RenamedPort]], prefix: str = ""
+) -> None:
     """Renames ports clockwise (gdsfactory9's)."""
     for direction, list_ports in list(direction_ports.items()):
         if direction in ["E", "W"]:
@@ -268,7 +319,9 @@ def _rename_ports_facing_side(direction_ports, prefix=""):
             p.name = prefix + direction + str(i)
 
 
-def _rename_ports_facing_side_ccw(direction_ports, prefix=""):
+def _rename_ports_facing_side_ccw(
+    direction_ports: dict[str, list[_RenamedPort]], prefix: str = ""
+) -> None:
     """Renames ports counter-clockwise (gdsfactory9's)."""
     for direction, list_ports in list(direction_ports.items()):
         if direction in ["E", "W"]:
@@ -285,7 +338,9 @@ def _rename_ports_facing_side_ccw(direction_ports, prefix=""):
             p.name = prefix + direction + str(i)
 
 
-def _rename_ports_counter_clockwise(direction_ports, prefix=""):
+def _rename_ports_counter_clockwise(
+    direction_ports: dict[str, list[_RenamedPort]], prefix: str = ""
+) -> None:
     """Renames ports counter-clockwise from the bottom right (gdsfactory9's)."""
     east_ports = direction_ports["E"]
     east_ports.sort(key=lambda p: +p.y)  # sort south to north
@@ -305,7 +360,9 @@ def _rename_ports_counter_clockwise(direction_ports, prefix=""):
         p.name = f"{prefix}{i + 1}" if prefix else f"{i + 1}"
 
 
-def _rename_ports_clockwise(direction_ports, prefix=""):
+def _rename_ports_clockwise(
+    direction_ports: dict[str, list[_RenamedPort]], prefix: str = ""
+) -> None:
     """Renames ports clockwise from the bottom left corner (gdsfactory9's)."""
     east_ports = direction_ports["E"]
     east_ports.sort(key=lambda p: -p.y)  # sort north to south
@@ -325,7 +382,9 @@ def _rename_ports_clockwise(direction_ports, prefix=""):
         p.name = f"{prefix}{i + 1}" if prefix else f"{i + 1}"
 
 
-def _rename_ports_clockwise_top_right(direction_ports, prefix=""):
+def _rename_ports_clockwise_top_right(
+    direction_ports: dict[str, list[_RenamedPort]], prefix: str = ""
+) -> None:
     """Renames ports clockwise from the top right corner (gdsfactory9's)."""
     east_ports = direction_ports["E"]
     east_ports.sort(key=lambda p: -p.y)  # sort north to south
@@ -345,21 +404,26 @@ def _rename_ports_clockwise_top_right(direction_ports, prefix=""):
         p.name = f"{prefix}{i + 1}" if prefix else f"{i + 1}"
 
 
-def _layer_tuple(layer):
+def _layer_tuple(layer: gt.LayerSpec) -> tuple[int, int]:
     from gdsfactory import get_layer
 
     return tuple(get_layer(layer))
 
 
-def _filters(**kwargs):
+def _filters(**kwargs: Any) -> dict[str, Any]:
     """The `select_ports` criteria actually given (gdsfactory9 forwards only
     what its caller passed, so a custom selector never sees the rest)."""
     return {name: value for name, value in kwargs.items() if value is not None}
 
 
 def _selected_renames(
-    component, select_ports, function, prefix, layers_excluded=None, **kwargs
-):
+    component: _gdsf.Component,
+    select_ports: Any,
+    function: Callable[..., Any],
+    prefix: str,
+    layers_excluded: Any = None,
+    **kwargs: Any,
+) -> dict[str, str]:
     """`{original: new}` for `rename_ports_by_orientation`'s selection."""
     if select_ports is None:
         select_ports = globals()["select_ports"]
@@ -381,7 +445,7 @@ def _selected_renames(
 def rename_ports_by_orientation(
     component: Component,
     layers_excluded: LayerSpecs | None = None,
-    select_ports: SelectPorts = None,
+    select_ports: SelectPorts | None = None,
     function: Callable[..., None] = _rename_ports_facing_side,
     prefix: str = "o",
     layer: Annotated[LayerSpec | None, MirrorAdded] = None,
@@ -444,7 +508,9 @@ def rename_ports_by_orientation(
     return _renamed_copy(component, renames)
 
 
-def _select_ports_optical_or_unspecified(ports, **kwargs):
+def _select_ports_optical_or_unspecified(
+    ports: list[_gdsf.Port], **kwargs: Any
+) -> list[Any]:
     """`select_ports_optical`, counting an `unspecified` port as optical."""
     return [
         port
@@ -569,13 +635,13 @@ auto_rename_ports_orientation = partial(
 """`auto_rename_ports` by orientation, as gdsfactory's."""
 
 
-def _layer_prefix(layer, port):
+def _layer_prefix(layer: gt.LayerSpec, port: _gdsf.Port) -> str:
     if layer is None:
         return f"{port.cross_section_name}_"
     return f"{layer[0]}_{layer[1]}_"
 
 
-def _renames_by_layer(ports, function):
+def _renames_by_layer(ports: list[_gdsf.Port], function: Callable[..., Any]) -> Any:
     """`{original: new}` named per layer, `function` prefixing `<layer>_<datatype>_`."""
     by_layer: dict = {}
     for port in ports:
@@ -701,7 +767,7 @@ def deco_rename_ports(component_factory: ComponentFactory) -> ComponentFactory:
     import functools
 
     @functools.wraps(component_factory)
-    def auto_named_component_factory(*args, **kwargs):
+    def auto_named_component_factory(*args: Any, **kwargs: Any) -> Any:
         return auto_rename_ports(component_factory(*args, **kwargs))
 
     return auto_named_component_factory
@@ -807,7 +873,7 @@ def get_ports_facing(ports: Sequence[Port], direction: str = "W") -> list[Port]:
     return direction_ports[direction]
 
 
-def _orientation_buckets(ports):
+def _orientation_buckets(ports: list[_gdsf.Port]) -> Any:
     """Ports bucketed by the direction they face (E/N/W/S)."""
     buckets = {"E": [], "N": [], "W": [], "S": []}
     for port in ports:
@@ -823,7 +889,7 @@ def _orientation_buckets(ports):
     return buckets
 
 
-def _port_values(ports):
+def _port_values(ports: list[_gdsf.Port]) -> Any:
     return list(ports.values()) if isinstance(ports, dict) else list(ports)
 
 

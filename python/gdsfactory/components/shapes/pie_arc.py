@@ -1,19 +1,19 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import linspace
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["pie_arc"]
 
 
 @gf.cell
 def pie_arc(
-    radius=10.0,
-    radius_y=0.0,
-    start_angle=0.0,
-    end_angle=90.0,
-    angle_resolution=2.5,
-    layer="WG",
-):
+    radius: float = 10.0,
+    radius_y: float | None = 0.0,
+    start_angle: float = 0.0,
+    end_angle: float = 90.0,
+    angle_resolution: float = 2.5,
+    layer: gt.LayerSpec = "WG",
+) -> gf.Component:
     """Returns a pie-shaped arc (sector/wedge), centered at origin.
 
     The shape is a closed polygon from the origin along two radial lines

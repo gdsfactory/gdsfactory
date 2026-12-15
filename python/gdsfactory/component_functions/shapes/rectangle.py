@@ -1,19 +1,29 @@
 """shapes.rectangle: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
-from gdsfactory.component_functions.shapes.compass import compass
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = [
+    "grating_coupler_dual_pol_unit_cell",
+    "marker_te",
+    "marker_tm",
+    "rectangle",
+    "rectangles",
+]
 
 
 def rectangle(
-    size=(4.0, 2.0),
-    layer="WG",
-    centered=False,
-    port_type="electrical",
-    port_orientations=(180, 90, 0, -90),
+    size: tuple[float, float] = (4.0, 2.0),
+    layer: gt.LayerSpec = "WG",
+    centered: bool = False,
+    port_type: str | None = "electrical",
+    port_orientations: Sequence[int] = (180, 90, 0, -90),
     *,
-    compass,
-):
+    compass: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a rectangle.
 
     Args:
@@ -52,7 +62,15 @@ def rectangle(
     return c
 
 
-def _marker(name, size_x, size_y, layer, centered, *, rectangle):
+def _marker(
+    name: str,
+    size_x: float,
+    size_y: float,
+    layer: gt.LayerSpec,
+    centered: bool,
+    *,
+    rectangle: Any,
+) -> gf.Component:
     c = gf.Component(name)
     c.add_ports(
         (
@@ -68,7 +86,13 @@ def _marker(name, size_x, size_y, layer, centered, *, rectangle):
     return c
 
 
-def marker_te(size=(10.4, 10.4), layer="TE", centered=True, *, rectangle):
+def marker_te(
+    size: tuple[float, float] = (10.4, 10.4),
+    layer: gt.LayerSpec = "TE",
+    centered: bool = True,
+    *,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A centred square on the `TE` layer, marking a TE grating coupler.
 
     Args:
@@ -80,7 +104,13 @@ def marker_te(size=(10.4, 10.4), layer="TE", centered=True, *, rectangle):
     return _marker("marker_te", size_x, size_y, layer, centered, rectangle=rectangle)
 
 
-def marker_tm(size=(10.4, 10.4), layer="TM", centered=True, *, rectangle):
+def marker_tm(
+    size: tuple[float, float] = (10.4, 10.4),
+    layer: gt.LayerSpec = "TM",
+    centered: bool = True,
+    *,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """A centred square on the `TM` layer, marking a TM grating coupler.
 
     Args:
@@ -93,8 +123,12 @@ def marker_tm(size=(10.4, 10.4), layer="TM", centered=True, *, rectangle):
 
 
 def grating_coupler_dual_pol_unit_cell(
-    size=(0.3, 0.3), layer="SLAB150", centered=True, *, rectangle
-):
+    size: tuple[float, float] = (0.3, 0.3),
+    layer: gt.LayerSpec = "SLAB150",
+    centered: bool = True,
+    *,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """One cell of a dual-polarization grating: a centred `rectangle` with no
     ports.
 
@@ -112,13 +146,13 @@ def grating_coupler_dual_pol_unit_cell(
 
 
 def rectangles(
-    size=(4.0, 2.0),
-    offsets=(0.0, 0.0),
-    layers=("WG", "SLAB150"),
-    centered=True,
+    size: tuple[float, float] = (4.0, 2.0),
+    offsets: Sequence[float] | None = (0.0, 0.0),
+    layers: Sequence[gt.LayerSpec] = ("WG", "SLAB150"),
+    centered: bool = True,
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns overimposed rectangles.
 
     Args:

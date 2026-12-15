@@ -16,13 +16,23 @@ import pathlib
 import re
 from enum import Enum
 from keyword import iskeyword
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 
-from typing import Annotated
-
 from gdsfactory._migration import MirrorTypeDivergence, mirrors
+
+__all__ = [
+    "DEFAULT_SERIALIZATION_MAX_DIGITS",
+    "NOISE_SIGNIFICANT_DIGITS",
+    "clean_dict",
+    "clean_value_json",
+    "clean_value_name",
+    "clean_value_partial",
+    "complex_encoder",
+    "get_hash",
+    "get_string",
+]
 
 DEFAULT_SERIALIZATION_MAX_DIGITS = 3
 
@@ -371,7 +381,7 @@ def get_string(value: Any) -> str:
     """
     import numpy as np
 
-    def default(obj):
+    def default(obj: Any) -> Any:
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         return clean_value_name(obj)

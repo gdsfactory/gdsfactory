@@ -1,9 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.write_cells import (
     get_import_gds_script,
     get_script,

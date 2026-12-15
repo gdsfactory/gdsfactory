@@ -1,20 +1,21 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions.shapes.compass import compass
-from gdsfactory.component_functions.vias.via_stack import via_stack_heater_mtop
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def resistance_sheet(
-    width=10.0,
-    layers=("HEATER",),
-    layer_offsets=(0, 0.2),
-    pad="via_stack_heater_mtop",
-    pad_size=(50.0, 50.0),
-    pad_pitch=100.0,
-    ohms_per_square=None,
-    pad_port_name="e4",
-):
+    width: float = 10.0,
+    layers: Sequence[gt.LayerSpec] = ("HEATER",),
+    layer_offsets: Sequence[float] = (0, 0.2),
+    pad: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+    pad_size: tuple[float, float] = (50.0, 50.0),
+    pad_pitch: float = 100.0,
+    ohms_per_square: float | None = None,
+    pad_port_name: str = "e4",
+) -> gf.Component:
     """Returns Sheet resistance.
 
     keeps connectivity for pads and first layer in layers

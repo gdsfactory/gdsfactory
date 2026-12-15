@@ -1,21 +1,22 @@
 """rings.ring_single_bend_coupler: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["coupler_bend", "coupler_ring_bend", "ring_single_bend_coupler"]
 
 
 def coupler_bend(
-    radius=0.0,
-    coupler_gap=0.2,
-    coupling_angle_coverage=120.0,
-    cross_section_inner="strip",
-    cross_section_outer="strip",
-    bend="bend_circular_all_angle",
-    bend_output="bend_euler",
-):
+    radius: float | None = 0.0,
+    coupler_gap: float = 0.2,
+    coupling_angle_coverage: float = 120.0,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_circular_all_angle",
+    bend_output: gt.ComponentSpecOrComponent = "bend_euler",
+) -> gf.Component:
     """Compact curved coupler with bezier escape.
 
     TODO: fix for euler bends.
@@ -84,18 +85,18 @@ def coupler_bend(
 
 
 def coupler_ring_bend(
-    radius=0.0,
-    coupler_gap=0.2,
-    coupling_angle_coverage=90.0,
-    length_x=0.0,
-    cross_section_inner="strip",
-    cross_section_outer="strip",
-    bend="bend_circular_all_angle",
-    bend_output="bend_euler",
-    straight="straight",
+    radius: float | None = 0.0,
+    coupler_gap: float = 0.2,
+    coupling_angle_coverage: float = 90.0,
+    length_x: float = 0.0,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_circular_all_angle",
+    bend_output: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
     *,
-    coupler_bend,
-):
+    coupler_bend: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Two back-to-back coupler_bend.
 
     Args:
@@ -150,20 +151,20 @@ def coupler_ring_bend(
 
 
 def ring_single_bend_coupler(
-    radius=5.0,
-    gap=0.2,
-    coupling_angle_coverage=180.0,
-    bend_all_angle="bend_circular_all_angle",
-    bend="bend_circular",
-    bend_output="bend_euler",
-    length_x=0.6,
-    length_y=0.6,
-    cross_section_inner="strip",
-    cross_section_outer="strip",
+    radius: float = 5.0,
+    gap: float = 0.2,
+    coupling_angle_coverage: float = 180.0,
+    bend_all_angle: str = "bend_circular_all_angle",
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
+    bend_output: gt.ComponentSpecOrComponent = "bend_euler",
+    length_x: float = 0.6,
+    length_y: float = 0.6,
+    cross_section_inner: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_outer: gf.cross_section.CrossSectionSpec = "strip",
     *,
-    coupler_ring_bend,
-    straight,
-):
+    coupler_ring_bend: gt.ComponentSpecOrComponent,
+    straight: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns ring with curved coupler.
 
     TODO: enable euler bends.

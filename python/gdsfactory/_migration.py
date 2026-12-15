@@ -36,10 +36,10 @@ kept in the callable's own signature for compatibility.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import functools
 import inspect
 import warnings
+from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
 __all__ = [

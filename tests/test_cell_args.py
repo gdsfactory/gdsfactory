@@ -4,33 +4,36 @@ Expected values are gdsfactory 9.51's, from running the same cells there.
 Runs under `just python-test`.
 """
 
+import pathlib
 import warnings
-
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 
 
 @pytest.fixture(autouse=True)
-def _store(tmp_path):
+def _store(tmp_path: pathlib.Path) -> None:
     gf.open_store(str(tmp_path / "store.gdsf"))
 
 
-def _two_ports(component, first="o1", second="o2"):
+def _two_ports(
+    component: gf.Component, first: str = "o1", second: str = "o2"
+) -> gf.Component:
     component.add_port(first, center=(0, 0), width=1, orientation=180, layer=(1, 0))
     component.add_port(second, center=(10, 0), width=1, orientation=0, layer=(1, 0))
     return component
 
 
-def test_post_process_runs_in_order():
+def test_post_process_runs_in_order() -> None:
     order = []
 
-    def first(c):
+    def first(c: gf.Component) -> None:
         order.append("first")
         c.info["pp"] = "first"
         c.add_polygon([(0, 0), (1, 0), (1, 1)], layer=(2, 0))
 
-    def second(c):
+    def second(c: gf.Component) -> None:
         order.append("second")
         c.info["pp"] = "second"
 
@@ -44,7 +47,7 @@ def test_post_process_runs_in_order():
     assert len(c.get_polygons()) == 1
 
 
-def test_post_process_runs_once_per_build():
+def test_post_process_runs_once_per_build() -> None:
     calls = []
 
     @gf.cell(post_process=[calls.append])
@@ -57,7 +60,7 @@ def test_post_process_runs_once_per_build():
     assert len(calls) == 2
 
 
-def test_duplicate_port_names_raise():
+def test_duplicate_port_names_raise() -> None:
     @gf.cell
     def duplicated() -> gf.Component:
         return _two_ports(gf.Component(), "o1", "o1")
@@ -66,7 +69,7 @@ def test_duplicate_port_names_raise():
         duplicated()
 
 
-def test_check_ports_false_keeps_duplicate_port_names():
+def test_check_ports_false_keeps_duplicate_port_names() -> None:
     @gf.cell(check_ports=False)
     def duplicated() -> gf.Component:
         return _two_ports(gf.Component(), "o1", "o1")
@@ -74,7 +77,7 @@ def test_check_ports_false_keeps_duplicate_port_names():
     assert [p.name for p in duplicated().ports] == ["o1", "o1"]
 
 
-def test_ports_definition_matching_passes():
+def test_ports_definition_matching_passes() -> None:
     @gf.cell(ports={"left": ["o1"], "right": ["o2"]})
     def declared() -> gf.Component:
         return _two_ports(gf.Component())
@@ -82,7 +85,7 @@ def test_ports_definition_matching_passes():
     assert [p.name for p in declared().ports] == ["o1", "o2"]
 
 
-def test_ports_definition_on_the_wrong_side_raises():
+def test_ports_definition_on_the_wrong_side_raises() -> None:
     @gf.cell(ports={"left": ["o2"], "right": ["o1"]})
     def swapped() -> gf.Component:
         return _two_ports(gf.Component())
@@ -91,7 +94,7 @@ def test_ports_definition_on_the_wrong_side_raises():
         swapped()
 
 
-def test_ports_definition_without_check_ports_checks_names_only():
+def test_ports_definition_without_check_ports_checks_names_only() -> None:
     @gf.cell(ports={"left": ["o2"], "right": ["o1"]}, check_ports=False)
     def swapped() -> gf.Component:
         return _two_ports(gf.Component())
@@ -99,7 +102,7 @@ def test_ports_definition_without_check_ports_checks_names_only():
     assert [p.name for p in swapped().ports] == ["o1", "o2"]
 
 
-def test_ports_definition_with_a_wrong_count_raises():
+def test_ports_definition_with_a_wrong_count_raises() -> None:
     @gf.cell(ports={"left": ["o1"]})
     def extra() -> gf.Component:
         return _two_ports(gf.Component())
@@ -108,7 +111,7 @@ def test_ports_definition_with_a_wrong_count_raises():
         extra()
 
 
-def test_honoured_arguments_do_not_warn():
+def test_honoured_arguments_do_not_warn() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
@@ -123,7 +126,7 @@ def test_honoured_arguments_do_not_warn():
     assert [str(w.message) for w in caught] == []
 
 
-def test_tags_none_is_no_tags():
+def test_tags_none_is_no_tags() -> None:
     @gf.cell(tags=None)
     def untagged() -> gf.Component:
         return gf.Component()
@@ -132,7 +135,7 @@ def test_tags_none_is_no_tags():
     assert untagged() is not None
 
 
-def test_register_factory_false_builds():
+def test_register_factory_false_builds() -> None:
     @gf.cell(register_factory=False)
     def unregistered(a: int = 1) -> gf.Component:
         c = gf.Component()
@@ -142,7 +145,7 @@ def test_register_factory_false_builds():
     assert unregistered() is not unregistered(a=2)
 
 
-def test_vcell_is_cell_with_a_warning():
+def test_vcell_is_cell_with_a_warning() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
@@ -164,7 +167,7 @@ def test_vcell_is_cell_with_a_warning():
     assert bare() is not None
 
 
-def test_schematic_cell_forwards_its_arguments():
+def test_schematic_cell_forwards_its_arguments() -> None:
     @gf.schematic_cell(basename="renamed_schematic")
     def drawn() -> gf.Component:
         return gf.Component()
@@ -173,7 +176,7 @@ def test_schematic_cell_forwards_its_arguments():
     assert drawn.cell_name.endswith(".renamed_schematic")
 
 
-def test_cell_with_module_name_forwards_its_arguments():
+def test_cell_with_module_name_forwards_its_arguments() -> None:
     @gf.cell_with_module_name(tags=("t",))
     def qualified() -> gf.Component:
         return gf.Component()
@@ -181,7 +184,7 @@ def test_cell_with_module_name_forwards_its_arguments():
     assert qualified.tags == ("t",)
 
 
-def test_snap_ports_still_warns():
+def test_snap_ports_still_warns() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
 
@@ -203,7 +206,7 @@ def test_snap_ports_still_warns():
         {"schematic_function": lambda: None},
     ],
 )
-def test_removed_arguments_warn_and_are_dropped(argument):
+def test_removed_arguments_warn_and_are_dropped(argument: Any) -> None:
     (name,) = argument
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -219,7 +222,9 @@ def test_removed_arguments_warn_and_are_dropped(argument):
     assert dict(c.settings) == {"a": 3}
 
 
-def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(tmp_path):
+def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(
+    tmp_path: pathlib.Path,
+) -> None:
     # `snap_ports` is removed: the stored port keeps its exact centre, and the
     # GDS writer puts it on the database grid.
     gf.open_store(str(tmp_path / "store.gdsf"))

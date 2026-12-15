@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import pytest as _pytest
-
-
+import gdsfactory as gf
 import kfactory as kf
 import pytest
-
-import gdsfactory as gf
 from gdsfactory.get_netlist import PortCenterMatcher, SmartPortMatcher
 
 try:  # gdsfactory10's namer set and its private helpers

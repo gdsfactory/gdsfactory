@@ -1,13 +1,20 @@
 """pcms.cutback_loss: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from collections.abc import Sequence
+from typing import Any
 
-from gdsfactory.component_functions.xsections import strip
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+__all__ = ["cutback_loss_spirals"]
 
 
 def cutback_loss_spirals(
-    spiral="spiral", loss=(4.0, 7.0, 10.0), cross_section="strip", loss_dB_per_m=300
-):
+    spiral: gt.ComponentSpecOrComponent = "spiral",
+    loss: Sequence[float] = (4.0, 7.0, 10.0),
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    loss_dB_per_m: float = 300,
+) -> list[Any]:
     """Returns a list of spirals.
 
     Args:

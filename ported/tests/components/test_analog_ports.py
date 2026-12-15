@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 A_PROFILE_MODEL = (
     "decided: gdsfactory10's `CrossSection` carries no electrical kind, so a metal "

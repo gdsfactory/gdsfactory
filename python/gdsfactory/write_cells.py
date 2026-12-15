@@ -6,10 +6,11 @@ gdsfactory10 reads every cell with `gdsfactory.read_gds` and writes each with `w
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from gdsfactory.typings import PathType
 
 
@@ -141,7 +142,7 @@ def get_import_gds_script(dirpath: PathType, module: str | None = None) -> str:
     return "\n".join(script)
 
 
-def _write_each(gdspath, dirpath):
+def _write_each(gdspath: Any, dirpath: Any) -> Any:
     """Write every cell of `gdspath` into its own GDS, returning the paths."""
     from gdsfactory._gdsf import Session, read_gds, write_gds
 

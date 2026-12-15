@@ -1,18 +1,19 @@
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.containers._helpers import _as_component
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.waveguides.straight import straight
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["extend_ports_list"]
 
 
 @gf.cell
 def extend_ports_list(
-    component_spec="mmi1x2",
-    extension="straight",
-    extension_port_name="",
-    ignore_ports=(),
-):
+    component_spec: gt.ComponentSpecOrComponent = "mmi1x2",
+    extension: gt.ComponentSpecOrComponent = "straight",
+    extension_port_name: str | None = "",
+    ignore_ports: Sequence[str] = (),
+) -> gf.Component:
     """Returns a component with an extension attached to a list of ports.
 
     Args:

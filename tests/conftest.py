@@ -13,11 +13,12 @@ single-process run, which keeps the default store.
 import os
 import pathlib
 import tempfile
-
-import pytest
-from hypothesis import settings
+from collections.abc import Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
+from hypothesis import settings
 
 # gdsfactory10's first build (opening the store, scanning the project) can take longer
 # than hypothesis's 200 ms deadline while a later build is sub-millisecond.
@@ -35,7 +36,7 @@ if _WORKER:
 
 
 @pytest.fixture(autouse=True)
-def _restore_store():
+def _restore_store() -> Iterator[Any]:
     """Restore the active store when a test opens a temporary or project store.
 
     Tests that call `gf.open_store(...)` inside a temporary directory with a

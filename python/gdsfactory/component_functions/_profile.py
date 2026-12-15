@@ -14,7 +14,6 @@ import warnings
 from typing import Any
 
 import gdsfactory as gf
-
 from gdsfactory._migration import GdsfDeprecationWarning
 
 __all__ = ["resolve_profile"]

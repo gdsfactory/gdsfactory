@@ -1,23 +1,21 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.couplers._helpers import snap2
-from gdsfactory.component_functions.couplers.coupler import coupler_straight
-from gdsfactory.component_functions.couplers.coupler90 import coupler90
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["coupler_ring"]
 
 
 @gf.cell(symbol="coupler-ring")
 def coupler_ring(
-    gap=0.2,
-    radius=10.0,
-    length_x=4.0,
-    length_extension=0.0,
+    gap: float = 0.2,
+    radius: float | None = 10.0,
+    length_x: float = 4.0,
+    length_extension: float | None = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_bend: gf.cross_section.CrossSectionSpec = None,
-    bend="bend_euler",
-    straight="straight",
-):
+    cross_section_bend: gf.cross_section.CrossSectionSpec | None = None,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight: gt.ComponentSpecOrComponent = "straight",
+) -> gf.Component:
     """Coupler for ring.
 
     Args:

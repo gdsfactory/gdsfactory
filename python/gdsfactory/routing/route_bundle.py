@@ -9,11 +9,17 @@ call. No multi-route type is introduced.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Sequence
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Annotated, TypedDict
+
+from gdsfactory._materializers import Spine
 from gdsfactory._migration import MirrorAdded, MirrorAlternative, MirrorTypeDivergence
 
 if TYPE_CHECKING:
     from typing import Sequence
+
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import (
         BoundingBox,
@@ -29,19 +35,27 @@ if TYPE_CHECKING:
 
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
-from typing import Any
 
 import gdsfactory as gf
 from gdsfactory._migration import mirrors
 
-from gdsfactory._materializers import Spine
-
-from .route_single import _bend_radius, _spine_between, _without_collinear, route_single
-from ._smart import route_smart
+from ._smart import _Router, route_smart
 from ._trans import _dbu, _trans_of, _um
+from .route_single import _bend_radius, _spine_between, _without_collinear, route_single
+
+__all__ = [
+    "OpticalManhattanRoute",
+    "Route",
+    "TOLERANCE",
+    "get_min_spacing",
+    "route_bundle",
+    "route_bundle_electrical",
+    "route_bundle_from_waypoints",
+]
 
 
 @dataclass(eq=False)
@@ -69,11 +83,11 @@ class Route(Spine):
         return self.points
 
     @property
-    def start_port(self):
+    def start_port(self) -> Any:
         return self.start
 
     @property
-    def end_port(self):
+    def end_port(self) -> Any:
         return self.end
 
     @property
@@ -109,18 +123,24 @@ class Route(Spine):
             )
         return 1000.0 * self.length
 
-    def __array__(self, dtype=None, copy=None):
+    def __array__(self, dtype: Any = None, copy: Any = None) -> Any:
         return np.asarray(self.points, dtype=dtype)
 
 
-def _route(port1, port2, points, cross_section=None, **attrs) -> Route:
+def _route(
+    port1: gf.Port,
+    port2: gf.Port,
+    points: np.ndarray | Sequence[tuple[float, float]],
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    **attrs: Any,
+) -> Route:
     """The `Route` of one routed pair: its port-ended spine
     with what was placed on it."""
     spine = _spine_between(port1, port2, points, cross_section)
     return Route(spine.points, spine.start, spine.end, **attrs)
 
 
-def _as_list(value) -> list:
+def _as_list(value: Any) -> list:
     if hasattr(value, "x") and hasattr(value, "y"):
         return [value]
     if (
@@ -132,14 +152,16 @@ def _as_list(value) -> list:
     return list(value)
 
 
-def _pairs(ports1, ports2) -> list[tuple]:
+def _pairs(
+    ports1: Port | Ports | list[Any], ports2: Port | Ports | list[Any] | None
+) -> list[tuple]:
     if ports2 is None:
         return [(a, b) for a, b in ports1]
     first, second = _as_list(ports1), _as_list(ports2)
     return list(zip(first, second))
 
 
-def _boxes(bboxes) -> list:
+def _boxes(bboxes: Any) -> list:
     """Obstacle boxes in µm (a `Bounds`, `((x0, y0), (x1, y1))` or
     `(x0, y0, x1, y1)`) as the planner's dbu boxes."""
     from ._smart import _Box
@@ -162,7 +184,9 @@ def _boxes(bboxes) -> list:
     return boxes
 
 
-def _angled(ports, angles, name) -> list:
+def _angled(
+    ports: list[gf.Port], angles: float | Sequence[float] | None, name: str
+) -> list:
     """Each port's transform, its exit direction overridden by `angles` (a
     single angle for every port, or one per port), as kfactory's
     `start_angles`/`end_angles`."""
@@ -181,10 +205,9 @@ def _angled(ports, angles, name) -> list:
     ]
 
 
-def _with_angle(port, angle):
+def _with_angle(port: gf.Port, angle: float) -> Any:
     """`port` leaving at `angle` (unchanged when None), keeping its centre and
     width for the lane planner."""
-    from types import SimpleNamespace
 
     if angle is None:
         return port
@@ -199,18 +222,17 @@ def _with_angle(port, angle):
     )
 
 
-def _anchor(port):
+def _anchor(port: gf.Port | tuple[float, float, float]) -> gf.Port | SimpleNamespace:
     """An `(x, y, angle)` end as a port-like value with a `center`, so the
     waypoint and steps paths read it like a `Port`."""
     if hasattr(port, "center") or hasattr(port, "ports"):
         return port
-    from types import SimpleNamespace
 
     x, y, angle = (float(v) for v in port)
     return SimpleNamespace(x=x, y=y, center=(x, y), angle=angle, orientation=angle)
 
 
-def _join_ends(given, port1, port2, radius):
+def _join_ends(given: Any, port1: gf.Port, port2: gf.Port, radius: float) -> Any:
     """One pair's spine through `given` waypoints, taken literally.
 
     A port whose leg to its nearest waypoint is axis-aligned joins it
@@ -226,10 +248,10 @@ def _join_ends(given, port1, port2, radius):
     points = [np.asarray(point, dtype=np.float64) for point in given]
     ends = [np.asarray(port.center, dtype=np.float64) for port in (port1, port2)]
 
-    def diagonal(a, b):
+    def diagonal(a: Any, b: Any) -> bool:
         return abs(a[0] - b[0]) > 1e-9 and abs(a[1] - b[1]) > 1e-9
 
-    def heading(vector):
+    def heading(vector: np.ndarray) -> float:
         return float(np.degrees(np.arctan2(vector[1], vector[0]))) % 360
 
     if len(points) > 1:
@@ -255,13 +277,18 @@ def _join_ends(given, port1, port2, radius):
     return np.vstack([*head, *points, *tail])
 
 
-def _per_port(angles, count) -> list:
+def _per_port(angles: float | Sequence[float] | None, count: int) -> list:
     if angles is None or isinstance(angles, (int, float)):
         return [angles] * count
     return list(angles)
 
 
-def _steps_waypoints(steps, waypoints, first, last):
+def _steps_waypoints(
+    steps: Any,
+    waypoints: Sequence[tuple[float, float]] | np.ndarray | None,
+    first: Any,
+    last: Any,
+) -> Any:
     """gdsfactory9's `steps` lowered to `waypoints`.
 
     Each step is a dict of `x`, `y`, `dx`, `dy`, starting from the first start
@@ -302,7 +329,7 @@ def _steps_waypoints(steps, waypoints, first, last):
     return points
 
 
-def _check_markers(show_waypoints, layer_marker) -> None:
+def _check_markers(show_waypoints: Any, layer_marker: gt.LayerSpec) -> None:
     """gdsfactory10 has no global marker layer, so `show_waypoints`
     needs an explicit `layer_marker`."""
     if show_waypoints and layer_marker is None:
@@ -311,7 +338,11 @@ def _check_markers(show_waypoints, layer_marker) -> None:
         )
 
 
-def _place_markers(component, waypoints, layer_marker) -> None:
+def _place_markers(
+    component: gf.Component,
+    waypoints: Sequence[tuple[float, float]],
+    layer_marker: gt.LayerSpec,
+) -> None:
     """A 10 µm square on `layer_marker` at each waypoint, as gdsfactory9's
     `show_waypoints`/`layer_marker`, placed once the routes are."""
     if waypoints is None or layer_marker is None:
@@ -323,7 +354,9 @@ def _place_markers(component, waypoints, layer_marker) -> None:
         marker.move((float(x), float(y)))
 
 
-def _label_lengths(component, routes, layer_label) -> None:
+def _label_lengths(
+    component: gf.Component, routes: Any, layer_label: gt.LayerSpec
+) -> None:
     """Each route's length as a label, as gdsfactory9's `layer_label`: the
     length in µm to three decimals (gdsfactory9 after 9.51.0; 9.51.0 wrote
     dbu), at the centre of the route's first instance (its start when it
@@ -387,8 +420,8 @@ def route_bundle(
     ports2: Port | Ports | list[Pin] | None = None,
     *,
     config: Annotated[Any, MirrorAdded] = None,
-    bend: ComponentSpec = None,
-    straight: ComponentSpec = None,
+    bend: ComponentSpec | None = None,
+    straight: ComponentSpec | None = None,
     cross_section: CrossSectionSpec | None = None,
     radius: float | None = None,
     start_straight_length: float = 0.0,
@@ -492,7 +525,7 @@ def route_bundle(
     """
     import warnings
 
-    from ._trans import _dbu, _trans_of, _um
+    from ._trans import _dbu, _um
 
     # gdsfactory's single-pair spelling, kept as a deprecated alias.
     if port1 is not None or port2 is not None:
@@ -511,7 +544,7 @@ def route_bundle(
 
     pairs = _pairs(ports1, ports2)
 
-    def _is_pin(end):
+    def _is_pin(end: Any) -> bool:
         return hasattr(end, "ports") and not hasattr(end, "x")
 
     # gdsfactory rejects mixing Pins and Ports.
@@ -639,7 +672,22 @@ def route_bundle(
     return spines
 
 
-def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports=False):
+class _BundlePlan(TypedDict):
+    widths: list[int]
+    bend90_radius: int
+    separation: int
+    starts: list[int]
+    ends: list[int]
+
+
+def _waypoint_lanes(
+    pairs: list[tuple[gf.Port, gf.Port]],
+    waypoints: Sequence[np.ndarray] | np.ndarray,
+    separation: float,
+    radius: float,
+    width: float | None = None,
+    sort_ports: bool = False,
+) -> Any:
     """One `(start index, end index, spine)` per pair through a shared
     `waypoints` corridor, each in its own lane (kfactory's `_route_waypoints`).
 
@@ -667,7 +715,7 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
     along = first / np.hypot(*first)
     left = _left(along)
 
-    def rank(i):
+    def rank(i: int) -> tuple[float, float]:
         center = np.asarray(pairs[i][0].center, dtype=float)
         return (-round(float(np.dot(center, left)), 3), -float(np.dot(center, along)))
 
@@ -680,7 +728,7 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
     lanes = [_offset_polyline(corridor, offset) for offset in offsets]
     middles = [lane[1:-1] if len(lane) > 2 else [lane[1]] for lane in lanes]
 
-    def heading(vector):
+    def heading(vector: np.ndarray) -> float:
         return float(np.degrees(np.arctan2(vector[1], vector[0]))) % 360
 
     heads = [
@@ -692,7 +740,7 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
         for lane, middle in zip(lanes, middles)
     ]
     count = len(pairs)
-    plan = dict(
+    plan: _BundlePlan = dict(
         widths=[_dbu(w) for w in widths],
         bend90_radius=_dbu(radius),
         separation=_dbu(separation),
@@ -715,7 +763,7 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
         )
         end_of = {router.end_index: router for router in fan_out}
 
-    def um(router):
+    def um(router: _Router) -> list[tuple[float, float]]:
         return [(_um(x), _um(y)) for x, y in router.start.pts]
 
     planned = []
@@ -734,29 +782,29 @@ def _waypoint_lanes(pairs, waypoints, separation, radius, width=None, sort_ports
 
 
 def route_bundle_from_waypoints(
-    component,
-    ports1,
-    ports2=None,
+    component: gf.Component,
+    ports1: list[gf.Port],
+    ports2: list[gf.Port] | None = None,
     *,
-    waypoints=None,
-    config=None,
-    bend=None,
-    straight=None,
-    cross_section=None,
-    radius=None,
-    start_straight_length=0.0,
-    end_straight_length=0.0,
-    separation=3.0,
-    bboxes=(),
-    sort_ports=False,
-    layer_label=None,
-    port1=None,
-    port2=None,
-    start_angles=None,
-    end_angles=None,
-    show_waypoints=False,
-    layer_marker=None,
-):
+    waypoints: Sequence[tuple[float, float]] | None = None,
+    config: dict[str, Any] | None = None,
+    bend: gt.ComponentSpecOrComponent | None = None,
+    straight: gt.ComponentSpecOrComponent | None = None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    radius: float | None = None,
+    start_straight_length: float = 0.0,
+    end_straight_length: float = 0.0,
+    separation: float = 3.0,
+    bboxes: Any = (),
+    sort_ports: bool = False,
+    layer_label: gt.LayerSpec | None = None,
+    port1: gf.Port | None = None,
+    port2: gf.Port | None = None,
+    start_angles: Any = None,
+    end_angles: Any = None,
+    show_waypoints: bool = False,
+    layer_marker: gt.LayerSpec | None = None,
+) -> Any:
     """A bundle routed through an explicit corridor.
 
     The strategy a `.pic.yml` names when its routes carry `waypoints` (gdsfactory10's
@@ -949,7 +997,7 @@ def route_bundle_electrical(
     # a given width overrides the cross-section's.
     line_width = width if width is not None else route_width
 
-    def taped(port):
+    def taped(port: gf.Port) -> Any:
         if not auto_taper or taper is None:
             return port
         port_width = getattr(port, "width", None)

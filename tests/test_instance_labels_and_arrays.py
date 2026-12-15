@@ -6,9 +6,10 @@ where a test says the behaviour is a recorded divergence.
 
 from __future__ import annotations
 
-import pytest
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory.read.from_yaml import from_yaml, make_connection, sample_mmis
 
 LABEL_INSTANCE = (206, 0)
@@ -22,7 +23,7 @@ def _labels(component: gf.Component) -> list[tuple[str, float, float]]:
     )
 
 
-def _center(port) -> tuple[float, float]:
+def _center(port: gf.Port) -> tuple[float, float]:
     return tuple(round(v, 3) for v in port.center)
 
 
@@ -51,7 +52,12 @@ def test_from_yaml_default_labels_match_gdsfactory() -> None:
 def test_from_yaml_custom_label_function() -> None:
     seen: list[str] = []
 
-    def label(component, reference, instance_name, **kwargs):
+    def label(
+        component: gf.Component,
+        reference: gf.Instance,
+        instance_name: Any,
+        **kwargs: Any,
+    ) -> None:
         seen.append(instance_name)
         component.add_label(
             text=f"x:{instance_name}", position=reference.center, layer=(1, 0)
@@ -91,7 +97,7 @@ def test_array_element_port() -> None:
 
 
 @pytest.mark.parametrize("key", [("o2", 3, 0), ("o2", 0, 2)])
-def test_array_element_port_out_of_range(key) -> None:
+def test_array_element_port_out_of_range(key: Any) -> None:
     _, a = _array_component()
     with pytest.raises(IndexError):
         a.ports[key]

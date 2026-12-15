@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
-from gdsfactory import _gdsf
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from gdsfactory._materializers import Spine
+
 import functools
 import inspect
 import json
 import sys
+from collections.abc import Callable
+from types import FunctionType
+from typing import Any, cast
+
+from gdsfactory import _gdsf
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
@@ -14,7 +23,6 @@ from gdsfactory._fingerprints import (
     _source_file,
     _source_line,
 )
-from gdsfactory._session import _build, _consume, _relative_source, _store
 from gdsfactory._params import (
     _canonical_arguments,
     _param,
@@ -22,9 +30,16 @@ from gdsfactory._params import (
     _refuse_stale_arguments,
     _require_defaults,
 )
+from gdsfactory._session import _build, _consume, _relative_source, _store
 
 
-def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
+def materializer(
+    func: Callable[..., Any] | None = None,
+    *,
+    name: str | None = None,
+    domain: str | None = None,
+    handles_junctions: Any = None,
+) -> Any:
     """Declare a routing materializer factory.
 
     The function **is** the implementation, shaped `(c, spines, **config)`: it
@@ -44,6 +59,7 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
             domain=domain,
             handles_junctions=handles_junctions,
         )
+    func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
     signature = inspect.signature(func)
@@ -79,14 +95,18 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
         )
 
     @functools.wraps(func)
-    def wrapper(c, spines, **config):
+    def wrapper(
+        c: _gdsf.Component, spines: list[Spine], **config: Any
+    ) -> _gdsf.Component:
         """The function **is** the implementation: calling it
         runs the body over `spines`, writing into `c`, and requires the route
         complete (the checked face). `.place` returns the leftovers;
         `.configure(**config)` is the factory face the store and hosts use."""
         return wrapper.place_all(c, spines, **config)
 
-    def place(c, spines, **config):
+    def place(
+        c: _gdsf.Component, spines: list[Spine], **config: Any
+    ) -> list[Spine] | None:
         """Run the body and return the leftovers (composable, partial)."""
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(c, spines, **config)
@@ -95,7 +115,9 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
         _refuse_stale_arguments(bound, qualified)
         return func(*bound.args, **bound.kwargs)
 
-    def place_all(c, spines, **config):
+    def place_all(
+        c: _gdsf.Component, spines: list[Spine], **config: Any
+    ) -> _gdsf.Component:
         """Run the body and require that every spine is placed (checked)."""
         from gdsfactory._materializers import require_placed
 
@@ -105,14 +127,14 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
 
-    def _ensure_declared(session) -> None:
+    def _ensure_declared(session: Any) -> None:
         path = session.path
         if path in declared_stores:
             return
         session.declare(qualified, "materializer", code_hash, param_specs, source_decl)
         declared_stores.add(path)
 
-    def configure(**config):
+    def configure(**config: Any) -> Any:
         """The factory face: stage the config at these
         parameters and return the configured materializer, for the store and a
         route's reference. Nothing is realized by the declaration itself."""
@@ -151,12 +173,12 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
             if domain is not None:
                 config["domain"] = domain
 
-            def lookup():
+            def lookup() -> Any:
                 return session.lookup_materializer(
                     qualified, code_hash, params, context
                 )
 
-            def run(consumed):
+            def run(consumed: Any) -> Any:
                 return config, session.stage_materializer(
                     qualified, code_hash, params, config, consumed, context
                 )
@@ -191,7 +213,7 @@ def materializer(func=None, *, name=None, domain=None, handles_junctions=None):
     return wrapper
 
 
-def _resolve_materializer(name):
+def _resolve_materializer(name: str) -> Any:
     """The declared materializer wrapper for a qualified name, importing its
     module if this process has not."""
     wrapper = _gdsf.factory(name, "materializer")
@@ -223,7 +245,13 @@ class ConfiguredMaterializer:
 
     """
 
-    def __init__(self, func, arguments, qualified, code_hash):
+    def __init__(
+        self,
+        func: Callable[..., Any],
+        arguments: dict[str, Any],
+        qualified: str,
+        code_hash: Any,
+    ) -> None:
         self._func = func
         self._arguments = arguments
         self._qualified = qualified
@@ -246,25 +274,25 @@ class ConfiguredMaterializer:
             },
         }
 
-    def _run(self, component, spines):
+    def _run(self, component: _gdsf.Component, spines: list[Spine]) -> Any:
         """The implementation as a two-argument materializer for
         `place`/`place_all`."""
         return self._func(component, spines, **self._arguments)
 
-    def place(self, component, spines):
+    def place(self, component: _gdsf.Component, spines: list[Spine]) -> Any:
         """Run over `spines`, returning the leftovers — the
         composable, **partial** face."""
         from gdsfactory._materializers import place
 
         return place(component, self._run, spines)
 
-    def place_all(self, component, spines):
+    def place_all(self, component: _gdsf.Component, spines: list[Spine]) -> Any:
         """Run over `spines`, requiring that all of them are placed — the
         **checked** face."""
         from gdsfactory._materializers import place_all
 
         return place_all(component, self._run, spines)
 
-    def __call__(self, component, spines):
+    def __call__(self, component: _gdsf.Component, spines: list[Spine]) -> Any:
         """`mat(component, spines)` is the checked `place_all` face."""
         return self.place_all(component, spines)

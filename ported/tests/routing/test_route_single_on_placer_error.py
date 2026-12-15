@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import warnings
 
+import gdsfactory as gf
 import pytest
 from kfactory.routing.generic import PlacerError
-
-import gdsfactory as gf
 
 # `on_placer_error` is kfactory's placer-error policy (and `PlacerError` its
 # exception); gdsfactory10 routes place or raise, so these are part of the layout model

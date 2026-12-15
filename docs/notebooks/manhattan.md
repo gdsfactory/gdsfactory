@@ -6,25 +6,22 @@
 
 ```gdsf
 import json
-import numpy as np
-import gdsfactory as gf
+import tempfile
 from functools import cache, partial
+from pathlib import Path
+
+import gdsfactory as gf
+import numpy as np
 from gdsfactory._materializers import (
     Spine,
-    UnplacedError,
-    chain,
-    place,
     place_all,
-    plot_spines,
+    place_bends_at_corners,
     place_crossings,
     place_sbends,
-    place_bends_at_corners,
     place_straights,
     place_tapers,
+    plot_spines,
 )
-from hashlib import md5
-import tempfile
-from pathlib import Path
 
 root = next(
     (p for p in (Path.cwd(), *Path.cwd().parents) if (p / "pyproject.toml").exists()),
@@ -36,7 +33,7 @@ store = (
     else (Path(tempfile.mkdtemp(prefix="gdsf-")) / ".gdsf")
 )
 gf.open_store(str(store))
-import gdsfactory.component_functions.xsections  # noqa: F401
+import gdsfactory.component_functions.xsections
 ```
 
 ```gdsf
@@ -47,12 +44,20 @@ def get_spine_catalogue() -> dict:
 
 ```gdsf
 def get_spine_families() -> list[str]:
-    return list(SPINES["families"])
+    return list(get_spine_catalogue()["families"])
 ```
 
 ```gdsf
-def iter_spines(*, min_length=0, max_length=100, return_condition=None):
-    def _return_condition(spine):
+from collections.abc import Iterator
+from typing import Any
+
+import gdsfactory as gf
+
+
+def iter_spines(
+    *, min_length: int = 0, max_length: int = 100, return_condition: Any = None
+) -> Iterator[Any]:
+    def _return_condition(spine: np.ndarray) -> "bool":
         if len(spine) < min_length:
             return False
         if max_length < len(spine):
@@ -68,7 +73,9 @@ def iter_spines(*, min_length=0, max_length=100, return_condition=None):
 
 
 @cache
-def get_spines(*, min_length=0, max_length=100, return_condition=None):
+def get_spines(
+    *, min_length: int = 0, max_length: int = 100, return_condition: Any = None
+) -> list[Any]:
     return list(
         iter_spines(
             min_length=min_length,
@@ -89,9 +96,9 @@ def get_spine(
     xs1: gf.CrossSection,
     xs2: gf.CrossSection,
     *,
-    min_length=0,
-    max_length=100,
-) -> np.ndarray:
+    min_length: int = 0,
+    max_length: int = 100,
+) -> "gf.Spine":
     xs1 = gf.get_cross_section(xs1)
     xs2 = gf.get_cross_section(xs2)
     points = get_spines(min_length=min_length, max_length=max_length)[index]
@@ -129,7 +136,14 @@ plot_spines(spine)
 # The *crossing adapter*: the pass asks for the cell for a given crossing
 # angle; only right angles are supported here, so it returns the built-in
 # 90-degree crossing.
-def crossing_cell(angle):
+
+from typing import Any
+
+import gdsfactory as gf
+import gdsfactory.typings as gt
+
+
+def crossing_cell(angle: float) -> "gf.Component":
     return gf.c.crossing()
 
 
@@ -138,7 +152,11 @@ def crossing_cell(angle):
 # `taper_cross_section` takes the two cross-sections directly -- width
 # tapers and rib-strip profiles alike -- and its ports carry them exactly, so
 # the adapter is almost the identity and the pass can check the join exactly.
-def cross_section_taper(xs1, xs2, length):
+def cross_section_taper(
+    xs1: "gf.CrossSection",
+    xs2: "gf.CrossSection",
+    length: float,
+) -> "gf.Component":
     return gf.c.taper_cross_section(
         cross_section1=xs1,
         cross_section2=xs2,
@@ -150,7 +168,11 @@ def cross_section_taper(xs1, xs2, length):
 # length follows from the width change, while a profile taper is given a length
 # outright. Either way it is the adapter's business, not the pass's -- the pass
 # just measures the returned cell's own length and splits the span with it.
-def strip_taper(xs1, xs2, slope):
+def strip_taper(
+    xs1: "gf.CrossSection",
+    xs2: "gf.CrossSection",
+    slope: float,
+) -> "gf.Component":
     length = abs(xs2.width - xs1.width) / slope
     return cross_section_taper(xs1, xs2, length)
 
@@ -158,7 +180,7 @@ def strip_taper(xs1, xs2, slope):
 # The *S-bend adapter*: `place_sbends` is parametric on the signed offset, and the
 # adapter owns the length (here a fixed length-per-offset "aspect"). The pass
 # measures that length back off the cell and centers it on the step.
-def s_bend(offset, aspect):
+def s_bend(offset: float, aspect: float) -> "gf.Component":
     return gf.c.bend_s(size=(aspect * abs(offset), offset))
 
 
@@ -170,18 +192,18 @@ prefer_narrower = lambda xs: -xs.width
 
 
 def place_manhattan(
-    c,
-    spine,
-    crossing,
-    sbend,
-    bend,
-    bend_reflected,
-    transition,
-    straight,
+    c: "gf.Component",
+    spine: "gf.Spine | list[gf.Spine]",
+    crossing: Any,
+    sbend: Any,
+    bend: "gf.Component",
+    bend_reflected: Any,
+    transition: Any,
+    straight: "gt.ComponentFactory",
     *,
-    max_offset,
-    prefer=prefer_narrower,
-):
+    max_offset: Any,
+    prefer: Any = prefer_narrower,
+) -> "list[gf.Spine]":
     # Pass 0 -- crossings. The one multi-spine pass, and it runs first: it
     # claims every place two routes cross and raises if one cannot be placed.
     leftover = place_crossings(c, spine, crossing)
@@ -204,7 +226,14 @@ def place_manhattan(
 ```
 
 ```gdsf
-def bend_and_straight(c, spines, radius: float = 10.0):
+from typing import Any
+
+import gdsfactory as gf
+
+
+def bend_and_straight(
+    c: "gf.Component", spines: "gf.Spine | list[gf.Spine]", radius: float = 10.0
+) -> "list[gf.Spine]":
     """A bend per 90-degree corner and a straight on every uniform run."""
     batch = [spines] if isinstance(spines, Spine) else list(spines)
     leftover = []

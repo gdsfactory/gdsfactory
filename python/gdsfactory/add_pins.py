@@ -6,10 +6,14 @@ logical pins via ``Component.add_pin`` / ``create_pin``.
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Annotated
+
+from gdsfactory import _gdsf
 from gdsfactory._migration import MirrorRemoved, MirrorTypeDivergence
 
 if TYPE_CHECKING:
+    import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
     from gdsfactory.component import Instance
     from gdsfactory.typings import InstanceOrVInstance, LayerSpec, LayerSpecs, Port
@@ -37,12 +41,12 @@ nm = 1e-3
 """One nanometer, in the micron units gdsfactory10 geometry uses."""
 
 
-def _rotate(vector, rotation_matrix):
+def _rotate(vector: tuple[float, float], rotation_matrix: Any) -> tuple[float, float]:
     """Rotate a vector by a rotation matrix."""
     return rotation_matrix @ vector
 
 
-def _layer(component, layer):
+def _layer(component: _gdsf.Component, layer: gt.LayerSpec) -> Any:
     """A layer as a `(layer, datatype)` pair."""
     if layer is None:
         return None
@@ -51,11 +55,18 @@ def _layer(component, layer):
     return get_layer_tuple(layer)
 
 
-def _add_label(component, text, position, layer):
+def _add_label(
+    component: _gdsf.Component,
+    text: str,
+    position: tuple[float, float],
+    layer: gt.LayerSpec,
+) -> None:
     component.add_label(tuple(layer), float(position[0]), float(position[1]), str(text))
 
 
-def _rect_polygon(port, half_length, width):
+def _rect_polygon(
+    port: _gdsf.Port, half_length: Any, width: float
+) -> list[tuple[float, float]]:
     """The four corners of a rectangle centred on `port` and facing its way."""
     angle = port.orientation * np.pi / 180
     ca, sa = float(np.cos(angle)), float(np.sin(angle))
@@ -114,7 +125,7 @@ def add_bbox(
     return component
 
 
-def get_pin_triangle_polygon_tip(port):
+def get_pin_triangle_polygon_tip(port: _gdsf.Port) -> Any:
     """The triangle polygon and tip for a port, as gdsfactory9's."""
     p = port
     orientation_rad = p.orientation * (np.pi / 180)
@@ -321,7 +332,12 @@ def add_pin_path(
     _add_label(component, str(port.name), port.center, _layer(component, layer_label))
 
 
-def add_outline(component, reference=None, layer="DEVREC", **kwargs):
+def add_outline(
+    component: _gdsf.Component,
+    reference: _gdsf.Instance | None = None,
+    layer: gt.LayerSpec = "DEVREC",
+    **kwargs: Any,
+) -> None:
     """Add the device outline bbox on a layer, as gdsfactory9's."""
     from gdsfactory.add_padding import get_padding_points
 
@@ -331,13 +347,13 @@ def add_outline(component, reference=None, layer="DEVREC", **kwargs):
 
 
 def add_pins_siepic(
-    component,
-    function=add_pin_path,
-    port_type="optical",
-    layer="PORT",
-    pin_length=10 * nm,
-    **kwargs,
-):
+    component: _gdsf.Component,
+    function: Callable[..., Any] = add_pin_path,
+    port_type: str = "optical",
+    layer: gt.LayerSpec = "PORT",
+    pin_length: Any = 10 * nm,
+    **kwargs: Any,
+) -> _gdsf.Component:
     """Add SiEPIC pins to a component, as gdsfactory9's.
 
     A port whose `port_type` is set and differs from the requested one is
@@ -372,12 +388,12 @@ class AddPinFunction(Protocol):
 
 
 def add_pins(
-    component,
-    port_type=None,
-    function=add_pin_rectangle_inside,
-    skip_cross_sections=None,
-    **kwargs,
-):
+    component: _gdsf.Component,
+    port_type: str | None = None,
+    function: Callable[..., Any] = add_pin_rectangle_inside,
+    skip_cross_sections: Any = None,
+    **kwargs: Any,
+) -> None:
     """Add pin markers to a component's ports, as gdsfactory9's.
 
     A `port_type` pins only the ports of that `port_type` (a legacy type, else
@@ -548,7 +564,7 @@ def add_pins_and_outline(
         add_instance_label_function(component=component, reference=reference)
 
 
-from gdsfactory.component import container  # noqa: E402
+from gdsfactory.component import container
 
 add_pins_container = partial(container, function=add_pins)
 """`add_pins` in a container, as gdsfactory's."""

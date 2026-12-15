@@ -17,9 +17,8 @@ import pathlib
 import shutil
 import tempfile
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 DATA = pathlib.Path(__file__).parent / "data" / "mimcap_vias.gds"
 

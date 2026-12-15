@@ -27,7 +27,7 @@ def add_electrical_pads_shortest(
     pad: ComponentSpec = "pad",
     pad_port_spacing: float = 50.0,
     pad_size: Size | None = None,
-    select_ports: PortsFactory = None,
+    select_ports: PortsFactory | None = None,
     port_names: Strs | None = None,
     port_orientation: AngleInDegrees = 90,
     layer: LayerSpec = "M3",

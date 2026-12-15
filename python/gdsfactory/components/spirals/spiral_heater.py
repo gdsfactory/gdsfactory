@@ -1,33 +1,30 @@
-import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.xsections import heater_metal, npp, strip
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
 
-from gdsfactory.component_functions.spirals.spiral_heater import (
-    _centered_diff,
-    _centered_diff2,
-    _bezier,
-    _curvature,
-    _get_min_sbend_size,
-    _req_straight_len,
-)
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = [
+    "spiral_racetrack",
+    "spiral_racetrack_fixed_length",
+    "spiral_racetrack_heater_doped",
+    "spiral_racetrack_heater_metal",
+]
 
 
 @gf.cell
 def spiral_racetrack(
-    straight_length=20.0,
-    min_radius=10.0,
-    spacings=(2, 2, 3, 3, 2, 2),
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
+    straight_length: float = 20.0,
+    min_radius: float | None = 10.0,
+    spacings: Sequence[float] = (2, 2, 3, 3, 2, 2),
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_s: gf.cross_section.CrossSectionSpec = None,
-    extra_90_deg_bend=False,
-    allow_min_radius_violation=False,
-):
+    cross_section_s: gf.cross_section.CrossSectionSpec | None = None,
+    extra_90_deg_bend: bool = False,
+    allow_min_radius_violation: bool = False,
+) -> gf.Component:
     """Returns Racetrack-Spiral.
 
     Args:
@@ -63,24 +60,26 @@ def spiral_racetrack(
 
 @gf.cell
 def _electrical_straight(
-    length=10.0, cross_section: gf.cross_section.CrossSectionSpec = "npp"
-):
+    length: float = 10.0, cross_section: gf.cross_section.CrossSectionSpec = "npp"
+) -> gf.Component:
+    """A straight on an electrical profile, ports `e1` (west) and `e2` -- what
+    gdsfactory9's `straight` names its ports on a non-optical cross-section."""
     return cf._electrical_straight(length=length, cross_section=cross_section)
 
 
 @gf.cell
 def spiral_racetrack_heater_metal(
-    min_radius=10.0,
-    straight_length=30.0,
-    spacing=2.0,
-    num=8,
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
-    waveguide_cross_section="strip",
-    heater_cross_section="heater_metal",
-    via_stack="via_stack_heater_mtop",
-):
+    min_radius: float | None = 10.0,
+    straight_length: float = 30.0,
+    spacing: float = 2.0,
+    num: int = 8,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    waveguide_cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_cross_section: gf.cross_section.CrossSectionSpec = "heater_metal",
+    via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
+) -> gf.Component:
     """Returns spiral racetrack with a heater above.
 
     based on <https://doi.org/10.1364/OL.400230> .
@@ -126,16 +125,16 @@ def spiral_racetrack_heater_metal(
 
 @gf.cell
 def spiral_racetrack_heater_doped(
-    min_radius=10.0,
-    straight_length=30.0,
-    spacing=2.0,
-    num=8,
-    straight="straight",
-    bend="bend_euler",
-    bend_s="bend_s",
-    waveguide_cross_section="strip",
-    heater_cross_section="npp",
-):
+    min_radius: float | None = 10.0,
+    straight_length: float = 30.0,
+    spacing: float = 2.0,
+    num: int = 8,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
+    waveguide_cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    heater_cross_section: gf.cross_section.CrossSectionSpec = "npp",
+) -> gf.Component:
     """Returns spiral racetrack with a heater between the loops.
 
     based on <https://doi.org/10.1364/OL.400230> but with the heater between the loops.
@@ -178,17 +177,17 @@ def spiral_racetrack_heater_doped(
 
 @gf.cell
 def spiral_racetrack_fixed_length(
-    length=1000.0,
-    in_out_port_spacing=150.0,
-    n_straight_sections=8,
-    min_radius=10.0,
-    min_spacing=5.0,
-    straight="straight",
-    bend="bend_circular",
-    bend_s="bend_s",
+    length: float = 1000.0,
+    in_out_port_spacing: float = 150.0,
+    n_straight_sections: int = 8,
+    min_radius: float | None = 10.0,
+    min_spacing: float = 5.0,
+    straight: gt.ComponentSpecOrComponent = "straight",
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
+    bend_s: gt.ComponentSpecOrComponent = "bend_s",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     cross_section_s: gf.cross_section.CrossSectionSpec = "",
-):
+) -> gf.Component:
     """Returns Racetrack-Spiral with a specified total length.
 
     The input and output ports are aligned in y. This class is meant to

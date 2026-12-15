@@ -1,6 +1,5 @@
-import numpy as np
-
 import gdsfactory as gf
+import numpy as np
 from gdsfactory.routing.route_sharp import path_V
 
 

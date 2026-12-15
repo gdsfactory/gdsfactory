@@ -1,19 +1,25 @@
-import math
+from collections.abc import Sequence
+
 import gdsfactory as gf
-from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import metal_routing
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = [
+    "wire_corner",
+    "wire_corner45",
+    "wire_corner45_straight",
+    "wire_corner_sections",
+]
 
 
 @gf.cell
 def wire_corner(
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    width=None,
-    port_names=("e1", "e2"),
-    port_types=("electrical", "electrical"),
-    radius=None,
-):
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    width: float | None = None,
+    port_names: Sequence[str] = ("e1", "e2"),
+    port_types: Sequence[str] = ("electrical", "electrical"),
+    radius: float | None = None,
+) -> gf.Component:
     """Returns 45 degrees electrical corner wire.
 
     Args:
@@ -38,12 +44,12 @@ def wire_corner(
 
 @gf.cell
 def wire_corner45(
-    radius=10.0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    layer=None,
-    width=None,
-    with_corner90_ports=True,
-):
+    radius: float = 10.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    layer: gt.LayerSpec | None = None,
+    width: float | None = None,
+    with_corner90_ports: bool = True,
+) -> gf.Component:
     """Returns 90 degrees electrical corner wire.
 
     Args:
@@ -68,8 +74,9 @@ def wire_corner45(
 
 @gf.cell
 def wire_corner_sections(
-    cross_section: gf.cross_section.CrossSectionSpec = "metal_routing", port_type=None
-):
+    cross_section: gf.cross_section.CrossSectionSpec = "metal_routing",
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns 90 degrees electrical corner wire, where all cross_section sections properly represented.
 
     Works well with symmetric cross_sections, not quite ready for asymmetric.
@@ -87,8 +94,10 @@ def wire_corner_sections(
 
 @gf.cell(symbol="wire_corner")
 def wire_corner45_straight(
-    radius=0.0, cross_section: gf.cross_section.CrossSectionSpec = None, width=None
-):
+    radius: float | None = 0.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    width: float | None = None,
+) -> gf.Component:
     """Returns 45 degrees wire straight ends.
 
     Args:

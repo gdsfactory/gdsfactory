@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
+
     from gdsfactory._gdsf import Component
     from gdsfactory.typings import LayerSpec, PathType
 
@@ -14,6 +15,8 @@ if TYPE_CHECKING:
 from typing import Any
 
 from gdsfactory._migration import mirrors
+
+__all__ = ["compute_area_signed", "from_image", "from_np"]
 
 
 @mirrors("gdsfactory.read.from_np.compute_area_signed")
@@ -117,10 +120,10 @@ def from_np(
         ```
     """
     import numpy as np
+    from skimage import measure
 
     from gdsfactory import boolean
     from gdsfactory._gdsf import Component
-    from skimage import measure
 
     padded = np.pad(np.asarray(ndarray), 2)
     contours = measure.find_contours(padded, threshold)
@@ -140,7 +143,7 @@ def from_np(
 
         return merge(c, layer=layer)
 
-    def one(contour):
+    def one(contour: Any) -> Any:
         part = Component()
         part.add_polygon((contour * scale).tolist(), layer=layer)
         return part

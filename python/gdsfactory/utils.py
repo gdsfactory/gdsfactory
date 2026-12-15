@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
 from gdsfactory._migration import MirrorTypeDivergence
 
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
+
     from gdsfactory.typings import ComponentSpec, Coordinates
 
 
@@ -15,6 +17,8 @@ from typing import Any, TypeGuard
 
 from gdsfactory._gdsf import Component
 from gdsfactory._migration import mirrors
+
+__all__ = ["is_component_spec", "to_kdb_dpoints"]
 
 
 @mirrors("gdsfactory.utils.is_component_spec")

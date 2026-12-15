@@ -1,18 +1,13 @@
 import gdsfactory as gf
-import numpy as np
-from gdsfactory.component_functions.bends.bend_s import bend_s
-from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.tapers.taper import taper
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
 
 
 @gf.cell(symbol="mmi2x2")
 def mmi2x2_with_sbend(
-    with_sbend=True,
-    s_bend="bend_s",
+    with_sbend: bool = True,
+    s_bend: str = "bend_s",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Returns mmi2x2 for Cband.
 
     C_band 2x2MMI in 220nm thick silicon

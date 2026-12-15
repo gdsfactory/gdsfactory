@@ -1,26 +1,25 @@
 """containers.add_trenches: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
-
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.couplers.coupler import coupler
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.bbox import bbox
+
+__all__ = ["add_trenches", "add_trenches90"]
 
 
 def add_trenches(
-    component="coupler",
-    layer_component="WG",
-    layer_trench="DEEP_ETCH",
-    width_trench=2.0,
-    cross_section=None,
-    top=None,
-    bot=None,
-    right=0.0,
-    left=0.0,
+    component: gt.ComponentSpecOrComponent = "coupler",
+    layer_component: gt.LayerSpec = "WG",
+    layer_trench: gt.LayerSpec = "DEEP_ETCH",
+    width_trench: float = 2.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    top: float | None = None,
+    bot: float | None = None,
+    right: float | None = 0.0,
+    left: float | None = 0.0,
     *,
-    bbox,
-):
+    bbox: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Return inverted component with trenches.
 
     Args:
@@ -76,7 +75,11 @@ def add_trenches(
     return result
 
 
-def add_trenches90(*, add_trenches, bend_euler):
+def add_trenches90(
+    *,
+    add_trenches: gt.ComponentSpecOrComponent,
+    bend_euler: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """`add_trenches` on a `bend_euler` with no trench top or left and a full
     right trench (gdsfactory9's alias).
 

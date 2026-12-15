@@ -1,19 +1,19 @@
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import electrical_port
-from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.mems._helpers import _box
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
+
+__all__ = ["cantilever"]
 
 
 @gf.cell
 def cantilever(
-    beam_width=2.0,
-    beam_length=20.0,
-    anchor_width=5.0,
-    anchor_length=5.0,
-    layer="WG",
-    port_type="electrical",
-):
+    beam_width: float = 2.0,
+    beam_length: float = 20.0,
+    anchor_width: float = 5.0,
+    anchor_length: float = 5.0,
+    layer: gt.LayerSpec = "WG",
+    port_type: str = "electrical",
+) -> gf.Component:
     """Returns a simple cantilever beam with an anchor.
 
     A rectangular anchor on the left with a thinner beam extending to the right.

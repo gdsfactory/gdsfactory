@@ -1,36 +1,35 @@
-import math
-import gdsfactory as gf
-import numpy as np
-from gdsfactory.functions import DEG2RAD
-from gdsfactory.component_functions.mmis.mmi1x2 import mmi1x2
-from gdsfactory.component_functions.waveguides.straight import straight
-from gdsfactory.component_functions.xsections import strip
-import gdsfactory.component_functions as cf
+from collections.abc import Sequence
+from typing import Unpack
 
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.containers.extension import (
     ExtendPortsOptions,
     line,
     move_polar_rad_copy,
 )
-from typing import Unpack
+from gdsfactory.functions import DEG2RAD
+
+__all__ = ["DEG2RAD", "extend_ports", "line", "move_polar_rad_copy"]
 
 
 @gf.cell
 def extend_ports(
-    component="mmi1x2",
-    length=5.0,
-    cross_section: gf.cross_section.CrossSectionSpec = None,
-    extension=None,
-    port_names=None,
-    extension_port_names=None,
-    auto_taper=True,
-    centered=False,
-    allow_width_mismatch=False,
-    port1=None,
-    port2=None,
-    port_type="optical",
+    component: gt.ComponentSpecOrComponent = "mmi1x2",
+    length: float = 5.0,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+    extension: gt.ComponentSpecOrComponent | None = None,
+    port_names: Sequence[str] | None = None,
+    extension_port_names: list[str] | None = None,
+    auto_taper: bool = True,
+    centered: bool = False,
+    allow_width_mismatch: bool = False,
+    port1: str | None = None,
+    port2: str | None = None,
+    port_type: str = "optical",
     **kwargs: Unpack[ExtendPortsOptions],
-):
+) -> gf.Component:
     """Returns a new component with some ports extended.
 
     You can define extension Spec

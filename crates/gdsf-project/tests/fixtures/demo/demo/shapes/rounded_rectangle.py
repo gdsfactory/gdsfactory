@@ -1,20 +1,18 @@
-import math
 import gdsfactory as gf
-from gdsfactory.component_functions._geometry import linspace
-from gdsfactory.component_functions.layers import get_layer
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell
 def rounded_rectangle(
-    width=20.0,
-    height=10.0,
-    corner_radius_x=3.0,
-    corner_radius_y=0.0,
-    n_corner_points=20,
-    layer="WG",
-    port_type=None,
-):
+    width: float = 20.0,
+    height: float = 10.0,
+    corner_radius_x: float = 3.0,
+    corner_radius_y: float | None = 0.0,
+    n_corner_points: int = 20,
+    layer: gt.LayerSpec = "WG",
+    port_type: str | None = None,
+) -> gf.Component:
     """Returns a rectangle with rounded corners, centered at origin.
 
     Args:

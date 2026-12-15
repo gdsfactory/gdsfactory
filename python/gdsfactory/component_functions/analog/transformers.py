@@ -1,34 +1,41 @@
 """analog.transformers: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import math
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import gdsfactory as gf
-
+import gdsfactory.typings as gt
 from gdsfactory._stub import stub
-
 from gdsfactory.component_functions._geometry import electrical_port, sweep
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.shapes.rectangle import rectangle
-from gdsfactory.component_functions.vias.via import via1, via2
 from gdsfactory.component_functions.xsections import metal_routing
 
+__all__ = [
+    "get_extended_layer_stack",
+    "stacked_transformer",
+    "symmetric_transformer",
+    "transformer_concentric_secondary",
+    "via3",
+]
 
-def _zip(xs, ys):
+
+def _zip(xs: list[float], ys: list[float]) -> list[tuple[float, float]]:
     """`xs` and `ys` zipped into points."""
     return list(zip(xs, ys))
 
 
-def _mirror_x(points):
+def _mirror_x(points: Sequence[tuple[float, float]]) -> list[Any]:
     """`points` mirrored about the y axis."""
     return [(-x, y) for x, y in points]
 
 
-def _map_y(points, f):
+def _map_y(points: Sequence[tuple[float, float]], f: Callable[..., Any]) -> list[Any]:
     """`points` with `f` applied to each y, as gdsfactory9's `_map_y`."""
     return [(x, f(y)) for x, y in points]
 
 
-def _via_component_info(via_component):
+def _via_component_info(via_component: gf.Component) -> Any:
     """`(xsize, ysize, enclosure, column_pitch, row_pitch)` from a via's `info`."""
     for key in ("xsize", "ysize", "enclosure", "column_pitch", "row_pitch"):
         if key not in via_component.info:
@@ -42,7 +49,9 @@ def _via_component_info(via_component):
     )
 
 
-def _routing_geometric_45(w, s, x0, y0, extend=0.0):
+def _routing_geometric_45(
+    w: float, s: float, x0: float, y0: float, extend: float = 0.0
+) -> list[Any]:
     """A 45-degree crossing-routing polygon, centred `(x0, y0)` (gdsfactory9's)."""
     root2 = math.sqrt(2)
     g = (root2 - 1) * s
@@ -62,7 +71,7 @@ def _routing_geometric_45(w, s, x0, y0, extend=0.0):
     return list(zip(xs, ys))
 
 
-def _pgs(d, w, s):
+def _pgs(d: Any, w: float, s: float) -> Any:
     """A Manhattan fishbone patterned ground shield filling a `d` x `d`
     square centred on the origin (gdsfactory9's)."""
     big_r = d / 2
@@ -76,7 +85,14 @@ def _pgs(d, w, s):
     return strips
 
 
-def _add_via_array(c, via_component, cx, cy, avail_x, avail_y):
+def _add_via_array(
+    c: gf.Component,
+    via_component: gf.Component,
+    cx: float,
+    cy: float,
+    avail_x: float,
+    avail_y: float,
+) -> Any:
     """A grid of `via_component` filling an `avail_x` x `avail_y` box centred
     on `(cx, cy)`, as many as fit at the via's pitch (gdsfactory9's fill)."""
     w, h, _enclosure, pitch_x, pitch_y = _via_component_info(via_component)
@@ -93,7 +109,15 @@ def _add_via_array(c, via_component, cx, cy, avail_x, avail_y):
     return ref
 
 
-def _via_array_at(c, via_component, cx, cy, extend, width, enclosure):
+def _via_array_at(
+    c: gf.Component,
+    via_component: gf.Component,
+    cx: float,
+    cy: float,
+    extend: float,
+    width: float,
+    enclosure: float,
+) -> None:
     """A via array near `(cx, cy)` with its long axis along whichever of x/y is
     farther from the origin (gdsfactory9's crossing-via placement)."""
     dx = (1 if cx > 0 else -1 if cx < 0 else 0) * (extend - width) / 2
@@ -107,16 +131,16 @@ def _via_array_at(c, via_component, cx, cy, extend, width, enclosure):
 
 
 def transformer_concentric_secondary(
-    width=3.0,
-    space=3.1,
-    diameter=50.0,
-    layer_metal="M2",
-    layer_jumper="M1",
-    via_size=3.0,
-    via="via1",
+    width: float = 3.0,
+    space: float = 3.1,
+    diameter: float = 50.0,
+    layer_metal: gt.LayerSpec = "M2",
+    layer_jumper: gt.LayerSpec = "M1",
+    via_size: float = 3.0,
+    via: gt.ComponentSpecOrComponent = "via1",
     *,
-    rectangle,
-):
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Single-turn octagonal coil, the secondary of transformer_concentric.
 
     The two leads jump to a lower metal (layer_jumper) right where
@@ -199,27 +223,27 @@ def transformer_concentric_secondary(
 
 
 def symmetric_transformer(
-    d_out=150.0,
-    N1=2,
-    N2=3,
-    sides=8,
-    width=7.0,
-    spacing=2.0,
-    center_tap_primary=False,
-    center_tap_secondary=False,
-    via_extent=0.0,
-    port_spacing=0.0,
-    resistance=0.5777,
-    inductance=33.303e-12,
-    add_pgs=False,
-    pgs_diameter=180.0,
-    pgs_width=4.0,
-    pgs_spacing=2.0,
-    layer_winding="M3",
-    layer_underpass="M2",
-    layers_pgs=("M1",),
-    via="via2",
-):
+    d_out: float = 150.0,
+    N1: int = 2,
+    N2: int = 3,
+    sides: int = 8,
+    width: float = 7.0,
+    spacing: float = 2.0,
+    center_tap_primary: bool = False,
+    center_tap_secondary: bool = False,
+    via_extent: float | None = 0.0,
+    port_spacing: float | None = 0.0,
+    resistance: float = 0.5777,
+    inductance: float = 33.303e-12,
+    add_pgs: bool = False,
+    pgs_diameter: float = 180.0,
+    pgs_width: float = 4.0,
+    pgs_spacing: float = 2.0,
+    layer_winding: gt.LayerSpec = "M3",
+    layer_underpass: gt.LayerSpec = "M2",
+    layers_pgs: Sequence[gt.LayerSpec] = ("M1",),
+    via: gt.ComponentSpecOrComponent = "via2",
+) -> gf.Component:
     """Symmetric (interleaved) transformer.
 
     Two interleaved windings (primary: N1 turns, secondary: N2 turns) share
@@ -300,7 +324,7 @@ def symmetric_transformer(
 
     sep_total = width + spacing + (root2 - 1) * (2 * spacing + width)
 
-    def rng(a, b=None):
+    def rng(a: int, b: int | None = None) -> list[int]:
         return list(range(a)) if b is None else list(range(a, b))
 
     top_bridge, bot_bridge, top_crossing, bot_crossing = [], [], [], []
@@ -360,10 +384,10 @@ def symmetric_transformer(
     lr_bridge = [w - 1 for w in rng(1, n + 1) if w > 2 * n_min]
     lr_crossing = [w - 1 for w in rng(1, n + 1) if w % 2 != 0 and w < 2 * n_min]
 
-    def add_winding(points):
+    def add_winding(points: Sequence[tuple[float, float]]) -> None:
         c.add_polygon(points, get_layer(layer_winding))
 
-    def add_crossing(points):
+    def add_crossing(points: Sequence[tuple[float, float]]) -> None:
         c.add_polygon(points, get_layer(layer_underpass))
 
     via_centers_tct = []
@@ -547,7 +571,7 @@ def symmetric_transformer(
         r1 -= s
         r2 -= s
 
-    def add_ct(n_end, ends_bottom):
+    def add_ct(n_end: int, ends_bottom: Any) -> None:
         _ext = min(width, extend)
         if ends_bottom:
             x_ct = [-width / 2, -width / 2, width / 2, width / 2]
@@ -732,24 +756,24 @@ def symmetric_transformer(
 
 
 def _stacked_half(
-    c,
+    c: gf.Component,
     *,
-    N,
-    center_tap,
-    d_out,
-    sides,
-    width,
-    spacing,
-    R1_start,
-    extend,
-    ps,
-    winding_layer,
-    crossing_layer,
-    via_component,
-    via_enclosure,
-    sign,
-    port_prefix,
-):
+    N: int,
+    center_tap: bool,
+    d_out: float,
+    sides: int,
+    width: float,
+    spacing: float,
+    R1_start: float,
+    extend: float,
+    ps: float,
+    winding_layer: gt.LayerSpec,
+    crossing_layer: gt.LayerSpec,
+    via_component: gf.Component,
+    via_enclosure: float,
+    sign: int,
+    port_prefix: str,
+) -> None:
     """One winding half of a stacked transformer, drawn onto `c` (gdsfactory9's
     `_stacked_half`). `sign=+1` places it at the bottom, `-1` flips every y."""
     pi = math.pi
@@ -764,10 +788,10 @@ def _stacked_half(
     winding = get_layer(winding_layer)
     crossing = get_layer(crossing_layer)
 
-    def add_w(points):
+    def add_w(points: Sequence[tuple[float, float]]) -> None:
         c.add_polygon(_map_y(points, lambda y: sign * y), winding)
 
-    def add_c(points):
+    def add_c(points: Sequence[tuple[float, float]]) -> None:
         c.add_polygon(_map_y(points, lambda y: sign * y), crossing)
 
     r1 = R1_start
@@ -964,30 +988,30 @@ def _stacked_half(
 
 
 def stacked_transformer(
-    d_out=150.0,
-    N1=3,
-    N2=3,
-    sides=8,
-    width=10.0,
-    spacing=2.0,
-    center_tap_primary=False,
-    center_tap_secondary=False,
-    via_extent=0.0,
-    port_spacing=0.0,
-    via_primary="via3",
-    via_secondary="via1",
-    resistance=0.5777,
-    inductance=33.303e-12,
-    add_pgs=False,
-    pgs_diameter=180.0,
-    pgs_width=4.0,
-    pgs_spacing=2.0,
-    layer_winding_primary="M4",
-    layer_crossing_primary="M3",
-    layer_winding_secondary="M2",
-    layer_crossing_secondary="M1",
-    layers_pgs=(),
-):
+    d_out: float = 150.0,
+    N1: int = 3,
+    N2: int = 3,
+    sides: int = 8,
+    width: float = 10.0,
+    spacing: float = 2.0,
+    center_tap_primary: bool = False,
+    center_tap_secondary: bool = False,
+    via_extent: float | None = 0.0,
+    port_spacing: float | None = 0.0,
+    via_primary: gt.ComponentSpecOrComponent = "via3",
+    via_secondary: gt.ComponentSpecOrComponent = "via1",
+    resistance: float = 0.5777,
+    inductance: float = 33.303e-12,
+    add_pgs: bool = False,
+    pgs_diameter: float = 180.0,
+    pgs_width: float = 4.0,
+    pgs_spacing: float = 2.0,
+    layer_winding_primary: gt.LayerSpec = "M4",
+    layer_crossing_primary: gt.LayerSpec = "M3",
+    layer_winding_secondary: gt.LayerSpec = "M2",
+    layer_crossing_secondary: gt.LayerSpec = "M1",
+    layers_pgs: Sequence[gt.LayerSpec] = (),
+) -> gf.Component:
     """Stacked transformer.
 
     The primary winding sits on layer_winding_primary with
@@ -1135,7 +1159,9 @@ def stacked_transformer(
     return c
 
 
-def via3(size=(0.7, 0.7), enclosure=1.0, pitch=2.0):
+def via3(
+    size: tuple[float, float] = (0.7, 0.7), enclosure: float = 1.0, pitch: float = 2.0
+) -> gf.Component:
     """Via connecting M3 <-> M4, mirroring via1/via2/viac's shape (0.7x0.7um squares, 1um enclosure, 2um pitch) but on VIA3_LAYER.
 
     Only meaningful once M4 also has real z-geometry — see
@@ -1162,5 +1188,5 @@ def via3(size=(0.7, 0.7), enclosure=1.0, pitch=2.0):
 
 
 @stub(reason="needs: port")
-def get_extended_layer_stack(*args, **kwargs):
+def get_extended_layer_stack(*args: Any, **kwargs: Any) -> None:
     """gdsfactory9's extended layer stack for the analog cells."""

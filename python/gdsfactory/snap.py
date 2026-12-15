@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from typing import Any
+
     from numpy.typing import NDArray
 
 
@@ -19,6 +20,19 @@ import numpy as np
 from gdsfactory._gdsf import snap
 from gdsfactory._migration import mirrors
 
+__all__ = [
+    "Value",
+    "assert_on_1nm_grid",
+    "assert_on_2nm_grid",
+    "assert_on_2x_grid",
+    "assert_on_grid",
+    "is_on_grid",
+    "snap",
+    "snap_to_grid",
+    "snap_to_grid2x",
+    "warn_if_not_on_grid",
+]
+
 # gdsfactory's ``Value`` is a scalar, a sequence or an array; the grid helpers
 # take any of them, as gdsfactory's do.
 Value = Union[float, Sequence[float], "np.ndarray"]
@@ -28,7 +42,7 @@ Value = Union[float, Sequence[float], "np.ndarray"]
 _DBU = 1e-3
 
 
-def snap_to_grid(x, nm=None, grid_factor=1):
+def snap_to_grid(x: float, nm: Any = None, grid_factor: int = 1) -> Any:
     """Snap `x` to the grid, as `gf.snap.snap_to_grid`.
 
     `nm` is the grid size in nanometres (default the store's 1 nm grid);

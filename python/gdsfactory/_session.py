@@ -10,13 +10,16 @@ importing it.
 
 from __future__ import annotations
 
-from gdsfactory import _gdsf
-from gdsfactory._gdsf import Session
 import atexit
 import contextlib
 import os
 import tempfile
+from collections.abc import Iterator
+from typing import Any
+
+from gdsfactory import _gdsf
 from gdsfactory._fingerprints import _fingerprint, _local
+from gdsfactory._gdsf import Session
 
 
 def _default_store_path() -> str:
@@ -79,7 +82,9 @@ def _frames() -> list:
     return frames
 
 
-def _observe(session, name: str, params, source_file: str | None) -> bool:
+def _observe(
+    session: Any, name: str, params: list[tuple[str, Any]], source_file: str | None
+) -> bool:
     """Observe the input revisions of `name`'s stored candidates that this
     process has not declared — a factory its body imports lazily, say — by
     fingerprinting the source file each revision records.
@@ -99,7 +104,7 @@ def _observe(session, name: str, params, source_file: str | None) -> bool:
     return observed
 
 
-def _recheck_observed(session) -> None:
+def _recheck_observed(session: Any) -> None:
     """Withdraw an observation whose source file has changed since: the
     revision it vouched for is no longer the code on disk."""
     for factory, (path, fingerprint) in list(_observed.items()):
@@ -120,7 +125,7 @@ def _consume(key: int) -> None:
         frames[-1].append(key)
 
 
-def _build(session, lookup, run, publish=True):
+def _build(session: Any, lookup: Any, run: Any, publish: bool = True) -> Any:
     """Resolve one factory call inside a build.
 
     `lookup()` asks the build and the store for a current result; on a miss,
@@ -204,7 +209,7 @@ def _library_id_from_store_path(path: str) -> str | None:
 
 def _activate_library_store(
     library_id: str, project_root: str | None = None, *, force: bool = False
-) -> tuple[object | None, str, str | None, str | None] | None:
+) -> tuple[Session | None, str | None, str | None, str | None] | None:
     """Activates `<project_root>/.gdsf/stores/<library_id>` via the session pool.
 
     Returns a restore token `(prev_session, prev_store_path, prev_project_root,
@@ -239,7 +244,7 @@ def _activate_library_store(
 
 
 def _restore_library_store(
-    token: tuple[object | None, str, str | None, str | None] | None,
+    token: tuple[Session | None, str | None, str | None, str | None] | None,
 ) -> None:
     """Restores the session active before `_activate_library_store`."""
     global _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY
@@ -262,7 +267,7 @@ atexit.register(_flush)
 
 
 @contextlib.contextmanager
-def build(*, library: str | None = None, _switch_store: bool = True):
+def build(*, library: str | None = None, _switch_store: bool = True) -> Iterator[Any]:
     """Build everything called inside the block as **one** build: what it stages is published in a single write transaction when the
     block ends, also when it raises.
 
@@ -318,7 +323,7 @@ def store_path() -> str:
     return _store_path()
 
 
-def definition(name: str):
+def definition(name: str) -> Any:
     """The stored definition for `name`.
 
     Returns `(code_hash, [(param, type)], (file, line))`; the source location is
@@ -328,13 +333,13 @@ def definition(name: str):
     return _store().definition(name)
 
 
-def definitions():
+def definitions() -> Any:
     """The store's definitions as `(name, kind)`; kind is `cell`, `circuit`,
     `xsection`, `materializer` or `abstract`."""
     return _store().definitions()
 
 
-def factories_by_tag(tag: str):
+def factories_by_tag(tag: str) -> Any:
     """The names of the definitions carrying `tag`, sorted.
 
     gdsfactory9's `Factories.get_by_tag`, over gdsfactory10's store: `@cell(tags=[...])`

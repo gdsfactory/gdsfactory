@@ -1,11 +1,20 @@
 """shapes.fiducial_squares: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+from collections.abc import Sequence
+
 import gdsfactory as gf
+import gdsfactory.typings as gt
 
-from gdsfactory.component_functions.shapes.rectangle import rectangle
+__all__ = ["fiducial_squares"]
 
 
-def fiducial_squares(layers=("WG",), size=(5.0, 5.0), offset=0.14, *, rectangle):
+def fiducial_squares(
+    layers: Sequence[gt.LayerSpec] = ("WG",),
+    size: tuple[float, float] = (5.0, 5.0),
+    offset: float = 0.14,
+    *,
+    rectangle: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns fiducials with two squares.
 
     Args:

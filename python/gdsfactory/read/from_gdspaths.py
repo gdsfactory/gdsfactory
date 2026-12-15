@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from typing import Sequence
+
     from gdsfactory.typings import ComponentOrPath, PathType
 
 
@@ -17,6 +18,8 @@ import pathlib
 
 from gdsfactory._gdsf import Component, read_gds
 from gdsfactory._migration import mirrors
+
+__all__ = ["from_gdsdir", "from_gdspaths"]
 
 
 @mirrors("gdsfactory.read.from_gdspaths.from_gdsdir")

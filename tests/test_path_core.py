@@ -2,19 +2,17 @@ from __future__ import annotations
 
 from typing import Any
 
+import gdsfactory as gf
 import numpy as np
 import numpy.typing as npt
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
-
-from pytest_regressions.data_regression import DataRegressionFixture
-
-import gdsfactory as gf
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
 from gdsfactory.gpdk import LAYER
 from gdsfactory.path import Path, _parabolic_transition
+from hypothesis import given
+from hypothesis import strategies as st
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @pytest.mark.parametrize("insets", [(2, 0), (0, 1)])
@@ -711,7 +709,7 @@ def component(request: pytest.FixtureRequest) -> Component:
     return component_factory[request.param]()
 
 
-def test_gds(component: Component, gds_ref) -> None:
+def test_gds(component: Component, gds_ref: Any) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
     difftest(component, dirpath=gds_ref)
 

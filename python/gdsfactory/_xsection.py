@@ -2,25 +2,36 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any
+
 from gdsfactory._migration import MirrorAdded
 
 if TYPE_CHECKING:
     from typing import Callable
 
 
-from gdsfactory import _gdsf
-from gdsfactory._gdsf import CrossSection
-from gdsfactory._migration import mirrors
 import functools
 import inspect
 import sys
+from types import FunctionType
+from typing import cast
+
+from gdsfactory import _gdsf
 from gdsfactory._fingerprints import (
     _declare_code,
     _next_generation,
     _refuse_if_stale,
     _source_file,
     _source_line,
+)
+from gdsfactory._gdsf import CrossSection
+from gdsfactory._migration import mirrors
+from gdsfactory._params import (
+    _canonical_arguments,
+    _param,
+    _param_specs,
+    _refuse_stale_arguments,
+    _require_defaults,
 )
 from gdsfactory._session import (
     _build,
@@ -30,13 +41,6 @@ from gdsfactory._session import (
     _recheck_observed,
     _relative_source,
     _store,
-)
-from gdsfactory._params import (
-    _canonical_arguments,
-    _param,
-    _param_specs,
-    _refuse_stale_arguments,
-    _require_defaults,
 )
 
 
@@ -99,6 +103,7 @@ def xsection(
     """
     if func is None:
         return lambda inner: xsection(inner, name=name)
+    func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
     # gdsfactory's presets (`gf.cross_section.strip`) return a profile named
     # after the function, as gdsfactory names them; any other factory names its
@@ -137,7 +142,7 @@ def xsection(
     source_decl = (_relative_source(source_file), source_line) if source_file else None
     declared_stores: set[str] = set()
 
-    def _ensure_declared(session) -> None:
+    def _ensure_declared(session: Any) -> None:
         path = session.path
         if path in declared_stores:
             return
@@ -145,7 +150,7 @@ def xsection(
         declared_stores.add(path)
 
     @functools.wraps(func)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: Any, **kwargs: Any) -> _gdsf.CrossSection:
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
@@ -180,7 +185,7 @@ def xsection(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
 
-            def lookup():
+            def lookup() -> Any:
                 if _observed:
                     _recheck_observed(session)
                 found = session.lookup_cross_section(
@@ -192,7 +197,7 @@ def xsection(
                     )
                 return found
 
-            def run(consumed):
+            def run(consumed: Any) -> Any:
                 profile = func(*bound.args, **bound.kwargs)
                 if not isinstance(profile, CrossSection):
                     raise TypeError(

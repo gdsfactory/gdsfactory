@@ -6,23 +6,30 @@ extension cannot do without the package. Importing this module attaches them.
 
 from __future__ import annotations
 
-from gdsfactory import _progress
-from gdsfactory._gdsf import Component
-from gdsfactory._gdsf import read_gds
-from gdsfactory._gdsf import read_top_cell
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import gdsfactory.typings as gt
+
+import pathlib
+from collections.abc import Sequence
+from typing import Any
+
+from gdsfactory import _gdsf, _progress
+from gdsfactory._gdsf import Component, read_gds, read_top_cell
 from gdsfactory._resolve import get_component
-from gdsfactory._write import _warn_oasis_through_gds, _write_layout
 from gdsfactory._show import plot, show
+from gdsfactory._write import _warn_oasis_through_gds, _write_layout
 
 
 def _component_write(
-    self,
-    filename,
+    self: Component,
+    filename: str | pathlib.Path,
     *,
     format: str = "",
     parameterized_names: bool = True,
     project_prefix: bool = True,
-):
+) -> pathlib.Path:
     """gdsfactory10's canonical `Component.write(filename)`: write this component to
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
     as gdsfactory/kfactory's autoformatting write does). Returns the path."""
@@ -40,15 +47,15 @@ def _component_write(
 
 
 def _component_write_gds(
-    self,
-    gdspath=None,
-    gdsdir=None,
-    save_options=None,
-    with_metadata=True,
-    exclude_layers=None,
-    no_empty_cells=False,
-    deduplicate_cell_names=True,
-):
+    self: Component,
+    gdspath: Any = None,
+    gdsdir: Any = None,
+    save_options: Any = None,
+    with_metadata: bool = True,
+    exclude_layers: Sequence[gt.LayerSpec] | None = None,
+    no_empty_cells: bool = False,
+    deduplicate_cell_names: bool = True,
+) -> pathlib.Path:
     """gdsfactory9's `Component.write_gds(gdspath=None, gdsdir=None, ...)`: write
     this component as GDSII and return the path, delegating to
     `Component.write`. The save options are not honored."""
@@ -69,11 +76,11 @@ def _component_write_gds(
 
 
 def _component_write_oas(
-    self,
-    oaspath=None,
-    oasdir=None,
-    **kwargs,
-):
+    self: Component,
+    oaspath: Any = None,
+    oasdir: Any = None,
+    **kwargs: Any,
+) -> pathlib.Path:
     """Write this component as OASIS and return the path (a gdsfactory10 addition),
     delegating to `Component.write`."""
     import pathlib
@@ -91,7 +98,9 @@ def _component_write_oas(
     return _component_write(self, path, format="oas")
 
 
-def _component_read(cls, path, cellname=None):
+def _component_read(
+    cls: type[Component], path: str | pathlib.Path, cellname: str | None = None
+) -> _gdsf.Component:
     """gdsfactory10's canonical `Component.read(path)`: read a `.gds` or `.oas` file
     and return a `Component`, the format taken from the file's bytes.
 
@@ -123,31 +132,31 @@ _rust_fill = Component.fill
 _rust_to_dict = Component.to_dict
 
 
-def _is_spec(value) -> bool:
+def _is_spec(value: Any) -> bool:
     """Whether `value` is a name or gdsfactory9's dict spec, not an object, a
     factory or a stored kind-tagged reference."""
     return isinstance(value, str) or (isinstance(value, dict) and "kind" not in value)
 
 
 def _component_add_port(
-    self,
-    name=None,
-    x=None,
-    y=None,
-    angle=None,
-    cross_section=None,
+    self: Component,
+    name: str | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    angle: float | None = None,
+    cross_section: gt.CrossSectionSpec | None = None,
     *,
-    port=None,
-    center=None,
-    width=None,
-    orientation=None,
-    layer=None,
-    port_type=None,
-    keep_mirror=None,
-    mirror=None,
-    domain=None,
-    info=None,
-):
+    port: _gdsf.Port | None = None,
+    center: tuple[float, float] | None = None,
+    width: float | None = None,
+    orientation: float | None = None,
+    layer: gt.LayerSpec | None = None,
+    port_type: str | None = None,
+    keep_mirror: Any = None,
+    mirror: bool | None = None,
+    domain: str | None = None,
+    info: dict[str, Any] | None = None,
+) -> _gdsf.Port:
     if _is_spec(cross_section):
         from gdsfactory.pdk import get_cross_section
 
@@ -176,21 +185,21 @@ _component_add_port.__doc__ = _rust_add_port.__doc__
 
 
 def _component_fill(
-    self,
-    fill_cell,
-    fill_layers=None,
-    fill_regions=None,
-    exclude_layers=None,
-    exclude_regions=None,
-    n_threads=None,
-    tile_size=None,
-    row_step=None,
-    col_step=None,
-    x_space=0.0,
-    y_space=0.0,
-    tile_border=None,
-    multi=False,
-):
+    self: Component,
+    fill_cell: Any,
+    fill_layers: Any = None,
+    fill_regions: Any = None,
+    exclude_layers: Sequence[gt.LayerSpec] | None = None,
+    exclude_regions: Any = None,
+    n_threads: int | None = None,
+    tile_size: Any = None,
+    row_step: Any = None,
+    col_step: Any = None,
+    x_space: float = 0.0,
+    y_space: float = 0.0,
+    tile_border: Any = None,
+    multi: bool = False,
+) -> Any:
     with _progress.fill():
         if _is_spec(fill_cell):
             fill_cell = get_component(fill_cell)
@@ -215,7 +224,9 @@ def _component_fill(
 _component_fill.__doc__ = _rust_fill.__doc__
 
 
-def _component_to_dict(self, with_ports=False, *, exclude_none=True):
+def _component_to_dict(
+    self: Component, with_ports: bool = False, *, exclude_none: bool = True
+) -> dict[str, Any]:
     """gdsfactory9's `Component.to_dict`: the component's `name`, `info` and
     `settings` as a plain dict, its ports when asked; `info` is cleaned for JSON
     (a float rounds to `serialization_max_digits`), as gdsfactory9's is."""
@@ -226,7 +237,7 @@ def _component_to_dict(self, with_ports=False, *, exclude_none=True):
     return data
 
 
-def _component_to_3d(self):
+def _component_to_3d(self: Component) -> Any:
     """gdsfactory9's `Component.to_3d`: a `trimesh.Scene` of the layer stack."""
     from gdsfactory.export.to_3d import to_3d
 
@@ -245,14 +256,14 @@ class VirtualInstance:
 
     """
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"VirtualInstance({self.name!r})"
 
 
-def _component_vinsts(self):
+def _component_vinsts(self: Component) -> list[Any]:
     """A composed circuit's virtual instances, as gdsfactory9's `Component.vinsts`."""
     circuit = self.get_circuit()
     return [
@@ -271,7 +282,7 @@ Component.vinsts = property(_component_vinsts)
 _bases: dict[int, Component] = {}
 
 
-def _component_base(self):
+def _component_base(self: Component) -> _gdsf.Component:
     key = self.key
     if not key:
         # An anonymous component has no store key, so there is nothing to share
@@ -289,8 +300,12 @@ Component.base = property(_component_base)
 
 
 def _component_plot(
-    self, ax=None, return_fig=True, pixel_buffer_options=None, **kwargs
-):
+    self: Component,
+    ax: Any = None,
+    return_fig: bool = True,
+    pixel_buffer_options: Any = None,
+    **kwargs: Any,
+) -> Any:
     """gdsfactory9's `Component.plot`: draw the component.
 
     Renders through `gdsfactory.plot` — the headless `gdsf-scene` renderer — and
@@ -310,7 +325,9 @@ def _component_plot(
 Component.plot = _component_plot
 
 
-def _component_repr_mimebundle(self, include=None, exclude=None):
+def _component_repr_mimebundle(
+    self: Component, include: Any = None, exclude: Any = None
+) -> Any:
     """A component is its own picture in a notebook.
 
     A cell ending in a bare `c` shows what `c.plot()` would: the PNG, its
@@ -329,7 +346,13 @@ Component._repr_mimebundle_ = _component_repr_mimebundle
 _rust_get_netlist = Component.get_netlist
 
 
-def _component_get_netlist(self, recursive=False, *, component_names="fqn", **kwargs):
+def _component_get_netlist(
+    self: Component,
+    recursive: bool = False,
+    *,
+    component_names: str = "fqn",
+    **kwargs: Any,
+) -> dict[str, Any]:
     """gdsfactory9's `Component.get_netlist`: the netlist from the recorded
     circuit.
 
@@ -356,19 +379,19 @@ Component.get_netlist = _component_get_netlist
 
 
 def _component_show(
-    self,
+    self: Component,
     *,
-    target="gdsf",
-    layer_stack=None,
-    wait=False,
-    connectivity=None,
-    lyrdb=None,
-    l2n=None,
-    technology=None,
-    keep_position=True,
-    set_technology=True,
-    file_format="gds",
-):
+    target: str = "gdsf",
+    layer_stack: Any = None,
+    wait: bool = False,
+    connectivity: Any = None,
+    lyrdb: Any = None,
+    l2n: Any = None,
+    technology: Any = None,
+    keep_position: bool = True,
+    set_technology: bool = True,
+    file_format: str = "gds",
+) -> Any:
     """gdsfactory9's `Component.show`: show this component.
 
     The `"gdsf"` target (the default) prefers a running host application on the same store

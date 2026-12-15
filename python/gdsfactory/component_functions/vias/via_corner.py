@@ -1,20 +1,29 @@
 """vias.via_corner: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
+from typing import Any
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions.vias._helpers import _fill
 from gdsfactory.cross_section import metal2, metal3
 from gdsfactory.port import select_ports
 
+__all__ = ["via_corner"]
+
 
 def via_corner(
-    cross_section=((metal2, (0, 180)), (metal3, (90, 270))),
-    vias=("via1",),
-    layers_labels=("m2", "m3"),
+    cross_section: tuple[
+        tuple[gf.cross_section.CrossSectionSpec, tuple[int, ...]], ...
+    ] = (
+        (metal2, (0, 180)),
+        (metal3, (90, 270)),
+    ),
+    vias: tuple[gt.ComponentSpecOrComponent] = ("via1",),
+    layers_labels: tuple[str, ...] = ("m2", "m3"),
     *,
-    compass,
-    **kwargs,
-):
+    compass: gt.ComponentSpecOrComponent,
+    **kwargs: Any,
+) -> gf.Component:
     """Returns Corner via.
 
     Use in place of wire_corner to route between two layers.

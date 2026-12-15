@@ -1,19 +1,18 @@
 import gdsfactory as gf
-from gdsfactory import routing
-from gdsfactory.component_functions.xsections import strip
 import gdsfactory.component_functions as cf
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="grating-coupler-tree")
 def grating_coupler_tree(
-    n=4,
-    straight_spacing=4.0,
-    grating_coupler="grating_coupler_elliptical_te",
-    with_loopback=False,
-    bend="bend_euler",
-    fanout_length=0.0,
+    n: int = 4,
+    straight_spacing: float = 4.0,
+    grating_coupler: gt.ComponentSpecOrComponent = "grating_coupler_elliptical_te",
+    with_loopback: bool = False,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    fanout_length: float = 0.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """Array of straights connected with grating couplers.
 
     useful to align the 4 corners of the chip

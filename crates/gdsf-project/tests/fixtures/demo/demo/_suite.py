@@ -9,9 +9,11 @@ from __future__ import annotations
 import importlib
 import inspect
 import pkgutil
+from collections.abc import Callable
+from typing import Any
 
 
-def _has_required_arguments(function) -> bool:
+def _has_required_arguments(function: Callable[..., Any]) -> bool:
     """Whether `function` cannot be called with no settings.
 
     The suite builds every cell with no arguments, so a cell that **requires**

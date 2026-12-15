@@ -1,6 +1,7 @@
 """Containers component factories."""
 
-from . import array_component, extension
+from . import array_component as array_component
+from . import extension as extension
 from .add_fiber_array_optical_south_electrical_north import (
     add_fiber_array_optical_south_electrical_north,
 )
@@ -8,12 +9,12 @@ from .add_termination import add_termination
 from .add_trenches import add_trenches, add_trenches90
 from .array_component import array
 from .array_hexagonal import array_hexagonal
+from .array_polar import array_polar
 from .component_sequence import (
     SequenceGenerator,
     component_sequence,
     parse_component_name,
 )
-from .array_polar import array_polar
 from .copy_layers import copy_layers
 from .extend_ports_list import extend_ports_list
 from .extension import extend_ports, line, move_polar_rad_copy

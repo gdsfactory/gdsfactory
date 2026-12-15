@@ -4,21 +4,22 @@ port's `route_bundle` call; gdsfactory10 forwards the ones `route_bundle` honors
 from __future__ import annotations
 
 import warnings
-
-import pytest
+from collections.abc import Iterator
+from typing import Any
 
 import gdsfactory as gf
+import pytest
 from gdsfactory._migration import GdsfDivergenceWarning
 
 
 @pytest.fixture(autouse=True)
-def _divergence_is_an_error():
+def _divergence_is_an_error() -> Iterator[Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("error", GdsfDivergenceWarning)
         yield
 
 
-def _straight():
+def _straight() -> Any:
     c = gf.Component()
     ref = c << gf.components.straight()
     return c, ref.ports["o2"]
@@ -95,7 +96,7 @@ def test_show_waypoints_needs_a_marker_layer() -> None:
 
 
 @pytest.mark.parametrize("name", ["auto_taper", "taper", "sbend"])
-def test_pending_route_bundle_args_still_warn(name) -> None:
+def test_pending_route_bundle_args_still_warn(name: Any) -> None:
     c, port = _straight()
     with pytest.raises(GdsfDivergenceWarning, match=name):
         gf.routing.route_ports_to_side(

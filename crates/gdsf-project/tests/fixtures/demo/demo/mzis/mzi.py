@@ -1,39 +1,37 @@
 import gdsfactory as gf
-from gdsfactory.component_functions.xsections import pin, strip
 import gdsfactory.component_functions as cf
-
-from gdsfactory.component_functions.mzis.mzi import _as_component
+import gdsfactory.typings as gt
 
 
 @gf.cell(symbol="mzi1x1")
 def mzi(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=0.1,
-    splitter="mmi1x2",
-    combiner="",
-    straight="straight",
-    with_splitter=True,
-    port_e1_splitter="o2",
-    port_e0_splitter="o3",
-    port_e1_combiner="o2",
-    port_e0_combiner="o3",
-    straight_x_top=None,
-    straight_x_bot=None,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float | None = 0.1,
+    splitter: gt.ComponentSpecOrComponent = "mmi1x2",
+    combiner: gt.ComponentSpecOrComponent = "",
+    straight: gt.ComponentSpecOrComponent = "straight",
+    with_splitter: bool = True,
+    port_e1_splitter: str = "o2",
+    port_e0_splitter: str = "o3",
+    port_e1_combiner: str = "o2",
+    port_e0_combiner: str = "o3",
+    straight_x_top: gt.ComponentSpecOrComponent | None = None,
+    straight_x_bot: gt.ComponentSpecOrComponent | None = None,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    cross_section_x_top: gf.cross_section.CrossSectionSpec = None,
-    cross_section_x_bot: gf.cross_section.CrossSectionSpec = None,
-    auto_rename_ports=True,
-    bend="bend_euler",
-    straight_y=None,
-    port1="o1",
-    port2="o2",
-    nbends=2,
-    mirror_bot=False,
-    min_length=10e-3,
-    auto_detect_port_names=False,
-    add_optical_ports_arms=False,
-):
+    cross_section_x_top: gf.cross_section.CrossSectionSpec | None = None,
+    cross_section_x_bot: gf.cross_section.CrossSectionSpec | None = None,
+    auto_rename_ports: bool = True,
+    bend: gt.ComponentSpecOrComponent = "bend_euler",
+    straight_y: gt.ComponentSpecOrComponent | None = None,
+    port1: str = "o1",
+    port2: str = "o2",
+    nbends: int = 2,
+    mirror_bot: bool = False,
+    min_length: float = 10e-3,
+    auto_detect_port_names: bool = False,
+    add_optical_ports_arms: bool = False,
+) -> gf.Component:
     r"""Mzi.
 
     Args:
@@ -123,12 +121,12 @@ def mzi(
 
 @gf.cell(symbol="mzi1x1")
 def mzi1x2(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=0.1,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 0.1,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `mzi` with the 1x2 MMI as both splitter and combiner.
 
     Args:
@@ -166,12 +164,12 @@ def mzi1x2(
 
 @gf.cell(symbol="mzi-pin")
 def mzi_pin(
-    delta_length=0.0,
-    length_y=2.0,
-    length_x=100.0,
-    radius=10.0,
+    delta_length: float = 0.0,
+    length_y: float = 2.0,
+    length_x: float = 100.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """An mzi whose top long straight is a `straight_pin` on the `pin` profile
     (gdsfactory's alias).
 
@@ -210,12 +208,12 @@ def mzi_pin(
 
 @gf.cell(symbol="mzm-contacted")
 def mzm(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=200.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 200.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """An mzi whose top and bottom long straights are `straight_pin`s
     (gdsfactory's `mzm` alias).
 
@@ -254,12 +252,12 @@ def mzm(
 
 @gf.cell(symbol="mzi1x2")
 def mzi1x2_2x2(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=0.1,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 0.1,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `mzi` with an `mmi1x2` splitter and an `mmi2x2` combiner
     (gdsfactory's alias).
 
@@ -298,14 +296,14 @@ def mzi1x2_2x2(
 
 @gf.cell(symbol="mzi2x2")
 def mzi2x2_2x2(
-    delta_length=10.0,
-    length_y=2.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    splitter="mmi2x2",
-    combiner="mmi2x2",
-    with_splitter=True,
-):
+    splitter: gt.ComponentSpecOrComponent = "mmi2x2",
+    combiner: gt.ComponentSpecOrComponent = "mmi2x2",
+    with_splitter: bool = True,
+) -> gf.Component:
     """A `mzi` with an `mmi2x2` splitter and combiner (gdsfactory's alias).
 
     Args:
@@ -353,14 +351,14 @@ def mzi2x2_2x2(
 
 @gf.cell(symbol="mzi2x2")
 def mzi_coupler(
-    delta_length=10.0,
-    length_y=2.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-    splitter="coupler",
-    combiner="coupler",
-    with_splitter=True,
-):
+    splitter: gt.ComponentSpecOrComponent = "coupler",
+    combiner: gt.ComponentSpecOrComponent = "coupler",
+    with_splitter: bool = True,
+) -> gf.Component:
     """A `mzi` with a `coupler` as splitter and combiner (gdsfactory's alias).
 
     Args:
@@ -407,11 +405,11 @@ def mzi_coupler(
 
 @gf.cell(symbol="mzi1x2-heater")
 def mzi1x2_2x2_heater(
-    delta_length=0.0,
-    length_y=2.0,
-    radius=10.0,
+    delta_length: float = 0.0,
+    length_y: float = 2.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `mzi` with an `mmi1x2` splitter, an `mmi2x2` combiner and a
     `straight_heater_metal` top arm (gdsfactory's alias).
 
@@ -448,12 +446,12 @@ def mzi1x2_2x2_heater(
 
 @gf.cell(symbol="mzi2x2-heater")
 def mzi2x2_2x2_phase_shifter(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=200.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 200.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `mzi` with `mmi2x2` splitter and combiner and a
     `straight_heater_metal` top arm (gdsfactory's alias).
 
@@ -492,12 +490,12 @@ def mzi2x2_2x2_phase_shifter(
 
 @gf.cell(symbol="mzi1x1-heater")
 def mzi_phase_shifter(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=200.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 200.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """A `mzi` with a `straight_heater_metal` top arm (gdsfactory's alias).
 
     Args:
@@ -535,12 +533,12 @@ def mzi_phase_shifter(
 
 @gf.cell(symbol="mzi1x1-heater")
 def mzi_phase_shifter_top_heater_metal(
-    delta_length=10.0,
-    length_y=2.0,
-    length_x=200.0,
-    radius=10.0,
+    delta_length: float = 10.0,
+    length_y: float = 2.0,
+    length_x: float = 200.0,
+    radius: float = 10.0,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
-):
+) -> gf.Component:
     """`mzi_phase_shifter` (gdsfactory's alias).
 
     Args:

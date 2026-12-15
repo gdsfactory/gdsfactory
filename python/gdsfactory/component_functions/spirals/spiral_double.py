@@ -1,20 +1,21 @@
 """spirals.spiral_double: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
-import gdsfactory as gf
 import numpy as np
 
+import gdsfactory as gf
+import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
-from gdsfactory.component_functions.bends.bend_circular import bend_circular
-from gdsfactory.component_functions.xsections import strip
+
+__all__ = ["spiral_double"]
 
 
 def _spiral_archimedean(
-    min_bend_radius=10.0,
-    separation=2.0,
-    number_of_loops=3.0,
-    npoints=1000,
-    cross_section="strip",
-):
+    min_bend_radius: float = 10.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+) -> gf.Component:
     """The `spiral_archimedean` centre line, swept (`spiral_double`'s path)."""
     cross_section = gf.get_cross_section(cross_section)
     theta = np.linspace(0, number_of_loops * 2 * np.pi, int(npoints))
@@ -28,15 +29,15 @@ def _spiral_archimedean(
 
 
 def spiral_double(
-    min_bend_radius=10.0,
-    separation=2.0,
-    number_of_loops=3.0,
-    npoints=1000,
-    cross_section="strip",
-    bend="bend_circular",
+    min_bend_radius: float = 10.0,
+    separation: float = 2.0,
+    number_of_loops: float = 3.0,
+    npoints: int = 1000,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    bend: gt.ComponentSpecOrComponent = "bend_circular",
     *,
-    _spiral_archimedean,
-):
+    _spiral_archimedean: gt.ComponentSpecOrComponent,
+) -> gf.Component:
     """Returns a spiral double (spiral in, and then out).
 
     Args:

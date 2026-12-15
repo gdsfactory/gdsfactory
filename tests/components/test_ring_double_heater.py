@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from functools import partial
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 WG = (1, 0)
 HEATER = (47, 0)
