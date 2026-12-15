@@ -5,6 +5,7 @@ __pycache__/
 .DS_Store
 .ipynb_checkpoints/
 docs/assets/wasm/
+scratch/
 
 # Maturin editable-build artifact: `_gdsf*.so` on Unix, `_gdsf*.pyd` on Windows.
 python/gdsfactory/_gdsf*.so
