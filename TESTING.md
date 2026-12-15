@@ -10,7 +10,7 @@ git submodule update --init vendor/gdsfactory-test-data
 
 | Command | What it runs | Notes |
 | --- | --- | --- |
-| `just test` | Rust workspace (`cargo test --workspace`) + Python SDK tests (`tests/`) | Rebuilds `gdsf` before running pytest; pass pytest args after `just test` |
+| `just test` | Rust workspace (`cargo test --workspace`) + Python SDK tests (`tests/`) | Rebuilds `gdsfactory` before running pytest; pass pytest args after `just test` |
 | `just test-ported` | Ported gdsfactory suite (`ported/tests/`: default-arg GDS, netlists, settings, routing) | Deterministic and offline (excludes upstream parity fuzzing); filter with `-k <cell>` |
 | `just parity` | Randomized non-default argument sweep against pinned upstream gdsfactory | Auto-provisions `upstream/.venv` if missing; use `just parity-cell <name>` for one cell |
 | `just bench` | Timing benchmark of the SDK over every cell in `gdsfactory.components`, compared with earlier records | Records cells that do not build with their defaults; filter with `--only <name>` |

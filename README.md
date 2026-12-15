@@ -1,10 +1,14 @@
-# gdsfactory10
+# gdsfactory 10
 
-The open core of [gdsfactory](https://github.com/gdsfactory/gdsfactory), in
-Rust: a layout domain model, a content-addressed store that caches every
-parametric-cell result, an SDK over it, and the `gdsf` Python package — a
-gdsfactory-like authoring SDK (import root `gdsfactory`) built as a PyO3
-extension.
+[gdsfactory](https://github.com/gdsfactory/gdsfactory) is a Python SDK for
+chip layout design. Version 10 reimplements its core in Rust: a layout domain
+model, a content-addressed store that caches parametric-cell results, and an
+SDK exposed through a PyO3 extension. Both the Python distribution and import
+name are `gdsfactory`.
+
+This is a prerelease with API differences from v9. See the
+[installation guide](docs/guide/getting-started.md) and
+[migration guide](docs/migration/index.md) before upgrading.
 
 ```python
 import gdsfactory as gf
@@ -26,7 +30,7 @@ def straight(length=10.0, width=0.5):
 - `crates/gdsf-db` — the store: LMDB natively, a table host elsewhere.
 - `crates/gdsf-sdk` — the session/transaction SDK over the store, and the
   facade re-exporting the stack below.
-- the root crate — the `gdsf` Python package, a thin binding over
+- the root crate — the `gdsfactory` Python package, a thin binding over
   `gdsf-sdk`.
 - `crates/gdsf-scan`, `crates/gdsf-project` — reading Python source and
   scanning a project's cells, cross-sections, models and circuits.

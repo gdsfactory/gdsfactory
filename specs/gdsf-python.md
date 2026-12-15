@@ -2096,13 +2096,13 @@ The Python side is managed by **uv**, which builds the extension through
 `cargo build`/copy step. From the repository root:
 
 ```sh
-uv run --reinstall-package gdsf pytest   # rebuild the extension, then test
+uv run --reinstall-package gdsfactory pytest   # rebuild the extension, then test
 uv run python <script>
 maturin build --release                  # a distributable wheel
 ```
 
-`--reinstall-package gdsf` is needed because uv caches the built extension and
-otherwise would not pick up Rust changes. A project that depends on `gdsf` by
+`--reinstall-package gdsfactory` is needed because uv caches the built extension and
+otherwise would not pick up Rust changes. A project that depends on `gdsfactory` by
 path as an **editable** install (`[tool.uv.sources]`, `editable = true`) sees
 edits under `python/gdsfactory/` without a reinstall; only a Rust change needs a
 rebuild.

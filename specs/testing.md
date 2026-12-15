@@ -39,15 +39,15 @@ Fixtures that stand in for a whole project are snapshots:
 
 ## Python
 
-The `gdsf` package's tests are `tests/` (pytest). From
+The `gdsfactory` package's tests are `tests/` (pytest). From
 the repository root:
 
 ```sh
-just test                       # cargo test --workspace + uv run --reinstall-package gdsf pytest
-uv run --reinstall-package gdsf pytest
+just test                       # cargo test --workspace + uv run --reinstall-package gdsfactory pytest
+uv run --reinstall-package gdsfactory pytest
 ```
 
-`--reinstall-package gdsf` rebuilds the extension, which uv would otherwise
+`--reinstall-package gdsfactory` rebuilds the extension, which uv would otherwise
 serve from its cache. The committed type stub is checked as described in
 [`gdsf-python.md`](gdsf-python.md), "Type stubs".
 

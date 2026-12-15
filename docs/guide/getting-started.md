@@ -1,6 +1,6 @@
 # Getting started
 
-`gdsf` is a toolchain for designing chip layouts (GDSII) in Python. A layout is
+`gdsfactory` is a toolchain for designing chip layouts (GDSII) in Python. A layout is
 a set of **recipes** — ordinary Python functions that build a `Component` — and
 the same recipes drive a desktop application, a browser front-end and a
 command-line build. The Python package is a thin binding over a Rust core, so a
@@ -20,9 +20,16 @@ your browser: each one is executed by CPython in WebAssembly with the real
 
 ## Installing gdsfactory10
 
-gdsfactory10 is **not on PyPI** yet. You install it from a wheel built out of
-[this repository](https://github.com/gdsfactory/gdsfactory), into the virtual
-environment of the project you are designing.
+Use Python 3.12 or newer. For a published v10 prerelease, install it into your
+project's virtual environment with an explicit version requirement:
+
+```sh
+python -m pip install --upgrade "gdsfactory>=10.0.0rc2,<11"
+```
+
+Plain `pip install gdsfactory` can select stable v9 instead. If the prerelease
+is not yet available on your package index, build a wheel from
+[this repository](https://github.com/gdsfactory/gdsfactory) as described below.
 
 The repository needs [Rust](https://rustup.rs) (the toolchain is pinned by
 `rust-toolchain.toml`) and, for the Python SDK, [uv](https://docs.astral.sh/uv/).
@@ -32,11 +39,11 @@ From the repository root:
 uv build --wheel   # build the native gdsfactory wheel into dist/
 ```
 
-Then install the `gdsfactory` wheel into your project's environment:
+Then, from the repository root with your project's virtual environment
+activated, install the built wheel:
 
 ```sh
-uv pip install dist/gdsfactory-*.whl
-# or, in an activated venv: pip install dist/gdsfactory-*.whl
+python -m pip install --upgrade dist/gdsfactory-*.whl
 ```
 
 The distribution is `gdsfactory` and the import is `gdsfactory`. The SDK is
