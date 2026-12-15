@@ -18,6 +18,61 @@
   --example <name> -- <args>` (for instance `cargo run -p gdsf-types --example
   inspect -- layout.gds`).
 
+## Releases
+
+`.github/workflows/release.yml` validates packaging/native-code pull requests,
+manual runs, and pushed `v*` tags. Only a tag push can publish; manual runs
+are validation-only, even when dispatched on a tag.
+
+`scripts/verify_release.py` checks agreement between `pyproject.toml`,
+`Cargo.toml`, the root package in `Cargo.lock`, and the literal version in
+`python/gdsfactory/_version.py` without importing the extension. Supported
+versions are three-part stable releases and `a`/`b`/`rc` prereleases, mapped
+to Cargo's `alpha`/`beta`/`rc` spelling. A release tag must exactly equal `v`
+plus the Python version, and its commit must be reachable from protected
+`main`. Verification runs before builds or release correctness tests.
+
+Tag and manual runs call the reusable correctness workflow on their exact
+commit. Pull requests already run that workflow separately. The concurrency
+groups keep reusable release calls separate from standalone correctness runs.
+
+Wheels are built with `maturin --release --locked` for Linux glibc x86_64 and
+ARM64, macOS Intel and ARM64, and Windows x86_64. macOS uses explicit
+`macos-15-intel` and `macos-15` runners rather than sharing `macos-latest`.
+Each wheel is tested on its native architecture with Python 3.12 and 3.14;
+the cross-built Linux ARM wheel is tested on `ubuntu-24.04-arm`.
+`scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
+installs exactly the downloaded wheel and its runtime dependencies, runs
+`pip check`, and checks package location, installed/runtime versions, and a
+straight component's GDS export. No development dependencies or editable
+checkout are installed. The publisher downloads these same immutable
+artifacts; it never rebuilds them. No sdist is published.
+
+Publication requires successful verification, correctness, all wheel builds,
+and all smoke jobs, followed by approval in the GitHub `pypi` environment.
+That environment allows only `v*` tags and requires `flaport`'s approval;
+self-approval is allowed so a single maintainer can release. Repository tag
+rules restrict `v*` creation to maintainers/admins, with separate no-bypass
+rules prohibiting updates and deletion. Do not reuse a release tag; fix a
+failed release with a new version or rerun a transiently failed workflow on
+the unchanged tag.
+
+The publish job uses `pypa/gh-action-pypi-publish` with OIDC and no API-token
+fallback. Existing GitHub PyPI secrets are retained but are not used by this
+workflow. A PyPI project owner must register this **Trusted Publisher** at
+<https://pypi.org/manage/project/gdsfactory/settings/publishing/> before the
+first OIDC release:
+
+- Owner: `gdsfactory`
+- Repository: `gdsfactory`
+- Workflow filename: `release.yml`
+- Environment: `pypi`
+
+GitHub environment configuration alone does not register the PyPI publisher.
+Until it is registered, publishing fails closed. After an OIDC release is
+confirmed, remove/rotate unused legacy PyPI credentials separately, checking
+whether organization-level credentials are shared by other repositories.
+
 ## Documentation deployment
 
 `Bench & Docs` (`.github/workflows/docs.yml`) builds on `main`, `v*` tags,

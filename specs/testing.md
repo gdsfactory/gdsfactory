@@ -7,7 +7,9 @@ Every crate's tests live in the crate: unit tests beside the code
 ## Continuous integration
 
 `.github/workflows/test.yml` runs on every pull request, merge-queue group,
-push to `main`, and manual dispatch. On Linux it runs the locked Rust
+push to `main`, and manual dispatch. It is also reusable: the release workflow
+calls it on the exact commit for tag and manual validation runs. On Linux it
+runs the locked Rust
 workspace tests, the Python SDK suite on Python 3.12 and 3.14 (rebuilding the
 extension from the checkout), and all pre-commit hooks. Both test jobs
 initialise the reference-data submodule; none requires repository secrets.

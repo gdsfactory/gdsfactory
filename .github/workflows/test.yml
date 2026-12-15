@@ -6,12 +6,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: correctness-${{ github.event.pull_request.number || github.ref }}
+  # A release's reusable call must not cancel the standalone PR/main run.
+  group: correctness-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

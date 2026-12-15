@@ -1,23 +1,35 @@
 name: Release
 
-# A `v*` tag builds the `gdsfactory` wheels and uploads them to PyPI with twine,
-# authenticated by the repository's `PYPI_USERNAME` / `PYPI_PASSWORD` secrets
-# (an API token: username `__token__`). Only compiled abi3 wheels are published,
-# one per platform; there is no sdist.
-#
-# The tag must name the version in `pyproject.toml` (`v10.0.0rc2` for
-# `10.0.0rc2`); `verify` rejects any other tag before anything is built.
-#
-# A pull request that edits this workflow builds the wheels without
-# publishing, so a broken build is caught before a tag finds it.
+# PRs and manual runs validate only. A matching v* tag reachable from main
+# may publish the exact tested artifacts after approval in the pypi environment.
 on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [.github/workflows/release.yml]
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/test.yml
+      - .pre-commit-config.yaml
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - build.rs
+      - pyproject.toml
+      - uv.lock
+      - src/**
+      - crates/**
+      - python/**
+      - scripts/verify_release.py
+      - scripts/smoke_wheel.py
+      - tests/test_release_scripts.py
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_INCREMENTAL: '0'
@@ -26,18 +38,36 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check the tag against the package version
-        if: github.ref_type == 'tag'
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check package, Cargo, lockfile and runtime versions
+        id: version
+        run: |
+          version=$(python scripts/verify_release.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Require a matching release tag on protected main
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::tag $TAG does not match pyproject.toml version $version (expected v$version)"
-            exit 1
-          fi
+          python scripts/verify_release.py --tag "$TAG"
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+
+  # PRs already run this suite independently. Releases and manual validations
+  # run it again on their exact commit rather than trusting an older check.
+  release-correctness:
+    needs: verify
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/test.yml
 
   wheels:
     needs: verify
@@ -47,21 +77,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-latest
+          - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-latest
+          - runner: ubuntu-24.04
             target: aarch64-unknown-linux-gnu
-          - runner: macos-latest
+          - runner: macos-15-intel
             target: x86_64-apple-darwin
-          - runner: macos-latest
+          - runner: macos-15
             target: aarch64-apple-darwin
-          - runner: windows-latest
+          - runner: windows-2025
             target: x86_64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
       # Ruff's pinned Git dependencies contain paths beyond Win32's legacy
-      # 260-character limit; Cargo fetches them through Git for Windows with
-      # long paths enabled rather than its embedded Git client.
+      # limit. Use Git for Windows with long paths rather than embedded Git.
       - name: Enable long Git paths for Cargo
         if: runner.os == 'Windows'
         shell: pwsh
@@ -72,18 +101,66 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: auto
-          args: --release --out dist
+          args: --release --locked --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.target }}
           path: dist/*.whl
           if-no-files-found: error
 
-  publish-pypi:
-    if: github.ref_type == 'tag'
-    needs: wheels
-    runs-on: ubuntu-latest
+  smoke:
+    needs: [verify, wheels]
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+        platform:
+          - runner: ubuntu-24.04
+            architecture: x64
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            architecture: arm64
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15-intel
+            architecture: x64
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            architecture: arm64
+            target: aarch64-apple-darwin
+          - runner: windows-2025
+            architecture: x64
+            target: x86_64-pc-windows-msvc
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          architecture: ${{ matrix.platform.architecture }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels-${{ matrix.platform.target }}
+          path: dist
+      - name: Install and exercise the wheel outside the checkout
+        env:
+          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
+        shell: bash
+        run: python scripts/smoke_wheel.py --wheel-dir dist --expected-version "$EXPECTED_VERSION"
+
+  publish-pypi:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [verify, release-correctness, wheels, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/gdsfactory/${{ needs.verify.outputs.version }}/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Reuse the immutable artifacts tested above; never rebuild at publish.
       - uses: actions/download-artifact@v4
         with:
           pattern: wheels-*
@@ -91,11 +168,8 @@ jobs:
           merge-multiple: true
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - run: python -m pip install twine
       - run: twine check dist/*.whl
-      - name: Upload to PyPI
-        env:
-          TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
-          TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-        run: twine upload --non-interactive dist/*.whl
+      - name: Publish via PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
