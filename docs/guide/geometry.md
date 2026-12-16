@@ -126,7 +126,25 @@ ring = gf.boolean(outer, inner, operation="not", layer=(2, 0))
 ring.plot()
 ```
 
-The `operation` is one of `not`, `and`, `or`, `xor` (or `A-B`, `B-A`, `A+B`).
+Use `not`, `and`, `or` or `xor` to cut or combine shapes. To keep **whole
+shapes** instead, use `interacting` for any contact (even a corner),
+`overlapping` for shared area or `inside` for complete coverage. Prefix any
+of these three with `not_` to keep the other shapes. Touching shapes on
+the first layer form one island, selected or rejected together.
+
+Here a thin frame touches two pads but overlaps only one. Both selected
+pads keep their original size.
+
+```gdsf
+pads = gf.Component()
+for x in (0, 4, 8):
+    pads.add_rectangle((1, 0), x, 0, x + 2, 2)
+frame = gf.Component()
+frame.add_rectangle((2, 0), 1, 0, 4, 2)
+picked = gf.boolean(pads, frame, "interacting", layer1=(1, 0), layer2=(2, 0))
+assert picked.area((1, 0)) == 8
+picked.plot()
+```
 
 ## Labels
 

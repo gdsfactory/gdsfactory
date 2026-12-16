@@ -26,7 +26,12 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. `Op::Select` normalizes both operands, including single bridged
+  polygons, before testing whole connected islands of the first against
+  the second. R-trees narrow the candidate pairs; polygon topology rather
+  than bounding-box intersection decides contact. Point-connected pieces
+  are classified together. Negation applies to the island, not each
+  polygon; holes are bridged only when returning selected rings.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

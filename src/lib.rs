@@ -5103,8 +5103,10 @@ fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
 
 /// gdsfactory's `boolean(a, b, operation="not", layer=…, layer1=…,
 /// layer2=…)`: the boundaries of `a` on `layer1` (all layers when absent)
-/// minus those of `b` on `layer2` (the same layer when absent), written on
-/// `layer` (the result's own layer when absent).
+/// combined with those of `b` on `layer2` (the same layer when absent), written
+/// on `layer` (the result's own layer when absent). Use `not`, `and`, `or`, `xor`
+/// for overlays; `interacting`, `overlapping`, `inside` or their `not_` inverses
+/// to keep whole islands of `a` by contact, shared area or full coverage.
 ///
 #[pyfunction]
 #[pyo3(signature = (a, b, operation = "not", layer = None, layer1 = None, layer2 = None))]
@@ -5116,11 +5118,24 @@ fn boolean(
     layer1: Option<Layer>,
     layer2: Option<Layer>,
 ) -> PyResult<Component> {
+    use gdsf_sdk::gdsf_types::boolean::{Op, Relation};
     let op = match operation {
-        "not" => gdsf_sdk::boolean::Op::Not,
-        "and" => gdsf_sdk::boolean::Op::And,
-        "or" => gdsf_sdk::boolean::Op::Or,
-        "xor" => gdsf_sdk::boolean::Op::Xor,
+        "interacting" | "not_interacting" => Op::Select {
+            relation: Relation::Interacting,
+            invert: operation.starts_with("not_"),
+        },
+        "overlapping" | "not_overlapping" => Op::Select {
+            relation: Relation::Overlapping,
+            invert: operation.starts_with("not_"),
+        },
+        "inside" | "not_inside" => Op::Select {
+            relation: Relation::Inside,
+            invert: operation.starts_with("not_"),
+        },
+        "not" => Op::Not,
+        "and" => Op::And,
+        "or" => Op::Or,
+        "xor" => Op::Xor,
         other => {
             return Err(PyValueError::new_err(format!(
                 "gdsfactory.boolean: operation {other:?} is not supported"

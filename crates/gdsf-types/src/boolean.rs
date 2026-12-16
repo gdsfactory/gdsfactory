@@ -18,6 +18,9 @@ use geo::algorithm::bool_ops::FillRule;
 use geo::algorithm::buffer::{Buffer, BufferStyle, LineJoin};
 use geo::{BooleanOps, Coord, LineString, MultiPolygon, Polygon};
 
+mod select;
+pub use select::Relation;
+
 /// A `(layer, datatype)` pair.
 pub type Layer = (i16, i16);
 
@@ -36,6 +39,13 @@ pub enum Op {
     Xor,
     /// `a` minus `b`.
     Not,
+    /// Select whole connected islands from the left operand.
+    Select {
+        /// How an island must relate to the mask.
+        relation: Relation,
+        /// Keep only islands failing the test.
+        invert: bool,
+    },
 }
 
 /// Applies `op` to two polygon sets, as simple rings (holes triangulated away).
@@ -52,6 +62,9 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
     // overlapping boundaries in one operand cancel each other; KLayout treats a
     // layer as the union of its boundaries. The union path already folded under
     // the non-zero rule, which is why only it agreed.
+    if let Op::Select { relation, invert } = op {
+        return select::select(a, b, relation, invert);
+    }
     let a = as_region(a);
     let b = as_region(b);
     let result = match op {
@@ -67,6 +80,7 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
         }
         Op::Xor => a.xor(&b),
         Op::Not => a.difference(&b),
+        Op::Select { .. } => unreachable!("handled before the overlay"),
     };
     from_multi(result)
 }
