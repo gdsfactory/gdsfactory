@@ -238,7 +238,29 @@ pub fn parse_property(text: &str) -> Result<(String, MetaValue), MetaError> {
 /// [`parse_property`].
 #[must_use]
 pub fn serialize_property(key: &str, value: &MetaValue) -> String {
-    format!("{PREFIX}'{key}')={}", serialize_value(value))
+    format!("{PREFIX}{})={}", quote(key), serialize_value(value))
+}
+
+/// KLayout context properties are ASCII. Quote UTF-8 bytewise, including
+/// nested map keys, so a user's apostrophe cannot terminate a port entry.
+fn quote(text: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('\'');
+    for byte in text.bytes() {
+        match byte {
+            b'\'' => out.push_str("\\'"),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            b' '..=b'~' => out.push(char::from(byte)),
+            _ => write!(out, "\\{byte:03o}").unwrap(),
+        }
+    }
+    out.push('\'');
+    out
 }
 
 /// Parses a value alone (no `META(…)` wrapper).
@@ -261,7 +283,7 @@ pub fn serialize_value(value: &MetaValue) -> String {
         MetaValue::Int(number) => format!("#{number}"),
         MetaValue::Index(number) => format!("#l{number}"),
         MetaValue::Float(number) => format!("##{number}"),
-        MetaValue::Text(text) => format!("'{text}'"),
+        MetaValue::Text(text) => quote(text),
         MetaValue::List(items) => {
             let items: Vec<String> = items.iter().map(serialize_value).collect();
             format!("({})", items.join(","))
@@ -269,7 +291,7 @@ pub fn serialize_value(value: &MetaValue) -> String {
         MetaValue::Map(entries) => {
             let entries: Vec<String> = entries
                 .iter()
-                .map(|(key, value)| format!("'{key}'=>{}", serialize_value(value)))
+                .map(|(key, value)| format!("{}=>{}", quote(key), serialize_value(value)))
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
@@ -346,22 +368,43 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A `'…'` string. KLayout does not escape a single quote inside one.
+    /// Decode escaped delimiters and octal UTF-8 bytes before validating text.
     fn parse_text(&mut self) -> Result<String, MetaError> {
         if !self.consume("'") {
-            return Err(self.error("expected a `'`"));
+            return Err(self.error("expected a quote"));
         }
-        let start = self.position;
-        while self.peek().is_some_and(|byte| byte != b'\'') {
+        let mut text = Vec::new();
+        while let Some(byte) = self.peek() {
             self.position += 1;
+            match byte {
+                b'\'' => {
+                    return String::from_utf8(text).map_err(|_| self.error("a string is not UTF-8"))
+                }
+                b'\\' => {
+                    let escape = self.peek().ok_or_else(|| self.error("unfinished escape"))?;
+                    self.position += 1;
+                    text.push(match escape {
+                        b'n' => b'\n',
+                        b'r' => b'\r',
+                        b't' => b'\t',
+                        b'0'..=b'7' => {
+                            let mut value = u16::from(escape - b'0');
+                            for _ in 0..2 {
+                                let Some(digit @ b'0'..=b'7') = self.peek() else {
+                                    break;
+                                };
+                                self.position += 1;
+                                value = value * 8 + u16::from(digit - b'0');
+                            }
+                            u8::try_from(value).map_err(|_| self.error("invalid octal byte"))?
+                        }
+                        other => other,
+                    });
+                }
+                other => text.push(other),
+            }
         }
-        if !self.consume("'") {
-            return Err(self.error("unterminated string"));
-        }
-        let text = std::str::from_utf8(&self.bytes[start..self.position - 1])
-            .map_err(|_| self.error("a string is not UTF-8"))?
-            .to_owned();
-        Ok(text)
+        Err(self.error("unterminated string"))
     }
 
     /// `#<int>`, `#l<int>` (an index) or `##<float>`.
@@ -607,6 +650,16 @@ mod tests {
         assert_eq!(round_trip("##0.5"), MetaValue::Float(0.5));
         assert_eq!(round_trip("##2.5"), MetaValue::Float(2.5));
         assert_eq!(round_trip("#l0"), MetaValue::Index(0));
+    }
+
+    #[test]
+    fn escaped_context_strings_round_trip() {
+        let text = r"{'chip\'s'=>'a\\b\t\r\n\316\261'}";
+        let MetaValue::Map(map) = round_trip(text) else {
+            panic!("expected map");
+        };
+        assert_eq!(map["chip's"], MetaValue::Text("a\\b\t\r\nα".into()));
+        assert!(parse_value(r"'\777'").is_err());
     }
 
     #[test]

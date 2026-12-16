@@ -10,6 +10,7 @@ string `port_type` is a compatibility surface over the domain plus the port's
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 from typing import TypedDict, Unpack
 
 import gdsfactory as gf
@@ -153,6 +154,37 @@ def test_a_legacy_port_type_is_kept_in_info() -> None:
     placement = _cell(xs, port_type="placement").ports["o1"]
     assert placement.domain == "unspecified"
     assert placement.port_type == "placement"
+
+
+def test_explicit_port_type_and_domain_round_trip(tmp_path: Path) -> None:
+    c = gf.Component("sensor")
+    with pytest.warns(UserWarning, match="Port type test"):
+        c.add_port(
+            "probe",
+            center=(1, 2),
+            orientation=45,
+            width=0.8,
+            layer=(3, 1),
+            port_type="test",
+            domain="optical",
+            info={"label": "tip"},
+        )
+    probe = c["probe"]
+    assert (probe.domain, probe.port_type) == ("optical", "test")
+    for device in (
+        gf.import_gds(c.write_gds(tmp_path / "sensor.gds")),
+        gf.import_oas(c.write_oas(tmp_path / "sensor.oas")),
+    ):
+        port = device["probe"]
+        assert (port.domain, port.port_type) == ("optical", "test")
+        assert port.info["label"] == "tip"
+
+
+def test_free_port_keeps_explicit_type_but_not_a_stale_copy() -> None:
+    port = gf.Port(width=0.8, layer=(3, 1), port_type="test", domain="optical")
+    assert (port.domain, port.port_type) == ("optical", "test")
+    copied = gf.Port(port=port, domain="electrical")
+    assert (copied.domain, copied.port_type) == ("electrical", "electrical")
 
 
 def test_a_port_carries_info() -> None:

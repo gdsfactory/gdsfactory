@@ -10,10 +10,14 @@ Every crate's tests live in the crate: unit tests beside the code
 push to `main`, and manual dispatch. It is also reusable: the release workflow
 calls it on the exact commit for tag and manual validation runs. On Blacksmith runners it tests the locked Rust workspace and the rebuilt
 Python 3.12 SDK on Linux, Apple Silicon macOS and Windows. Linux also runs the
-Python 3.14 suite. Both matrices initialise the reference-data submodule and
-use the mbx Cargo shim backed by the Actions cache (served from Blacksmith's
-colocated cache on Blacksmith runners); neither requires repository secrets or
-AWS OIDC. Post-merge pushes to `main` run on Blacksmith flex scheduling
+Python 3.14 suite. Pull requests and merge-queue groups run only the Linux
+legs with Python 3.12: the macOS and Windows legs on every PR push were most
+of the CI bill. Pushes to `main` (where a newer push cancels the older run),
+manual dispatches on any branch, and the release's call run the full matrix.
+Both matrices initialise the reference-data submodule and use the mbx Cargo
+shim backed by the Actions cache (served from Blacksmith's colocated cache on
+Blacksmith runners); neither requires repository secrets or AWS OIDC.
+Post-merge pushes to `main` run on Blacksmith flex scheduling
 (`;scheduling=flex`), while pull requests, merge groups, manual dispatches and
 release calls run on standard runners. Pre-commit runs separately on GitHub.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.

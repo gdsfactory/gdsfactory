@@ -11,6 +11,15 @@ on:
 permissions:
   contents: read
 
+# Pull requests and merge-queue groups test Linux with Python 3.12 only: almost
+# all of the CI bill was the macOS and Windows legs on every PR push, and they
+# rarely catch what Linux misses. Pushes to `main`, manual dispatches (on any
+# branch, to test one PR everywhere) and the release's reusable call run every
+# platform and Python version; on `main` a newer push cancels the older run.
+#
+# Jobs that are bound by cache hits and linking rather than by cores run on
+# 4 vCPU; the Python suite, which runs pytest with four workers, keeps 8.
+
 concurrency:
   # A release's reusable call must not cancel the standalone PR/main run.
   group: correctness-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -21,7 +30,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [blacksmith-8vcpu-ubuntu-2404, blacksmith-6vcpu-macos-15, blacksmith-8vcpu-windows-2025]
+        runner: >-
+          ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+          && '["blacksmith-4vcpu-ubuntu-2404"]'
+          || '["blacksmith-4vcpu-ubuntu-2404", "blacksmith-6vcpu-macos-15", "blacksmith-8vcpu-windows-2025"]') }}
     runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
@@ -48,14 +60,12 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        runner: [blacksmith-8vcpu-ubuntu-2404]
-        python-version: ["3.12", "3.14"]
-        include:
-          - runner: blacksmith-6vcpu-macos-15
-            python-version: "3.12"
-          - runner: blacksmith-8vcpu-windows-2025
-            python-version: "3.12"
+      matrix: >-
+        ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        && '{"runner": ["blacksmith-8vcpu-ubuntu-2404"], "python-version": ["3.12"]}'
+        || '{"runner": ["blacksmith-8vcpu-ubuntu-2404"], "python-version": ["3.12", "3.14"],
+        "include": [{"runner": "blacksmith-6vcpu-macos-15", "python-version": "3.12"},
+        {"runner": "blacksmith-8vcpu-windows-2025", "python-version": "3.12"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,7 +104,7 @@ jobs:
         run: uv run --locked ty check
 
   docs-check:
-    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-8vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     permissions:
       contents: read
     timeout-minutes: 25
@@ -107,7 +117,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@v4
       - uses: ./.github/actions/setup-mbx-cache
         with:
           scope: python
@@ -124,7 +134,7 @@ jobs:
 
   rust-coverage:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-8vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -161,7 +171,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{pytest-*,rust-coverage}"
           path: reports

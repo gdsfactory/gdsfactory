@@ -2,6 +2,10 @@ name: Release
 
 # PRs and manual runs validate only. A matching v* tag reachable from main
 # may publish the exact tested artifacts after approval in the pypi environment.
+#
+# Pull requests build and smoke-test only the Linux x86_64 wheel with Python
+# 3.12; `main`, tags and manual runs build all six wheels and smoke-test each
+# native one with 3.12 and 3.14. `verify` chooses the matrices.
 on:
   # Only protected branch pushes can populate the release-profile cache.
   push:
@@ -23,6 +27,10 @@ on:
       - python/**
       - scripts/verify_release.py
       - scripts/smoke_wheel.py
+      - scripts/smoke_wasm.mjs
+      - scripts/python-wasm.sh
+      - scripts/pyodide-emsdk.sh
+      - scripts/emsdk.sh
       - tests/test_release_scripts.py
   pull_request:
     paths: *build-paths
@@ -33,7 +41,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push supersedes a PR or `main` run; a tag run is never cancelled.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   CARGO_INCREMENTAL: '0'
@@ -45,6 +54,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
+      wheels: ${{ steps.matrix.outputs.wheels }}
+      smoke: ${{ steps.matrix.outputs.smoke }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +68,36 @@ jobs:
         run: |
           version=$(python scripts/verify_release.py)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Choose the wheel and smoke-test matrices
+        id: matrix
+        env:
+          EVENT: ${{ github.event_name }}
+          MACOS_ARM_SMOKE: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
+        shell: python
+        run: |
+          import json, os
+
+          # (target, build runner, smoke runner, smoke architecture). Both
+          # macOS wheels build on Apple Silicon; Intel is smoke-tested natively.
+          platforms = [
+              ("x86_64-unknown-linux-gnu", "blacksmith-4vcpu-ubuntu-2404", "ubuntu-24.04", "x64"),
+              ("aarch64-unknown-linux-gnu", "blacksmith-8vcpu-ubuntu-2404-arm", "ubuntu-24.04-arm", "arm64"),
+              ("x86_64-apple-darwin", "blacksmith-6vcpu-macos-15", "macos-15-intel", "x64"),
+              ("aarch64-apple-darwin", "blacksmith-6vcpu-macos-15", os.environ["MACOS_ARM_SMOKE"], "arm64"),
+              ("x86_64-pc-windows-msvc", "blacksmith-8vcpu-windows-2025", "windows-2025", "x64"),
+          ]
+          pythons = ["3.12", "3.14"]
+          if os.environ["EVENT"] == "pull_request":
+              platforms, pythons = platforms[:1], pythons[:1]
+          wheels = [{"runner": b, "target": t} for t, b, _, _ in platforms]
+          smoke = [
+              {"python-version": v, "runner": s, "architecture": a, "target": t}
+              for t, _, s, a in platforms
+              for v in pythons
+          ]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("wheels=" + json.dumps({"include": wheels}), file=out)
+              print("smoke=" + json.dumps({"include": smoke}), file=out)
       - name: Require a matching release tag on protected main
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
@@ -87,19 +128,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - runner: blacksmith-8vcpu-ubuntu-2404
-            target: x86_64-unknown-linux-gnu
-          - runner: blacksmith-8vcpu-ubuntu-2404-arm
-            target: aarch64-unknown-linux-gnu
-          # Both build on Apple Silicon. Intel still gets native smoke tests.
-          - runner: blacksmith-6vcpu-macos-15
-            target: x86_64-apple-darwin
-          - runner: blacksmith-6vcpu-macos-15
-            target: aarch64-apple-darwin
-          - runner: blacksmith-8vcpu-windows-2025
-            target: x86_64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.verify.outputs.wheels) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -134,39 +163,56 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+  wasm:
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: wheel-wasm32-unknown-emscripten
+      - name: Build the PyEmscripten wheel with the guide toolchain
+        run: bash scripts/python-wasm.sh
+      - name: Report compiler cache usage
+        run: mbx stats
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install the wheel and export GDS in Pyodide
+        env:
+          EXPECTED_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          smoke=$(mktemp -d)
+          cp scripts/smoke_wasm.mjs "$smoke/"
+          npm install --prefix "$smoke" --ignore-scripts --no-audit --no-fund pyodide@314.0.7
+          node "$smoke/smoke_wasm.mjs" dist/*.whl "$EXPECTED_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-wasm32-unknown-emscripten
+          path: dist/*.whl
+          if-no-files-found: error
+
   smoke:
     needs: [verify, wheels]
-    runs-on: ${{ matrix.platform.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        python-version: ["3.12", "3.14"]
-        platform:
-          - runner: ubuntu-24.04
-            architecture: x64
-            target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04-arm
-            architecture: arm64
-            target: aarch64-unknown-linux-gnu
-          - runner: macos-15-intel
-            architecture: x64
-            target: x86_64-apple-darwin
-          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
-            architecture: arm64
-            target: aarch64-apple-darwin
-          - runner: windows-2025
-            architecture: x64
-            target: x86_64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.verify.outputs.smoke) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          architecture: ${{ matrix.platform.architecture }}
-      - uses: actions/download-artifact@v4
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/download-artifact@v8
         with:
-          name: wheels-${{ matrix.platform.target }}
+          name: wheels-${{ matrix.target }}
           path: dist
       - name: Install and exercise the wheel outside the checkout
         env:
@@ -174,9 +220,33 @@ jobs:
         shell: bash
         run: python scripts/smoke_wheel.py --wheel-dir dist --expected-version "$EXPECTED_VERSION"
 
+  # The full set exists only off pull requests, which build one wheel.
+  check-wheel-set:
+    needs: [wheels, wasm]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - &download-wheels
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      - &require-six
+        name: Require five native wheels and one PyEmscripten wheel
+        run: |
+          wheels=(dist/*.whl)
+          test "${#wheels[@]}" -eq 6
+          test -f dist/*-pyemscripten_*_wasm32.whl
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install twine
+      - run: twine check --strict dist/*.whl
+
   publish-pypi:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [verify, release-correctness, wheels, smoke]
+    needs: [verify, release-correctness, check-wheel-set, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -186,16 +256,12 @@ jobs:
       contents: read
     steps:
       # Reuse the immutable artifacts tested above; never rebuild at publish.
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: wheels-*
-          path: dist
-          merge-multiple: true
+      - *download-wheels
+      - *require-six
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install twine
-      - run: twine check dist/*.whl
       - name: Publish to PyPI
         env:
           TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
@@ -211,6 +277,8 @@ jobs:
     concurrency:
       group: release-notes
     steps:
+      - *download-wheels
+      - *require-six
       - name: Publish only the matching verified tag after PyPI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -223,8 +291,13 @@ jobs:
           state=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
           case "$state" in
-            true) gh release edit "$TAG" --draft=false --prerelease="$prerelease" ;;
+            true)
+              # A failed upload can leave a partial draft. Never replace
+              # assets of an already published release on a retry.
+              gh release upload "$TAG" dist/*.whl --clobber
+              gh release edit "$TAG" --draft=false --prerelease="$prerelease"
+              ;;
             false) echo "Release already published" ;;
-            "") gh release create "$TAG" --verify-tag --generate-notes --prerelease="$prerelease" ;;
+            "") gh release create "$TAG" --verify-tag --generate-notes --prerelease="$prerelease" dist/*.whl ;;
             *) exit 1 ;;
           esac

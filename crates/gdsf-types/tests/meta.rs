@@ -208,6 +208,69 @@ fn property_values(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
+fn context_properties_have_distinct_attributes_on_one_reference() {
+    use gdsii::parser::{GdsEvent, GdsParser};
+
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("length".into(), InfoValue::Float(2.0));
+    let fixture = include_bytes!("fixtures/gdsfactory9_two_ports.gds");
+    let imported = ingest(fixture).unwrap();
+    child.ports = imported
+        .cells()
+        .iter()
+        .find(|c| c.name == "two_ports")
+        .unwrap()
+        .ports
+        .clone();
+    let mut sibling = child.clone();
+    sibling.name = "sibling".to_owned();
+    sibling.id = CellId::new(1);
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![child, sibling],
+    )
+    .unwrap();
+    let options = GdsWriteOptions {
+        settings: std::collections::BTreeMap::from([("child".to_owned(), Params::new())]),
+        ..GdsWriteOptions::default()
+    };
+    let bytes = to_gds_with_options(&library, &options).unwrap();
+
+    // Readers key properties by attribute. Our own ingest iterates all
+    // records, so a native round trip alone would miss an overwrite.
+    // Attributes are local to one element, not the whole context. Layout
+    // declarations may also be present on a separate boundary.
+    let mut attributes = std::collections::BTreeMap::new();
+    let mut reference = None;
+    for event in GdsParser::new(&bytes) {
+        match event.unwrap() {
+            GdsEvent::Element(gdsii::parser::Element::Sref(s)) => {
+                assert!(attributes
+                    .insert(s.sname, std::collections::BTreeSet::new())
+                    .is_none());
+                reference = attributes.get_mut(s.sname);
+            }
+            GdsEvent::Property(property) => {
+                if let Some(seen) = reference.as_mut() {
+                    assert!(
+                        seen.insert(property.attr),
+                        "duplicate attribute {}",
+                        property.attr
+                    );
+                }
+            }
+            _ => reference = None,
+        }
+    }
+    assert_eq!(attributes.len(), 2);
+    assert_eq!(attributes["child"].len(), 4);
+    assert_eq!(attributes["sibling"].len(), 3);
+}
+
+#[test]
 fn to_gds_writes_cell_settings() {
     let mut params = Params::new();
     params.set("width", ParamValue::Float(2.0));
@@ -237,6 +300,40 @@ fn to_gds_writes_cell_settings() {
     let (key, parsed) = parse_property(&value).unwrap();
     assert_eq!(key, "kfactory:settings");
     assert_eq!(parsed, MetaValue::from(&params));
+}
+
+#[test]
+fn both_stream_formats_keep_port_properties() {
+    use gdsf_types::{from_oasis, to_oasis, PortDomain};
+
+    let mut child = cell(0, "sensor", vec![boundary()]);
+    let port = Port {
+        name: "probe".to_owned(),
+        position: [1000, 2000],
+        exact: None,
+        angle: 45.0,
+        cross_section: Reference::builtin(3, 1, 800),
+        domain: PortDomain::Electrical,
+        info: [
+            ("port_type".into(), "sense".into()),
+            ("gdsf:angle".into(), "note".into()),
+            (
+                "probe's label".into(),
+                InfoValue::List(vec![InfoValue::Float(1.25), "μm".into(), true.into()]),
+            ),
+        ]
+        .into(),
+        mirror: true,
+    };
+    child.ports.push(port.clone());
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+    for read in [
+        ingest(&to_gds(&library).unwrap()).unwrap(),
+        from_oasis(&to_oasis(&library).unwrap()).unwrap(),
+    ] {
+        assert_eq!(read.cells()[0].ports, std::slice::from_ref(&port));
+    }
 }
 
 #[test]

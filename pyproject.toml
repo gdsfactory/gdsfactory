@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "gdsfactory"
 authors = [{ name = "gdsfactory community", email = "contact@gdsfactory.com" }]
-version = "10.0.0rc2"
+version = "10.0.0rc3"
 description = "A Python SDK for chip layout design with a Rust core"
 # The package's own minimal page; the repository root README (which describes
 # the whole workspace) is deliberately not used.

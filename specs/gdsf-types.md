@@ -157,8 +157,14 @@ entry — the convention gdsfactory uses. An entry is a map with the port's
 read back into the domain and `info`). The
 `cross_section` text is the leaf a PDK looks up
 (`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
-entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
-port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
+entry's `info`: the full cross-section reference (`gdsf:reference`), exact angle
+(`gdsf:angle`), physical domain (`gdsf:domain`, independent of the legacy type)
+and mirror bit (`gdsf:mirror` when reflected). GDS and OASIS carry the port's
+JSON-like metadata in the same map. User keys beginning with `gdsf:` are
+nested under `gdsf:info` to avoid collisions. Foreign entries keep supported
+fields even if another field contains a transform or other unsupported value.
+Context strings escape quotes, backslashes and control characters; non-ASCII
+UTF-8 bytes use KLayout's octal escapes. Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
 `ingest` reads the entry back. A foreign entry with none of gdsfactory10's keys still
 imports: gdsfactory writes its `cross_section` as the key of a layout-level
@@ -315,10 +321,19 @@ declarations produce. A
   resolves against.
 - `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
-- `Artifact { factory, revision, context, params, consumed, inputs, extra, payload, circuit }` —
+- `Artifact { factory, revision, context, params, consumed, inputs, extra, bindings, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
   process the call took implicitly. `extra` is the revisions it depends on through
   a reference that resolved to no artifact (sorted; also part of `inputs`).
+  `bindings` is the sorted, deduplicated set of short name resolutions
+  made here or by consumed artifacts. Each `NameBinding` hashes its kind,
+  the calling module (cells only) and the selected factory as a dependency key.
+  A dotted lookup hashes the full name and whether it resolved.
+  A failed short cell lookup hashes its requested name and the sorted
+  candidates reported to the caller (empty for absence);
+  both `id()` and `provenance()` include these keys as well as the extra
+  revision keys. A selection can affect the result without the factory
+  ever being called.
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
   rebuild and ignored by `id()`, so a store
   read projects it without re-running the factory; `None` for a non-cell payload
@@ -327,7 +342,8 @@ declarations produce. A
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
   two results differing only there do not share an id; `call_key()` is the
-  call it answers; `valid_for(&revisions)` holds when every recorded input is
+  call it answers; `valid_for(&revisions)` requires no name bindings (a
+  revision map alone cannot validate them) and every recorded input to be
   the fingerprint `revisions` names (a factory it does not name makes it
   invalid); `provenance()` is it as a `Provenance`.
 - `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,
@@ -757,7 +773,10 @@ them with `gdsii::writer::GdsWriter`:
   `META('kfactory:info')=…` entry, its `META('kfactory:ports:<n>')=…` entries,
   and — for a cell named in `GdsWriteOptions::settings` — a
   `META('kfactory:settings')=…` entry, so a GDS round-trip carries the metadata
-  and gdsfactory/KLayout can read it. `settings` are empty by default: the store
+  and gdsfactory/KLayout can read it. Each entry on that reference gets a
+  distinct property attribute, numbered from zero: KLayout keeps only the
+  last value for a repeated attribute. More than 32,768 entries on a single
+  cell is an export error. `settings` are empty by default: the store
   keeps none, so the caller that has them (the Python `write_gds`, from the
   component's frozen `settings`) supplies them. `metadata:
   false` writes a geometry-only file.

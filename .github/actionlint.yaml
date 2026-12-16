@@ -1,5 +1,7 @@
 self-hosted-runner:
   labels:
+    - blacksmith-4vcpu-ubuntu-2404
+    - blacksmith-4vcpu-ubuntu-2404;scheduling=flex
     - blacksmith-8vcpu-ubuntu-2404
     - blacksmith-8vcpu-ubuntu-2404;scheduling=flex
     - blacksmith-8vcpu-ubuntu-2404-arm

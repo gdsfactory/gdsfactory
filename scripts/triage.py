@@ -35,6 +35,7 @@ import datetime
 import http.server
 import io
 import json
+import multiprocessing
 import os
 import random
 import re
@@ -1798,6 +1799,15 @@ def _format_gds_diff_reason(
     return "non-geometry difference (geometry identical, XOR 0 µm²)"
 
 
+def _comparison_pool() -> ProcessPoolExecutor:
+    # The parent has already built components. Forking now copies its LMDB
+    # environment, including reader slots that belong to the parent process.
+    return ProcessPoolExecutor(
+        max_workers=min(os.cpu_count() or 4, 8),
+        mp_context=multiprocessing.get_context("spawn"),
+    )
+
+
 def _diff_gds_worker(args: tuple[str, str, str]) -> tuple[str, _Comparison]:
     """Top-level worker for parallel Rust GDS diffing."""
     name, ref_path, out_path = args
@@ -1862,8 +1872,7 @@ def check_gds_ref_live(
                     }
 
         if len(jobs) > 4:
-            workers = min(os.cpu_count() or 4, 8)
-            with ProcessPoolExecutor(max_workers=workers) as ex:
+            with _comparison_pool() as ex:
                 for name, res in ex.map(_diff_gds_worker, jobs, chunksize=8):
                     results[name] = res
         else:
@@ -2137,8 +2146,7 @@ def check_all_live(
                 }
 
         if len(gds_jobs) > 4:
-            workers = min(os.cpu_count() or 4, 8)
-            with ProcessPoolExecutor(max_workers=workers) as ex:
+            with _comparison_pool() as ex:
                 for name, res in ex.map(_diff_gds_worker, gds_jobs, chunksize=8):
                     gds_results[name] = res
         else:
@@ -3525,8 +3533,7 @@ def export_static(
             )
 
         if len(jobs) > 4:
-            workers = min(os.cpu_count() or 4, 8)
-            with ProcessPoolExecutor(max_workers=workers) as ex:
+            with _comparison_pool() as ex:
                 for name, res in ex.map(_export_cell_worker, jobs, chunksize=8):
                     gds_results[name] = res
         else:

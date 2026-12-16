@@ -97,7 +97,7 @@ jobs:
 
       # The cache is only an optimisation. A miss rebuilds from the pinned
       # source and its lockfile, never from the live Pages site or latest v9.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: archive
         with:
           path: target/docs-v9
@@ -128,12 +128,17 @@ jobs:
           GDSFACTORY_DISPLAY_TYPE: klayout
           KFACTORY_DISPLAY_TYPE: image
         run: |
-          # Match the release's `make install`: notebooks also import dev
-          # dependencies (pytest/pytest-regressions), not just the docs extra.
-          uv sync --locked --all-extras --no-extra full --python 3.12
-          uv run gf install-klayout-genericpdk
           python3 - <<'PY'
           from pathlib import Path
+
+          # v9.51.0 bumped the project but not its editable lock entry.
+          # Fix only that entry in the archive checkout; keep every dependency pinned.
+          lock = Path('uv.lock')
+          text = lock.read_text()
+          entry = 'name = "gdsfactory"\nversion = "9.50.0"\nsource = { editable = "." }'
+          assert text.count(entry) == 1, 'unexpected archived gdsfactory lock entry'
+          lock.write_text(text.replace(entry, entry.replace('9.50.0', '9.51.0')))
+
           config = Path('docs/zensical.yml')
           text = config.read_text()
           old = 'site_url: https://gdsfactory.github.io/gdsfactory\n'
@@ -142,6 +147,10 @@ jobs:
           text = text.replace('site_name: GDSFactory\n', 'site_name: GDSFactory 9.51.0 (archived)\n')
           config.write_text(text)
           PY
+          # Match the release's `make install`: notebooks also import dev
+          # dependencies (pytest/pytest-regressions), not just the docs extra.
+          uv sync --locked --all-extras --no-extra full --python 3.12
+          uv run gf install-klayout-genericpdk
           make docs
 
       - name: Stage the v9 archive
@@ -202,14 +211,14 @@ jobs:
             upstream/uv.lock
 
       - name: Cache emsdk
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .emsdk
           key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}
 
       # pyodide-build downloads and unpacks the Pyodide cross-build environment.
       - name: Cache the Pyodide build environment
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/pyodide
@@ -248,7 +257,7 @@ jobs:
         run: aws s3 sync "$BENCH_S3_PREFIX" benchmarks/ --exclude latest.json || echo "::warning::no historical benchmark records"
 
       - name: Download this commit's benchmark record
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: bench-record
           path: benchmarks
@@ -262,7 +271,7 @@ jobs:
         run: just status-site status-site --parity-log target/parity.log
 
       - name: Download the pinned v9 archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: docs-v9
           path: target/docs-v9
