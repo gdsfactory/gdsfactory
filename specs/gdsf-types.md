@@ -33,7 +33,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   opposite bridge edges and collinear landings, accepting an owner only if
   its openings validate and its directed boundary matches the walk. This
   avoids quantizing wide, already integral coordinates in an overlay.
-  More general intersections still go through non-zero overlay.
+  More general intersections still go through non-zero overlay. If the
+  overlay returns nothing, a closed grid walk is omitted only when all
+  directed edges cancel exactly; zero signed area alone is insufficient.
 - `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
   retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over

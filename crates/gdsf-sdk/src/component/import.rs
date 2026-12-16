@@ -14,7 +14,7 @@ use super::Component;
 use crate::{placed_names, Build, SdkError, Staged};
 
 /// The decoder's revision, independent of the caller's process.
-pub(crate) const REVISION: CodeHash = CodeHash(3);
+pub(crate) const REVISION: CodeHash = CodeHash(4);
 
 #[derive(Debug)]
 pub(super) struct ImportedLayout {

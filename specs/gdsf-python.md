@@ -2240,7 +2240,9 @@ component in a project, realized into the `gdsfactory` library's store while
 the current store is the project's, still reaches the running host.
 
 `gf.plot(component, ...)` and `Component.plot()` render in-process with
-`gdsf-render` directly from the native hierarchy. File input resolves bridged
+`gdsf-render` directly from the native hierarchy. Each component library
+resolves single and array references by name in its own cell arena and
+recomputes subtree bounds, never using store IDs as indices. File input resolves bridged
 walks before rendering; only the additional notebook layout payload needs
 GDS serialization of a component. With `show=False` (or
 `out=`), they return the PNG as `bytes`; otherwise they return a rich `_Png`

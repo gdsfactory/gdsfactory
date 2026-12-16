@@ -170,6 +170,17 @@ def test_wide_import_does_not_requantize_a_bridged_hole(
     assert dbu(p.holes[0]) == set(cut)
 
 
+def test_native_plot_reindexes_stored_children(tmp_path: Path) -> None:
+    # The store's IDs for a cached hierarchy are not indices in this plot's
+    # much smaller library. A missing target would also draw a child at (0, 0).
+    parent = gf.Component()
+    parent << gf.c.rectangle(size=(30, 10))
+    (parent << gf.c.ring_single(radius=12)).dmove((45, 20))
+    path = tmp_path / "placed.gds"
+    parent.write(path)
+    assert gf.plot(parent, show=False) == gf.plot(path, show=False)
+
+
 @pytest.mark.parametrize("pattern", ["solid", "dotted", "hollow"])
 def test_native_and_file_plots_have_no_bridge(
     pattern: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

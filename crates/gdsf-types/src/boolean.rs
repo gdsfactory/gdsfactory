@@ -493,6 +493,18 @@ pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
                     None => material(union_all(&[polygon(&b.geometry, false)]), false),
                 };
                 if pieces.is_empty() {
+                    // A thin XOR sliver can snap to an out-and-back walk.
+                    // Ignore it only if every directed edge cancels exactly:
+                    // zero signed area alone also describes a bow tie.
+                    let walk = b.geometry.exterior();
+                    let points = walk.points();
+                    if points.len() >= 4
+                        && points.first() == points.last()
+                        && !b.geometry.has_exact()
+                        && certificate::preserves(&b.geometry, &[])
+                    {
+                        continue;
+                    }
                     return Err(format!(
                         "cell {:?}, element {index}: empty or invalid boundary",
                         cell.name
@@ -719,6 +731,31 @@ mod tests {
                 ]
             })
             .collect()
+    }
+
+    #[test]
+    fn import_skips_only_proven_empty_retraces() {
+        let boundary = |ring| Element::Boundary(boundary_of((1, 0), &ring));
+        let mut cell = crate::Cell {
+            id: crate::CellId::new(0),
+            name: "xor".into(),
+            timestamps: [0; 12],
+            elements: vec![
+                boundary(vec![[0, 0], [10, 0], [0, 0]]),
+                boundary(vec![[0, 0], [10, 10], [0, 10], [10, 0]]),
+            ],
+            ports: vec![],
+            info: Default::default(),
+            bbox: crate::Bbox::EMPTY,
+        };
+        resolve_import(&mut cell).unwrap();
+        assert_eq!(cell.elements.len(), 2);
+        for element in cell.elements {
+            let Element::Boundary(b) = element else {
+                unreachable!()
+            };
+            assert_eq!(b.geometry.twice_area().abs(), 50);
+        }
     }
 
     #[test]

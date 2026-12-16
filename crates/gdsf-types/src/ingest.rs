@@ -245,11 +245,10 @@ pub(crate) fn assemble(
     metadata: HashMap<String, (Info, Vec<Port>)>,
     cells: Vec<(String, [i16; 12], Vec<Element>)>,
 ) -> Result<Library, IngestError> {
-    let mut cells: Vec<Cell> = cells
+    let cells = cells
         .into_iter()
-        .enumerate()
-        .map(|(index, (name, timestamps, elements))| Cell {
-            id: CellId::new(u32::try_from(index).expect("cell count fits u32")),
+        .map(|(name, timestamps, elements)| Cell {
+            id: CellId::new(0),
             name,
             timestamps,
             elements,
@@ -259,8 +258,36 @@ pub(crate) fn assemble(
         })
         .collect();
 
+    assemble_cells(header, metadata, cells)
+}
+
+/// Assemble a component hierarchy addressed by name, without a file round trip.
+/// Store IDs and unresolved references are not indices in this new arena.
+///
+/// # Errors
+/// Duplicate names, missing children and cycles are refused as in file ingest.
+pub fn component_library(cells: Vec<Cell>, units: Units) -> Result<Library, IngestError> {
+    let header = LibraryHeader {
+        version: 600,
+        name: "library".to_owned(),
+        timestamps: [0; 12],
+        units,
+        reflibs: None,
+        fonts: None,
+        attrtable: None,
+        generations: None,
+    };
+    assemble_cells(header, HashMap::new(), cells)
+}
+
+fn assemble_cells(
+    header: LibraryHeader,
+    metadata: HashMap<String, (Info, Vec<Port>)>,
+    mut cells: Vec<Cell>,
+) -> Result<Library, IngestError> {
     let mut by_name: HashMap<String, CellId> = HashMap::with_capacity(cells.len());
-    for cell in &cells {
+    for (index, cell) in cells.iter_mut().enumerate() {
+        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
         if by_name.insert(cell.name.clone(), cell.id).is_some() {
             return Err(IngestError::DuplicateCell(cell.name.clone()));
         }

@@ -18,10 +18,10 @@ use pyo3::IntoPyObjectExt;
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
 use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
-    definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
-    CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
-    DefinitionMeta, Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params,
-    PortDomain, Profile, ProfileOrigin, Reference, SourceLocation, Units,
+    definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellKey, CircuitFile,
+    CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind, DefinitionMeta,
+    Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params, PortDomain,
+    Profile, ProfileOrigin, Reference, SourceLocation, Units,
 };
 use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, SymbolLibrary};
 use gdsf_sdk::gdsf_types::{
@@ -7546,10 +7546,7 @@ fn component_library(
         index += 1;
     }
 
-    for (index, cell) in cells.iter_mut().enumerate() {
-        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
-    }
-    let library = Library::from_cells("library".to_owned(), 600, [0; 12], grid(), cells)
+    let library = gdsf_sdk::gdsf_types::ingest::component_library(cells, grid())
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
 
     Ok((library, settings))
