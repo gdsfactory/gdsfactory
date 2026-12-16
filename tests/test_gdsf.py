@@ -588,7 +588,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
         "gdsfactory.open_store(sys.argv[3])\n"
         "import libpkg.cells\n"
         "from hostpkg.cells import chip\n"
-        "component = chip()\n"
+        "component = chip().copy()\n"
         "component.flatten()\n"
         "print(sorted(component.layers()))\n"
     )
@@ -1512,10 +1512,14 @@ def test_info_and_settings() -> None:
         "polarization": "te",
         "simulation_settings": {"grid": 20, "wavelengths": [1.5, 1.55]},
     }
-    component.info["simulation_settings"]["grid"] = 30
-    assert component.info["simulation_settings"]["grid"] == 30
-    component.info.update({"extra": [1, 2, 3]})
-    assert component.info["extra"] == [1, 2, 3]
+    with pytest.raises(ValueError, match="copy"):
+        component.info["simulation_settings"]["grid"] = 30
+    editable = component.copy()
+    editable.info["simulation_settings"]["grid"] = 30
+    assert editable.info["simulation_settings"]["grid"] == 30
+    editable.info.update({"extra": [1, 2, 3]})
+    assert editable.info["extra"] == [1, 2, 3]
+    assert component.info["simulation_settings"]["grid"] == 20
 
     # A store hit carries the `info` that was stored: the in-memory mutation
     # above is not published, so a later consumer sees the build's value.

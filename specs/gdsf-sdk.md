@@ -454,6 +454,16 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   is not stored here: the binding views it from the artifact's canonical
   parameters.
 - **Reads:** `element_count()`, `dependency_keys()`, `units()`.
+- **Detaching:** `detached_copy()` clears the realization key, factory
+  reference and revision, retaining the displayed name and the source
+  artifact as a dependency. Placing an anonymous intermediate passes
+  its dependencies to the parent. Extracting layers and editing children
+  through copies likewise retain the inputs that supplied the geometry.
+  For a stored layout recording whose named instances match its placements,
+  detaching restores child references and links from the closed nets, so
+  edits are not hidden behind the stored circuit. Closed nets do not retain
+  pairwise route history: links track the positions at detachment. An
+  independent schematic with no such layout correspondence stays adopted.
 - **Storage:** `to_cell()` gives the stored `Cell`: elements in the order they
   were added, each placed reference written with its final transform (origin
   on the grid), the ports, and `bbox()`. `from_cell(cell)` gives a component

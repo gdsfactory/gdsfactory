@@ -428,6 +428,10 @@ def cell(
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"
                     )
+                # A wrapper may simply return another factory's result. Never
+                # rename or post-process the child's published realization.
+                if component.key:
+                    component = component.copy()
                 component.factory_name = name
                 # A plain `add_ref` placed off grid is baked to the grid when
                 # the cell returns (issue #29). A reference
@@ -481,23 +485,19 @@ def cell(
             component, key = _build(session, lookup, run)
         finally:
             leave(token)
-        # The backend names the result: the qualified factory, and the
-        # gdsfactory name the store computes from the artifact.
-        #
-        component.factory_name = name
-        component.display_name = session.display_name(key)
-        component.key = key
-        component.store_path = session.path
-        component.reference = {
-            "kind": "cell",
-            "definition": name,
-            "params": dict(params),
-        }
-        component.revision = code_hash
-        component._set_settings(params)
-        # Keep the decorator's projection on cached calls too.
-        if schematic is not None:
-            component.set_circuit_derived_from(schematic)
+        # Hits are already complete and read-only. Seal a new value only
+        # after installing its settings and provenance.
+        if built:
+            component.display_name = session.display_name(key)
+            component.store_path = session.path
+            component.reference = {
+                "kind": "cell",
+                "definition": name,
+                "params": dict(params),
+            }
+            component.revision = code_hash
+            component._set_settings(params)
+            component.key = key
         _consume(key)
         if _progress.enabled:
             _completed_cell(name, built)

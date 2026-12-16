@@ -194,7 +194,7 @@ def test_sibling_packages_and_build_library_override(tmp_path: Path) -> None:
         from sib_b.cells import wrapped
 
         c_a = base_wg()
-        c_b = wrapped()
+        c_b = wrapped().copy()
         c_b.flatten()
         with gf.build(library="sib_b"):
             c_override = base_wg()
@@ -299,7 +299,7 @@ def test_tech_inheriting_consumer_shares_venv_pdk_store(tmp_path: Path) -> None:
         from myconsumer.design import top
         from fakepdk.cband.cells import wg
 
-        c_top = top()
+        c_top = top().copy()
         c_top.flatten()
         c_wg = wg()
         print(json.dumps({
