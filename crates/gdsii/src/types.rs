@@ -43,7 +43,7 @@ pub const MAX_XY_POINTS_PER_RECORD: usize = 8190;
 /// writer technically may use; but a reader that reads the length as signed
 /// stops on anything above `0x8000`, and one widely used reader says so on
 /// stderr ("Record length larger than 0x8000 ... interpreting as unsigned")
-/// and carries on. A file handed to a foundry has to be read by tools we do not
+/// and carries on. A written file is often read by tools the author does not
 /// choose, so boundaries are fractured at this limit instead.
 pub const PORTABLE_XY_POINTS_PER_RECORD: usize = 4094;
 

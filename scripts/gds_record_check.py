@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that a GDS file's records are ones another tool will read.
 
-The layout is written in the core; the file is then opened by KLayout, by the
-foundry's tools, by a DRC service. Those readers do not all agree on how much a
+The layout is written in the core; the file is then opened by KLayout, by a
+manufacturer's tools, by a DRC service. Those readers do not all agree on how much a
 single record may hold: GDSII's record length is a 16-bit field, so the standard
 allows 65535 bytes, but a reader that treats it as a signed 16-bit value fails on
 anything above 32767. KLayout opens such a file and says so on stderr
