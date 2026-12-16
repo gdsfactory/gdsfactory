@@ -163,14 +163,15 @@ rotation and `m` for a reflection. The latter carries the mirror axis:
 `m45` is a mirrored port with an outward angle of 90 degrees. The
 `cross_section` text is the leaf a PDK looks up
 (`demo.xsections.strip` is written `strip`). For a built-in rectangle with a
-positive even width, it is instead a stable name containing the layer,
+positive even width, or a self-contained inline profile consisting of one
+centred core band of that form, it is instead a stable name containing the layer,
 datatype and width in database units. Metadata-enabled GDS and OASIS
 declare each such profile and its layer enclosure in the layout context,
 so readers without a `rect` factory can resolve it. A GDS layout declaration
 rides on a zero-area context boundary, not a design cell. The foreign
 symmetric format requires equal integer half-widths: odd widths keep
-the native reference, never a rounded declaration. Named and multiband
-profiles are not synthesized as rectangles. gdsfactory10 adds its own under the
+the native reference, never a rounded declaration. Offset bands, unresolved
+factory references and multiband profiles are not synthesized as rectangles. gdsfactory10 adds its own under the
 entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
 port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.

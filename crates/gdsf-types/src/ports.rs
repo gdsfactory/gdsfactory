@@ -264,6 +264,9 @@ struct Rectangle {
 impl Rectangle {
     fn of(port: &Port) -> Option<Self> {
         let reference = &port.cross_section;
+        if reference.definition == crate::definition::BUILTIN_INLINE_CROSS_SECTION {
+            return Self::from_profile(&crate::builtin_profile(reference)?);
+        }
         if reference.definition != crate::definition::BUILTIN_CROSS_SECTION {
             return None;
         }
@@ -276,6 +279,22 @@ impl Rectangle {
             layer: i16::try_from(reference.params.get("layer")?.as_int()?).ok()?,
             datatype: i16::try_from(reference.params.get("datatype")?.as_int()?).ok()?,
             width,
+        })
+    }
+
+    /// The foreign declaration describes a physical aperture. Preserve
+    /// the complete native value (name, radius, domain, etc.) separately.
+    fn from_profile(profile: &crate::CrossSection) -> Option<Self> {
+        let [band] = profile.bands.as_slice() else {
+            return None;
+        };
+        if profile.core_bands != [0] || band.max <= 0 || band.min != -band.max {
+            return None;
+        }
+        Some(Self {
+            layer: band.layer,
+            datatype: band.datatype,
+            width: band.max.checked_mul(2)?,
         })
     }
 

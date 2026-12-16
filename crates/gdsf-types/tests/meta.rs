@@ -329,6 +329,50 @@ fn foreign_complex_transforms_do_not_require_native_metadata() {
 }
 
 #[test]
+fn declare_only_representable_inline_profiles() {
+    use gdsf_types::{Band, CrossSection};
+    let mut tile = cell(0, "tile", vec![boundary()]);
+    for (i, bands) in [
+        vec![Band::new(7, 3, -250, 250)],
+        vec![Band::new(7, 3, -400, 400)],
+        vec![Band::new(7, 3, -200, 300)],
+        vec![Band::new(7, 3, -300, 300), Band::new(8, 0, -600, 600)],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let xs = CrossSection::new("line", bands);
+        tile.ports.push(Port {
+            name: format!("p{i}"),
+            position: [0, 0],
+            exact: None,
+            angle: 0.0,
+            cross_section: Reference::from_profile(&xs),
+            domain: Default::default(),
+            info: Default::default(),
+            mirror: false,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![tile]).unwrap();
+    for bytes in [
+        to_gds(&library).unwrap(),
+        gdsf_types::to_oasis(&library).unwrap(),
+    ] {
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(text.matches("kfactory:cross_section:").count(), 2);
+        for width in [500, 800] {
+            let key = format!("gdsf_L7_D3_W{width}");
+            assert!(text.contains(&format!("kfactory:cross_section:{key}")));
+            assert_eq!(
+                text.matches(&format!("'cross_section'=>'{key}'")).count(),
+                1
+            );
+        }
+    }
+}
+
+#[test]
 fn exported_port_profile_names_have_layout_declarations() {
     let mut tile = cell(0, "tile", vec![boundary()]);
     for (name, width) in [("a", 500), ("b", 700), ("c", 500)] {
