@@ -376,21 +376,30 @@ fn session_call<T>(
 /// Building a cell publishes it; publication must not change which of two
 /// already declared factories a caller sees.
 #[pyfunction]
-#[pyo3(signature = (name, process = false))]
+#[pyo3(signature = (name, process = false, *, record_missing = true))]
 pub(crate) fn resolve_cell_name(
     py: Python<'_>,
     name: &str,
     process: bool,
+    record_missing: bool,
 ) -> PyResult<Option<String>> {
     let candidates = session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
     if name.contains('.') {
-        return Ok(candidates.into_iter().next().or_else(|| {
-            (process
+        let found = candidates.iter().any(|candidate| candidate == name)
+            || (process
                 && lock(&FACTORIES)
                     .get(name)
-                    .is_some_and(|(kind, _)| kind == "cell"))
-            .then(|| name.to_owned())
-        }));
+                    .is_some_and(|(kind, _)| kind == "cell"));
+        if process && (found || record_missing) {
+            session_call(py, |session| {
+                session.record_binding(gdsf_sdk::gdsf_types::NameBinding::QualifiedCell {
+                    name: name.to_owned(),
+                    present: found,
+                });
+                Ok(())
+            })?;
+        }
+        return Ok(found.then(|| name.to_owned()));
     }
     let scope = if process {
         factory_scope()
@@ -414,11 +423,29 @@ pub(crate) fn resolve_cell_name(
             }
             Ok(Some(target))
         }
-        Err(names) if names.is_empty() => Ok(None),
-        Err(names) => Err(PyValueError::new_err(format!(
-            "{name:?} is ambiguous: {}",
-            names.join(", ")
-        ))),
+        Err(names) => {
+            // The caller may catch this exception and publish a fallback.
+            // A provisional miss before loading lazy categories is not an
+            // observation, but an ambiguity always reaches the caller.
+            if process && (record_missing || !names.is_empty()) {
+                session_call(py, |session| {
+                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::UnresolvedCell {
+                        caller,
+                        name: name.to_owned(),
+                        candidates: names.clone(),
+                    });
+                    Ok(())
+                })?;
+            }
+            if names.is_empty() {
+                Ok(None)
+            } else {
+                Err(PyValueError::new_err(format!(
+                    "{name:?} is ambiguous: {}",
+                    names.join(", ")
+                )))
+            }
+        }
     }
 }
 
@@ -593,7 +620,7 @@ pub(crate) fn load_component(py: Python<'_>, name: &str) -> PyResult<Option<Comp
 /// A cell factory by name, called with no arguments: this process's wrapper,
 /// the store's resolution of the name, or the module the name names.
 pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
-    let qualified = resolve_cell_name(py, name, true)?.unwrap_or_else(|| name.to_owned());
+    let qualified = resolve_cell_name(py, name, true, true)?.unwrap_or_else(|| name.to_owned());
     let wrapper = callable_named(py, &qualified, "cell")?
         .ok_or_else(|| PyValueError::new_err(format!("no cell factory named {name:?}")))?;
     wrapper.bind(py).call0()

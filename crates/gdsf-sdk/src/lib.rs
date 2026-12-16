@@ -3776,6 +3776,31 @@ impl<R: Reads> Resolver<'_, R> {
                             .factories_named(DefinitionKind::Primitive, name)?;
                         scope.select(name, caller, candidates).as_ref() == Ok(target)
                     }
+                    NameBinding::QualifiedCell { name, present } => {
+                        let leaf = gdsf_types::conventions::leaf(name);
+                        let live = scope
+                            .live
+                            .cells
+                            .get(leaf)
+                            .is_some_and(|cells| cells.contains(name));
+                        let found =
+                            live || self.reads.factory(definition_id(name))?.is_some_and(
+                                |record| {
+                                    record.kind == DefinitionKind::Primitive && record.name == *name
+                                },
+                            );
+                        found == *present
+                    }
+                    NameBinding::UnresolvedCell {
+                        caller,
+                        name,
+                        candidates,
+                    } => {
+                        let stored = self
+                            .reads
+                            .factories_named(DefinitionKind::Primitive, name)?;
+                        scope.select(name, caller, stored).as_ref() == Err(candidates)
+                    }
                     NameBinding::Profile { target } => {
                         let name = gdsf_types::conventions::leaf(target);
                         let candidates = self

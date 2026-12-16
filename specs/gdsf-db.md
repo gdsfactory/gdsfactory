@@ -119,7 +119,7 @@ Table shape:
 - `artifacts` — key is the artifact id (big-endian `u64`); value is a
   `postcard`-encoded `Artifact { factory, revision, context, params, consumed,
   inputs, extra, bindings, payload, circuit }` — a factory's immutable result
-  with its provenance, including short-name selections (format 64),
+  with its provenance, including short-name selections, misses and exact cell lookups (format 66),
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells

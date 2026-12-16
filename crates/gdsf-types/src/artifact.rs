@@ -23,6 +23,16 @@ use crate::schematic::Module;
 pub enum NameBinding {
     /// A cell selected in the given module (empty outside a cell).
     Cell { caller: String, target: String },
+    /// A dotted cell can fall back to its leaf only when the exact
+    /// declaration is absent.
+    QualifiedCell { name: String, present: bool },
+    /// A caught failed lookup. Ambiguity exposes the sorted candidates
+    /// in the exception; a missing declaration has no candidates.
+    UnresolvedCell {
+        caller: String,
+        name: String,
+        candidates: Vec<String>,
+    },
     /// A profile declaration, or its bare name on library fallback.
     Profile { target: String },
 }
@@ -32,6 +42,26 @@ impl NameBinding {
         let value = match self {
             Self::Cell { caller, target } => {
                 format!("cell-binding:{}:{}{}", caller.len(), caller, target)
+            }
+            Self::QualifiedCell { name, present } => format!("qualified-cell:{present}:{name}"),
+            Self::UnresolvedCell {
+                caller,
+                name,
+                candidates,
+            } => {
+                use std::fmt::Write;
+                let mut value = format!(
+                    "unresolved-cell:{}:{}{}:{}",
+                    caller.len(),
+                    caller,
+                    name.len(),
+                    name
+                );
+                for candidate in candidates {
+                    write!(&mut value, "{}:{}", candidate.len(), candidate)
+                        .expect("writing to a String");
+                }
+                value
             }
             Self::Profile { target } => format!("profile-binding:{target}"),
         };

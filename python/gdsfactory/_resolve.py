@@ -39,7 +39,7 @@ def _resolve_cell_name(name: str) -> str:
 
         if name in components._EXPORTS:
             getattr(components, name)
-    qualified = _gdsf.resolve_cell_name(name, process=True)
+    qualified = _gdsf.resolve_cell_name(name, process=True, record_missing=False)
     if qualified is not None:
         return qualified
     import pkgutil

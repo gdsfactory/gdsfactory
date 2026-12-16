@@ -789,6 +789,12 @@ the module the reference's qualified name names (the reference is data).
   name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
   first, then asks for the union even on a store hit. A successful short
   cell lookup records its calling module and winner in the build frame.
+  A failed short lookup records the absence or ambiguity observed by
+  the caller, not an intermediate miss before loading lazy categories:
+  a factory can catch the exception and cache a fallback. A dotted
+  lookup records whether the exact name exists: if it becomes available,
+  a cached leaf fallback is no longer valid, even if the leaf winner
+  has not changed.
   A short cross-section lookup records the selected declaration, or the
   bare name when it falls back to the library. A factory cache lookup
   checks these choices transitively against the open
