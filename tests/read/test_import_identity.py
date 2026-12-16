@@ -1,5 +1,6 @@
 """A structure name is local to one layout, not a global geometry key."""
 
+import importlib
 from pathlib import Path
 
 import gdsfactory as gf
@@ -20,6 +21,26 @@ def _source(path: Path, root: str, width: int) -> None:
     data = path.read_bytes()
     assert data.count(address.encode()) == 2
     path.write_bytes(data.replace(address.encode(), b"tile".ljust(len(address), b"x")))
+
+
+def test_top_selection_uses_the_same_parse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "single.gds"
+    _source(path, "unit", 4)
+    reader = importlib.import_module("gdsfactory.read.import_gds")
+    read = reader.read_gds
+
+    def read_once(filename: str) -> list[gf.Component]:
+        cells = read(filename)
+        # Reopening after top selection would observe a different layout.
+        _source(path, "other", 9)
+        return cells
+
+    monkeypatch.setattr(reader, "read_gds", read_once)
+    original = gf.import_gds(path)
+    assert original.name == "unit"
+    assert original.area(layer=(3, 0)) == 8
 
 
 _calls: list[tuple[str, str]] = []
