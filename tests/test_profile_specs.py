@@ -35,7 +35,10 @@ def test_literal_everywhere() -> None:
         gf.Component().add_port("o", center=(0, 0), cross_section=spec).domain
         == "optical"
     )
-    assert gf.c.straight(cross_section=spec)["o1"].cross_section == xs
+    # Here the wrapper resolves the spec before both lookup and execution.
+    trace = gf.c.straight(cross_section=spec)
+    assert trace["o1"].cross_section == xs
+    assert trace.key == gf.c.straight(cross_section=xs).key
     assert (
         gf.path.extrude(gf.path.straight(), cross_section=spec)["o2"].cross_section
         == xs
@@ -45,6 +48,48 @@ def test_literal_everywhere() -> None:
         gf.get_cross_section(dict(spec, dbu_m=1e-8))
     with pytest.raises(ValueError, match="domain"):
         gf.Port(cross_section=xs, port_type="optical", domain="electrical")
+
+
+@pytest.mark.parametrize("dictionary_first", [True, False])
+def test_literal_map_and_frozen_object_keep_distinct_geometry(
+    tmp_path: Path, dictionary_first: bool
+) -> None:
+    gf.open_store(str(tmp_path / "cache"))
+
+    @gf.cell
+    def draw(settings: dict) -> gf.Component:
+        c = gf.Component()
+        width = 3 if isinstance(settings["value"], dict) else 12
+        c.add_rectangle((1, 0), 0, 0, width, 1)
+        return c
+
+    xs = gf.get_cross_section("strip", width=0.7).freeze()
+    data = xs.to_literal()
+    cases = [(data, 3), (xs, 12)]
+    if not dictionary_first:
+        cases.reverse()
+    keys = set()
+    for value, expected in cases + cases[::-1]:
+        result = draw({"value": value})
+        assert result.dxsize == expected
+        keys.add(result.key)
+        recorded = result.reference
+        assert recorded is not None
+        assert gf._rehydrate(recorded).dxsize == expected
+    assert len(keys) == 2
+    settings = draw({"value": data}).settings["settings"]
+    assert json.loads(json.dumps(settings)) == {"value": data}
+
+
+def test_profile_shaped_user_data_is_not_validated_as_a_profile() -> None:
+    @gf.xsection
+    def measure(settings: dict | None = None) -> gf.CrossSection:
+        return gf.rect((1, 0), len(settings["bands"]) if settings else 1)
+
+    data = {"kind": "literal", "bands": ["red", "blue"]}
+    result = measure(settings=data)
+    assert result.width == 2
+    assert gf._rehydrate(result.reference).width == 2
 
 
 def test_freeze_and_artifact_identity(tmp_path: Path) -> None:

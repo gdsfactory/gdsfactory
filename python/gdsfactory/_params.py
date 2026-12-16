@@ -292,8 +292,8 @@ def _param(value: object) -> object:
         # `post_process`, say) hashes as a spec list.
         return [_param(item) for item in value]
     if reference is None and isinstance(value, dict):
-        if value.get("kind") == "literal" and "bands" in value:
-            return _param(_gdsf.rehydrate(value))
+        # Encode what the factory actually receives. A profile-aware argument
+        # is resolved before this point; a lookalike map is still user data.
         entries = {key: _param(inner) for key, inner in value.items()}
         if "kind" in value:
             return {"kind": "map", "entries": entries}

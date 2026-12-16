@@ -2559,4 +2559,6 @@ envelope as circuit parameters, so literal data cannot become a reference.
 Recorded `.reference` parameters are already encoded and are preserved directly.
 Realization and reference-resolution entrypoints decode serialized arguments;
 structured and unconstrained arguments passed to a factory wrapper remain literal
-Python data.
+Python data. In particular, a nested `xs.to_literal()` dictionary and a frozen
+`xs` have distinct keys: the body can distinguish their types. Only a profile
+consumer or an explicit decoding step interprets the dictionary as a profile.
