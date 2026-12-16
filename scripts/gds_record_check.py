@@ -21,8 +21,11 @@ Exit status is 1 when a record exceeds the limit, so it can gate a build.
 
 The record layout, per the GDSII stream format: every record is a 2-byte length,
 1-byte type, 1-byte data-type, then the payload, so the length is always even and
-includes the four header bytes. A `BOUNDARY` is `XY` (0x1000) points followed by
-`ENDEL` (0x1100); each point is two 4-byte integers.
+includes the four header bytes. A `BOUNDARY` is `XY` (0x10) points followed by
+`ENDEL` (0x11); each point is two 4-byte integers.
+
+A file padded past `ENDLIB` with zero bytes reads a length of zero there; the
+scan stops at that point rather than stepping by zero forever.
 """
 
 from __future__ import annotations
@@ -32,23 +35,25 @@ import struct
 import sys
 from pathlib import Path
 
-XY = 0x1000
 # A record's type is the byte after its length; the byte after that is the
 # data type, so a `BOUNDARY`'s `XY` record reads its type as 0x10.
+XY = 0x10
 ELEMENT_NAMES = {
     0x08: "BOUNDARY",
     0x09: "PATH",
     0x0A: "SREF",
     0x0B: "AREF",
     0x0C: "TEXT",
-    0x0D: "LAYER",
-    0x0E: "DATATYPE",
-    0x0F: "WIDTH",
+    0x15: "NODE",
+    0x2D: "BOX",
+}
+# Records that can grow large on their own, named so a report says which one it
+# was; anything else is reported by its type byte.
+RECORD_NAMES = {
     0x10: "XY",
-    0x11: "ENDEL",
-    0x12: "SNAME",
-    0x21: "BOX",
-    0x2B: "NODE",
+    0x19: "STRING",
+    0x1F: "REFLIBS",
+    0x20: "FONTS",
 }
 
 
@@ -63,19 +68,18 @@ def scan(path: Path, portable_limit: int) -> list[tuple[int, str, int, int]]:
     element = "?"
     while at + 4 <= len(data):
         length, record_type = struct.unpack(">HB", data[at : at + 3])
-        name = ELEMENT_NAMES.get(record_type)
-        if name:
-            element = name
+        if length < 4:
+            # Padding past `ENDLIB`, or a record no reader has. Stepping by its
+            # length would keep the scan at the same offset forever.
+            break
+        element = ELEMENT_NAMES.get(record_type, element)
         points = (length - 4) // 8 if record_type == XY else 0
         if length > portable_limit:
-            found.append(
-                (
-                    at,
-                    element if record_type == XY else name or hex(record_type),
-                    length,
-                    points,
-                )
-            )
+            if record_type == XY:
+                kind = element or "XY"
+            else:
+                kind = RECORD_NAMES.get(record_type, f"0x{record_type:02X}")
+            found.append((at, kind, length, points))
         at += length
     return found
 
@@ -108,7 +112,8 @@ def main() -> int:
         if found:
             status = 1
         if args.klayout:
-            import klayout.db as kdb
+            # klayout is optional and not a dependency of the package.
+            import klayout.db as kdb  # ty: ignore[import-not-found]
 
             layout = kdb.Layout()
             layout.read(str(path))
