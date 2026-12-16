@@ -5357,7 +5357,7 @@ fn declared_current() -> Current {
 #[derive(Default)]
 struct Building {
     depth: usize,
-    bindings: Vec<Vec<gdsf_sdk::gdsf_types::CellBinding>>,
+    bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
     /// The store's shared build lock, held by the outermost call until it
     /// has published, so a cleanup cannot remove what the build consumed.
@@ -5670,13 +5670,13 @@ impl Session {
         // resolves: a flavor's cells never see another's.
         //
         own.context = ContextId(context);
-        own.cell_scope = Some(current::cell_scope());
+        own.factory_scope = Some(current::factory_scope());
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
     }
 
-    fn record_binding(&self, binding: gdsf_sdk::gdsf_types::CellBinding) {
+    fn record_binding(&self, binding: gdsf_sdk::gdsf_types::NameBinding) {
         if let Some(frame) = self.building().bindings.last_mut() {
             frame.push(binding);
         }

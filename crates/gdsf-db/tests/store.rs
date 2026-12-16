@@ -19,7 +19,11 @@ fn cell_leaf_index_tracks_committed_declarations() {
     for name in ["z.pad", "a.pad", "b.pads", "a.pad"] {
         txn.put_factory(&factory(name)).unwrap();
     }
-    assert_eq!(txn.cells_named("pad").unwrap(), ["a.pad", "z.pad"]);
+    assert_eq!(
+        txn.factories_named(DefinitionKind::Primitive, "pad")
+            .unwrap(),
+        ["a.pad", "z.pad"]
+    );
     txn.commit().unwrap();
     let mut txn = store.write().unwrap();
     txn.put_factory(&FactoryRecord {
@@ -30,8 +34,20 @@ fn cell_leaf_index_tracks_committed_declarations() {
     txn.delete_factory(definition_id("a.pad")).unwrap();
     txn.commit().unwrap();
     let read = store.read().unwrap();
-    assert!(read.cells_named("pad").unwrap().is_empty());
-    assert_eq!(read.cells_named("pads").unwrap(), ["b.pads"]);
+    assert!(read
+        .factories_named(DefinitionKind::Primitive, "pad")
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        read.factories_named(DefinitionKind::CrossSection, "pad")
+            .unwrap(),
+        ["z.pad"]
+    );
+    assert_eq!(
+        read.factories_named(DefinitionKind::Primitive, "pads")
+            .unwrap(),
+        ["b.pads"]
+    );
 }
 
 fn boundary_cell(name: &str) -> Cell {

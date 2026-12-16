@@ -103,8 +103,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// 58: a cross-section carries per-band simplification tolerances
 /// (gdsfactory's `cladding_simplify`).
 /// 59: an exact sref carries its exact placement origin.
-/// 62: artifacts carry cell bindings; meta indexes cell factory leaves.
-const FORMAT_VERSION: u32 = 62;
+/// 64: artifacts carry cell and profile bindings; meta indexes factory leaves.
+const FORMAT_VERSION: u32 = 64;
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 
@@ -733,12 +733,16 @@ impl Session<'_> {
         read_factory(&*self.view, id)
     }
 
-    /// Qualified cell factories with this leaf, in lexical order.
+    /// Qualified factories of this kind with this leaf, in lexical order.
     ///
     /// # Errors
     /// Returns [`DbError`] on a read or UTF-8 failure.
-    pub fn cells_named(&self, name: &str) -> Result<Vec<String>, DbError> {
-        read_cells_named(&*self.view, name)
+    pub fn factories_named(
+        &self,
+        kind: DefinitionKind,
+        name: &str,
+    ) -> Result<Vec<String>, DbError> {
+        read_factories_named(&*self.view, kind, name)
     }
 
     /// Every factory, ordered by id.
@@ -1115,12 +1119,16 @@ impl WriteTxn<'_> {
         read_factory(&*self.view, id)
     }
 
-    /// Qualified cell factories with this leaf, in lexical order.
+    /// Qualified factories of this kind with this leaf, in lexical order.
     ///
     /// # Errors
     /// Returns [`DbError`] on a read or UTF-8 failure.
-    pub fn cells_named(&self, name: &str) -> Result<Vec<String>, DbError> {
-        read_cells_named(&*self.view, name)
+    pub fn factories_named(
+        &self,
+        kind: DefinitionKind,
+        name: &str,
+    ) -> Result<Vec<String>, DbError> {
+        read_factories_named(&*self.view, kind, name)
     }
 
     /// One revision of a factory, read inside the transaction.
@@ -1368,19 +1376,15 @@ impl WriteTxn<'_> {
         let bytes = postcard::to_allocvec(factory)
             .map_err(|error| DbError::Encode(EncodeError::Definition(error.to_string())))?;
         if let Some(old) = self.factory(factory.id)? {
-            if old.kind == DefinitionKind::Primitive
-                && (old.kind != factory.kind || old.name != factory.name)
-            {
-                self.delete(Table::Meta, &cell_leaf_key(&old))?;
+            if old.kind != factory.kind || old.name != factory.name {
+                self.delete(Table::Meta, &factory_leaf_key(&old))?;
             }
         }
-        if factory.kind == DefinitionKind::Primitive {
-            self.put(
-                Table::Meta,
-                &cell_leaf_key(factory),
-                factory.name.as_bytes(),
-            )?;
-        }
+        self.put(
+            Table::Meta,
+            &factory_leaf_key(factory),
+            factory.name.as_bytes(),
+        )?;
         self.put(Table::Factories, &factory.id.0.to_be_bytes(), &bytes)
     }
 
@@ -1465,9 +1469,7 @@ impl WriteTxn<'_> {
             self.delete(Table::Revisions, &key)?;
         }
         if let Some(old) = self.factory(id)? {
-            if old.kind == DefinitionKind::Primitive {
-                self.delete(Table::Meta, &cell_leaf_key(&old))?;
-            }
+            self.delete(Table::Meta, &factory_leaf_key(&old))?;
         }
         self.delete(Table::Factories, &id.0.to_be_bytes())
     }
@@ -1772,25 +1774,31 @@ fn be_u64(bytes: &[u8]) -> u64 {
 
 // Keep the index in the same transaction as the factory. Hash the leaf
 // for bounded keys; check the actual leaf as well when reading a bucket.
-fn cell_leaf_prefix(name: &str) -> [u8; 9] {
-    let mut key = [0; 9];
-    key[0] = b'C';
-    key[1..].copy_from_slice(&gdsf_types::definition_id(name).0.to_be_bytes());
+fn factory_leaf_prefix(kind: DefinitionKind, name: &str) -> [u8; 10] {
+    let mut key = [0; 10];
+    key[0] = b'F';
+    key[1] = kind as u8;
+    key[2..].copy_from_slice(&gdsf_types::definition_id(name).0.to_be_bytes());
     key
 }
 
-fn cell_leaf_key(factory: &FactoryRecord) -> [u8; 17] {
-    let mut key = [0; 17];
-    key[..9].copy_from_slice(&cell_leaf_prefix(gdsf_types::conventions::leaf(
-        &factory.name,
-    )));
-    key[9..].copy_from_slice(&factory.id.0.to_be_bytes());
+fn factory_leaf_key(factory: &FactoryRecord) -> [u8; 18] {
+    let mut key = [0; 18];
+    key[..10].copy_from_slice(&factory_leaf_prefix(
+        factory.kind,
+        gdsf_types::conventions::leaf(&factory.name),
+    ));
+    key[10..].copy_from_slice(&factory.id.0.to_be_bytes());
     key
 }
 
-fn read_cells_named(view: &dyn ReadView, name: &str) -> Result<Vec<String>, DbError> {
+fn read_factories_named(
+    view: &dyn ReadView,
+    kind: DefinitionKind,
+    name: &str,
+) -> Result<Vec<String>, DbError> {
     let mut names = Vec::new();
-    for (_, bytes) in view.prefix_iter(Table::Meta, &cell_leaf_prefix(name))? {
+    for (_, bytes) in view.prefix_iter(Table::Meta, &factory_leaf_prefix(kind, name))? {
         let qualified = String::from_utf8(bytes).map_err(|_| DbError::Encode(EncodeError::Utf8))?;
         if gdsf_types::conventions::leaf(&qualified) == name {
             names.push(qualified);

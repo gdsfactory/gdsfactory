@@ -788,8 +788,10 @@ the module the reference's qualified name names (the reference is data).
   the union of stored factories and live declarations, deduplicated by full
   name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
   first, then asks for the union even on a store hit. A successful short
-  lookup records its calling module and winner in the build frame. A
-  factory cache lookup checks these choices transitively against the open
+  cell lookup records its calling module and winner in the build frame.
+  A short cross-section lookup records the selected declaration, or the
+  bare name when it falls back to the library. A factory cache lookup
+  checks these choices transitively against the open
   project, stored declarations and live wrapper names, without executing
   the selected factory. Importing a closer declaration can therefore
   invalidate a parent even when the previous provider has not changed.

@@ -319,9 +319,9 @@ declarations produce. A
   a factory's immutable result. `context` is the `ContextId` it was built in, the
   process the call took implicitly. `extra` is the revisions it depends on through
   a reference that resolved to no artifact (sorted; also part of `inputs`).
-  `bindings` is the sorted, deduplicated set of successful short cell
-  lookups made here or by consumed artifacts. Each `CellBinding` hashes
-  the calling module and selected qualified factory as a dependency key;
+  `bindings` is the sorted, deduplicated set of short name resolutions
+  made here or by consumed artifacts. Each `NameBinding` hashes its kind,
+  the calling module (cells only) and the selected factory as a dependency key;
   both `id()` and `provenance()` include these keys as well as the extra
   revision keys. A selection can affect the result without the factory
   ever being called.

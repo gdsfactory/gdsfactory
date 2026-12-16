@@ -17,26 +17,24 @@ use crate::definition::{
 use crate::routing::Materializer;
 use crate::schematic::Module;
 
-/// A short cell name resolved while building. The qualified target includes
-/// the requested leaf. The caller is the module which wrote the lookup, not
-/// necessarily the module of the artifact carrying this transitive input.
+/// The target includes the requested leaf. A transitive consumer must
+/// replay a cell choice from the module which actually wrote the lookup.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-pub struct CellBinding {
-    /// The calling module, empty outside a cell.
-    pub caller: String,
-    /// The selected qualified declaration.
-    pub target: String,
+pub enum NameBinding {
+    /// A cell selected in the given module (empty outside a cell).
+    Cell { caller: String, target: String },
+    /// A profile declaration, or its bare name on library fallback.
+    Profile { target: String },
 }
 
-impl CellBinding {
+impl NameBinding {
     fn key(&self) -> CellKey {
-        // A domain tag and a length-delimited caller separate the two names.
-        let value = format!(
-            "cell-binding:{}:{}{}",
-            self.caller.len(),
-            self.caller,
-            self.target
-        );
+        let value = match self {
+            Self::Cell { caller, target } => {
+                format!("cell-binding:{}:{}{}", caller.len(), caller, target)
+            }
+            Self::Profile { target } => format!("profile-binding:{target}"),
+        };
         CellKey(crate::definition::fnv1a(value.as_bytes()))
     }
 }
@@ -100,7 +98,7 @@ pub struct Artifact {
     /// only there do not share one. Sorted.
     pub extra: Vec<(DefinitionId, CodeHash)>,
     /// Short-name decisions made here or by consumed artifacts, sorted and unique.
-    pub bindings: Vec<CellBinding>,
+    pub bindings: Vec<NameBinding>,
     /// What it holds.
     pub payload: Payload,
     /// The circuit the factory recorded, when it recorded one: its
@@ -148,7 +146,7 @@ impl Artifact {
             return std::borrow::Cow::Borrowed(&self.consumed);
         }
         let mut keys = self.consumed.clone();
-        keys.extend(self.bindings.iter().map(CellBinding::key));
+        keys.extend(self.bindings.iter().map(NameBinding::key));
         keys.extend(self.extra.iter().map(|(factory, fingerprint)| {
             content_key(*factory, *fingerprint, ContextId(0), &Params::new(), &[])
         }));
@@ -246,13 +244,15 @@ mod tests {
         let mut d = a.clone();
         d.extra = vec![(DefinitionId(9), CodeHash(1))];
         assert_ne!(a.id(), d.id(), "an extra input moves the id");
-        d.bindings.push(CellBinding {
+        d.bindings.push(NameBinding::Cell {
             caller: "demo.panel".into(),
             target: "demo.pad".into(),
         });
         let first = d.id();
         assert_eq!(d.provenance().cell_key(), first);
-        d.bindings[0].target = "demo.parts.pad".into();
+        d.bindings[0] = NameBinding::Profile {
+            target: "demo.pad".into(),
+        };
         assert_ne!(d.id(), first);
         assert_eq!(a.call_key(), d.call_key());
     }

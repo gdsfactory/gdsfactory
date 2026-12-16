@@ -605,12 +605,14 @@ cell artifact whose cell is missing is no hit. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 
-`stage_with_inputs` also flattens the short cell name choices in
+`stage_with_inputs` also flattens the short factory name choices in
 `StageInputs.bindings` with those of consumed artifacts. When the host supplies
-`Current.cell_scope`, staged and stored candidates must still select every
-recorded target. `CellScope` combines live and stored declarations, trying a
-unique closest module, project and SDK match in order. A missing, ambiguous
-or changed choice is a miss. A session without the host namespace checks
+`Current.factory_scope`, staged and stored candidates must still select every
+recorded target. `FactoryScope` combines live and stored declarations, trying a
+unique closest module, project and SDK match in order for a cell.
+A profile chooses a unique project candidate or the first sorted declaration,
+retaining the bare name for preset fallback if none exists. A changed choice
+or newly ambiguous cell is a miss. A session without the host namespace checks
 revisions only; it does not infer which Python modules are live.
 
 **Staging**:

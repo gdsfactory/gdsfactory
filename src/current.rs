@@ -305,7 +305,7 @@ pub(crate) fn cell_module() -> Option<String> {
 #[pyfunction]
 pub(crate) fn register_factory(kind: String, name: String, wrapper: Py<PyAny>) {
     lock(&FACTORIES).insert(name, (kind, wrapper));
-    *lock(&LIVE_CELLS) = None;
+    *lock(&LIVE_NAMES) = None;
 }
 
 /// The wrapper this process declared under `name`, if any; only one of `kind`
@@ -334,48 +334,28 @@ fn leaf(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
-/// The project's top-level importable package, or `""`.
-fn project_package() -> String {
-    current_project_root()
-        .and_then(|root| gdsf_sdk::gdsf_project::package_of(std::path::Path::new(&root)))
-        .unwrap_or_default()
-}
-
-/// The candidates under the open project's package.
-fn project_candidates(candidates: &[String]) -> Vec<String> {
-    let package = project_package();
-    if package.is_empty() {
-        return Vec::new();
-    }
-    let prefix = format!("{package}.");
-    candidates
-        .iter()
-        .filter(|candidate| candidate.starts_with(&prefix))
-        .cloned()
-        .collect()
-}
-
 // Registration is infrequent compared with lookup. A snapshot contains
 // only names, not Python objects; holding it across a read cannot run Python.
-type CellNames = std::sync::Arc<BTreeMap<String, Vec<String>>>;
-static LIVE_CELLS: Mutex<Option<CellNames>> = Mutex::new(None);
+static LIVE_NAMES: Mutex<Option<std::sync::Arc<gdsf_sdk::LiveNames>>> = Mutex::new(None);
 
-pub(crate) fn cell_scope() -> gdsf_sdk::CellScope {
-    let live = lock(&LIVE_CELLS)
+pub(crate) fn factory_scope() -> gdsf_sdk::FactoryScope {
+    let live = lock(&LIVE_NAMES)
         .get_or_insert_with(|| {
-            let mut names = BTreeMap::<String, Vec<String>>::new();
+            let mut names = gdsf_sdk::LiveNames::default();
             for (name, (kind, _)) in lock(&FACTORIES).iter() {
-                if kind == "cell" {
-                    names
-                        .entry(leaf(name).to_owned())
-                        .or_default()
-                        .push(name.clone());
-                }
+                let map = match kind.as_str() {
+                    "cell" => &mut names.cells,
+                    "xsection" => &mut names.profiles,
+                    _ => continue,
+                };
+                map.entry(leaf(name).to_owned())
+                    .or_default()
+                    .push(name.clone());
             }
             std::sync::Arc::new(names)
         })
         .clone();
-    gdsf_sdk::CellScope {
+    gdsf_sdk::FactoryScope {
         live,
         root: current_project_root(),
     }
@@ -413,9 +393,9 @@ pub(crate) fn resolve_cell_name(
         }));
     }
     let scope = if process {
-        cell_scope()
+        factory_scope()
     } else {
-        gdsf_sdk::CellScope {
+        gdsf_sdk::FactoryScope {
             root: current_project_root(),
             ..Default::default()
         }
@@ -425,7 +405,7 @@ pub(crate) fn resolve_cell_name(
         Ok(target) => {
             if process {
                 session_call(py, |session| {
-                    session.record_binding(gdsf_sdk::gdsf_types::CellBinding {
+                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::Cell {
                         caller,
                         target: target.clone(),
                     });
@@ -451,26 +431,19 @@ pub(crate) fn resolve_cross_section_name(py: Python<'_>, name: &str) -> String {
     if name.contains('.') {
         return name.to_owned();
     }
-    let mut candidates = session_call(py, |session| session.cross_section_factories(name))
+    let candidates = session_call(py, |session| session.cross_section_factories(name))
         .ok()
         .flatten()
         .unwrap_or_default();
-    for qualified in factory_names(Some("xsection")) {
-        if leaf(&qualified) == name && !candidates.contains(&qualified) {
-            candidates.push(qualified);
-        }
+    let target = factory_scope().select_profile(name, candidates);
+    if let Some(session) = current_session(py) {
+        session
+            .borrow(py)
+            .record_binding(gdsf_sdk::gdsf_types::NameBinding::Profile {
+                target: target.clone(),
+            });
     }
-    if candidates.is_empty() {
-        return name.to_owned();
-    }
-    candidates.sort();
-    if candidates.len() > 1 {
-        let preferred = project_candidates(&candidates);
-        if preferred.len() == 1 {
-            return preferred[0].clone();
-        }
-    }
-    candidates[0].clone()
+    target
 }
 
 /// The callable a qualified `name` names: this process's wrapper, else the
