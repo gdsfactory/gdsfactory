@@ -321,10 +321,11 @@ declarations produce. A
   resolves against.
 - `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
-- `Artifact { factory, revision, context, params, consumed, inputs, extra, bindings, payload, circuit }` —
+- `Artifact { factory, revision, context, params, consumed, inputs, files, extra, bindings, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
-  process the call took implicitly. `extra` is the revisions it depends on through
-  a reference that resolved to no artifact (sorted; also part of `inputs`).
+  process the call took implicitly. `extra` holds revisions used without
+  a result artifact, including unresolved references and failed factory
+  calls (sorted; also part of `inputs`).
   `bindings` is the sorted, deduplicated set of short name resolutions
   made here or by consumed artifacts. Each `NameBinding` hashes its kind,
   the calling module (cells only) and the selected factory as a dependency key.
@@ -341,9 +342,12 @@ declarations produce. A
   `id()` is `content_key(factory, revision, context, params, consumed)` (the order of
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
-  two results differing only there do not share an id; `call_key()` is the
-  call it answers; `valid_for(&revisions)` requires no name bindings (a
-  revision map alone cannot validate them) and every recorded input to be
+  two results differing only there do not share an id. Each direct or
+  transitive `FileInput` in the sorted, deduplicated `files` also contributes
+  a dependency key over the path and optional BLAKE2b-64 content digest.
+  `provenance().cell_key()` includes the same dependencies. `call_key()` is
+  the call it answers; `valid_for(&revisions)` holds only without name bindings or external
+  files (a revision map cannot validate them) and when every recorded revision is
   the fingerprint `revisions` names (a factory it does not name makes it
   invalid); `provenance()` is it as a `Provenance`.
 - `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,

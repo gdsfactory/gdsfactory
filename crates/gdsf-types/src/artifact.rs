@@ -102,6 +102,29 @@ pub enum Payload {
     Simulation { format: String, bytes: Vec<u8> },
 }
 
+/// One external file read by a factory, fingerprinted from the bytes it
+/// consumed. Keep the path as requested, including symlinks: replacing a
+/// link must be visible at the next lookup.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FileInput {
+    /// The path to re-read when checking an artifact.
+    pub path: String,
+    /// BLAKE2b-64 of the input bytes. A failed read is never a cache hit.
+    pub digest: Option<u64>,
+}
+
+impl FileInput {
+    fn key(&self) -> CellKey {
+        let mut bytes = b"gdsf:file\0".to_vec();
+        bytes.extend_from_slice(self.path.as_bytes());
+        bytes.push(0);
+        if let Some(digest) = self.digest {
+            bytes.extend_from_slice(&digest.to_le_bytes());
+        }
+        CellKey(crate::definition::fnv1a(&bytes))
+    }
+}
+
 /// A factory's result: an immutable payload with its provenance.
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Artifact {
@@ -123,8 +146,10 @@ pub struct Artifact {
     /// Every factory revision it depends on, flattened at publish: its own,
     /// plus the inputs of everything it consumed. Sorted, without duplicates.
     pub inputs: Vec<(DefinitionId, CodeHash)>,
-    /// The revisions it depends on through a reference that resolved to no
-    /// artifact: part of `inputs`, and of the id, so two results that differ
+    /// Direct and transitive external inputs, sorted and deduplicated.
+    pub files: Vec<FileInput>,
+    /// Revisions used without a result artifact (an unresolved reference
+    /// or a caught failure): part of `inputs` and the id, so results differing
     /// only there do not share one. Sorted.
     pub extra: Vec<(DefinitionId, CodeHash)>,
     /// Short-name decisions made here or by consumed artifacts, sorted and unique.
@@ -172,10 +197,11 @@ impl Artifact {
     }
 
     fn dependency_keys(&self) -> std::borrow::Cow<'_, [CellKey]> {
-        if self.extra.is_empty() && self.bindings.is_empty() {
+        if self.extra.is_empty() && self.bindings.is_empty() && self.files.is_empty() {
             return std::borrow::Cow::Borrowed(&self.consumed);
         }
         let mut keys = self.consumed.clone();
+        keys.extend(self.files.iter().map(FileInput::key));
         keys.extend(self.bindings.iter().map(NameBinding::key));
         keys.extend(self.extra.iter().map(|(factory, fingerprint)| {
             content_key(*factory, *fingerprint, ContextId(0), &Params::new(), &[])
@@ -191,11 +217,12 @@ impl Artifact {
     }
 
     /// Whether every input revision it recorded is the one `revisions` names:
-    /// an unknown factory or a binding requiring namespace validation
-    /// cannot be certified by revisions alone.
+    /// a factory `revisions` does not know makes it invalid. Revisions
+    /// alone cannot establish the validity of name bindings or external files.
     #[must_use]
     pub fn valid_for(&self, revisions: &Revisions) -> bool {
-        self.bindings.is_empty()
+        self.files.is_empty()
+            && self.bindings.is_empty()
             && self
                 .inputs
                 .iter()
@@ -254,6 +281,7 @@ mod tests {
             params,
             consumed: vec![CellKey(3), CellKey(2)],
             inputs,
+            files: Vec::new(),
             extra: Vec::new(),
             bindings: Vec::new(),
             payload: Payload::Cell,
@@ -285,6 +313,21 @@ mod tests {
         };
         assert_ne!(d.id(), first);
         assert_eq!(a.call_key(), d.call_key());
+    }
+
+    #[test]
+    fn file_dependencies_move_the_id_but_not_the_call() {
+        let mut a = artifact(Vec::new());
+        a.files.push(FileInput {
+            path: "track.gds".into(),
+            digest: Some(2),
+        });
+        let mut b = a.clone();
+        b.files[0].digest = Some(3);
+        assert_ne!(a.id(), b.id());
+        assert_eq!(a.call_key(), b.call_key());
+        assert_eq!(a.id(), a.provenance().cell_key());
+        assert!(!a.valid_for(&Revisions::default()));
     }
 
     #[test]

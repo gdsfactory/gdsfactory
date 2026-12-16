@@ -616,7 +616,7 @@ or newly ambiguous cell is a miss. A caught failed cell selection is
 reusable only while it still fails with exactly the same candidate list.
 A dotted lookup also rechecks the presence of the exact declaration,
 independently of any subsequent leaf selection. A session without the host namespace checks
-revisions only; it does not infer which Python modules are live.
+revisions and file inputs but does not infer which Python modules are live.
 
 **Staging**:
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
@@ -639,7 +639,21 @@ reference. A reference that
 resolves to no artifact (other than a built-in profile) adds its factory's
 current revision to the artifact's `extra` (sorted, deduplicated) instead.
 `inputs` is the revision itself plus `extra` plus every consumed artifact's
-inputs, sorted and deduplicated. `Transaction::publish` first checks, for each staged artifact in order, that
+inputs, sorted and deduplicated.
+
+`Session::stage_with_inputs` accepts `StageInputs { consumed, files, revisions, bindings }`.
+Revisions consumed without an artifact (e.g. when catching a factory error)
+also enter `extra`. `stage` supplies no direct file reads or extra revisions. Both flatten the file dependencies
+of all consumed artifacts, including hits already stored. A parent can
+therefore validate its inputs without re-entering its children. The resolver
+checks each file against its recorded content digest on staged and stored
+lookups, not by size or modification time. Changed, missing or unreadable
+files, non-regular files and failed reads invalidate that candidate. The
+requested path is re-opened (relative to the working directory for relative
+paths), so replacing a symlink does not pin its original target. The content
+that restores an earlier candidate can make it current again.
+
+`Transaction::publish` first checks, for each staged artifact in order, that
 everything it consumed and every cell it places is held in the transaction
 (earlier staged artifacts included), and that the artifacts its cell reaches
 through plain cells, derived again in the transaction, are all ones it

@@ -39,6 +39,7 @@ from gdsfactory._resolve import _rehydrate
 from gdsfactory._session import (
     _build,
     _consume,
+    _Consumed,
     _frames,
     _observe,
     _observed,
@@ -396,7 +397,7 @@ def cell(
 
             built = False
 
-            def run(consumed: list[int]) -> tuple[Component, int]:
+            def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
                 # The **innermost** cell of the build is the caller:
@@ -465,7 +466,7 @@ def cell(
                 component.display_name = session.display_name(key)
                 return component, key
 
-            component, key = _build(session, lookup, run)
+            component, key = _build(session, lookup, run, name, code_hash)
         finally:
             leave(token)
         # The backend names the result: the qualified factory, and the

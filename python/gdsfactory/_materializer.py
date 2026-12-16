@@ -25,7 +25,7 @@ from gdsfactory._params import (
     _refuse_stale_arguments,
     _require_defaults,
 )
-from gdsfactory._session import _build, _consume, _relative_source, _store
+from gdsfactory._session import _build, _consume, _Consumed, _relative_source, _store
 
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
@@ -208,12 +208,12 @@ def materializer(
                     qualified, code_hash, params, context
                 )
 
-            def run(consumed: list[int]) -> tuple[dict[str, object], int]:
+            def run(consumed: _Consumed) -> tuple[dict[str, object], int]:
                 return config, session.stage_materializer(
                     qualified, code_hash, params, config, consumed, context
                 )
 
-            _config, key = _build(session, lookup, run)
+            _config, key = _build(session, lookup, run, qualified, code_hash)
         finally:
             leave(token)
         materializer_object.reference = {

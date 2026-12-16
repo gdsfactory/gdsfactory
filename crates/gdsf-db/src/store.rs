@@ -104,7 +104,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// (gdsfactory's `cladding_simplify`).
 /// 59: an exact sref carries its exact placement origin.
 /// 64: artifacts carry cell and profile bindings; meta indexes factory leaves.
-const FORMAT_VERSION: u32 = 66;
+/// 67: artifacts include transitive external file fingerprints.
+const FORMAT_VERSION: u32 = 67;
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 

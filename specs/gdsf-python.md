@@ -1194,12 +1194,25 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    result — hit or miss — appends its key to the enclosing frame, so a parent
    records what its body consumed — including a module-level call a lazy
    import makes inside the body (the body may read its result); only
-   declaration-time builds run with their own frame stack. `Session.exit()` publishes at the outermost
+   declaration-time builds run with their own frame stack. If a nested
+   body raises, its frame forwards its consumed keys and the failed
+   factory's revision to the enclosing frame. A caller that catches the
+   error and builds a fallback therefore depends on both, including when
+   the failed body read only cached results. There is no artifact for the
+   failure itself. `Session.exit()` publishes at the outermost
    call, also when the body raised: what completed is published.
 
 So the same arguments reuse the stored cell, and a code change to the cell or to
 anything it consumed makes the stored artifact not current, so the next call
 rebuilds it; the old artifact stays in the store.
+
+Layout reads through `Component.read`, `import_gds`, `import_oas` and
+the multiple-top reader inside a factory record the path and a fingerprint
+of the exact bytes parsed. The per-thread build frames also retain reads
+when a child raises and its caller catches the error. Staged and stored
+parents validate transitive file inputs even if they used only a measurement
+of the imported layout. A failed read never authorizes reuse of a fallback.
+This does not intercept arbitrary Python I/O or track reads outside a build.
 
 `definition(name)` returns the factory's latest stored revision as
 `(code_hash, [(param, type)], (file, line))`.

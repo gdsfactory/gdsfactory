@@ -545,6 +545,7 @@ fn artifacts_and_calls_round_trip() {
         params,
         consumed: vec![],
         inputs: vec![(factory, CodeHash(7))],
+        files: Vec::new(),
         extra: Vec::new(),
         bindings: Vec::new(),
         payload: Payload::Cell,

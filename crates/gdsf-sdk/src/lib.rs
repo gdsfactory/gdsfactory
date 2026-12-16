@@ -27,8 +27,9 @@ use gdsf_types::{
     flatten_inputs, interface_from_ports, parse_cell_name, to_gds, unify_route_profile, Artifact,
     Bbox, Cell, CellId, CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord,
     CrossSection, CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta,
-    FactoryRecord, GdsWriteOptions, Interface, Library, Materializer, Module, ParamValue, Params,
-    Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal, Transform, Units,
+    FactoryRecord, FileInput, GdsWriteOptions, Interface, Library, Materializer, Module,
+    ParamValue, Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal,
+    Transform, Units,
 };
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
@@ -1804,9 +1805,10 @@ impl Session<'_> {
         )
     }
 
-    /// Like [`Self::stage`], with the name bindings observed by the body.
+    /// Like [`Self::stage`], with the name bindings and external inputs observed by the body.
     ///
     /// # Errors
+    ///
     /// Returns the same errors as [`Self::stage`].
     pub fn stage_with_inputs(
         &self,
@@ -3645,19 +3647,32 @@ macro_rules! impl_reads {
 impl_reads!(gdsf_db::Session<'_>);
 impl_reads!(gdsf_db::WriteTxn<'_>);
 
+/// Resolution and staging over a [`Reads`], against a [`Current`].
+struct Resolver<'a, R: Reads> {
+    reads: &'a R,
+    current: &'a Current,
+}
+
 /// Inputs observed during the execution of one factory body.
 #[derive(Default)]
 pub struct StageInputs<'a> {
     /// Artifacts whose values were used, including non-placement reads.
     pub consumed: &'a [CellKey],
+    /// Revisions used without a result, e.g. a failed optional factory.
+    pub revisions: &'a [(DefinitionId, CodeHash)],
+    /// Files fingerprinted from the bytes actually passed to the reader.
+    pub files: &'a [FileInput],
     /// Short names resolved during this call.
     pub bindings: &'a [NameBinding],
 }
 
-/// Resolution and staging over a [`Reads`], against a [`Current`].
-struct Resolver<'a, R: Reads> {
-    reads: &'a R,
-    current: &'a Current,
+fn file_is_current(input: &FileInput) -> bool {
+    let Some(expected) = input.digest else {
+        return false;
+    };
+    let path = std::path::Path::new(&input.path);
+    path.is_file()
+        && std::fs::read(path).is_ok_and(|bytes| gdsf_scan::fingerprint::digest(&bytes) == expected)
 }
 
 impl<R: Reads> Resolver<'_, R> {
@@ -3814,7 +3829,7 @@ impl<R: Reads> Resolver<'_, R> {
                 }
             }
         }
-        Ok(true)
+        Ok(artifact.files.iter().all(file_is_current))
     }
 
     fn resolve_canonical(
@@ -3901,7 +3916,12 @@ impl<R: Reads> Resolver<'_, R> {
         inputs: StageInputs<'_>,
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
-        let StageInputs { consumed, bindings } = inputs;
+        let StageInputs {
+            consumed,
+            bindings,
+            files,
+            revisions,
+        } = inputs;
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
@@ -3909,7 +3929,7 @@ impl<R: Reads> Resolver<'_, R> {
         }
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
-        let mut extra: Vec<(DefinitionId, CodeHash)> = Vec::new();
+        let mut extra = revisions.to_vec();
         let mut references: Vec<&Reference> = resolved
             .iter()
             .filter_map(|(_, value)| match value {
@@ -3949,11 +3969,16 @@ impl<R: Reads> Resolver<'_, R> {
         extra.dedup();
         let mut bindings: BTreeSet<_> = bindings.iter().cloned().collect();
         let mut children: Vec<Vec<(DefinitionId, CodeHash)>> = vec![extra.clone()];
+        // A cached parent skips the entire subtree. It must therefore
+        // validate even a file read several calls below it.
+        let mut files: BTreeSet<_> = files.iter().cloned().collect();
         for id in &consumed {
             if let Some(staged) = build.get(*id) {
+                files.extend(staged.artifact.files.iter().cloned());
                 bindings.extend(staged.artifact.bindings.iter().cloned());
                 children.push(staged.artifact.inputs.clone());
             } else if let Some(artifact) = self.reads.artifact(*id)? {
+                files.extend(artifact.files);
                 bindings.extend(artifact.bindings);
                 children.push(artifact.inputs);
             }
@@ -3978,6 +4003,7 @@ impl<R: Reads> Resolver<'_, R> {
             params: resolved,
             consumed,
             inputs,
+            files: files.into_iter().collect(),
             extra,
             bindings: bindings.into_iter().collect(),
             payload,

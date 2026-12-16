@@ -16,6 +16,7 @@ use pyo3::prelude::*;
 use pyo3::IntoPyObjectExt;
 
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
+use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
     definition_id, ingest, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
     CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
@@ -30,7 +31,7 @@ use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, Symb
 use gdsf_sdk::{
     gdsf_picyml, gdsf_project, gdsf_render, gdsf_scan, gdsf_scene, gdsf_schematic_adapters,
 };
-use gdsf_sdk::{Build, Current, Hit, Output, Project};
+use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
 
 /// The spec `declare` receives per parameter: name, type, whether it has a
 /// default at all, the default value, and numeric bounds. The `has_default`
@@ -5373,7 +5374,9 @@ fn declared_current() -> Current {
 ///
 #[derive(Default)]
 struct Building {
-    depth: usize,
+    // One frame per nested factory, per thread. Reads are registered
+    // before parsing, so even a caught import failure is an input.
+    files: Vec<Vec<FileInput>>,
     bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
     /// The store's shared build lock, held by the outermost call until it
@@ -5722,34 +5725,48 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         output: Output,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         in_memory: std::collections::HashMap<String, Cell>,
         context: u64,
     ) -> PyResult<u64> {
         let meta = Self::declared_meta(name, code_hash)?;
-        let consumed: Vec<CellKey> = consumed.into_iter().map(CellKey).collect();
+        let mut keys = Vec::with_capacity(consumed.len());
+        let mut revisions = Vec::new();
+        for input in consumed {
+            match input {
+                Consumed::Artifact(key) => keys.push(CellKey(key)),
+                Consumed::Revision((factory, hash)) => {
+                    revisions.push((definition_id(&factory), CodeHash(hash)))
+                }
+            }
+        }
         let session = self.session_for(name, code_hash, context)?;
         let mut building = self.building();
-        let bindings = building
-            .bindings
-            .last_mut()
-            .map(std::mem::take)
-            .unwrap_or_default();
+        let state = &mut *building;
+        let files = state.files.last().map_or(&[][..], Vec::as_slice);
+        let bindings = state.bindings.last().map_or(&[][..], Vec::as_slice);
         let id = session
             .stage_with_inputs(
-                &mut building.build,
+                &mut state.build,
                 &meta,
                 &params_from(params),
                 output,
-                gdsf_sdk::StageInputs {
-                    consumed: &consumed,
-                    bindings: &bindings,
+                StageInputs {
+                    consumed: &keys,
+                    revisions: &revisions,
+                    files,
+                    bindings,
                 },
                 &in_memory,
             )
             .map_err(to_py)?;
         drop(session);
-        if building.depth == 0 {
+        // A successful artifact carries its own bindings. Only propagate
+        // uncommitted choices to a caller that catches a failure.
+        if let Some(bindings) = building.bindings.last_mut() {
+            bindings.clear();
+        }
+        if building.files.is_empty() {
             let build = std::mem::take(&mut building.build);
             drop(building);
             self.publish(&build)?;
@@ -6087,7 +6104,7 @@ impl Session {
     /// build now, in one transaction, if there is anything: for a process that
     /// declares but builds nothing, at exit or before switching store.
     fn flush(&self) -> PyResult<()> {
-        if self.building().depth > 0 {
+        if !self.building().files.is_empty() {
             return Ok(());
         }
         // Every idle thread's leftovers (declaration-time builds), not only
@@ -6098,7 +6115,7 @@ impl Session {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .values_mut()
-            .filter(|building| building.depth == 0)
+            .filter(|building| building.files.is_empty())
             .map(|building| (std::mem::take(&mut building.build), building.lock.take()))
             .unzip();
         // The pending registrations go with the first build, in one
@@ -6151,10 +6168,10 @@ impl Session {
     #[pyo3(signature = (publish = true))]
     fn enter(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
-        if building.depth == 0 && building.lock.is_none() {
+        if building.files.is_empty() && building.lock.is_none() {
             building.lock = Some(self.project.build_lock().map_err(to_py)?);
         }
-        if building.depth == 0 && publish && !building.build.is_empty() {
+        if building.files.is_empty() && publish && !building.build.is_empty() {
             // What is staged now is a declaration's leftovers, riding along
             // with this build. Under the lock no cleanup can intervene, so
             // drop the ones a cleanup already made stale before the body can
@@ -6175,7 +6192,7 @@ impl Session {
                 }
             }
         }
-        building.depth += 1;
+        building.files.push(Vec::new());
         building.bindings.push(Vec::new());
         Ok(())
     }
@@ -6188,14 +6205,19 @@ impl Session {
     #[pyo3(signature = (publish = true))]
     fn exit(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
-        building.depth = building.depth.saturating_sub(1);
         if let Some(unpublished) = building.bindings.pop() {
             // A caller may catch a failed build and return a fallback.
             if let Some(parent) = building.bindings.last_mut() {
                 parent.extend(unpublished);
             }
         }
-        if building.depth > 0 {
+        let files = building.files.pop().unwrap_or_default();
+        if let Some(parent) = building.files.last_mut() {
+            // A caller can catch a failed child read and use a fallback.
+            // In that case there is no child artifact to propagate it.
+            if publish {
+                parent.extend(files);
+            }
             return Ok(());
         }
         if !publish {
@@ -6326,12 +6348,19 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         component: &Component,
-        mut consumed: Vec<u64>,
+        mut consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         // Every child the component ever referenced, so a flattened cell still
         // consumes what it baked in.
-        consumed.extend_from_slice(component.inner.dependency_keys());
+        consumed.extend(
+            component
+                .inner
+                .dependency_keys()
+                .iter()
+                .copied()
+                .map(Consumed::Artifact),
+        );
         let derived_from = component.derived_from.clone();
         // The bare children this component holds: `stage` publishes them with
         // the build, and its resolution sees them.
@@ -6387,7 +6416,7 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         cross_section: &CrossSection,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         self.stage_output(
@@ -6410,7 +6439,7 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         config: &Bound<'_, PyAny>,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         let config = config_from_py(config)?;
@@ -6899,11 +6928,28 @@ fn read_library(bytes: &[u8]) -> PyResult<Library> {
     }
 }
 
+/// Fingerprint the same buffer we parse, not a second read that could
+/// already see a different version of the file.
+fn read_layout_file(py: Python<'_>, path: &str) -> PyResult<Library> {
+    let bytes = std::fs::read(path);
+    if let Some(session) = current::current_session(py) {
+        if let Some(frame) = session.borrow(py).building().files.last_mut() {
+            frame.push(FileInput {
+                path: path.to_owned(),
+                digest: bytes
+                    .as_deref()
+                    .ok()
+                    .map(gdsf_sdk::gdsf_scan::fingerprint::digest),
+            });
+        }
+    }
+    read_library(&bytes.map_err(|error| PyIOError::new_err(error.to_string()))?)
+}
+
 /// Reads a `.gds` file into components (one per structure).
 #[pyfunction]
-fn read_gds(path: &str) -> PyResult<Vec<Component>> {
-    let bytes = std::fs::read(path).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    let library = read_library(&bytes)?;
+fn read_gds(py: Python<'_>, path: &str) -> PyResult<Vec<Component>> {
+    let library = read_layout_file(py, path)?;
     let by_name: std::collections::BTreeMap<String, Cell> = library
         .cells()
         .iter()
@@ -6936,9 +6982,8 @@ fn read_gds(path: &str) -> PyResult<Vec<Component>> {
 /// file's other cells remembered so it can flatten without a store.
 ///
 #[pyfunction]
-fn read_top_cell(path: &str) -> PyResult<Component> {
-    let bytes = std::fs::read(path).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    let library = read_library(&bytes)?;
+fn read_top_cell(py: Python<'_>, path: &str) -> PyResult<Component> {
+    let library = read_layout_file(py, path)?;
     let by_name: std::collections::BTreeMap<String, Cell> = library
         .cells()
         .iter()
@@ -7208,6 +7253,13 @@ fn referenced_names(cell: &Cell) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// A completed result or the revision of a body whose error was caught.
+#[derive(FromPyObject)]
+enum Consumed {
+    Artifact(u64),
+    Revision((String, u64)),
 }
 
 /// A parameter value accepted from Python.
