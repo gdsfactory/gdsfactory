@@ -1654,7 +1654,12 @@ an oversized bend (e.g. with extra stubs) raises before automatic tapers.
 For a fixed corner such as `wire_corner`, the planner reserves at least the
 measured tangent length even at radius zero. Placement aligns the intersection
 of the port tangents with the spine corner and trims each adjacent straight by
-the measured length, independent of the cell origin or extra planning clearance;
+the measured length, independent of the cell origin or extra planning clearance.
+On a single-profile spine the materializer aligns each straight by its
+ordered input port, not its local origin. Its two opposing cardinal ports
+must span the requested run on the grid. With fewer than two ports the
+polygon-run fallback still assumes local endpoints (0, 0) and (length, 0).
+All runs and corners are planned before any of those instances are placed.
 `route_single_electrical`, `route_bundle`, `route_bundle_electrical` and
 `route_loopback` are the same over their own backbones; the electrical and
 fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in

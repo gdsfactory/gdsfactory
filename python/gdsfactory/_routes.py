@@ -163,6 +163,35 @@ def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, fl
     return pin.name, pout.name, entry
 
 
+def _straight_transform(
+    cell: Component,
+    start: tuple[float, float],
+    direction: tuple[int, int],
+    run: float,
+    mirror: bool,
+) -> tuple[float, float, float, bool]:
+    """Align the ordered input port and check the far end before placement."""
+    from gdsfactory._materializers import _transformed_center
+
+    ports = _route_ports(cell)
+    if len(ports) < 2:
+        # An unported polygon run uses the materializer's implicit local
+        # endpoints (0, 0) and (length, 0), with links made by the spine.
+        return start[0], start[1], _heading_angle(direction), mirror
+    if len(ports) != 2:
+        raise ValueError("a route straight needs two unambiguous route ports")
+    pin, pout = ports
+    if pin.angle % 90 or (pout.angle - pin.angle) % 360 != 180:
+        raise ValueError("a route straight needs opposing cardinal ports")
+    angle = (_heading_angle(direction) - (-pout.angle if mirror else pout.angle)) % 360
+    dx, dy = _transformed_center(pin.center, 0, 0, angle, mirror)
+    transform = (_snap(start[0] - dx), _snap(start[1] - dy), angle, mirror)
+    end = _transformed_center(pout.center, *transform)
+    if any(_snap(end[i]) != _snap(start[i] + run * direction[i]) for i in range(2)):
+        raise ValueError(f"straight ports do not span the requested {run} um run")
+    return transform
+
+
 def _route_is_asymmetric(
     straight: gt.ComponentFactory,
     bend: gt.ComponentFactory,
@@ -315,20 +344,22 @@ def _materialize_bends(
     ]
     if any(run < 0 for run in runs):
         raise ValueError("the bend radius does not fit the polyline")
+    placements = []
     for index, run in enumerate(runs):
         if run > 0:
             direction = heading(index)
             x, y = spine[index]
-            component.add_ref(
-                straight(length=run),
+            start = (
                 _snap(x + tangents[index] * direction[0]),
                 _snap(y + tangents[index] * direction[1]),
-                _heading_angle(direction),
-                mirror_route,
             )
+            cell = straight(length=run)
+            transform = _straight_transform(cell, start, direction, run, mirror_route)
+            placements.append((cell, transform))
         if index + 1 in corners:
-            cell, transform = corners[index + 1]
-            component.add_ref(cell, *transform)
+            placements.append(corners[index + 1])
+    for cell, transform in placements:
+        component.add_ref(cell, *transform)
 
 
 def _materialize_config(
