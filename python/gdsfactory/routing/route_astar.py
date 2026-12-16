@@ -16,6 +16,7 @@ from gdsfactory._migration import (
     MirrorTypeDivergence,
     mirrors,
 )
+from gdsfactory.routing.obstacles import obstacle_boxes, routing_grid
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -221,87 +222,6 @@ def _port_direction(port: _gdsf.Port) -> tuple[float, float]:
         180: (-1.0, 0.0),
         270: (0.0, -1.0),
     }[angle]
-
-
-def _obstacle_boxes(
-    c: _gdsf.Component, avoid_layers: Sequence[LayerSpec] | None = None
-) -> list[tuple[float, float, float, float]]:
-    """Axis-aligned obstacle bounding boxes `(x0, y0, x1, y1)` in `c`."""
-    from gdsfactory.pdk import get_layer_tuple
-
-    boxes: list[tuple[float, float, float, float]] = []
-    if avoid_layers is None:
-        for reference in c.insts.values():
-            (x0, y0), (x1, y1) = reference.bbox
-            boxes.append((float(x0), float(y0), float(x1), float(y1)))
-    else:
-        layers = [get_layer_tuple(layer) for layer in avoid_layers]
-        flat = c.copy_anonymous()
-        flat.flatten()
-        for layer in layers:
-            for polygon in flat.polygon_contours(layer):
-                points = np.asarray(polygon.exterior, dtype=float)
-                boxes.append(
-                    (
-                        float(points[:, 0].min()),
-                        float(points[:, 1].min()),
-                        float(points[:, 0].max()),
-                        float(points[:, 1].max()),
-                    )
-                )
-    return boxes
-
-
-def _generate_grid(
-    c: _gdsf.Component,
-    resolution: float = 0.5,
-    avoid_layers: Sequence[LayerSpec] | None = None,
-    distance: float = 1,
-    *,
-    bounds: tuple[float, float, float, float] | None = None,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    """A discretization grid over `c` with obstacle cells set, as gdsfactory9's.
-
-    Re-modeled: bboxes come from `Component.bbox`/`Instance.bbox`, and
-    `avoid_layers` are `(layer, datatype)` pairs. Grid step is strictly
-    `resolution` and every cell `[a[i], a[i] + resolution] x [b[j], b[j] + resolution]`
-    overlapping an expanded obstacle is marked blocked so no grid edge can jump
-    across an obstacle.
-    """
-    xmin = ymin = float("inf")
-    xmax = ymax = float("-inf")
-    if c.bbox is not None:
-        (x0, y0), (x1, y1) = c.bbox
-        if np.isfinite([x0, y0, x1, y1]).all():
-            xmin, ymin, xmax, ymax = float(x0), float(y0), float(x1), float(y1)
-    if bounds is not None:
-        bx0, by0, bx1, by1 = bounds
-        xmin = min(xmin, float(bx0))
-        ymin = min(ymin, float(by0))
-        xmax = max(xmax, float(bx1))
-        ymax = max(ymax, float(by1))
-    if not np.isfinite([xmin, ymin, xmax, ymax]).all():
-        xmin = ymin = xmax = ymax = 0.0
-
-    margin = max(float(distance) + 2.0 * float(resolution), 2.0 * float(resolution))
-    x0_grid = xmin - margin
-    y0_grid = ymin - margin
-    nx = max(int(np.ceil((xmax + margin - x0_grid) / resolution)) + 1, 2)
-    ny = max(int(np.ceil((ymax + margin - y0_grid) / resolution)) + 1, 2)
-    a = x0_grid + np.arange(nx, dtype=np.float64) * resolution
-    b = y0_grid + np.arange(ny, dtype=np.float64) * resolution
-    grid = np.zeros((len(a), len(b)), dtype=np.float64)
-
-    for bx0, by0, bx1, by1 in _obstacle_boxes(c, avoid_layers):
-        ix = (a + resolution > bx0 - distance) & (a < bx1 + distance)
-        iy = (b + resolution > by0 - distance) & (b < by1 + distance)
-        if not ix.any():
-            ix[int(np.abs((a + resolution / 2.0) - (bx0 + bx1) / 2.0).argmin())] = True
-        if not iy.any():
-            iy[int(np.abs((b + resolution / 2.0) - (by0 + by1) / 2.0).argmin())] = True
-        grid[np.ix_(ix, iy)] = 1.0
-
-    return np.round(grid, 3), np.round(a, 3), np.round(b, 3)
 
 
 def _clean_points(
@@ -910,7 +830,7 @@ def route_astar(
         max(p[1] for p in all_pts),
     )
 
-    raw_boxes = _obstacle_boxes(component, avoid_layers)
+    raw_boxes = obstacle_boxes(component, avoid_layers)
 
     def _point_in_box(
         px: float, py: float, box: tuple[float, float, float, float], pad: float
@@ -935,7 +855,7 @@ def route_astar(
     def collect_valid(
         clearance: float,
     ) -> list[tuple[int, float, int, list[np.ndarray]]]:
-        grid, x, y = _generate_grid(
+        grid, x, y = routing_grid(
             component, resolution, avoid_layers, clearance, bounds=bounds
         )
         blocked_grid = grid == 1

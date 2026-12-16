@@ -622,12 +622,12 @@ def route_bundle(
     planning_radius = radius
     resolved, run = bend, straight
     if config is None:
-        from .route_single import _default_cells, _planning_radius, _require_bend_radius
+        from .route_single import _corner_reserve, _default_cells, _require_bend_radius
 
         resolved, run = _default_cells(cross_section, radius, bend, straight)
         _require_bend_radius(cross_section, radius, resolved)
         planning_radius = max(
-            _planning_radius(port, resolved, radius) for port, _ in pairs
+            _corner_reserve(port, resolved, radius) for port, _ in pairs
         )
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)

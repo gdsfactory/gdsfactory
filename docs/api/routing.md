@@ -683,7 +683,7 @@ p1, p2 = resolve_pins([s.ports["o1"]], [s.ports["o2"]])
 def astar_grid(blocked: NDArray[np.bool_], start_node: tuple[int, int], end_node: tuple[int, int]) -> list[tuple[int, int]]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:71`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L71)*
+*Source: [`python/gdsfactory/routing/route_astar.py:72`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L72)*
 
 A shortest Manhattan grid path, as gdsfactory9's ``astar_grid``.
 
@@ -713,7 +713,7 @@ len(astar_grid(grid, (0, 0), (4, 4)))
 def count_bends(waypoints: Annotated[Sequence[Coordinate], MirrorTypeDivergence("gdsfactory10 takes Sequence[Coordinate] tuples instead of gdsfactory9's Sequence[kdb.DPoint]")]) -> int
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:152`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L152)*
+*Source: [`python/gdsfactory/routing/route_astar.py:153`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L153)*
 
 The number of direction changes along a polyline, as gdsfactory9's.
 
@@ -741,7 +741,7 @@ count_bends([(0, 0), (10, 0), (10, 10), (20, 10)])
 def get_route_bend_count(route: Route | Sequence[Coordinate]) -> int
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:565`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L565)*
+*Source: [`python/gdsfactory/routing/route_astar.py:485`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L485)*
 
 The number of 90° bends in a route, as gdsfactory9's.
 
@@ -766,7 +766,7 @@ get_route_bend_count([(0, 0), (10, 0), (10, 10), (20, 10)])
 def nearest_open_node(node: tuple[int, int], blocked: NDArray[np.bool_]) -> tuple[int, int]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1061`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1061)*
+*Source: [`python/gdsfactory/routing/route_astar.py:981`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L981)*
 
 The closest unblocked grid node (local BFS), as gdsfactory9's.
 
@@ -792,7 +792,7 @@ nearest_open_node((2, 2), grid)
 def path_from_nodes(blocked_grid: NDArray[np.bool_] | None, start_node: tuple[int, int], end_node: tuple[int, int]) -> list[tuple[int, int]]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1106`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1106)*
+*Source: [`python/gdsfactory/routing/route_astar.py:1026`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1026)*
 
 The grid path between two nodes of a blocked grid, as gdsfactory9's.
 
@@ -827,7 +827,7 @@ len(path_from_nodes(grid, (0, 0), (3, 3)))
 def route_astar(component: Component, port1: Port, port2: Port, resolution: float = 1, avoid_layers: Sequence[LayerSpec] | None = None, distance: float = 8, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec | None = None, radius: Annotated[float | None, MirrorAdded] = None) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:815`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L815)*
+*Source: [`python/gdsfactory/routing/route_astar.py:735`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L735)*
 
 An A* router that picks the fewest-bend route, as gdsfactory9's.
 
@@ -867,7 +867,7 @@ c.plot()
 def route_astar_single(component: Component, port1: Port, port2: Port, resolution: float = 1, cross_section: CrossSectionSpec = 'strip', bend: ComponentSpec | None = None, G: Annotated[object, MirrorTypeDivergence('gdsfactory10 does not depend on networkx')] = None, x: NDArray[np.float64] | None = None, y: NDArray[np.float64] | None = None, start_node: tuple[int, int] | None = None, end_node: tuple[int, int] | None = None, blocked_grid: NDArray[np.bool_] | None = None) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:712`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L712)*
+*Source: [`python/gdsfactory/routing/route_astar.py:632`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L632)*
 
 A single A* route between two ports, as gdsfactory9's.
 
@@ -923,7 +923,7 @@ c.plot()
 def route_astar_waypoints(*, port1: Port, port2: Port, resolution: float, G: Annotated[object, MirrorRemoved('gdsfactory10 does not depend on networkx — it builds the graph itself')] = None, blocked_grid: NDArray[np.bool_] | None = None, x: NDArray[np.float64] | None = None, y: NDArray[np.float64] | None = None, start_node: tuple[int, int] | None = None, end_node: tuple[int, int] | None = None) -> Annotated[list[NDArray[np.float64]], MirrorTypeDivergence("gdsfactory10 returns a list of coordinate arrays instead of gdsfactory9's list[kdb.DPoint]")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:596`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L596)*
+*Source: [`python/gdsfactory/routing/route_astar.py:516`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L516)*
 
 The waypoints of an A* route, as gdsfactory9's.
 
@@ -979,7 +979,7 @@ len(pts)
 def simplify_path(waypoints: Coordinates, tolerance: float) -> list[Coordinate]
 ```
 
-*Source: [`python/gdsfactory/routing/route_astar.py:1145`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1145)*
+*Source: [`python/gdsfactory/routing/route_astar.py:1065`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_astar.py#L1065)*
 
 Douglas-Peucker-simplified waypoints, as gdsfactory9's.
 
@@ -1816,7 +1816,7 @@ c.plot()
 def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:493`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L493)*
+*Source: [`python/gdsfactory/routing/route_single.py:505`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L505)*
 
 Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
@@ -1882,7 +1882,7 @@ c.plot()
 def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> PlacedRoute
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:658`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L658)*
+*Source: [`python/gdsfactory/routing/route_single.py:670`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L670)*
 
 Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 

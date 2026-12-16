@@ -372,7 +372,7 @@ def route_fiber_array(
     if radius is None:
         radius = getattr(xs, "radius", None) or 10.0
     # The profile decides when the caller does not, as gdsfactory's
-    # `route_fiber_array`: `get_default_bend(port_type, xs)` — a wire corner for
+    # `route_fiber_array`: `get_default_bend(port_type, xs)` - a wire corner for
     # an electrical route, an Euler bend otherwise.
     #
     if bend is None:

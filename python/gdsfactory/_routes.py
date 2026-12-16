@@ -158,11 +158,22 @@ def _accepts_angle(bend: gt.ComponentFactory) -> bool:
         return False
 
 
-def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, float]:
-    """Route port names and the tangent length of a Manhattan quarter turn.
+def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
+    """Route port names and the leg length a Manhattan bend's ports reserve.
 
-    A radius-driven bend must honour its floorplan radius. A fixed corner
-    instead consumes its own footprint (half the width for a square wire).
+    A router needs two things from a bend, and only two: where each port is, and
+    which way it points. The cell between them is never inspected -- it may be an
+    arc, a squared corner with no curve at all, or a cell whose ports do not sit
+    on its own centreline. What the planner derives from the two ports is the
+    distance from each one to the crossing of the two port lines: the amount of
+    each leg the bend consumes, and the only number a Manhattan corner needs.
+
+    For a circular arc that distance is `R*tan(angle/2)`, the geometric tangent
+    length, which is why a radius looked like the thing to plan with. `radius` is
+    not part of the contract: it picks and builds a bend factory, nothing more.
+    Both ports must be the same distance from the crossing, because the planner
+    reserves a single length per corner; a cell whose ports are not equidistant
+    is refused (see the follow-up on asymmetric bends).
     """
     ports = _route_ports(cell)
     if len(ports) != 2:
@@ -179,11 +190,7 @@ def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, fl
     entry, exit_length = tangent(pin, pout), tangent(pout, pin)
     if entry <= 0 or entry != exit_length:
         raise ValueError(
-            f"expected equal positive bend tangents, got {entry} and {exit_length}"
-        )
-    if radius is not None and entry != _snap(radius):
-        raise ValueError(
-            f"bend footprint {entry} does not match floorplan radius {radius}"
+            f"expected equal positive bend tangent lengths, got {entry} and {exit_length}"
         )
     return pin.name, pout.name, entry
 
@@ -366,7 +373,7 @@ def _plan_bends(
         effective_turn = -turn if mirror_route else turn
         spec = bend if effective_turn > 0 else (bend_right or bend)
         cell = _bend_at(spec, radius)
-        pin, pout, _ = _bend_footprint(cell, radius if _accepts_radius(spec) else None)
+        pin, pout, _ = _bend_leg_reserve(cell)
         return cell, pin, pout
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
