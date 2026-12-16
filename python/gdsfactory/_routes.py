@@ -333,57 +333,37 @@ def _plan_bends(
             pieces.append((straight(length=second), (*middle, angle, mirror_route)))
         return pieces
 
-    def heading(index: int) -> tuple[int, int]:
-        a, b = spine[index], spine[index + 1]
-        return _unit((b[0] - a[0], b[1] - a[1]))
+    from gdsfactory._materializers import _plan_corners
 
-    from gdsfactory._materializers import _bend_transform
-
-    # Plan all corners before mutating the component: even the last leg
-    # may be too short. A bend's input need not be at its local origin.
-    corners = {}
-    tangents = [0.0] * len(spine)
-    for index in range(1, len(spine) - 1):
-        incoming, outgoing = heading(index - 1), heading(index)
-        cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
-        if abs(cross) != 1 or incoming[0] * outgoing[0] + incoming[1] * outgoing[1]:
-            raise ValueError("expected a Manhattan quarter turn")
-        effective_cross = -cross if mirror_route else cross
-        spec = bend if effective_cross > 0 else (bend_right or bend)
+    def bend_for(turn: float) -> tuple[Component, str, str]:
+        effective_turn = -turn if mirror_route else turn
+        spec = bend if effective_turn > 0 else (bend_right or bend)
         cell = _bend_at(spec, radius)
-        pin, pout, tangents[index] = _bend_footprint(
-            cell, radius if _accepts_radius(spec) else None
-        )
-        transform = _bend_transform(
-            cell,
-            pin,
-            pout,
-            np.asarray(spine[index]),
-            np.asarray(incoming),
-            np.asarray(outgoing),
-        )
-        corners[index] = cell, transform
+        pin, pout, _ = _bend_footprint(cell, radius if _accepts_radius(spec) else None)
+        return cell, pin, pout
 
-    runs = [
-        _snap(abs(b[0] - a[0]) + abs(b[1] - a[1]) - tangents[i] - tangents[i + 1])
-        for i, (a, b) in enumerate(zip(spine, spine[1:]))
-    ]
-    if any(run < 0 for run in runs):
+    if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
+        raise ValueError("expected a Manhattan quarter turn")
+    legs = _plan_corners(np.asarray(spine), bend_for, only_90=True, off_grid=False)
+    if legs is None:
         raise ValueError("the bend radius does not fit the polyline")
-    placements = []
-    for index, run in enumerate(runs):
+
+    if any(leg.bend is None for leg in legs[:-1]):
+        raise ValueError("expected a Manhattan quarter turn")
+
+    placements: _Placements = []
+    for leg in legs:
+        start = (_snap(leg.start[0]), _snap(leg.start[1]))
+        dx, dy = _snap(leg.end[0] - start[0]), _snap(leg.end[1] - start[1])
+        run = _snap(abs(dx) + abs(dy))
         if run > 0:
-            direction = heading(index)
-            x, y = spine[index]
-            start = (
-                _snap(x + tangents[index] * direction[0]),
-                _snap(y + tangents[index] * direction[1]),
-            )
             cell = straight(length=run)
-            transform = _straight_transform(cell, start, direction, run, mirror_route)
+            transform = _straight_transform(
+                cell, start, _unit((dx, dy)), run, mirror_route
+            )
             placements.append((cell, transform))
-        if index + 1 in corners:
-            placements.append(corners[index + 1])
+        if leg.bend is not None:
+            placements.append(leg.bend)
     return placements
 
 

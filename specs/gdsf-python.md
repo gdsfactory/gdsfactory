@@ -1655,6 +1655,11 @@ For a fixed corner such as `wire_corner`, the planner reserves at least the
 measured tangent length even at radius zero. Placement aligns the intersection
 of the port tangents with the spine corner and trims each adjacent straight by
 the measured length, independent of the cell origin or extra planning clearance.
+The built-in uses the same bend planner as `place_bends_at_corners` and
+`place_bends`. It checks that the transformed exit faces along the outgoing
+leg and bounds each remaining run by the actual transformed ports. If a
+bend overruns a leg or overlaps its neighbour, the two standalone passes
+return the untouched spine; the terminal built-in raises before placement.
 On a single-profile spine the materializer aligns each straight by its
 ordered input port, not its local origin. Its two opposing cardinal ports
 must span the requested run on the grid. A single terminal is invalid; only
