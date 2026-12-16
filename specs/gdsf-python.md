@@ -1175,6 +1175,14 @@ So the same arguments reuse the stored cell, and a code change to the cell or to
 anything it consumed makes the stored artifact not current, so the next call
 rebuilds it; the old artifact stays in the store.
 
+Layout reads through `Component.read`, `import_gds`, `import_oas` and
+the multiple-top reader inside a factory record the path and a fingerprint
+of the exact bytes parsed. The per-thread build frames also retain reads
+when a child raises and its caller catches the error. Staged and stored
+parents validate transitive file inputs even if they used only a measurement
+of the imported layout. A failed read never authorizes reuse of a fallback.
+This does not intercept arbitrary Python I/O or track reads outside a build.
+
 `definition(name)` returns the factory's latest stored revision as
 `(code_hash, [(param, type)], (file, line))`.
 

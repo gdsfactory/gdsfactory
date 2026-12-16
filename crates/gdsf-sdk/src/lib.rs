@@ -27,8 +27,9 @@ use gdsf_types::{
     flatten_inputs, interface_from_ports, parse_cell_name, to_gds, unify_route_profile, Artifact,
     Bbox, Cell, CellId, CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord,
     CrossSection, CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta,
-    FactoryRecord, GdsWriteOptions, Interface, Library, Materializer, Module, ParamValue, Params,
-    Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal, Transform, Units,
+    FactoryRecord, FileInput, GdsWriteOptions, Interface, Library, Materializer, Module,
+    ParamValue, Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal,
+    Transform, Units,
 };
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
@@ -1789,8 +1790,35 @@ impl Session<'_> {
         consumed: &[CellKey],
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
+        self.stage_with_inputs(
+            build,
+            meta,
+            params,
+            output,
+            StageInputs {
+                consumed,
+                files: &[],
+            },
+            in_memory,
+        )
+    }
+
+    /// Like [`Self::stage`], with the external inputs read by the body.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::stage`].
+    pub fn stage_with_inputs(
+        &self,
+        build: &mut Build,
+        meta: &DefinitionMeta,
+        params: &Params,
+        output: Output,
+        inputs: StageInputs<'_>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+    ) -> Result<CellKey, SdkError> {
         self.resolver()
-            .stage(build, meta, params, output, consumed, in_memory)
+            .stage(build, meta, params, output, inputs, in_memory)
     }
 
     /// Flattens `component`: bakes each referenced child's geometry in and
@@ -3615,6 +3643,24 @@ struct Resolver<'a, R: Reads> {
     current: &'a Current,
 }
 
+/// Inputs observed during the execution of one factory body.
+#[derive(Default)]
+pub struct StageInputs<'a> {
+    /// Artifacts whose values were used, including non-placement reads.
+    pub consumed: &'a [CellKey],
+    /// Files fingerprinted from the bytes actually passed to the reader.
+    pub files: &'a [FileInput],
+}
+
+fn file_is_current(input: &FileInput) -> bool {
+    let Some(expected) = input.digest else {
+        return false;
+    };
+    let path = std::path::Path::new(&input.path);
+    path.is_file()
+        && std::fs::read(path).is_ok_and(|bytes| gdsf_scan::fingerprint::digest(&bytes) == expected)
+}
+
 impl<R: Reads> Resolver<'_, R> {
     /// The fingerprint the resolver holds current for `factory`: the one its
     /// [`Current`] names, else (when it falls back) the factory's latest.
@@ -3721,7 +3767,7 @@ impl<R: Reads> Resolver<'_, R> {
                 return Ok(false);
             }
         }
-        Ok(true)
+        Ok(artifact.files.iter().all(file_is_current))
     }
 
     fn resolve_canonical(
@@ -3805,9 +3851,10 @@ impl<R: Reads> Resolver<'_, R> {
         meta: &DefinitionMeta,
         params: &Params,
         output: Output,
-        consumed: &[CellKey],
+        inputs: StageInputs<'_>,
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
+        let StageInputs { consumed, files } = inputs;
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
@@ -3854,10 +3901,15 @@ impl<R: Reads> Resolver<'_, R> {
         extra.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
         extra.dedup();
         let mut children: Vec<Vec<(DefinitionId, CodeHash)>> = vec![extra.clone()];
+        // A cached parent skips the entire subtree. It must therefore
+        // validate even a file read several calls below it.
+        let mut files: BTreeSet<_> = files.iter().cloned().collect();
         for id in &consumed {
             if let Some(staged) = build.get(*id) {
+                files.extend(staged.artifact.files.iter().cloned());
                 children.push(staged.artifact.inputs.clone());
             } else if let Some(artifact) = self.reads.artifact(*id)? {
+                files.extend(artifact.files);
                 children.push(artifact.inputs);
             }
         }
@@ -3881,6 +3933,7 @@ impl<R: Reads> Resolver<'_, R> {
             params: resolved,
             consumed,
             inputs,
+            files: files.into_iter().collect(),
             extra,
             payload,
             circuit,
@@ -4335,7 +4388,7 @@ impl Transaction<'_> {
             &meta,
             params,
             Output::Cell(cell.clone()),
-            &[],
+            StageInputs::default(),
             &std::collections::HashMap::new(),
         )?;
         self.publish(&build)?;
@@ -4387,7 +4440,10 @@ impl Transaction<'_> {
             &meta,
             params,
             Output::Realized(cell.clone(), recorded),
-            consumed,
+            StageInputs {
+                consumed,
+                files: &[],
+            },
             &std::collections::HashMap::new(),
         )?;
         self.publish(&build)?;

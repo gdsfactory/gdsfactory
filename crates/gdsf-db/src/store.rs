@@ -102,7 +102,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// 58: a cross-section carries per-band simplification tolerances
 /// (gdsfactory's `cladding_simplify`).
 /// 59: an exact sref carries its exact placement origin.
-const FORMAT_VERSION: u32 = 59;
+/// 61: artifacts include transitive external file fingerprints.
+const FORMAT_VERSION: u32 = 61;
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 

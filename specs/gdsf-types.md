@@ -315,7 +315,7 @@ declarations produce. A
   resolves against.
 - `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
-- `Artifact { factory, revision, context, params, consumed, inputs, extra, payload, circuit }` —
+- `Artifact { factory, revision, context, params, consumed, inputs, files, extra, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
   process the call took implicitly. `extra` is the revisions it depends on through
   a reference that resolved to no artifact (sorted; also part of `inputs`).
@@ -326,8 +326,12 @@ declarations produce. A
   `id()` is `content_key(factory, revision, context, params, consumed)` (the order of
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
-  two results differing only there do not share an id; `call_key()` is the
-  call it answers; `valid_for(&revisions)` holds when every recorded input is
+  two results differing only there do not share an id. Each direct or
+  transitive `FileInput` in the sorted, deduplicated `files` also contributes
+  a dependency key over the path and optional BLAKE2b-64 content digest.
+  `provenance().cell_key()` includes the same dependencies. `call_key()` is
+  the call it answers; `valid_for(&revisions)` holds only without external
+  files (a revision map cannot validate them) and when every recorded revision is
   the fingerprint `revisions` names (a factory it does not name makes it
   invalid); `provenance()` is it as a `Provenance`.
 - `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,
