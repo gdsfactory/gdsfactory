@@ -649,7 +649,8 @@ gdsfactory 9's profile-level `port_names` is an alternative
 (`extrude(ports=)`), as are the heater's `insets` and the pn `slab_inset`
 (`extrude(insets={band: (start, end)})`: distances in µm trim that
 band's geometry and ports from the ends of the path; negative distances
-extend the end segments. An inset that exhausts the path, targets a
+extend the end segments. A constant band can be inset independently
+of a taper in a different band. An inset that exhausts the path, targets a
 missing band or acts on sampled edges raises `ValueError` before drawing), and `main_section_name` is removed: a profile is a band
 stack with band 0 as its core. `gf.Section` and
 `gf.ComponentAlongPath` are real carriers, re-exported at `gf.cross_section` and

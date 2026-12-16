@@ -16,6 +16,21 @@ def _stack() -> gf.CrossSection:
     )
 
 
+def test_constant_band_can_be_cut_beside_a_taper() -> None:
+    xs = gf.CrossSection("rail", [(WG, -0.5, 0.5), (RAIL, 1, 3)], domain="optical")
+    c = gf.path.straight(10, npoints=3).extrude(
+        xs,
+        width_function=lambda t: 1 + t,
+        insets={1: (1, 2)},
+        ports={0: ("in", "out"), 1: ("a", "b")},
+    )
+    assert c.area(layer=WG) == 15
+    assert c.area(layer=RAIL) == 14
+    assert c["a"].center == (1, -2)
+    assert c["b"].center == (8, -2)
+    assert c["out"].width == 2
+
+
 def test_each_band_stops_at_its_own_ports() -> None:
     c = gf.Component()
     gf.extrude(

@@ -574,6 +574,7 @@ def extrude(
         sections = cross_section.get_sections()
         ts = np.linspace(0.0, 1.0, len(p.points))
         edges = []
+        sampled = set()
         for index, (layer, low, high) in enumerate(sections):
             # gdsfactory takes either a callable for the **core** band or a
             # `{band: callable}` mapping.
@@ -591,12 +592,17 @@ def extrude(
             )
             centre = np.full(len(ts), (low + high) / 2.0)
             # gdsfactory offsets the **core**; a cladding keeps its own centre.
+            if width_at:
+                sampled.add(index)
             if offset_function and index == 0:
+                sampled.add(index)
                 centre = centre + np.asarray([offset_function(float(t)) for t in ts])
             edges.append((index, centre - widths / 2.0, centre + widths / 2.0))
         band_offsets = {
             index: ([float(v) for v in near], [float(v) for v in far])
             for index, near, far in edges
+            # Keep constant bands eligible for their own inset spine.
+            if index in sampled
         }
         from gdsfactory.cross_section import cross_section as _cross_section
 
