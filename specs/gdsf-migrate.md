@@ -32,6 +32,13 @@ outside the matched construct is touched.
   the legacy extension package's import root moved in
   Only the modules the SDK ships a stub for route; `kfactory.decorators`,
   a relative engine import, or any other `klayout.*` are **gaps**.
+- **Flag transform units at the call.** Nonempty `Trans` and `DTrans`
+  calls reached through top-level absolute imports of `klayout.db`,
+  `kfactory.kdb` or `gdsfactory.kdb` (including aliases) get a
+  `needs_judgement` entry before and after import routing. KLayout uses
+  quarter turns and integer `Trans` displacements are DBU; the SDK uses
+  degrees and microns. Two arguments can also select a different overload.
+  The hint is syntactic, not scope or type inference; arguments stay intact.
 - **Keep the model stack out of the root import.** In the package's
   `__init__.py`, a `from <package> import <module>` whose submodule source
   references `metadata_for` (it registers model/provider metadata at import)
