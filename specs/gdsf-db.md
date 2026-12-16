@@ -35,9 +35,11 @@ seeing its own writes, one batch per commit to a host of the test's own).
 ## Modules
 
 - `encode` — [`encode_cell`] / [`decode_cell`], the columnar cell codec. A
-  realized port encodes its cross-section reference (a postcard blob) after its
-  geometry, then its domain tag, which is part of the content
-  address, then its `info` (a postcard blob) and `mirror`, which are not;
+  realized port encodes its cross-section reference and optional profile
+  together as a length-prefixed postcard blob after its geometry, then its
+  domain, exact position, `info` and `mirror`. All but `info` participate in
+  the content address: a named factory can produce different profiles across
+  revisions and the mirror changes placement of asymmetric extensions;
   the cell's `info` map is one postcard blob after the ports.
 - `store` — [`Store`], [`Session`], [`WriteTxn`], [`InsertPolicy`], [`DbError`].
 
@@ -60,7 +62,7 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **58**,
+  units. The store records a single on-disk format version (currently **60**,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
   parameter tag, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed

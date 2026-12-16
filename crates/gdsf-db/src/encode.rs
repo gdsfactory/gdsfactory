@@ -58,9 +58,8 @@ pub fn encode_cell(cell: &Cell) -> Vec<u8> {
 
 /// Encodes a cell into a columnar byte block. A port's domain is always
 /// written: it is part of the content address. `port_extras`
-/// controls whether each port's `info` and mirror are written: the content
-/// address is taken without them, so port metadata never moves a cell's
-/// address.
+/// controls whether each port's `info` is written. The mirror is physical:
+/// it selects the side of an asymmetric profile used by a parent.
 ///
 #[must_use]
 pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
@@ -85,7 +84,8 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
         w.i32(port.position[0]);
         w.i32(port.position[1]);
         w.f64(port.angle);
-        let bytes = postcard::to_allocvec(&port.cross_section).expect("reference encodes");
+        let bytes = postcard::to_allocvec(&(&port.cross_section, &port.profile))
+            .expect("port profile encodes");
         w.u32(u32::try_from(bytes.len()).expect("reference fits u32"));
         w.bytes(&bytes);
         w.u8(port.domain.tag());
@@ -103,12 +103,8 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
             let info = postcard::to_allocvec(&port.info).expect("port info encodes");
             w.u32(u32::try_from(info.len()).expect("port info fits u32"));
             w.bytes(&info);
-            // The mirror is stored with the port but, like `info`, is not
-            // part of the content address: it is derived
-            // from the profile that made the port.
-            //
-            w.u8(u8::from(port.mirror));
         }
+        w.u8(u8::from(port.mirror));
     }
 
     // `info` is small and cold, so it is one postcard blob, not a column.
@@ -220,8 +216,9 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
         let angle = r.f64()?;
         let length = r.u32()? as usize;
         let bytes = r.bytes(length)?;
-        let cross_section = postcard::from_bytes::<Reference>(bytes)
-            .map_err(|error| EncodeError::Definition(error.to_string()))?;
+        let (cross_section, profile) =
+            postcard::from_bytes::<(Reference, Option<Box<gdsf_types::CrossSection>>)>(bytes)
+                .map_err(|error| EncodeError::Definition(error.to_string()))?;
         let tag = r.u8()?;
         let domain = gdsf_types::PortDomain::from_tag(tag)
             .ok_or_else(|| EncodeError::Info(format!("unknown port domain tag {tag}")))?;
@@ -240,6 +237,7 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
             exact,
             angle,
             cross_section,
+            profile,
             domain,
             info: port_info,
             mirror,

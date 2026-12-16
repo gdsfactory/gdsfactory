@@ -112,7 +112,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   its inverse on the grid. Nothing in this crate stores a float coordinate.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
-  angle) and the **cross-section reference** it sits on; it has no
+  angle) and the **cross-section reference** it sits on. A named reference
+  retains its realized `profile` where available. `physical_profile()` reads
+  that snapshot or decodes a self-contained built-in reference. The built-in
+  rectangle keeps an odd database-unit width by assigning the extra unit to
+  its high edge. The port has no
   width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
@@ -160,6 +164,8 @@ read back into the domain and `info`). The
 entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
 port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
+A named port's snapshot travels in `gdsf:profile` as a self-contained built-in
+profile in both GDS and OASIS, separate from its nominal factory reference.
 `ingest` reads the entry back. A foreign entry with none of gdsfactory10's keys still
 imports: gdsfactory writes its `cross_section` as the key of a layout-level
 `kfactory:cross_section:<name>` entry (a map with the `width` in database

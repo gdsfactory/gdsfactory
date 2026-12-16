@@ -327,7 +327,7 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
         let width = i32::try_from(reference.params.get("width")?.as_int()?).ok()?;
         let profile = CrossSection::new(
             "rect",
-            vec![Band::new(layer, datatype, -width / 2, width / 2)],
+            vec![Band::new(layer, datatype, -(width / 2), width - width / 2)],
         );
         return Some(profile);
     }
@@ -532,6 +532,7 @@ pub fn extrude(
             position: start_at,
             exact: None,
             angle: start_angle,
+            profile: None,
             cross_section: start_reference,
             domain: cross_section.domain,
             info: crate::info::Info::new(),
@@ -543,6 +544,7 @@ pub fn extrude(
             position: end_at,
             exact: None,
             angle: end_angle,
+            profile: None,
             cross_section: end_reference,
             domain: cross_section.domain,
             info: crate::info::Info::new(),
@@ -561,6 +563,7 @@ pub fn extrude(
             position: endpoint_offset(&points, true, centre),
             exact: None,
             angle: start_angle,
+            profile: None,
             cross_section: reference.clone(),
             // A band port sits on a built-in profile: no domain of its own.
             domain: crate::symbol_placement::PortDomain::Unspecified,
@@ -572,6 +575,7 @@ pub fn extrude(
             position: endpoint_offset(&points, false, centre),
             exact: None,
             angle: end_angle,
+            profile: None,
             cross_section: reference,
             domain: crate::symbol_placement::PortDomain::Unspecified,
             info: crate::info::Info::new(),

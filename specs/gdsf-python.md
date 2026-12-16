@@ -406,7 +406,7 @@ converts microns to database units and back, and holds no geometry logic:
   microns, converted unrounded, so the builder rounds once. A builder error is
   a `KeyError` for a missing port and a `ValueError` otherwise.
 - **`connect`'s profiles.** `connect` compares ports through profiles. A
-  built-in profile is read from its reference. A cross-section given its
+  port's snapshot or built-in profile is read before any lookup. A cross-section given its
   reference in this process is remembered by it, which covers profiles staged
   in an unpublished build. Anything else is resolved in the extension's current
   session, against the active build's process (the context provider's id) and
@@ -1197,7 +1197,15 @@ built-in rect, and a `simplify` band's offset polylines are Douglas-Peucker
 simplified.
 `Component.add_port(...)` takes the profile a hand-placed port sits on (the
 built-in from its main core band when the profile is anonymous);
-`Component.port_cross_sections()` returns them. `rect(layer, width)` is the
+`Component.port_cross_sections()` returns the nominal references. Named
+profiles on ports retain the bands, core indices, domain, minimum radius
+and simplification tolerances at construction. `Port.cross_section`, `layer`
+and `width` use this value without invoking the factory, including after
+a store reopen or a GDS/OASIS read. Width is that of the first designated
+core band; an unresolved core raises rather than reporting zero. As a
+factory argument, a port's cross-section is a self-contained value with its
+original reference as `source`, so distinct revisions cannot alias.
+`port_reference()` still names that source when the value is swept again. `rect(layer, width)` is the
 built-in one-band profile: a `width`-wide (microns) waveguide on the
 `(layer, datatype)` pair `layer`, naming the reserved reference
 `gdsf.builtin.rect(datatype=…, layer=…, width=…)`, so a port using it matches a

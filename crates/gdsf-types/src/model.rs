@@ -534,6 +534,10 @@ pub struct Port {
     /// The cross-section this port sits on: a project factory,
     /// or the built-in layer + width profile for a foreign port.
     pub cross_section: Reference,
+    /// The realized value behind a named reference. Built-ins are already
+    /// self-contained. A factory name alone cannot identify a physical
+    /// interface outside the process and revision that produced it.
+    pub profile: Option<Box<crate::CrossSection>>,
     /// The physical domain the port carries: its cross-section's, unless set
     /// per port. Part of the content address.
     pub domain: crate::symbol_placement::PortDomain,
@@ -556,6 +560,15 @@ pub struct Port {
 pub const PORT_TYPE_INFO_KEY: &str = "port_type";
 
 impl Port {
+    /// Physical profile without consulting a factory registry or store.
+    #[must_use]
+    pub fn physical_profile(&self) -> Option<crate::CrossSection> {
+        self.profile
+            .as_deref()
+            .cloned()
+            .or_else(|| crate::builtin_profile(&self.cross_section))
+    }
+
     /// gdsfactory's `port_type`, read through the domain:
     /// `info["port_type"]` when one is set, else the domain's name
     /// (`"optical"`, `"electrical"` or `"unspecified"`).

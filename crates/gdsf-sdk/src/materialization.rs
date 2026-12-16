@@ -127,7 +127,7 @@ impl Session<'_> {
                 SdkError::Routing(format!("route endpoint {terminal:?} is not realized"))
             })?;
             let profile = self
-                .resolve_cross_section(&port.cross_section)?
+                .port_profile(&port)?
                 .ok_or_else(|| SdkError::Routing("cross-section is not realized".into()))?;
             consume(&port.cross_section)?;
             resolved.push((profile, port.cross_section.clone()));

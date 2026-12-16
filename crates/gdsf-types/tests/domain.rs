@@ -55,6 +55,7 @@ fn port_touch_uses_tolerance() {
         position: [0, 0],
         exact: None,
         angle: 0.0,
+        profile: None,
         cross_section: Reference::builtin(1, 0, 0),
         domain: Default::default(),
         info: Default::default(),

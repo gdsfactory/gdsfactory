@@ -1517,10 +1517,10 @@ impl Component {
                 entry.set_item("center", (um_f(x), um_f(y)))?;
                 entry.set_item(
                     "width",
-                    profile_width(&port.cross_section).map_or(0.0, |w| um_f(f64::from(w))),
+                    profile_width(port).map_or(0.0, |w| um_f(f64::from(w))),
                 )?;
                 entry.set_item("orientation", port.angle)?;
-                if let Some((layer, datatype)) = core_layer(&port.cross_section) {
+                if let Some((layer, datatype)) = core_layer(port) {
                     entry.set_item("layer", (layer, datatype))?;
                 }
                 ports.set_item(&port.name, entry)?;
@@ -1961,20 +1961,24 @@ impl Component {
             (None, None) if had_center => 0.0,
             (None, None) => return Err(missing("orientation")),
         };
-        let reference = match (cross_section.as_ref(), width, layer, copied) {
-            (Some(value), _, _, _) => cross_section_reference(slf.py(), value)?,
+        let resolved = cross_section
+            .as_ref()
+            .map(|value| port_cross_section(slf.py(), value))
+            .transpose()?;
+        let reference = match (resolved.as_ref(), width, layer, copied) {
+            (Some(value), _, _, _) => value.port_reference_model(),
             (None, Some(width), layer, copied) => {
                 let (l, d) = match layer {
                     Some(Layer(l, d)) => (l, d),
                     None => copied
-                        .and_then(|port| core_layer(&port.cross_section))
+                        .and_then(core_layer)
                         .ok_or_else(|| missing("layer with width"))?,
                 };
                 Reference::builtin(l, d, dbu_of("width", width)?)
             }
             (None, None, Some(Layer(l, d)), copied) => {
                 let width = copied
-                    .and_then(|port| profile_width(&port.cross_section))
+                    .and_then(profile_width)
                     .ok_or_else(|| missing("cross_section (or layer and width)"))?;
                 Reference::builtin(l, d, width)
             }
@@ -1986,10 +1990,12 @@ impl Component {
         // it.
         // A `CrossSection` object carries its domain even when it has no
         // reference to look it up by.
-        let declared = cross_section
-            .as_ref()
-            .and_then(|value| value.extract::<PyRef<CrossSection>>().ok())
-            .map(|cross_section| cross_section.inner.domain);
+        let profile = resolved.as_ref().map(|xs| &xs.inner).or_else(|| {
+            copied
+                .filter(|p| p.cross_section == reference)
+                .and_then(|p| p.profile.as_deref())
+        });
+        let declared = profile.map(|xs| xs.domain);
         let (inherited, inherited_info) = match copied {
             Some(port) if port.cross_section == reference => (port.domain, port.info.clone()),
             Some(port) => {
@@ -2014,6 +2020,9 @@ impl Component {
         dbu_point("port position", (um_f(exact[0]), um_f(exact[1])))?;
         this.inner
             .add_port_exact(added_name.clone(), exact, angle, reference.clone());
+        if let Some(profile) = profile {
+            this.inner.set_port_profile(&added_name, profile);
+        }
         // gdsfactory warns on a port type outside the known set.
         if let Some(value) = port_type.as_deref() {
             let known = ["optical", "electrical", "placement"];
@@ -2079,6 +2088,7 @@ impl Component {
             position: [0, 0],
             exact: Some(exact),
             angle,
+            profile: profile.cloned().map(Box::new),
             cross_section: reference,
             domain: Default::default(),
             info: Default::default(),
@@ -3122,22 +3132,18 @@ impl PortView {
         let name = name
             .or_else(|| copied.map(|port| port.name.clone()))
             .unwrap_or_default();
-        let reference = if let Some(cross_section) = cross_section {
+        let reference = if let Some(cross_section) = &cross_section {
             cross_section.port_reference_model()
         } else if let Some(width) = width {
             let (l, d) = match layer {
                 Some(Layer(l, d)) => (l, d),
-                None => copied
-                    .and_then(|port| core_layer(&port.cross_section))
-                    .ok_or_else(|| {
-                        PyTypeError::new_err("Port: give layer with width, or cross_section=")
-                    })?,
+                None => copied.and_then(core_layer).ok_or_else(|| {
+                    PyTypeError::new_err("Port: give layer with width, or cross_section=")
+                })?,
             };
             Reference::builtin(l, d, dbu_of("width", width)?)
         } else if let Some(Layer(l, d)) = layer {
-            let width = copied
-                .and_then(|port| profile_width(&port.cross_section))
-                .unwrap_or(0);
+            let width = copied.and_then(profile_width).unwrap_or(0);
             Reference::builtin(l, d, width)
         } else if let Some(port) = copied {
             port.cross_section.clone()
@@ -3171,6 +3177,14 @@ impl PortView {
             position,
             exact,
             angle: orientation,
+            profile: if reference.is_builtin() {
+                None
+            } else {
+                cross_section
+                    .as_ref()
+                    .map(|xs| Box::new(xs.inner.clone()))
+                    .or_else(|| copied.and_then(|p| p.profile.clone()))
+            },
             cross_section: reference,
             domain: inherited,
             info: info.unwrap_or(inherited_info),
@@ -3194,7 +3208,7 @@ impl PortView {
     ///
     #[getter]
     fn layer(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        match core_layer(&self.inner.cross_section) {
+        match core_layer(&self.inner) {
             Some(pair) => views::layer_tuple(py, pair),
             None => Ok(py.None()),
         }
@@ -3251,30 +3265,49 @@ impl PortView {
         self.inner.angle
     }
 
-    /// The width of the port's core band, in microns (gdsfactory's
-    /// `port.width`). A port whose profile cannot be resolved is 0.
+    /// The designated core band's physical width, in microns.
     #[getter]
-    fn width(&self) -> f64 {
-        let Some(profile) = resolve_profile(&self.inner.cross_section) else {
-            return 0.0;
-        };
-        let index = profile.core_bands.first().copied().unwrap_or(0);
-        profile
-            .bands
-            .get(index)
-            .map_or(0.0, |band| um_f(f64::from(band.max - band.min)))
+    fn width(&self) -> PyResult<f64> {
+        profile_width(&self.inner).map(um).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "port {:?} has no resolved core band for {}",
+                self.inner.name,
+                self.inner.cross_section.summary()
+            ))
+        })
     }
 
-    /// The profile it sits on, as the `CrossSection` gdsfactory returns.
+    /// The realized profile, not a fresh call to a possibly different factory.
     #[getter]
     fn cross_section(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let reference = ReferenceOutput::new(
-            &self.inner.cross_section,
-            ParameterReferenceKind::CrossSection,
-        )
-        .into_pyobject(py)?
-        .into_any();
-        Ok(current::rehydrate(py, &reference)?.unbind())
+        let inner = port_profile(&self.inner).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "unresolved port profile {}",
+                self.inner.cross_section.summary()
+            ))
+        })?;
+        // A port used as the profile of another factory is a value, not
+        // a request to rebuild its source. Two revisions may have the same
+        // nominal reference but different bands, even in one layout.
+        let source = &self.inner.cross_section;
+        let reference = if source.is_builtin() {
+            source.clone()
+        } else {
+            let mut value = Reference::from_profile(&inner);
+            value
+                .params
+                .set("source", ParamValue::CrossSection(source.clone()));
+            value
+        };
+        Ok(Py::new(
+            py,
+            CrossSection {
+                inner,
+                reference: Some(reference),
+                revision: 0,
+            },
+        )?
+        .into_any())
     }
 
     /// The profile's qualified `name(params)` summary, as `gdsf-types` writes
@@ -3692,7 +3725,7 @@ impl Ports {
                         .is_none_or(|wanted| port.domain.name() == wanted)
                     && name.as_ref().is_none_or(|wanted| &port.name == wanted)
                     && width.is_none_or(|wanted| {
-                        resolve_profile(&port.cross_section)
+                        port_profile(port)
                             .and_then(|profile| profile.core())
                             .is_some_and(|band| {
                                 (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
@@ -4493,17 +4526,19 @@ static PROFILES: std::sync::Mutex<
     std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CrossSection>,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// The `(layer, datatype)` a reference's core band sits on, for a constructed
-/// `Port`'s `layer`.
-///
-fn core_layer(reference: &Reference) -> Option<(i16, i16)> {
-    resolve_profile(reference)
-        .and_then(|profile| profile.core().map(|band| (band.layer, band.datatype)))
+fn port_profile(port: &gdsf_sdk::Port) -> Option<ModelCrossSection> {
+    port.physical_profile()
+        .or_else(|| resolve_profile(&port.cross_section))
 }
 
-/// The width a reference's core band spans, in database units.
-fn profile_width(reference: &Reference) -> Option<i32> {
-    resolve_profile(reference).and_then(|profile| profile.core().map(|band| band.width()))
+fn core_layer(port: &gdsf_sdk::Port) -> Option<(i16, i16)> {
+    port_profile(port)?
+        .core()
+        .map(|band| (band.layer, band.datatype))
+}
+
+fn profile_width(port: &gdsf_sdk::Port) -> Option<i32> {
+    port_profile(port)?.core().map(|band| band.width())
 }
 
 /// The profile a port's reference names, for `connect`'s checks: a built-in,
@@ -4583,9 +4618,17 @@ impl CrossSection {
     /// for a plain rect, else `gdsf.builtin.cross_section` with the profile's
     /// full bands, core indices, bend radius, domain and name inlined).
     fn port_reference_model(&self) -> Reference {
-        self.reference
-            .clone()
-            .unwrap_or_else(|| Reference::from_profile(&self.inner))
+        let Some(reference) = &self.reference else {
+            return Reference::from_profile(&self.inner);
+        };
+        // Preserve the nominal reference when a captured value is swept
+        // again. The new port carries its own copy of the realized profile.
+        if reference.is_builtin() {
+            if let Some(ParamValue::CrossSection(source)) = reference.params.get("source") {
+                return source.clone();
+            }
+        }
+        reference.clone()
     }
 }
 
@@ -5013,11 +5056,14 @@ fn extrude<'py>(
     // profile does, so the port reads it back by naming it.
     let profile_references = match &profiles {
         Some((start, end)) => Some((
-            cross_section_reference(py, start.bind(py))?,
-            cross_section_reference(py, end.bind(py))?,
+            port_cross_section(py, start.bind(py))?,
+            port_cross_section(py, end.bind(py))?,
         )),
         None => None,
     };
+    let references = profile_references
+        .as_ref()
+        .map(|(a, b)| (a.port_reference_model(), b.port_reference_model()));
     component.inner.extrude(
         &path,
         &cross_section.inner,
@@ -5029,8 +5075,12 @@ fn extrude<'py>(
         angles,
         (!exact.is_empty()).then_some(exact.as_slice()),
         &band_offsets,
-        profile_references.as_ref().map(|(start, end)| (start, end)),
+        references.as_ref().map(|(start, end)| (start, end)),
     );
+    if let (Some((start, end)), Some((a, b))) = (ports, profile_references) {
+        component.inner.set_port_profile(start, &a.inner);
+        component.inner.set_port_profile(end, &b.inner);
+    }
     if let Some(port_types) = port_types {
         for (name, port_type) in port_types {
             component.inner.set_port_type(&name, &port_type);
@@ -7463,13 +7513,13 @@ fn flatten_copy_in(
 /// normalized to a `CrossSection` by `gdsfactory.get_cross_section` before it
 /// reaches the extension.
 ///
-fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Reference> {
-    if let Ok(cross_section) = value.extract::<PyRef<CrossSection>>() {
-        return Ok(cross_section.port_reference_model());
+fn port_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<CrossSection> {
+    if let Ok(cross_section) = value.extract::<CrossSection>() {
+        return Ok(cross_section);
     }
     if value.is_callable() {
         // A partially applied factory, or a plain factory: call it.
-        return cross_section_reference(py, &value.call0()?);
+        return port_cross_section(py, &value.call0()?);
     }
     if let Ok(mapping) = value.cast::<pyo3::types::PyDict>() {
         // Only a kind-tagged reference is rehydrated: a spec without `kind`
@@ -7479,7 +7529,7 @@ fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult
         if mapping.contains("kind")? {
             let resolved = current::rehydrate(py, value)?;
             if resolved.cast::<pyo3::types::PyDict>().is_err() {
-                return cross_section_reference(py, &resolved);
+                return port_cross_section(py, &resolved);
             }
         }
     }

@@ -52,6 +52,12 @@ pub fn port_to_meta(port: &Port) -> MetaValue {
         reference_to_meta(&port.cross_section),
     );
     info.insert(ANGLE_KEY.to_owned(), MetaValue::Float(port.angle));
+    if let Some(profile) = &port.profile {
+        info.insert(
+            "gdsf:profile".to_owned(),
+            reference_to_meta(&Reference::from_profile(profile)),
+        );
+    }
     let angle = port.angle.round() as i64;
     // A non-orthogonal angle is a `dcplx_trans`, which KLayout reads as a
     // complex transform; a plain `trans` is an integer quarter turn.
@@ -184,9 +190,15 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
     // gdsfactory10's own entries restore the exact profile and angle; a foreign entry
     // names the built-in profile of the layer and width its `cross_section`
     // entry names, or the default layer when that entry is missing.
+    let mut profile = None;
     let mut reference = None;
     if let Some(MetaValue::Map(info)) = entry.get("info") {
         reference = info.get(REFERENCE_KEY).and_then(reference_from_meta);
+        profile = info
+            .get("gdsf:profile")
+            .and_then(reference_from_meta)
+            .and_then(|reference| crate::builtin_profile(&reference))
+            .map(Box::new);
         if let Some(MetaValue::Float(exact)) = info.get(ANGLE_KEY) {
             angle = *exact;
         }
@@ -203,6 +215,7 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
         exact: None,
         angle,
         cross_section,
+        profile,
         domain: PortDomain::Unspecified,
         info: crate::info::Info::new(),
         mirror: false,
@@ -322,6 +335,7 @@ mod tests {
             position: [0, 100],
             exact: None,
             angle: 180.0,
+            profile: None,
             cross_section: Reference::builtin(1, 5, 500),
             domain: PortDomain::Unspecified,
             info: crate::info::Info::new(),

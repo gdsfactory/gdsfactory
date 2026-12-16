@@ -1366,11 +1366,23 @@ impl Component {
             position,
             exact: None,
             angle,
+            profile: None,
             cross_section,
             domain: Default::default(),
             info: Default::default(),
             mirror: false,
         });
+    }
+
+    /// Supply the value of a named profile at construction. Built-in
+    /// references already contain that value and need no second copy.
+    pub fn set_port_profile(&mut self, name: &str, profile: &CrossSection) {
+        if let Some(port) = self.ports.iter_mut().find(|port| port.name == name) {
+            if !port.cross_section.is_builtin() {
+                port.profile = Some(Box::new(profile.clone()));
+                self.changed();
+            }
+        }
     }
 
     /// Sets the physical domain of the port named `name`.
@@ -1433,6 +1445,7 @@ impl Component {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle,
+            profile: None,
             cross_section,
             domain: Default::default(),
             info: Default::default(),
@@ -1709,6 +1722,9 @@ impl Component {
             //
             if index < core_ports && profiles.is_none() {
                 port.cross_section = port_reference.clone();
+                if !port_reference.is_builtin() {
+                    port.profile = Some(Box::new(cross_section.clone()));
+                }
             }
             self.ports.push(port);
         }
@@ -2591,7 +2607,7 @@ fn check_profiles(
     options: ConnectOptions,
     profiles: &dyn Fn(&Reference) -> Option<CrossSection>,
 ) -> Result<(), ComponentError> {
-    if own.cross_section == other.cross_section
+    if (own.cross_section == other.cross_section && own.profile == other.profile)
         || (options.allow_width_mismatch
             && options.allow_layer_mismatch
             && options.allow_type_mismatch)
@@ -2599,11 +2615,15 @@ fn check_profiles(
         return Ok(());
     }
     let resolve = |port: &Port| {
-        profiles(&port.cross_section).ok_or_else(|| ComponentError::UnknownProfile {
-            port: own.name.clone(),
-            other: other.name.clone(),
-            profile: port.cross_section.summary(),
-        })
+        port.profile
+            .as_deref()
+            .cloned()
+            .or_else(|| profiles(&port.cross_section))
+            .ok_or_else(|| ComponentError::UnknownProfile {
+                port: own.name.clone(),
+                other: other.name.clone(),
+                profile: port.cross_section.summary(),
+            })
     };
     let (mine, theirs) = (resolve(own)?, resolve(other)?);
     if mine == theirs {
@@ -4552,6 +4572,7 @@ mod units_tests {
                 position: [0, index * 1000],
                 exact: None,
                 angle: 0.0,
+                profile: None,
                 cross_section: Reference::builtin(1, 0, 500),
                 domain: Default::default(),
                 info: Default::default(),

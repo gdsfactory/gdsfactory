@@ -192,6 +192,7 @@ fn round_trips_every_element_kind_and_optional_field() {
             position: [10, 20],
             exact: None,
             angle: 180.0,
+            profile: None,
             cross_section: gdsf_types::Reference::new("components.strip", {
                 let mut params = gdsf_types::Params::new();
                 params.set("width", gdsf_types::ParamValue::Int(500));
@@ -259,6 +260,7 @@ fn one_port_cell(domain: gdsf_types::PortDomain, info: gdsf_types::Info) -> Cell
             position: [0, 0],
             exact: None,
             angle: 0.0,
+            profile: None,
             cross_section: gdsf_types::Reference::new("components.cpw", gdsf_types::Params::new()),
             mirror: false,
             domain,
@@ -278,6 +280,20 @@ fn a_port_domain_and_info_round_trip() {
     );
     let cell = one_port_cell(gdsf_types::PortDomain::Electrical, info);
     assert_eq!(normalize(&cell), round_trip(&cell));
+}
+
+#[test]
+fn named_port_values_are_stored_and_addressed() {
+    use gdsf_types::{Band, CrossSection, Info, PortDomain};
+    let mut cell = one_port_cell(PortDomain::Electrical, Info::new());
+    cell.ports[0].profile = Some(Box::new(CrossSection::new(
+        "track",
+        vec![Band::new(3, 0, -51, 52)],
+    )));
+    let bytes = encode_cell_with(&cell, false);
+    assert_eq!(normalize(&cell), round_trip(&cell));
+    cell.ports[0].profile.as_mut().unwrap().bands[0].max += 1;
+    assert_ne!(bytes, encode_cell_with(&cell, false));
 }
 
 #[test]

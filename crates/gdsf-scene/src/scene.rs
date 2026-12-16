@@ -895,27 +895,11 @@ fn collect(
             -transform.m[0][0] * sin + transform.m[0][1] * cos,
             -transform.m[1][0] * sin + transform.m[1][1] * cos,
         ];
-        // Read the recorded aperture directly: rebuilding an integer band
-        // around zero would truncate an odd database-unit width. For an inline
-        // multi-band profile, fall back to its core extent.
-        let profile = gdsf_types::cross_section::builtin_profile(&port.cross_section);
-        let width = port
-            .cross_section
-            .is_builtin()
-            .then(|| {
-                port.cross_section
-                    .params
-                    .get("width")
-                    .and_then(|value| value.as_int())
-                    .or_else(|| {
-                        profile
-                            .as_ref()
-                            .and_then(|p| p.core_extent())
-                            .map(|(lo, hi)| i64::from(hi.saturating_sub(lo)))
-                    })
-            })
-            .flatten()
-            .map(|width| width as f64 * transverse[0].hypot(transverse[1]));
+        let profile = port.physical_profile();
+        let width = profile
+            .as_ref()
+            .and_then(|profile| profile.core_extent())
+            .map(|(lo, hi)| f64::from(hi.saturating_sub(lo)) * transverse[0].hypot(transverse[1]));
         ports.push(ScenePort {
             name: port.name.clone(),
             position: transform.apply(port.position),
@@ -1833,6 +1817,7 @@ mod tests {
             position: [10, 20],
             exact: None,
             angle: 90.0,
+            profile: None,
             cross_section: Reference::builtin(1, 0, 501),
             domain: Default::default(),
             info: Default::default(),

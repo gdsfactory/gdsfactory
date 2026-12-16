@@ -231,7 +231,10 @@ units.
 - **Ports:** a component has `Port`s only. `add_port(name, position, angle,
   cross_section)` adds one; `extrude(path, cross_section, port_reference, ports,
   extra_ports, simplify)` sweeps a profile with `gdsf_types::extrude`, adding its
-  geometry and core ports, each naming `port_reference`. `ports()`, `port(name)`,
+  geometry and core ports, each naming `port_reference`. Named profiles
+  keep their realized value on the port. `set_port_profile` supplies it for
+  individually constructed ports; staging fills missing values from the
+  matching profile artifact without overwriting copied snapshots. `ports()`, `port(name)`,
   and `port_specs()`, the definition interface derived from the ports (name and
   cross-section). A port carries `mirror`: the **start** port
   of an extrusion of a profile that is not symmetric about its core is `true`,
@@ -369,9 +372,11 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
     `other · (R180 or M90) · port⁻¹`, keeping the reflection XORed with
     `options.mirror`. Unless `ConnectOptions` allows it, ports whose core
     group's widths or layers differ are refused (`ComponentError::Mismatch`);
-    port domains are not compared here. Identical
-    cross-section references are not compared; others are resolved with
-    `profiles`, and one that does not resolve is `UnknownProfile`. The core
+    port domains are not compared here. Identical references **and** profile
+    values need no comparison. Otherwise the port's stored snapshot
+    takes precedence over the `profiles` resolver (which also decodes
+    built-ins), and one that does not
+    resolve is `UnknownProfile`. The core
     group's `(layer, datatype, width)` bands come from
     `CrossSection::core_band_keys()`, the one compatibility rule route
     realization also uses; the

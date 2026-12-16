@@ -406,6 +406,7 @@ mod tests {
             position: [10, 0],
             exact: None,
             angle: 0.0,
+            profile: None,
             cross_section: gdsf_types::Reference::builtin(1, 0, 500),
             domain: Default::default(),
             info: Default::default(),

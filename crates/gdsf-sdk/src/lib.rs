@@ -1904,6 +1904,13 @@ impl Session<'_> {
         self.cross_section(definition_id(&reference.definition), &reference.params)
     }
 
+    fn port_profile(&self, port: &Port) -> Result<Option<CrossSection>, SdkError> {
+        match port.physical_profile() {
+            Some(profile) => Ok(Some(profile)),
+            None => self.resolve_cross_section(&port.cross_section),
+        }
+    }
+
     /// The physical domain a cross-section reference declares: unspecified for a built-in or an unresolved one.
     ///
     /// # Errors
@@ -2433,6 +2440,7 @@ impl Session<'_> {
                     // Internal routes meet a placed interface port from the
                     // interior, opposite its outward cell orientation.
                     angle: placed.routing_angle(),
+                    profile: None,
                     cross_section,
                     exact: None,
                     domain,
@@ -3122,11 +3130,9 @@ impl Session<'_> {
                 let Some(port) = self.module_port(module, terminal)? else {
                     continue;
                 };
-                let profile = self
-                    .resolve_cross_section(&port.cross_section)?
-                    .ok_or_else(|| {
-                        SdkError::Routing(format!("net {name:?} has an unresolved cross-section"))
-                    })?;
+                let profile = self.port_profile(&port)?.ok_or_else(|| {
+                    SdkError::Routing(format!("net {name:?} has an unresolved cross-section"))
+                })?;
                 resolved.push((profile, port.cross_section.clone()));
                 ports.insert(terminal.clone(), port);
             }
@@ -3270,6 +3276,7 @@ impl Session<'_> {
                     name: spec.name.clone(),
                     position: placed.position,
                     angle: placed.angle,
+                    profile: None,
                     cross_section,
                     exact: None,
                     domain,
@@ -3804,7 +3811,7 @@ impl<R: Reads> Resolver<'_, R> {
         build: &mut Build,
         meta: &DefinitionMeta,
         params: &Params,
-        output: Output,
+        mut output: Output,
         consumed: &[CellKey],
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
@@ -3833,7 +3840,24 @@ impl<R: Reads> Resolver<'_, R> {
                 )));
             }
         }
-        if let Output::Cell(cell) | Output::Realized(cell, _) = &output {
+        if let Output::Cell(cell) | Output::Realized(cell, _) = &mut output {
+            // Reference-only SDK constructors can name a profile staged in
+            // this same build. Never replace an existing snapshot on a copy.
+            for port in &mut cell.ports {
+                let reference = &port.cross_section;
+                if port.profile.is_none() && !reference.is_builtin() {
+                    if let Some(hit) = self.find(
+                        build,
+                        definition_id(&reference.definition),
+                        &reference.params,
+                        false,
+                    )? {
+                        if let Payload::CrossSection(profile) = hit.artifact.payload {
+                            port.profile = Some(Box::new(profile));
+                        }
+                    }
+                }
+            }
             let mut seen = BTreeSet::new();
             self.placed_artifacts(build, in_memory, cell, &mut consumed, &mut seen)?;
             references.extend(cell.ports.iter().map(|port| &port.cross_section));

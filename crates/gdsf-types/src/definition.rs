@@ -222,7 +222,7 @@ impl Reference {
         {
             let band = profile.bands[0];
             let width = band.width();
-            if band.min == -width / 2 && band.max == width / 2 {
+            if band.min == -(width / 2) && band.max == width - width / 2 {
                 return Self::builtin(band.layer, band.datatype, width);
             }
         }

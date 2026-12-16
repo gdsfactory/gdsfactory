@@ -13,7 +13,8 @@ of the model every painter uses.
   `ScenePort`, `Stipple`, `Rgb`, `DEFAULT_DB_IN_USER`. Applying layer
   views preserves dictionary keys (including nested groups) as display names
   when a view omits an explicit name, so panels and connectivity aliases see
-  the same layer names.
+  the same layer names. A scene port's layer and aperture come from the
+  physical profile on the port, including a stored named profile.
   `Scene::display_shapes` walks only visible cell placements. It culls a
   placement by its stored subtree box, but never culls one whose stored box is
   empty (`Bbox::EMPTY`, an older realization without a computed box): its

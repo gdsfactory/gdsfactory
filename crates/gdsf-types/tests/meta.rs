@@ -247,6 +247,7 @@ fn to_gds_writes_ports() {
         position: [0, 100],
         exact: None,
         angle: 180.0,
+        profile: None,
         cross_section: Reference::builtin(1, 5, 500),
         domain: Default::default(),
         info: Default::default(),
