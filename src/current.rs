@@ -394,12 +394,9 @@ fn session_call<T>(
     read(&session).map(Some)
 }
 
-/// The qualified name a cell-factory `name` stands for:
-/// itself when the store knows it, else the one cell factory with that leaf,
-/// the calling cell's package, then the open project's, then the SDK library
-/// breaking a tie. `None` when nothing this process can see matches: the
-/// caller imports the library and asks again with `process=True`, which also
-/// counts this process's own (unpublished) declarations.
+/// Resolve over stored factories and, when requested, live declarations.
+/// Building a cell publishes it; publication must not change which of two
+/// already declared factories a caller sees.
 #[pyfunction]
 #[pyo3(signature = (name, process = false))]
 pub(crate) fn resolve_cell_name(
@@ -409,31 +406,17 @@ pub(crate) fn resolve_cell_name(
 ) -> PyResult<Option<String>> {
     let mut candidates =
         session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
-    if candidates.is_empty() {
-        let declared: Vec<String> = factory_names(Some("cell"))
-            .into_iter()
-            .filter(|qualified| qualified == name || leaf(qualified) == name)
-            .collect();
-        if process {
-            candidates = declared;
-        } else {
-            // What the calling cell's own package declared resolves without the
-            // library, and is what the tie-break below would pick anyway.
-            if let Some(caller) = cell_module() {
-                let package = caller.split('.').next().unwrap_or_default().to_owned();
-                if package != "gdsfactory" {
-                    let mine: Vec<String> = declared
-                        .iter()
-                        .filter(|qualified| qualified.split('.').next() == Some(package.as_str()))
-                        .cloned()
-                        .collect();
-                    if mine.len() == 1 {
-                        return Ok(mine.into_iter().next());
-                    }
-                }
+    if process {
+        // Filter under the lock rather than cloning every registered name
+        // for each short-name lookup. Do not run Python while holding it.
+        let factories = lock(&FACTORIES);
+        for (qualified, (kind, _)) in factories.iter() {
+            if kind == "cell" && (qualified == name || leaf(qualified) == name) {
+                candidates.push(qualified.clone());
             }
-            return Ok(None);
         }
+        candidates.sort();
+        candidates.dedup();
     }
     if candidates.is_empty() {
         return Ok(None);

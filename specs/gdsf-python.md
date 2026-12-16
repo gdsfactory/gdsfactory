@@ -784,11 +784,10 @@ the module the reference's qualified name names (the reference is data).
   wrapper with `_gdsf.register_factory(kind, name, wrapper)` (`cell`,
   `xsection`, `materializer`); `_gdsf.factory(name, kind=None)` and
   `_gdsf.factory_names(kind=None)` read it. `_gdsf.resolve_cell_name(name,
-  process=False)` resolves a short cell name through the store (preferring the
-  calling cell's package, then the open project's, then the SDK library); with
-  `process=True` it also counts this process's unpublished declarations, and
-  `gf._resolve_cell_name` imports `gdsfactory.components` (and its subpackages)
-  between the two, the one step that stays Python. `_gdsf.resolve_cross_section_name`,
+  process=False)` searches stored factories; with `process=True` it searches
+  the union of stored factories and live declarations, deduplicated by full
+  name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
+  first, then asks for the union even on a store hit. `_gdsf.resolve_cross_section_name`,
   `_gdsf.resolve_cross_section(reference)` and `_gdsf.rehydrate(value)` (`gf._rehydrate`)
   are the extension's. The calling cell's module is `_gdsf.set_cell_module` /
   `_gdsf.cell_module`, set by the `@cell` wrapper around its body.
@@ -1212,8 +1211,10 @@ because a reference is an identity that keys a content hash and that
 `Component`: `component` is a callable (a `@gf.cell` function, called with the
 arguments) or a name. A name **with a dot** is a fully qualified
 `module.qualname`; a name **without one** is a short name resolved against the
-store's cell factories, and must be unique — none is a `ValueError`, several is
-a `ValueError` naming the candidates. Only factories resolve (an imported cell
+store's and interpreter's cell factories. A unique closest match by dotted
+prefix to the calling cell wins, then a unique match in the open project,
+then a unique SDK library match. No match or a remaining ambiguity raises
+`ValueError`. Only factories resolve (an imported cell
 does not), a store must be open, and the definition's module is imported the
 way `gdsf realize` imports it. A dotted name resolves in full, and a name that
 does not resolve — a `gdsfactory.`-namespaced one, say — falls back to its leaf,
