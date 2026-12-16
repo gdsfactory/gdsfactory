@@ -37,6 +37,13 @@ outside the matched construct is touched.
   the legacy extension package's import root moved in
   Only the modules the SDK ships a stub for route; `kfactory.decorators`,
   a relative engine import, or any other `klayout.*` are **gaps**.
+  Wildcard engine imports are left for an explicit choice of names.
+  A direct import from `klayout.db` or `kfactory.kdb` routes only if every
+  member is a supported value constructor (`Box`, `Point`, `Polygon`,
+  `Trans` and their `D` variants). Otherwise the statement stays intact
+  and each unsupported member is reported at its own line. Direct imports
+  already pointing at `gdsfactory.kdb` get the same check. This is not
+  an analysis of attribute uses after a module import.
 - **Keep the model stack out of the root import.** In the package's
   `__init__.py`, a `from <package> import <module>` whose submodule source
   references `metadata_for` (it registers model/provider metadata at import)

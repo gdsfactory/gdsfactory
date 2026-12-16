@@ -62,6 +62,35 @@ fn is_engine(module: &str) -> bool {
     matches!(module.split('.').next(), Some("kfactory" | "klayout"))
 }
 
+/// A from-import resolves members immediately, even if the names
+/// are only used in postponed annotations.
+fn member_gap(module: &str, name: &str) -> Option<String> {
+    if name == "*" && (is_engine(module) || module == "gdsfactory.kdb") {
+        return Some(format!(
+            "replace `from {module} import *` with explicit names; the compatibility module exports different members"
+        ));
+    }
+    // Include previously routed imports: kdb exposes value constructors,
+    // not an engine. Keep this list aligned with gdsfactory.kdb.__all__.
+    const VALUES: &[&str] = &[
+        "Box", "DBox", "Point", "DPoint", "Polygon", "DPolygon", "Trans", "DTrans",
+    ];
+    if !(route(module) == Some("gdsfactory.kdb") || module == "gdsfactory.kdb")
+        || VALUES.contains(&name)
+    {
+        return None;
+    }
+    let hint = match name {
+        "Region" => "use gf.boolean or component polygon queries for region operations",
+        "LayerInfo" => "use a (layer, datatype) pair or gf.get_layer_info",
+        "Layout" => "use gf.Component for construction or an external tool for database access",
+        _ => "port its uses before routing this import",
+    };
+    Some(format!(
+        "`{module}.{name}` is not a supported `gdsfactory.kdb` value; {hint}"
+    ))
+}
+
 /// Collects the patches and gaps of one file's source.
 struct Collect<'a> {
     source: &'a str,
@@ -212,6 +241,18 @@ impl Collect<'_> {
                 // A routed module patches; an unrouted engine module is a gap;
                 // anything else is left alone.
                 let routed = route(&module);
+                if from.level == 0 {
+                    let mut refused = false;
+                    for alias in &from.names {
+                        if let Some(reason) = member_gap(&module, alias.name.as_str()) {
+                            self.gap(alias.start().to_usize(), reason);
+                            refused = true;
+                        }
+                    }
+                    if refused {
+                        return;
+                    }
+                }
                 if routed.is_none() && !is_engine(&module) {
                     return;
                 }
