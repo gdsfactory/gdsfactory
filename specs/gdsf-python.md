@@ -176,7 +176,9 @@ sweep reports.
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
 - `compass` snaps its `size` and `taper` a given `width2` to the 2x grid
   (`snap_to_grid2x`), as gdsfactory's do, so a half-dbu size or width lands on
-  an even edge.
+  an even edge. Taper layer and width selection uses the first designated
+  core, including automatic width transitions. The linear taper draws
+  the remaining bands in their original order, even those before the core.
 - `rectangle(port_type=…)` stamps the compass ports' type (a string profile
   reaches `compass`, not a post-hoc set), adds the ports only when `port_type`
   is truthy, and creates the `pad` pin only for an electrical rectangle, as

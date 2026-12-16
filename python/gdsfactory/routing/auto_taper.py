@@ -105,8 +105,8 @@ def add_auto_tapers(
     from gdsfactory.pdk import get_active_pdk, get_cross_section
 
     cross_section = get_cross_section(cross_section)
-    layer, lo, hi = cross_section.bands()[0]
-    target_width = hi - lo
+    layer = cross_section.layer
+    target_width = cross_section.width
     if layer_transitions is None:
         # The active PDK registers its width tapers per routing layer
         # (`{"WG": taper, "M3": taper_electrical}` for the generic PDK).
@@ -175,12 +175,14 @@ def auto_taper_to_cross_section(
     from gdsfactory.pdk import get_cross_section
 
     cross_section = get_cross_section(cross_section)
-    layer, lo, hi = cross_section.bands()[0]
-    target_width = hi - lo
+    target_width = cross_section.width
     layer_transitions = layer_transitions or {}
     taper = layer_transitions.get(port.cross_section_name)
     if taper is None:
         return port
     reverse = bool(getattr(taper, "reverse", False))
     taper_name = taper if isinstance(taper, str) else getattr(taper, "name", taper)
-    return _place_taper(component, port, target_width, taper_name, reverse)
+    # A generic width taper needs the target stack, not its default strip.
+    # A custom transition may only accept the two widths.
+    profile = cross_section if taper_name == WIDTH_TAPER else None
+    return _place_taper(component, port, target_width, taper_name, reverse, profile)

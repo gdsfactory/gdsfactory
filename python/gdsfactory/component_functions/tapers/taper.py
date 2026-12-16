@@ -84,7 +84,10 @@ def taper(
     c = gf.Component("taper")
     if length:
         _trapezoid(c, lay, length, width1, width2)
-        for band_layer, low, high in cross_section.bands()[1:]:
+        primary = cross_section.core_bands[0]
+        for index, (band_layer, low, high) in enumerate(cross_section.bands()):
+            if index == primary:
+                continue
             centre = (low + high) / 2
             grow1 = width1 - core_width if low < 0 < high else 0.0
             grow2 = width2 - core_width if low < 0 < high else 0.0
