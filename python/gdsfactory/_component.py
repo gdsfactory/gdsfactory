@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
+from typing import TYPE_CHECKING, Never, TypedDict, TypeGuard, Unpack
 
 from gdsfactory import _gdsf, _progress
-from gdsfactory._gdsf import Component, read_gds, read_top_cell
+from gdsfactory._gdsf import Component, Port, read_gds, read_top_cell
 from gdsfactory._resolve import get_component
 from gdsfactory._show import plot, show
 from gdsfactory._write import _warn_oasis_through_gds, _write_layout
@@ -21,6 +21,47 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory.technology import LayerStack, LayerViews
+
+
+def _port_info_error(*args: object, **kwargs: object) -> Never:
+    raise TypeError("Port.info is read-only; use Component.set_port_info(name, info)")
+
+
+# Preserve JSON serialization, list equality and the native dict/list input
+# contract. A mapping proxy alone would also leave nested writes silent.
+class _PortInfo(dict[str, object]):
+    __setitem__ = __delitem__ = __ior__ = _port_info_error
+    clear = pop = popitem = setdefault = update = _port_info_error
+
+    def __reduce__(self) -> tuple:
+        # Explicit copies are ordinary containers the caller can edit.
+        return dict, (dict(self),)
+
+
+class _PortList(list[object]):
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _port_info_error
+    append = clear = extend = insert = pop = remove = reverse = sort = _port_info_error
+
+    def __reduce__(self) -> tuple:
+        return list, (list(self),)
+
+
+def _freeze_info(value: object) -> object:
+    if isinstance(value, dict):
+        return _PortInfo((k, _freeze_info(v)) for k, v in value.items())
+    if isinstance(value, list):
+        return _PortList(_freeze_info(v) for v in value)
+    return value
+
+
+def _port_info(self: Port, getter: property = Port.info) -> object:
+    """Read-only metadata snapshot. Use Component.set_port_info to replace it."""
+    return _freeze_info(getter.__get__(self, Port))
+
+
+# The generated stub already exposes the read-only property.
+if not TYPE_CHECKING:
+    Port.info = property(_port_info)
 
 
 def _component_write(

@@ -82,7 +82,9 @@ impl ImportedLayout {
                 params,
                 consumed: consumed.into_iter().collect(),
                 inputs: vec![(meta.id, meta.code_hash)],
+                files: Vec::new(),
                 extra: Vec::new(),
+                bindings: Vec::new(),
                 payload: Payload::Cell,
                 circuit: None,
             };
@@ -156,13 +158,12 @@ impl Component {
     ///
     /// # Errors
     /// Returns an error if the hierarchy is not closed and acyclic.
-    pub fn read_layout(bytes: &[u8], top_only: bool) -> Result<Vec<Self>, SdkError> {
-        let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
-            gdsf_types::from_oasis(bytes)?
-        } else {
-            gdsf_types::ingest(bytes)?
-        };
-        let (layout, names) = ImportedLayout::new(&library, gdsf_scan::fingerprint::digest(bytes))?;
+    pub fn from_imported_library(
+        library: &Library,
+        digest: u64,
+        top_only: bool,
+    ) -> Result<Vec<Self>, SdkError> {
+        let (layout, names) = ImportedLayout::new(library, digest)?;
         if top_only {
             let top = library.tops().iter().map(|id| id.index()).max_by_key(|&i| {
                 let c = &library.cells()[i];

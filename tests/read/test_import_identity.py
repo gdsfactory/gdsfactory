@@ -87,6 +87,27 @@ def test_same_named_arrays_remain_distinct(
     assert _calls.count(paths) == 1
 
 
+def test_replacing_one_file_updates_only_its_imports(tmp_path: Path) -> None:
+    west, east = tmp_path / "west.gds", tmp_path / "east.gds"
+    _source(west, "west", 3)
+    _source(east, "east", 7)
+    paths = (str(west), str(east))
+
+    def keys(area: int) -> dict[str, int]:
+        pair = _pair(paths)
+        assert pair.area(layer=(3, 0)) == area
+        return {inst.cell.name: inst.cell.key for inst in pair.insts}
+
+    before = keys(20)
+    assert keys(20) == before
+    _source(east, "east", 9)
+    after = keys(24)
+    assert after["west"] == before["west"]
+    assert after["east"] != before["east"]
+    assert keys(24) == after
+    assert _calls.count(paths) == 2
+
+
 def test_rewrite_whole_file_keeps_one_copy_of_each_structure(tmp_path: Path) -> None:
     source = tmp_path / "source.gds"
     _source(source, "unit", 2)

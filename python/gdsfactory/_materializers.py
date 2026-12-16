@@ -67,7 +67,12 @@ import numpy.typing
 import gdsfactory as gf
 from gdsfactory import _gdsf
 from gdsfactory._resolve import _resolve_pcell
-from gdsfactory._routes import _materialize_bends
+from gdsfactory._routes import (
+    _declared_radius,
+    _default_radius,
+    _Placements,
+    _plan_bends,
+)
 
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
@@ -188,6 +193,9 @@ class Spine:
         if len(points) == 1:
             # A route between two coincident ports: a spine of no length.
             points = np.vstack([points, points])
+        # Raw points with no profile get synthetic strip ports for linking.
+        # That fallback must not impose strip's minimum on a custom bend.
+        self._has_start_profile = self.start is not None
         self.points = points
         self.start = _end_port(self.start, points, at_start=True)
         self.end = _end_port(self.end, points, at_start=False)
@@ -201,6 +209,10 @@ class Spine:
                     f"the spine's {name} port is at {tuple(center.tolist())}, "
                     f"not at its endpoint {tuple(point.tolist())}"
                 )
+
+    @property
+    def _radius_profile(self) -> gf.CrossSection | None:
+        return self.start.cross_section if self._has_start_profile else None
 
     @property
     def length(self) -> float:
@@ -436,8 +448,7 @@ def _bend_transform(
 
     ``add_ref`` applies its transform in a fixed order -- **mirror about the
     x-axis first, then rotate, then translate** -- so the comments below build
-    that transform in that same order. Split out from :func:`_place_bend` so a
-    pass can check that a bend *fits* its legs before it places any of them.
+    that transform in that same order.
     """
     # The bend's two ports, in the bend's own local frame.
     pin, pout = bend.ports[in_port], bend.ports[out_port]
@@ -472,6 +483,11 @@ def _bend_transform(
     # so the needed angle is the difference.
     pin_angle = pin.angle if not reflection else -pin.angle
     theta = math.degrees(math.atan2(-u[1], -u[0])) - pin_angle
+
+    # Matching the entry tangent alone cannot make a 45° bend turn 90°.
+    exit_angle = theta + (-pout.angle if reflection else pout.angle)
+    if math.dist(_direction(exit_angle), v) > 1e-6:
+        raise ValueError("bend port headings do not match the spine turn")
 
     # STEP 4: how much to translate.
     #
@@ -515,92 +531,41 @@ def _transformed_center(
     )
 
 
-def _place_bend(
-    parent: gf.Component,
-    bend: gf.Component,
-    in_port: str,
-    out_port: str,
-    corner: np.ndarray,
-    u: np.ndarray,
-    v: np.ndarray,
-    off_grid: bool = False,
-) -> gf.Instance:
-    """Add one reference to ``bend`` so it turns from ``u`` to ``v`` at
-    ``corner``, and return the placed reference.
+@dataclass
+class _Leg:
+    """One straight remainder (possibly zero length) and the bend after it."""
 
-    ``corner`` is the spine vertex, and ``u`` / ``v`` are the *unit* incoming
-    and outgoing spine segments (corner - previous, and next - corner).
-    Returning the reference is what lets the caller read the *placed* ports
-    back: their global centres are where the leftover straights begin and end.
-    """
-    x, y, angle, reflection = _bend_transform(bend, in_port, out_port, corner, u, v)
-    return _add_ref(
-        parent, bend, x, y, angle=angle, reflection=reflection, off_grid=off_grid
-    )
+    start: np.ndarray
+    end: np.ndarray
+    bend: tuple[gf.Component, tuple[float, float, float, bool]] | None = None
 
 
-# ---------------------------------------------------------------------------
-# Splitting one spine at its corners
-# ---------------------------------------------------------------------------
-
-
-def _split_at_corners(
-    component: gf.Component,
-    spine: Spine,
-    bend_for: Callable[[float], gf.Component],
+def _plan_corners(
+    points: np.ndarray,
+    bend_for: Callable[[float], tuple[gf.Component, str, str]],
     *,
     only_90: bool,
     off_grid: bool,
-    in_port: str,
-    out_port: str,
-) -> list[Spine]:
-    """Place a bend on every corner of one ``spine`` and return the leftover
-    straight spines.
+    profile: gf.CrossSection | None,
+    strict_radius: bool = False,
+) -> list[_Leg] | None:
+    """Plan the bend pass without touching a component.
 
-    ``bend_for(angle_deg) -> Component`` is the adapter: it builds the bend for
-    that corner's turn magnitude. ``only_90`` refuses a non-90-degree corner (the
-    Manhattan pass) instead of asking the adapter for it (the all-angle pass).
-
-    HOW THE SPLIT WORKS
-    -------------------
-    Placing a bend at a corner consumes the corner region, from its in-port
-    (on the incoming leg) to its out-port (on the outgoing leg). Everything
-    else on the spine stays, and is straight, because every corner has been
-    either consumed by a bend or skipped as collinear.
-
-    So we walk the spine one original segment at a time and ask, for that
-    segment, where it starts and where it ends *after* the bends have claimed
-    their pieces:
-
-      * a segment's start is the previous bend's out-port (if the corner at
-        its start got a bend) or else the original vertex;
-      * its end is the next bend's in-port (if the corner at its end got a
-        bend) or else the original vertex.
-
-    Each surviving piece is then one straight spine from one boundary **port**
-    to the next: it starts at the previous bend's placed
-    out-port (or the spine's start) and ends at the next bend's placed in-port
-    (or the spine's end), keeping any collinear vertex between them. When the
-    two ports' cross-sections differ, the piece is a straight transition for a
-    later pass. A piece of zero length (a bend right at a port, or two bends
-    back to back) is linked directly instead.
-
-    If a bend's tangent does not fit its leg -- the legs are too short for the
-    radius -- nothing is placed and the whole spine is returned as a leftover
-    for a later pass, rather than raising.
+    The adapter chooses a cell and ordered ports for a signed turn. Each
+    transformed port bounds a straight remainder. A negative remainder
+    declines the whole spine (None), even for two bends sharing a short leg.
+    Keeping placement separate lets a terminal materializer preflight the
+    straights and other lanes before committing the same bend plan.
     """
-    points = np.asarray(spine.points, dtype=float)
-
-    # Work out every bend's placement and the ports it would expose, but do
-    # not place yet: if any bend does not fit its legs the whole spine must be
-    # handed on untouched, so the fit is checked before anything is placed.
-    # `bends[i] = (in_centre, out_centre)`.
-    bends: dict[int, tuple] = {}
-    placements: list[tuple] = []
+    legs = [_Leg(a, b) for a, b in zip(points, points[1:])]
+    segments = np.diff(points, axis=0)
+    lengths = np.hypot(*segments.T)
+    if np.any(lengths < _EPS):
+        raise ValueError("spine has a zero-length segment")
+    directions = segments / lengths[:, None]
     for i in range(1, len(points) - 1):
-        prev, corner, nxt = points[i - 1], points[i], points[i + 1]
-        u = _unit(corner - prev)  # direction travelled into the corner
-        v = _unit(nxt - corner)  # direction travelled out of it
+        corner = points[i]
+        u, v = directions[i - 1], directions[i]
 
         # Dot product is 1 for a straight-through vertex (a redundant point on
         # a straight run), -1 for a full reversal, and cos(angle) otherwise.
@@ -623,53 +588,75 @@ def _split_at_corners(
         # ignores the sign gets the old reflected placement.
         angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
         cross = float(u[0] * v[1] - u[1] * v[0])
-        bend = bend_for(angle if cross > 0 else -angle)
-        x, y, theta, reflection = _bend_transform(bend, in_port, out_port, corner, u, v)
+        bend, in_port, out_port = bend_for(angle if cross > 0 else -angle)
+        # A cached or pre-built bend may have been checked against a
+        # different profile. Its tangent length is not its declared radius.
+        if profile is not None and profile.radius_min:
+            radius = _declared_radius(bend)
+            if (
+                radius is not None
+                and radius < profile.radius_min
+                and not bend.settings.get("allow_min_radius_violation", False)
+            ):
+                if strict_radius:
+                    from gdsfactory.cross_section.utils import validate_radius
+
+                    validate_radius(profile, radius)
+                return None
+        transform = _bend_transform(bend, in_port, out_port, corner, u, v)
         pin, pout = bend.ports[in_port], bend.ports[out_port]
-        bends[i] = (
-            _transformed_center(pin.center, x, y, theta, reflection, off_grid),
-            _transformed_center(pout.center, x, y, theta, reflection, off_grid),
-        )
-        placements.append((i, bend, x, y, theta, reflection))
+        legs[i - 1].bend = bend, transform
+        legs[i - 1].end = _transformed_center(pin.center, *transform, off_grid)
+        legs[i].start = _transformed_center(pout.center, *transform, off_grid)
 
-    # Walk the segments, checking that every bend fits. On a failure, place
-    # nothing and hand the whole spine on -- a pass declines what it cannot
-    # place; it does not raise.
-    last = len(points) - 1
-    for k in range(last):
-        seg = points[k + 1] - points[k]
-        seg_len = math.hypot(float(seg[0]), float(seg[1]))
-        if seg_len < _EPS:
-            raise ValueError(f"spine has a zero-length segment at vertex {k}")
-        d = seg / seg_len  # unit direction of this segment
-
-        # Where this segment starts and ends once the bends took their
-        # pieces: a bend's out-port (in-port) at a corner with a bend, else the
-        # original vertex (a collinear one, or the spine's own end).
-        a = bends[k][1] if k in bends else points[k]
-        b = bends[k + 1][0] if k + 1 in bends else points[k + 1]
-
+    for k, leg in enumerate(legs):
+        d, seg_len = directions[k], lengths[k]
         # Project the two boundaries onto the segment to get their signed
         # distance from its start. A correctly ordered pair satisfies
         # 0 <= t_a <= t_b <= seg_len. Anything else means a bend's tangent
         # reached past its leg, or two bends on the same leg overlap -- both
         # are the same underlying problem: the legs are too short for the
         # radius this pass was handed, so a later pass (or none) owns the span.
-        t_a = float(np.dot(a - points[k], d))
-        t_b = float(np.dot(b - points[k], d))
+        t_a = float(np.dot(leg.start - points[k], d))
+        t_b = float(np.dot(leg.end - points[k], d))
         if t_a < -_EPS or t_b > seg_len + _EPS or t_b < t_a - _EPS:
-            return [spine]
+            return None
+    return legs
 
-    # Every corner fits: place its bend now, then hand on the pieces between
-    # consecutive boundary ports (the spine's ends and the placed bends' ports).
+
+def _split_at_corners(
+    component: gf.Component,
+    spine: Spine,
+    bend_for: Callable[[float], gf.Component],
+    *,
+    only_90: bool,
+    off_grid: bool,
+    in_port: str,
+    out_port: str,
+) -> list[Spine]:
+    """Commit a fitting plan, retaining collinear waypoints between bends."""
+    points = spine.points
+    legs = _plan_corners(
+        points,
+        lambda turn: (bend_for(turn), in_port, out_port),
+        only_90=only_90,
+        off_grid=off_grid,
+        profile=spine._radius_profile,
+    )
+    if legs is None:
+        return [spine]
+
     placed = {}
-    for i, bend, x, y, theta, reflection in placements:
+    for i, leg in enumerate(legs, 1):
+        if leg.bend is None:
+            continue
+        bend, (x, y, theta, reflection) = leg.bend
         placed[i] = _add_ref(
             component, bend, x, y, angle=theta, reflection=reflection, off_grid=off_grid
         )
     leftover: list[Spine] = []
     begin, begin_port = 0, spine.start
-    for i in [*sorted(placed), last]:
+    for i in [*placed, len(legs)]:
         end_port = placed[i].ports[in_port] if i in placed else spine.end
         _piece(
             component,
@@ -747,8 +734,8 @@ def place_bends_at_corners(
     the references unrounded (for a route in an off-grid build). See
     :func:`place_bends` for the all-angle version.
 
-    A corner whose legs are too short for the bend's tangents leaves the whole
-    spine as a leftover: the pass declines what it cannot place.
+    A bend below the spine's minimum radius or too large for its legs
+    leaves the whole spine as a leftover: the pass declines what it cannot place.
     """
     # A single Spine and a list of them are both useful: the materializer
     # threads a work-list, but a quick check is nicer with one. Normalise and
@@ -795,8 +782,8 @@ def place_bends(
     rotated to the spine's turn, and the spine is split at its ports.
     ``off_grid`` places the reference unrounded.
 
-    A corner whose legs are too short for the bend leaves the whole spine as a
-    leftover, like the Manhattan pass. Returns the leftover straight spines.
+    A bend below the spine's minimum radius or too large for its legs leaves
+    the whole spine as a leftover, like the Manhattan pass. Returns the leftover straight spines.
     """
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     leftover: list[Spine] = []
@@ -1880,14 +1867,17 @@ def bends_and_straights(
     straight: str | None = None,
     bend: str | None = None,
     bend_right: str | None = None,
-    radius: float = 10.0,
+    radius: float | None = None,
     transition: str | None = None,
 ) -> None:
     """The SDK's fallback bend-and-straight materializer.
 
+    Without an explicit radius, each spine uses 10 µm or its profile's
+    minimum, whichever is larger. An explicit radius is never enlarged.
+
     `straight`/`bend`/`bend_right` are **encoded references** (a JSON string of
     the `{kind, definition, params}` form), resolved to partially-applied
-    factories and placed by `_materialize_bends`, so the route matches the
+    factories and planned by `_plan_bends`, so the route matches the
     legacy materializer's decomposition (a straight per run, a quarter-turn
     bend per corner, using `bend_right` — or `angle=-90` on an asymmetric
     profile — without mirroring when available, and mirroring a single bend
@@ -1896,58 +1886,81 @@ def bends_and_straights(
     project store or a declared project materializer.
 
     """
+    plans = _plan_runs(
+        spines,
+        straight=straight,
+        bend=bend,
+        bend_right=bend_right,
+        radius=radius,
+        transition=transition,
+    )
+    for spine, pieces in zip(spines, plans, strict=True):
+        _place_run(component, spine, pieces)
+
+
+def _plan_runs(
+    spines: list[Spine],
+    *,
+    straight: str | None = None,
+    bend: str | None = None,
+    bend_right: str | None = None,
+    radius: float | None = None,
+    transition: str | None = None,
+    route_profile: gf.CrossSection | None = None,
+) -> list[_Placements]:
     import json
+    from functools import partial
 
-    def factory(
-        encoded: str | None, fallback: str | None
-    ) -> gt.ComponentFactory | None:
-        if encoded:
-            return _resolve_pcell(json.loads(encoded))
-        return (
-            _resolve_pcell({"definition": fallback, "params": {}}) if fallback else None
-        )
+    def factory(encoded: str | None) -> gt.ComponentFactory | None:
+        return _resolve_pcell(json.loads(encoded)) if encoded else None
 
-    straight_factory = factory(straight, "gdsfactory.components.straight")
-    bend_factory = factory(bend, "gdsfactory.components.bend_euler")
-    assert straight_factory is not None and bend_factory is not None
-    bend_right_factory = factory(bend_right, None)
-    transition_factory = factory(transition, None)
-    from gdsfactory._routes import _record_route, _route_ports
+    straight_factory = factory(straight)
+    bend_factory = factory(bend)
+    bend_right_factory = factory(bend_right)
+    transition_factory = factory(transition)
 
-    for spine in spines:
-        before = len(list(component.insts))
-        _materialize_bends(
-            component,
-            [tuple(point) for point in spine.points],
-            straight_factory,
-            bend_factory,
-            radius,
+    def plan(spine: Spine) -> _Placements:
+        # An explicit route profile can differ from the port it connects.
+        # A direct materializer call instead plans each spine on its own.
+        profile = route_profile if route_profile is not None else spine._radius_profile
+        return _plan_bends(
+            spine.points,
+            straight_factory or partial(gf.c.straight, cross_section=profile),
+            bend_factory or partial(gf.c.bend_euler, cross_section=profile),
+            _default_radius(profile, radius),
+            radius_profile=profile,
             transition=transition_factory,
             from_=spine.start.cross_section,
             to=spine.end.cross_section,
             bend_right=bend_right_factory,
             start_mirror=bool(getattr(spine.start, "mirror", False)),
         )
-        # The cells go down in spine order, each entered at its first route
-        # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
-        # matching for this spine so a multi-spine batch cannot drop it.
-        placed = list(component.insts)[before:]
-        domain = getattr(spine.start, "domain", None) or getattr(
-            spine.end, "domain", None
-        )
-        chain = [_route_ports(inst, domain) for inst in placed]
-        if any(len(ports) < 2 for ports in chain):
-            _record_route(
-                component, spine.start, spine.end, placed, points=spine.points
-            )
-            continue
-        ends = [
-            spine.start,
-            *(port for ports in chain for port in ports[:2]),
-            spine.end,
-        ]
-        for first, second in zip(ends[::2], ends[1::2]):
-            link(component, first, second)
+
+    return [plan(spine) for spine in spines]
+
+
+def _place_run(
+    component: gf.Component, spine: Spine, pieces: _Placements
+) -> list[_gdsf.Instance]:
+    from gdsfactory._routes import _record_route, _route_ports
+
+    # The cells go down in spine order, each entered at its first route
+    # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
+    # matching for this spine so a multi-spine batch cannot drop it.
+    placed = [component.add_ref(cell, *transform) for cell, transform in pieces]
+    domain = getattr(spine.start, "domain", None) or getattr(spine.end, "domain", None)
+    chain = [_route_ports(inst, domain) for inst in placed]
+    if any(len(ports) < 2 for ports in chain):
+        _record_route(component, spine.start, spine.end, placed, points=spine.points)
+        return placed
+    ends = [
+        spine.start,
+        *(port for ports in chain for port in ports[:2]),
+        spine.end,
+    ]
+    for first, second in zip(ends[::2], ends[1::2]):
+        link(component, first, second)
+    return placed
 
 
 # The SDK's fallback bend-and-straight materializer, registered

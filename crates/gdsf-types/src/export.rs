@@ -29,10 +29,6 @@ use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTING
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
 use crate::ports::{port_to_meta, PORTS_PREFIX};
 
-/// The GDS property attribute a `$$$CONTEXT_INFO$$$` entry is written with
-/// (the id gdsfactory/KLayout use).
-const META_ATTR: i16 = 4;
-
 /// Options controlling how a [`Library`] is written as GDSII.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GdsWriteOptions {
@@ -429,26 +425,32 @@ fn write_context(
             strans: None,
             xy: coords(&[0, 0]),
         })))?;
-        if !cell.info.is_empty() {
-            let value = MetaValue::from(&InfoValue::Map(cell.info.clone()));
+        // KLayout keys properties by PROPATTR on each reference. Reusing
+        // one attribute silently leaves only the last META entry visible.
+        let mut attributes = 0..=i16::MAX;
+        let mut write_meta = |key: &str, value: &MetaValue| {
+            let attr = attributes.next().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("too many metadata entries for GDS cell {:?}", cell.name),
+                )
+            })?;
             writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &serialize_property(INFO_KEY, &value),
-            }))?;
+                attr,
+                value: &serialize_property(key, value),
+            }))
+        };
+        if !cell.info.is_empty() {
+            write_meta(
+                INFO_KEY,
+                &MetaValue::from(&InfoValue::Map(cell.info.clone())),
+            )?;
         }
         for (index, port) in cell.ports.iter().enumerate() {
-            let value = serialize_property(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port));
-            writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &value,
-            }))?;
+            write_meta(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port))?;
         }
         if let Some(params) = options.settings.get(&cell.name) {
-            let value = serialize_property(SETTINGS_KEY, &MetaValue::from(params));
-            writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &value,
-            }))?;
+            write_meta(SETTINGS_KEY, &MetaValue::from(params))?;
         }
     }
     writer.write_event(&GdsEvent::StructureEnd)?;

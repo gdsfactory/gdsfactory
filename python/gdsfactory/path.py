@@ -951,6 +951,7 @@ def euler(
     if mirror:
         # A negative angle mirrors the path about the x axis.
         points = np.array([points[:, 0], -points[:, 1]]).T
+        end_angle = -end_angle % 360
 
     path = Path()
     path.points = points
