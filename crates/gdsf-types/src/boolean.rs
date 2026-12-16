@@ -2,16 +2,15 @@
 //!
 //! The **ring core**: pure geometry over [`Boundary`] / [`Element`] — `Layer`,
 //! `Ring`, `Op`, `combine`, `union_rings`, `buffer` and `merge_elements` — with
-//! no `Component`. A polygon with a hole is **bridged** (a zero-width slit from
-//! the exterior to the hole, as gdstk's `link_holes`) so one
-//! polygon is one simple ring; a hole no bridge reaches falls back to a
-//! triangulation (`earcutr`).
+//! no `Component`. Ring results use a single walk per polygon when possible:
+//! the projection links holes with zero-width bridges, with triangulation
+//! as a fallback.
 //!
 //! The component-level API (`difference`, `union`, `clip`, ...) lives in
 //! `gdsf-sdk::boolean`, which re-exports this module.
 //!
 
-mod rectangles;
+mod projection;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,23 +39,25 @@ pub enum Op {
     Not,
 }
 
-/// Applies `op` to two polygon sets, as simple rings (holes triangulated away).
+/// Applies `op` to two polygon sets and projects the result to ring walks.
 ///
 /// Each operand is a **region**: a multi-boundary operand is normalized to its
 /// non-zero filled region before the overlay, so overlapping boundaries in one
 /// input count as their union, as KLayout's regions do.
 ///
-/// The general algebra behind a layer stack's `DerivedLayer`; every result
-/// ring is simple, so it survives another operation and extrudes as a prism.
+/// This is the general algebra behind a layer stack's `DerivedLayer`.
 #[must_use]
 pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
     // `geo`'s `and`/`xor`/`not` default to the even-odd rule, under which two
     // overlapping boundaries in one operand cancel each other; KLayout treats a
     // layer as the union of its boundaries. The union path already folded under
     // the non-zero rule, which is why only it agreed.
-    let a = as_region(a);
-    let b = as_region(b);
-    let result = match op {
+    projection::grid(overlay(as_region(a), as_region(b), op))
+}
+
+/// Combine normalized operands without encoding their interiors as walks.
+fn overlay(a: MultiPolygon<f64>, b: MultiPolygon<f64>, op: Op) -> MultiPolygon<f64> {
+    match op {
         Op::And => a.intersection(&b),
         // A union over many polygons must not be one overlay over the whole
         // `MultiPolygon`: a layer of many self-intersecting foundry boundaries
@@ -69,11 +70,10 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
         }
         Op::Xor => a.xor(&b),
         Op::Not => a.difference(&b),
-    };
-    from_multi(result)
+    }
 }
 
-/// The union of `rings`, as simple rings (holes triangulated away).
+/// The union of `rings`, with holes bridged where possible.
 #[must_use]
 pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
     merge(rings)
@@ -86,7 +86,7 @@ pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
 const SIZE_JOIN: LineJoin<f64> = LineJoin::Miter(std::f64::consts::FRAC_PI_3);
 
 /// Expands (`distance` > 0) or shrinks (`distance` < 0) every ring by
-/// `distance` database units, as simple rings.
+/// `distance` database units, returning ring walks.
 ///
 /// `geo`'s buffer with a miter join, matching KLayout's `Region.sized`.
 #[must_use]
@@ -95,7 +95,11 @@ pub fn buffer(rings: &[Ring], distance: f64) -> Vec<Ring> {
     // bridge has zero width and must not become an eroded slit.
     let region =
         to_multi(rings).union_with_fill_rule(&MultiPolygon::new(Vec::new()), FillRule::NonZero);
-    from_multi(region.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN)))
+    projection::grid(offset(&region, distance))
+}
+
+fn offset(region: &MultiPolygon<f64>, distance: f64) -> MultiPolygon<f64> {
+    region.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN))
 }
 
 /// Unions the `Boundary` elements of `elements` per layer, in place. Only a layer with two or more boundaries is touched, and its merged
@@ -242,14 +246,14 @@ fn as_region(rings: &[Ring]) -> MultiPolygon<f64> {
     }
 }
 
-/// The union of `rings`, as simple rings (holes bridged away).
+/// The union of `rings`, projected to walks.
 ///
 /// `geo`'s default fill rule is *even-odd*, under which overlapping polygons
 /// would cancel; a geometric union is the *non-zero* filled region, so overlap
 /// counts as inside.
 ///
 fn merge(rings: &[Ring]) -> Vec<Ring> {
-    from_multi(union_all(&to_multi(rings).0))
+    projection::grid(union_all(&to_multi(rings).0))
 }
 
 /// Unions `polygons` as a balanced pairwise fold, all under the non-zero fill
@@ -355,162 +359,6 @@ fn to_multi(rings: &[Ring]) -> MultiPolygon<f64> {
     MultiPolygon::new(polygons)
 }
 
-/// Every polygon as one or more simple rings: a polygon without holes is its
-/// exterior ring; a polygon with holes is triangulated, so the pieces have no
-/// holes and survive another difference. KLayout merges either back to the
-/// same region.
-fn from_multi(multi: MultiPolygon<f64>) -> Vec<Ring> {
-    // A polygon without a hole is its exterior ring; one with holes is the
-    // exterior with each hole bridged in, or its
-    // triangulation when no bridge is found.
-    let mut rings = Vec::new();
-    for polygon in multi {
-        let exterior = ring_of(&without_closing_point(polygon.exterior().0.clone()));
-        if polygon.interiors().is_empty() {
-            rings.push(exterior);
-            continue;
-        }
-        let holes: Vec<Ring> = polygon
-            .interiors()
-            .iter()
-            .map(|interior| ring_of(&without_closing_point(interior.0.clone())))
-            .filter(|hole| hole.len() >= 3)
-            .collect();
-        match link_holes(&exterior, &holes) {
-            Some(linked) => rings.push(linked),
-            // No valid bridge (a degenerate hole): fall back to a
-            // triangulation, which always succeeds.
-            None => triangulate(&exterior, &holes, &mut rings),
-        }
-    }
-    rings
-}
-
-/// Bridges every hole into its exterior with a zero-width slit, as gdstk's
-/// `link_holes`: one simple ring per polygon instead of a
-/// triangle per three vertices. `None` when no bridge is found, so the caller
-/// triangulates.
-fn link_holes(exterior: &Ring, holes: &[Ring]) -> Option<Ring> {
-    let contour = positive(exterior);
-    if holes.len() > 1 {
-        if let Some(linked) = rectangles::link(&contour, holes) {
-            return Some(linked);
-        }
-    }
-    link_holes_general(contour, holes)
-}
-
-fn link_holes_general(mut contour: Ring, holes: &[Ring]) -> Option<Ring> {
-    if contour.len() < 3 {
-        return None;
-    }
-    let mut holes: Vec<Ring> = holes.iter().map(negative).collect();
-    // gdstk links holes from their minimum point, first to last.
-    holes.sort_by_key(|hole| hole.iter().min().copied());
-
-    for hole in holes {
-        let (min_index, hole_min) = hole.iter().enumerate().min_by_key(|&(_, point)| *point)?;
-        let hole_min = *hole_min;
-        // The bridge leaves the contour on the edge just left of the hole's
-        // minimum point, at the closest x on that edge.
-        let n = contour.len();
-        let mut closest: Option<usize> = None;
-        let mut xnew = 0i32;
-        for index in 0..n {
-            let prev = contour[(index + n - 1) % n];
-            let next = contour[index];
-            let (py, ny) = (prev[1], next[1]);
-            let hy = hole_min[1];
-            if (ny <= hy && hy < py) || (py < hy && hy <= ny) {
-                let temp = f64::from(prev[0] - next[0]) * f64::from(hy - ny) / f64::from(py - ny);
-                let x = next[0] + temp.round() as i32;
-                if (x > xnew || closest.is_none()) && x <= hole_min[0] {
-                    xnew = x;
-                    closest = Some(index);
-                }
-            } else if py == hy
-                && ny == hy
-                && ((next[0] <= hole_min[0] && hole_min[0] <= prev[0])
-                    || (prev[0] <= hole_min[0] && hole_min[0] <= next[0]))
-            {
-                // A horizontal edge at the hole's height spans it.
-                xnew = hole_min[0];
-                closest = Some(index);
-                break;
-            }
-        }
-        let index = closest?;
-        let p_closest = contour[(index + n - 1) % n];
-        let p_new = [xnew, hole_min[1]];
-        let rotated: Vec<[i32; 2]> = hole[min_index..]
-            .iter()
-            .chain(hole[..min_index].iter())
-            .copied()
-            .collect();
-        let mut insert: Vec<[i32; 2]> = Vec::with_capacity(rotated.len() + 3);
-        if p_new != p_closest {
-            insert.push(p_new);
-        }
-        insert.extend_from_slice(&rotated);
-        insert.push(hole_min);
-        insert.push(p_new);
-        contour.splice(index..index, insert);
-    }
-    Some(contour)
-}
-
-/// A polygon with holes as triangles, one per three vertices: the fallback when
-/// [`link_holes`] finds no bridge.
-fn triangulate(exterior: &Ring, holes: &[Ring], rings: &mut Vec<Ring>) {
-    let mut vertices: Vec<f64> = Vec::new();
-    for point in exterior {
-        vertices.push(f64::from(point[0]));
-        vertices.push(f64::from(point[1]));
-    }
-    let mut starts = Vec::new();
-    for hole in holes {
-        starts.push(vertices.len() / 2);
-        for point in hole {
-            vertices.push(f64::from(point[0]));
-            vertices.push(f64::from(point[1]));
-        }
-    }
-    match earcutr::earcut(&vertices, &starts, 2) {
-        Ok(indices) => {
-            for triangle in indices.as_chunks::<3>().0 {
-                rings.push(
-                    triangle
-                        .iter()
-                        .map(|&index| [vertices[2 * index] as i32, vertices[2 * index + 1] as i32])
-                        .collect(),
-                );
-            }
-        }
-        Err(_) => rings.push(exterior.clone()),
-    }
-}
-
-/// `ring` wound clockwise (negative area): a hole, for the bridge traversal.
-fn negative(ring: &Ring) -> Ring {
-    let mut reversed = positive(ring);
-    reversed.reverse();
-    reversed
-}
-
-fn ring_of(points: &[Coord<f64>]) -> Ring {
-    points
-        .iter()
-        .map(|point| [round(point.x), round(point.y)])
-        .collect()
-}
-
-fn without_closing_point(mut ring: Vec<Coord<f64>>) -> Vec<Coord<f64>> {
-    if ring.len() > 1 && ring.first() == ring.last() {
-        ring.pop();
-    }
-    ring
-}
-
 fn round(value: f64) -> i32 {
     value.round() as i32
 }
@@ -550,12 +398,6 @@ fn positive_exact(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
     }
 }
 
-fn negative_exact(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    let mut reversed = positive_exact(ring);
-    reversed.reverse();
-    reversed
-}
-
 fn merge_exact(rings: &[Vec<[f64; 2]>]) -> Vec<Vec<[f64; 2]>> {
     let polygons: Vec<Polygon<f64>> = rings
         .iter()
@@ -571,140 +413,7 @@ fn merge_exact(rings: &[Vec<[f64; 2]>]) -> Vec<Vec<[f64; 2]>> {
             Polygon::new(LineString::new(coords), Vec::new())
         })
         .collect();
-    from_multi_exact(union_all(&polygons))
-}
-
-fn from_multi_exact(multi: MultiPolygon<f64>) -> Vec<Vec<[f64; 2]>> {
-    let mut rings = Vec::new();
-    for polygon in multi {
-        let exterior: Vec<[f64; 2]> = without_closing_point(polygon.exterior().0.clone())
-            .into_iter()
-            .map(|point| [point.x, point.y])
-            .collect();
-        if polygon.interiors().is_empty() {
-            rings.push(exterior);
-            continue;
-        }
-        let holes: Vec<Vec<[f64; 2]>> = polygon
-            .interiors()
-            .iter()
-            .map(|interior| {
-                without_closing_point(interior.0.clone())
-                    .into_iter()
-                    .map(|point| [point.x, point.y])
-                    .collect::<Vec<_>>()
-            })
-            .filter(|hole| hole.len() >= 3)
-            .collect();
-        match link_holes_exact(&exterior, &holes) {
-            Some(linked) => rings.push(linked),
-            None => triangulate_exact(&exterior, &holes, &mut rings),
-        }
-    }
-    rings
-}
-
-fn link_holes_exact(exterior: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Option<Vec<[f64; 2]>> {
-    let mut contour = positive_exact(exterior);
-    if holes.len() > 1 {
-        if let Some(linked) = rectangles::link(&contour, holes) {
-            return Some(linked);
-        }
-    }
-    if contour.len() < 3 {
-        return None;
-    }
-    let cmp_pt = |a: &[f64; 2], b: &[f64; 2]| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]));
-    let mut holes: Vec<Vec<[f64; 2]>> = holes.iter().map(|h| negative_exact(h)).collect();
-    holes.sort_by(|a, b| {
-        let ma = a.iter().min_by(|x, y| cmp_pt(x, y));
-        let mb = b.iter().min_by(|x, y| cmp_pt(x, y));
-        match (ma, mb) {
-            (Some(pa), Some(pb)) => cmp_pt(pa, pb),
-            _ => std::cmp::Ordering::Equal,
-        }
-    });
-
-    for hole in holes {
-        let (min_index, &hole_min) = hole
-            .iter()
-            .enumerate()
-            .min_by(|(_, a), (_, b)| cmp_pt(a, b))?;
-        let n = contour.len();
-        let mut closest: Option<usize> = None;
-        let mut xnew = 0.0f64;
-        for index in 0..n {
-            let prev = contour[(index + n - 1) % n];
-            let next = contour[index];
-            let (py, ny) = (prev[1], next[1]);
-            let hy = hole_min[1];
-            if (ny <= hy && hy < py) || (py < hy && hy <= ny) {
-                let x = next[0] + (prev[0] - next[0]) * (hy - ny) / (py - ny);
-                if (closest.is_none() || x > xnew) && x <= hole_min[0] {
-                    xnew = x;
-                    closest = Some(index);
-                }
-            } else if py == hy
-                && ny == hy
-                && ((next[0] <= hole_min[0] && hole_min[0] <= prev[0])
-                    || (prev[0] <= hole_min[0] && hole_min[0] <= next[0]))
-            {
-                xnew = hole_min[0];
-                closest = Some(index);
-                break;
-            }
-        }
-        let index = closest?;
-        let p_closest = contour[(index + n - 1) % n];
-        let p_new = [xnew, hole_min[1]];
-        let rotated: Vec<[f64; 2]> = hole[min_index..]
-            .iter()
-            .chain(hole[..min_index].iter())
-            .copied()
-            .collect();
-        let mut insert: Vec<[f64; 2]> = Vec::with_capacity(rotated.len() + 3);
-        if p_new != p_closest {
-            insert.push(p_new);
-        }
-        insert.extend_from_slice(&rotated);
-        insert.push(hole_min);
-        insert.push(p_new);
-        contour.splice(index..index, insert);
-    }
-    Some(contour)
-}
-
-fn triangulate_exact(
-    exterior: &[[f64; 2]],
-    holes: &[Vec<[f64; 2]>],
-    rings: &mut Vec<Vec<[f64; 2]>>,
-) {
-    let mut vertices: Vec<f64> = Vec::new();
-    for point in exterior {
-        vertices.push(point[0]);
-        vertices.push(point[1]);
-    }
-    let mut starts = Vec::new();
-    for hole in holes {
-        starts.push(vertices.len() / 2);
-        for point in hole {
-            vertices.push(point[0]);
-            vertices.push(point[1]);
-        }
-    }
-    match earcutr::earcut(&vertices, &starts, 2) {
-        Ok(indices) => {
-            for triangle in indices.as_chunks::<3>().0 {
-                rings.push(
-                    triangle
-                        .iter()
-                        .map(|&index| [vertices[2 * index], vertices[2 * index + 1]])
-                        .collect(),
-                );
-            }
-        }
-        Err(_) => rings.push(exterior.to_vec()),
-    }
+    projection::exact(union_all(&polygons))
 }
 
 fn boundary_of_exact((layer, datatype): Layer, ring: &[[f64; 2]]) -> Boundary {
@@ -802,7 +511,27 @@ mod tests {
     }
 
     #[test]
-    fn combine_reduces_a_hole_to_simple_rings() {
+    fn difference_and_offset_keep_the_void_and_its_independent_island() {
+        use geo::{Area, Contains, Point};
+
+        let square = |r: i32| as_region(&[vec![[-r, -r], [r, -r], [r, r], [-r, r]]]);
+        let frame = overlay(square(5), square(3), Op::Not);
+        let plate = overlay(frame, square(1), Op::Or);
+        assert_eq!(plate.unsigned_area(), 68.0);
+        let expanded = offset(&plate, 0.5);
+        // 11² exterior - 5² opening + 3² island. No grid projection in between.
+        assert_eq!(expanded.unsigned_area(), 105.0);
+        for region in [plate, expanded] {
+            assert_eq!(region.0.len(), 2);
+            assert_eq!(region.iter().map(|p| p.interiors().len()).sum::<usize>(), 1);
+            assert!(region.contains(&Point::new(0., 0.)));
+            assert!(!region.contains(&Point::new(2., 0.)));
+            assert!(region.contains(&Point::new(4., 0.)));
+        }
+    }
+
+    #[test]
+    fn combine_bridges_a_square_hole() {
         let outer = vec![vec![[0, 0], [1000, 0], [1000, 1000], [0, 1000]]];
         let inner = vec![vec![[250, 250], [750, 250], [750, 750], [250, 750]]];
         let rings = combine(&outer, &inner, Op::Not);
@@ -849,7 +578,7 @@ mod tests {
             )],
         );
         for distance in [-100.0, 100.0] {
-            let expected = from_multi(
+            let expected = projection::grid(
                 polygon.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN)),
             );
             let actual = buffer(&bridged, distance);

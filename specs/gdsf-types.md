@@ -26,7 +26,13 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. For a rectangle perforated by disjoint rectangular holes, a vertical
+  this. Overlay and offset operate on polygons with interiors. The
+  `boolean::projection` module converts results to single point lists for
+  the ring APIs and cell boundaries. A plain exterior keeps its order; holes
+  are bridged, with triangulation as a fallback. A bridge is traversed twice
+  and is not a physical edge. The grid path rounds before choosing bridges;
+  the exact path retains fractional coordinates.
+  For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts

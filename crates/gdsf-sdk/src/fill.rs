@@ -172,7 +172,7 @@ fn emit_run(
 /// The **true boundary** of `region`: every directed edge of its rings, with
 /// coincident opposite edges cancelled.
 ///
-/// `from_multi` bridges a hole into its shell with a zero-width slit, so a
+/// Ring projection bridges a hole into its shell with a zero-width slit, so a
 /// bridged ring carries each slit edge twice in opposite directions. Those are
 /// not the region's boundary (the region is on both sides) and would fool the
 /// sweep, so the net traversal per undirected segment is taken and the segments

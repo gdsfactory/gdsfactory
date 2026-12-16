@@ -497,9 +497,10 @@ cancel an overlap, and folds the boundaries in a **balanced tree** of pairwise
 unions rather than one overlay over the whole set: a foundry layer can hold
 hundreds of overlapping, self-intersecting boundaries, and the single overlay
 blows up in memory while the fold does not. A polygon
-without a hole becomes one boundary; a polygon with a hole is triangulated
-(`earcutr`), so the pieces have no holes and survive another difference, and
-KLayout merges them back to the same region. `Component::elements()` reads a
+without a hole becomes one boundary. For a polygon with holes the ring
+projection links each hole into the exterior with a retraced, zero-width
+bridge. If no bridge is found it tries triangulation (`earcutr`) instead.
+`Component::elements()` reads a
 component's own shapes (no references), which is what an operand must be.
 
 The same machinery is exposed as a general **polygon algebra** for the viewer's
@@ -507,7 +508,7 @@ The same machinery is exposed as a general **polygon algebra** for the viewer's
 (`Vec<[i32; 2]>` in database units), `Op { And, Or, Xor, Not }`, and
 `combine(a, b, op) -> Vec<Ring>`, `union_rings(rings)` and
 `buffer(rings, distance)` (`geo`'s `Buffer`; positive expands, negative shrinks,
-**rounded joins and caps**). Before offsetting, the buffer normalizes the
+**miter joins**). Before offsetting, the buffer normalizes the
 input into real exterior and interior contours, so a zero-width hole bridge
 does not erode into a slit. Result holes use the usual bridged-ring encoding
 (with triangulation as a fallback), so they survive another operation and
