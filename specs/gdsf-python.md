@@ -263,15 +263,32 @@ converts microns to database units and back, and holds no geometry logic:
   are required (a `TypeError` names what is missing). The port's **domain**
   (`optical`, `electrical` or `unspecified`) is its cross-section's `domain`
   unless `domain=` or `port_type=` sets it. `port_type` is
-  gdsfactory's string: `optical`/`electrical` set the domain, any other value
-  is also kept in the port's `info["port_type"]` (`vertical_*` and
-  `edge_coupler` are optical, `placement` unspecified). `info=` is the port's
-  own metadata dict, outside the content address. `keep_mirror` is accepted for
-  gdsfactory compatibility but not carried. A `Port` reads back `domain`,
+  gdsfactory's string: a domain name sets the domain; any other value
+  is kept in the port's `info["port_type"]` (`vertical_*` and
+  `edge_coupler` imply optical, `placement` unspecified). On both
+  `Component.add_port` and `Port`, an explicit `domain=` wins over inference
+  without dropping a custom `port_type=` supplied in the same call. Changing
+  the domain later clears a stale type. `info=` is the port's own metadata
+  dict, outside the content address. `set_port_info` replaces that dict,
+  including any custom type. `keep_mirror=True` retains the copied port’s
+  mirror bit unless `mirror=` explicitly overrides it. A `Port` reads back `domain`,
   `info` and `port_type` (the `info` type, else the domain name), and
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
-  since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
+  since a port is a read-only view. `Port.info` is a JSON-serializable
+  snapshot. Mutating the snapshot, including nested maps and lists, raises
+  a `TypeError` directing the caller to `Component.set_port_info(name, info)`
+  rather than silently discarding a write to a copy. `copy.deepcopy(port.info)`
+  gives a mutable tree for preparing that replacement.
+  gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
+- `gf.c.extend_ports` extends each selected port on its own profile by default,
+  preserving its domain override, metadata and mirror bit at the new endpoint.
+  Unselected ports retain their mirror too, so a later extension of an
+  asymmetric profile keeps its bands on the same side. An explicit extension
+  or cross-section supplies its own far port. `port_type=None` selects all
+  ports when no names are specified. Explicit names select ports, not an
+  output order: each source terminal appears once in source order even
+  when selected out of sequence or more than once.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the
@@ -420,9 +437,20 @@ converts microns to database units and back, and holds no geometry logic:
   name** (`<leaf>_<params>`, the parameterized
   spelling with no project prefix or key), `factory_name` is the qualified factory, `function_name` its
   leaf (or `None` for an anonymous cell) and `cell_name()` the store identity;
-  the three mean the same in the SDK. A stored
-  realization's `name` is read-only — an anonymous copy
-  (`Component.copy_anonymous()`) is the namable route.
+  the three mean the same in the SDK. A realization is read-only once
+  keyed, whether just built, returned from cache or read from the store.
+  Writes through instances, instance collections and live info views
+  check their owner at mutation time too. Use `copy()`, `dup()` or
+  `copy_anonymous()` to edit a detached value. These preserve the layout,
+  hierarchy, ports and info but not the key, factory reference, revision
+  or settings. The original remains a dependency. Mutable Python `routes`
+  reports belong to the builder, not the stored artifact; a published
+  component and its copies expose an empty report on both misses and hits.
+  Returning another
+  factory's result from a cell detaches it before naming or post-processing.
+  `route_fiber_array` leaves its caller's builder editable; the two-pass
+  pad and fiber helpers realize the completed intermediate row as a cell
+  with the row's content-addressed component as its parameter.
 - `get_circuit()` — the circuit the component built, as a dict in the
   `CircuitFile` shape. `add_ref`
   records an instance from the child's reference; both reference ports and
@@ -454,7 +482,8 @@ converts microns to database units and back, and holds no geometry logic:
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
   `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
-  and writes go to the component; a nested map or list is itself a live view, so
+  and writes go to the component; lists read as plain copies and a nested
+  map is itself a live view, so
   `c.info["a"]["b"] = 1` sticks. A value is a null, bool, number, string, list
   or dict of those; anything else is a `TypeError`, and a non-finite float is a
   `ValueError`.
@@ -499,8 +528,9 @@ paths can have the same hash. Do not mutate a path while using it as a key.
 (`DEFAULT_BEND_POINTS_DISTANCE`) where gdsfactory reads the active PDK.
 `Path.extrude(cross_section)` and the module-level `extrude(p, cross_section)`
 re-model onto gdsfactory10's Rust `extrude` and return a component (the layer/width/
-function/inset arguments are not honored). The rest of `gf.path` (`euler`,
-`smooth`, `transition`, `topic`, …) is still a stub.
+function/inset arguments are not honored). `gf.path.euler` mirrors both the points and the
+exit tangent for a negative turn, so appended segments and extruded ports
+follow the same heading.
 
 ### Port selection (Python)
 
@@ -784,11 +814,24 @@ the module the reference's qualified name names (the reference is data).
   wrapper with `_gdsf.register_factory(kind, name, wrapper)` (`cell`,
   `xsection`, `materializer`); `_gdsf.factory(name, kind=None)` and
   `_gdsf.factory_names(kind=None)` read it. `_gdsf.resolve_cell_name(name,
-  process=False)` resolves a short cell name through the store (preferring the
-  calling cell's package, then the open project's, then the SDK library); with
-  `process=True` it also counts this process's unpublished declarations, and
-  `gf._resolve_cell_name` imports `gdsfactory.components` (and its subpackages)
-  between the two, the one step that stays Python. `_gdsf.resolve_cross_section_name`,
+  process=False)` searches stored factories; with `process=True` it searches
+  the union of stored factories and live declarations, deduplicated by full
+  name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
+  first, then asks for the union even on a store hit. A successful short
+  cell lookup records its calling module and winner in the build frame.
+  A failed short lookup records the absence or ambiguity observed by
+  the caller, not an intermediate miss before loading lazy categories:
+  a factory can catch the exception and cache a fallback. A dotted
+  lookup records whether the exact name exists: if it becomes available,
+  a cached leaf fallback is no longer valid, even if the leaf winner
+  has not changed.
+  A short cross-section lookup records the selected declaration, or the
+  bare name when it falls back to the library. A factory cache lookup
+  checks these choices transitively against the open
+  project, stored declarations and live wrapper names, without executing
+  the selected factory. Importing a closer declaration can therefore
+  invalidate a parent even when the previous provider has not changed.
+  `_gdsf.resolve_cross_section_name`,
   `_gdsf.resolve_cross_section(reference)` and `_gdsf.rehydrate(value)` (`gf._rehydrate`)
   are the extension's. The calling cell's module is `_gdsf.set_cell_module` /
   `_gdsf.cell_module`, set by the `@cell` wrapper around its body.
@@ -1168,12 +1211,25 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    result — hit or miss — appends its key to the enclosing frame, so a parent
    records what its body consumed — including a module-level call a lazy
    import makes inside the body (the body may read its result); only
-   declaration-time builds run with their own frame stack. `Session.exit()` publishes at the outermost
+   declaration-time builds run with their own frame stack. If a nested
+   body raises, its frame forwards its consumed keys and the failed
+   factory's revision to the enclosing frame. A caller that catches the
+   error and builds a fallback therefore depends on both, including when
+   the failed body read only cached results. There is no artifact for the
+   failure itself. `Session.exit()` publishes at the outermost
    call, also when the body raised: what completed is published.
 
 So the same arguments reuse the stored cell, and a code change to the cell or to
 anything it consumed makes the stored artifact not current, so the next call
 rebuilds it; the old artifact stays in the store.
+
+Layout reads through `Component.read`, `import_gds`, `import_oas` and
+the multiple-top reader inside a factory record the path and a fingerprint
+of the exact bytes parsed. The per-thread build frames also retain reads
+when a child raises and its caller catches the error. Staged and stored
+parents validate transitive file inputs even if they used only a measurement
+of the imported layout. A failed read never authorizes reuse of a fallback.
+This does not intercept arbitrary Python I/O or track reads outside a build.
 
 `definition(name)` returns the factory's latest stored revision as
 `(code_hash, [(param, type)], (file, line))`.
@@ -1212,8 +1268,10 @@ because a reference is an identity that keys a content hash and that
 `Component`: `component` is a callable (a `@gf.cell` function, called with the
 arguments) or a name. A name **with a dot** is a fully qualified
 `module.qualname`; a name **without one** is a short name resolved against the
-store's cell factories, and must be unique — none is a `ValueError`, several is
-a `ValueError` naming the candidates. Only factories resolve (an imported cell
+store's and interpreter's cell factories. A unique closest match by dotted
+prefix to the calling cell wins, then a unique match in the open project,
+then a unique SDK library match. No match or a remaining ambiguity raises
+`ValueError`. Only factories resolve (an imported cell
 does not), a store must be open, and the definition's module is imported the
 way `gdsf realize` imports it. A dotted name resolves in full, and a name that
 does not resolve — a `gdsfactory.`-namespaced one, say — falls back to its leaf,
@@ -1339,7 +1397,12 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
 (`get_default_bend`) reads the cross-section's domain: an electrical one takes
-`wire_corner`.
+`wire_corner`. Wire corners resolve the default `metal_routing` by name
+in the build's process only when needed. A complete layer/width pair
+needs no default; partial overrides, wire corners and taper helpers read
+the first designated core, not necessarily band zero. Straight metal
+heaters also take profile names as defaults and only resolve the undercut
+profile for an undercut heater. The via stack is a separate cell spec.
 `gf._context.context_id()` is the id of the stored
 `Context` — a content hash of the process binding — handed to the store as
 the **implicit argument** of every `lookup`/`stage`, so the artifact's
@@ -1428,7 +1491,9 @@ setting or a port records. A name resolves to the PDK's **own** factories first
 — a project's declared ones, a view over the store, or an explicitly
 supplied `cross_sections` mapping. A prefix-scoped PDK resolves bare
 names within that package across live and stored declarations; multiple
-matches there raise `ValueError` listing the candidates. A dotted name
+matches there raise `ValueError` listing the candidates. Cached parents
+recheck the same scoped choice, including fallback and caught ambiguity.
+A dotted name
 still selects a module directly. The generic context's preset mapping
 remains a fallback for projects without their own layer map.
 Missing bare names fall back to gdsfactory10's generic library, so `strip_cband` is
@@ -1498,9 +1563,15 @@ the value, so a `None` default (optional) is not read as a parameter with no
 default (required); the body still receives `None`, since the wrapper only
 records the value, it does not strip it. A **mapping** argument records as a
 mapping (a `ParamValue::Map`, string keys) — not as the sequence
-of its keys a dict would iterate to — while a `**kwargs` bag records as a
-**sequence of its values**, so a cell is never keyed by the caller's keyword
-names.
+of its keys a dict would iterate to.
+
+`@cell`, `@xsection` and `@materializer` reject `*args` and unannotated
+`**kwargs` at declaration. Some library wrappers expose annotated `**kwargs`
+in their public signatures. Those factories still accept their explicit
+parameters, but binding rejects extra keywords before cache lookup and never
+passes an empty bag as a named argument. Variadic arguments are not in the
+store schema: allowing a body to consume them would let distinct requests
+share one realization. Use explicit parameters or a named mapping instead.
 
 An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the
@@ -1651,7 +1722,27 @@ cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
 cached bend returns without running its body; the sample bend the router builds to check its port type is built at the
-route's `radius`, so it is the bend the route places;
+route's `radius`, so it is the bend the route places. The built-in Manhattan
+materializer expects perpendicular cardinal ports with equal positive tangent
+lengths. Radius-driven bends must match the requested floorplan on the grid;
+an oversized bend (e.g. with extra stubs) raises before automatic tapers.
+For a fixed corner such as `wire_corner`, the planner reserves at least the
+measured tangent length even at radius zero. Placement aligns the intersection
+of the port tangents with the spine corner and trims each adjacent straight by
+the measured length, independent of the cell origin or extra planning clearance.
+The built-in uses the same bend planner as `place_bends_at_corners` and
+`place_bends`. It checks that the transformed exit faces along the outgoing
+leg and bounds each remaining run by the actual transformed ports. If a
+bend overruns a leg or overlaps its neighbour, the two standalone passes
+return the untouched spine; the terminal built-in raises before placement.
+On a single-profile spine the materializer aligns each straight by its
+ordered input port, not its local origin. Its two opposing cardinal ports
+must span the requested run on the grid. A single terminal is invalid; only
+a portless polygon run assumes local endpoints (0, 0) and (length, 0).
+The builtin pass plans all runs and corners before adding any of them.
+`route_single` measures auto-tapers off the destination, then attaches those
+same cells and records the real joins only after the builtin plan succeeds.
+This does not roll back arbitrary user materializers.
 `route_single_electrical`, `route_bundle`, `route_bundle_electrical` and
 `route_loopback` are the same over their own backbones; the electrical and
 fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in
@@ -1671,7 +1762,8 @@ materializes the whole bundle through one `gf.route` call over its port-ended
 spines (collinear interior points dropped, as `route_single` does), so the
 materializer receives the bundle as one work-list; each returned route's
 `instances` are the cells whose ports lie on its own spine. Without `config`
-each pair goes through `route_single`. A
+the same builtin plan as `route_single` validates all lanes together before
+placing any. A
 `cross_section`, or a `layer`/`width`, gives the metal polygon (a `width` or
 `route_width` given with a `cross_section` overrides its width, as gdsfactory's
 `get_cross_section(cross_section, width=route_width)`), and a route adds
@@ -1848,6 +1940,15 @@ references) raises gdsfactory's `GDS file has multiple top cells` `ValueError`.
 ...)` returns `{name: Component}` for the top cells only; a requested name that
 is not a top cell raises gdsfactory's `Unknown cellnames requested` `ValueError`.
 Both run each `post_process` callable on every returned component.
+
+The component readers (`gf.read_gds`, `Component.read` and the import
+helpers) reject GDS and OASIS files with a different physical database
+unit before exposing any component or running post-processing. Coordinates
+are integers on the active project grid; the readers neither change that
+grid nor rescale foreign coordinates. Use a project with matching
+`[tool.gdsfactory.units] dbu` or rescale the file before importing it.
+The GDS user-unit display convention does not change the physical grid.
+
 `rename_duplicated_cells` and `skip_new_cells` select KLayout's conflict
 resolution against cells already in the target layout; gdsfactory10 reads each file on
 its own, so they are dropped with a `GdsfDivergenceWarning`.

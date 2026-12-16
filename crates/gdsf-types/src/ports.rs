@@ -9,7 +9,8 @@
 //! the entry's `info` as `gdsf:reference`, so a gdsfactory10 port round-trips exactly,
 //! and the exact angle is `gdsf:angle`. A port with a domain or a stored
 //! legacy type writes gdsfactory's `port_type` (its [`Port::port_type`]), and
-//! one read back is applied with [`Port::set_port_type`].
+//! foreign entries use [`Port::set_port_type`]. Native entries carry the
+//! physical domain separately, since a legacy type need not imply it.
 //!
 //! A port read from a foreign file carries no `gdsf:reference`. gdsfactory
 //! names its profile instead: the entry's `cross_section` is the key of a
@@ -42,11 +43,35 @@ pub const LAYER_ENCLOSURE_PREFIX: &str = "kfactory:layer_enclosure:";
 
 const REFERENCE_KEY: &str = "gdsf:reference";
 const ANGLE_KEY: &str = "gdsf:angle";
+const DOMAIN_KEY: &str = "gdsf:domain";
+const MIRROR_KEY: &str = "gdsf:mirror";
+const USER_KEY: &str = "gdsf:info";
 
 /// A port as its metadata entry ([`PORTS_PREFIX`]-suffixed key aside).
 #[must_use]
 pub fn port_to_meta(port: &Port) -> MetaValue {
+    // Expose ordinary metadata to other readers, but isolate keys in our
+    // namespace so even a user field called "gdsf:angle" survives.
     let mut info = BTreeMap::new();
+    let mut reserved = BTreeMap::new();
+    for (key, value) in &port.info {
+        let map = if key.starts_with("gdsf:") {
+            &mut reserved
+        } else {
+            &mut info
+        };
+        map.insert(key.clone(), MetaValue::from(value));
+    }
+    if !reserved.is_empty() {
+        info.insert(USER_KEY.to_owned(), MetaValue::Map(reserved));
+    }
+    info.insert(
+        DOMAIN_KEY.to_owned(),
+        MetaValue::Text(port.domain.name().to_owned()),
+    );
+    if port.mirror {
+        info.insert(MIRROR_KEY.to_owned(), MetaValue::Bool(true));
+    }
     info.insert(
         REFERENCE_KEY.to_owned(),
         reference_to_meta(&port.cross_section),
@@ -209,6 +234,28 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
     };
     if let Some(MetaValue::Text(port_type)) = entry.get("port_type") {
         port.set_port_type(port_type);
+    }
+    if let Some(MetaValue::Map(info)) = entry.get("info") {
+        if let Some(MetaValue::Text(domain)) = info.get(DOMAIN_KEY) {
+            if let Some(domain) = PortDomain::parse(domain) {
+                port.domain = domain;
+            }
+        }
+        port.mirror = matches!(info.get(MIRROR_KEY), Some(MetaValue::Bool(true)));
+        let mut copy_fields = |fields: &BTreeMap<String, MetaValue>, reserved: bool| {
+            for (key, value) in fields {
+                if key.starts_with("gdsf:") != reserved {
+                    continue;
+                }
+                if let Some(value) = value.to_info() {
+                    port.info.insert(key.clone(), value);
+                }
+            }
+        };
+        copy_fields(info, false);
+        if let Some(MetaValue::Map(reserved)) = info.get(USER_KEY) {
+            copy_fields(reserved, true);
+        }
     }
     Some(port)
 }
@@ -441,6 +488,17 @@ mod tests {
         let read = port_from_meta(&port_to_meta(&port)).expect("a port");
         assert_eq!(read, port);
         assert_eq!(read.port_type(), "vertical_te");
+    }
+
+    #[test]
+    fn foreign_port_info_keeps_supported_entries() {
+        let value = crate::meta::parse_value(
+            "{'name'=>'a','info'=>{'mode'=>'TM','origin'=>[trans:r0 15,20]}}",
+        )
+        .unwrap();
+        let port = port_from_meta(&value).unwrap();
+        assert_eq!(port.info["mode"], "TM".into());
+        assert!(!port.info.contains_key("origin"));
     }
 
     #[test]

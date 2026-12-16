@@ -41,6 +41,71 @@ assert gf.Pdk(name="other", prefix="other").get_cross_section("strip").layer == 
     subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
 
 
+@pytest.mark.parametrize("restart", [False, True])
+def test_scoped_profile_choices_in_cached_parents(
+    tmp_path: Path, restart: bool
+) -> None:
+    """Fallback, a unique declaration and caught ambiguity are all inputs."""
+    (tmp_path / "pyproject.toml").write_text('[project]\nname="demo"\n')
+    for package in ("fabric", "fabrication"):
+        folder = tmp_path / package
+        folder.mkdir()
+        (folder / "__init__.py").touch()
+        for module in ("one", "two", "three"):
+            (folder / f"{module}.py").write_text(
+                "import gdsfactory as gf\n"
+                "@gf.xsection\n"
+                "def strip():\n"
+                "    return gf.rect((17, 0), 0.7)\n"
+            )
+    (tmp_path / "design.py").write_text("""
+import gdsfactory as gf
+pdk = gf.Pdk(name="demo", prefix="fabric")
+runs = []
+
+@gf.cell
+def child():
+    runs.append("child")
+    try:
+        fn = pdk.cross_section_factory("strip")
+    except ValueError as error:
+        width = 4 if "fabric.three.strip" in str(error) else 3
+    else:
+        # Selection alone matters, even without calling the factory.
+        width = 2 if fn.__module__ == "fabric.one" else 1
+    c = gf.Component()
+    c.add_rectangle((1, 0), 0, 0, width, 1)
+    return c
+
+@gf.cell
+def parent():
+    runs.append("parent")
+    c = gf.Component()
+    c.add_rectangle((2, 0), 0, 0, child().xsize, 1)
+    return c
+""")
+    setup = """
+import gdsfactory as gf
+gf.open_store("cache")
+from design import parent, runs
+
+def check(width, rebuilt=True):
+    runs.clear()
+    assert parent().xsize == width, (width, runs)
+    assert runs == (["parent", "child"] if rebuilt else []), runs
+    runs.clear()
+    assert parent().xsize == width and not runs
+"""
+    stages = [
+        "check(1)\nimport fabrication.one\ncheck(1, False)",
+        "import fabric.one\ncheck(2)",
+        "import fabric.one, fabric.two\ncheck(3)",
+        "import fabric.one, fabric.two, fabric.three\ncheck(4)",
+    ]
+    for stage in stages if restart else ["\n".join(stages)]:
+        subprocess.run([sys.executable, "-c", setup + stage], cwd=tmp_path, check=True)
+
+
 @pytest.mark.parametrize("order", ["alpha,zed", "zed,alpha"])
 def test_bare_profiles_use_live_and_reopened_prefixes(
     tmp_path: Path, order: str
