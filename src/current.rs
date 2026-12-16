@@ -305,6 +305,7 @@ pub(crate) fn cell_module() -> Option<String> {
 #[pyfunction]
 pub(crate) fn register_factory(kind: String, name: String, wrapper: Py<PyAny>) {
     lock(&FACTORIES).insert(name, (kind, wrapper));
+    *lock(&LIVE_CELLS) = None;
 }
 
 /// The wrapper this process declared under `name`, if any; only one of `kind`
@@ -354,33 +355,30 @@ fn project_candidates(candidates: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The candidates closest to the calling cell's own package:
-/// the longest shared dotted prefix wins, so a sub-package beats a sibling.
-fn calling_candidates(candidates: &[String]) -> Vec<String> {
-    let Some(caller) = cell_module() else {
-        return Vec::new();
-    };
-    let caller: Vec<&str> = caller.split('.').collect();
-    let common = |candidate: &str| {
-        caller
-            .iter()
-            .zip(candidate.split('.'))
-            .take_while(|(left, right)| *left == right)
-            .count()
-    };
-    let best = candidates
-        .iter()
-        .map(|candidate| common(candidate))
-        .max()
-        .unwrap_or(0);
-    if best == 0 {
-        return Vec::new();
+// Registration is infrequent compared with lookup. A snapshot contains
+// only names, not Python objects; holding it across a read cannot run Python.
+type CellNames = std::sync::Arc<BTreeMap<String, Vec<String>>>;
+static LIVE_CELLS: Mutex<Option<CellNames>> = Mutex::new(None);
+
+pub(crate) fn cell_scope() -> gdsf_sdk::CellScope {
+    let live = lock(&LIVE_CELLS)
+        .get_or_insert_with(|| {
+            let mut names = BTreeMap::<String, Vec<String>>::new();
+            for (name, (kind, _)) in lock(&FACTORIES).iter() {
+                if kind == "cell" {
+                    names
+                        .entry(leaf(name).to_owned())
+                        .or_default()
+                        .push(name.clone());
+                }
+            }
+            std::sync::Arc::new(names)
+        })
+        .clone();
+    gdsf_sdk::CellScope {
+        live,
+        root: current_project_root(),
     }
-    candidates
-        .iter()
-        .filter(|candidate| common(candidate) == best)
-        .cloned()
-        .collect()
 }
 
 fn session_call<T>(
@@ -404,45 +402,44 @@ pub(crate) fn resolve_cell_name(
     name: &str,
     process: bool,
 ) -> PyResult<Option<String>> {
-    let mut candidates =
-        session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
-    if process {
-        // Filter under the lock rather than cloning every registered name
-        // for each short-name lookup. Do not run Python while holding it.
-        let factories = lock(&FACTORIES);
-        for (qualified, (kind, _)) in factories.iter() {
-            if kind == "cell" && (qualified == name || leaf(qualified) == name) {
-                candidates.push(qualified.clone());
+    let candidates = session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
+    if name.contains('.') {
+        return Ok(candidates.into_iter().next().or_else(|| {
+            (process
+                && lock(&FACTORIES)
+                    .get(name)
+                    .is_some_and(|(kind, _)| kind == "cell"))
+            .then(|| name.to_owned())
+        }));
+    }
+    let scope = if process {
+        cell_scope()
+    } else {
+        gdsf_sdk::CellScope {
+            root: current_project_root(),
+            ..Default::default()
+        }
+    };
+    let caller = cell_module().unwrap_or_default();
+    match scope.select(name, &caller, candidates) {
+        Ok(target) => {
+            if process {
+                session_call(py, |session| {
+                    session.record_binding(gdsf_sdk::gdsf_types::CellBinding {
+                        caller,
+                        target: target.clone(),
+                    });
+                    Ok(())
+                })?;
             }
+            Ok(Some(target))
         }
-        candidates.sort();
-        candidates.dedup();
+        Err(names) if names.is_empty() => Ok(None),
+        Err(names) => Err(PyValueError::new_err(format!(
+            "{name:?} is ambiguous: {}",
+            names.join(", ")
+        ))),
     }
-    if candidates.is_empty() {
-        return Ok(None);
-    }
-    if candidates.len() == 1 {
-        return Ok(candidates.into_iter().next());
-    }
-    for preferred in [
-        calling_candidates(&candidates),
-        project_candidates(&candidates),
-    ] {
-        if preferred.len() == 1 {
-            return Ok(preferred.into_iter().next());
-        }
-    }
-    let library: Vec<&String> = candidates
-        .iter()
-        .filter(|candidate| candidate.starts_with("gdsfactory.components."))
-        .collect();
-    if library.len() == 1 {
-        return Ok(Some(library[0].clone()));
-    }
-    Err(PyValueError::new_err(format!(
-        "{name:?} is ambiguous: {}",
-        candidates.join(", ")
-    )))
 }
 
 /// The qualified name a cross-section `name` stands for:

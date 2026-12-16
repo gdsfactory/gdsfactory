@@ -787,7 +787,13 @@ the module the reference's qualified name names (the reference is data).
   process=False)` searches stored factories; with `process=True` it searches
   the union of stored factories and live declarations, deduplicated by full
   name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
-  first, then asks for the union even on a store hit. `_gdsf.resolve_cross_section_name`,
+  first, then asks for the union even on a store hit. A successful short
+  lookup records its calling module and winner in the build frame. A
+  factory cache lookup checks these choices transitively against the open
+  project, stored declarations and live wrapper names, without executing
+  the selected factory. Importing a closer declaration can therefore
+  invalidate a parent even when the previous provider has not changed.
+  `_gdsf.resolve_cross_section_name`,
   `_gdsf.resolve_cross_section(reference)` and `_gdsf.rehydrate(value)` (`gf._rehydrate`)
   are the extension's. The calling cell's module is `_gdsf.set_cell_module` /
   `_gdsf.cell_module`, set by the `@cell` wrapper around its body.

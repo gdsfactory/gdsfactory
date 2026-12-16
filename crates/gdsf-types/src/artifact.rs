@@ -17,6 +17,30 @@ use crate::definition::{
 use crate::routing::Materializer;
 use crate::schematic::Module;
 
+/// A short cell name resolved while building. The qualified target includes
+/// the requested leaf. The caller is the module which wrote the lookup, not
+/// necessarily the module of the artifact carrying this transitive input.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub struct CellBinding {
+    /// The calling module, empty outside a cell.
+    pub caller: String,
+    /// The selected qualified declaration.
+    pub target: String,
+}
+
+impl CellBinding {
+    fn key(&self) -> CellKey {
+        // A domain tag and a length-delimited caller separate the two names.
+        let value = format!(
+            "cell-binding:{}:{}{}",
+            self.caller.len(),
+            self.caller,
+            self.target
+        );
+        CellKey(crate::definition::fnv1a(value.as_bytes()))
+    }
+}
+
 /// A factory's row: its name, kind and the most recently registered revision.
 /// The `latest` pointer is a browsing hint; validity is decided against a
 /// caller's [`Revisions`], never against it.
@@ -75,6 +99,8 @@ pub struct Artifact {
     /// artifact: part of `inputs`, and of the id, so two results that differ
     /// only there do not share one. Sorted.
     pub extra: Vec<(DefinitionId, CodeHash)>,
+    /// Short-name decisions made here or by consumed artifacts, sorted and unique.
+    pub bindings: Vec<CellBinding>,
     /// What it holds.
     pub payload: Payload,
     /// The circuit the factory recorded, when it recorded one: its
@@ -108,26 +134,25 @@ impl Artifact {
     /// The artifact's id: the content address of its provenance.
     #[must_use]
     pub fn id(&self) -> CellKey {
-        if self.extra.is_empty() {
-            return content_key(
-                self.factory,
-                self.revision,
-                self.context,
-                &self.params,
-                &self.consumed,
-            );
-        }
-        let mut keys = self.consumed.clone();
-        keys.extend(self.extra.iter().map(|(factory, fingerprint)| {
-            content_key(*factory, *fingerprint, ContextId(0), &Params::new(), &[])
-        }));
         content_key(
             self.factory,
             self.revision,
             self.context,
             &self.params,
-            &keys,
+            &self.dependency_keys(),
         )
+    }
+
+    fn dependency_keys(&self) -> std::borrow::Cow<'_, [CellKey]> {
+        if self.extra.is_empty() && self.bindings.is_empty() {
+            return std::borrow::Cow::Borrowed(&self.consumed);
+        }
+        let mut keys = self.consumed.clone();
+        keys.extend(self.bindings.iter().map(CellBinding::key));
+        keys.extend(self.extra.iter().map(|(factory, fingerprint)| {
+            content_key(*factory, *fingerprint, ContextId(0), &Params::new(), &[])
+        }));
+        std::borrow::Cow::Owned(keys)
     }
 
     /// The call this artifact answers: its factory at its parameters, in its
@@ -138,12 +163,15 @@ impl Artifact {
     }
 
     /// Whether every input revision it recorded is the one `revisions` names:
-    /// a factory `revisions` does not know makes it invalid.
+    /// an unknown factory or a binding requiring namespace validation
+    /// cannot be certified by revisions alone.
     #[must_use]
     pub fn valid_for(&self, revisions: &Revisions) -> bool {
-        self.inputs
-            .iter()
-            .all(|(factory, fingerprint)| revisions.get(factory) == Some(fingerprint))
+        self.bindings.is_empty()
+            && self
+                .inputs
+                .iter()
+                .all(|(factory, fingerprint)| revisions.get(factory) == Some(fingerprint))
     }
 
     /// The artifact as the [`Provenance`] of a realization, for the views that
@@ -154,7 +182,7 @@ impl Artifact {
             definition: self.factory,
             params: self.params.clone(),
             code_hash: self.revision,
-            dependencies: self.consumed.clone(),
+            dependencies: self.dependency_keys().into_owned(),
             context: self.context,
         }
     }
@@ -199,6 +227,7 @@ mod tests {
             consumed: vec![CellKey(3), CellKey(2)],
             inputs,
             extra: Vec::new(),
+            bindings: Vec::new(),
             payload: Payload::Cell,
             circuit: None,
         }
@@ -217,6 +246,15 @@ mod tests {
         let mut d = a.clone();
         d.extra = vec![(DefinitionId(9), CodeHash(1))];
         assert_ne!(a.id(), d.id(), "an extra input moves the id");
+        d.bindings.push(CellBinding {
+            caller: "demo.panel".into(),
+            target: "demo.pad".into(),
+        });
+        let first = d.id();
+        assert_eq!(d.provenance().cell_key(), first);
+        d.bindings[0].target = "demo.parts.pad".into();
+        assert_ne!(d.id(), first);
+        assert_eq!(a.call_key(), d.call_key());
     }
 
     #[test]

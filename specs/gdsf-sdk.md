@@ -605,6 +605,14 @@ cell artifact whose cell is missing is no hit. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 
+`stage_with_inputs` also flattens the short cell name choices in
+`StageInputs.bindings` with those of consumed artifacts. When the host supplies
+`Current.cell_scope`, staged and stored candidates must still select every
+recorded target. `CellScope` combines live and stored declarations, trying a
+unique closest module, project and SDK match in order. A missing, ambiguous
+or changed choice is a miss. A session without the host namespace checks
+revisions only; it does not infer which Python modules are live.
+
 **Staging**:
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
 revision `meta` produced (`Output::Cell`, `CrossSection` or `Materializer`) and

@@ -77,6 +77,11 @@ Table shape:
   current version. The library
   stream version defaults to 600 when a store never recorded one, so a freshly
   authored store exports a valid GDS header.
+  The meta table also indexes primitive cell names for replaying a
+  short-name decision: `C` plus the leaf hash and factory id (big-endian)
+  maps to the full name. `cells_named` checks the leaf in the returned
+  names, so a hash collision cannot add a candidate. The index changes
+  atomically with factory writes, kind changes and deletions.
 - `parents` — the reverse-reference index: child name → set of parent names.
 - `documents` — opaque named blobs, read and written whole
   ([`Session::document`], [`WriteTxn::put_document`], `delete_document`,
@@ -113,7 +118,8 @@ Table shape:
   version (the store format version is the single compatibility gate).
 - `artifacts` — key is the artifact id (big-endian `u64`); value is a
   `postcard`-encoded `Artifact { factory, revision, context, params, consumed,
-  inputs, extra, payload }` — a factory's immutable result with its provenance,
+  inputs, extra, bindings, payload, circuit }` — a factory's immutable result
+  with its provenance, including short-name selections (format 62),
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells

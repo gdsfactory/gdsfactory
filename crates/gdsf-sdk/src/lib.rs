@@ -51,6 +51,9 @@ pub mod klayout_sync;
 mod materialization;
 mod placement;
 pub mod process;
+mod selection;
+use gdsf_types::CellBinding;
+pub use selection::CellScope;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod python;
 pub use materialization::RouteMaterializationRequest;
@@ -218,6 +221,8 @@ pub enum RouteMaterialization {
 ///
 #[derive(Clone, Debug, PartialEq)]
 pub struct Current {
+    /// When supplied, replay short cell names against this host's namespace.
+    pub cell_scope: Option<CellScope>,
     /// The fingerprints the caller knows, by factory.
     pub revisions: Revisions,
     /// Whether a factory missing from `revisions` resolves to its latest
@@ -235,6 +240,7 @@ pub struct Current {
 impl Default for Current {
     fn default() -> Self {
         Current {
+            cell_scope: None,
             revisions: Revisions::new(),
             fallback_to_latest: true,
             schemas: BTreeMap::new(),
@@ -248,6 +254,7 @@ impl Current {
     #[must_use]
     pub fn declared(revisions: Revisions) -> Self {
         Current {
+            cell_scope: None,
             revisions,
             fallback_to_latest: false,
             schemas: BTreeMap::new(),
@@ -259,6 +266,7 @@ impl Current {
     #[must_use]
     pub fn over_latest(revisions: Revisions) -> Self {
         Current {
+            cell_scope: None,
             revisions,
             fallback_to_latest: true,
             schemas: BTreeMap::new(),
@@ -1367,7 +1375,11 @@ impl Session<'_> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     pub fn cell_factories(&self, name: &str) -> Result<Vec<String>, SdkError> {
-        self.factories_named(name, DefinitionKind::Primitive)
+        if name.contains('.') {
+            self.factories_named(name, DefinitionKind::Primitive)
+        } else {
+            Ok(self.inner.cells_named(name)?)
+        }
     }
 
     /// The **cross-section** factories matching `name`: the name itself when fully qualified and a cross-section factory,
@@ -1789,8 +1801,34 @@ impl Session<'_> {
         consumed: &[CellKey],
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
+        self.stage_with_inputs(
+            build,
+            meta,
+            params,
+            output,
+            StageInputs {
+                consumed,
+                ..StageInputs::default()
+            },
+            in_memory,
+        )
+    }
+
+    /// Like [`Self::stage`], with the name bindings observed by the body.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::stage`].
+    pub fn stage_with_inputs(
+        &self,
+        build: &mut Build,
+        meta: &DefinitionMeta,
+        params: &Params,
+        output: Output,
+        inputs: StageInputs<'_>,
+        in_memory: &std::collections::HashMap<String, Cell>,
+    ) -> Result<CellKey, SdkError> {
         self.resolver()
-            .stage(build, meta, params, output, consumed, in_memory)
+            .stage(build, meta, params, output, inputs, in_memory)
     }
 
     /// Flattens `component`: bakes each referenced child's geometry in and
@@ -3565,6 +3603,7 @@ impl Session<'_> {
 /// What resolution reads: a session's snapshot, or a write transaction's own
 /// view, so a transaction can stage and publish in one go.
 trait Reads {
+    fn cells_named(&self, name: &str) -> Result<Vec<String>, DbError>;
     fn factory(&self, id: DefinitionId) -> Result<Option<FactoryRecord>, DbError>;
     fn revision(
         &self,
@@ -3579,6 +3618,9 @@ trait Reads {
 macro_rules! impl_reads {
     ($ty:ty) => {
         impl Reads for $ty {
+            fn cells_named(&self, name: &str) -> Result<Vec<String>, DbError> {
+                <$ty>::cells_named(self, name)
+            }
             fn factory(&self, id: DefinitionId) -> Result<Option<FactoryRecord>, DbError> {
                 <$ty>::factory(self, id)
             }
@@ -3608,6 +3650,15 @@ macro_rules! impl_reads {
 
 impl_reads!(gdsf_db::Session<'_>);
 impl_reads!(gdsf_db::WriteTxn<'_>);
+
+/// Inputs observed during the execution of one factory body.
+#[derive(Default)]
+pub struct StageInputs<'a> {
+    /// Artifacts whose values were used, including non-placement reads.
+    pub consumed: &'a [CellKey],
+    /// Short cell names resolved during this call.
+    pub bindings: &'a [CellBinding],
+}
 
 /// Resolution and staging over a [`Reads`], against a [`Current`].
 struct Resolver<'a, R: Reads> {
@@ -3721,6 +3772,15 @@ impl<R: Reads> Resolver<'_, R> {
                 return Ok(false);
             }
         }
+        if let Some(scope) = &self.current.cell_scope {
+            for binding in &artifact.bindings {
+                let name = gdsf_types::conventions::leaf(&binding.target);
+                let candidates = self.reads.cells_named(name)?;
+                if scope.select(name, &binding.caller, candidates).as_ref() != Ok(&binding.target) {
+                    return Ok(false);
+                }
+            }
+        }
         Ok(true)
     }
 
@@ -3805,9 +3865,10 @@ impl<R: Reads> Resolver<'_, R> {
         meta: &DefinitionMeta,
         params: &Params,
         output: Output,
-        consumed: &[CellKey],
+        inputs: StageInputs<'_>,
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
+        let StageInputs { consumed, bindings } = inputs;
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
@@ -3853,11 +3914,14 @@ impl<R: Reads> Resolver<'_, R> {
         let consumed: Vec<CellKey> = consumed.into_iter().collect();
         extra.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
         extra.dedup();
+        let mut bindings: BTreeSet<_> = bindings.iter().cloned().collect();
         let mut children: Vec<Vec<(DefinitionId, CodeHash)>> = vec![extra.clone()];
         for id in &consumed {
             if let Some(staged) = build.get(*id) {
+                bindings.extend(staged.artifact.bindings.iter().cloned());
                 children.push(staged.artifact.inputs.clone());
             } else if let Some(artifact) = self.reads.artifact(*id)? {
+                bindings.extend(artifact.bindings);
                 children.push(artifact.inputs);
             }
         }
@@ -3882,6 +3946,7 @@ impl<R: Reads> Resolver<'_, R> {
             consumed,
             inputs,
             extra,
+            bindings: bindings.into_iter().collect(),
             payload,
             circuit,
         };
@@ -4335,7 +4400,7 @@ impl Transaction<'_> {
             &meta,
             params,
             Output::Cell(cell.clone()),
-            &[],
+            StageInputs::default(),
             &std::collections::HashMap::new(),
         )?;
         self.publish(&build)?;
@@ -4387,7 +4452,10 @@ impl Transaction<'_> {
             &meta,
             params,
             Output::Realized(cell.clone(), recorded),
-            consumed,
+            StageInputs {
+                consumed,
+                ..StageInputs::default()
+            },
             &std::collections::HashMap::new(),
         )?;
         self.publish(&build)?;
