@@ -1363,7 +1363,12 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
 (`get_default_bend`) reads the cross-section's domain: an electrical one takes
-`wire_corner`.
+`wire_corner`. Wire corners resolve the default `metal_routing` by name
+in the build's process only when needed. A complete layer/width pair
+needs no default; partial overrides, wire corners and taper helpers read
+the first designated core, not necessarily band zero. Straight metal
+heaters also take profile names as defaults and only resolve the undercut
+profile for an undercut heater. The via stack is a separate cell spec.
 `gf._context.context_id()` is the id of the stored
 `Context` — a content hash of the process binding — handed to the store as
 the **implicit argument** of every `lookup`/`stage`, so the artifact's
