@@ -79,15 +79,15 @@ def straight_heater_metal_simple(
     for port in east.ports:
         c.add_port("r_" + port.name, port=port, port_type="electrical")
     heater = core(heater_cross_section)[1]
-    # The taper starts at the via stack's port width, as gdsfactory9's does:
-    # a PDK's via stack may have ports narrower than its body.
-    width1 = via.ports["e1"].width
     if heater_taper_length:
+        # The taper starts at the port it meets, as gdsfactory9's does: a PDK's
+        # via stack may have ports narrower than its body, and the two stacks
+        # need not agree.
         (
             c
             << gf.get_cell(taper)(
                 length=heater_taper_length,
-                width1=width1,
+                width1=west["e3"].width,
                 width2=heater,
                 cross_section=heater_cross_section,
                 port_types=("electrical", "electrical"),
@@ -97,7 +97,7 @@ def straight_heater_metal_simple(
             c
             << gf.get_cell(taper)(
                 length=heater_taper_length,
-                width1=width1,
+                width1=east["e1"].width,
                 width2=heater,
                 cross_section=heater_cross_section,
                 port_types=("electrical", "electrical"),
@@ -230,14 +230,14 @@ def straight_heater_metal_undercut(
             if orientation < 0 or port.orientation == orientation:
                 c.add_port(prefix + port.name, port=port, port_type="electrical")
     heater = core(cross_section_heater)[1]
-    # The via stack is the caller's, so the taper starts at its port width, as
-    # gdsfactory9's does: a PDK's via stack may have ports narrower than its body.
-    width1 = west["e3"].width
+    # The via stack is the caller's, so each taper starts at the port it meets,
+    # as gdsfactory9's does: a PDK's via stack may have ports narrower than its
+    # body, and the two stacks need not agree.
     (
         c
         << gf.get_cell(taper)(
             length=heater_taper_length,
-            width1=width1,
+            width1=west["e3"].width,
             width2=heater,
             cross_section=cross_section_heater,
             port_types=("electrical", "electrical"),
@@ -247,7 +247,7 @@ def straight_heater_metal_undercut(
         c
         << gf.get_cell(taper)(
             length=heater_taper_length,
-            width1=width1,
+            width1=east["e1"].width,
             width2=heater,
             cross_section=cross_section_heater,
             port_types=("electrical", "electrical"),
