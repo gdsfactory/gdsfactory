@@ -43,6 +43,16 @@ def implicit():
     return c
 
 @gf.cell
+def explicit_dict():
+    c = gf.Component()
+    c << gf.c.text_rectangular_multi_layer(
+        text="a",
+        layers=((1, 0),),
+        text_factory={"function": "text_rectangular", "settings": {"size": 10.0}},
+    )
+    return c
+
+@gf.cell
 def literal():
     c = gf.Component()
     c << gf.c.text_rectangular(text="text_rectangular", layer=(1, 0))
@@ -59,6 +69,7 @@ def marked(c):
     return (8, 0) in c.get_polygons_points(by="tuple")
 
 assert marked(labels.explicit()), "an explicit name resolves to the project's cell"
+assert marked(labels.explicit_dict()), "a dict spec's name resolves there too"
 assert not marked(labels.implicit()), "a default still resolves to the SDK's cell"
 assert not marked(labels.literal()), "a plain string parameter is not a cell name"
 pad = gf.c.pad(size=(31, 12), layer=(7, 0))

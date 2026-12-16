@@ -14,7 +14,7 @@ import os
 import sys
 import warnings
 import weakref
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from types import FunctionType
 from typing import Annotated, ParamSpec, Protocol, TypedDict, Unpack, cast, overload
 
@@ -557,9 +557,10 @@ def _caller_names(
     calling cell, as any name that cell writes itself. Inside the SDK cell's
     body it would resolve closest to the SDK instead, and silently pick the
     SDK's cell over the project's own. Only explicit arguments to cell-spec
-    parameters are affected; defaults and the names an SDK body writes keep
-    resolving next to the SDK. A name that resolves to the SDK is left as is;
-    one that resolves to the project is passed as the project's factory.
+    parameters are affected, a dict spec's `component`/`function` name included;
+    defaults and the names an SDK body writes keep resolving next to the SDK. A
+    name that resolves to the SDK is left as is; one that resolves to the project
+    is passed as the project's factory.
     """
     from gdsfactory._context import _BUILD
 
@@ -573,6 +574,14 @@ def _caller_names(
     from gdsfactory.pdk import _resolve_factory
 
     def qualify(value: object) -> object:
+        if isinstance(value, Mapping):
+            # A dict spec names its cell under `component`/`function`; the
+            # entries under `settings` are that cell's parameters, not names.
+            named = dict(value)
+            for key in ("component", "function"):
+                if key in named:
+                    named[key] = qualify(named[key])
+            return named
         if not isinstance(value, str) or not value or "." in value:
             return value
         try:
