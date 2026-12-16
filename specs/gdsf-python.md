@@ -302,7 +302,12 @@ converts microns to database units and back, and holds no geometry logic:
   `Port(name=…, center=…, orientation=…, width=…, layer=…)` or with
   `cross_section=…` — to hand to a router; it is **immutable** (no setters;
   `moved()`/`flipped()` return new ports) and carries no component and no net,
-  unlike `add_port(port=ref["o2"])`.
+  unlike `add_port(port=ref["o2"])`. `Port(port=p)` inherits the source
+  center (including off-grid coordinates), heading and mirror. A supplied
+  center or orientation overrides just that part, including an explicit
+  zero. Without a source the defaults are the origin and zero degrees.
+  `p.moved(dx, dy)` preserves a live off-grid center across translations;
+  it does not snap each displacement to the project grid.
   There is no `port_specs()`; the contract is derived from the ports.
 - `bbox` — `((xmin, ymin), (xmax, ymax))` in microns, zeros when there is no
   geometry; `xmin`, `ymin`, `xmax`, `ymax`, `xsize`, `ysize`, and the centre

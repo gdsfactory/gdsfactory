@@ -3089,6 +3089,14 @@ enum PortOrigin {
     },
 }
 
+/// Keep the unsnapped point on a live view, just as on a builder port.
+fn off_grid_center(center: (f64, f64), position: [i32; 2]) -> Option<[f64; 2]> {
+    let exact = dbu_f(center);
+    ((exact[0] - f64::from(position[0])).abs() > 1e-9
+        || (exact[1] - f64::from(position[1])).abs() > 1e-9)
+        .then_some(exact)
+}
+
 #[pymethods]
 impl PortView {
     /// A detached `Port`, as gdsfactory9's `kfactory.DPort`: gdsfactory10's ports are
@@ -3099,13 +3107,15 @@ impl PortView {
     /// Its `domain` follows `cross_section` (or the copied `port`), unless
     /// `port_type` or `domain` set it; `info` is free-form metadata.
     ///
-    #[pyo3(signature = (name = None, *, center = (0.0, 0.0), width = None, orientation = 0.0, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
+    /// An omitted center or orientation inherits the source port's value,
+    /// defaulting to the origin and zero degrees without a source.
+    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
-        center: (f64, f64),
+        center: Option<(f64, f64)>,
         width: Option<f64>,
-        orientation: f64,
+        orientation: Option<f64>,
         layer: Option<Layer>,
         port_type: Option<String>,
         cross_section: Option<PyRef<CrossSection>>,
@@ -3161,20 +3171,21 @@ impl PortView {
                 (cross_section_domain(&reference), info)
             }
         };
-        let position = dbu_point("port center", center)?;
-        let exact_dbu = dbu_f(center);
-        let exact = ((exact_dbu[0] - f64::from(position[0])).abs() > 1e-9
-            || (exact_dbu[1] - f64::from(position[1])).abs() > 1e-9)
-            .then_some(exact_dbu);
+        let (position, exact) = if let Some(center) = center {
+            let position = dbu_point("port center", center)?;
+            (position, off_grid_center(center, position))
+        } else {
+            copied.map_or(([0, 0], None), |p| (p.position, p.exact))
+        };
         let mut inner = gdsf_sdk::Port {
             name,
             position,
             exact,
-            angle: orientation,
+            angle: orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
             cross_section: reference,
             domain: inherited,
             info: info.unwrap_or(inherited_info),
-            mirror: false,
+            mirror: copied.is_some_and(|p| p.mirror),
         };
         if let Some(port_type) = port_type.as_deref() {
             inner.set_port_type(port_type);
@@ -3340,8 +3351,9 @@ impl PortView {
         // its `base`: `array()` promotes a reference's ports once per element,
         // and `add_port(name, port=...)` records the link only because the copy
         // still knows the reference it came from.
-        port.inner.position = [dbu_of("dx", self.x() + dx)?, dbu_of("dy", self.y() + dy)?];
-        port.inner.exact = None;
+        let center = (self.x() + dx, self.y() + dy);
+        port.inner.position = [dbu_of("dx", center.0)?, dbu_of("dy", center.1)?];
+        port.inner.exact = off_grid_center(center, port.inner.position);
         Ok(port)
     }
 
