@@ -61,6 +61,8 @@ fn fracture_into(ring: Vec<Point>, limit: usize, depth: u32, out: &mut Vec<Vec<P
 /// smaller than the ring.
 #[allow(clippy::type_complexity)]
 fn best_cut(ring: &[Point]) -> Option<(Option<Vec<Point>>, Option<Vec<Point>>)> {
+    let has_duplicates = ring.windows(2).any(|pair| pair[0] == pair[1])
+        || (ring.len() > 1 && ring[0] == ring[ring.len() - 1]);
     let mut best: Option<(usize, (Option<Vec<Point>>, Option<Vec<Point>>))> = None;
     for axis in 0..2 {
         let mut coords: Vec<i32> = ring.iter().map(|point| point[axis]).collect();
@@ -72,6 +74,24 @@ fn best_cut(ring: &[Point]) -> Option<(Option<Vec<Point>>, Option<Vec<Point>>)> 
         for at in [coords.len() / 2, coords.len() / 4, 3 * coords.len() / 4] {
             // A cut strictly inside the extent, so each side loses vertices.
             let cut = coords[at.clamp(1, coords.len() - 2)];
+            if !has_duplicates {
+                let below = ring
+                    .iter()
+                    .map(|point| usize::from(point[axis] < cut))
+                    .sum::<usize>();
+                let above = ring
+                    .iter()
+                    .map(|point| usize::from(point[axis] > cut))
+                    .sum::<usize>();
+                // A side with one strict vertex can still clip away entirely.
+                let bound =
+                    (if below > 1 { below } else { 0 }).max(if above > 1 { above } else { 0 });
+                let competitive =
+                    bound < ring.len() && best.as_ref().is_none_or(|(size, _)| bound < *size);
+                if !competitive {
+                    continue;
+                }
+            }
             let low = clip(ring, axis, cut, Side::Low);
             let high = clip(ring, axis, cut, Side::High);
             let size = low
