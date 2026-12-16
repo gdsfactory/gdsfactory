@@ -5357,6 +5357,7 @@ fn declared_current() -> Current {
 #[derive(Default)]
 struct Building {
     depth: usize,
+    bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
     /// The store's shared build lock, held by the outermost call until it
     /// has published, so a cleanup cannot remove what the build consumed.
@@ -5669,9 +5670,16 @@ impl Session {
         // resolves: a flavor's cells never see another's.
         //
         own.context = ContextId(context);
+        own.factory_scope = Some(current::factory_scope());
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
+    }
+
+    fn record_binding(&self, binding: gdsf_sdk::gdsf_types::NameBinding) {
+        if let Some(frame) = self.building().bindings.last_mut() {
+            frame.push(binding);
+        }
     }
 
     fn lookup_hit(
@@ -5705,13 +5713,21 @@ impl Session {
         let consumed: Vec<CellKey> = consumed.into_iter().map(CellKey).collect();
         let session = self.session_for(name, code_hash, context)?;
         let mut building = self.building();
+        let bindings = building
+            .bindings
+            .last_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
         let id = session
-            .stage(
+            .stage_with_inputs(
                 &mut building.build,
                 &meta,
                 &params_from(params),
                 output,
-                &consumed,
+                gdsf_sdk::StageInputs {
+                    consumed: &consumed,
+                    bindings: &bindings,
+                },
                 &in_memory,
             )
             .map_err(to_py)?;
@@ -6143,6 +6159,7 @@ impl Session {
             }
         }
         building.depth += 1;
+        building.bindings.push(Vec::new());
         Ok(())
     }
 
@@ -6155,6 +6172,12 @@ impl Session {
     fn exit(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
         building.depth = building.depth.saturating_sub(1);
+        if let Some(unpublished) = building.bindings.pop() {
+            // A caller may catch a failed build and return a fallback.
+            if let Some(parent) = building.bindings.last_mut() {
+                parent.extend(unpublished);
+            }
+        }
         if building.depth > 0 {
             return Ok(());
         }
