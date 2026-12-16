@@ -918,6 +918,7 @@ dependencies = [
  "gdsii",
  "geo",
  "getrandom 0.2.17",
+ "i_overlay",
  "include_dir",
  "miniz_oxide 0.8.9",
  "roxmltree 0.20.0",

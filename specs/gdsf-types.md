@@ -25,8 +25,14 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
-  the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  the SDK). The union fold and binary set operations select the working
+  grid per overlay: below a joint span of 2²⁹ database units on both axes
+  they use geo's default engine; otherwise they use the same i_overlay
+  backend with i64 coordinates. The extra precision keeps a distant
+  feature from coarsening the grid enough to erase a one-unit edge. Grid
+  winding uses i128 accumulation. This does not change buffer distances or
+  promise exact rational intersection coordinates.
+  `gdsf-sdk::boolean` adds the component API on top and re-exports this.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
