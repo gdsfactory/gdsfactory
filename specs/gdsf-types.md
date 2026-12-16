@@ -25,8 +25,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
-  the SDK). The union fold and binary set operations select the working
-  grid per overlay: below a joint span of 2²⁹ database units on both axes
+  the SDK). The union fold, binary set operations and both the initial
+  merge and outline of a buffer select the working grid per operation:
+  below a joint span of 2²⁹ database units on both axes
   they use geo's default engine; otherwise they use the same i_overlay
   backend with i64 coordinates. The extra precision keeps a distant
   feature from coarsening the grid enough to erase a one-unit edge. Grid
