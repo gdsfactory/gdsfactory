@@ -63,15 +63,16 @@ def _resolve_cell_name(name: str) -> str:
     return qualified
 
 
-def _resolve_cross_section_name(name: str) -> str:
+def _resolve_cross_section_name(name: str, prefix: str | None = None) -> str:
     """The fully qualified name a cross-section `name` stands for, as the
     extension resolves it: itself
     when it has a dot, else the one cross-section factory with that leaf, the
-    store's and this process's, preferring the open project's package; a name
+    store's and this process's, restricted to the supplied package prefix
+    or otherwise preferring the open project's package; a name
     nothing matches comes back unchanged, for the caller's library fallback.
 
     """
-    return _gdsf.resolve_cross_section_name(name)
+    return _gdsf.resolve_cross_section_name(name, prefix)
 
 
 def _overrides(values: dict[str, object]) -> dict[str, object] | None:

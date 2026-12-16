@@ -464,33 +464,48 @@ pub(crate) fn resolve_cell_name(
 
 /// The qualified name a cross-section `name` stands for:
 /// itself when it has a dot, else the one cross-section factory with that leaf,
-/// the store's and this process's, preferring the open project's package. A
-/// name nothing matches comes back unchanged.
+/// the store's and this process's. A PDK prefix restricts the search to
+/// that package; an unscoped lookup prefers the open project's package.
+/// A name nothing matches comes back unchanged for the library fallback.
 #[pyfunction]
-pub(crate) fn resolve_cross_section_name(py: Python<'_>, name: &str) -> String {
+#[pyo3(signature = (name, prefix = None))]
+pub(crate) fn resolve_cross_section_name(
+    py: Python<'_>,
+    name: &str,
+    prefix: Option<&str>,
+) -> PyResult<String> {
     if name.contains('.') {
-        return name.to_owned();
+        return Ok(name.to_owned());
     }
-    let mut candidates = session_call(py, |session| session.cross_section_factories(name))
-        .ok()
-        .flatten()
-        .unwrap_or_default();
+    let mut candidates =
+        session_call(py, |session| session.cross_section_factories(name))?.unwrap_or_default();
     for qualified in factory_names(Some("xsection")) {
         if leaf(&qualified) == name && !candidates.contains(&qualified) {
             candidates.push(qualified);
         }
     }
+    if let Some(prefix) = prefix.filter(|prefix| !prefix.is_empty()) {
+        let package = format!("{prefix}.");
+        candidates.retain(|qualified| qualified.starts_with(&package));
+        if candidates.len() > 1 {
+            candidates.sort();
+            return Err(PyValueError::new_err(format!(
+                "{name:?} is ambiguous: {}",
+                candidates.join(", ")
+            )));
+        }
+    }
     if candidates.is_empty() {
-        return name.to_owned();
+        return Ok(name.to_owned());
     }
     candidates.sort();
     if candidates.len() > 1 {
         let preferred = project_candidates(&candidates);
         if preferred.len() == 1 {
-            return preferred[0].clone();
+            return Ok(preferred[0].clone());
         }
     }
-    candidates[0].clone()
+    Ok(candidates.remove(0))
 }
 
 /// The callable a qualified `name` names: this process's wrapper, else the
