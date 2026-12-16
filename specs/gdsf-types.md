@@ -757,7 +757,10 @@ them with `gdsii::writer::GdsWriter`:
   `META('kfactory:info')=…` entry, its `META('kfactory:ports:<n>')=…` entries,
   and — for a cell named in `GdsWriteOptions::settings` — a
   `META('kfactory:settings')=…` entry, so a GDS round-trip carries the metadata
-  and gdsfactory/KLayout can read it. `settings` are empty by default: the store
+  and gdsfactory/KLayout can read it. Each entry on that reference gets a
+  distinct property attribute, numbered from zero: KLayout keeps only the
+  last value for a repeated attribute. More than 32,768 entries on a single
+  cell is an export error. `settings` are empty by default: the store
   keeps none, so the caller that has them (the Python `write_gds`, from the
   component's frozen `settings`) supplies them. `metadata:
   false` writes a geometry-only file.

@@ -208,6 +208,44 @@ fn property_values(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
+fn context_properties_have_distinct_attributes_on_one_reference() {
+    use gdsii::parser::{GdsEvent, GdsParser};
+
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("length".into(), InfoValue::Float(2.0));
+    let fixture = include_bytes!("fixtures/gdsfactory9_two_ports.gds");
+    let imported = ingest(fixture).unwrap();
+    child.ports = imported
+        .cells()
+        .iter()
+        .find(|c| c.name == "two_ports")
+        .unwrap()
+        .ports
+        .clone();
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+    let options = GdsWriteOptions {
+        settings: std::collections::BTreeMap::from([("child".to_owned(), Params::new())]),
+        ..GdsWriteOptions::default()
+    };
+    let bytes = to_gds_with_options(&library, &options).unwrap();
+
+    // Readers key properties by attribute. Our own ingest iterates all
+    // records, so a native round trip alone would miss an overwrite.
+    let mut attributes = std::collections::BTreeSet::new();
+    for event in GdsParser::new(&bytes) {
+        if let GdsEvent::Property(property) = event.unwrap() {
+            assert!(
+                attributes.insert(property.attr),
+                "duplicate attribute {}",
+                property.attr
+            );
+        }
+    }
+    assert_eq!(attributes.len(), 4);
+}
+
+#[test]
 fn to_gds_writes_cell_settings() {
     let mut params = Params::new();
     params.set("width", ParamValue::Float(2.0));
