@@ -29,6 +29,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   contained and disjoint; an envelope index narrows the intersection tests.
   Low-level file libraries retain their original walks. SDK admission resolves
   non-simple walks independently with non-zero fill, not by nesting siblings.
+  For a retraced walk, repeated vertices close cycles. The importer removes
+  opposite bridge edges and collinear landings, accepting an owner only if
+  its openings validate and its directed boundary matches the walk. This
+  avoids quantizing wide, already integral coordinates in an overlay.
+  More general intersections still go through non-zero overlay.
 - `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
   retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over

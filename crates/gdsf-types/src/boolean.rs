@@ -403,6 +403,84 @@ fn simple_walk(g: &Contours) -> bool {
     true
 }
 
+/// A retraced bridge is a pair of opposite edges, not an intersection
+/// to compute. Peel off closed cycles as vertices repeat, including when
+/// the file starts on a hole or deep in a bridge tree. On wide layouts even
+/// a no-op floating overlay can move integer vertices by several DBUs.
+///
+/// Only accept one simple owner with strictly contained, disjoint cuts and
+/// the same directed boundary as the file. In particular, same-winding
+/// nested loops are not holes. Other walks still need nonzero fill.
+fn unbridge(g: &Contours) -> Option<Contours> {
+    use std::collections::HashMap;
+    let exterior = g.exterior();
+    let points = exterior.points();
+    if points.first() != points.last() {
+        return None;
+    }
+    let mut path = Ring::new();
+    let mut positions = HashMap::new();
+    let mut cycles = Vec::new();
+    for &p in points {
+        if let Some(&start) = positions.get(&p) {
+            let mut ring = path.split_off(start + 1);
+            for v in &ring {
+                positions.remove(v);
+            }
+            // A duplicate point or a direct out-and-back.
+            if ring.len() < 2 {
+                continue;
+            }
+            ring.push(p);
+            // Strip collinear bridge landings, but never a reversal.
+            let mut clean = Ring::new();
+            for (i, &b) in ring.iter().enumerate() {
+                let a = ring[(i + ring.len() - 1) % ring.len()];
+                let c = ring[(i + 1) % ring.len()];
+                let delta = |p: [i32; 2], j: usize| i128::from(p[j]) - i128::from(b[j]);
+                if ((a < b && b < c) || (c < b && b < a))
+                    && delta(a, 0) * delta(c, 1) == delta(a, 1) * delta(c, 0)
+                {
+                    continue;
+                }
+                clean.push(b);
+            }
+            if clean.len() < 3 {
+                return None;
+            }
+            clean.push(clean[0]);
+            cycles.push(clean);
+        } else {
+            positions.insert(p, path.len());
+            path.push(p);
+        }
+    }
+    if path.len() != 1 || cycles.len() < 2 {
+        return None;
+    }
+    let owner = cycles
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, r)| {
+            crate::Contour {
+                xy: r.as_flattened(),
+                exact: None,
+            }
+            .twice_area()
+            .abs()
+        })?
+        .0;
+    cycles.swap(0, owner);
+    let result = Contours::checked(
+        cycles
+            .into_iter()
+            .map(|r| r.into_iter().map(|p| p.map(f64::from)).collect())
+            .collect(),
+    )
+    .ok()?;
+    certificate::preserves(&result, &[points.to_vec()]).then_some(result)
+}
+
 /// Resolve each non-simple file walk independently, never grouping unrelated
 /// elements by layer or winding. Untouched low-level libraries keep their walks.
 pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
@@ -410,8 +488,10 @@ pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
     for (index, element) in cell.elements.iter().enumerate() {
         if let Element::Boundary(b) = element {
             if b.geometry.hole_count() == 0 && !simple_walk(&b.geometry) {
-                let p = polygon(&b.geometry, false);
-                let pieces = material(union_all(&[p]), false);
+                let pieces = match unbridge(&b.geometry) {
+                    Some(owner) => vec![owner],
+                    None => material(union_all(&[polygon(&b.geometry, false)]), false),
+                };
                 if pieces.is_empty() {
                     return Err(format!(
                         "cell {:?}, element {index}: empty or invalid boundary",
@@ -639,6 +719,42 @@ mod tests {
                 ]
             })
             .collect()
+    }
+
+    #[test]
+    fn unbridge_is_independent_of_start_vertex_and_winding() {
+        let mut walk = vec![
+            [0, 0],
+            [0, 3],
+            [3, 3],
+            [7, 3],
+            [7, 7],
+            [3, 7],
+            [3, 3],
+            [0, 3],
+            [0, 10],
+            [10, 10],
+            [10, 0],
+        ];
+        for _ in 0..2 {
+            for _ in 0..walk.len() {
+                let mut closed = walk.clone();
+                closed.push(walk[0]);
+                let g = Contours::from(closed.into_iter().flatten().collect::<Vec<_>>());
+                let owner = unbridge(&g).unwrap();
+                assert_eq!(owner.hole_count(), 1);
+                assert_eq!(owner.twice_area(), 168);
+                assert_eq!(owner.exterior().points().len(), 5);
+                walk.rotate_left(1);
+            }
+            walk.reverse();
+        }
+        walk[2..7].reverse();
+        walk.push(walk[0]);
+        assert!(unbridge(&Contours::from(
+            walk.into_iter().flatten().collect::<Vec<_>>()
+        ))
+        .is_none());
     }
 
     #[test]

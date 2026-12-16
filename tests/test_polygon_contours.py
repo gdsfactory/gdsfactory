@@ -150,6 +150,46 @@ def test_grid_contact_collapse_and_split(
     assert min(x for x, _ in original.holes[0]) == pytest.approx(left)
 
 
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+def test_wide_import_does_not_requantize_a_bridged_hole(
+    tmp_path: Path, suffix: str
+) -> None:
+    c = gf.Component()
+    hull = [(0, 0), (2_000_000_000, 0), (2_000_000_000, 10_000), (0, 10_000)]
+    cut = [(1111, 123), (1_999_999_901, 4444), (6666, 8888)]
+    c.add_polygon(gf.kdb.Polygon(hull), L, holes=[gf.kdb.Polygon(cut)])
+    path = tmp_path / f"wide.{suffix}"
+    c.write(path, with_metadata=False)
+    (p,) = gf.Component.read(path).polygon_contours(L)
+
+    def dbu(ring: tuple[tuple[float, float], ...]) -> set[tuple[int, int]]:
+        return {(round(x * 1000), round(y * 1000)) for x, y in ring}
+
+    assert dbu(p.exterior) == set(hull)
+    assert len(p.holes) == 1
+    assert dbu(p.holes[0]) == set(cut)
+
+
+def test_magnification_recovers_a_sub_grid_opening_after_a_preview() -> None:
+    c = gf.Component()
+    c.add_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        L,
+        holes=[[(1.9999, 2), (2.0001, 2), (2.0001, 8), (1.9999, 8)]],
+    )
+    assert not c.polygon_contours(L)[0].holes
+    assert len(c.polygon_contours(L, exact=True)[0].holes) == 1
+    mid = gf.Component()
+    mid.add_ref_off_grid(c, 0.0004, 0, angle=90, reflection=True)
+    top = gf.Component()
+    top.add_ref_off_grid(mid, angle=-90, mag=10)
+    top.flatten()
+    (p,) = top.polygon_contours(L)
+    (hole,) = p.holes
+    # The composed transform is (10x, -10y - 0.004).
+    assert set(hole) == {(x, y) for x in (19.999, 20.001) for y in (-80.004, -20.004)}
+
+
 def test_reopen_reads_native_contours_without_rerunning_factory(tmp_path: Path) -> None:
     source = tmp_path / "plate.py"
     source.write_text(
