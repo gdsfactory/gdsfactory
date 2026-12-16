@@ -1898,6 +1898,13 @@ such layer), and a callable that draws nothing disables the labels. A
 connection moves the source array or instance until that element meets the
 destination.
 
+`add_pin_path` writes a directed, width-bearing path from inside to outside,
+not just its rectangular footprint. Polygon queries still see its stroke.
+`add_ports_from_siepic_pins` reconstructs the midpoint, width and heading
+of each path, including diagonal directions, using the requested port type.
+A matching same-name port already present from metadata retains its profile;
+a conflicting marker or directionless path raises `ValueError`.
+
 `add_ports_from_markers_center`, `add_ports_from_markers_inside` (`center` with
 `inside=True`) and `add_ports_from_boxes` run gdsfactory 9.51's algorithm on
 the pin-layer markers of the flattened hierarchy. A marker flush (within
