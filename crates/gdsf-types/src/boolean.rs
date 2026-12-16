@@ -11,6 +11,8 @@
 //! `gdsf-sdk::boolean`, which re-exports this module.
 //!
 
+mod rectangles;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Boundary, Element};
@@ -389,7 +391,16 @@ fn from_multi(multi: MultiPolygon<f64>) -> Vec<Ring> {
 /// triangle per three vertices. `None` when no bridge is found, so the caller
 /// triangulates.
 fn link_holes(exterior: &Ring, holes: &[Ring]) -> Option<Ring> {
-    let mut contour = positive(exterior);
+    let contour = positive(exterior);
+    if holes.len() > 1 {
+        if let Some(linked) = rectangles::link(&contour, holes) {
+            return Some(linked);
+        }
+    }
+    link_holes_general(contour, holes)
+}
+
+fn link_holes_general(mut contour: Ring, holes: &[Ring]) -> Option<Ring> {
     if contour.len() < 3 {
         return None;
     }
@@ -595,6 +606,11 @@ fn from_multi_exact(multi: MultiPolygon<f64>) -> Vec<Vec<[f64; 2]>> {
 
 fn link_holes_exact(exterior: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Option<Vec<[f64; 2]>> {
     let mut contour = positive_exact(exterior);
+    if holes.len() > 1 {
+        if let Some(linked) = rectangles::link(&contour, holes) {
+            return Some(linked);
+        }
+    }
     if contour.len() < 3 {
         return None;
     }

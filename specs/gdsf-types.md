@@ -26,7 +26,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. For a rectangle perforated by disjoint rectangular holes, a vertical
+  sweep finds each hole's nearest bridge to the left and an explicit stack
+  emits the same bridged contour in O(h log h) time for h holes. This applies
+  to both grid and exact coordinates. Other contours and ambiguous contacts
+  use the general bridge search.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
