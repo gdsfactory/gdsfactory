@@ -120,7 +120,7 @@ fn an_oversized_polygon_is_fractured_to_fit_the_record_limit() {
     assert!(pieces.len() > 1, "{} pieces", pieces.len());
     for piece in &pieces {
         assert!(
-            piece.geometry.exterior().xy.len() / 2 <= 8190,
+            piece.geometry.exterior().xy.len() / 2 <= 4094,
             "{} points",
             piece.geometry.exterior().xy.len() / 2
         );

@@ -7437,6 +7437,7 @@ fn write_gds(
         max_name_length,
         on_name_collision,
         metadata: with_metadata,
+        ..GdsWriteOptions::default()
     };
     let bytes = if is_oasis_path(path, format) {
         to_oasis_with_options(&library, &options)
