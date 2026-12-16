@@ -931,6 +931,14 @@ decorated while no store is open (the presets, imported with `gdsfactory`
 itself) is declared by its first call rather than at import: opening the
 default store then would resolve the project's library mid-import.
 
+For `straight`, `wire_straight` and `straight_all_angle`, a width override
+on a named profile (string or a mapping with `cross_section` and `settings`)
+goes to the factory when it declares `width`, so it can recompute cladding
+and other dependent bands. A realized value, a bound factory reference or
+a profile without a width parameter instead keeps its auxiliary bands and
+changes only the core width. The all-angle variant keeps the requested
+profile and treats its default zero width as no override.
+
 `gf.cross_section.cross_sections` is gdsfactory's registry of decorated
 profile factories as a **read-only view**, not a dict: it reads the
 extension's factory registry (`_gdsf.factory_names("xsection")`), so every
