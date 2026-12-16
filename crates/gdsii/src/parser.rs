@@ -485,6 +485,7 @@ impl<'data> GdsParser<'data> {
         }
     }
 
+    #[inline(always)]
     fn next_record(
         &mut self,
         context: &'static str,
@@ -500,6 +501,7 @@ impl<'data> GdsParser<'data> {
         self.peeked = Some(record);
     }
 
+    #[inline(always)]
     fn expect_record(
         &mut self,
         expected: RecordType,
@@ -701,11 +703,19 @@ impl<'data> GdsParser<'data> {
     }
 
     fn parse_boundary(&mut self) -> Result<GdsEvent<'data>, ParseError> {
-        let (elflags, plex) = self.parse_elflags_plex()?;
-        let layer = extract_i16(
-            &self.expect_record(RecordType::Layer, "Boundary")?.body,
-            RecordType::Layer,
-        )?;
+        let rec = self.next_record("Boundary")?;
+        let (elflags, plex, layer) =
+            if rec.header.record_type() == RecordType::Layer {
+                (None, None, extract_i16(&rec.body, RecordType::Layer)?)
+            } else {
+                self.unpeek(rec);
+                let (elflags, plex) = self.parse_elflags_plex()?;
+                let layer = extract_i16(
+                    &self.expect_record(RecordType::Layer, "Boundary")?.body,
+                    RecordType::Layer,
+                )?;
+                (elflags, plex, layer)
+            };
         let datatype = extract_i16(
             &self.expect_record(RecordType::Datatype, "Boundary")?.body,
             RecordType::Datatype,
