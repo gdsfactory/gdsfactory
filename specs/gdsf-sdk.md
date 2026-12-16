@@ -609,6 +609,25 @@ child invalidates every consumer whose inputs name it.
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
 revision `meta` produced (`Output::Cell`, `CrossSection` or `Materializer`) and
 adds it to the `Build`, returning its id; a cell is renamed `<factory>$<id>`.
+### File-local structures
+
+`Component::read_layout` parses a GDS or OASIS buffer once. The built-in
+`gdsf.builtin.import_cell(source, name)` identifies each structure by the
+BLAKE2b-64 fingerprint of that buffer and its original name. Its decoder
+revision is present even in a strict declared session, its context is zero
+and it consumes the structures it places. Both references and arrays use
+the resulting `factory$key` names, so combining two files never resolves
+a child by an unqualified name from a different file.
+
+Read views share the source hierarchy in memory. The editable root can
+be placed as the original artifact only while its cell value is unchanged;
+a post-processed root follows ordinary anonymous addressing. Reading does
+not publish. `stage_imports` stages the structures children first with
+their consumer. This is separate from bulk `Project::import_gds`, which
+writes plain cells to the project.
+
+### Staging a build
+
 A `Build` (`new`, `is_empty`, `staged`, `get(id)`, `without(ids)` — the build
 less some staged artifacts) is one top-level call's
 unpublished output, children first, as `Staged { id, artifact, cell }` rows; it

@@ -464,6 +464,12 @@ converts microns to database units and back, and holds no geometry logic:
   wrapper from the call; a hand-built or imported cell's is empty. Writing
   raises `TypeError`. `write_gds` writes them into the
   `$$$CONTEXT_INFO$$$` structure as `kfactory:settings`.
+- File readers return editable roots named as in the file. An unchanged
+  imported structure placed in a composition is a built-in
+  `gdsf.builtin.import_cell` instance with `source` and `name` settings.
+  Its `name` is for display; `cell_name()` and the composition's
+  `called_cells()` use the internal identity, including on cache hits.
+  Default GDS/OASIS exports restore the original names where unambiguous.
 - `copy_child_info(child)` — gdsfactory's helper: copies `child`'s `info` keys
   into this component.
 

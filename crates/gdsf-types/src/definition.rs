@@ -162,6 +162,9 @@ impl ParamType {
 /// The reserved definition name of the built-in layer + width cross-section.
 pub const BUILTIN_CROSS_SECTION: &str = "gdsf.builtin.rect";
 
+/// A structure in a layout file, by file digest and original name.
+pub const BUILTIN_IMPORT_CELL: &str = "gdsf.builtin.import_cell";
+
 /// The reserved definition name of an inline (anonymous) cross-section carrying
 /// its full bands, core indices, bend radius, domain and name so a port on a
 /// non-factory profile round-trips losslessly without a store entry.

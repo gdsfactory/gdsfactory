@@ -246,7 +246,13 @@ impl Default for Current {
 impl Current {
     /// Exactly `revisions`, with no fallback: what a Python process declared.
     #[must_use]
-    pub fn declared(revisions: Revisions) -> Self {
+    pub fn declared(mut revisions: Revisions) -> Self {
+        // The built-in decoder is always present, even in a strict
+        // session with no Python declaration for the imported structures.
+        revisions.insert(
+            definition_id(gdsf_types::definition::BUILTIN_IMPORT_CELL),
+            component::import::REVISION,
+        );
         Current {
             revisions,
             fallback_to_latest: false,
