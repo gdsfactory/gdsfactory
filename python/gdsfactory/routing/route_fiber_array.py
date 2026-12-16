@@ -159,10 +159,7 @@ def _route(
     # whether it declares a radius rather than sniffing its name. Planning a 90
     # degree fanout with a radius makes the route take a dogleg where a
     # two-corner Z fits.
-    bend_component = _resolve_bend(bend, cross_section=cross_section)
-    planning_radius = (
-        radius if bend_component.settings.get("radius", None) is not None else 0.0
-    )
+    planning_radius = radius if _takes_radius(bend) else 0.0
     route_bundle(
         component,
         list(ports1),
