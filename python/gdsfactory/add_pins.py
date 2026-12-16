@@ -328,20 +328,9 @@ def add_pin_path(
     cx, cy = port.center
     x0, y0 = cx - ca * pin_length / 2, cy - sa * pin_length / 2
     x1, y1 = cx + ca * pin_length / 2, cy + sa * pin_length / 2
-    half = port.width / 2
-    # A pin is a `width`-wide rectangle along the port direction: drawn as a
-    # polygon so it shows in `get_polygons` (gdsfactory10's reader keeps a `Path` element
-    # as a path, which the polygon reader does not render).
-    px, py = -sa * half, ca * half
-    component.add_polygon(
-        [
-            (x0 + px, y0 + py),
-            (x1 + px, y1 + py),
-            (x1 - px, y1 - py),
-            (x0 - px, y0 - py),
-        ],
-        _layer(component, layer),
-    )
+    # The centerline direction encodes the outward normal. Polygon readers
+    # already stroke paths; a boundary alone would discard that direction.
+    component.add_path(_layer(component, layer), port.width, [(x0, y0), (x1, y1)])
     _add_label(component, str(port.name), port.center, _layer(component, layer_label))
 
 
