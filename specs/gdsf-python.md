@@ -1147,6 +1147,9 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    that made it) whose factory this process now declares at another revision
    is refused (`_refuse_stale_arguments`): the store would resolve its
    reference at the declared revision while the body used the object.
+   The check descends through lists, tuples and dictionary values before
+   lookup. A literal dictionary is not itself a factory reference, even
+   when one of its keys is `kind`.
    `Component.revision` and `CrossSection.revision` are set by the wrapper
    that returned them (0 for one built by hand). It then resolves inside a build
    (`_build`): `Session.enter()`, then `Session.lookup(name, code_hash, params)` — the

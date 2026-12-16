@@ -619,7 +619,10 @@ what it sees in the result: each placed `Sref`/`Aref` target that is an
 artifact (staged or stored) — looking **through** a placed stored cell that is
 not an artifact (a route or imported cell), recursively, to the artifacts it
 places — and the artifact each port's cross-section and each reference
-parameter resolves to. Any placed target that is neither a known artifact
+parameter resolves to. This includes typed cell and cross-section references
+nested in sequence and map values: measuring a supplied part can affect the
+result even if the body neither calls its factory nor places the part.
+Any placed target that is neither a known artifact
 whose cell is held under that name (staged or stored) nor a stored cell — artifact-named (`<name>$<key>`, built against another store) or
 plain-named — is `ForeignReference`, so a result never publishes a dangling
 reference. A reference that

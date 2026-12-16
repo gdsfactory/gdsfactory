@@ -3816,15 +3816,30 @@ impl<R: Reads> Resolver<'_, R> {
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
         let mut extra: Vec<(DefinitionId, CodeHash)> = Vec::new();
-        let mut references: Vec<&Reference> = resolved
-            .iter()
-            .filter_map(|(_, value)| match value {
+        // Containers preserve the reference's call, not its realized revision.
+        // A consumer can measure a nested argument without placing it.
+        fn collect_references<'a>(value: &'a ParamValue, out: &mut Vec<&'a Reference>) {
+            match value {
                 ParamValue::CrossSection(reference) | ParamValue::Cell(reference) => {
-                    Some(reference)
+                    out.push(reference);
                 }
-                _ => None,
-            })
-            .collect();
+                ParamValue::Sequence(items) => {
+                    for item in items {
+                        collect_references(item, out);
+                    }
+                }
+                ParamValue::Map(entries) => {
+                    for item in entries.values() {
+                        collect_references(item, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut references = Vec::new();
+        for (_, value) in resolved.iter() {
+            collect_references(value, &mut references);
+        }
         for id in &consumed {
             if build.get(*id).is_none() && self.reads.artifact(*id)?.is_none() {
                 return Err(SdkError::ForeignReference(format!(

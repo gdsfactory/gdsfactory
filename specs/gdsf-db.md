@@ -117,7 +117,9 @@ Table shape:
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells
-  have none. `context` is the process it was built in.
+  have none. `context` is the process it was built in. Format 63 resets
+  artifacts built without dependencies from structured parameter values;
+  their input lists cannot certify a hit after a nested factory changes.
 - `calls` — key is `(factory id, call key)` (both big-endian `u64`; the call key
   is `gdsf_types::call_key(factory, context, params)`, the call without a
   revision, in its process);
