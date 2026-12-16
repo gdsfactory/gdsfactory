@@ -32,7 +32,7 @@ def _resolve_cell_name(name: str) -> str:
 
     Importing the components package alone declares no cells. Load the one
     matching category even if a project factory already has the same leaf:
-    inside an SDK cell the library candidate can be the closer one.
+    the SDK candidate may win in a build rooted in the SDK.
     """
     if "." not in name:
         from gdsfactory import components
@@ -63,7 +63,7 @@ def _resolve_cross_section_name(name: str, prefix: str | None = None) -> str:
     extension resolves it: itself
     when it has a dot, else the one cross-section factory with that leaf, the
     store's and this process's, restricted to the supplied package prefix
-    or otherwise preferring the open project's package; a name
+    or otherwise ranked in the build context; a name
     nothing matches comes back unchanged, for the caller's library fallback.
 
     """
@@ -113,8 +113,8 @@ def get_component(
     """Resolve a cell factory and call it, returning its `Component`.
 
     `component` is a callable (called with the arguments), a name — a fully
-    qualified `module.qualname`, or a short name unique among the store's cell
-    factories — or gdsfactory9's dict `ComponentSpec`: the name
+    qualified `module.qualname`, or a short name selected in the build context —
+    or gdsfactory9's dict `ComponentSpec`: the name
     under `component` (or `function`) with its own settings nested under
     `settings`, which `kwargs` override and the `settings` argument overrides in
     turn. It is also gdsfactory10's own serialized reference
@@ -251,6 +251,7 @@ def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
 
 
 # Free Port construction can receive the same PDK shorthands as add_port.
+_gdsf.set_cell_resolver(_resolve_cell_name)
 _gdsf.set_profile_resolver(_as_cross_section)
 
 
@@ -267,6 +268,10 @@ def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
 
     definition = _definition(reference)
     wrapper = _gdsf.factory(definition, "cell")
+    if wrapper is None and "@" not in definition:
+        from gdsfactory.pdk import _resolve_factory
+
+        wrapper = _resolve_factory(definition)
     if wrapper is None:
         loaded = _store().load_component(definition)
         if loaded is not None:

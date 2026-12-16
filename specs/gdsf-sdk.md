@@ -629,11 +629,14 @@ child invalidates every consumer whose inputs name it.
 `stage_with_inputs` also flattens the short factory name choices in
 `StageInputs.bindings` with those of consumed artifacts. When the host supplies
 `Current.factory_scope`, staged and stored candidates must still select every
-recorded target. `FactoryScope` combines live and stored declarations, trying a
-unique closest module, project and SDK match in order for a cell.
-Cells and profiles merge and deduplicate live and stored candidates by
-qualified name. An unscoped profile chooses a unique project candidate
-or the first sorted declaration. An explicit PDK prefix instead restricts
+recorded target. `FactoryScope` combines live and stored declarations by
+qualified name. Cells, profiles, materializers and host models (optionally
+filtered by engine) use one selector: the longest shared dotted prefix with
+the current build origin, otherwise a unique project match, then a unique
+SDK match. A tie at the closest prefix remains ambiguous. A single-module
+project can name its module in pyproject even without a package directory.
+Replay uses today's build origin, not the origin that produced the candidate.
+An explicit PDK prefix instead restricts
 the candidates to that package and its submodules: one match wins, multiple
 matches are ambiguous. No match leaves the name bare for preset fallback.
 Replay compares the sorted matches within that same prefix, including

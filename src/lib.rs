@@ -5909,7 +5909,7 @@ impl Session {
         // resolves: a flavor's cells never see another's.
         //
         own.context = ContextId(context);
-        own.factory_scope = Some(current::factory_scope());
+        own.factory_scope = Some(current::factory_scope()?);
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
@@ -9208,8 +9208,6 @@ mod _gdsf {
     }
 
     #[pymodule_export]
-    use super::current::cell_module;
-    #[pymodule_export]
     use super::current::current_session;
     #[pymodule_export]
     use super::current::factory;
@@ -9226,6 +9224,8 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::register_factory;
     #[pymodule_export]
+    use super::current::register_model_name;
+    #[pymodule_export]
     use super::current::rehydrate;
     #[pymodule_export]
     use super::current::resolve_cell_name;
@@ -9234,7 +9234,11 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::resolve_cross_section_name;
     #[pymodule_export]
-    use super::current::set_cell_module;
+    use super::current::resolve_materializer_name;
+    #[pymodule_export]
+    use super::current::resolve_model_name;
+    #[pymodule_export]
+    use super::current::set_cell_resolver;
     #[pymodule_export]
     use super::current::set_context_provider;
     #[pymodule_export]

@@ -238,10 +238,29 @@ class _Declarations[T](Mapping[str, Callable[..., T]]):
         # The store filters declarations by kind before resolving the symbol.
         return cast(Callable[..., T], factory)
 
+    def _uses_build_scope(self) -> bool:
+        if not self.prefix:
+            return True
+        active = get_active_pdk()
+        return self is (active.cells if self.kind == "cell" else active.cross_sections)
+
     def __getitem__(self, key: str) -> Callable[..., T]:
         names = self._names()
         if key in names:
             return self._factory(key)
+        # An ambient declaration view can span sibling technologies. Use
+        # the build to select a leaf, but never return a non-member.
+        if "." not in key and self._uses_build_scope():
+            from gdsfactory import _gdsf
+
+            selected = (
+                _gdsf.resolve_cell_name(key, process=True)
+                if self.kind == "cell"
+                else _gdsf.resolve_cross_section_name(key)
+            )
+            if selected is None or selected not in names:
+                raise KeyError(key)
+            return self._factory(selected)
         matches = [name for name in names if name.rpartition(".")[2] == key]
         if len(matches) == 1:
             return self._factory(matches[0])
@@ -434,7 +453,15 @@ class Pdk:
                 own = self.cross_sections.get(name)
                 return own if own is not None else _library_cross_sections().get(name)
 
-        qualified = _resolve_cross_section_name(name, self.prefix)
+        # The ambient PDK is a view, not an explicit package restriction:
+        # multiple technologies can live under the same top-level package.
+        prefix = self.prefix
+        if (
+            isinstance(self.cross_sections, _Declarations)
+            and self.cross_sections._uses_build_scope()
+        ):
+            prefix = None
+        qualified = _resolve_cross_section_name(name, prefix)
         module, _, leaf = qualified.rpartition(".")
         if module:
             import importlib

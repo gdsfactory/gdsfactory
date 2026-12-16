@@ -107,7 +107,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// 67: artifacts include transitive external file fingerprints.
 /// 68: artifacts record PDK-scoped profile choices.
 /// 70: boundaries own exterior and interior contours, with sparse exact samples.
-const FORMAT_VERSION: u32 = 70;
+/// 71: symbolic factory bindings replay in the inherited build context.
+const FORMAT_VERSION: u32 = 71;
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 

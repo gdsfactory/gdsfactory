@@ -32,6 +32,6 @@ def litho_steps(
         line_spacing=line_spacing,
         height=height,
         layer=layer,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         text="text",
     )

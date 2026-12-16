@@ -66,7 +66,7 @@ def via_stack_with_offset(
         vias=vias,
         offsets=offsets,
         layer_to_port_orientations=layer_to_port_orientations,
-        compass="compass",
+        compass=gf.c.compass,
     )
 
 
@@ -99,7 +99,7 @@ def via_stack_with_offset_ppp_m1(
 
             vias[0] = None
     """
-    return cf.via_stack_with_offset_ppp_m1(size=size, compass="compass")
+    return cf.via_stack_with_offset_ppp_m1(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -131,4 +131,4 @@ def via_stack_with_offset_m1_m3(
 
             vias[0] = None
     """
-    return cf.via_stack_with_offset_m1_m3(size=size, compass="compass")
+    return cf.via_stack_with_offset_m1_m3(size=size, compass=gf.c.compass)
