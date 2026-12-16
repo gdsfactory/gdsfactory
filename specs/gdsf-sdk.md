@@ -245,9 +245,10 @@ units.
   rounding and composes handedness by XOR with the reference reflection,
   including circuit promotions and array elements. Initial handedness
   follows `CrossSection::is_asymmetric` (gdsfactory's own
-  predicate). `Placement::of_port` carries the bit and `connect_instance` keeps
-  the **destination** port's mirror while dropping the moving port's, which is
-  what kfactory #1101's `^ p.trans.mirror` does. `set_port_mirror(name, mirror)` is how an owner sets it
+  predicate). `Placement::of_port` carries the bit. A join keeps the
+  destination's reflection for asymmetric apertures and drops the moving
+  port's mirror. A symmetric destination has no preferred side: a reflected
+  bend does not reverse the turn of its successor by default. `set_port_mirror(name, mirror)` is how an owner sets it
   (`set_port_type`'s analogue; a port is a read-only view).
 
 - **Bounds:** `bbox()` is the union of the component's own shapes (a

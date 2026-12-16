@@ -297,6 +297,15 @@ impl Placement {
         out
     }
 
+    /// A reflected frame constrains the next component only if reflecting
+    /// the aperture changes its bands. In particular a mirrored symmetric
+    /// bend must not unexpectedly reverse every downstream bend in a spiral.
+    pub(crate) fn connection_target(port: &Port) -> Placement {
+        let mut target = Self::of_port(port);
+        target.mirror = target.mirror && port.cross_section.value().is_asymmetric();
+        target
+    }
+
     /// A port as a transform: at its position, turned to its angle, and
     /// reflected when the port carries a mirror.
     ///
@@ -423,6 +432,12 @@ mod tests {
         assert_eq!(placed.position, [0, 10]);
         assert_eq!(placed.angle, 90.0);
         assert!(placed.mirror);
+        assert!(!Placement::connection_target(&placed).mirror);
+        let asymmetric = Port {
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 501),
+            ..placed.clone()
+        };
+        assert!(Placement::connection_target(&asymmetric).mirror);
         let second = Placement {
             mirror: true,
             ..Placement::IDENTITY

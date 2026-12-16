@@ -2645,7 +2645,7 @@ impl Session<'_> {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        let placement = Placement::of_port(&target)
+        let placement = Placement::connection_target(&target)
             .compose(&connection)
             .compose(&antecedent)
             .compose(&Placement::of_port(&own).inverse())

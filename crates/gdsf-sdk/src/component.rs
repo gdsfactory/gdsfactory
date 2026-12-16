@@ -2374,11 +2374,9 @@ impl Component {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        // kfactory #1101's transform: the **destination** port's mirror is kept
-        // and the **moving** port's is dropped, so a moved asymmetric port
-        // lands the way gdsfactory lands it.
-        //
-        let destination = Placement::of_port(other);
+        // The destination's asymmetric aperture sets the handedness;
+        // the moving port's mirror does not constrain the join.
+        let destination = Placement::connection_target(other);
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
