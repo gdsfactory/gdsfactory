@@ -1067,9 +1067,9 @@ def route_bundle_electrical(
             width1=line_width,
             width2=float(port_width),
             cross_section=cross_section,
-            **(
-                {"port_types": ("electrical", "electrical")} if taper == "taper" else {}
-            ),
+            settings={"port_types": ("electrical", "electrical")}
+            if taper == "taper"
+            else None,
         )
         ref.connect("o2", port)
         return ref.ports["o1"]

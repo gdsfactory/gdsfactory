@@ -10,6 +10,7 @@ import pytest
 def test_producer_inspection_and_metadata_controls(tmp_path: Path, suffix: str) -> None:
     gf.open_store(str(tmp_path / "producer"))
     xs = gf.get_cross_section("strip", width=0.74)
+    assert xs.reference is not None
     token = f"{xs.reference['definition']}${xs._artifact_key:016x}"
     c = gf.c.straight(cross_section=xs)
     p = c.ports[0]
@@ -27,8 +28,9 @@ def test_producer_inspection_and_metadata_controls(tmp_path: Path, suffix: str) 
     file = c.write(tmp_path / f"native.{suffix}")
     restored = gf.Component.read(file).ports[0]
     assert restored.cross_section_origin == token
-    session = gf._gdsf.current_session()
+    session = gf._store()
     record = session.profile_origin(restored)
+    assert record is not None
     assert record["call"] == xs.reference
     assert record["revision"] == xs.revision
     assert isinstance(record["context"], int)
@@ -42,17 +44,19 @@ def test_producer_inspection_and_metadata_controls(tmp_path: Path, suffix: str) 
     )
     assert len(naked.ports) == 0
     gf.open_store(str(tmp_path / "other"))
-    assert gf._gdsf.current_session().profile_origin(restored) is None
+    assert gf._store().profile_origin(restored) is None
     assert restored.width == pytest.approx(0.74)
 
 
 def test_forged_and_corrupt_metadata(tmp_path: Path) -> None:
     gf.open_store(str(tmp_path / "store"))
     c = gf.c.straight()
-    token = c.ports[0].cross_section_origin.encode()
-    other = gf.Port(
+    origin = c.ports[0].cross_section_origin
+    alternate = gf.Port(
         cross_section=gf.get_cross_section("strip", width=0.7)
-    ).cross_section_origin.encode()
+    ).cross_section_origin
+    assert origin is not None and alternate is not None
+    token, other = origin.encode(), alternate.encode()
     path = c.write(tmp_path / "straight.gds")
     data = path.read_bytes()
     assert token in data and len(token) == len(other) and token != other
@@ -61,7 +65,7 @@ def test_forged_and_corrupt_metadata(tmp_path: Path) -> None:
     p = gf.Component.read(path).ports[0]
     assert p.width == 0.5
     with pytest.raises(ValueError, match="does not match"):
-        gf._gdsf.current_session().profile_origin(p)
+        gf._store().profile_origin(p)
     path.write_bytes(data.replace(token, b"!" * len(token)))
     with pytest.warns(UserWarning, match="invalid port origin"):
         p = gf.Component.read(path).ports[0]

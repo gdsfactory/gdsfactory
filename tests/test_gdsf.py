@@ -1869,7 +1869,9 @@ def test_reference_parameter() -> None:
                 "origin": port.cross_section_origin,
             },
         }
-        assert gf._store().profile_origin(port)["call"] == refs_xs(width=0.5).reference
+        record = gf._store().profile_origin(port)
+        assert record is not None
+        assert record["call"] == refs_xs(width=0.5).reference
     # A boundary-form reference dict (what `realize` passes as JSON) is
     # rehydrated into the object before the body runs.
     from_dict = waveguide(
