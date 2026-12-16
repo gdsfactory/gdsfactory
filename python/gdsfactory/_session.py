@@ -77,7 +77,11 @@ def _install_declared_dbu(root: str | None) -> None:
 _install_declared_dbu(_gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py")))
 
 
-def _frames() -> list:
+# A failed call has no artifact key, but its factory revision is still an input.
+_Consumed = list[int | tuple[str, int]]
+
+
+def _frames() -> list[_Consumed]:
     frames = getattr(_local, "frames", None)
     if frames is None:
         frames = _local.frames = []
@@ -133,7 +137,9 @@ def _consume(key: int) -> None:
 def _build(
     session: Session,
     lookup: Callable[[], _T | None],
-    run: Callable[[list[int]], _T],
+    run: Callable[[_Consumed], _T],
+    name: str,
+    code_hash: int,
     publish: bool = True,
 ) -> _T:
     """Resolve one factory call inside a build.
@@ -150,11 +156,19 @@ def _build(
         found = lookup()
         if found is not None:
             return found
-        frame: list[int] = []
+        frame: _Consumed = []
         frames = _frames()
         frames.append(frame)
         try:
             return run(frame)
+        except BaseException:
+            # A caller may catch this and build a fallback. Without a
+            # result key to consume, pass on the failed body's inputs
+            # directly, including cache hits and earlier failed calls.
+            if len(frames) > 1:
+                frames[-2].extend(frame)
+                frames[-2].append((name, code_hash))
+            raise
         finally:
             frames.pop()
     finally:

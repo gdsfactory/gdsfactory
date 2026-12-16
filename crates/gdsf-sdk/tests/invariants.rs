@@ -315,6 +315,78 @@ fn a_new_revision_keeps_the_old_artifact_and_a_revert_hits_it_again() {
 }
 
 #[test]
+fn file_inputs_invalidate_both_staged_and_stored_ancestors() {
+    use gdsf_sdk::{gdsf_scan::fingerprint::digest, StageInputs};
+    use gdsf_types::FileInput;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shape");
+    let project = Project::open(dir.path().join("store")).unwrap();
+    let leaf = define(&project, "demo.leaf", 1);
+    let parent = define(&project, "demo.parent", 2);
+    let mut ids = Vec::new();
+    for bytes in [b"one", b"two"] {
+        std::fs::write(&path, bytes).unwrap();
+        let mut staged = Build::new();
+        let session = project.session().unwrap();
+        let input = FileInput {
+            path: path.to_str().unwrap().to_owned(),
+            digest: Some(digest(bytes)),
+        };
+        let id = session
+            .stage_with_inputs(
+                &mut staged,
+                &leaf,
+                &width(2),
+                Output::Cell(empty_cell()),
+                StageInputs {
+                    files: &[input.clone(), input.clone()],
+                    ..StageInputs::default()
+                },
+                &Default::default(),
+            )
+            .unwrap();
+        let key = session
+            .stage(
+                &mut staged,
+                &parent,
+                &width(2),
+                Output::Cell(placing(&leaf.name, id)),
+                &[],
+                &Default::default(),
+            )
+            .unwrap();
+        assert_eq!(staged.get(key).unwrap().artifact.files, [input]);
+        let lookup = || {
+            session
+                .lookup(&staged, parent.id, &width(2))
+                .unwrap()
+                .map(|hit| hit.id)
+        };
+        assert_eq!(lookup(), Some(key));
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(lookup(), None);
+        std::fs::write(&path, bytes).unwrap();
+        drop(session);
+        project.publish(&staged).unwrap();
+        ids.push((id, key));
+    }
+    assert_ne!(ids[0].0, ids[1].0);
+    assert_ne!(ids[0].1, ids[1].1);
+    // An older candidate becomes current again when its input is restored.
+    let session = project.session().unwrap();
+    std::fs::write(&path, b"one").unwrap();
+    assert_eq!(
+        session
+            .lookup(&Build::new(), parent.id, &width(2))
+            .unwrap()
+            .unwrap()
+            .id,
+        ids[0].1
+    );
+}
+
+#[test]
 fn a_changed_child_invalidates_its_consumers() {
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();

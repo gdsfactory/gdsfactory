@@ -8,7 +8,6 @@ import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions._profile import resolve_profile
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import metal_routing
 
 __all__ = [
     "wire_corner",
@@ -38,7 +37,7 @@ def wire_corner(
         A square metal corner: in from the west (`e1`), out to the north (`e2`).
         `radius` is accepted and ignored, as gdsfactory9's.
     """
-    cross_section = resolve_profile(cross_section, width=width, default=metal_routing())
+    cross_section = resolve_profile(cross_section, width=width, default="metal_routing")
     layer, width = core(cross_section)
     a = width / 2
     c = gf.Component("wire_corner")
@@ -77,7 +76,7 @@ def wire_corner45(
         origin (`e1`), out to the north at `(radius, radius)` (`e2`).
     """
     cross_section = resolve_profile(
-        cross_section, layer=layer, width=width, default=metal_routing()
+        cross_section, layer=layer, width=width, default="metal_routing"
     )
     layer, width = core(cross_section)
     a = width / 2
@@ -160,7 +159,7 @@ def wire_corner45_straight(
         radius)` (`e2`). `radius` 0 uses the cross-section's (gdsfactory9's
         `wire_corner45_straight`).
     """
-    cross_section = resolve_profile(cross_section, width=width, default=metal_routing())
+    cross_section = resolve_profile(cross_section, width=width, default="metal_routing")
     c = gf.Component("wire_corner45_straight")
     r = radius or 10.0
     geometry.sweep(

@@ -94,6 +94,24 @@ def _same_profile(from_: gt.CrossSectionSpec, to: gt.CrossSectionSpec) -> bool:
     return a.bands() == b.bands()
 
 
+def _declared_radius(bend: Component) -> float | None:
+    """A square wire corner accepts radius for compatibility but ignores it."""
+    if bend.function_name == "wire_corner":
+        return None
+    return bend.settings.get("radius", None)
+
+
+def _default_radius(
+    cross_section: gt.CrossSectionSpec | None, fixed: float | None = None
+) -> float:
+    """Only a planner-chosen radius can grow to meet the profile minimum."""
+    if fixed is not None:
+        return fixed
+    if cross_section is None:
+        return 10.0
+    return max(10.0, _as_cross_section(cross_section).radius_min)
+
+
 def _accepts_radius(bend: gt.ComponentFactory) -> bool:
     """Whether `bend` takes a `radius` keyword that shapes its geometry.
 
@@ -133,25 +151,63 @@ def _accepts_angle(bend: gt.ComponentFactory) -> bool:
         return False
 
 
-def _bend_turn_sign(cell: _gdsf.Component) -> float:
-    """Sign of a bend cell's intrinsic turn (`+1` left, `-1` right), read from
-    its two route ports. Uses the displacement from entry to exit port against
-    the incoming direction (falling back to port angles if collinear), and
-    defaults to `+1` when a custom cell has fewer than two ports."""
+def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, float]:
+    """Route port names and the tangent length of a Manhattan quarter turn.
+
+    A radius-driven bend must honour its floorplan radius. A fixed corner
+    instead consumes its own footprint (half the width for a square wire).
+    """
     ports = _route_ports(cell)
-    if len(ports) < 2:
-        return 1.0
-    pin, pout = ports[0], ports[1]
-    in_rad = math.radians(pin.angle)
-    in_x, in_y = -math.cos(in_rad), -math.sin(in_rad)
-    dx = float(pout.center[0]) - float(pin.center[0])
-    dy = float(pout.center[1]) - float(pin.center[1])
-    turn = in_x * dy - in_y * dx
-    if abs(turn) > 1e-9:
-        return 1.0 if turn > 0 else -1.0
-    out_rad = math.radians(pout.angle)
-    out_x, out_y = math.cos(out_rad), math.sin(out_rad)
-    return 1.0 if (in_x * out_y - in_y * out_x) >= 0 else -1.0
+    if len(ports) != 2:
+        raise ValueError("a Manhattan bend needs two route ports")
+    pin, pout = ports
+    if pin.angle % 90 or (pout.angle - pin.angle) % 180 != 90:
+        raise ValueError("a Manhattan bend needs perpendicular cardinal ports")
+
+    def tangent(port: _gdsf.Port, other: _gdsf.Port) -> float:
+        axis = int(port.angle // 90) % 2
+        sign = 1 if port.angle % 360 < 180 else -1
+        return _snap(sign * (port.center[axis] - other.center[axis]))
+
+    entry, exit_length = tangent(pin, pout), tangent(pout, pin)
+    if entry <= 0 or entry != exit_length:
+        raise ValueError(
+            f"expected equal positive bend tangents, got {entry} and {exit_length}"
+        )
+    if radius is not None and entry != _snap(radius):
+        raise ValueError(
+            f"bend footprint {entry} does not match floorplan radius {radius}"
+        )
+    return pin.name, pout.name, entry
+
+
+def _straight_transform(
+    cell: Component,
+    start: tuple[float, float],
+    direction: tuple[int, int],
+    run: float,
+    mirror: bool,
+) -> tuple[float, float, float, bool]:
+    """Align the ordered input port and check the far end before placement."""
+    from gdsfactory._materializers import _transformed_center
+
+    ports = _route_ports(cell)
+    if not ports:
+        # An unported polygon run uses the materializer's implicit local
+        # endpoints (0, 0) and (length, 0), with links made by the spine.
+        return start[0], start[1], _heading_angle(direction), mirror
+    if len(ports) != 2:
+        raise ValueError("a route straight needs two unambiguous route ports")
+    pin, pout = ports
+    if pin.angle % 90 or (pout.angle - pin.angle) % 360 != 180:
+        raise ValueError("a route straight needs opposing cardinal ports")
+    angle = (_heading_angle(direction) - (-pout.angle if mirror else pout.angle)) % 360
+    dx, dy = _transformed_center(pin.center, 0, 0, angle, mirror)
+    transform = (_snap(start[0] - dx), _snap(start[1] - dy), angle, mirror)
+    end = _transformed_center(pout.center, *transform)
+    if any(_snap(end[i]) != _snap(start[i] + run * direction[i]) for i in range(2)):
+        raise ValueError(f"straight ports do not span the requested {run} um run")
+    return transform
 
 
 def _route_is_asymmetric(
@@ -185,6 +241,9 @@ def _bend_at(bend: gt.ComponentFactory, radius: float) -> Component:
     return bend(radius=radius) if _accepts_radius(bend) else bend()
 
 
+_Placements = list[tuple[Component, tuple[float, float, float, bool]]]
+
+
 def _materialize_bends(
     component: _gdsf.Component,
     points: np.ndarray | Sequence[tuple[float, float]],
@@ -198,11 +257,38 @@ def _materialize_bends(
     bend_right: gt.ComponentFactory | None = None,
     start_mirror: bool = False,
 ) -> None:
-    """Place `straight` / `bend` along an axis-aligned polyline.
+    for cell, transform in _plan_bends(
+        points,
+        straight,
+        bend,
+        radius,
+        transition,
+        from_,
+        to,
+        bend_right=bend_right,
+        start_mirror=start_mirror,
+        radius_profile=_as_cross_section(from_) if from_ is not None else None,
+    ):
+        component.add_ref(cell, *transform)
 
-    A corner of a manhattan spine is a quarter turn, so its fillet tangent is
-    `radius`; each straight run is the segment shortened by the bend at each
-    end. For a symmetric cross-section with a single bend, each corner places
+
+def _plan_bends(
+    points: np.ndarray | Sequence[tuple[float, float]],
+    straight: gt.ComponentFactory,
+    bend: gt.ComponentFactory,
+    radius: float,
+    transition: gt.ComponentFactory | None = None,
+    from_: gt.CrossSectionSpec | None = None,
+    to: gt.CrossSectionSpec | None = None,
+    *,
+    bend_right: gt.ComponentFactory | None = None,
+    start_mirror: bool = False,
+    radius_profile: _gdsf.CrossSection | None,
+) -> _Placements:
+    """Plan `straight` / `bend` along an axis-aligned polyline.
+
+    Each straight run is shortened by the actual tangent length of the bend at
+    each end. For a symmetric cross-section with a single bend, each corner places
     that bend (mirrored on a right turn). When `bend_right` is provided — or
     derived as `angle=-90` for an asymmetric cross-section whose bend accepts
     `angle` — left and right turns each place their own handed bend without
@@ -227,7 +313,7 @@ def _materialize_bends(
         if not spine or spine[-1] != point:
             spine.append(point)
     if len(spine) < 2:
-        return
+        return []
     asymmetric = _route_is_asymmetric(straight, bend, from_)
     if bend_right is None and asymmetric and _accepts_angle(bend):
         bend_right = functools.partial(bend, angle=-90.0)
@@ -259,67 +345,53 @@ def _materialize_bends(
         middle = (_snap((start[0] + end[0]) / 2), _snap((start[1] + end[1]) / 2))
         first = _snap(abs(middle[0] - start[0]) + abs(middle[1] - start[1]))
         second = _snap(abs(end[0] - middle[0]) + abs(end[1] - middle[1]))
+        pieces: _Placements = []
         if first > 0:
-            component.add_ref(
-                straight(length=first), start[0], start[1], angle, mirror_route
-            )
-        component.add_ref(transition(), middle[0], middle[1], angle, mirror_route)
+            pieces.append((straight(length=first), (*start, angle, mirror_route)))
+        pieces.append((transition(), (*middle, angle, mirror_route)))
         if second > 0:
-            component.add_ref(
-                straight(length=second), middle[0], middle[1], angle, mirror_route
-            )
-        return
+            pieces.append((straight(length=second), (*middle, angle, mirror_route)))
+        return pieces
 
-    def heading(index: int) -> tuple[int, int]:
-        a, b = spine[index], spine[index + 1]
-        return _unit((b[0] - a[0], b[1] - a[1]))
+    from gdsfactory._materializers import _plan_corners
 
-    count = len(spine)
-    current = spine[0]
-    for index in range(count - 1):
-        incoming = heading(index)
-        length = abs(spine[index + 1][0] - spine[index][0]) + abs(
-            spine[index + 1][1] - spine[index][1]
-        )
-        tangent_start = radius if index > 0 else 0
-        tangent_end = radius if index < count - 2 else 0
-        run = _snap(length - tangent_start - tangent_end)
-        if run < 0:
-            raise ValueError("the bend radius does not fit the polyline")
+    def bend_for(turn: float) -> tuple[Component, str, str]:
+        effective_turn = -turn if mirror_route else turn
+        spec = bend if effective_turn > 0 else (bend_right or bend)
+        cell = _bend_at(spec, radius)
+        pin, pout, _ = _bend_footprint(cell, radius if _accepts_radius(spec) else None)
+        return cell, pin, pout
+
+    if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
+        raise ValueError("expected a Manhattan quarter turn")
+    legs = _plan_corners(
+        np.asarray(spine),
+        bend_for,
+        only_90=True,
+        off_grid=False,
+        profile=radius_profile,
+        strict_radius=True,
+    )
+    if legs is None:
+        raise ValueError("the bend radius does not fit the polyline")
+
+    if any(leg.bend is None for leg in legs[:-1]):
+        raise ValueError("expected a Manhattan quarter turn")
+
+    placements: _Placements = []
+    for leg in legs:
+        start = (_snap(leg.start[0]), _snap(leg.start[1]))
+        dx, dy = _snap(leg.end[0] - start[0]), _snap(leg.end[1] - start[1])
+        run = _snap(abs(dx) + abs(dy))
         if run > 0:
-            component.add_ref(
-                straight(length=run),
-                current[0],
-                current[1],
-                _heading_angle(incoming),
-                mirror_route,
+            cell = straight(length=run)
+            transform = _straight_transform(
+                cell, start, _unit((dx, dy)), run, mirror_route
             )
-        if index < count - 2:
-            corner = spine[index + 1]
-            start = (
-                _snap(corner[0] - tangent_end * incoming[0]),
-                _snap(corner[1] - tangent_end * incoming[1]),
-            )
-            outgoing = heading(index + 1)
-            cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
-            effective_cross = -cross if mirror_route else cross
-            bend_spec = bend if effective_cross > 0 else (bend_right or bend)
-            cell = _bend_at(bend_spec, radius)
-            local_turn = _bend_turn_sign(cell)
-            mirror = (local_turn > 0) != (cross > 0)
-            component.add_ref(
-                cell,
-                start[0],
-                start[1],
-                _heading_angle(incoming),
-                mirror,
-            )
-            current = (
-                _snap(corner[0] + radius * outgoing[0]),
-                _snap(corner[1] + radius * outgoing[1]),
-            )
-        else:
-            current = spine[index + 1]
+            placements.append((cell, transform))
+        if leg.bend is not None:
+            placements.append(leg.bend)
+    return placements
 
 
 def _materialize_config(

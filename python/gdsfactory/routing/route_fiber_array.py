@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Annotated, TypedDict, Unpack
 import gdsfactory as gf
 from gdsfactory._migration import MirrorTypeDivergence, mirrors
 from gdsfactory._resolve import _rehydrate
-from gdsfactory._session import _store
 
 from ._smart import _Box
 from .route_bundle import get_min_spacing
@@ -179,20 +178,6 @@ def _route(
         sort_ports=sort_ports,
         **bundle,
     )
-
-
-def _publish(component: gf.Component) -> gf.Component:
-    """Stage a plain component as a stored cell, so it can be referenced."""
-    from gdsfactory._context import context_id
-
-    session = _store()
-    try:
-        session.declare(component.name, "cell", 0, [])
-    except Exception:
-        pass
-    component.key = session.stage(component.name, 0, [], component, [], context_id())
-    component.reference = {"kind": "cell", "definition": component.name, "params": {}}
-    return component
 
 
 @mirrors(
@@ -597,4 +582,6 @@ def route_fiber_array(
         component.add_port("loopback1", port=con)
         con = gca2[gc_port_name_fiber]
         component.add_port("loopback2", port=con)
-    return _publish(component)
+    # This is the caller's builder, not a completed factory result. The
+    # caller may still add loopbacks, copy metadata or route another row.
+    return component
