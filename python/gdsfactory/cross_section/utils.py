@@ -698,6 +698,22 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
     )
 
 
+def _transition_pairs(
+    start: Sequence[tuple[tuple[int, int], float, float]],
+    end: Sequence[tuple[tuple[int, int], float, float]],
+    core1: int,
+    core2: int,
+) -> list[tuple[int, int]]:
+    """Pair primary cores first, then remaining bands by layer and occurrence."""
+    pairs = [(core1, core2)]
+    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i != core1)
+    for layer in layers:
+        left = (i for i, band in enumerate(start) if i != core1 and band[0] == layer)
+        right = (i for i, band in enumerate(end) if i != core2 and band[0] == layer)
+        pairs.extend(zip(left, right))
+    return pairs
+
+
 __all__ = [
     "CrossSectionCallable",
     "CrossSectionFactory",

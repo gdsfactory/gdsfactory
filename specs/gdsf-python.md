@@ -1884,6 +1884,14 @@ dropped whole; otherwise the halo is cut out of them. Without `flatten`, the
 shapes of child cells are kept. `get_polygons` drops `smooth` with a
 `GdsfDivergenceWarning`: there is no smoothing primitive.
 
+Path and component transitions pair the first designated core of each
+profile, then pair remaining bands by layer in declaration order. The
+default path transition names `o1`/`o2` belong to this primary pair;
+explicit port maps and section pairs still use original band indices.
+`taper_cross_section` keeps core bands and remaps their indices when
+excluding layers. The doped meander measures its loopbacks on the
+primary core as well.
+
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
 `register_cross_section`, which gdsfactory 9.51 does not read either.

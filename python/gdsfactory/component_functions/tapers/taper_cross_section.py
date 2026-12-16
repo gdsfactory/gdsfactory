@@ -65,10 +65,11 @@ def taper_cross_section(
         excluded = {get_layer_tuple(layer) for layer in exclude_layers}
 
         def _filter(xs: gf.CrossSection) -> gf.CrossSection:
+            cores = set(xs.core_bands)
             kept = [
                 index
                 for index, band in enumerate(xs.bands())
-                if index == 0 or band[0] not in excluded
+                if index in cores or band[0] not in excluded
             ]
             bands = [xs.bands()[index] for index in kept]
             tolerances = dict(xs.simplify)
@@ -80,7 +81,7 @@ def taper_cross_section(
             return gf.CrossSection(
                 xs.name,
                 bands,
-                [0],
+                [at for at, index in enumerate(kept) if index in cores],
                 xs.radius_min,
                 domain=xs.domain,
                 simplify=simplify or None,
