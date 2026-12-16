@@ -60,7 +60,7 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **67**,
+  units. The store records a single on-disk format version (currently **68**,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
   parameter tag, an artifact's external file inputs, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed
@@ -118,8 +118,8 @@ Table shape:
   version (the store format version is the single compatibility gate).
 - `artifacts` — key is the artifact id (big-endian `u64`); value is a
   `postcard`-encoded `Artifact { factory, revision, context, params, consumed,
-  inputs, extra, bindings, payload, circuit }` — a factory's immutable result
-  with its provenance, including short-name selections, misses and exact cell lookups (format 66),
+  inputs, files, extra, bindings, payload, circuit }` — a factory's immutable result
+  with its provenance, including short-name selections, misses, exact cell lookups and PDK-scoped profile bindings,
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells

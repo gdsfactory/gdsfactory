@@ -329,6 +329,9 @@ declarations produce. A
   `bindings` is the sorted, deduplicated set of short name resolutions
   made here or by consumed artifacts. Each `NameBinding` hashes its kind,
   the calling module (cells only) and the selected factory as a dependency key.
+  A scoped profile binding hashes the PDK package prefix, requested name
+  and sorted matching declarations (empty for preset fallback, one for
+  success, several for ambiguity).
   A dotted lookup hashes the full name and whether it resolved.
   A failed short cell lookup hashes its requested name and the sorted
   candidates reported to the caller (empty for absence);

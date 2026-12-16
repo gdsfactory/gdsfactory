@@ -1488,8 +1488,15 @@ the name is required and the settings are nested, and `function` is **not** an
 alias here, as gdsfactory9's — or gdsfactory10's own serialized reference
 `{"kind": "cross_section", "definition": …, "params": {…}}`, the shape a cell
 setting or a port records. A name resolves to the PDK's **own** factories first
-— a project's declared ones, a view over the store, or the generic
-PDK's `cross_sections` dict — then to gdsfactory10's generic library, so `strip_cband` is
+— a project's declared ones, a view over the store, or an explicitly
+supplied `cross_sections` mapping. A prefix-scoped PDK resolves bare
+names within that package across live and stored declarations; multiple
+matches there raise `ValueError` listing the candidates. Cached parents
+recheck the same scoped choice, including fallback and caught ambiguity.
+A dotted name
+still selects a module directly. The generic context's preset mapping
+remains a fallback for projects without their own layer map.
+Missing bare names fall back to gdsfactory10's generic library, so `strip_cband` is
 cspdk's profile and `strip` the library's. A profile replaces its `width` and
 nothing else (`Only width can be replaced on a profile; use a factory for other
 settings.`); anything else is

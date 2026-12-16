@@ -451,18 +451,45 @@ pub(crate) fn resolve_cell_name(
 
 /// The qualified name a cross-section `name` stands for:
 /// itself when it has a dot, else the one cross-section factory with that leaf,
-/// the store's and this process's, preferring the open project's package. A
-/// name nothing matches comes back unchanged.
+/// the store's and this process's. A PDK prefix restricts the search to
+/// that package; an unscoped lookup prefers the open project's package.
+/// A name nothing matches comes back unchanged for the library fallback.
 #[pyfunction]
-pub(crate) fn resolve_cross_section_name(py: Python<'_>, name: &str) -> String {
+#[pyo3(signature = (name, prefix = None))]
+pub(crate) fn resolve_cross_section_name(
+    py: Python<'_>,
+    name: &str,
+    prefix: Option<&str>,
+) -> PyResult<String> {
     if name.contains('.') {
-        return name.to_owned();
+        return Ok(name.to_owned());
     }
-    let candidates = session_call(py, |session| session.cross_section_factories(name))
-        .ok()
-        .flatten()
-        .unwrap_or_default();
-    let target = factory_scope().select_profile(name, candidates);
+    let stored =
+        session_call(py, |session| session.cross_section_factories(name))?.unwrap_or_default();
+    let scope = factory_scope();
+    if let Some(prefix) = prefix.filter(|prefix| !prefix.is_empty()) {
+        let candidates = scope.scoped_profiles(name, prefix, stored);
+        // Record before returning or raising: even a caught ambiguity can
+        // determine the geometry of a cached ancestor.
+        if let Some(session) = current_session(py) {
+            session
+                .borrow(py)
+                .record_binding(gdsf_sdk::gdsf_types::NameBinding::ScopedProfile {
+                    prefix: prefix.to_owned(),
+                    name: name.to_owned(),
+                    candidates: candidates.clone(),
+                });
+        }
+        return match candidates.as_slice() {
+            [] => Ok(name.to_owned()),
+            [target] => Ok(target.clone()),
+            _ => Err(PyValueError::new_err(format!(
+                "{name:?} is ambiguous: {}",
+                candidates.join(", ")
+            ))),
+        };
+    }
+    let target = scope.select_profile(name, stored);
     if let Some(session) = current_session(py) {
         session
             .borrow(py)
@@ -470,7 +497,7 @@ pub(crate) fn resolve_cross_section_name(py: Python<'_>, name: &str) -> String {
                 target: target.clone(),
             });
     }
-    target
+    Ok(target)
 }
 
 /// The callable a qualified `name` names: this process's wrapper, else the

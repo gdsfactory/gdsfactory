@@ -620,8 +620,13 @@ child invalidates every consumer whose inputs name it.
 `Current.factory_scope`, staged and stored candidates must still select every
 recorded target. `FactoryScope` combines live and stored declarations, trying a
 unique closest module, project and SDK match in order for a cell.
-A profile chooses a unique project candidate or the first sorted declaration,
-retaining the bare name for preset fallback if none exists. A changed choice
+Cells and profiles merge and deduplicate live and stored candidates by
+qualified name. An unscoped profile chooses a unique project candidate
+or the first sorted declaration. An explicit PDK prefix instead restricts
+the candidates to that package and its submodules: one match wins, multiple
+matches are ambiguous. No match leaves the name bare for preset fallback.
+Replay compares the sorted matches within that same prefix, including
+an empty list or a caught ambiguity, not declarations from unrelated PDKs. A changed choice
 or newly ambiguous cell is a miss. A caught failed cell selection is
 reusable only while it still fails with exactly the same candidate list.
 A dotted lookup also rechecks the presence of the exact declaration,

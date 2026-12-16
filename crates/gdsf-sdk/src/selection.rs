@@ -21,16 +21,36 @@ pub struct FactoryScope {
     pub root: Option<String>,
 }
 
+// Publication must not change the choice: a factory can be both live and stored.
+fn candidates(mut stored: Vec<String>, live: Option<&Vec<String>>) -> Vec<String> {
+    if let Some(names) = live {
+        stored.extend_from_slice(names);
+    }
+    stored.sort();
+    stored.dedup();
+    stored
+}
+
 impl FactoryScope {
+    /// All matches within an explicit PDK package. Unlike caller proximity,
+    /// a PDK prefix is a hard boundary. The exact list matters on ambiguity:
+    /// a caller can catch the error and inspect the names.
+    #[must_use]
+    pub fn scoped_profiles(&self, name: &str, prefix: &str, stored: Vec<String>) -> Vec<String> {
+        let mut matches = candidates(stored, self.live.profiles.get(name));
+        matches.retain(|qualified| {
+            qualified
+                .strip_prefix(prefix)
+                .is_some_and(|suffix| suffix.starts_with('.'))
+        });
+        matches
+    }
+
     /// Resolve a bare profile as the Python declaration view does. Leave
     /// an absent name bare so the preset lookup remains a fallback.
     #[must_use]
-    pub fn select_profile(&self, name: &str, mut candidates: Vec<String>) -> String {
-        if let Some(names) = self.live.profiles.get(name) {
-            candidates.extend_from_slice(names);
-        }
-        candidates.sort();
-        candidates.dedup();
+    pub fn select_profile(&self, name: &str, stored: Vec<String>) -> String {
+        let candidates = candidates(stored, self.live.profiles.get(name));
         if candidates.len() > 1 {
             if let Some(package) = self.package() {
                 let mut preferred = candidates
@@ -64,16 +84,12 @@ impl FactoryScope {
         &self,
         name: &str,
         caller: &str,
-        mut candidates: Vec<String>,
+        stored: Vec<String>,
     ) -> Result<String, Vec<String>> {
-        if let Some(names) = self.live.cells.get(name) {
-            candidates.extend_from_slice(names);
-        }
+        let candidates = candidates(stored, self.live.cells.get(name));
         if candidates.is_empty() {
             return Err(candidates);
         }
-        candidates.sort();
-        candidates.dedup();
         if let [only] = candidates.as_slice() {
             return Ok(only.clone());
         }

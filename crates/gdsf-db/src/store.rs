@@ -105,7 +105,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// 59: an exact sref carries its exact placement origin.
 /// 64: artifacts carry cell and profile bindings; meta indexes factory leaves.
 /// 67: artifacts include transitive external file fingerprints.
-const FORMAT_VERSION: u32 = 67;
+/// 68: artifacts record PDK-scoped profile choices.
+const FORMAT_VERSION: u32 = 68;
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 

@@ -35,6 +35,12 @@ pub enum NameBinding {
     },
     /// A profile declaration, or its bare name on library fallback.
     Profile { target: String },
+    /// A PDK lookup: no match falls back to presets, one wins, more are ambiguous.
+    ScopedProfile {
+        prefix: String,
+        name: String,
+        candidates: Vec<String>,
+    },
 }
 
 impl NameBinding {
@@ -48,15 +54,20 @@ impl NameBinding {
                 caller,
                 name,
                 candidates,
+            }
+            | Self::ScopedProfile {
+                prefix: caller,
+                name,
+                candidates,
             } => {
                 use std::fmt::Write;
-                let mut value = format!(
-                    "unresolved-cell:{}:{}{}:{}",
-                    caller.len(),
-                    caller,
-                    name.len(),
-                    name
-                );
+                let kind = if matches!(self, Self::ScopedProfile { .. }) {
+                    "scoped-profile"
+                } else {
+                    "unresolved-cell"
+                };
+                let mut value =
+                    format!("{kind}:{}:{}{}:{}", caller.len(), caller, name.len(), name);
                 for candidate in candidates {
                     write!(&mut value, "{}:{}", candidate.len(), candidate)
                         .expect("writing to a String");

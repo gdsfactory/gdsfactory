@@ -3816,6 +3816,16 @@ impl<R: Reads> Resolver<'_, R> {
                             .factories_named(DefinitionKind::Primitive, name)?;
                         scope.select(name, caller, stored).as_ref() == Err(candidates)
                     }
+                    NameBinding::ScopedProfile {
+                        prefix,
+                        name,
+                        candidates,
+                    } => {
+                        let stored = self
+                            .reads
+                            .factories_named(DefinitionKind::CrossSection, name)?;
+                        scope.scoped_profiles(name, prefix, stored) == *candidates
+                    }
                     NameBinding::Profile { target } => {
                         let name = gdsf_types::conventions::leaf(target);
                         let candidates = self
