@@ -49,7 +49,9 @@ outside the matched construct is touched.
   _name`). A private name with no local home is left for stage 1.
 - **Drop the `Pdk` model fields.** A `Pdk(...)` / `IntelPdk(...)` call loses its
   `models=` and `model_cards=` keyword arguments — gdsfactory10's `Pdk` rejects the
-  keywords, and the model stage owns the values.
+  keywords, and the model stage owns the values. Overlapping deletions
+  (a shared comma or a nested call inside a removed value) form one
+  original-source span in the dry run and the applied rewrite.
 - **A `LayerViews(path)` is left alone.** The constructor reads the file itself,
   detecting YAML, JSON or KLayout `.lyp` ([gdsf-python](gdsf-python.md)), so
   gdsfactory 9 source needs no `from_yaml`/`from_lyp` rewrite.
