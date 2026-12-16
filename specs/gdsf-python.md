@@ -1493,9 +1493,15 @@ the value, so a `None` default (optional) is not read as a parameter with no
 default (required); the body still receives `None`, since the wrapper only
 records the value, it does not strip it. A **mapping** argument records as a
 mapping (a `ParamValue::Map`, string keys) — not as the sequence
-of its keys a dict would iterate to — while a `**kwargs` bag records as a
-**sequence of its values**, so a cell is never keyed by the caller's keyword
-names.
+of its keys a dict would iterate to.
+
+`@cell`, `@xsection` and `@materializer` reject `*args` and unannotated
+`**kwargs` at declaration. Some library wrappers expose annotated `**kwargs`
+in their public signatures. Those factories still accept their explicit
+parameters, but binding rejects extra keywords before cache lookup and never
+passes an empty bag as a named argument. Variadic arguments are not in the
+store schema: allowing a body to consume them would let distinct requests
+share one realization. Use explicit parameters or a named mapping instead.
 
 An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the

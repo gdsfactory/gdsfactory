@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import inspect
 import json
 import sys
 from collections.abc import Callable
@@ -20,6 +19,7 @@ from gdsfactory._fingerprints import (
 )
 from gdsfactory._params import (
     _canonical_arguments,
+    _factory_signature,
     _param,
     _param_specs,
     _refuse_stale_arguments,
@@ -99,7 +99,7 @@ def materializer(
     func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
-    signature = inspect.signature(func)
+    signature = _factory_signature(func, qualified)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
     # The new shape: the function IS the implementation
@@ -180,14 +180,7 @@ def materializer(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        params = []
-        for parameter_name, value in bound.arguments.items():
-            if bind_signature.parameters[parameter_name].kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                continue
-            params.append((parameter_name, _param(value)))
+        params = [(key, _param(value)) for key, value in bound.arguments.items()]
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
