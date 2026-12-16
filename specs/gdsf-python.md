@@ -482,6 +482,11 @@ and the store, or its remembered cells), so a component with children no
 longer silently contributes nothing; a reference that cannot be resolved is an
 **error**, not a silent drop.
 
+`gdsfactory.boolean.get_ref_shapes(ref, layer_index)` reads the placed
+geometry, including every array member and nested placement, without
+changing the parent. Each polygon is a float64 array of points in microns.
+Importing this helper leaves the package-level `gf.boolean` callable.
+
 `gf.merge(component, layer=None)` unions a component's own boundaries into
 merged regions per layer; `layer` merges one pair and
 copies the rest, `None` merges every layer. It returns a new flat component of

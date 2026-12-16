@@ -58,7 +58,6 @@ from ._gdsf import (
     Ports,
     Session,
     builtin_key,
-    boolean,
     merge,
     cell_name,
     content_key,
@@ -83,6 +82,10 @@ from ._migration import (
 )
 from ._removed import MigrationError as MigrationError, module_getattr, removed
 from ._version import __version__ as __version__
+
+# Load the submodule before binding the public function, so importing
+# get_ref_shapes later cannot replace gf.boolean with the module.
+from .boolean import boolean
 
 # The gdsfactory surface this package mirrors: each name is
 # re-exported from its mirror module, so `gf.<name>` sits where gdsfactory's
