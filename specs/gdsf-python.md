@@ -470,10 +470,13 @@ converts microns to database units and back, and holds no geometry logic:
 ### Booleans (Python)
 
 `gf.boolean(a, b, operation="not", layer=None, layer1=None, layer2=None)`
-differences two operands' own boundaries on the given layers, over
-`gdsf-sdk`'s boolean module. Only `operation="not"` is
-accepted (another is a `ValueError`); a layer is a `(layer, datatype)` pair;
-`layer1`/`layer2` select the operands' layers and `layer` the result's. An
+combines two operands using `"not"`, `"and"`, `"or"` or `"xor"` over
+`gdsf-sdk`'s boolean module. A layer is a `(layer, datatype)` pair.
+`layer1` selects a left layer and `layer2` its right counterpart (the
+same layer by default); this pair contributes once even when the layer
+numbers differ. Without `layer1` the operation runs per left layer,
+including unmatched right layers for unfiltered union and XOR.
+`layer` remaps the result; otherwise a pair uses its left layer. An
 operand is a `Component` or an `Instance` — an instance resolves through
 `Instance.to_component(levels=0)` to its transformed flat geometry, as
 gdsfactory's does — and an

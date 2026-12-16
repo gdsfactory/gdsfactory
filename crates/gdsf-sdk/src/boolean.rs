@@ -95,15 +95,22 @@ pub fn combine_components(
     layer: Option<Layer>,
 ) -> Component {
     let a_rings = rings_by_layer(a, layer1);
-    let b_rings = rings_by_layer(b, layer2);
+    let b_rings = rings_by_layer(b, layer2.or(layer1));
     let mut result = Component::new("boolean");
-    let mut keys: Vec<Layer> = a_rings.keys().copied().collect();
-    if matches!(op, Op::Or | Op::Xor) {
-        for key in b_rings.keys() {
-            if !a_rings.contains_key(key) {
-                keys.push(*key);
-            }
-        }
+    // Each key identifies a left-hand layer to evaluate. A selected right
+    // layer supplies its operand, not a second operation of its own: union
+    // would duplicate it, and XOR would put the intersection back.
+    let mut keys = match layer1 {
+        Some(key) => vec![key],
+        None => a_rings.keys().copied().collect(),
+    };
+    if layer1.is_none() && (layer2.is_none() || keys.is_empty()) && matches!(op, Op::Or | Op::Xor) {
+        keys.extend(
+            b_rings
+                .keys()
+                .filter(|key| !a_rings.contains_key(key))
+                .copied(),
+        );
     }
     for key in keys {
         let empty = Vec::new();
@@ -203,6 +210,40 @@ mod tests {
             }
         }
         total
+    }
+
+    #[test]
+    fn selected_layers_are_paired_only_once() {
+        let mut a = Component::new("a");
+        let mut b = Component::new("b");
+        let left = (10, 1);
+        let right = (20, 2);
+        a.add_rectangle(left, [0, 0], [10, 10]);
+        b.add_rectangle(right, [5, 0], [15, 10]);
+        for (op, expected) in [(Op::Or, 150), (Op::Xor, 100), (Op::Not, 50), (Op::And, 50)] {
+            let result = combine_components(&a, &b, op, Some(left), Some(right), None);
+            assert_eq!(area(&result), expected, "{op:?}");
+            assert!(rings_on(&result, right).is_empty());
+        }
+        // Without selectors the two source layers remain independent.
+        assert_eq!(
+            area(&combine_components(&a, &b, Op::Xor, None, None, None)),
+            200
+        );
+    }
+
+    #[test]
+    fn an_empty_selected_layer_does_not_change_the_destination() {
+        let a = Component::new("a");
+        let mut b = Component::new("b");
+        b.add_rectangle((2, 0), [0, 0], [10, 10]);
+        for op in [Op::Or, Op::Xor] {
+            let result = combine_components(&a, &b, op, Some((1, 0)), Some((2, 0)), None);
+            assert_eq!(rings_on(&result, (1, 0)).len(), 1);
+            assert_eq!(area(&result), 100);
+            let same = combine_components(&a, &b, op, Some((1, 0)), None, None);
+            assert!(same.elements().is_empty());
+        }
     }
 
     #[test]
