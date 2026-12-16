@@ -29,7 +29,7 @@ from gdsfactory._migration import (
 
 from ._smart import _Box, _Router, route_smart
 from ._trans import _dbu, _trans_of, _um
-from .route_single import _bend_radius, _spine_between, _without_collinear, route_single
+from .route_single import _bend_radius, _spine_between, _without_collinear
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -610,12 +610,15 @@ def route_bundle(
     if radius is None:
         radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
     planning_radius = radius
+    resolved, run = bend, straight
     if config is None:
         from .route_single import _default_cells, _planning_radius, _require_bend_radius
 
-        resolved, _ = _default_cells(cross_section, radius, bend, straight)
+        resolved, run = _default_cells(cross_section, radius, bend, straight)
         _require_bend_radius(cross_section, radius, resolved)
-        planning_radius = _planning_radius(pairs[0][0], resolved, radius)
+        planning_radius = max(
+            _planning_radius(port, resolved, radius) for port, _ in pairs
+        )
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
     routers = route_smart(
@@ -675,35 +678,25 @@ def route_bundle(
             )
         )
         planned.append((endpoint1, endpoint2, spine))
+    bundle = [
+        _spine_between(endpoint1, endpoint2, _without_collinear(spine), cross_section)
+        for endpoint1, endpoint2, spine in planned
+    ]
     if config is None:
-        placements = []
-        for endpoint1, endpoint2, spine in planned:
-            before = len(list(component.insts))
-            route_single(
-                component,
-                endpoint1,
-                endpoint2,
-                bend=bend,
-                straight=straight,
-                cross_section=cross_section,
-                radius=radius,
-                waypoints=spine,
-                auto_taper=False,
-            )
-            placements.append(list(component.insts)[before:])
+        from gdsfactory._materializers import _place_run
+
+        from .route_single import _plan_builtin
+
+        assert run is not None and resolved is not None
+        # Validate every lane before committing the first placement.
+        plans = _plan_builtin(bundle, run, resolved, radius)
+        placements = [
+            _place_run(component, one, pieces)
+            for one, pieces in zip(bundle, plans, strict=True)
+        ]
     else:
-        # A materializer takes a work-list: the whole bundle's
-        # port-ended spines go to it in one gf.route call, so a
-        # pass that reads across routes (a crossing) sees them all. Each
-        # route's instances are the cells on its own spine.
         from gdsfactory._routes import _on_spine
 
-        bundle = [
-            _spine_between(
-                endpoint1, endpoint2, _without_collinear(spine), cross_section
-            )
-            for endpoint1, endpoint2, spine in planned
-        ]
         before = len(list(component.insts))
         gf.route(component, bundle, config)
         placed = list(component.insts)[before:]

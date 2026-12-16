@@ -1657,9 +1657,12 @@ of the port tangents with the spine corner and trims each adjacent straight by
 the measured length, independent of the cell origin or extra planning clearance.
 On a single-profile spine the materializer aligns each straight by its
 ordered input port, not its local origin. Its two opposing cardinal ports
-must span the requested run on the grid. With fewer than two ports the
-polygon-run fallback still assumes local endpoints (0, 0) and (length, 0).
-All runs and corners are planned before any of those instances are placed.
+must span the requested run on the grid. A single terminal is invalid; only
+a portless polygon run assumes local endpoints (0, 0) and (length, 0).
+The builtin pass plans all runs and corners before adding any of them.
+`route_single` measures auto-tapers off the destination, then attaches those
+same cells and records the real joins only after the builtin plan succeeds.
+This does not roll back arbitrary user materializers.
 `route_single_electrical`, `route_bundle`, `route_bundle_electrical` and
 `route_loopback` are the same over their own backbones; the electrical and
 fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in
@@ -1679,7 +1682,8 @@ materializes the whole bundle through one `gf.route` call over its port-ended
 spines (collinear interior points dropped, as `route_single` does), so the
 materializer receives the bundle as one work-list; each returned route's
 `instances` are the cells whose ports lie on its own spine. Without `config`
-each pair goes through `route_single`. A
+the same builtin plan as `route_single` validates all lanes together before
+placing any. A
 `cross_section`, or a `layer`/`width`, gives the metal polygon (a `width` or
 `route_width` given with a `cross_section` overrides its width, as gdsfactory's
 `get_cross_section(cross_section, width=route_width)`), and a route adds

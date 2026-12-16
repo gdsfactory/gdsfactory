@@ -67,7 +67,7 @@ import numpy.typing
 import gdsfactory as gf
 from gdsfactory import _gdsf
 from gdsfactory._resolve import _resolve_pcell
-from gdsfactory._routes import _materialize_bends
+from gdsfactory._routes import _Placements, _plan_bends
 
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
@@ -1887,7 +1887,7 @@ def bends_and_straights(
 
     `straight`/`bend`/`bend_right` are **encoded references** (a JSON string of
     the `{kind, definition, params}` form), resolved to partially-applied
-    factories and placed by `_materialize_bends`, so the route matches the
+    factories and planned by `_plan_bends`, so the route matches the
     legacy materializer's decomposition (a straight per run, a quarter-turn
     bend per corner, using `bend_right` — or `angle=-90` on an asymmetric
     profile — without mirroring when available, and mirroring a single bend
@@ -1896,6 +1896,27 @@ def bends_and_straights(
     project store or a declared project materializer.
 
     """
+    plans = _plan_runs(
+        spines,
+        straight=straight,
+        bend=bend,
+        bend_right=bend_right,
+        radius=radius,
+        transition=transition,
+    )
+    for spine, pieces in zip(spines, plans, strict=True):
+        _place_run(component, spine, pieces)
+
+
+def _plan_runs(
+    spines: list[Spine],
+    *,
+    straight: str | None = None,
+    bend: str | None = None,
+    bend_right: str | None = None,
+    radius: float = 10.0,
+    transition: str | None = None,
+) -> list[_Placements]:
     import json
 
     def factory(
@@ -1912,13 +1933,9 @@ def bends_and_straights(
     assert straight_factory is not None and bend_factory is not None
     bend_right_factory = factory(bend_right, None)
     transition_factory = factory(transition, None)
-    from gdsfactory._routes import _record_route, _route_ports
-
-    for spine in spines:
-        before = len(list(component.insts))
-        _materialize_bends(
-            component,
-            [tuple(point) for point in spine.points],
+    return [
+        _plan_bends(
+            spine.points,
             straight_factory,
             bend_factory,
             radius,
@@ -1928,26 +1945,32 @@ def bends_and_straights(
             bend_right=bend_right_factory,
             start_mirror=bool(getattr(spine.start, "mirror", False)),
         )
-        # The cells go down in spine order, each entered at its first route
-        # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
-        # matching for this spine so a multi-spine batch cannot drop it.
-        placed = list(component.insts)[before:]
-        domain = getattr(spine.start, "domain", None) or getattr(
-            spine.end, "domain", None
-        )
-        chain = [_route_ports(inst, domain) for inst in placed]
-        if any(len(ports) < 2 for ports in chain):
-            _record_route(
-                component, spine.start, spine.end, placed, points=spine.points
-            )
-            continue
-        ends = [
-            spine.start,
-            *(port for ports in chain for port in ports[:2]),
-            spine.end,
-        ]
-        for first, second in zip(ends[::2], ends[1::2]):
-            link(component, first, second)
+        for spine in spines
+    ]
+
+
+def _place_run(
+    component: gf.Component, spine: Spine, pieces: _Placements
+) -> list[_gdsf.Instance]:
+    from gdsfactory._routes import _record_route, _route_ports
+
+    # The cells go down in spine order, each entered at its first route
+    # port: link the chain from the spine's start to its end. A cell without two route ports falls back to geometric
+    # matching for this spine so a multi-spine batch cannot drop it.
+    placed = [component.add_ref(cell, *transform) for cell, transform in pieces]
+    domain = getattr(spine.start, "domain", None) or getattr(spine.end, "domain", None)
+    chain = [_route_ports(inst, domain) for inst in placed]
+    if any(len(ports) < 2 for ports in chain):
+        _record_route(component, spine.start, spine.end, placed, points=spine.points)
+        return placed
+    ends = [
+        spine.start,
+        *(port for ports in chain for port in ports[:2]),
+        spine.end,
+    ]
+    for first, second in zip(ends[::2], ends[1::2]):
+        link(component, first, second)
+    return placed
 
 
 # The SDK's fallback bend-and-straight materializer, registered

@@ -174,7 +174,7 @@ def _straight_transform(
     from gdsfactory._materializers import _transformed_center
 
     ports = _route_ports(cell)
-    if len(ports) < 2:
+    if not ports:
         # An unported polygon run uses the materializer's implicit local
         # endpoints (0, 0) and (length, 0), with links made by the spine.
         return start[0], start[1], _heading_angle(direction), mirror
@@ -223,6 +223,9 @@ def _bend_at(bend: gt.ComponentFactory, radius: float) -> Component:
     return bend(radius=radius) if _accepts_radius(bend) else bend()
 
 
+_Placements = list[tuple[Component, tuple[float, float, float, bool]]]
+
+
 def _materialize_bends(
     component: _gdsf.Component,
     points: np.ndarray | Sequence[tuple[float, float]],
@@ -236,7 +239,33 @@ def _materialize_bends(
     bend_right: gt.ComponentFactory | None = None,
     start_mirror: bool = False,
 ) -> None:
-    """Place `straight` / `bend` along an axis-aligned polyline.
+    for cell, transform in _plan_bends(
+        points,
+        straight,
+        bend,
+        radius,
+        transition,
+        from_,
+        to,
+        bend_right=bend_right,
+        start_mirror=start_mirror,
+    ):
+        component.add_ref(cell, *transform)
+
+
+def _plan_bends(
+    points: np.ndarray | Sequence[tuple[float, float]],
+    straight: gt.ComponentFactory,
+    bend: gt.ComponentFactory,
+    radius: float,
+    transition: gt.ComponentFactory | None = None,
+    from_: gt.CrossSectionSpec | None = None,
+    to: gt.CrossSectionSpec | None = None,
+    *,
+    bend_right: gt.ComponentFactory | None = None,
+    start_mirror: bool = False,
+) -> _Placements:
+    """Plan `straight` / `bend` along an axis-aligned polyline.
 
     Each straight run is shortened by the actual tangent length of the bend at
     each end. For a symmetric cross-section with a single bend, each corner places
@@ -264,7 +293,7 @@ def _materialize_bends(
         if not spine or spine[-1] != point:
             spine.append(point)
     if len(spine) < 2:
-        return
+        return []
     asymmetric = _route_is_asymmetric(straight, bend, from_)
     if bend_right is None and asymmetric and _accepts_angle(bend):
         bend_right = functools.partial(bend, angle=-90.0)
@@ -296,16 +325,13 @@ def _materialize_bends(
         middle = (_snap((start[0] + end[0]) / 2), _snap((start[1] + end[1]) / 2))
         first = _snap(abs(middle[0] - start[0]) + abs(middle[1] - start[1]))
         second = _snap(abs(end[0] - middle[0]) + abs(end[1] - middle[1]))
+        pieces: _Placements = []
         if first > 0:
-            component.add_ref(
-                straight(length=first), start[0], start[1], angle, mirror_route
-            )
-        component.add_ref(transition(), middle[0], middle[1], angle, mirror_route)
+            pieces.append((straight(length=first), (*start, angle, mirror_route)))
+        pieces.append((transition(), (*middle, angle, mirror_route)))
         if second > 0:
-            component.add_ref(
-                straight(length=second), middle[0], middle[1], angle, mirror_route
-            )
-        return
+            pieces.append((straight(length=second), (*middle, angle, mirror_route)))
+        return pieces
 
     def heading(index: int) -> tuple[int, int]:
         a, b = spine[index], spine[index + 1]
@@ -358,8 +384,7 @@ def _materialize_bends(
             placements.append((cell, transform))
         if index + 1 in corners:
             placements.append(corners[index + 1])
-    for cell, transform in placements:
-        component.add_ref(cell, *transform)
+    return placements
 
 
 def _materialize_config(
