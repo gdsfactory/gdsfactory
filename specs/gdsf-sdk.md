@@ -507,6 +507,8 @@ extrude as prisms. The buffer is also a component op over a layer:
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+`Component::replace_region` replaces local boundaries and paths on the
+selected layer with polygons, retaining labels and child placements.
 
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Ring>` builds a region from

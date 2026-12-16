@@ -23,10 +23,13 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
 - `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
-  `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
+  `combine`, `union_rings`, `buffer`, `fix_width` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. For each merged orthogonal island, `fix_width` opens by a square
+  spanning W grid pixels (W−1 between outer pixel centers), snapping only
+  the final result. Islands with sloped edges keep two snapped buffer passes
+  at half the requested width.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

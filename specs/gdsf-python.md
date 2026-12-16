@@ -232,9 +232,14 @@ converts microns to database units and back, and holds no geometry logic:
   and drops a sub-`distance` feature. The joins are `geo`'s rounded ones;
   gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
   a corner other than the default, and the polygon set differs from
-  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
-  `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
-  `geo` buffer — a morphological opening and closing — and `trim(left, bottom,
+  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` is
+  a morphological opening. On orthogonal islands the snapped grid width is
+  inclusive: a bar exactly that wide survives, and odd minima do not shift
+  the result. Sloped islands retain two half-width snapped passes. Negative
+  and nonfinite widths raise before mutation; a zero grid width does nothing.
+  Labels survive the local region replacement.
+  `fix_spacing(layer, min_space)` repairs narrow gaps by morphological
+  closing, and `trim(left, bottom,
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the

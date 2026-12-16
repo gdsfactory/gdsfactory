@@ -96,6 +96,52 @@ pub fn buffer(rings: &[Ring], distance: f64) -> Vec<Ring> {
     from_multi(region.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN)))
 }
 
+/// Open a merged region at an inclusive minimum width in grid units.
+/// For grid-aligned regions keep the erosion off grid: rounding a half-unit twice
+/// translates the shape even if no material should be removed.
+#[must_use]
+pub fn fix_width(rings: &[Ring], minimum: f64) -> Vec<Ring> {
+    if minimum <= 0.0 {
+        return rings.to_vec();
+    }
+    let region =
+        to_multi(rings).union_with_fill_rule(&MultiPolygon::new(Vec::new()), FillRule::NonZero);
+    let mut result = Vec::new();
+    let mut slopes = Vec::new();
+    for polygon in region {
+        let orthogonal = polygon.rings().all(|ring| {
+            ring.0
+                .windows(2)
+                .all(|p| p[0].x == p[1].x || p[0].y == p[1].y)
+        });
+        // A W-pixel square spans W-1 between its outer pixel centers.
+        // Eroding by this radius leaves one row of centers in a W-wide
+        // strip, but none at W-1. A continuous erosion by W/2 would
+        // collapse both to zero area. Slopes retain the continuous rule.
+        if !orthogonal {
+            slopes.push(polygon);
+            continue;
+        }
+        let radius = (minimum - 1.0).max(0.0) / 2.0;
+        if radius == 0.0 {
+            result.push(polygon);
+            continue;
+        }
+        let style = |d| BufferStyle::new(d).line_join(SIZE_JOIN);
+        let eroded = polygon.buffer_with_style(style(-radius));
+        result.extend(eroded.buffer_with_style(style(radius)).0);
+    }
+    let mut opened = from_multi(MultiPolygon::new(result));
+    if !slopes.is_empty() {
+        // Retain the established two snapped passes for sloped outlines.
+        let half = minimum / 2.0;
+        let eroded = MultiPolygon::new(slopes)
+            .buffer_with_style(BufferStyle::new(-half).line_join(SIZE_JOIN));
+        opened.extend(buffer(&from_multi(eroded), half));
+    }
+    opened
+}
+
 /// Unions the `Boundary` elements of `elements` per layer, in place. Only a layer with two or more boundaries is touched, and its merged
 /// boundaries take the first boundary's place, so a lone boundary — and every
 /// other element — keeps its exact bytes and position. A merged boundary's own

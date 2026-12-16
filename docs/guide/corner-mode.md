@@ -105,8 +105,11 @@ closed.bbox()
 
 `fix_spacing(layer, min_space)` and `fix_width(layer, min_width)` are the two
 repairs by name, built from the same buffer. `fix_spacing` is the closing above;
-`fix_width` is the mirror **opening** — erode by half the width, then dilate by
-it — which leaves geometry at least `min_width` wide or removes it. Eroding a
+`fix_width` is the mirror **opening** — erode, then dilate. An orthogonal
+track exactly as wide as the grid minimum survives. An opening of W grid
+pixels uses a square spanning W−1 between the outer pixel centers, without
+snapping between the passes. Sloped islands use two snapped half-width
+passes, not a general minimum-width DRC check. Eroding a
 thin arm and growing it back does not restore it, so a large `min_width` sweeps
 the arms of the test shape away, while `fix_spacing` keeps the outline:
 
