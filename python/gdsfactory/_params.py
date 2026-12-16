@@ -170,9 +170,23 @@ def _callback_name(func: object) -> str:
             "function with functools.partial keyword arguments or declare a factory"
         )
     name = f"{getattr(func, '__module__', '')}.{qualname}"
-    if not inspect.isfunction(func) or not (
-        func.__closure__ or "<locals>" in qualname or "<lambda>" in qualname
+    if not inspect.isfunction(func) or name.startswith(
+        "gdsfactory.component_functions."
     ):
+        return name
+
+    from gdsfactory._fingerprints import (
+        _UNFINGERPRINTABLE,
+        _callback_revision,
+        _closure_text,
+        _code_text,
+        _digest,
+    )
+
+    revision = _callback_revision(func)
+    if revision is not None:
+        name = f"{name}@{revision:016x}"
+    if not (func.__closure__ or "<locals>" in qualname or "<lambda>" in qualname):
         return name
 
     # A module-level decorator can own bookkeeping in its closure (e.g.
@@ -184,13 +198,6 @@ def _callback_name(func: object) -> str:
 
     # A single qualified name can stand for different local functions,
     # different default arguments, and different captured values.
-    from gdsfactory._fingerprints import (
-        _UNFINGERPRINTABLE,
-        _closure_text,
-        _code_text,
-        _digest,
-    )
-
     try:
         captured = tuple(cell.cell_contents for cell in func.__closure__ or ())
     except ValueError:

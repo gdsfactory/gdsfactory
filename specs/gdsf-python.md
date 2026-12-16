@@ -1210,7 +1210,10 @@ An undecorated callback argument is **not invoked** while forming a call key.
 Only a declared cell or profile factory (including the public factory
 corresponding to a library implementation) is probed for a built reference.
 Module-level functions (including decorators exported under the same name)
-use their qualified names and bound keywords. For a local function, lambda
+use their qualified names and bound keywords. A Python callback's source
+module fingerprint participates when available, including project imports
+that the factory's own module doesn't see. A loaded module inconsistent
+with those files requires a reload. For a local function, lambda
 or non-exported closure, that name includes a digest of its code,
 defaults and captured values using the factory closure rules. A capture
 that cannot be fingerprinted, or a bound instance method with an unkeyed

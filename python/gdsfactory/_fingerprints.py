@@ -835,6 +835,25 @@ def _closure_text(value: object) -> str | Literal[_Source.UNFINGERPRINTABLE]:
     return _UNFINGERPRINTABLE
 
 
+def _callback_revision(func: FunctionType) -> int | None:
+    """Track a callback's module even if the caller doesn't import it."""
+    module = sys.modules.get(func.__module__)
+    file = _module_file(module)
+    if file is None:
+        return None
+    fingerprint = _fingerprint(file, func.__module__)
+    if (
+        fingerprint is not None
+        and _project_file(file)
+        and not _ran_the_files(file, fingerprint)
+    ):
+        raise RuntimeError(
+            f"{func.__qualname__} callback source or an import changed on disk; "
+            "reload it or restart before building"
+        )
+    return fingerprint
+
+
 def _file_fingerprint(file: str | None) -> int:
     """A module file's fingerprint, or 0 outside a project (or with no file)."""
     if not file or not os.path.isfile(file):

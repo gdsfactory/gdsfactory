@@ -1,5 +1,7 @@
 """Computing a call key must not invoke an arbitrary callback."""
 
+import subprocess
+import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -70,3 +72,54 @@ def test_mutable_capture_and_bound_receiver_are_not_silently_ignored() -> None:
 
     with pytest.raises(TypeError, match="callback"):
         _bar(Rule().measure)
+
+
+def test_callback_imports_are_inputs_even_outside_the_callers_module(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "pyproject.toml").write_text('[project]\nname="demo"\n')
+    (tmp_path / "device.py").write_text(
+        "from collections.abc import Callable\n"
+        "import gdsfactory as gf\n"
+        "@gf.cell\n"
+        "def panel(rule: Callable[[], float]) -> gf.Component:\n"
+        "    print('build')\n"
+        "    c = gf.Component()\n"
+        "    c.add_rectangle((1, 0), 0, 0, rule(), 1)\n"
+        "    return c\n"
+    )
+    (tmp_path / "rules.py").write_text(
+        "from limits import width\ndef measure(): return width\n"
+    )
+    driver = (
+        "import gdsfactory as gf; gf.open_store('disk'); "
+        "from device import panel; from rules import measure; "
+        "print(panel(measure).xsize)"
+    )
+    for width, build in [(3, True), (3, False), (12, True), (12, False), (3, False)]:
+        (tmp_path / "limits.py").write_text(f"width = {width}\n")
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", driver],
+            cwd=tmp_path,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        assert result.stdout.splitlines() == (["build"] if build else []) + [
+            str(float(width))
+        ]
+
+    stale = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            driver
+            + "; open('limits.py', 'w').write('width = 25\\n'); print(panel(measure).xsize)",
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
+    assert stale.returncode != 0
+    assert "reload" in stale.stderr
