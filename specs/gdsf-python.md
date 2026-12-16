@@ -270,7 +270,12 @@ converts microns to database units and back, and holds no geometry logic:
   gdsfactory compatibility but not carried. A `Port` reads back `domain`,
   `info` and `port_type` (the `info` type, else the domain name), and
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
-  since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
+  since a port is a read-only view. `Port.info` is a JSON-serializable
+  snapshot. Mutating the snapshot, including nested maps and lists, raises
+  a `TypeError` directing the caller to `Component.set_port_info(name, info)`
+  rather than silently discarding a write to a copy. `copy.deepcopy(port.info)`
+  gives a mutable tree for preparing that replacement.
+  gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
