@@ -206,8 +206,17 @@ converts microns to database units and back, and holds no geometry logic:
 
 - `add_rectangle(layer, x0, y0, x1, y1)`, `add_polygon(points, layer)`,
   `add_path(layer, width, points)` — `layer` is a `(layer, datatype)` pair and
-  coordinates and width are **microns**. `add_polygon` takes the points first,
-  as gdsfactory does.
+  untagged coordinates and width are **microns**, even for integer inputs.
+  `add_rectangle(layer, box)` accepts an intact `kdb.Box` (DBU) or
+  `kdb.DBox` (µm). `add_polygon` accepts either positional order and
+  the original `points=`, `layer=` keywords. A `kdb.Polygon` or sequence of
+  `kdb.Point` uses DBU; `DPolygon` and `DPoint` use µm. Mixing DBU and
+  micron points raises before drawing. The adapter converts DBU on the
+  project grid before unpacking or array coercion loses the unit tags.
+  Polygon coordinates and area are read back on that same grid.
+  DBU geometry is a builder input, not a stored sequence parameter:
+  construct it inside the factory. The sequence encoder refuses DBU
+  values rather than aliasing an identical tuple of micron coordinates.
 - `add_label(layer, x, y, text)` — a GDS text element at `(x, y)` microns on
   `layer`, a `(layer, datatype)` pair. gdsfactory's labels helper writes these;
   gdsfactory10 has no label *reader* yet.
@@ -2377,7 +2386,7 @@ namespace stubs `gf.kf` and `gf.kdb` raise a `MigrationError` for every name
 except the **simple klayout value types** `gf.kdb` provides as a compatibility
 tier:
 `Box`/`DBox`, `Trans`/`DTrans`, `Point`/`DPoint` and `Polygon`/`DPolygon`
-return the plain values gdsfactory10's APIs take (a tuple, or a list of points;
+return lightweight values (unit-tagged tuple or list subclasses for geometry;
 `Trans`/`DTrans` are the extension `Trans`), while the engine types (`Region`,
 `Layout`, `Path`, …) still raise. The refused kfactory class stubs keep
 gdsfactory's identities: `gf.Pin`, `gf.DPin`, `gf.kf.DPin` and
