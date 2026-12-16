@@ -1898,6 +1898,11 @@ such layer), and a callable that draws nothing disables the labels. A
 connection moves the source array or instance until that element meets the
 destination.
 
+`add_pin_rectangle` centers its marker on the port; `add_pin_rectangle_inside`
+puts the outer edge at the port and extends the full pin length inwards.
+Both walk the rectangle perimeter in the port's local frame before rotation,
+so the boundary never crosses itself.
+
 `add_ports_from_markers_center`, `add_ports_from_markers_inside` (`center` with
 `inside=True`) and `add_ports_from_boxes` run gdsfactory 9.51's algorithm on
 the pin-layer markers of the flattened hierarchy. A marker flush (within
