@@ -47,6 +47,32 @@ def test_collision_policy_after_cleaning(tmp_path: Path, suffix: str) -> None:
     assert all(re.fullmatch("[A-Za-z0-9_]{1,16}", name) for name in results[0])
 
 
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("metadata", [False, True])
+def test_imported_names_reserve_literal_suffixes(
+    tmp_path: Path, suffix: str, metadata: bool
+) -> None:
+    top = gf.Component("assembly")
+    for i, name in enumerate(("tile", "tile", "tile$0"), start=1):
+        tile = gf.Component(name)
+        tile.add_rectangle((1, 0), 0, 0, i, 1)
+        tile.add_port("o1", center=(0, 0.5), width=0.5, angle=180, layer=(1, 0))
+        path = tile.write(tmp_path / f"source{i}.gds")
+        top.add_ref(gf.import_gds(path), y=2 * i)
+    dest = top.write(tmp_path / f"assembly.{suffix}", with_metadata=metadata)
+    restored = gf.Component.read(dest)
+    assert restored.area(layer=(1, 0)) == 6
+    cells = {c.cell_name(): c for c in gf.read_gds(str(dest))}
+    assert set(cells) == {"assembly", "tile$0", "tile$1", "tile$2"}
+    assert cells["tile$0"].area(layer=(1, 0)) == 3
+    for name in ("tile$0", "tile$1", "tile$2"):
+        ports = cells[name].ports
+        assert len(ports) == int(metadata)
+        if metadata:
+            assert ports["o1"].width == 0.5
+            assert ports["o1"].layer == (1, 0)
+
+
 def test_geometry_only_export_has_no_reserved_metadata_structure(
     tmp_path: Path,
 ) -> None:

@@ -3,7 +3,7 @@
 A cell or cross-section name, gdsfactory9's dict spec or a stored reference is
 resolved by the extension (`_gdsf.resolve_cell_name`, `_gdsf.rehydrate`, …);
 what stays here is the Python side of it — gdsfactory9's spec shapes, and
-importing the SDK library when a short name is not otherwise resolvable.
+loading a short name’s lazy SDK export before comparing candidates.
 
 """
 
@@ -28,23 +28,18 @@ if TYPE_CHECKING:
 
 
 def _resolve_cell_name(name: str) -> str:
-    """The fully qualified name a cell-factory `name` stands for: itself when the store knows it, else the one cell factory with that
-    leaf. The resolution is the extension's (`_gdsf.resolve_cell_name`, which
-    prefers the calling cell's package, then the open project's, then the SDK
-    library); what stays here is importing the library when nothing this
-    process can see matches.
+    """Resolve against the same declarations before and after publication.
 
-    Importing `gdsfactory.components` executes every mirrored module — 350 ms
-    measured — so it happens only when the name is not already
-    resolvable. A package whose body has not finished binds nothing, while its
-    **subpackages** are what declare the factories, so they are walked too.
-
+    Importing the components package alone declares no cells. Load the one
+    matching category even if a project factory already has the same leaf:
+    inside an SDK cell the library candidate can be the closer one.
     """
-    qualified = _gdsf.resolve_cell_name(name)
-    if qualified is not None:
-        return qualified
-    importlib.import_module("gdsfactory.components")
-    qualified = _gdsf.resolve_cell_name(name, process=True)
+    if "." not in name:
+        from gdsfactory import components
+
+        if name in components._EXPORTS:
+            getattr(components, name)
+    qualified = _gdsf.resolve_cell_name(name, process=True, record_missing=False)
     if qualified is not None:
         return qualified
     import pkgutil
@@ -63,15 +58,16 @@ def _resolve_cell_name(name: str) -> str:
     return qualified
 
 
-def _resolve_cross_section_name(name: str) -> str:
+def _resolve_cross_section_name(name: str, prefix: str | None = None) -> str:
     """The fully qualified name a cross-section `name` stands for, as the
     extension resolves it: itself
     when it has a dot, else the one cross-section factory with that leaf, the
-    store's and this process's, preferring the open project's package; a name
+    store's and this process's, restricted to the supplied package prefix
+    or otherwise preferring the open project's package; a name
     nothing matches comes back unchanged, for the caller's library fallback.
 
     """
-    return _gdsf.resolve_cross_section_name(name)
+    return _gdsf.resolve_cross_section_name(name, prefix)
 
 
 def _overrides(values: dict[str, object]) -> dict[str, object] | None:

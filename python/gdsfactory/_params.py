@@ -98,6 +98,33 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
             )
 
 
+def _factory_signature(
+    func: Callable[..., object], qualified: str
+) -> inspect.Signature:
+    """Bind only inputs the store can name, before looking up a realization."""
+    signature = inspect.signature(func)
+    for parameter in signature.parameters.values():
+        if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            spelling = f"*{parameter.name}"
+        elif parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            if parameter.annotation is not inspect.Parameter.empty:
+                # Some library wrappers advertise typed keyword options. Keep
+                # the public declaration, but until the schema represents them
+                # bind only the explicit arguments. This also keeps an empty
+                # bag out of apply_defaults() and hence out of the body call.
+                return signature.replace(
+                    parameters=list(signature.parameters.values())[:-1]
+                )
+            spelling = f"**{parameter.name}"
+        else:
+            continue
+        raise TypeError(
+            f"Factory {qualified!r} cannot use {spelling}: variadic inputs are not "
+            "part of the cache key. Declare explicit parameters instead."
+        )
+    return signature
+
+
 def _require_defaults(signature: inspect.Signature, kind: str, qualified: str) -> None:
     """Every parameter of a declared factory must have a default, so a host can
     list and select the factory's **default realization** before any call. A required parameter would make the

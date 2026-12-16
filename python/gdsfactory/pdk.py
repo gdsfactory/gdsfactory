@@ -425,7 +425,16 @@ class Pdk:
         """
         from gdsfactory._resolve import _resolve_cross_section_name
 
-        qualified = _resolve_cross_section_name(name)
+        if "." not in name and not isinstance(self.cross_sections, _Declarations):
+            from gdsfactory.gpdk import get_generic_pdk
+
+            # The context's generic view also serves projects with no
+            # layer map. Its preset dict is their fallback, not an override.
+            if self is not get_generic_pdk():
+                own = self.cross_sections.get(name)
+                return own if own is not None else _library_cross_sections().get(name)
+
+        qualified = _resolve_cross_section_name(name, self.prefix)
         module, _, leaf = qualified.rpartition(".")
         if module:
             import importlib

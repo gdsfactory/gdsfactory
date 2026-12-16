@@ -54,7 +54,7 @@ def bend_euler(
     """Regular degree euler bend.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: if True the size of the bend will be adjusted to match an arc bend with the specified radius. If False: `radius` is the minimum radius of curvature.
@@ -102,7 +102,7 @@ def bend_euler_s(
     """Sbend made of 2 euler bends.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: If False: `radius` is the minimum radius of curvature.
         npoints: Number of points used per 360 degrees.
@@ -159,7 +159,7 @@ def bend_euler180(
     """`bend_euler` turned half round.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: if True the size of the bend will be adjusted to match an arc bend with the specified radius. If False: `radius` is the minimum radius of curvature.
@@ -193,7 +193,7 @@ def bend_euler_all_angle(
     """Regular degree euler bend.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: If False: `radius` is the minimum radius of curvature

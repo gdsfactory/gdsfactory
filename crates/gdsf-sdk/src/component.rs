@@ -18,6 +18,9 @@ use gdsf_types::{
 use crate::placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 use crate::SdkError;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+pub(crate) mod import;
 
 /// A `(from, to)` layer pair mapping used by the layer remap operations.
 pub type LayerMapping = ((i16, i16), (i16, i16));
@@ -73,7 +76,9 @@ pub struct Component {
     /// `flatten`/`write`/publish resolve a child that is not a stored or staged
     /// cell (a component built in memory, not returned by a `@cell`).
     /// Transient: never stored, never serialized.
-    in_memory: HashMap<String, Cell>,
+    in_memory: Arc<HashMap<String, Cell>>,
+    imports: Vec<Arc<import::ImportedLayout>>,
+    origin: Option<Arc<(String, Cell)>>,
     /// The store grid this component's database units are on: the 1 nm grid by default, the store's recorded units when the
     /// component was read from one. `circuit` converts the component's
     /// database-unit array pitches to microns with it.
@@ -400,7 +405,9 @@ impl Component {
             connects: Vec::new(),
             cleared: Vec::new(),
             adopted: None,
-            in_memory: HashMap::new(),
+            in_memory: Arc::default(),
+            imports: Vec::new(),
+            origin: None,
             units: Units::default(),
         };
         component.reconstruct_placed();
@@ -530,7 +537,9 @@ impl Component {
     /// the read component can flatten its hierarchy without the store.
     ///
     pub fn remember_in_memory(&mut self, name: String, cell: Cell) {
-        self.in_memory.entry(name).or_insert(cell);
+        Arc::make_mut(&mut self.in_memory)
+            .entry(name)
+            .or_insert(cell);
     }
 
     /// The cell this component is stored as, named `name$<key>`, with its
@@ -1144,11 +1153,88 @@ impl Component {
         &self.elements
     }
 
+    /// An editable value derived from this component. The original artifact
+    /// remains an input, not the identity or callable reference of the copy.
+    #[must_use]
+    pub fn detached_copy(&self) -> Self {
+        let mut copy = self.clone();
+        if self.key != 0 {
+            copy.dependencies.push(self.key);
+        }
+        copy.name = self.name().to_owned();
+        copy.key = 0;
+        copy.display = None;
+        copy.reference = None;
+        copy.revision = 0;
+        copy.resume_recording();
+        copy
+    }
+
+    /// A hit normally projects its frozen circuit. When copying a layout
+    /// recording, restore the child references and terminal links so new
+    /// edits (including renames) are visible to the circuit too. A separately
+    /// authored schematic need not correspond to the placed instances: do
+    /// not reinterpret it as a layout recording.
+    fn resume_recording(&mut self) {
+        let Some(recorded) = &self.adopted else {
+            return;
+        };
+        let module = &recorded.module;
+        let ids: HashMap<_, _> = self.instances().into_iter().collect();
+        if ids.len() != module.body.instances.len()
+            || ids.len() != self.placed.len()
+            || recorded.derived_from.is_some()
+        {
+            return;
+        }
+        let mut references = Vec::new();
+        for instance in &module.body.instances {
+            let (Some(&id), Some(factory)) = (
+                ids.get(&instance.name),
+                recorded.names.get(&instance.definition),
+            ) else {
+                return;
+            };
+            references.push((id, Reference::new(factory.clone(), instance.params.clone())));
+        }
+        let mut links = Vec::new();
+        for net in &module.body.nets {
+            let mut first: Option<Remote> = None;
+            for terminal in &net.terminals {
+                let remote = match terminal {
+                    Terminal::Interface(name) => Remote::Interface(name.clone()),
+                    Terminal::Port { instance, port } => {
+                        let Some(&id) = ids.get(instance) else {
+                            return;
+                        };
+                        Remote::Instance(id, port.clone())
+                    }
+                    _ => return,
+                };
+                if let Some(start) = &first {
+                    links.push((start.clone(), remote));
+                } else {
+                    first = Some(remote);
+                }
+            }
+        }
+        self.adopted = None;
+        for (id, reference) in references {
+            self.placed[id.0].child.reference = Some(reference);
+        }
+        // Closed nets do not distinguish routes from abutments. Preserve
+        // recorded connectivity without assuming the two ends coincide.
+        for (first, other) in links {
+            self.record_route_connect(first, other);
+        }
+    }
+
     /// A copy with only the elements on `layers`.
     ///
     #[must_use]
     pub fn extract(&self, layers: &[(i16, i16)]) -> Component {
-        let mut component = self.clone();
+        let mut component = self.detached_copy();
+        component.changed();
         component
             .elements
             .retain(|element| element_layer(element).is_some_and(|layer| layers.contains(&layer)));
@@ -1250,7 +1336,7 @@ impl Component {
                     } else {
                         crate::content_addressed_name(&cell)
                     };
-                    self.in_memory.insert(name.clone(), cell);
+                    Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
                     memo.insert(sname, name.clone());
                     name
                 }
@@ -1266,10 +1352,8 @@ impl Component {
             }
         }
         self.placed = placed;
-        // Every reference now names a copy, which has no store identity, so a
-        // key it used to depend on is no longer a dependency.
-        //
-        self.dependencies.clear();
+        // Like flattening, editing through copies still consumes the
+        // original realizations whose geometry is baked into the result.
         self.changed();
         Ok(())
     }
@@ -1806,12 +1890,31 @@ impl Component {
         // a keyed child keeps its ordinary name and dependency.
         // The child's own bare children travel with it, so this component can
         // flatten or project through them.
-        for (child_name, child_cell) in &child.in_memory {
-            self.in_memory
-                .entry(child_name.clone())
-                .or_insert_with(|| child_cell.clone());
+        for source in &child.imports {
+            if !self.imports.iter().any(|s| Arc::ptr_eq(s, source)) {
+                self.imports.push(source.clone());
+            }
         }
-        let sname = if child.key == 0 {
+        if self.in_memory.is_empty() {
+            self.in_memory = child.in_memory.clone();
+        } else if !child.in_memory.is_empty() && !Arc::ptr_eq(&self.in_memory, &child.in_memory) {
+            let memory = Arc::make_mut(&mut self.in_memory);
+            for (child_name, child_cell) in child.in_memory.iter() {
+                memory
+                    .entry(child_name.clone())
+                    .or_insert_with(|| child_cell.clone());
+            }
+        }
+        let imported = child.import_identity();
+        let sname = if let Some((name, _)) = &imported {
+            if let Some((_, key)) = parse_cell_name(name) {
+                self.dependencies.push(key.0);
+            }
+            name.to_string()
+        } else if child.key == 0 {
+            // No artifact for the intermediate copy: pass its dependencies
+            // through to the parent that will actually be staged.
+            self.dependencies.extend_from_slice(child.dependency_keys());
             let cell = child.to_cell();
             // A child that is already its own content address keeps it: a second
             // addressing would append the hash again, and a round trip carries
@@ -1821,7 +1924,7 @@ impl Component {
             } else {
                 crate::content_addressed_name(&cell)
             };
-            self.in_memory.insert(name.clone(), cell);
+            Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
             name
         } else {
             self.dependencies.push(child.key);
@@ -1855,12 +1958,17 @@ impl Component {
             name: None,
             child: Child {
                 cell_name: sname,
-                display_name: child.display_name().map(str::to_owned),
+                display_name: imported
+                    .as_ref()
+                    .map(|_| child.factory_name().to_owned())
+                    .or_else(|| child.display_name().map(str::to_owned)),
                 ports: child.ports.clone(),
                 bbox: child.bbox(),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
-                reference: child.reference().cloned(),
+                reference: imported
+                    .map(|(_, reference)| reference)
+                    .or_else(|| child.reference().cloned()),
             },
             placement,
             array,
@@ -1940,6 +2048,7 @@ impl Component {
             .ok_or(ComponentError::NoInstance(id.0))?;
         let mut out = Component::new(self.name.clone());
         out.in_memory = self.in_memory.clone();
+        out.imports.clone_from(&self.imports);
         out.dependencies = self.dependencies.clone();
         out.elements.push(element);
         out.placed.push(Placed {

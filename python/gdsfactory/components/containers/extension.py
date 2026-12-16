@@ -27,7 +27,7 @@ def extend_ports(
     allow_width_mismatch: bool = False,
     port1: str | None = None,
     port2: str | None = None,
-    port_type: str = "optical",
+    port_type: str | None = "optical",
     **kwargs: Unpack[ExtendPortsOptions],
 ) -> gf.Component:
     """Returns a new component with some ports extended.
@@ -47,7 +47,7 @@ def extend_ports(
         allow_width_mismatch: allow width mismatches.
         port1: extension input port name.
         port2: extension output port name.
-        port_type: type of the ports to extend.
+        port_type: type of the ports to extend, or None for all ports.
 
     Keyword Args:
         layer: port GDS layer.
