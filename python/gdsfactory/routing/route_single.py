@@ -82,7 +82,7 @@ def _bend_radius(bend: _Bend | None) -> float | None:
 
 
 def _factory(
-    spec: gt.ComponentSpecOrComponent | None, default: gt.ComponentSpecOrComponent
+    spec: gt.ComponentSpecOrComponent | None, default: str
 ) -> gt.ComponentFactory | gf.Component:
     """A cell spec as its factory wrapper: a name resolved, or a wrapper itself.
 
@@ -134,16 +134,9 @@ def _factory(
         settings = _spec_settings(spec)
         return bind(base, settings)
     if spec is None or spec == "":
-        spec = default
-    if isinstance(spec, dict):
-        if "definition" in spec:
-            from gdsfactory._resolve import _resolve_pcell
-
-            return _resolve_pcell(spec)
-        name = _spec_name(spec)
-        factory = _factory(name, default)
-        settings = _spec_settings(spec)
-        return bind(factory, settings)
+        # An omitted factory is an SDK choice, not a request to resolve
+        # a short name. A project straight may not even accept the profile.
+        return getattr(gf.c, default)
     if not isinstance(spec, str):
         if getattr(spec, "cell_name", None) is None:
             wrapper = _BARE_FACTORIES.get(id(spec))
@@ -189,15 +182,9 @@ def _default_cells(
     import gdsfactory as gf
     from gdsfactory._routes import _accepts_angle
 
+    from .utils import get_default_bend
+
     left_spec, right_spec = _bend_pair(bend)
-
-    if right_spec is None and (left_spec is None or left_spec == ""):
-        from .utils import get_default_bend
-
-        spec = cross_section
-        if spec is not None:
-            profile = gf.get_cross_section(spec)
-            left_spec = get_default_bend(profile.domain, profile)
 
     # gdsfactory builds `get_component(bend, cross_section=cross_section,
     # radius=radius)` once and routes with those components, so the route's own
@@ -211,7 +198,7 @@ def _default_cells(
         profile = gf.get_cross_section(cross_section)
 
     def specialized(
-        spec: gt.ComponentSpecOrComponent | None, fallback: gt.ComponentSpecOrComponent
+        spec: gt.ComponentSpecOrComponent | None, fallback: str
     ) -> gt.ComponentFactory | gf.Component:
         factory = _factory(spec, fallback)
         if not callable(factory):
@@ -237,7 +224,12 @@ def _default_cells(
             kwargs["with_arc_floorplan"] = True
         return functools.partial(factory, **kwargs) if kwargs else factory
 
-    left = specialized(left_spec, "bend_euler")
+    default_bend = (
+        get_default_bend(profile.domain, profile)
+        if profile is not None
+        else "bend_euler"
+    )
+    left = specialized(left_spec, default_bend)
     if right_spec is not None:
         right = specialized(right_spec, "bend_euler")
     elif (
