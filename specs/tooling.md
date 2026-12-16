@@ -146,12 +146,17 @@ label/build configuration together, then rebuild the combined site. Normal
 v10 documentation updates do not move the v9 pin.
 
 Rust compilation in the test, release, benchmark and docs workflows uses
-Blacksmith runners and the mbx Cargo shim. Only protected branch pushes can
-write the S3 cache. Wheel builds on `main` populate release-profile entries
-for all six targets; PRs, merge groups, tags and manual runs read only.
-Without cache configuration or OIDC the build runs uncached.
+Blacksmith runners and the mbx Cargo shim backed by the Actions cache
+(`backend: github`, `github-cache-mode: objects`, `isolate-objects-cache: true`),
+which Blacksmith serves from its colocated cache with no S3 egress. Each build
+family passes a `scope` into `cache-generation` so unrelated targets do not
+evict or restore each other's objects. Only protected branch pushes save cache
+entries; wheel builds on `main` populate release-profile entries for all six
+targets, while PRs, merge groups, tags and manual runs read only. Post-merge
+pushes to `main` in the test, docs/benchmark and wheel-validation workflows use
+Blacksmith flex scheduling (`;scheduling=flex`).
 
-The S3 cache action exposes `can_publish` only after successfully assuming
-the writer role on a protected-branch push. Benchmark uploads additionally
-require `main` and a configured benchmark prefix. Manual runs and tags use
-the reader role and cannot publish records or overwrite `latest.json`.
+Benchmark JSON publication and history sync remain on S3 (`BENCH_S3_PREFIX`):
+the `bench` job in `docs.yml` assumes the S3 writer role only on protected
+pushes to `main` after the benchmark completes, while `docs.yml`'s `build` job
+and `bench-gate.yml` assume the S3 reader role when OIDC is available.

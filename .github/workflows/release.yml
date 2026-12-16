@@ -122,10 +122,9 @@ jobs:
 
   wheels:
     needs: verify
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -143,15 +142,10 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             python -m pip install ziglang==0.15.2
           fi
-      - &setup-mbx
-        uses: ./.github/actions/setup-mbx-cache
+      - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
-      # A Docker build would bypass the host's mbx shim and S3 credentials.
+          scope: wheel-${{ matrix.target }}
+      # A Docker build would bypass the host's mbx shim.
       # Zig links against glibc 2.17; maturin audits the resulting wheel.
       - name: Build the wheel
         shell: bash
@@ -162,7 +156,6 @@ jobs:
           fi
           maturin build --release --locked --target "${{ matrix.target }}" --out dist "${args[@]}"
       - name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
       - uses: actions/upload-artifact@v4
         with:
@@ -173,19 +166,19 @@ jobs:
   wasm:
     needs: verify
     if: github.event_name != 'pull_request'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: wheel-wasm32-unknown-emscripten
       - name: Build the PyEmscripten wheel with the guide toolchain
         run: bash scripts/python-wasm.sh
       - name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
       - uses: actions/setup-node@v4
         with:

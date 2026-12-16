@@ -34,10 +34,9 @@ jobs:
           ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group')
           && '["blacksmith-4vcpu-ubuntu-2404"]'
           || '["blacksmith-4vcpu-ubuntu-2404", "blacksmith-6vcpu-macos-15", "blacksmith-8vcpu-windows-2025"]') }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -45,26 +44,19 @@ jobs:
           submodules: true
       - name: Install the pinned Rust toolchain
         run: rustup show
-      - &setup-mbx
-        uses: ./.github/actions/setup-mbx-cache
+      - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          scope: rust
       - name: Test the Rust workspace
         run: cargo test --workspace --locked
       - &mbx-stats
         name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
 
   python:
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -85,7 +77,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: python
+          key-suffix: py${{ matrix.python-version }}
       - name: Rebuild the extension and test the Python SDK
         shell: bash
         run: |
@@ -109,10 +104,9 @@ jobs:
         run: uv run --locked ty check
 
   docs-check:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 25
     env:
       UV_LOCKED: "1"
@@ -124,7 +118,9 @@ jobs:
         with:
           python-version: "3.12"
       - uses: extractions/setup-just@v4
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: python
       - name: Check generated pages, including new files
         run: |
           just docs-gen
@@ -138,11 +134,10 @@ jobs:
 
   rust-coverage:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 40
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,7 +146,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.9.4
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: rust-coverage
       - run: cargo llvm-cov --workspace --locked --cobertura --output-path coverage.xml
       - *mbx-stats
       - uses: actions/upload-artifact@v4

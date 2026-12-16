@@ -14,9 +14,12 @@ Python 3.14 suite. Pull requests and merge-queue groups run only the Linux
 legs with Python 3.12: the macOS and Windows legs on every PR push were most
 of the CI bill. Pushes to `main` (where a newer push cancels the older run),
 manual dispatches on any branch, and the release's call run the full matrix.
-Both matrices initialise the reference-data submodule and
-use the mbx Cargo shim when OIDC is available; neither requires repository
-secrets. Pre-commit runs separately on GitHub.
+Both matrices initialise the reference-data submodule and use the mbx Cargo
+shim backed by the Actions cache (served from Blacksmith's colocated cache on
+Blacksmith runners); neither requires repository secrets or AWS OIDC.
+Post-merge pushes to `main` run on Blacksmith flex scheduling
+(`;scheduling=flex`), while pull requests, merge groups, manual dispatches and
+release calls run on standard runners. Pre-commit runs separately on GitHub.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
 Pre-commit checks file integrity, merge conflicts, private keys, Python debug
