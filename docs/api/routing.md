@@ -497,7 +497,7 @@ Returns:
 def add_auto_tapers(component: Component, ports: Ports, cross_section: CrossSectionSpec, layer_transitions: LayerTransitions | None = None) -> list[Port]
 ```
 
-*Source: [`python/gdsfactory/routing/auto_taper.py:69`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L69)*
+*Source: [`python/gdsfactory/routing/auto_taper.py:80`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L80)*
 
 Add tapers to the ports of a component, as gdsfactory9's.
 
@@ -533,7 +533,7 @@ c.plot()
 def auto_taper_to_cross_section(component: Component, port: Port, cross_section: CrossSectionSpec, layer_transitions: LayerTransitions | None = None) -> Port
 ```
 
-*Source: [`python/gdsfactory/routing/auto_taper.py:144`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L144)*
+*Source: [`python/gdsfactory/routing/auto_taper.py:164`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/auto_taper.py#L164)*
 
 Taper a port to a cross-section, as gdsfactory9's.
 
@@ -1815,13 +1815,12 @@ c.plot()
 def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:465`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L465)*
+*Source: [`python/gdsfactory/routing/route_single.py:497`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L497)*
 
 Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
 The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
-materialized through `gdsfactory.route` — this places no geometry
-itself. With no `config`, a `BendsAndStraights` is built from `bend`,
+materialized with the same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
 `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
 `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
 is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
@@ -1881,7 +1880,7 @@ c.plot()
 def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> PlacedRoute
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:626`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L626)*
+*Source: [`python/gdsfactory/routing/route_single.py:654`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L654)*
 
 Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 
