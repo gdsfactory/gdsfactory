@@ -71,10 +71,20 @@ def _component_write(
     format: str = "",
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
 ) -> pathlib.Path:
     """gdsfactory10's canonical `Component.write(filename)`: write this component to
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
-    as gdsfactory/kfactory's autoformatting write does). Returns the path."""
+    as gdsfactory/kfactory's autoformatting write does). Returns the path.
+
+    Use `max_name_length=64` for bounded alphanumeric/underscore structure
+    names; `on_name_collision="error"` rejects collisions instead of adding
+    suffixes. For geometry-only delivery set `with_metadata=False` to omit
+    ports, settings and info, including the special GDS context structure.
+    These options affect the output file only.
+    """
     import pathlib
 
     path = pathlib.Path(filename)
@@ -84,6 +94,9 @@ def _component_write(
         format=format,
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        max_name_length=max_name_length,
+        on_name_collision=on_name_collision,
+        with_metadata=with_metadata,
     )
     return path
 
