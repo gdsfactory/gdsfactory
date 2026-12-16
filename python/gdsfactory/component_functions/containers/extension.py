@@ -153,12 +153,12 @@ def extend_ports(
                 port.name for port in component.ports if port.port_type in accepted
             ]
     available = {port.name for port in component.ports}
-    names = []
+    names: set[str] = set()
     for name in port_names or []:
         if name not in available:
             warnings.warn(f"Port Name '{name}' not in {sorted(available)!r}")
         else:
-            names.append(name)
+            names.add(name)
 
     shared_extension = None
     if extension is not None:
@@ -169,8 +169,14 @@ def extend_ports(
 
     straight_cell = gf.get_cell(straight) if shared_extension is None else None
 
-    for name in names:
+    # A selection is not a permutation. Positional consumers must still
+    # see the source interface even if only its last port was extended.
+    for source in component.ports:
+        name = source.name
         port = cref[name]
+        if name not in names:
+            c.add_port(name, port=port, keep_mirror=True)
+            continue
         if shared_extension is not None:
             ext_component = shared_extension
         else:
@@ -205,7 +211,4 @@ def extend_ports(
             c.set_port_info(name, port.info)
         else:
             c.add_port(name, port=far, keep_mirror=True)
-    for port in component.ports:
-        if port.name not in names:
-            c.add_port(port.name, port=cref[port.name], keep_mirror=True)
     return c

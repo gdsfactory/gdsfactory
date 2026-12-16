@@ -79,6 +79,21 @@ def test_extend_asymmetric_ports_twice() -> None:
     assert twice["o2"].center == (15, 0)
 
 
+@pytest.mark.parametrize("names", [("o3",), ("o3", "o1"), ("o3", "o3")])
+def test_extension_selection_does_not_renumber_positions(
+    names: tuple[str, ...],
+) -> None:
+    source = gf.c.mmi1x2()
+    result = extend_ports(component=source, port_names=names, length=7)
+    assert list(result.ports.names()) == list(source.ports.names())
+    assert len(result.insts) == 1 + len(set(names))
+    for before, after in zip(source.ports, result.ports, strict=True):
+        distance = 7 if before.name in names else 0
+        x, y = before.center
+        shift = -distance if before.orientation == 180 else distance
+        assert after.center == pytest.approx((x + shift, y))
+
+
 def test_extend_ports_with_extension() -> None:
     c0 = gf.c.straight(width=5)
     t = gf.components.taper(length=10, width1=5, width2=0.5)

@@ -277,7 +277,9 @@ converts microns to database units and back, and holds no geometry logic:
   Unselected ports retain their mirror too, so a later extension of an
   asymmetric profile keeps its bands on the same side. An explicit extension
   or cross-section supplies its own far port. `port_type=None` selects all
-  ports when no names are specified.
+  ports when no names are specified. Explicit names select ports, not an
+  output order: each source terminal appears once in source order even
+  when selected out of sequence or more than once.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the
