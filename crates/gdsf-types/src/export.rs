@@ -19,6 +19,7 @@ use gdsii::parser::{
 use gdsii::writer::GdsWriter;
 use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD};
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::conventions::leaf;
@@ -222,26 +223,28 @@ pub fn parameterized_name(
 
 /// A library and options with parameterized names applied.
 ///
-pub(crate) struct Renamed {
-    pub(crate) library: Library,
-    pub(crate) options: GdsWriteOptions,
+pub(crate) struct Renamed<'a> {
+    pub(crate) library: Cow<'a, Library>,
+    pub(crate) options: Cow<'a, GdsWriteOptions>,
 }
 
 /// Renames the cells a parameterized export renames: `<factory>$<key>` cells
 /// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
 /// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
 /// the bare name). References and settings keys follow the cells.
-pub(crate) fn rename_for_export(
-    library: &Library,
-    options: &GdsWriteOptions,
-) -> Result<Renamed, String> {
+pub(crate) fn rename_for_export<'a>(
+    library: &'a Library,
+    options: &'a GdsWriteOptions,
+) -> Result<Renamed<'a>, String> {
     if options.max_name_length.is_some_and(|limit| limit < 10) {
         return Err("max_name_length must be at least 10".into());
     }
-    if !options.parameterized_names && options.max_name_length.is_none() {
+    if options.max_name_length.is_none()
+        && (!options.parameterized_names || options.settings.is_empty())
+    {
         return Ok(Renamed {
-            library: library.clone(),
-            options: options.clone(),
+            library: Cow::Borrowed(library),
+            options: Cow::Borrowed(options),
         });
     }
     // The base name of every cell: the parameterized one for a renameable cell,
@@ -273,6 +276,12 @@ pub(crate) fn rename_for_export(
             bases.insert(cell.name.clone(), requested.clone());
         }
         all.insert(cell.name.clone(), requested);
+    }
+    if bases.is_empty() {
+        return Ok(Renamed {
+            library: Cow::Borrowed(library),
+            options: Cow::Borrowed(options),
+        });
     }
     // How many cells (renamed or kept) land on each base.
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -346,7 +355,10 @@ pub(crate) fn rename_for_export(
         .into_iter()
         .map(|(name, params)| (rename.get(&name).cloned().unwrap_or(name), params))
         .collect();
-    Ok(Renamed { library, options })
+    Ok(Renamed {
+        library: Cow::Owned(library),
+        options: Cow::Owned(options),
+    })
 }
 
 fn bounded_name(name: &str, limit: usize) -> String {
@@ -417,7 +429,7 @@ pub fn to_gds_with_options(
 ) -> Result<Vec<u8>, GdsWriteError> {
     let renamed = rename_for_export(library, options)
         .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidInput, message))?;
-    let (library, options) = (&renamed.library, &renamed.options);
+    let (library, options) = (&*renamed.library, &*renamed.options);
     let mut writer = GdsWriter::new(Vec::new());
     let timestamps = timestamps(&library.timestamps);
     writer.write_event(&GdsEvent::LibraryBegin(PLibraryBegin {
