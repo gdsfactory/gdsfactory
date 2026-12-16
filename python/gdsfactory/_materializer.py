@@ -18,6 +18,7 @@ from gdsfactory._fingerprints import (
     _source_line,
 )
 from gdsfactory._params import (
+    _call_params,
     _canonical_arguments,
     _factory_signature,
     _param,
@@ -186,7 +187,7 @@ def materializer(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        params = [(key, _param(value)) for key, value in bound.arguments.items()]
+        params, sources = _call_params(bound)
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
@@ -219,7 +220,9 @@ def materializer(
                     qualified, code_hash, params, config, consumed, context
                 )
 
-            _config, key = _build(session, lookup, run, qualified, code_hash)
+            _config, key = _build(
+                session, lookup, run, qualified, code_hash, sources=sources
+            )
         finally:
             leave(token)
         materializer_object.reference = {

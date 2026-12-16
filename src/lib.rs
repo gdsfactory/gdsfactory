@@ -6391,8 +6391,10 @@ impl Session {
     /// [`Session::exit`] publishes everything staged under it. `publish` is
     /// `False` for a declaration's own build, which publishes nothing and so
     /// need not check the leftovers.
-    #[pyo3(signature = (publish = true))]
-    fn enter(&self, publish: bool) -> PyResult<()> {
+    /// Callback sources are discovered while encoding the arguments, before
+    /// this frame exists. Seed it with the exact digests used for that call.
+    #[pyo3(signature = (publish = true, sources = None))]
+    fn enter(&self, publish: bool, sources: Option<Vec<(String, u64)>>) -> PyResult<()> {
         let mut building = self.building();
         if building.files.is_empty() && building.lock.is_none() {
             building.lock = Some(self.project.build_lock().map_err(to_py)?);
@@ -6418,7 +6420,16 @@ impl Session {
                 }
             }
         }
-        building.files.push(Vec::new());
+        building.files.push(
+            sources
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(path, digest)| FileInput {
+                    path,
+                    digest: Some(digest),
+                })
+                .collect(),
+        );
         building.bindings.push(Vec::new());
         Ok(())
     }

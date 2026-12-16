@@ -185,7 +185,7 @@ with temporary_kcl("scratch") as session:
 def xsection(func: Callable[..., CrossSection] | None = None, *, name: Annotated[str | None, MirrorAdded] = None) -> _ProfileFactory | Callable[[Callable[..., CrossSection]], _ProfileFactory]
 ```
 
-*Source: [`python/gdsfactory/_xsection.py:69`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_xsection.py#L69)*
+*Source: [`python/gdsfactory/_xsection.py:70`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/_xsection.py#L70)*
 
 Declare a cross-section factory.
 

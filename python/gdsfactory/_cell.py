@@ -28,11 +28,11 @@ from gdsfactory._fingerprints import (
 from gdsfactory._gdsf import Component
 from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
+    _call_params,
     _canonical_arguments,
     _check_sequence_units,
     _Default,
     _factory_signature,
-    _param,
     _param_specs,
     _refuse_stale_arguments,
 )
@@ -362,7 +362,7 @@ def cell(
                 bound.arguments[parameter] = _rehydrate(value)
             _canonical_arguments(bound, param_specs)
             _refuse_stale_arguments(bound, name)
-            params = [(key, _param(value)) for key, value in bound.arguments.items()]
+            params, sources = _call_params(bound)
             session = _store()
             _ensure_declared(session)
             # The build's context, not the declaring module's: nothing escapes the
@@ -448,7 +448,9 @@ def cell(
                 component.display_name = session.display_name(key)
                 return component, key
 
-            component, key = _build(session, lookup, run, name, code_hash)
+            component, key = _build(
+                session, lookup, run, name, code_hash, sources=sources
+            )
         finally:
             leave(token)
         # Hits are already complete and read-only. Seal a new value only
