@@ -1613,7 +1613,10 @@ cross_section=…, radius=…, start_straight_length=…, end_straight_length=�
 waypoints=…, steps=…, auto_taper=True)` derives that backbone and materializes
 it as a port-ended `gf.Spine` through `gf.route`, and returns that spine as a
 `Route`. `steps` (dicts of `x`, `y`, `dx`, `dy`, exclusive with `waypoints`)
-are lowered to the polyline's interior, as `route_bundle`'s are. With
+are lowered to the polyline's interior, as `route_bundle`'s are. Both routers
+take omitted straight and bend factories from the SDK, not a project cell
+that happens to share the name. Explicit factory names still use ordinary
+name resolution. With
 `auto_taper` and a `cross_section`, a port whose width differs from the route's
 takes a taper (`add_auto_tapers`) once the route's bend checks pass, and the
 route runs from the taper's far port (an end of caller `waypoints` on that port

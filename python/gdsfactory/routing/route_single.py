@@ -192,10 +192,17 @@ def _default_cells(
     if right_spec is None and (left_spec is None or left_spec == ""):
         from .utils import get_default_bend
 
-        spec = cross_section
-        if spec is not None:
-            profile = gf.get_cross_section(spec)
-            left_spec = get_default_bend(profile.domain, profile)
+        # These defaults are SDK implementation choices, not short names
+        # requested by the caller. A project "straight" may only draw strip
+        # and take no cross_section, silently interrupting a metal route.
+        name = "bend_euler"
+        if cross_section is not None:
+            profile = gf.get_cross_section(cross_section)
+            name = get_default_bend(profile.domain, profile)
+        left_spec = getattr(gf.c, name)
+
+    if straight is None or straight == "":
+        straight = gf.c.straight
 
     # gdsfactory builds `get_component(bend, cross_section=cross_section,
     # radius=radius)` once and routes with those components, so the route's own
