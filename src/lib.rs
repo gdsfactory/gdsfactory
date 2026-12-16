@@ -4995,6 +4995,12 @@ fn extrude<'py>(
         .map(|map| {
             map.iter()
                 .map(|(band, (near, far))| {
+                    if *band >= cross_section.inner.bands.len()
+                        || near.len() != path.len() || far.len() != path.len() {
+                        return Err(PyValueError::new_err(format!(
+                            "band {band}: expected a valid band and one sample per edge per path point"
+                        )));
+                    }
                     let near: Vec<f64> = near
                         .iter()
                         .map(|value| dbu_of("band offset", *value).map(f64::from))

@@ -621,6 +621,11 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
+Path width and offset functions are sampled by fractional distance along
+the input polyline. The low-level `band_offsets` maps a band to two edge
+sequences in microns; an invalid index or a length other than the input
+point count raises `ValueError` before drawing. Consecutive points that
+snap together do not turn a varying band into a constant one.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`

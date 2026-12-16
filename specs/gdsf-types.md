@@ -625,7 +625,12 @@ of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifie
 that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
 profile's own `simplify`. The caller replaces
 the core group's reference with the profile's; an extra band's keeps its rect.
-Insets and width/offset functions are not part of the profile and are deferred.
+Samples belong to the input path, not its deduplicated grid vertices.
+Each pair of sampled edges has one value per original point. Runs that
+snap together keep the first sample, except at the final face which
+retains the last. Auxiliary ports use their own endpoint samples for
+both centre and width. A missing band or a sample count mismatch yields
+an empty extrusion instead of substituting a constant width.
 
 A cross-section is *declared by a factory*: the factory is a schema-only
 definition of kind `DefinitionKind::CrossSection` (its `params` are the

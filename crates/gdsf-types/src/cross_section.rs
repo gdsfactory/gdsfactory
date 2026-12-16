@@ -424,7 +424,16 @@ pub fn extrude(
     band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
     profiles: Option<(&Reference, &Reference)>,
 ) -> Extrusion {
-    let points = dedup(path);
+    // A sample belongs to an input vertex. Keep the same projection for
+    // both edges when snapping merges consecutive vertices. Otherwise a
+    // single sub-grid segment can turn the entire taper into a straight.
+    if band_offsets.iter().any(|(i, near, far)| {
+        *i >= cross_section.bands.len() || near.len() != path.len() || far.len() != path.len()
+    }) {
+        return Extrusion::default();
+    }
+    let mut retained = Vec::new();
+    let points = dedup(path, (!band_offsets.is_empty()).then_some(&mut retained));
     if points.len() < 2 {
         return Extrusion::default();
     }
@@ -436,7 +445,10 @@ pub fn extrude(
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
-            Some((_, near, far)) if far.len() == points.len() => (far.clone(), near.clone()),
+            Some((_, near, far)) => (
+                retained.iter().map(|&i| far[i]).collect(),
+                retained.iter().map(|&i| near[i]).collect(),
+            ),
             _ => (
                 vec![f64::from(band.max); points.len()],
                 vec![f64::from(band.min); points.len()],
@@ -554,14 +566,31 @@ pub fn extrude(
         let Some(band) = cross_section.bands.get(index) else {
             continue;
         };
-        let centre = f64::from(band.min + band.max) / 2.0;
-        let reference = Reference::builtin(band.layer, band.datatype, band.width());
+        let offsets = band_offsets.iter().find(|(i, _, _)| *i == index);
+        let face = |end: bool| {
+            let (low, high) = if let Some((_, near, far)) = offsets {
+                let i = if end {
+                    retained[retained.len() - 1]
+                } else {
+                    retained[0]
+                };
+                (near[i], far[i])
+            } else {
+                (f64::from(band.min), f64::from(band.max))
+            };
+            (
+                (low + high) / 2.0,
+                Reference::builtin(band.layer, band.datatype, (high - low).round() as i32),
+            )
+        };
+        let (start_centre, start_reference) = face(false);
+        let (end_centre, end_reference) = face(true);
         port_list.push(Port {
             name: start.to_owned(),
-            position: endpoint_offset(&points, true, centre),
+            position: endpoint_offset(&points, true, start_centre),
             exact: None,
             angle: start_angle,
-            cross_section: reference.clone(),
+            cross_section: start_reference,
             // A band port sits on a built-in profile: no domain of its own.
             domain: crate::symbol_placement::PortDomain::Unspecified,
             info: crate::info::Info::new(),
@@ -569,10 +598,10 @@ pub fn extrude(
         });
         port_list.push(Port {
             name: end.to_owned(),
-            position: endpoint_offset(&points, false, centre),
+            position: endpoint_offset(&points, false, end_centre),
             exact: None,
             angle: end_angle,
-            cross_section: reference,
+            cross_section: end_reference,
             domain: crate::symbol_placement::PortDomain::Unspecified,
             info: crate::info::Info::new(),
             mirror: false,
@@ -615,15 +644,27 @@ fn endpoint_offset(points: &[[i32; 2]], at_start: bool, d: f64) -> [i32; 2] {
 
 /// Drops consecutive duplicate points (and, if the path repeats its start,
 /// that too); a degenerate path becomes empty.
-fn dedup(path: &[[i32; 2]]) -> Vec<[i32; 2]> {
+fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 2]> {
     let mut out: Vec<[i32; 2]> = Vec::with_capacity(path.len());
-    for point in path {
+    for (i, point) in path.iter().enumerate() {
         if out.last() != Some(point) {
             out.push(*point);
+            if let Some(indices) = retained.as_mut() {
+                indices.push(i);
+            }
         }
     }
     if out.len() >= 2 && out.first() == out.last() {
         out.pop();
+        if let Some(indices) = retained {
+            indices.pop();
+        }
+    } else if out.len() >= 2 {
+        // Prefer the last sample of a run at the far face, so that
+        // neither of the two endpoint widths can be lost.
+        if let Some(indices) = retained {
+            indices[out.len() - 1] = path.len() - 1;
+        }
     }
     out
 }
@@ -866,6 +907,24 @@ mod tests {
         let (profile, _) =
             unify_route_profile(&[strip.clone(), strip.clone()], false).expect("shared");
         assert_eq!(profile, strip.0);
+    }
+
+    #[test]
+    fn a_sampled_sweep_retains_both_faces_when_points_coincide() {
+        let xs = CrossSection::new("strip", vec![Band::new(1, 0, -1, 1)]);
+        let result = extrude(
+            &[[0, 0], [0, 0], [10, 0], [10, 0]],
+            &xs,
+            None,
+            &[],
+            &[],
+            &[],
+            None,
+            None,
+            &[(0, vec![-1., -2., -3., -4.], vec![1., 2., 3., 4.])],
+            None,
+        );
+        assert_eq!(band_polygon(&result), &[0, -1, 10, -4, 10, 4, 0, 1, 0, -1]);
     }
 
     #[test]

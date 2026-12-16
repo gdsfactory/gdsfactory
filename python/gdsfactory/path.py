@@ -572,7 +572,12 @@ def extrude(
         import numpy as np
 
         sections = cross_section.get_sections()
-        ts = np.linspace(0.0, 1.0, len(p.points))
+        # Sampling density is not progress along the extrusion. In particular,
+        # bends and adjacent straights can have very different point spacing.
+        lengths = np.linalg.norm(np.diff(p.points, axis=0), axis=1)
+        ts = np.concatenate(([0.0], np.cumsum(lengths)))
+        if ts[-1]:
+            ts /= ts[-1]
         edges = []
         for index, (layer, low, high) in enumerate(sections):
             # gdsfactory takes either a callable for the **core** band or a
