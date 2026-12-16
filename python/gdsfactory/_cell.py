@@ -9,6 +9,7 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 import warnings
@@ -337,6 +338,7 @@ def cell(
     def wrapper(*args: object, **kwargs: object) -> _gdsf.Component:
         _refuse_if_stale(wrapper, func, name)
         bound = signature.bind(*args, **kwargs)
+        _caller_names(bound, set(bound.arguments), signature, func.__module__)
         bound.apply_defaults()
         # A default that is a factory call (gdsfactory's `component=coupler()`)
         # is resolved here, never at import: a component built before the store
@@ -525,6 +527,71 @@ def cell(
 
 
 _SIDES = {0: "right", 1: "top", 2: "left", 3: "bottom"}
+
+
+def _takes_a_cell(annotation: object) -> bool:
+    """Whether a parameter's annotation admits a cell spec (a name or factory)."""
+    import typing
+
+    if isinstance(annotation, str):
+        return "Component" in annotation
+    if annotation is Component:
+        return True
+    if typing.get_origin(annotation) is Callable or str(annotation).startswith(
+        "collections.abc.Callable"
+    ):
+        arguments = typing.get_args(annotation)
+        return bool(arguments) and arguments[-1] is Component
+    return any(_takes_a_cell(argument) for argument in typing.get_args(annotation))
+
+
+def _caller_names(
+    bound: inspect.BoundArguments,
+    explicit: set[str],
+    signature: inspect.Signature,
+    module: str | None,
+) -> None:
+    """Resolve the short cell names a project cell passes into an SDK cell.
+
+    A name the caller writes is resolved where it was written: closest to the
+    calling cell, as any name that cell writes itself. Inside the SDK cell's
+    body it would resolve closest to the SDK instead, and silently pick the
+    SDK's cell over the project's own. Only explicit arguments to cell-spec
+    parameters are affected; defaults and the names an SDK body writes keep
+    resolving next to the SDK. A name that resolves to the SDK is left as is;
+    one that resolves to the project is passed as the project's factory.
+    """
+    from gdsfactory._context import _BUILD
+
+    if _BUILD.get() is None:  # not inside a project cell's body
+        return
+    caller = _gdsf.cell_module()
+    if not caller or caller.split(".")[0] == "gdsfactory":
+        return
+    if not module or module.split(".")[0] != "gdsfactory":
+        return
+    from gdsfactory.pdk import _resolve_factory
+
+    def qualify(value: object) -> object:
+        if not isinstance(value, str) or not value or "." in value:
+            return value
+        try:
+            factory = _resolve_factory(value)
+        except ValueError:
+            return value
+        # The project's factory itself, so the name a cell records is unchanged.
+        owner = getattr(factory, "__module__", None) or ""
+        return value if owner.split(".")[0] == "gdsfactory" else factory
+
+    for parameter in explicit:
+        spec = signature.parameters.get(parameter)
+        if spec is None or not _takes_a_cell(spec.annotation):
+            continue
+        value = bound.arguments[parameter]
+        if isinstance(value, (list, tuple)):
+            bound.arguments[parameter] = type(value)(qualify(v) for v in value)
+        else:
+            bound.arguments[parameter] = qualify(value)
 
 
 def _check_duplicate_ports(component: Component) -> None:
