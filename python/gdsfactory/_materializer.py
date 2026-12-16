@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import inspect
 import json
 import sys
 from collections.abc import Callable
@@ -20,12 +19,13 @@ from gdsfactory._fingerprints import (
 )
 from gdsfactory._params import (
     _canonical_arguments,
+    _factory_signature,
     _param,
     _param_specs,
     _refuse_stale_arguments,
     _require_defaults,
 )
-from gdsfactory._session import _build, _consume, _relative_source, _store
+from gdsfactory._session import _build, _consume, _Consumed, _relative_source, _store
 
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
@@ -99,7 +99,7 @@ def materializer(
     func = cast(FunctionType, func)
     qualified = name or f"{func.__module__}.{func.__qualname__}"
 
-    signature = inspect.signature(func)
+    signature = _factory_signature(func, qualified)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
     # The new shape: the function IS the implementation
@@ -150,7 +150,13 @@ def materializer(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        return func(*bound.args, **bound.kwargs)
+        from gdsfactory._context import enter, leave
+
+        token = enter(func.__module__)
+        try:
+            return func(*bound.args, **bound.kwargs)
+        finally:
+            leave(token)
 
     def place_all(
         c: _gdsf.Component, spines: list[Spine], **config: object
@@ -180,14 +186,7 @@ def materializer(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        params = []
-        for parameter_name, value in bound.arguments.items():
-            if bind_signature.parameters[parameter_name].kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                continue
-            params.append((parameter_name, _param(value)))
+        params = [(key, _param(value)) for key, value in bound.arguments.items()]
         from gdsfactory._context import context_id, enter, leave
 
         token = enter(func.__module__)
@@ -200,7 +199,7 @@ def materializer(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
             materializer_object = ConfiguredMaterializer(
-                func, dict(bound.arguments), qualified, code_hash
+                place, dict(bound.arguments), qualified, code_hash
             )
             config = materializer_object.config()
             # The declared junction capability overrides the materializer's own, so
@@ -215,12 +214,12 @@ def materializer(
                     qualified, code_hash, params, context
                 )
 
-            def run(consumed: list[int]) -> tuple[dict[str, object], int]:
+            def run(consumed: _Consumed) -> tuple[dict[str, object], int]:
                 return config, session.stage_materializer(
                     qualified, code_hash, params, config, consumed, context
                 )
 
-            _config, key = _build(session, lookup, run)
+            _config, key = _build(session, lookup, run, qualified, code_hash)
         finally:
             leave(token)
         materializer_object.reference = {
@@ -253,8 +252,12 @@ def materializer(
 def _resolve_materializer(
     name: str,
 ) -> _Materializer | Callable[..., list[Spine] | None]:
-    """The declared materializer wrapper for a qualified name, importing its
-    module if this process has not."""
+    """Resolve a leaf in the build or load an explicit implementation."""
+    if "." not in name:
+        resolved = _gdsf.resolve_materializer_name(name)
+        if resolved is None:
+            raise LookupError(f"no materializer named {name!r}")
+        name = resolved
     wrapper = _gdsf.factory(name, "materializer")
     if wrapper is not None:
         return wrapper

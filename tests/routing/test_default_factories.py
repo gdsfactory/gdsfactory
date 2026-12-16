@@ -33,11 +33,12 @@ def link(bundle: bool = False, optical: bool = False, explicit: bool = False):
     a, b = c << segment, c << segment
     b.move((90, 60 if optical else 0))
     p, q = a.ports[1], b.ports[0]
-    bend = "bend_euler" if explicit else None
+    bend = "bend_euler" if explicit and optical else None
+    run = "straight" if explicit and not optical else None
     if bundle:
-        gf.routing.route_bundle(c, [p], [q], cross_section=xs, bend=bend)
+        gf.routing.route_bundle(c, [p], [q], cross_section=xs, bend=bend, straight=run)
     else:
-        gf.routing.route_single(c, p, q, cross_section=xs, bend=bend)
+        gf.routing.route_single(c, p, q, cross_section=xs, bend=bend, straight=run)
     return c
 """,
         encoding="utf-8",
@@ -59,5 +60,8 @@ if {optical}:
 else:
     assert c.area((49, 0)) == 1000, c.area((49, 0))
     assert c.area((1, 0)) == 0
+    # An explicit short name still requests the project's optical straight.
+    named = chip.link(bundle={bundle}, optical=False, explicit=True)
+    assert named.area((1, 0)) == 40
 """
     subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)

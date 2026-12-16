@@ -21,5 +21,8 @@ def loop_mirror(
         `bend90` bends.
     """
     return cf.loop_mirror(
-        component=component, bend90=bend90, cross_section=cross_section
+        component=component,
+        bend90=bend90,
+        cross_section=cross_section,
+        straight=gf.c.straight,
     )

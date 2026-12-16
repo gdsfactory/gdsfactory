@@ -53,7 +53,7 @@ def pad(
         bbox_layers=bbox_layers,
         bbox_offsets=bbox_offsets,
         port_inclusion=port_inclusion,
-        compass="compass",
+        compass=gf.c.compass,
     )
 
 
@@ -234,7 +234,7 @@ def pad_small(
         port_orientation: in degrees for the center port.
     """
     return cf.pad_small(
-        size=size, layer=layer, port_orientation=port_orientation, pad="pad"
+        size=size, layer=layer, port_orientation=port_orientation, pad=gf.c.pad
     )
 
 
@@ -245,4 +245,4 @@ def pad_rectangular() -> gf.Component:
 
     Args:
     """
-    return cf.pad_rectangular(pad="pad")
+    return cf.pad_rectangular(pad=gf.c.pad)

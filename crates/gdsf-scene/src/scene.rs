@@ -234,6 +234,8 @@ pub struct Shape {
     pub kind: ShapeKind,
     /// World vertices (a polygon, a polyline, a box's corners, or one anchor).
     pub points: Vec<[f64; 2]>,
+    /// Interior contours of a filled shape in the same frame as its exterior.
+    pub holes: Vec<Vec<[f64; 2]>>,
     /// World bounds `[min_x, min_y, max_x, max_y]`, for viewport culling.
     pub bounds: [f64; 4],
     /// Hierarchy depth: `0` for the root cell's own geometry.
@@ -300,11 +302,16 @@ const MAX_DEPTH: usize = 64;
 pub fn load(path: &str) -> Result<Scene, String> {
     let bytes = std::fs::read(path)
         .map_err(|error| format!("reading {path}: {error} (is the test data checked out?)"))?;
-    let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
+    let mut library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
         gdsf_types::from_oasis(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     } else {
         gdsf_types::ingest(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     };
+    // A file walk can contain a retraced bridge. Resolve it before any
+    // outline, hit test or stipple sees the artificial edge.
+    for cell in library.cells_mut() {
+        gdsf_types::boolean::resolve_import(cell)?;
+    }
     let mut scene = flatten(&library, path.to_owned());
     scene.source = Some(path.to_owned());
     Ok(scene)
@@ -895,27 +902,8 @@ fn collect(
             -transform.m[0][0] * sin + transform.m[0][1] * cos,
             -transform.m[1][0] * sin + transform.m[1][1] * cos,
         ];
-        // Read the recorded aperture directly: rebuilding an integer band
-        // around zero would truncate an odd database-unit width. For an inline
-        // multi-band profile, fall back to its core extent.
-        let profile = gdsf_types::cross_section::builtin_profile(&port.cross_section);
-        let width = port
-            .cross_section
-            .is_builtin()
-            .then(|| {
-                port.cross_section
-                    .params
-                    .get("width")
-                    .and_then(|value| value.as_int())
-                    .or_else(|| {
-                        profile
-                            .as_ref()
-                            .and_then(|p| p.core_extent())
-                            .map(|(lo, hi)| i64::from(hi.saturating_sub(lo)))
-                    })
-            })
-            .flatten()
-            .map(|width| width as f64 * transverse[0].hypot(transverse[1]));
+        let core = port.cross_section.primary();
+        let width = Some(f64::from(core.width()) * transverse[0].hypot(transverse[1]));
         ports.push(ScenePort {
             name: port.name.clone(),
             position: transform.apply(port.position),
@@ -924,11 +912,7 @@ fn collect(
                 .to_degrees()
                 .rem_euclid(360.0),
             width,
-            layer: profile.and_then(|profile| {
-                profile
-                    .core()
-                    .map(|core| LayerKey::new(core.layer, core.datatype))
-            }),
+            layer: Some(LayerKey::new(core.layer, core.datatype)),
             top_level: depth == 0,
             dangling: false,
             instance,
@@ -1003,7 +987,8 @@ fn collect(
 fn collect_element(element: &Element, transform: &Transform, depth: usize, out: &mut Vec<Shape>) {
     match element {
         Element::Boundary(boundary) => {
-            let points = transform_xy(transform, &boundary.xy);
+            let points = transform_xy(transform, boundary.geometry.exterior().xy);
+            let index = out.len();
             push(
                 out,
                 boundary.layer_key(),
@@ -1011,6 +996,14 @@ fn collect_element(element: &Element, transform: &Transform, depth: usize, out: 
                 points,
                 depth,
             );
+            if let Some(shape) = out.get_mut(index) {
+                shape.holes = boundary
+                    .geometry
+                    .contours()
+                    .skip(1)
+                    .map(|r| transform_xy(transform, r.xy))
+                    .collect();
+            }
         }
         Element::Path(path) => {
             let points = transform_xy(transform, &path.xy);
@@ -1362,6 +1355,7 @@ fn push(
         include(&mut bounds, *point);
     }
     out.push(Shape {
+        holes: Vec::new(),
         layer,
         kind,
         points,
@@ -1470,12 +1464,11 @@ mod tests {
 
     fn boundary(layer: i16, xy: Vec<i32>) -> Element {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype: 0,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         })
     }
@@ -1826,14 +1819,14 @@ mod tests {
 
     #[test]
     fn placed_port_direction_follows_rotation_and_reflection() {
-        use gdsf_types::{Port, Reference, Strans};
+        use gdsf_types::{Port, Strans};
         let mut child = cell(0, "child", vec![]);
         child.ports.push(Port {
             name: "o1".into(),
             position: [10, 20],
             exact: None,
             angle: 90.0,
-            cross_section: Reference::builtin(1, 0, 501),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 501),
             domain: Default::default(),
             info: Default::default(),
             mirror: false,
