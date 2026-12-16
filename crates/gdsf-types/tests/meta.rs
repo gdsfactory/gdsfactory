@@ -222,8 +222,17 @@ fn context_properties_have_distinct_attributes_on_one_reference() {
         .unwrap()
         .ports
         .clone();
-    let library =
-        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+    let mut sibling = child.clone();
+    sibling.name = "sibling".to_owned();
+    sibling.id = CellId::new(1);
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![child, sibling],
+    )
+    .unwrap();
     let options = GdsWriteOptions {
         settings: std::collections::BTreeMap::from([("child".to_owned(), Params::new())]),
         ..GdsWriteOptions::default()
@@ -232,17 +241,33 @@ fn context_properties_have_distinct_attributes_on_one_reference() {
 
     // Readers key properties by attribute. Our own ingest iterates all
     // records, so a native round trip alone would miss an overwrite.
-    let mut attributes = std::collections::BTreeSet::new();
+    // Attributes are local to one element, not the whole context. Layout
+    // declarations may also be present on a separate boundary.
+    let mut attributes = std::collections::BTreeMap::new();
+    let mut reference = None;
     for event in GdsParser::new(&bytes) {
-        if let GdsEvent::Property(property) = event.unwrap() {
-            assert!(
-                attributes.insert(property.attr),
-                "duplicate attribute {}",
-                property.attr
-            );
+        match event.unwrap() {
+            GdsEvent::Element(gdsii::parser::Element::Sref(s)) => {
+                assert!(attributes
+                    .insert(s.sname, std::collections::BTreeSet::new())
+                    .is_none());
+                reference = attributes.get_mut(s.sname);
+            }
+            GdsEvent::Property(property) => {
+                if let Some(seen) = reference.as_mut() {
+                    assert!(
+                        seen.insert(property.attr),
+                        "duplicate attribute {}",
+                        property.attr
+                    );
+                }
+            }
+            _ => reference = None,
         }
     }
-    assert_eq!(attributes.len(), 4);
+    assert_eq!(attributes.len(), 2);
+    assert_eq!(attributes["child"].len(), 4);
+    assert_eq!(attributes["sibling"].len(), 3);
 }
 
 #[test]
