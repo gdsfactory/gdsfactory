@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import gdsfactory as gf
 import numpy as np
 import pytest
@@ -11,6 +13,70 @@ def test_extend_ports_default() -> None:
     c = gf.c.mmi1x2(cross_section="rib")
     extended_c = extend_ports(component=c)
     assert len(extended_c.ports) > 0
+
+
+@pytest.mark.parametrize("suffix", ["", "gds", "oas"])
+def test_extend_ports_keeps_individual_domains(tmp_path: Path, suffix: str) -> None:
+    c = gf.Component("terminals")
+    c.add_port(
+        "sense",
+        center=(4, 6),
+        orientation=270,
+        width=2,
+        layer=(8, 0),
+        domain="electrical",
+    )
+    c.add_port(
+        "light",
+        center=(0, 1),
+        orientation=45,
+        width=0.4,
+        layer=(3, 0),
+        domain="optical",
+    )
+    if suffix == "gds":
+        c = gf.import_gds(c.write_gds(tmp_path / "terminals.gds"))
+    elif suffix == "oas":
+        c = gf.import_oas(c.write_oas(tmp_path / "terminals.oas"))
+
+    result = extend_ports(component=c, length=4, port_type=None)
+    assert set(result.ports.names()) == {"sense", "light"}
+    for name, domain in (("sense", "electrical"), ("light", "optical")):
+        before, after = c[name], result[name]
+        assert before.domain == after.domain == domain
+        assert before.cross_section.bands() == after.cross_section.bands()
+        assert before.orientation == after.orientation
+        assert before.width == after.width
+    assert result["sense"].center == (4, 2)
+    assert result["light"].center == pytest.approx((8**0.5, 1 + 8**0.5))
+
+
+def test_extension_keeps_legacy_type_and_metadata() -> None:
+    c = gf.Component()
+    c.add_port("probe", center=(0, 0), width=0.5, layer=(4, 0), domain="optical")
+    c.set_port_info("probe", {"port_type": "vertical_te", "polarization": "TE"})
+    extended = extend_ports(component=c, port_names=("probe",))
+    assert extended["probe"].domain == "optical"
+    assert extended["probe"].port_type == "vertical_te"
+    assert extended["probe"].info == c["probe"].info
+
+
+def test_extend_asymmetric_ports_twice() -> None:
+    xs = gf.CrossSection(
+        "offset", [((1, 0), -0.3, 0.3), ((7, 0), 1, 2)], domain="optical"
+    )
+    c = gf.c.straight(length=10, cross_section=xs)
+    once = extend_ports(component=c, port_names=("o2",), length=2)
+    twice = extend_ports(component=once, length=3)
+    for component in (once, twice):
+        for port in component.ports:
+            assert port.mirror == c[port.name].mirror
+            assert port.cross_section.bands() == xs.bands()
+    # The offset band must remain on the same side at both joins.
+    polygons = twice.get_polygons_points(by="tuple")[(7, 0)]
+    assert {y for polygon in polygons for _, y in polygon} == {-1, -2}
+    assert twice["o1"].center == (-3, 0)
+    assert twice["o2"].center == (15, 0)
 
 
 def test_extend_ports_with_extension() -> None:

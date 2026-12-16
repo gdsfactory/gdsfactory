@@ -91,7 +91,7 @@ def extend_ports(
     allow_width_mismatch: bool = False,
     port1: str | None = None,
     port2: str | None = None,
-    port_type: str = "optical",
+    port_type: str | None = "optical",
     *,
     straight: gt.ComponentSpecOrComponent,
     **kwargs: Unpack[ExtendPortsOptions],
@@ -113,7 +113,7 @@ def extend_ports(
         allow_width_mismatch: allow width mismatches.
         port1: extension input port name.
         port2: extension output port name.
-        port_type: type of the ports to extend.
+        port_type: type of the ports to extend, or None for all ports.
 
     Keyword Args:
         layer: port GDS layer.
@@ -196,8 +196,16 @@ def extend_ports(
             target = tref["o2"]
         ext = c << ext_component
         ext.connect(ext_port_name, target, allow_width_mismatch=True)
-        c.add_port(name, port=ext[ext_far_name])
+        far = ext[ext_far_name]
+        if shared_extension is None:
+            # The straight supplies the new position and circuit link, but its
+            # profile alone cannot encode a per-port domain override or which
+            # side of an asymmetric profile faces out at the original port.
+            c.add_port(name, port=far, domain=port.domain, mirror=port.mirror)
+            c.set_port_info(name, port.info)
+        else:
+            c.add_port(name, port=far, keep_mirror=True)
     for port in component.ports:
         if port.name not in names:
-            c.add_port(port.name, port=cref[port.name])
+            c.add_port(port.name, port=cref[port.name], keep_mirror=True)
     return c

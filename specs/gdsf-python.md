@@ -266,12 +266,18 @@ converts microns to database units and back, and holds no geometry logic:
   gdsfactory's string: `optical`/`electrical` set the domain, any other value
   is also kept in the port's `info["port_type"]` (`vertical_*` and
   `edge_coupler` are optical, `placement` unspecified). `info=` is the port's
-  own metadata dict, outside the content address. `keep_mirror` is accepted for
-  gdsfactory compatibility but not carried. A `Port` reads back `domain`,
+  own metadata dict, outside the content address. `keep_mirror=True` retains the copied
+  port’s mirror bit unless `mirror=` explicitly overrides it. A `Port` reads back `domain`,
   `info` and `port_type` (the `info` type, else the domain name), and
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
   since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
+- `gf.c.extend_ports` extends each selected port on its own profile by default,
+  preserving its domain override, metadata and mirror bit at the new endpoint.
+  Unselected ports retain their mirror too, so a later extension of an
+  asymmetric profile keeps its bands on the same side. An explicit extension
+  or cross-section supplies its own far port. `port_type=None` selects all
+  ports when no names are specified.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the
