@@ -338,49 +338,31 @@ def cell(
         _refuse_if_stale(wrapper, func, name)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
-        # A default that is a factory call (gdsfactory's `component=coupler()`)
-        # is resolved here, never at import: a component built before the store
-        # exists has no definition reference, so its content address would
-        # depend on the store's state. Resolving it before the parameters are
-        # recorded also means the recorded default is the real realization.
-        #
-        # Resolve it under this cell's module too: the factory call may name a
-        # sibling by leaf name, and the caller's module is what tells that
-        # sibling from the SDK library's.  Without it the
-        # lookup falls back to importing every mirrored module, and a sibling
-        # then looks ambiguous.
-        #
-        previous_module = _gdsf.set_cell_module(func.__module__)
+        from gdsfactory._context import context_id, enter, leave
+
+        token = enter(func.__module__)
         try:
+            # Lazy defaults run under the same context as the body and
+            # contribute their realized values to the parent's parameters.
             for parameter, value in list(bound.arguments.items()):
                 if isinstance(value, _Default):
                     bound.arguments[parameter] = value.resolve()
-        finally:
-            _gdsf.set_cell_module(previous_module)
-        # A reference parameter may arrive as a boundary-form dict (from
-        # `realize`), so turn it back into its object before calling.
-        parameter_types = {spec[0]: spec[1] for spec in param_specs}
-        for parameter, value in list(bound.arguments.items()):
-            # Structured and unconstrained arguments are literal Python data.
-            # Serialized arguments are decoded at the realization boundary.
-            if parameter_types.get(parameter) in ("map", "sequence", "any"):
-                continue
-            # Rehydration rebuilds plain sequences, erasing DBU tags before
-            # the parameter encoder can reject them.
-            if isinstance(value, (list, tuple, dict)):
-                _check_sequence_units(value, recursive=True)
-            bound.arguments[parameter] = _rehydrate(value)
-        _canonical_arguments(bound, param_specs)
-        _refuse_stale_arguments(bound, name)
-        params = [(key, _param(value)) for key, value in bound.arguments.items()]
-        from gdsfactory._context import context_id, enter, leave
-
-        # The build's context is entered once, by the outermost wrapper of a
-        # build, and never reassigned inside it: a library
-        # cell called from a foundry project resolves that project's names and
-        # routes to that library's store.
-        token = enter(func.__module__)
-        try:
+            # A reference parameter may arrive as a boundary-form dict (from
+            # `realize`), so turn it back into its object before calling.
+            parameter_types = {spec[0]: spec[1] for spec in param_specs}
+            for parameter, value in list(bound.arguments.items()):
+                # Structured and unconstrained arguments are literal Python data.
+                # Serialized arguments are decoded at the realization boundary.
+                if parameter_types.get(parameter) in ("map", "sequence", "any"):
+                    continue
+                # Rehydration rebuilds plain sequences, erasing DBU tags before
+                # the parameter encoder can reject them.
+                if isinstance(value, (list, tuple, dict)):
+                    _check_sequence_units(value, recursive=True)
+                bound.arguments[parameter] = _rehydrate(value)
+            _canonical_arguments(bound, param_specs)
+            _refuse_stale_arguments(bound, name)
+            params = [(key, _param(value)) for key, value in bound.arguments.items()]
             session = _store()
             _ensure_declared(session)
             # The build's context, not the declaring module's: nothing escapes the
@@ -407,18 +389,7 @@ def cell(
             def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
-                # The **innermost** cell of the build is the caller:
-                # a leaf name resolves to the candidate closest to the module writing
-                # it, which is what lets the SDK's own body find the SDK's own cells.
-                # Making it the build's *origin* instead was measured and rejected:
-                # a foundry project's own `rectangle` then shadows the SDK's, and the
-                # SDK's calls fail on its signature.
-                #
-                previous_module = _gdsf.set_cell_module(func.__module__)
-                try:
-                    component = func(**bound.arguments)
-                finally:
-                    _gdsf.set_cell_module(previous_module)
+                component = func(**bound.arguments)
                 if not isinstance(component, Component):
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"

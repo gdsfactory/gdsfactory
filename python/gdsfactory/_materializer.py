@@ -150,7 +150,13 @@ def materializer(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        return func(*bound.args, **bound.kwargs)
+        from gdsfactory._context import enter, leave
+
+        token = enter(func.__module__)
+        try:
+            return func(*bound.args, **bound.kwargs)
+        finally:
+            leave(token)
 
     def place_all(
         c: _gdsf.Component, spines: list[Spine], **config: object
@@ -193,7 +199,7 @@ def materializer(
             # process. `context_id()` is the entered build's module's process.
             context = context_id()
             materializer_object = ConfiguredMaterializer(
-                func, dict(bound.arguments), qualified, code_hash
+                place, dict(bound.arguments), qualified, code_hash
             )
             config = materializer_object.config()
             # The declared junction capability overrides the materializer's own, so
@@ -246,8 +252,12 @@ def materializer(
 def _resolve_materializer(
     name: str,
 ) -> _Materializer | Callable[..., list[Spine] | None]:
-    """The declared materializer wrapper for a qualified name, importing its
-    module if this process has not."""
+    """Resolve a leaf in the build or load an explicit implementation."""
+    if "." not in name:
+        resolved = _gdsf.resolve_materializer_name(name)
+        if resolved is None:
+            raise LookupError(f"no materializer named {name!r}")
+        name = resolved
     wrapper = _gdsf.factory(name, "materializer")
     if wrapper is not None:
         return wrapper

@@ -24,8 +24,8 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
 - `src/lib.rs` — the extension: `Component`, `CrossSection`, `Session`,
   `extrude`, `rect`, `simplify`, `read_gds`, `write_gds`, `content_key`.
   `src/current.rs` holds what the extension owns for the process (the current
-  session, the factory registry, the context provider, the calling cell's
-  module, layer and name resolution) and `src/views.rs` the gdsfactory-shaped
+  session, the factory registry, the context provider,
+  layer and name resolution) and `src/views.rs` the gdsfactory-shaped
   values it returns (see *The
   extension is a one-way layer* below). The
   module is
@@ -887,25 +887,35 @@ the module the reference's qualified name names (the reference is data).
   the union of stored factories and live declarations, deduplicated by full
   name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
   first, then asks for the union even on a store hit. A successful short
-  cell lookup records its calling module and winner in the build frame.
+  lookup records the factory kind, requested name and winner in the build frame.
   A failed short lookup records the absence or ambiguity observed by
   the caller, not an intermediate miss before loading lazy categories:
   a factory can catch the exception and cache a fallback. A dotted
   lookup records whether the exact name exists: if it becomes available,
   a cached leaf fallback is no longer valid, even if the leaf winner
   has not changed.
-  A short cross-section lookup records the selected declaration, or the
-  bare name when it falls back to the library. A factory cache lookup
+  A short cross-section lookup records the selected declaration, or
+  absence when it falls back to the library. A factory cache lookup
   checks these choices transitively against the open
   project, stored declarations and live wrapper names, without executing
   the selected factory. Importing a closer declaration can therefore
   invalidate a parent even when the previous provider has not changed.
   `_gdsf.resolve_cross_section_name`,
   `_gdsf.resolve_cross_section(reference)` and `_gdsf.rehydrate(value)` (`gf._rehydrate`)
-  are the extension's. The calling cell's module is `_gdsf.set_cell_module` /
-  `_gdsf.cell_module`, set by the `@cell` wrapper around its body.
+  are the extension's.
+- **One build namespace.** Short cell, profile, materializer and model names
+  follow the explicit build library or the outermost wrapper's selected
+  technology library. For the generic store the outermost module distinguishes
+  projects sharing the generic process. Outside a build the same calling-frame
+  fallback as process selection applies. Nested calls, lazy defaults, forwarded
+  arguments and implementation bodies do not change the namespace. Model
+  engine filters narrow the candidates before ranking; a missing or ambiguous
+  model returns `None`. Explicit PDK mappings and prefix views stay scoped;
+  the ambient PDK view does not override build selection. Use a callable for
+  a fixed dependency, as the SDK pad does for its compass. Frozen profile
+  labels are data, not names to resolve.
 - **The context id comes through one provider.** `gdsfactory._context`, which
-  the package imports, registers `context_id` with `_gdsf.set_context_provider`;
+  the package imports, registers `context_id` and the build namespace with `_gdsf.set_context_provider`;
   the extension calls it for profile and layer resolution (zero, gdsfactory10's generic
   process, when there is none or when it is already running on the thread).
 - **Layer names resolve in the extension**: through the stored record of the
@@ -1056,10 +1066,8 @@ profile factories as a **read-only view**, not a dict: it reads the
 extension's factory registry (`_gdsf.factory_names("xsection")`), so every
 `@xsection` factory imported in the process is in it and nothing else writes
 to it. Keys are qualified names; a leaf
-(`cross_sections["strip"]`) is accepted. A leaf several factories share
-resolves as gdsfactory's last-write-wins dict does for a project: the one
-factory outside `gdsfactory.*` first, then the one `gdsfactory.cross_section`
-preset; otherwise it is a `KeyError` naming the matches. `is_cross_section` recognizes a factory by its
+(`cross_sections["strip"]`) is accepted. A short key follows build selection; a missing or ambiguous
+key raises a `KeyError`. `is_cross_section` recognizes a factory by its
 `cross_section_name`. The generic PDK's `cross_sections` is the presets under
 `gdsfactory.cross_section` by leaf name, plus gdsfactory's `metal_routing`
 alias of `metal3`.
@@ -1365,7 +1373,7 @@ because a reference is an identity that keys a content hash and that
 arguments) or a name. A name **with a dot** is a fully qualified
 `module.qualname`; a name **without one** is a short name resolved against the
 store's and interpreter's cell factories. A unique closest match by dotted
-prefix to the calling cell wins, then a unique match in the open project,
+prefix to the build namespace wins. With no shared prefix, try a unique match in the open project,
 then a unique SDK library match. No match or a remaining ambiguity raises
 `ValueError`. Only factories resolve (an imported cell
 does not), a store must be open, and the definition's module is imported the

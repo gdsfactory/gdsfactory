@@ -1408,7 +1408,15 @@ impl Session<'_> {
         self.factories_named(name, DefinitionKind::CrossSection)
     }
 
-    fn factories_named(&self, name: &str, kind: DefinitionKind) -> Result<Vec<String>, SdkError> {
+    /// Look up a qualified name or a leaf in one factory namespace.
+    ///
+    /// # Errors
+    /// Returns a store error if the factory index cannot be read.
+    pub fn factories_named(
+        &self,
+        name: &str,
+        kind: DefinitionKind,
+    ) -> Result<Vec<String>, SdkError> {
         let is_kind = |factory: &FactoryRecord| factory.kind == kind;
         let mut out = Vec::new();
         if name.contains('.') {
@@ -3878,12 +3886,25 @@ impl<R: Reads> Resolver<'_, R> {
         if let Some(scope) = &self.current.factory_scope {
             for binding in &artifact.bindings {
                 let same = match binding {
-                    NameBinding::Cell { caller, target } => {
-                        let name = gdsf_types::conventions::leaf(target);
-                        let candidates = self
-                            .reads
-                            .factories_named(DefinitionKind::Primitive, name)?;
-                        scope.select(name, caller, candidates).as_ref() == Ok(target)
+                    NameBinding::Factory {
+                        kind,
+                        name,
+                        candidates,
+                    } => {
+                        use gdsf_types::FactoryKind;
+                        let stored = match kind {
+                            FactoryKind::Cell => self
+                                .reads
+                                .factories_named(DefinitionKind::Primitive, name)?,
+                            FactoryKind::Profile => self
+                                .reads
+                                .factories_named(DefinitionKind::CrossSection, name)?,
+                            FactoryKind::Materializer => self
+                                .reads
+                                .factories_named(DefinitionKind::Materializer, name)?,
+                            FactoryKind::Model(_) => Vec::new(),
+                        };
+                        scope.select(kind, name, stored) == *candidates
                     }
                     NameBinding::QualifiedCell { name, present } => {
                         let leaf = gdsf_types::conventions::leaf(name);
@@ -3900,16 +3921,6 @@ impl<R: Reads> Resolver<'_, R> {
                             );
                         found == *present
                     }
-                    NameBinding::UnresolvedCell {
-                        caller,
-                        name,
-                        candidates,
-                    } => {
-                        let stored = self
-                            .reads
-                            .factories_named(DefinitionKind::Primitive, name)?;
-                        scope.select(name, caller, stored).as_ref() == Err(candidates)
-                    }
                     NameBinding::ScopedProfile {
                         prefix,
                         name,
@@ -3919,13 +3930,6 @@ impl<R: Reads> Resolver<'_, R> {
                             .reads
                             .factories_named(DefinitionKind::CrossSection, name)?;
                         scope.scoped_profiles(name, prefix, stored) == *candidates
-                    }
-                    NameBinding::Profile { target } => {
-                        let name = gdsf_types::conventions::leaf(target);
-                        let candidates = self
-                            .reads
-                            .factories_named(DefinitionKind::CrossSection, name)?;
-                        scope.select_profile(name, candidates) == *target
                     }
                 };
                 if !same {
