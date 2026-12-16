@@ -6081,12 +6081,20 @@ impl Session {
     /// The input revisions of a call's stored candidates this process neither
     /// declared nor observed, as `(factory name, fingerprint, source file)`;
     /// the source is root-relative, or `None` if none was recorded.
+    #[pyo3(signature = (name, params, context = 0))]
     fn unknown_inputs(
         &self,
         name: &str,
         params: Vec<(String, ParamInput)>,
+        context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
-        let session = self.project.session().map_err(to_py)?;
+        // Search the same process-specific call index as the failed lookup.
+        let mut current = (*self.project.current()).clone();
+        current.context = ContextId(context);
+        let session = self
+            .project
+            .session_with(std::sync::Arc::new(current))
+            .map_err(to_py)?;
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?

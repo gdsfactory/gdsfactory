@@ -403,7 +403,9 @@ def cell(
                 if _observed:
                     _recheck_observed(session)
                 loaded = session.lookup(name, code_hash, params, context)
-                if loaded is None and _observe(session, name, params, source_file):
+                if loaded is None and _observe(
+                    session, name, params, source_file, context
+                ):
                     loaded = session.lookup(name, code_hash, params, context)
                 return None if loaded is None else (loaded, loaded.key)
 

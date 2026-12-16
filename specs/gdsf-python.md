@@ -671,7 +671,7 @@ stored artifact with an input this process did not declare is not current.
   store already holds as the factory's latest writes nothing; otherwise the
   registration is **pending** and written with the session's next publish, in
   the same transaction.
-- `unknown_inputs(name, params)` → `[(factory, fingerprint, source file)]`,
+- `unknown_inputs(name, params, context=0)` → `[(factory, fingerprint, source file)]`,
   the input revisions of the call's stored candidates this process neither
   declared nor observed; `observe(name, fingerprint)` holds such a revision
   current without declaring it (process-wide `OBSERVED`, under the declared
@@ -1152,11 +1152,16 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    (`_build`): `Session.enter()`, then `Session.lookup(name, code_hash, params)` — the
    staged or stored artifact whose recorded inputs are all revisions this
    process declared or observed. When
-   nothing resolves, it fingerprints the source file of each input revision it
-   does not know (`unknown_inputs`, relative to the factory's project root),
-   observes those that match (`observe`) and looks up once more, so a child
-   whose module the body imports lazily does not make every new process
-   rebuild. A hit
+   nothing resolves, it checks unknown inputs in the same process context
+   as the lookup. For a file-backed dependency it follows the qualified
+   module name through loaded packages and the current Python search path
+   without executing the module. The stored source path is relative to
+   the dependency's project, not necessarily the caller's: an old file
+   under the caller must not validate a replacement library. It observes
+   matching fingerprints (`observe`) and looks up once more. A changed
+   source or search-path resolution invalidates the observation. An
+   unresolved module (for example an unloaded namespace package) is a
+   miss, not a reason to trust the stored revision. A hit
    returns the stored cell under its `name$<key>` name without calling the body
    and **writes nothing**. Every call resolves through the store: the SDK keeps
    no in-process cache of cells or of calls, since another process may change
