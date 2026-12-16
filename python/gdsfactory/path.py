@@ -524,15 +524,15 @@ def extrude(
     from gdsfactory import Component
     from gdsfactory.pdk import get_cross_section
 
-    if callable(cross_section):
-        cross_section = cross_section()
-    if isinstance(cross_section, str):
-        cross_section = get_cross_section(cross_section)
+    if cross_section is None:
+        raise ValueError("extrude requires a cross_section")
+    cross_section = get_cross_section(cross_section)
     if width is not None:
         from gdsfactory.cross_section import with_width
 
         cross_section = with_width(cross_section, width)
     component = Component()
+    primary = cross_section.core_bands[0]
     start_end = ("o1", "o2")
     extra_ports = None
     port_types = {}
@@ -544,7 +544,7 @@ def extrude(
             if len(names) > 2 and names[2]:
                 port_types[start] = names[2]
                 port_types[end] = names[2]
-            if band == 0:
+            if band == primary:
                 start_end = (start, end)
             else:
                 extra_ports[band] = (start, end)
@@ -564,8 +564,8 @@ def extrude(
     # A `width_function`/`offset_function` makes the profile vary along the path:
     # every point gets its own band edges, and each end port reports the profile
     # that end was swept at (gdsfactory's `path.extrude`). The end profile is
-    # named as a **cross-section factory call** — a port's profile travels as a
-    # reference — so the port reads it back with its own sections.
+    # an inline value: rebuilding it as a generic factory call would silently
+    # move its core to band zero and drop its radius and simplification rules.
     band_offsets = None
     profiles = None
     if width_function or offset_function:
@@ -582,7 +582,7 @@ def extrude(
                 if callable(width_function)
                 else (width_function or {}).get(index)
             )
-            if callable(width_function) and index != 0:
+            if callable(width_function) and index != primary:
                 width_at = None
             widths = (
                 np.asarray([width_at(float(t)) for t in ts])
@@ -591,35 +591,27 @@ def extrude(
             )
             centre = np.full(len(ts), (low + high) / 2.0)
             # gdsfactory offsets the **core**; a cladding keeps its own centre.
-            if offset_function and index == 0:
+            if offset_function and index == primary:
                 centre = centre + np.asarray([offset_function(float(t)) for t in ts])
             edges.append((index, centre - widths / 2.0, centre + widths / 2.0))
         band_offsets = {
             index: ([float(v) for v in near], [float(v) for v in far])
             for index, near, far in edges
         }
-        from gdsfactory.cross_section import cross_section as _cross_section
-
         profiles = []
         for start in (True, False):
             at = tuple(
                 (layer, float(near[0 if start else -1]), float(far[0 if start else -1]))
                 for (layer, _, _), (_, near, far) in zip(sections, edges)
             )
-            profile = _cross_section(
-                width=None, sections=at, domain=cross_section.domain
+            profile = _gdsf.CrossSection(
+                cross_section.name,
+                list(at),
+                cross_section.core_bands,
+                cross_section.radius_min,
+                domain=cross_section.domain,
+                simplify=list(cross_section.simplify) or None,
             )
-            # Name it as the factory call it is, so the port's profile travels
-            # as a reference and reads back with these very sections.
-            profile.reference = {
-                "kind": "cross_section",
-                "definition": "gdsfactory.cross_section.cross_section",
-                "params": {
-                    "width": None,
-                    "sections": at,
-                    "domain": cross_section.domain,
-                },
-            }
             profiles.append(profile)
         profiles = (profiles[0], profiles[1])
     _extrude(

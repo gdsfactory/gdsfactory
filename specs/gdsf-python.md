@@ -621,6 +621,12 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
+For `gf.path.extrude`, a port map and a width-function map index the original
+bands. A single width function and the offset function vary the first
+designated core, not necessarily band zero. That core's ports describe the
+whole stack: a varying endpoint carries its evaluated bands as an inline
+profile with the original core indices, domain, radius and simplification
+tolerances. The port stays on the path; the offset is in its profile.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`
