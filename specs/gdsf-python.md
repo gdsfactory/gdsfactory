@@ -1624,6 +1624,12 @@ gdsfactory's `backbone`/`start_port`/`end_port` names for `points`/`start`/`end`
 Its `length` is the spine's, in microns; `route_length` is the length
 gdsfactory's route reports (kfactory's area/width length in database units for
 a manhattan route, microns for `route_dubins` and `route_bundle_all_angle`).
+The rectangular wire routers `route_single_electrical` and
+`route_bundle_electrical` take the profile layer and width from its first
+designated core, not a leading auxiliary band. Explicit single-wire layer
+and width and bundle width overrides take precedence. They extrude without
+ports so existing component terminals, links and mirrors stay in place.
+
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
 `route_bundle_all_angle`, `route_ports_to_side`/`_x`/`_y` and `route_south` —
