@@ -53,7 +53,7 @@ def coupler_capacitive(
         feed_length=feed_length,
         layer_metal=layer_metal,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 
@@ -132,7 +132,7 @@ def coupler_tunable(
         layer_metal=layer_metal,
         layer_tuning=layer_tuning,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 
@@ -201,5 +201,5 @@ def coupler_interdigital(
         feed_length=feed_length,
         layer_metal=layer_metal,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

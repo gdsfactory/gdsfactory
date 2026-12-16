@@ -270,6 +270,8 @@ pub fn materialize_polygons(points: &[[i32; 2]], profile: &CrossSection) -> Vec<
         .filter_map(|element| match element {
             Element::Boundary(boundary) => {
                 let mut xy: Vec<[f64; 2]> = boundary
+                    .geometry
+                    .exterior()
                     .xy
                     .as_chunks::<2>()
                     .0

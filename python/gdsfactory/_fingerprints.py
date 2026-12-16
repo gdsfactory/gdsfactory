@@ -28,10 +28,8 @@ from typing import Literal
 from gdsfactory import _gdsf
 
 # There is no in-process cache of results: every call resolves through the
-# store, since another process may change it. The factories
-# this process declared, and the module of the cell being built, are held by the
-# extension: `_gdsf.register_factory`/`_gdsf.factory`
-# and `_gdsf.set_cell_module`/`_gdsf.cell_module`.
+# store, since another process may change it. The extension holds declared
+# factories; the build context supplies their resolution scope.
 #
 # Per thread (a build belongs to its thread): one frame per
 # factory call whose body is running, holding the artifact ids its nested

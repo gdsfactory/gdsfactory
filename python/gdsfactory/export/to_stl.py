@@ -8,7 +8,7 @@ layer, so it stays within the numpy-only dependency set.
 from __future__ import annotations
 
 import pathlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -25,50 +25,48 @@ __all__ = ["to_stl"]
 
 
 def _triangles(
-    polygon: Sequence[tuple[float, float]] | np.ndarray, zmin: float, height: float
+    component: Component, layer: tuple[int, int], zmin: float, height: float
 ) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """The triangles of a polygon prism between `zmin` and `zmin + height`."""
-    points = np.asarray(polygon, dtype=float)
-    if len(points) >= 2 and np.allclose(points[0], points[-1]):
-        points = points[:-1]
-    n = len(points)
-    if n < 3:
-        return
-    top = np.column_stack((points, np.full(n, zmin + height)))
-    bottom = np.column_stack((points, np.full(n, zmin)))
-    for i in range(1, n - 1):
-        yield top[0], top[i], top[i + 1]
-        yield bottom[0], bottom[i + 1], bottom[i]
-    for i in range(n):
-        j = (i + 1) % n
-        yield bottom[i], bottom[j], top[j]
-        yield bottom[i], top[j], top[i]
+    """Caps use the filled set. Side walls follow only real contour edges."""
+    for triangle in component._cap_triangles(layer):
+        top = np.column_stack((triangle, np.full(3, zmin + height)))
+        bottom = np.column_stack((triangle, np.full(3, zmin)))
+        yield top[0], top[1], top[2]
+        yield bottom[0], bottom[2], bottom[1]
+    for polygon in component.polygon_contours(layer):
+        for index, ring in enumerate((polygon.exterior, *polygon.holes)):
+            points = np.asarray(ring, dtype=float)
+            x, y = points.T
+            signed = np.sum(x[:-1] * y[1:] - x[1:] * y[:-1])
+            if (signed > 0) != (index == 0):
+                points = points[::-1]
+            top = np.column_stack((points, np.full(len(points), zmin + height)))
+            bottom = np.column_stack((points, np.full(len(points), zmin)))
+            for i in range(len(points) - 1):
+                yield bottom[i], bottom[i + 1], top[i + 1]
+                yield bottom[i], top[i + 1], top[i]
 
 
 def _write_stl(
     filepath: pathlib.Path,
-    polygons: Sequence[np.ndarray],
+    component: Component,
+    layer: tuple[int, int],
     zmin: float,
     height: float,
     name: str,
 ) -> None:
     lines = [f"solid {name}"]
-    for polygon in polygons:
-        for a, b, c in _triangles(polygon, zmin, height):
-            normal = np.cross(b - a, c - a)
-            length = np.linalg.norm(normal)
-            if length:
-                normal = normal / length
-            lines.append(
-                f"facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}"
-            )
-            lines.append("  outer loop")
-            for vertex in (a, b, c):
-                lines.append(
-                    f"    vertex {vertex[0]:.6e} {vertex[1]:.6e} {vertex[2]:.6e}"
-                )
-            lines.append("  endloop")
-            lines.append("endfacet")
+    for a, b, c in _triangles(component, layer, zmin, height):
+        normal = np.cross(b - a, c - a)
+        length = np.linalg.norm(normal)
+        if length:
+            normal = normal / length
+        lines.append(f"facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}")
+        lines.append("  outer loop")
+        for vertex in (a, b, c):
+            lines.append(f"    vertex {vertex[0]:.6e} {vertex[1]:.6e} {vertex[2]:.6e}")
+        lines.append("  endloop")
+        lines.append("endfacet")
     lines.append(f"endsolid {name}")
     filepath.write_text("\n".join(lines) + "\n")
 
@@ -120,6 +118,8 @@ def to_stl(
     filepath = pathlib.Path(filepath)
     exclude = {get_layer_tuple(layer) for layer in (exclude_layers or ())}
 
+    flat = component.copy_anonymous()
+    flat.flatten()
     wrote = False
     for level in layer_stack.layers.values():
         spec = level.layer
@@ -133,19 +133,13 @@ def to_stl(
             continue  # a derived layer: its geometry needs the region API
         if layer_tuple in exclude:
             continue
-        # A referenced child's polygons count too, so read the flattened
-        # geometry (as `to_np` does).
-        polygons = [
-            np.asarray(p, dtype=float)
-            for p in component.get_polygons(layer=layer_tuple)
-        ]
-        if not polygons or level.zmin is None:
+        if level.zmin is None or not flat.polygon_contours(layer_tuple):
             continue
         wrote = True
         height = level.thickness * (scale or 1)
         name = level.name or f"{layer_tuple[0]}_{layer_tuple[1]}"
         out = filepath.parent / f"{filepath.stem}_{name}{filepath.suffix}"
-        _write_stl(out, polygons, level.zmin, height, name)
+        _write_stl(out, flat, layer_tuple, level.zmin, height, name)
 
     if not wrote:
         raise ValueError(

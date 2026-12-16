@@ -271,6 +271,7 @@ impl Placement {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle: normalized(angle),
+            mirror: self.mirror ^ port.mirror,
             ..port.clone()
         }
     }
@@ -294,6 +295,15 @@ impl Placement {
             out.include([on_grid(x), on_grid(y)]);
         }
         out
+    }
+
+    /// A reflected frame constrains the next component only if reflecting
+    /// the aperture changes its bands. In particular a mirrored symmetric
+    /// bend must not unexpectedly reverse every downstream bend in a spiral.
+    pub(crate) fn connection_target(port: &Port) -> Placement {
+        let mut target = Self::of_port(port);
+        target.mirror = target.mirror && port.cross_section.value().is_asymmetric();
+        target
     }
 
     /// A port as a transform: at its position, turned to its angle, and
@@ -406,7 +416,7 @@ mod tests {
             position: [10, 0],
             exact: None,
             angle: 0.0,
-            cross_section: gdsf_types::Reference::builtin(1, 0, 500),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 500),
             domain: Default::default(),
             info: Default::default(),
             mirror: false,
@@ -421,5 +431,19 @@ mod tests {
         .port(&port);
         assert_eq!(placed.position, [0, 10]);
         assert_eq!(placed.angle, 90.0);
+        assert!(placed.mirror);
+        assert!(!Placement::connection_target(&placed).mirror);
+        let asymmetric = Port {
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 501),
+            ..placed.clone()
+        };
+        assert!(Placement::connection_target(&asymmetric).mirror);
+        let second = Placement {
+            mirror: true,
+            ..Placement::IDENTITY
+        }
+        .port(&placed);
+        assert!(!second.mirror);
+        assert_eq!(second.cross_section, port.cross_section);
     }
 }

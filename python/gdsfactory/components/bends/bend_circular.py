@@ -20,7 +20,7 @@ def bend_circular(
     """Returns a radial arc.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).
@@ -57,7 +57,7 @@ def bend_circular180(
     """`bend_circular` turned half round.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).
@@ -85,7 +85,7 @@ def bend_circular_all_angle(
     """Returns a radial arc.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).

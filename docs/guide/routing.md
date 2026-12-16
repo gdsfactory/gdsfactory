@@ -5,20 +5,18 @@ would reflect light back down the line. Routing therefore joins ports with a
 sequence of bends and straights rather than a straight segment, and the router
 does the geometry for you.
 
-gdsfactory10 exposes routing under `gf.routing`. The two entry points are `route_single`
-for one pair of ports and `route_bundle` for a group of them. A route is not
-drawn in Python: the router computes a backbone (a polyline), and the same Rust
-materializer that extrudes a `Path` sweeps the cross-section along it, so a route
-is only ever bends and straights placed as references.
+Use `gf.routing.route_single` for one pair of optical ports and
+`gf.routing.route_bundle` for several pairs. Both routers plan a **backbone**
+(a polyline) for each pair. By default, they place bends at the corners and
+straights along the remaining segments.
 
 The blocks on this page run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
 ## Connecting two ports
 
-`route_single` places one bends-and-straights route between two ports. Give it
-the component to route into, the two ports, and a cross-section; the radius
-defaults to the cross-section's.
+Pass `route_single` the component to route into, the two ports and a
+cross-section. Here we set the bend radius to 10 µm.
 
 ```gdsf
 import gdsfactory as gf
@@ -34,15 +32,17 @@ route = gf.routing.route_single(
 c.plot()
 ```
 
-`route_single` returns the **backbone** — the polyline the route followed — with
-the placed references attached. Its length is reported in database units
-(nanometres), like every other distance the SDK measures.
+The returned `Route` stores the backbone vertices in `route.points` and the
+placed bends and straights in `route.instances`. `route.length` measures the
+backbone in microns (µm). Where the waveguide curves, the backbone turns
+at a right angle. Its three segments add up to 10 + 40 + 40 = 90 µm.
 
 ```gdsf
-print(f"backbone: {route.length:.0f} dbu")
+print(f"backbone: {route.length:g} µm")
+print(f"vertices (µm): {route.points.tolist()}")
 print(f"90 degree bends: {route.n_bend90}")
 print(f"elements placed: {len(route.instances)}")
-print(f"layer: {route.layer}, route width: {route.width}")
+print(f"layer: {route.layer}, route width: {route.width} µm")
 ```
 
 ## Bundles between port groups
@@ -187,8 +187,8 @@ c.plot()
 
 ## Electrical routes
 
-Metal routing uses the same group router with an electrical cross-section. Here
-two pads are joined on `metal3`.
+For [electrical routing](routing-electrical.md), `route_bundle_electrical`
+draws each trace as a single metal polygon. Here it joins two pads on `metal3`.
 
 ```gdsf
 c = gf.Component("metal")

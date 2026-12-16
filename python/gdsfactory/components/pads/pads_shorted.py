@@ -32,5 +32,5 @@ def pads_shorted(
         pad_pitch=pad_pitch,
         layer_metal=layer_metal,
         metal_width=metal_width,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

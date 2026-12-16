@@ -896,7 +896,7 @@ fn expand_bus_nets<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::definition::{Pin, PortSpec, Reference};
+    use crate::definition::{Pin, PortSpec};
     use crate::schematic::ModuleBuilder;
 
     fn port(instance: &str, port: &str) -> Terminal {
@@ -1014,7 +1014,10 @@ mod tests {
     #[test]
     fn bus_blast_pairs_by_position_and_resolves_explicit_taps() {
         let module = ModuleBuilder::new("m")
-            .port(PortSpec::new("d[15:0]", Reference::builtin(1, 0, 500)))
+            .port(PortSpec::new(
+                "d[15:0]",
+                crate::PortBinding::rectangle(1, 0, 500),
+            ))
             .pin(Pin {
                 name: "bus".into(),
                 ports: vec!["d[15:0]".into()],
