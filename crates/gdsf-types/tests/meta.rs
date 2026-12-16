@@ -299,6 +299,25 @@ fn complex_transforms_use_microns_and_preserve_fractional_angles() {
 }
 
 #[test]
+fn reflected_ports_use_the_mirror_axis_not_the_rotation_angle() {
+    for (key, transform, angle) in [
+        ("trans", "[trans:m0 4000,-250]", 0.0),
+        ("trans", "[trans:m45 4000,-250]", 90.0),
+        ("trans", "[trans:m135 4000,-250]", 270.0),
+        ("dcplx_trans", "[dcplxtrans:m38.125 *1 4,-0.25]", 76.25),
+    ] {
+        let line = format!("META('p')={{'name'=>'in','{key}'=>{transform}}}");
+        let value = parse_property(&line).unwrap().1;
+        let port = gdsf_types::port_from_meta(&value).unwrap();
+        assert_eq!(port.position, [4000, -250]);
+        assert_eq!(port.angle, angle);
+        assert!(port.mirror);
+        let encoded = gdsf_types::port_to_meta(&port);
+        assert!(gdsf_types::serialize_property("p", &encoded).contains(transform));
+    }
+}
+
+#[test]
 fn foreign_complex_transforms_do_not_require_native_metadata() {
     let value =
         parse_property("META('p')={'name'=>'in','dcplx_trans'=>[dcplxtrans:r30.25 *1 4,-0.25]}")

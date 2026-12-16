@@ -59,11 +59,19 @@ pub(crate) fn port_to_meta_with_units(port: &Port, units: Units) -> MetaValue {
     // A plain Trans uses integer database units; DCplxTrans carries
     // microns. Rounding the angle before choosing the variant would
     // misclassify e.g. 90.25 degrees as a quarter turn.
+    // KLayout names a reflection by its axis. Reflecting across an
+    // axis at θ maps the positive x direction to a heading of 2θ.
+    let angle = if port.mirror {
+        port.angle / 2.0
+    } else {
+        port.angle
+    };
     let (trans_key, trans) = if port.angle % 90.0 == 0.0 {
         (
             "trans",
             MetaValue::Transform {
-                angle: port.angle as i64,
+                mirror: port.mirror,
+                angle: angle as i64,
                 x: i64::from(port.position[0]),
                 y: i64::from(port.position[1]),
             },
@@ -72,7 +80,8 @@ pub(crate) fn port_to_meta_with_units(port: &Port, units: Units) -> MetaValue {
         (
             "dcplx_trans",
             MetaValue::DcplxTransform {
-                angle: port.angle,
+                mirror: port.mirror,
+                angle,
                 mag: 1.0,
                 x: units.dbu_to_um(i64::from(port.position[0])),
                 y: units.dbu_to_um(i64::from(port.position[1])),
@@ -182,15 +191,32 @@ pub(crate) fn port_from_meta_with_units(
     };
     let mut angle = 0.0;
     let mut position = [0, 0];
-    if let Some(MetaValue::Transform { angle: turn, x, y }) = entry.get("trans") {
+    let mut mirror = false;
+    if let Some(MetaValue::Transform {
+        mirror: reflected,
+        angle: turn,
+        x,
+        y,
+    }) = entry.get("trans")
+    {
+        mirror = *reflected;
         angle = *turn as f64;
         position = [i32::try_from(*x).ok()?, i32::try_from(*y).ok()?];
     } else if let Some(MetaValue::DcplxTransform {
-        angle: turn, x, y, ..
+        mirror: reflected,
+        angle: turn,
+        x,
+        y,
+        ..
     }) = entry.get("dcplx_trans")
     {
+        mirror = *reflected;
         angle = *turn;
         position = [units.um_to_dbu(*x).ok()?, units.um_to_dbu(*y).ok()?];
+    }
+
+    if mirror {
+        angle *= 2.0;
     }
 
     // gdsfactory10's own entries restore the exact profile and angle; a foreign entry
@@ -217,7 +243,7 @@ pub(crate) fn port_from_meta_with_units(
         cross_section,
         domain: PortDomain::Unspecified,
         info: crate::info::Info::new(),
-        mirror: false,
+        mirror,
     };
     if let Some(MetaValue::Text(port_type)) = entry.get("port_type") {
         port.set_port_type(port_type);

@@ -158,7 +158,9 @@ read back into the domain and `info`). Quarter turns use integer `trans`
 coordinates in database units. Other rotations use `dcplx_trans` with a
 floating-point angle in degrees and a displacement in microns. File codecs
 convert using the file's database grid; the standalone metadata helpers
-assume the default 1 nm grid. The
+assume the default 1 nm grid. Both transforms use `r` for an ordinary
+rotation and `m` for a reflection. The latter carries the mirror axis:
+`m45` is a mirrored port with an outward angle of 90 degrees. The
 `cross_section` text is the leaf a PDK looks up
 (`demo.xsections.strip` is written `strip`). For a built-in rectangle with a
 positive even width, it is instead a stable name containing the layer,
