@@ -263,11 +263,15 @@ converts microns to database units and back, and holds no geometry logic:
   are required (a `TypeError` names what is missing). The port's **domain**
   (`optical`, `electrical` or `unspecified`) is its cross-section's `domain`
   unless `domain=` or `port_type=` sets it. `port_type` is
-  gdsfactory's string: `optical`/`electrical` set the domain, any other value
-  is also kept in the port's `info["port_type"]` (`vertical_*` and
-  `edge_coupler` are optical, `placement` unspecified). `info=` is the port's
-  own metadata dict, outside the content address. `keep_mirror=True` retains the copied
-  port’s mirror bit unless `mirror=` explicitly overrides it. A `Port` reads back `domain`,
+  gdsfactory's string: a domain name sets the domain; any other value
+  is kept in the port's `info["port_type"]` (`vertical_*` and
+  `edge_coupler` imply optical, `placement` unspecified). On both
+  `Component.add_port` and `Port`, an explicit `domain=` wins over inference
+  without dropping a custom `port_type=` supplied in the same call. Changing
+  the domain later clears a stale type. `info=` is the port's own metadata
+  dict, outside the content address. `set_port_info` replaces that dict,
+  including any custom type. `keep_mirror=True` retains the copied port’s
+  mirror bit unless `mirror=` explicitly overrides it. A `Port` reads back `domain`,
   `info` and `port_type` (the `info` type, else the domain name), and
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
   since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
