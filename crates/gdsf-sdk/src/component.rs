@@ -1592,11 +1592,45 @@ impl Component {
         if self.is_off_grid() {
             return;
         }
-        for element in &mut self.elements {
+        let mut replacements = Vec::new();
+        for (index, element) in self.elements.iter_mut().enumerate() {
             if let Element::Boundary(boundary) = element {
+                if let Some(parts) = gdsf_types::boolean::snapped_parts(&boundary.geometry) {
+                    replacements.push((index, parts));
+                }
                 boundary.geometry.set_exact(None);
             }
         }
+        if replacements.is_empty() {
+            return;
+        }
+        // A split or collapse shifts the element indices of later instances.
+        // Rebuild once and remap their handles without reordering owners.
+        let mut indices = Vec::with_capacity(self.elements.len());
+        let mut pending = replacements.into_iter().peekable();
+        let mut result = Vec::with_capacity(self.elements.len());
+        for (index, element) in std::mem::take(&mut self.elements).into_iter().enumerate() {
+            indices.push(result.len());
+            if let Some((_, parts)) = pending.next_if(|(i, _)| *i == index) {
+                let Element::Boundary(original) = element else {
+                    unreachable!()
+                };
+                result.extend(parts.into_iter().map(|geometry| {
+                    Element::Boundary(gdsf_types::Boundary {
+                        geometry,
+                        props: original.props.clone(),
+                        ..original
+                    })
+                }));
+            } else {
+                result.push(element);
+            }
+        }
+        for instance in self.placed.iter_mut().filter(|p| !p.removed) {
+            instance.element = indices[instance.element];
+        }
+        self.elements = result;
+        self.changed();
     }
 
     /// gdsfactory's `add_ports(ports, prefix, suffix)`: a copy of each port,

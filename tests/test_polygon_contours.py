@@ -1,5 +1,7 @@
 """The component API keeps native hole ownership; lists are just a projection."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import gdsfactory as gf
@@ -58,12 +60,20 @@ def test_holes_are_local_not_global_subtraction() -> None:
     assert len(c.polygon_contours(L)[0].holes) == 1
 
 
-def test_no_bridge_through_layer_copy_trim_raster_and_mesh() -> None:
+def test_no_bridge_through_layer_copy_trim_raster_and_mesh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from gdsfactory.export.to_np import to_np
     from gdsfactory.export.to_stl import _triangles
     from gdsfactory.functions import extract, trim
 
     c = frame()
+
+    def no_walk(*args: object, **kwargs: object) -> None:
+        pytest.fail("native material consumer requested a legacy point list")
+
+    for name in ("polygons", "get_polygons", "get_polygons_points"):
+        monkeypatch.setattr(gf.Component, name, no_walk)
     check_frame(extract(c, layers=[L]))
     check_frame(trim(c, domain=square(6)))
     image = to_np(c, layers=[L], nm_per_pixel=1000, pad_width=0)
@@ -116,6 +126,57 @@ def perforated() -> gf.Component:
     c.add_port("o1", center=(5.0004, 0), orientation=0, width=1, layer=L)
     c.add_polygon(square(5), L, holes=[square(3.0004)])
     return c
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "count", "area"),
+    [(0.0004, 6.0, 1, 64.0), (1.9999, 2.0001, 1, 100.0), (0.0004, 9.9996, 2, 40.0)],
+)
+def test_grid_contact_collapse_and_split(
+    left: float, right: float, count: int, area: float
+) -> None:
+    c = gf.Component()
+    c.add_polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)],
+        L,
+        holes=[[(left, 2), (right, 2), (right, 8), (left, 8)]],
+    )
+    parts = c.polygon_contours(L)
+    assert len(parts) == count
+    assert all(not p.holes for p in parts)
+    assert len(c.polygons(L)) == count
+    assert c.area(L) == pytest.approx(area)
+    (original,) = c.polygon_contours(L, exact=True)
+    assert min(x for x, _ in original.holes[0]) == pytest.approx(left)
+
+
+def test_reopen_reads_native_contours_without_rerunning_factory(tmp_path: Path) -> None:
+    source = tmp_path / "plate.py"
+    source.write_text(
+        """
+from pathlib import Path
+import gdsfactory as gf
+gf.open_store("plate.gdsf")
+
+@gf.cell
+def plate():
+    with Path("calls").open("a") as f:
+        f.write("called\\n")
+    c = gf.Component()
+    c.add_polygon([(0,0),(10,0),(10,10),(0,10)],(1,0),
+                  holes=[[(2,2),(8,2),(8,8),(2,8)]])
+    return c
+
+c = plate()
+p, = c.polygon_contours((1,0))
+assert len(p.holes)==1 and len(p.holes[0])==5
+assert c.area((1,0))==64
+""",
+        encoding="utf-8",
+    )
+    for _ in range(2):
+        subprocess.run([sys.executable, str(source)], cwd=tmp_path, check=True)
+    assert (tmp_path / "calls").read_text().splitlines() == ["called"]
 
 
 def test_exact_interior_remains_attached_through_cached_placement() -> None:

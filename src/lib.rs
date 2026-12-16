@@ -1346,6 +1346,21 @@ impl Component {
         Ok(out)
     }
 
+    /// Copy already admitted material without projecting or revalidating a
+    /// snapped overlay as a new, strictly authored polygon.
+    fn _copy_polygons_from(
+        &mut self,
+        source: PyRef<Component>,
+        layer: Layer,
+        target: Layer,
+    ) -> PyResult<()> {
+        self.require_editable()?;
+        for g in gdsf_sdk::boolean::polygons_on(&source.inner, (layer.0, layer.1)) {
+            self.inner.add_contours((target.0, target.1), g);
+        }
+        Ok(())
+    }
+
     fn _cap_triangles(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
         let mut out = Vec::new();
         for g in gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1)) {
@@ -1359,7 +1374,15 @@ impl Component {
     #[pyo3(signature = (layer, *, exact=false))]
     fn _polygon_contours(&self, layer: Layer, exact: bool) -> Vec<Vec<Vec<(f64, f64)>>> {
         gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1))
-            .iter()
+            .into_iter()
+            .flat_map(|g| {
+                if !exact {
+                    if let Some(parts) = gdsf_sdk::gdsf_types::boolean::snapped_parts(&g) {
+                        return parts;
+                    }
+                }
+                vec![g]
+            })
             .map(|g| {
                 g.contours()
                     .map(|r| {

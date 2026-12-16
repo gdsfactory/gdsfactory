@@ -127,14 +127,11 @@ fn an_oversized_polygon_is_fractured_to_fit_the_record_limit() {
         assert_eq!((piece.layer, piece.datatype), (1, 0));
         assert_eq!(piece.props, props);
     }
-    // The pieces tile the disk: their areas add up to its own, give or take the
-    // rounding of each cut's crossings onto the 1 nm grid (well under 1 µm²).
+    // Even when a cut falls between grid points, the pieces must tile the
+    // disk exactly. Matching area alone is not the writer's certificate.
     let total: i128 = pieces
         .iter()
         .map(|piece| area2(&piece.geometry.exterior().xy))
         .sum();
-    assert!(
-        (total - original).abs() < 2_000_000,
-        "pieces cover {total}, the disk {original} (twice the area, nm²)"
-    );
+    assert_eq!(total, original);
 }

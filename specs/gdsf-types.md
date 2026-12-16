@@ -40,8 +40,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   are bridged, with triangulation as a fallback. A bridge is traversed twice
   and is not a physical edge. The grid path rounds before choosing bridges;
   a non-integral hit on a sloped edge uses a visible vertex rather than
-  bending the edge. File and component walks reject an area change and
-  check the filled-set XOR on decomposition. The exact path retains
+  bending the edge. File and component walks check directed edge
+  multiplicities on the grid. Subdivisions, internal seams and retraced
+  bridges cancel, but an equal-area displacement is still an error. The exact path retains
   fractional coordinates.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
@@ -809,9 +810,10 @@ them with `gdsii::writer::GdsWriter`:
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
   An edge crossing the line is split at one point both sides share, rounded
-  once to the database grid, so the pieces tile the original with no gap or
-  overlap and cover its area to within that rounding. A ring no cut makes
-  smaller is left whole, and the writer then reports it as too large. Paths
+  once to the database grid. The writer checks the directed edge multiplicity
+  of the pieces against the original. If rounding changed the boundary or a
+  piece is still too large, it tries a triangulation using existing vertices
+  and refuses an uncertified result. Paths
   are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
   several `XY` records) stays an opt-in of that crate; `to_gds` does not use
   it.

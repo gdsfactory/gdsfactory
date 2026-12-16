@@ -51,8 +51,7 @@ def _get_shapes(
     if isinstance(self, LogicalLayer):
         layer = tuple(get_layer_tuple(self.layer))
         c = Component()
-        for polygon in component.polygon_contours(layer):
-            c.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+        c._copy_polygons_from(component, layer, layer)
         return c
     if isinstance(self, DerivedLayer):
         a = self.layer1.get_shapes(component)
@@ -133,10 +132,8 @@ def get_component_with_derived_layers(
             shapes = base.get_shapes(component)
             layer = tuple(get_layer_tuple(level.derived_layer.layer))
             for source in shapes.layer_pairs():
-                for polygon in shapes.polygon_contours(source):
-                    out.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+                out._copy_polygons_from(shapes, source, layer)
         elif isinstance(base, LogicalLayer):
             layer = tuple(get_layer_tuple(base.layer))
-            for polygon in component.polygon_contours(layer):
-                out.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+            out._copy_polygons_from(component, layer, layer)
     return out

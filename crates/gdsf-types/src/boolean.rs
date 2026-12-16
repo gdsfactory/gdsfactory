@@ -10,6 +10,7 @@
 //! `gdsf-sdk::boolean`, which re-exports this module.
 //!
 
+pub(crate) mod certificate;
 mod projection;
 
 #[cfg(feature = "projection-trace")]
@@ -26,6 +27,13 @@ pub fn projection_count() -> usize {
 /// Triangulate a mesh cap without ever connecting exterior and interior
 /// contours. Return open triangles; reject incomplete tessellations.
 pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
+    if let Some(parts) = snapped_parts(g) {
+        let mut out = Vec::new();
+        for part in parts {
+            out.extend(cap_triangles(&part)?)
+        }
+        return Ok(out);
+    }
     let mut rings = g.contours().map(|r| {
         let mut points = r.points().to_vec();
         if points.first() == points.last() {
@@ -40,18 +48,7 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
         &round,
         &mut triangles,
     )?;
-    let area: i128 = triangles
-        .iter()
-        .map(|r| {
-            crate::Contour {
-                xy: r.as_flattened(),
-                exact: None,
-            }
-            .twice_area()
-            .abs()
-        })
-        .sum();
-    if area != g.twice_area() {
+    if !certificate::preserves(g, &triangles) {
         return Err("incomplete polygon cap");
     }
     Ok(triangles)
@@ -301,6 +298,42 @@ fn polygon(g: &Contours, exact: bool) -> Polygon<f64> {
     Polygon::new(rings.next().expect("exterior"), rings.collect())
 }
 
+/// Resolve topology only when a fractional polygon with interiors is consumed
+/// on the DBU grid. Rounding can turn a hole into a notch, split its owner or
+/// erase it. A negative winding outside the snapped shell is *not* material:
+/// union the cutters before subtracting them from this shell alone.
+fn snapped_region(g: &Contours) -> MultiPolygon<f64> {
+    let (outer, holes) = polygon(g, false).into_inner();
+    let shell = union_all(&[Polygon::new(outer, vec![])]);
+    let cuts: Vec<_> = holes
+        .into_iter()
+        .map(|ring| Polygon::new(ring, vec![]))
+        .collect();
+    shell.difference(&union_all(&cuts))
+}
+
+/// None means the caller can use the existing DBU runs directly. Keep this
+/// separate from the exact geometry: an ancestor can still magnify a hole
+/// which disappears in the child's rounded preview.
+pub fn snapped_parts(g: &Contours) -> Option<Vec<Contours>> {
+    (g.has_exact() && g.hole_count() != 0).then(|| material(snapped_region(g), false))
+}
+
+fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>, exact: bool) -> MultiPolygon<f64> {
+    let mut shapes = Vec::new();
+    for g in polys {
+        if g.exterior().xy.len() < 6 {
+            continue;
+        }
+        if !exact && g.has_exact() && g.hole_count() != 0 {
+            shapes.extend(snapped_region(g).0);
+        } else {
+            shapes.push(polygon(g, exact));
+        }
+    }
+    union_all(&shapes)
+}
+
 fn material(m: MultiPolygon<f64>, exact: bool) -> Vec<Contours> {
     m.into_iter()
         .map(|p| Contours::from_overlay(p, exact))
@@ -313,29 +346,15 @@ pub fn union_polygons<'a>(
     polys: impl IntoIterator<Item = &'a Contours>,
     exact: bool,
 ) -> Vec<Contours> {
-    let shapes: Vec<_> = polys
-        .into_iter()
-        .filter(|g| g.exterior().xy.len() >= 6)
-        .map(|g| polygon(g, exact))
-        .collect();
-    material(union_all(&shapes), exact)
+    material(operand(polys, exact), exact)
 }
 
 pub fn combine_polygons(a: &[Contours], b: &[Contours], op: Op) -> Vec<Contours> {
-    let operand = |gs: &[Contours]| {
-        let shapes: Vec<_> = gs
-            .iter()
-            .filter(|g| g.exterior().xy.len() >= 6)
-            .map(|g| polygon(g, false))
-            .collect();
-        union_all(&shapes)
-    };
-    material(overlay(operand(a), operand(b), op), false)
+    material(overlay(operand(a, false), operand(b, false), op), false)
 }
 
 pub fn buffer_polygons(polys: &[Contours], distance: f64) -> Vec<Contours> {
-    let shapes: Vec<_> = polys.iter().map(|g| polygon(g, false)).collect();
-    material(offset(&union_all(&shapes), distance), false)
+    material(offset(&operand(polys, false), distance), false)
 }
 
 /// Checking every pair of edges makes importing a large, simple boundary
@@ -431,6 +450,13 @@ pub fn exact_walks(g: &Contours) -> Vec<Vec<[f64; 2]>> {
 
 /// Only a point-list consumer should call this. Preserve plain walk order.
 pub fn walks(g: &Contours) -> Result<Vec<Ring>, &'static str> {
+    if let Some(parts) = snapped_parts(g) {
+        let mut out = Vec::new();
+        for part in parts {
+            out.extend(walks(&part)?)
+        }
+        return Ok(out);
+    }
     if g.hole_count() == 0 {
         return Ok(vec![g.exterior().points().to_vec()]);
     }
@@ -440,32 +466,8 @@ pub fn walks(g: &Contours) -> Result<Vec<Ring>, &'static str> {
             r.push(p);
         }
     }
-    let area: i128 = walks
-        .iter()
-        .map(|r| {
-            crate::Contour {
-                xy: r.as_flattened(),
-                exact: None,
-            }
-            .twice_area()
-            .abs()
-        })
-        .sum();
-    if area != g.twice_area() || walks.is_empty() {
-        return Err("polygon projection changed material area");
-    }
-    if walks.len() > 1
-        && !combine_polygons(
-            std::slice::from_ref(g),
-            &walks
-                .iter()
-                .map(|r| Contours::from(r.as_flattened().to_vec()))
-                .collect::<Vec<_>>(),
-            Op::Xor,
-        )
-        .is_empty()
-    {
-        return Err("polygon decomposition changed the filled set");
+    if walks.is_empty() || !certificate::preserves(g, &walks) {
+        return Err("polygon projection changed the filled set");
     }
     Ok(walks)
 }

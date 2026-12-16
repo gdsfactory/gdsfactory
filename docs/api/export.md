@@ -10,7 +10,7 @@
 def to_3d(component: Component, layer_views: LayerViews | str | PathType | None = None, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None) -> trimesh.Scene
 ```
 
-*Source: [`python/gdsfactory/export/to_3d.py:138`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L138)*
+*Source: [`python/gdsfactory/export/to_3d.py:139`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_3d.py#L139)*
 
 A `trimesh.Scene` of the layer stack, as gdsfactory9's `to_3d`.
 
@@ -295,7 +295,7 @@ arr.shape
 def to_stl(component: Component, filepath: PathType, layer_stack: LayerStack | None = None, exclude_layers: LayerSpecs | None = None, hull_invalid_polygons: bool = False, scale: float | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/export/to_stl.py:76`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L76)*
+*Source: [`python/gdsfactory/export/to_stl.py:74`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_stl.py#L74)*
 
 Write each layer's geometry as an ASCII STL, as gdsfactory9's.
 

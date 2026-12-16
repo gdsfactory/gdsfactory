@@ -675,7 +675,16 @@ fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), 
     if ring.len() > 1 && ring.first() == ring.last() {
         ring.pop();
     }
-    for piece in fracture_for_gds(&ring) {
+    let mut pieces = fracture_for_gds(&ring);
+    // Rounding a cut through a sloped edge can alter the material. Never
+    // write a near miss: use existing vertices for a checked tessellation.
+    if pieces.iter().any(|r| r.len() >= MAX_XY_POINTS_PER_RECORD)
+        || !crate::boolean::certificate::preserves(&b.geometry, &pieces)
+    {
+        pieces = crate::boolean::cap_triangles(&b.geometry)
+            .map_err(|msg| std::io::Error::new(std::io::ErrorKind::InvalidData, msg))?;
+    }
+    for piece in pieces {
         let mut xy: Vec<i32> = piece.iter().flatten().copied().collect();
         xy.extend_from_slice(&piece[0]);
         writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {

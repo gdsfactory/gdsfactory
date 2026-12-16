@@ -84,8 +84,7 @@ PathType = str | pathlib.Path
 def _only(component: gf.Component, layer: tuple[int, int]) -> gf.Component:
     """A cell holding just `component`'s own polygons on `layer`."""
     piece = gf.Component()
-    for polygon in component.polygon_contours(layer):
-        piece.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+    piece._copy_polygons_from(component, layer, layer)
     return piece
 
 
@@ -147,8 +146,7 @@ def _xor_region(
     for layer in sorted(set(old_flat.layers()) | set(new_flat.layers())):
         ref_only = _only(old_flat, layer)
         run_only = _only(new_flat, layer)
-        for polygon in boolean(ref_only, run_only, "xor").polygon_contours(layer):
-            cell.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+        cell._copy_polygons_from(boolean(ref_only, run_only, "xor"), layer, layer)
     return cell
 
 

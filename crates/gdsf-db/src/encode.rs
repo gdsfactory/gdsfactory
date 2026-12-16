@@ -1160,6 +1160,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reject_corrupt_contour_ownership_and_samples_before_publication() {
+        fn decode(count: u32, indices: &[u32], sample: f64, close: i32) -> Result<(), EncodeError> {
+            let mut w = Writer::default();
+            w.u32(1);
+            write_opt_u16(&mut w, &[None]);
+            write_opt_i32(&mut w, &[None]);
+            w.i16(1);
+            w.i16(0);
+            w.u32(count);
+            write_coords(
+                &mut w,
+                &[
+                    &[0, 0, 20, 0, 20, 20, 0, 20, 0, 0],
+                    &[2, 2, 2, 4, 4, 4, 4, 2, 2, close],
+                ],
+            );
+            write_props(&mut w, &[&[]]);
+            w.u32(indices.len() as u32);
+            for &index in indices {
+                w.u32(index);
+                w.u32(5);
+                for v in [sample, 2., 2., 4., 4., 4., 4., 2., sample, 2.] {
+                    w.f64(v)
+                }
+            }
+            let mut out = vec![];
+            let result = decode_boundaries(&mut Reader::new(&w.buf), &mut out);
+            if result.is_err() {
+                assert!(out.is_empty())
+            }
+            result
+        }
+        decode(2, &[1], 2.25, 2).unwrap();
+        for count in [0, u32::MAX] {
+            assert!(decode(count, &[1], 2.25, 2).is_err());
+        }
+        assert!(decode(2, &[1, 1], 2.25, 2).is_err());
+        assert!(decode(2, &[2], 2.25, 2).is_err());
+        assert!(decode(2, &[1], 2.75, 2).is_err());
+        assert!(decode(2, &[1], f64::NAN, 2).is_err());
+        assert!(decode(2, &[], 2.25, 3).is_err());
+    }
+
+    #[test]
     fn coords_reject_an_offset_past_the_coordinate_run() {
         // `read_coords(count)` reads `count + 1` offsets, then the total the
         // last offset names. Here the second offset points past the one i32.

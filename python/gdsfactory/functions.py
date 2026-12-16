@@ -264,8 +264,7 @@ def extract(
             )
     for layer_tuple in component_layers:
         if layer_tuple in layer_tuples:
-            for polygon in flat.polygon_contours(layer_tuple):
-                c.add_polygon(polygon.exterior, layer_tuple, holes=polygon.holes)
+            c._copy_polygons_from(flat, layer_tuple, layer_tuple)
     return c
 
 
@@ -825,14 +824,12 @@ def remove_shapes_near_exclusion(
         flat.add_ref(out)
     flat.flatten()
     halo = Component()
-    for polygon in flat.polygon_contours(exclusion):
-        halo.add_polygon(polygon.exterior, exclusion, holes=polygon.holes)
+    halo._copy_polygons_from(flat, exclusion, exclusion)
     if margin:
         halo.offset(exclusion, margin)
 
     shapes = Component()
-    for polygon in out.polygon_contours(target):
-        shapes.add_polygon(polygon.exterior, target, holes=polygon.holes)
+    shapes._copy_polygons_from(out, target, target)
     if remove_entire_shapes:
         merged = boolean(
             shapes, shapes, "or", layer=target, layer1=target, layer2=target
@@ -994,7 +991,6 @@ def trim(
         mask = Component()
         mask.add_polygon(clip, layer)
         clipped = boolean(flat, mask, "and", layer=layer, layer1=layer, layer2=layer)
-        for polygon in clipped.polygon_contours(layer):
-            c.add_polygon(polygon.exterior, layer, holes=polygon.holes)
+        c._copy_polygons_from(clipped, layer, layer)
     c.add_ports(component.ports)
     return c

@@ -510,6 +510,12 @@ hundreds of overlapping, self-intersecting boundaries, and the single overlay
 blows up in memory while the fold does not. A polygon is one boundary, including its
 interior contours. An island in an opening is a separate polygon. Overlays,
 offsets, glyphs, fill and comparison consume these contours directly.
+When a fractional owner settles, its rounded openings are unioned and
+subtracted from its own rounded exterior. A collapsed opening disappears,
+a shared edge becomes a notch, and a split creates siblings with the same
+metadata. Later placement handles follow their new element indices.
+A grid query performs this operation on a temporary view; it does not
+destroy the exact samples needed by a subsequent placement.
 `Component::elements()` reads a
 component's own shapes (no references), which is what an operand must be.
 
