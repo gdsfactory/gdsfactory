@@ -513,6 +513,14 @@ converts microns to database units and back, and holds no geometry logic:
   wrapper from the call; a hand-built or imported cell's is empty. Writing
   raises `TypeError`. `write_gds` writes them into the
   `$$$CONTEXT_INFO$$$` structure as `kfactory:settings`.
+- File readers return editable roots named as in the file. `import_gds`
+  selects a unique top from the same parse that established uniqueness,
+  without reopening the path. An unchanged
+  imported structure placed in a composition is a built-in
+  `gdsf.builtin.import_cell` instance with `source` and `name` settings.
+  Its `name` is for display; `cell_name()` and the composition's
+  `called_cells()` use the internal identity, including on cache hits.
+  Default GDS/OASIS exports restore the original names where unambiguous.
 - `copy_child_info(child)` — gdsfactory's helper: copies `child`'s `info` keys
   into this component.
 
@@ -2075,6 +2083,11 @@ not just its rectangular footprint. Polygon queries still see its stroke.
 of each path, including diagonal directions, using the requested port type.
 A matching same-name port already present from metadata retains its profile;
 a conflicting marker or directionless path raises `ValueError`.
+
+`add_pin_rectangle` centers its marker on the port; `add_pin_rectangle_inside`
+puts the outer edge at the port and extends the full pin length inwards.
+Both walk the rectangle perimeter in the port's local frame before rotation,
+so the boundary never crosses itself.
 
 `add_ports_from_markers_center`, `add_ports_from_markers_inside` (`center` with
 `inside=True`) and `add_ports_from_boxes` run gdsfactory 9.51's algorithm on

@@ -74,17 +74,18 @@ def _add_label(
 
 
 def _rect_polygon(
-    port: _gdsf.Port, half_length: float, width: float
+    port: _gdsf.Port, length: float, width: float, *, inside: bool = False
 ) -> list[tuple[float, float]]:
-    """The four corners of a rectangle centred on `port` and facing its way."""
+    """Walk the perimeter in the port frame, whose positive x points out."""
     angle = port.orientation * np.pi / 180
     ca, sa = float(np.cos(angle)), float(np.sin(angle))
     cx, cy = port.center
-    corners = []
-    for x in (-half_length, half_length):
-        for y in (-width / 2, width / 2):
-            corners.append((cx + ca * x - sa * y, cy + sa * x + ca * y))
-    return corners
+    left, right = (-length, 0.0) if inside else (-length / 2, length / 2)
+    half = width / 2
+    return [
+        (cx + ca * x - sa * y, cy + sa * x + ca * y)
+        for x, y in ((left, -half), (right, -half), (right, half), (left, half))
+    ]
 
 
 @mirrors("gdsfactory.add_pins.add_bbox")
@@ -224,7 +225,8 @@ def add_pin_rectangle_inside(
     """
     if layer:
         component.add_polygon(
-            _rect_polygon(port, pin_length / 2, port.width), _layer(component, layer)
+            _rect_polygon(port, pin_length, port.width, inside=True),
+            _layer(component, layer),
         )
     if layer_label:
         _add_label(
@@ -268,7 +270,7 @@ def add_pin_rectangle(
     if layer:
         width = port.width + port_margin
         component.add_polygon(
-            _rect_polygon(port, pin_length / 2, width), _layer(component, layer)
+            _rect_polygon(port, pin_length, width), _layer(component, layer)
         )
     if layer_label:
         _add_label(

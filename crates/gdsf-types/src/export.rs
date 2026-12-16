@@ -176,6 +176,11 @@ pub fn parameterized_name(
     order: &[String],
     project: Option<&str>,
 ) -> String {
+    if factory == crate::definition::BUILTIN_IMPORT_CELL {
+        if let Some(ParamValue::Str(name)) = params.get("name") {
+            return name.clone();
+        }
+    }
     let mut name = String::new();
     if let Some(project) = project.filter(|project| !project.is_empty()) {
         name.push_str(project);

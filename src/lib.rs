@@ -313,7 +313,10 @@ impl Component {
     }
 
     fn from_cell(cell: Cell) -> Self {
-        let mut inner = gdsf_sdk::Component::from_cell(cell);
+        Self::from_inner(gdsf_sdk::Component::from_cell(cell))
+    }
+
+    fn from_inner(mut inner: gdsf_sdk::Component) -> Self {
         inner.set_units(store_units());
         Component {
             inner,
@@ -968,6 +971,7 @@ impl Component {
             .instances()
             .into_iter()
             .filter_map(|(_, id)| self.inner.instance_cell_name(id).ok())
+            .map(|name| self.inner.called_name(name))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -2378,7 +2382,7 @@ impl Component {
         // consumer cannot rebuild it. Warn at
         // every placement, however deep in the hierarchy.
         //
-        if child.inner.key() == 0 {
+        if child.inner.key() == 0 && child.inner.import_identity().is_none() {
             views::divergence(
                 slf.py(),
                 &format!(
@@ -3873,6 +3877,13 @@ impl Instance {
     #[getter]
     fn cell(&self, py: Python<'_>) -> PyResult<Py<Component>> {
         let name = self.read(py, |parent, id| parent.instance_cell_name(id))?;
+        if let Some(imported) = self.read(py, |parent, _| Ok(parent.imported_child(&name)))? {
+            let mut component = Component::from_inner(imported);
+            if let Some(reference) = component.inner.reference() {
+                component.settings = reference.params.clone();
+            }
+            return Py::new(py, component);
+        }
         if let Some(loaded) = current::load_component(py, &name)? {
             return Py::new(py, loaded);
         }
@@ -5547,8 +5558,29 @@ impl Session {
         };
         let key = component.inner.key();
         if key != 0 {
-            let session = self.project.session().map_err(to_py)?;
-            if let Some(artifact) = session.artifact(CellKey(key)).map_err(to_py)? {
+            let staged = self
+                .building()
+                .build
+                .get(CellKey(key))
+                .map(|s| s.artifact.clone());
+            let artifact = match staged {
+                Some(artifact) => Some(artifact),
+                None => self
+                    .project
+                    .session()
+                    .map_err(to_py)?
+                    .artifact(CellKey(key))
+                    .map_err(to_py)?,
+            };
+            if let Some(artifact) = artifact {
+                if component.inner.factory_name()
+                    == gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL
+                {
+                    component.inner.set_reference(Some(Reference::new(
+                        gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL,
+                        artifact.params.clone(),
+                    )));
+                }
                 component.settings = artifact.params;
             }
         }
@@ -6510,6 +6542,7 @@ impl Session {
     ) -> PyResult<u64> {
         // Every child the component ever referenced, so a flattened cell still
         // consumes what it baked in.
+        component.inner.stage_imports(&mut self.building().build);
         consumed.extend(
             component
                 .inner
@@ -6546,7 +6579,9 @@ impl Session {
         // The bare children this component placed are published with the
         // build, in its one write.
         for (child_name, cell) in component.in_memory() {
-            self.queue_cell(child_name.clone(), cell.clone());
+            if component.imported_params(child_name).is_none() {
+                self.queue_cell(child_name.clone(), cell.clone());
+            }
         }
         // The stored circuit carries the `derived_from` the cell declared, so a
         // store read reproduces it.
@@ -6756,6 +6791,12 @@ impl Session {
             return Ok(None);
         };
         let artifact = &staged.artifact;
+        if artifact.factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL)
+        {
+            if let Some(ParamValue::Str(name)) = artifact.params.get("name") {
+                return Ok(Some(name.clone()));
+            }
+        }
         // The **declared** schema, not a store read: a session opened here would
         // be a second reader while the build's own transaction is open (LMDB
         // refuses the slot), and the process already holds the declaration.
@@ -7125,93 +7166,48 @@ fn read_library(bytes: &[u8], metadata: bool) -> PyResult<Library> {
 
 /// Fingerprint the same buffer we parse, not a second read that could
 /// already see a different version of the file.
-fn read_layout_file(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Library> {
-    let bytes = std::fs::read(path);
+fn layout_components(
+    py: Python<'_>,
+    path: &str,
+    top_only: bool,
+    metadata: bool,
+) -> PyResult<Vec<Component>> {
+    let source = std::fs::read(path).map(|bytes| {
+        let digest = gdsf_sdk::gdsf_scan::fingerprint::digest(&bytes);
+        (bytes, digest)
+    });
+    // Record failed reads too: a factory can catch the error and use a fallback.
     if let Some(session) = current::current_session(py) {
         if let Some(frame) = session.borrow(py).building().files.last_mut() {
             frame.push(FileInput {
                 path: path.to_owned(),
-                digest: bytes
-                    .as_deref()
-                    .ok()
-                    .map(gdsf_sdk::gdsf_scan::fingerprint::digest),
+                digest: source.as_ref().ok().map(|(_, digest)| *digest),
             });
         }
     }
-    read_library(
-        &bytes.map_err(|error| PyIOError::new_err(error.to_string()))?,
-        metadata,
-    )
+    let (bytes, digest) = source.map_err(|error| PyIOError::new_err(error.to_string()))?;
+    let library = read_library(&bytes, metadata)?;
+    let cells = gdsf_sdk::Component::from_imported_library(&library, digest, top_only, metadata)
+        .map_err(|error| PyValueError::new_err(error.to_string()))?;
+    Ok(cells.into_iter().map(Component::from_inner).collect())
 }
 
-/// Reads a `.gds` file into components (one per structure).
+/// Reads a layout into editable components (one per structure).
 #[pyfunction]
 #[pyo3(signature=(path,metadata=true))]
 fn read_gds(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Vec<Component>> {
-    let library = read_layout_file(py, path, metadata)?;
-    let by_name: std::collections::BTreeMap<String, Cell> = library
-        .cells()
-        .iter()
-        .map(|cell| (cell.name.clone(), cell.clone()))
-        .collect();
-    Ok(library
-        .cells()
-        .iter()
-        .map(|cell| {
-            let mut component = Component::from_cell(cell.clone());
-            component
-                .inner
-                .resolve_instances(|name| by_name.get(name).cloned());
-            // The file's other cells are in hand: remember them, so the read
-            // component can flatten its own hierarchy without a store.
-            for (name, sibling) in &by_name {
-                if name != &cell.name {
-                    component
-                        .inner
-                        .remember_in_memory(name.clone(), sibling.clone());
-                }
-            }
-            component
-        })
-        .collect())
+    layout_components(py, path, false, metadata)
 }
 
-/// The top cell of a GDS file, as a `Component`: the cell no other cell
-/// references (the one with the most elements when several qualify), with the
-/// file's other cells remembered so it can flatten without a store.
-///
+/// The top with the most elements, breaking ties by structure name.
 #[pyfunction]
 #[pyo3(signature=(path,metadata=true))]
 fn read_top_cell(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Component> {
-    let library = read_layout_file(py, path, metadata)?;
-    let by_name: std::collections::BTreeMap<String, Cell> = library
-        .cells()
-        .iter()
-        .map(|cell| (cell.name.clone(), cell.clone()))
-        .collect();
-    let referenced: std::collections::HashSet<String> =
-        by_name.values().flat_map(referenced_names).collect();
-    let top = by_name
-        .values()
-        .filter(|cell| !referenced.contains(&cell.name))
-        .max_by_key(|cell| cell.elements.len())
-        .or_else(|| by_name.values().next_back());
-    let Some(top) = top else {
-        return Err(PyValueError::new_err(format!("{path} holds no cells")));
-    };
-    let mut component = Component::from_cell(top.clone());
-    component
-        .inner
-        .resolve_instances(|name| by_name.get(name).cloned());
-    for (name, sibling) in &by_name {
-        if name != &top.name {
-            component
-                .inner
-                .remember_in_memory(name.clone(), sibling.clone());
-        }
-    }
-    Ok(component)
+    layout_components(py, path, true, metadata)?
+        .pop()
+        .ok_or_else(|| PyValueError::new_err(format!("{path} holds no cells")))
 }
+
 /// Whether `write_gds` should serialize `path` as OASIS: an explicit `format`
 /// wins, else the path's extension decides.
 fn is_oasis_path(path: &str, format: &str) -> bool {
@@ -7253,17 +7249,28 @@ fn write_gds(
     // references are rounded once, in its frame, from their exact points
     // (issue #29). Written as references, each would be rounded twice.
     let mut cells: Vec<Cell> = Vec::with_capacity(components.len());
+    let mut imported = std::collections::HashSet::new();
     for component in &components {
-        if component.inner.has_off_grid_placements() {
+        let mut cell = if component.inner.has_off_grid_placements() {
             let building = session.building();
             let store = session.project.session().map_err(to_py)?;
             let flat = store
                 .flatten_to_grid(&building.build, &component.inner, false)
                 .map_err(to_py)?;
-            cells.push(flat.to_cell());
+            flat.to_cell()
         } else {
-            cells.push(component.to_cell());
+            component.to_cell()
+        };
+        // A whole-file rewrite can pass both a parent and its child as
+        // roots. Give the child the same identity its parent references
+        // before walking the hierarchy, or it would be emitted twice.
+        if let Some((internal, _)) = component.inner.import_identity() {
+            if !imported.insert(internal) {
+                continue;
+            }
+            cell.name = internal.to_owned();
         }
+        cells.push(cell);
     }
     let mut settings: std::collections::BTreeMap<String, Params> = components
         .iter()
@@ -7278,6 +7285,9 @@ fn write_gds(
     let mut in_memory: std::collections::HashMap<String, Cell> = std::collections::HashMap::new();
     for component in &components {
         for (child_name, cell) in component.inner.in_memory() {
+            if let Some((_, params)) = component.inner.imported_params(child_name) {
+                settings.insert(child_name.clone(), params.clone());
+            }
             in_memory
                 .entry(child_name.clone())
                 .or_insert_with(|| cell.clone());

@@ -812,7 +812,10 @@ them with `gdsii::writer::GdsWriter`:
   — rewriting the `SREF`/`AREF` names and the `settings` keys with it. Two
   parameterized cells sharing a base — or sharing it with a cell that keeps its
   name — all get a zero-indexed `$i` and none keeps the bare name. Cells
-  without settings, imported cells and `$$$CONTEXT_INFO$$$` keep their names.
+  without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
+  `gdsf.builtin.import_cell(source, name)` uses the original structure name
+  as its base, without a project prefix or source hash. Its collisions use
+  the same export-only suffix rule.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
