@@ -302,11 +302,16 @@ const MAX_DEPTH: usize = 64;
 pub fn load(path: &str) -> Result<Scene, String> {
     let bytes = std::fs::read(path)
         .map_err(|error| format!("reading {path}: {error} (is the test data checked out?)"))?;
-    let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
+    let mut library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
         gdsf_types::from_oasis(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     } else {
         gdsf_types::ingest(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     };
+    // A file walk can contain a retraced bridge. Resolve it before any
+    // outline, hit test or stipple sees the artificial edge.
+    for cell in library.cells_mut() {
+        gdsf_types::boolean::resolve_import(cell)?;
+    }
     let mut scene = flatten(&library, path.to_owned());
     scene.source = Some(path.to_owned());
     Ok(scene)

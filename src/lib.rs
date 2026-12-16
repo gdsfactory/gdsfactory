@@ -7377,13 +7377,91 @@ fn write_gds(
     } else {
         None
     };
+    let (library, mut settings) = component_library(session, &components)?;
+    let cells = library.cells();
+    if with_metadata {
+        let mut unsupported = Vec::new();
+        for cell in cells {
+            for port in &cell.ports {
+                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
+                    unsupported.push(format!("{}:{}", cell.name, port.name));
+                }
+            }
+        }
+        if let Some(first) = unsupported.first() {
+            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
+            if strict_foreign {
+                return Err(PyValueError::new_err(message));
+            }
+            Python::attach(|py| {
+                py.import("warnings")?
+                    .call_method1("warn", (message,))
+                    .map(|_| ())
+            })?;
+        }
+    }
+    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
+    // a referenced realization, and the factory schema's parameter order. The
+    // schema is read first: `session.definition` flushes pending declarations,
+    // which must not overlap the store session below.
+    //
+    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    for cell in cells {
+        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if let Ok(Some(meta)) = session.definition(factory) {
+            param_order.insert(
+                cell.name.clone(),
+                meta.1.iter().map(|(name, _)| name.clone()).collect(),
+            );
+        }
+    }
+    let store = session.project.session().map_err(to_py)?;
+    for cell in cells {
+        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if !settings.contains_key(&cell.name) {
+            if let Ok(Some(artifact)) = store.artifact(key) {
+                settings.insert(cell.name.clone(), artifact.params);
+            }
+        }
+    }
+    let options = GdsWriteOptions {
+        settings,
+        param_order,
+        parameterized_names,
+        project,
+        max_name_length,
+        on_name_collision,
+        metadata: with_metadata,
+    };
+    let bytes = if is_oasis_path(path, format) {
+        to_oasis_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    } else {
+        to_gds_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    };
+    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
+    Ok(())
+}
+
+/// Resolve one hierarchy for both rendering and interchange. Only the
+/// writers should have to project its polygons into single walks.
+fn component_library(
+    session: &Session,
+    components: &[PyRef<Component>],
+) -> PyResult<(Library, std::collections::BTreeMap<String, Params>)> {
     // A component that places a reference off grid is written as it is
     // stored: flattened to the grid first, so its off-grid
     // references are rounded once, in its frame, from their exact points
     // (issue #29). Written as references, each would be rounded twice.
     let mut cells: Vec<Cell> = Vec::with_capacity(components.len());
     let mut imported = std::collections::HashSet::new();
-    for component in &components {
+    for component in components {
         let mut cell = if component.inner.has_off_grid_placements() {
             let building = session.building();
             let store = session.project.session().map_err(to_py)?;
@@ -7416,7 +7494,7 @@ fn write_gds(
     // component that places one resolves it.
     //
     let mut in_memory: std::collections::HashMap<String, Cell> = std::collections::HashMap::new();
-    for component in &components {
+    for component in components {
         for (child_name, cell) in component.inner.in_memory() {
             if let Some((_, params)) = component.inner.imported_params(child_name) {
                 settings.insert(child_name.clone(), params.clone());
@@ -7467,79 +7545,14 @@ fn write_gds(
         }
         index += 1;
     }
-    if with_metadata {
-        let mut unsupported = Vec::new();
-        for cell in &cells {
-            for port in &cell.ports {
-                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
-                    unsupported.push(format!("{}:{}", cell.name, port.name));
-                }
-            }
-        }
-        if let Some(first) = unsupported.first() {
-            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
-            if strict_foreign {
-                return Err(PyValueError::new_err(message));
-            }
-            Python::attach(|py| {
-                py.import("warnings")?
-                    .call_method1("warn", (message,))
-                    .map(|_| ())
-            })?;
-        }
-    }
-    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
-    // a referenced realization, and the factory schema's parameter order. The
-    // schema is read first: `session.definition` flushes pending declarations,
-    // which must not overlap the store session below.
-    //
-    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
-        std::collections::BTreeMap::new();
-    for cell in &cells {
-        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if let Ok(Some(meta)) = session.definition(factory) {
-            param_order.insert(
-                cell.name.clone(),
-                meta.1.iter().map(|(name, _)| name.clone()).collect(),
-            );
-        }
-    }
-    let store = session.project.session().map_err(to_py)?;
-    for cell in &cells {
-        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if !settings.contains_key(&cell.name) {
-            if let Ok(Some(artifact)) = store.artifact(key) {
-                settings.insert(cell.name.clone(), artifact.params);
-            }
-        }
-    }
+
     for (index, cell) in cells.iter_mut().enumerate() {
         cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
     }
     let library = Library::from_cells("library".to_owned(), 600, [0; 12], grid(), cells)
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
-    let options = GdsWriteOptions {
-        settings,
-        param_order,
-        parameterized_names,
-        project,
-        max_name_length,
-        on_name_collision,
-        metadata: with_metadata,
-    };
-    let bytes = if is_oasis_path(path, format) {
-        to_oasis_with_options(&library, &options)
-            .map_err(|error| PyValueError::new_err(error.to_string()))?
-    } else {
-        to_gds_with_options(&library, &options)
-            .map_err(|error| PyValueError::new_err(error.to_string()))?
-    };
-    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    Ok(())
+
+    Ok((library, settings))
 }
 
 /// Streams a `.gds` layout to KLayout's Klive listener.
@@ -7577,7 +7590,28 @@ fn render_png<'py>(
     path: &str,
     options: &str,
 ) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
-    let mut scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    let scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    draw_scene(py, scene, options)
+}
+
+/// Draw native polygons without a GDS round trip.
+#[pyfunction]
+fn render_component<'py>(
+    py: Python<'py>,
+    session: &Session,
+    component: PyRef<Component>,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
+    let (library, _) = component_library(session, &[component])?;
+    let scene = gdsf_scene::flatten(&library, "layout".to_owned());
+    draw_scene(py, scene, options)
+}
+
+fn draw_scene<'py>(
+    py: Python<'py>,
+    mut scene: gdsf_scene::Scene,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
     let options: gdsf_render::Options = serde_json::from_str(options)
         .map_err(|error| PyValueError::new_err(format!("plot options: {error}")))?;
     options.apply(&mut scene).map_err(PyValueError::new_err)?;
@@ -9297,6 +9331,8 @@ mod _gdsf {
     use super::read_top_cell;
     #[pymodule_export]
     use super::rect;
+    #[pymodule_export]
+    use super::render_component;
     #[pymodule_export]
     use super::render_png;
     #[pymodule_export]

@@ -170,6 +170,53 @@ def test_wide_import_does_not_requantize_a_bridged_hole(
     assert dbu(p.holes[0]) == set(cut)
 
 
+@pytest.mark.parametrize("pattern", ["solid", "dotted", "hollow"])
+def test_native_and_file_plots_have_no_bridge(
+    pattern: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    from io import BytesIO
+
+    from gdsfactory import _show
+    from gdsfactory.technology import LayerViews
+    from PIL import Image
+
+    views = LayerViews.from_json(
+        json.dumps(
+            {
+                "layer_views": {
+                    "frame": {
+                        "layer": [1, 0],
+                        "hatch_pattern": pattern,
+                        "transparent": pattern == "hollow",
+                    }
+                }
+            }
+        )
+    )
+    c = frame()
+    path = tmp_path / "frame.gds"
+    c.write(path, with_metadata=False)
+
+    def no_file(*args: object, **kwargs: object) -> None:
+        pytest.fail("PNG rendering of a component must not write a GDS")
+
+    monkeypatch.setattr(_show, "write_gds", no_file)
+    for source in (c, path):
+        png = gf.plot(
+            source, show=False, width=120, height=120, pixel_size=10, layer_views=views
+        )
+        pixels = np.asarray(Image.open(BytesIO(png)))
+        background = pixels[0, 0]
+        assert np.all(pixels[32:88, 32:88] == background)
+        assert np.any(pixels[29:31, 40:80] != background)
+        # A bridge to the left at y = ±3 would cross this material.
+        if pattern == "hollow":
+            assert np.all(pixels[12:108, 13:27] == background)
+        else:
+            assert np.any(pixels[12:108, 13:27] != background)
+
+
 def test_magnification_recovers_a_sub_grid_opening_after_a_preview() -> None:
     c = gf.Component()
     c.add_polygon(

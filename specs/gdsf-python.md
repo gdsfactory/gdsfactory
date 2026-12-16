@@ -2240,7 +2240,9 @@ component in a project, realized into the `gdsfactory` library's store while
 the current store is the project's, still reaches the running host.
 
 `gf.plot(component, ...)` and `Component.plot()` render in-process with
-`gdsf-render`. With `show=False` (or
+`gdsf-render` directly from the native hierarchy. File input resolves bridged
+walks before rendering; only the additional notebook layout payload needs
+GDS serialization of a component. With `show=False` (or
 `out=`), they return the PNG as `bytes`; otherwise they return a rich `_Png`
 carrying `_repr_png_`/`_repr_html_`, so a notebook cell ending in `c.plot()`
 shows the picture through the ordinary rich-output protocol, and a plain REPL

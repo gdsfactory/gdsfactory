@@ -8,6 +8,8 @@ of the model every painter uses.
 
 Boundary shapes keep their interior contours in `Shape.holes`, transformed
 in the same frame as the exterior. Stipple clips against all contours.
+The file loader resolves each boundary walk before building shapes, so
+retraced bridges cannot become visible outlines or selectable edges.
 
 ## Modules
 
