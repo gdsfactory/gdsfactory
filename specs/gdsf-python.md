@@ -504,6 +504,13 @@ function/inset arguments are not honored). The rest of `gf.path` (`euler`,
 
 ### Port selection (Python)
 
+In `gf.c.extend_ports`, `port_names` selects the device endpoints to extend.
+An independent `extension_port_names` list exposes additional terminals by
+name from the placed extension, with its transform and port metadata.
+An empty list does not suppress extensions. Missing requested terminals
+and duplicate output names (including the same extra name from multiple
+placements) raise `ValueError`.
+
 `gf.port.select_ports(ports, prefix=None, suffix=None, orientation=None,
 width=None, names=None, clockwise=True, sort_ports=False, layer=None,
 layers_excluded=None, port_type=None)` filters a sequence of ports, as

@@ -41,7 +41,8 @@ def extend_ports(
         cross_section: extension cross_section, defaults to port cross_section if port has no cross_section it creates one using width and layer.
         extension: function to extend ports (defaults to a straight).
         port_names: list of ports names to extend, if None it extends all ports.
-        extension_port_names: extension port names add to the new component.
+        extension_port_names: additional ports to expose from the placed extension.
+            Names must be unique across the resulting component.
         auto_taper: if True adds automatic tapers.
         centered: if True centers rectangle at (0, 0).
         allow_width_mismatch: allow width mismatches.

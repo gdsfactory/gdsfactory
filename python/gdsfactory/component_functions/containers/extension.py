@@ -107,7 +107,8 @@ def extend_ports(
         cross_section: extension cross_section, defaults to port cross_section if port has no cross_section it creates one using width and layer.
         extension: function to extend ports (defaults to a straight).
         port_names: list of ports names to extend, if None it extends all ports.
-        extension_port_names: extension port names add to the new component.
+        extension_port_names: additional ports to expose from the placed extension.
+            Names must be unique across the resulting component.
         auto_taper: if True adds automatic tapers.
         centered: if True centers rectangle at (0, 0).
         allow_width_mismatch: allow width mismatches.
@@ -140,9 +141,7 @@ def extend_ports(
     if centered:
         (xmin, ymin), (xmax, ymax) = cref.bbox
         cref.dmove((-(xmin + xmax) / 2, -(ymin + ymax) / 2))
-    if port_names is not None and extension_port_names is not None:
-        raise ValueError("port_names and extension_port_names are mutually exclusive")
-    if port_names is None and extension_port_names is None:
+    if port_names is None:
         if port_type is None:
             port_names = [port.name for port in component.ports]
         else:
@@ -159,6 +158,15 @@ def extend_ports(
             warnings.warn(f"Port Name '{name}' not in {sorted(available)!r}")
         else:
             names.append(name)
+
+    # Original names remain occupied even when their endpoints move.
+    # Each placement exposes the extra names literally; never silently
+    # overwrite a contact from an earlier placement.
+    extra_names = extension_port_names or []
+    for extra in extra_names:
+        if extra in available or len(names) > 1:
+            raise ValueError(f"duplicate output port name {extra!r}")
+        available.add(extra)
 
     shared_extension = None
     if extension is not None:
@@ -184,6 +192,9 @@ def extend_ports(
             else:
                 port_xs = gf.get_cross_section(port_xs)
             ext_component = straight_cell(length=length, cross_section=port_xs)
+        for extra in extra_names:
+            if extra not in ext_component.ports:
+                raise ValueError(f"extension has no port named {extra!r}")
         ext_ports = list(ext_component.ports)
         ext_port_name = port1 or ext_ports[0].name
         ext_far_name = port2 or ext_ports[-1].name
@@ -197,6 +208,8 @@ def extend_ports(
         ext = c << ext_component
         ext.connect(ext_port_name, target, allow_width_mismatch=True)
         c.add_port(name, port=ext[ext_far_name])
+        for extra in extra_names:
+            c.add_port(extra, port=ext[extra], keep_mirror=True)
     for port in component.ports:
         if port.name not in names:
             c.add_port(port.name, port=cref[port.name])
