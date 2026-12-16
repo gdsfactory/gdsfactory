@@ -1,24 +1,13 @@
-info:
-  junction_area: 0.045
-  pad_gap: 6
-  pad_height: 100
-  pad_width: 200
-  qubit_type: transmon
-name: transmon_gdsfactorypcomponentspquantumptransmon_PW200_P_b8f72fdf
+info: {}
+name: transmon_PW200_PH100_PG6_JW0p15_JH0p3_IW10_IH4_LMWG_LJSLAB150_LIWG_PTelectrical
 settings:
   island_height: 4
   island_width: 10
   junction_height: 0.3
   junction_width: 0.15
-  layer_island:
-  - 1
-  - 0
-  layer_junction:
-  - 2
-  - 0
-  layer_metal:
-  - 1
-  - 0
+  layer_island: WG
+  layer_junction: SLAB150
+  layer_metal: WG
   pad_gap: 6
   pad_height: 100
   pad_width: 200

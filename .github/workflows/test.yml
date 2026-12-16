@@ -1,0 +1,228 @@
+name: Correctness
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A release's reusable call must not cancel the standalone PR/main run.
+  group: correctness-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [blacksmith-8vcpu-ubuntu-2404, blacksmith-6vcpu-macos-15, blacksmith-8vcpu-windows-2025]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install the pinned Rust toolchain
+        run: rustup show
+      - &setup-mbx
+        uses: ./.github/actions/setup-mbx-cache
+        with:
+          url: ${{ vars.MBX_S3_URL }}
+          namespace: ${{ vars.MBX_S3_NAMESPACE }}
+          region: ${{ vars.MBX_S3_REGION }}
+          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+      - name: Test the Rust workspace
+        run: cargo test --workspace --locked
+      - &mbx-stats
+        name: Report compiler cache usage
+        if: env.MBX_REMOTE_URL != ''
+        run: mbx stats
+
+  python:
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [blacksmith-8vcpu-ubuntu-2404]
+        python-version: ["3.12", "3.14"]
+        include:
+          - runner: blacksmith-6vcpu-macos-15
+            python-version: "3.12"
+          - runner: blacksmith-8vcpu-windows-2025
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install the pinned Rust toolchain
+        run: rustup show
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - *setup-mbx
+      - name: Rebuild the extension and test the Python SDK
+        shell: bash
+        run: |
+          args=(--junitxml=junit.xml)
+          if [[ "$RUNNER_OS" == Linux && "${{ matrix.python-version }}" == 3.12 ]]; then
+            args+=(-n 4 --cov --cov-report=xml)
+          fi
+          uv run --locked --reinstall-package gdsfactory pytest "${args[@]}"
+      - name: Save test results even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-${{ runner.os }}-${{ matrix.python-version }}
+          path: |
+            junit.xml
+            coverage.xml
+          retention-days: 7
+      - *mbx-stats
+      - name: Type-check Python and notebooks
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: uv run --locked ty check
+
+  docs-check:
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 25
+    env:
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: extractions/setup-just@v4
+      - *setup-mbx
+      - name: Check generated pages, including new files
+        run: |
+          just docs-gen
+          git diff --exit-code -- docs
+          test -z "$(git ls-files --others --exclude-standard -- docs)"
+      - name: Build the guide without rebuilding the browser wheel
+        run: uvx --from 'zensical>=0.0.71,<0.2' zensical build --strict
+      - run: just notebooks-check
+      - run: just docs-exec-check
+      - *mbx-stats
+
+  rust-coverage:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: rustup component add llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - *setup-mbx
+      - run: cargo llvm-cov --workspace --locked --cobertura --output-path coverage.xml
+      - *mbx-stats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-coverage
+          path: coverage.xml
+          retention-days: 7
+
+  # Keep write permissions outside the jobs which execute pull request code.
+  reports:
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')
+    needs: [python, rust-coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      code-quality: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{pytest-*,rust-coverage}"
+          path: reports
+      - uses: actions/upload-code-coverage@v1
+        if: hashFiles('reports/pytest-Linux-3.12/coverage.xml') != ''
+        with:
+          file: reports/pytest-Linux-3.12/coverage.xml
+          language: Python
+          label: code-coverage/pytest
+          fail-on-error: false
+      - uses: actions/upload-code-coverage@v1
+        if: hashFiles('reports/rust-coverage/coverage.xml') != ''
+        with:
+          file: reports/rust-coverage/coverage.xml
+          language: Rust
+          label: code-coverage/llvm-cov
+          fail-on-error: false
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: reports/pytest-Linux-3.12/coverage.xml,reports/rust-coverage/coverage.xml
+          disable_search: true
+      - name: Upload JUnit results to Codecov
+        if: always()
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          report_type: test_results
+          directory: reports
+
+  pre-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pre-commit/action@v3.0.1
+        with:
+          extra_args: --all-files
+
+  # The stable required check covers every test matrix, docs and pre-commit.
+  correctness:
+    if: ${{ always() }}
+    needs: [rust, python, pre-commit, docs-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every correctness job to pass
+        env:
+          RUST_RESULT: ${{ needs.rust.result }}
+          PYTHON_RESULT: ${{ needs.python.result }}
+          DOCS_RESULT: ${{ needs.docs-check.result }}
+          PRE_COMMIT_RESULT: ${{ needs.pre-commit.result }}
+        run: |
+          test "$RUST_RESULT" = success
+          test "$PYTHON_RESULT" = success
+          test "$PRE_COMMIT_RESULT" = success
+          test "$DOCS_RESULT" = success

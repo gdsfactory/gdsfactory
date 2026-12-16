@@ -1,0 +1,492 @@
+"""gdsfactory10's component library: the decorated public cells.
+
+Mirrors `gdsfactory/components`: each category re-exports its cells and the
+package re-exports every category, explicitly (no star imports).
+`gdsfactory.c` is this package.
+
+The re-exports are **lazy** (PEP 562): importing this package
+binds no category, so `import gdsfactory.components` and `gf.c` no longer execute
+every mirrored module. Accessing a name imports only the category that declares
+it, so `gf.c.<name>` — and a project that composes it, a PDK's cells — pays
+for one category, not the whole library. `__all__` and `dir()` still name every
+export, so the library's enumeration (`get_cells([gdsfactory.components])`, a project
+scan, the mirror surface check) sees them all; wanting the full list still
+imports the full list.
+
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from types import ModuleType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from gdsfactory._cell import _Cell
+
+    from . import analog as analog
+    from . import bends as bends
+    from . import containers as containers
+    from . import couplers as couplers
+    from . import detectors as detectors
+    from . import dies as dies
+    from . import edge_couplers as edge_couplers
+    from . import filters as filters
+    from . import grating_couplers as grating_couplers
+    from . import mems as mems
+    from . import microfluidics as microfluidics
+    from . import mmis as mmis
+    from . import mzis as mzis
+    from . import pads as pads
+    from . import pcms as pcms
+    from . import quantum as quantum
+    from . import rings as rings
+    from . import shapes as shapes
+    from . import spirals as spirals
+    from . import superconductors as superconductors
+    from . import tapers as tapers
+    from . import texts as texts
+    from . import vias as vias
+    from . import waveguides as waveguides
+    from .containers import SequenceGenerator as SequenceGenerator
+    from .containers import line as line
+    from .containers import move_polar_rad_copy as move_polar_rad_copy
+    from .containers import parse_component_name as parse_component_name
+    from .pcms import cutback_loss_spirals as cutback_loss_spirals
+    from .shapes import bbox_to_points as bbox_to_points
+
+    # All other entries in the lazy table are decorated cells.
+    def __getattr__(name: str) -> _Cell[...]: ...
+
+
+_CATEGORIES = (
+    "analog",
+    "bends",
+    "containers",
+    "couplers",
+    "detectors",
+    "dies",
+    "edge_couplers",
+    "filters",
+    "grating_couplers",
+    "mems",
+    "microfluidics",
+    "mmis",
+    "mzis",
+    "pads",
+    "pcms",
+    "quantum",
+    "rings",
+    "shapes",
+    "spirals",
+    "superconductors",
+    "tapers",
+    "texts",
+    "vias",
+    "waveguides",
+)
+
+#: Every public name, and the category that re-exports it. A name exported
+#: by more than one category keeps the last, as the eager imports it replaces
+#: did.
+# fmt: off
+_EXPORTS = {
+    "C": "shapes",
+    "L": "shapes",
+    "SequenceGenerator": "containers",
+    "_electrical_cross": "pcms",
+    "_electrical_straight": "spirals",
+    "_pn_ring": "rings",
+    "_pn_ring_double": "rings",
+    "_ring_arc": "rings",
+    "_spiral_archimedean": "spirals",
+    "add_fiber_array_optical_south_electrical_north": "containers",
+    "add_frame": "dies",
+    "add_termination": "containers",
+    "add_trenches": "containers",
+    "add_trenches90": "containers",
+    "align_wafer": "dies",
+    "alignment_mark_cross": "pcms",
+    "anchored_flexure": "mems",
+    "array": "containers",
+    "array_hexagonal": "containers",
+    "array_polar": "containers",
+    "arrow_junction": "microfluidics",
+    "awg": "filters",
+    "bbox": "shapes",
+    "bbox_to_points": "shapes",
+    "bend_circular": "bends",
+    "bend_circular180": "bends",
+    "bend_circular_all_angle": "bends",
+    "bend_circular_heater": "bends",
+    "bend_euler": "bends",
+    "bend_euler180": "bends",
+    "bend_euler_all_angle": "bends",
+    "bend_euler_s": "bends",
+    "bend_modified_hermite": "bends",
+    "bend_modified_hermite180": "bends",
+    "bend_modified_hermite_all_angle": "bends",
+    "bend_modified_hermite_s": "bends",
+    "bend_s": "bends",
+    "bend_s_mode_converter": "bends",
+    "bend_s_offset": "bends",
+    "bend_topic": "bends",
+    "bend_topic180": "bends",
+    "bend_topic_all_angle": "bends",
+    "bend_topic_s": "bends",
+    "bendu_double": "pcms",
+    "bent_beam": "mems",
+    "bezier": "bends",
+    "bolometer": "mems",
+    "bump_pad": "pads",
+    "bump_pad_grid": "pads",
+    "cantilever": "mems",
+    "cavity": "pcms",
+    "cdsem_all": "pcms",
+    "cdsem_bend180": "pcms",
+    "cdsem_coupler": "pcms",
+    "cdsem_straight": "pcms",
+    "cdsem_straight_density": "pcms",
+    "circle": "shapes",
+    "circle_wave": "shapes",
+    "comb_drive": "mems",
+    "compass": "shapes",
+    "component_sequence": "containers",
+    "copy_layers": "containers",
+    "coupler": "couplers",
+    "coupler90": "couplers",
+    "coupler90bend": "couplers",
+    "coupler90circular": "couplers",
+    "coupler_adiabatic": "couplers",
+    "coupler_asymmetric": "couplers",
+    "coupler_bend": "rings",
+    "coupler_bent": "couplers",
+    "coupler_bent_half": "couplers",
+    "coupler_broadband": "couplers",
+    "coupler_capacitive": "quantum",
+    "coupler_full": "couplers",
+    "coupler_interdigital": "quantum",
+    "coupler_pulley": "couplers",
+    "coupler_ring": "couplers",
+    "coupler_ring_bend": "rings",
+    "coupler_straight": "couplers",
+    "coupler_straight_asymmetric": "couplers",
+    "coupler_symmetric": "couplers",
+    "coupler_tunable": "quantum",
+    "cross": "shapes",
+    "crossing": "waveguides",
+    "crossing45": "waveguides",
+    "crossing_arm": "waveguides",
+    "crossing_etched": "waveguides",
+    "crossing_linear_taper": "waveguides",
+    "cutback_2x2": "pcms",
+    "cutback_bend": "pcms",
+    "cutback_bend180": "pcms",
+    "cutback_bend180circular": "pcms",
+    "cutback_bend90": "pcms",
+    "cutback_bend90circular": "pcms",
+    "cutback_component": "pcms",
+    "cutback_component_mirror": "pcms",
+    "cutback_loss_spirals": "pcms",
+    "cutback_splitter": "pcms",
+    "dash": "shapes",
+    "dbr": "filters",
+    "dbr_cell": "filters",
+    "dbr_tapered": "filters",
+    "delay_snake": "spirals",
+    "delay_snake2": "spirals",
+    "delay_snake_sbend": "spirals",
+    "die": "dies",
+    "die_frame": "dies",
+    "die_frame_phix": "dies",
+    "die_frame_phix_dc": "dies",
+    "die_frame_phix_rf": "dies",
+    "die_frame_rf": "dies",
+    "die_frame_with_pads": "dies",
+    "die_with_pads": "dies",
+    "disk": "rings",
+    "disk_heater": "rings",
+    "doubly_clamped_beam": "mems",
+    "edge_coupler_array": "edge_couplers",
+    "edge_coupler_array_with_loopback": "edge_couplers",
+    "edge_coupler_silicon": "edge_couplers",
+    "ellipse": "shapes",
+    "extend_ports": "containers",
+    "extend_ports_list": "containers",
+    "fiber": "filters",
+    "fiber_array": "filters",
+    "fiducial_squares": "shapes",
+    "flux_qubit": "quantum",
+    "flux_qubit_asymmetric": "quantum",
+    "folded_spring": "mems",
+    "fractal": "shapes",
+    "free_propagation_region": "filters",
+    "free_propagation_region_input": "filters",
+    "free_propagation_region_output": "filters",
+    "ge_detector_straight_si_contacts": "detectors",
+    "gear": "mems",
+    "grating_coupler_array": "grating_couplers",
+    "grating_coupler_dual_pol": "grating_couplers",
+    "grating_coupler_dual_pol_unit_cell": "shapes",
+    "grating_coupler_elliptical": "grating_couplers",
+    "grating_coupler_elliptical_arbitrary": "grating_couplers",
+    "grating_coupler_elliptical_lumerical": "grating_couplers",
+    "grating_coupler_elliptical_lumerical_etch70": "grating_couplers",
+    "grating_coupler_elliptical_te": "grating_couplers",
+    "grating_coupler_elliptical_tm": "grating_couplers",
+    "grating_coupler_elliptical_trenches": "grating_couplers",
+    "grating_coupler_elliptical_uniform": "grating_couplers",
+    "grating_coupler_loss": "grating_couplers",
+    "grating_coupler_rectangular": "grating_couplers",
+    "grating_coupler_rectangular_arbitrary": "grating_couplers",
+    "grating_coupler_te": "grating_couplers",
+    "grating_coupler_tm": "grating_couplers",
+    "grating_coupler_tree": "grating_couplers",
+    "greek_cross": "pcms",
+    "greek_cross_with_pads": "pcms",
+    "h_junction": "microfluidics",
+    "hexagon": "shapes",
+    "hline": "superconductors",
+    "inductor": "analog",
+    "interdigital_capacitor": "analog",
+    "interdigitated_electrodes": "analog",
+    "line": "containers",
+    "litho_calipers": "pcms",
+    "litho_ruler": "pcms",
+    "litho_steps": "pcms",
+    "loop_mirror": "filters",
+    "marker_te": "shapes",
+    "marker_tm": "shapes",
+    "meander_channel": "microfluidics",
+    "mmi": "mmis",
+    "mmi1x2": "mmis",
+    "mmi1x2_with_sbend": "mmis",
+    "mmi2x2": "mmis",
+    "mmi2x2_with_sbend": "mmis",
+    "mmi_90degree_hybrid": "mmis",
+    "mmi_tapered": "mmis",
+    "mode_converter": "filters",
+    "move_polar_rad_copy": "containers",
+    "mzi": "mzis",
+    "mzi1x2": "mzis",
+    "mzi1x2_2x2": "mzis",
+    "mzi1x2_2x2_heater": "mzis",
+    "mzi2x2_2x2": "mzis",
+    "mzi2x2_2x2_phase_shifter": "mzis",
+    "mzi_coupler": "mzis",
+    "mzi_lattice": "mzis",
+    "mzi_lattice_mmi": "mzis",
+    "mzi_pads_center": "mzis",
+    "mzi_phase_shifter": "mzis",
+    "mzi_phase_shifter_top_heater_metal": "mzis",
+    "mzi_pin": "mzis",
+    "mzit": "mzis",
+    "mzit_lattice": "mzis",
+    "mzm": "mzis",
+    "nxn": "shapes",
+    "octagon": "shapes",
+    "optimal_90deg": "superconductors",
+    "optimal_hairpin": "superconductors",
+    "optimal_step": "superconductors",
+    "pack_doe_grid": "containers",
+    "pad": "pads",
+    "pad_array": "pads",
+    "pad_array0": "pads",
+    "pad_array180": "pads",
+    "pad_array270": "pads",
+    "pad_array90": "pads",
+    "pad_gs": "pads",
+    "pad_gsg": "pads",
+    "pad_gsg_open": "pads",
+    "pad_gsg_short": "pads",
+    "pad_rectangular": "pads",
+    "pad_small": "pads",
+    "pads_shorted": "pads",
+    "parse_component_name": "containers",
+    "pie_arc": "shapes",
+    "pixel": "pcms",
+    "pixel_array": "texts",
+    "polarization_splitter_rotator": "filters",
+    "polarization_splitter_rotator_bend": "filters",
+    "qrcode": "pcms",
+    "ramp": "tapers",
+    "rect_su_shape": "shapes",
+    "rect_taper": "shapes",
+    "rectangle": "shapes",
+    "rectangle_with_slits": "pads",
+    "rectangles": "shapes",
+    "regular_polygon": "shapes",
+    "resistance_meander": "pcms",
+    "resistance_meander_net": "pcms",
+    "resistance_meander_row": "pcms",
+    "resistance_sheet": "pcms",
+    "resolution_test_pattern": "pcms",
+    "resonator_cpw": "quantum",
+    "resonator_lumped": "quantum",
+    "resonator_quarter_wave": "quantum",
+    "ring": "rings",
+    "ring_asymmetric": "rings",
+    "ring_crow": "rings",
+    "ring_crow_couplers": "rings",
+    "ring_double": "rings",
+    "ring_double_bend_coupler": "rings",
+    "ring_double_heater": "rings",
+    "ring_double_pn": "rings",
+    "ring_single": "rings",
+    "ring_single_array": "rings",
+    "ring_single_bend_coupler": "rings",
+    "ring_single_dut": "rings",
+    "ring_single_heater": "rings",
+    "ring_single_pn": "rings",
+    "rounded_rectangle": "shapes",
+    "ruler": "pcms",
+    "seal_ring": "dies",
+    "seal_ring_segmented": "dies",
+    "snspd": "superconductors",
+    "spiral": "spirals",
+    "spiral_archimedes": "spirals",
+    "spiral_double": "spirals",
+    "spiral_fermat": "spirals",
+    "spiral_inductor": "spirals",
+    "spiral_logarithmic": "spirals",
+    "spiral_racetrack": "spirals",
+    "spiral_racetrack_fixed_length": "spirals",
+    "spiral_racetrack_heater_doped": "spirals",
+    "spiral_racetrack_heater_metal": "spirals",
+    "spiral_rectangular": "spirals",
+    "splitter_chain": "containers",
+    "splitter_tree": "containers",
+    "stacked_transformer": "analog",
+    "staircase": "pcms",
+    "star": "shapes",
+    "straight": "waveguides",
+    "straight_all_angle": "waveguides",
+    "straight_array": "waveguides",
+    "straight_double": "pcms",
+    "straight_heater_doped_rib": "waveguides",
+    "straight_heater_doped_strip": "waveguides",
+    "straight_heater_meander": "waveguides",
+    "straight_heater_meander_doped": "waveguides",
+    "straight_heater_metal": "waveguides",
+    "straight_heater_metal_90_90": "waveguides",
+    "straight_heater_metal_simple": "waveguides",
+    "straight_heater_metal_undercut": "waveguides",
+    "straight_heater_metal_undercut_90_90": "waveguides",
+    "straight_piecewise": "waveguides",
+    "straight_pin": "waveguides",
+    "straight_pin_slot": "waveguides",
+    "straight_pn": "waveguides",
+    "straight_pn_slot": "waveguides",
+    "switch_tree": "containers",
+    "symmetric_transformer": "analog",
+    "t_junction": "microfluidics",
+    "taper": "tapers",
+    "taper_0p5_to_3_l36": "tapers",
+    "taper_adiabatic": "tapers",
+    "taper_cross_section": "tapers",
+    "taper_cross_section_linear": "tapers",
+    "taper_cross_section_parabolic": "tapers",
+    "taper_cross_section_sine": "tapers",
+    "taper_electrical": "tapers",
+    "taper_from_csv": "tapers",
+    "taper_hecken": "tapers",
+    "taper_meander": "tapers",
+    "taper_meander_arc": "tapers",
+    "taper_meander_section": "tapers",
+    "taper_nc_sc": "tapers",
+    "taper_parabolic": "tapers",
+    "taper_sc_nc": "tapers",
+    "taper_strip_to_ridge": "tapers",
+    "taper_strip_to_ridge_trenches": "tapers",
+    "taper_strip_to_slab150": "tapers",
+    "taper_terminator": "tapers",
+    "taper_w10_l100": "tapers",
+    "taper_w10_l150": "tapers",
+    "taper_w10_l200": "tapers",
+    "taper_w11_l200": "tapers",
+    "taper_w12_l200": "tapers",
+    "terminator": "filters",
+    "terminator_spiral": "filters",
+    "text": "texts",
+    "text_freetype": "texts",
+    "text_lines": "texts",
+    "text_rectangular": "texts",
+    "text_rectangular_multi_layer": "texts",
+    "torus": "shapes",
+    "torus_wave": "shapes",
+    "transformer_concentric_secondary": "analog",
+    "transmon": "quantum",
+    "transmon_circular": "quantum",
+    "triangle": "shapes",
+    "triangle2": "shapes",
+    "triangle2_thin": "shapes",
+    "triangle4": "shapes",
+    "triangle4_thin": "shapes",
+    "triangle_thin": "shapes",
+    "vernier_scale": "pcms",
+    "verniers": "pcms",
+    "version_stamp": "pcms",
+    "via": "vias",
+    "via1": "vias",
+    "via2": "vias",
+    "via3": "analog",
+    "via_chain": "vias",
+    "via_circular": "vias",
+    "via_corner": "vias",
+    "via_stack": "vias",
+    "via_stack_corner45": "vias",
+    "via_stack_corner45_extended": "vias",
+    "via_stack_heater_m2": "vias",
+    "via_stack_heater_m3": "vias",
+    "via_stack_heater_meander_doped": "vias",
+    "via_stack_heater_mtop": "vias",
+    "via_stack_heater_mtop_mini": "vias",
+    "via_stack_heater_ring_pn": "vias",
+    "via_stack_m1_m3": "vias",
+    "via_stack_m1_mtop": "vias",
+    "via_stack_m2_m3": "vias",
+    "via_stack_npp_m1": "vias",
+    "via_stack_slab_m1": "vias",
+    "via_stack_slab_m1_horizontal": "vias",
+    "via_stack_slab_m2": "vias",
+    "via_stack_slab_m3": "vias",
+    "via_stack_slab_npp_m3": "vias",
+    "via_stack_with_offset": "vias",
+    "via_stack_with_offset_m1_m3": "vias",
+    "via_stack_with_offset_ppp_m1": "vias",
+    "viac": "vias",
+    "wafer": "dies",
+    "wire_corner": "waveguides",
+    "wire_corner45": "waveguides",
+    "wire_corner45_straight": "waveguides",
+    "wire_corner_sections": "waveguides",
+    "wire_straight": "waveguides",
+    "ytron_round": "superconductors",
+}
+# fmt: on
+
+
+if not TYPE_CHECKING:
+
+    def __getattr__(name: str) -> ModuleType | Callable[..., object]:
+        """Import the category that declares `name`, as an eager import would have."""
+        import importlib
+
+        if name in _CATEGORIES:
+            return importlib.import_module(f"gdsfactory.components.{name}")
+        category = _EXPORTS.get(name)
+        if category is None:
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        module = importlib.import_module(f"gdsfactory.components.{category}")
+        value = getattr(module, name)
+        globals()[name] = value
+        return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS) | set(_CATEGORIES))
+
+
+# Keep the public surface in sync with the lazy resolver without eagerly
+# importing the categories. The mirror checker reads both literal tables.
+__all__ = [*_EXPORTS, *_CATEGORIES]

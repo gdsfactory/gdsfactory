@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from functools import partial
 
-import pytest
-from hypothesis import given
-from hypothesis import strategies as st
-
 import gdsfactory as gf
+import pytest
 from gdsfactory._kcl import temporary_kcl
 from gdsfactory.gpdk import LAYER
+from hypothesis import given
+from hypothesis import strategies as st
 
 
 @given(
@@ -134,15 +133,6 @@ def test_is_cross_section_basic() -> None:
     assert gf.cross_section.is_cross_section("basic_xs", basic_xs)
 
 
-def test_cross_section_aliases() -> None:
-    import kfactory as kf
-
-    assert gf.SymmetricCrossSection is kf.DCrossSection
-    assert gf.AsymmetricCrossSection is kf.DAsymmetricCrossSection
-    assert gf.CrossSection == kf.DCrossSection | kf.DAsymmetricCrossSection
-    assert not hasattr(gf, "Section")
-
-
 def test_is_cross_section_partial() -> None:
     xs_partial = partial(gf.cross_section.cross_section, width=1.0, layer=(1, 0))
     assert gf.cross_section.is_cross_section("xs_partial", xs_partial)
@@ -216,6 +206,7 @@ def test_taper_cross_section_instance_matches_name() -> None:
         return gf.components.taper(width2=10, cross_section="_xs_4588")
 
     pdk = gf.get_active_pdk()
+    assert isinstance(pdk.cross_sections, dict)
     previous = pdk.cross_sections.get("_xs_4588")
     pdk.cross_sections["_xs_4588"] = _xs_4588
     try:

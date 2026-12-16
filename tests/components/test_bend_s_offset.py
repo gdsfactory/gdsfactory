@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 @pytest.mark.parametrize("offset", [40.0, -40.0])

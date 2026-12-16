@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="electrical" data-label="Text" data-category="Analog">
+  <path stroke-width="1" stroke="black" fill="none" d="M15 20 H55 M35 20 V60 M65 25 L100 60 M100 25 L65 60"/>
+  <g class="ports">
+  </g>
+</svg>

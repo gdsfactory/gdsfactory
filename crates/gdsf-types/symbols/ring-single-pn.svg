@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Contacted PN single-bus ring" data-category="Photonics" data-port-domain="optical">
+  <circle stroke="black" stroke-width="1" fill="none" cx="120" cy="75" r="30"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M0 140 H240 M80 10 V50 H100 M180 10 V50 H140 M70 110 V130 M160 110 V130"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="70" y="100" width="90" height="10"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M100 70 H110 M105 65 V75 M130 80 H140"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="heater_sig" data-domain="electrical" x1="70" y1="130" x2="70" y2="138"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="heater_gnd" data-domain="electrical" x1="160" y1="130" x2="160" y2="138"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="140" x2="-8" y2="140"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o2" data-domain="optical" x1="240" y1="140" x2="248" y2="140"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="sig" data-domain="electrical" x1="180" y1="10" x2="180" y2="2"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="gnd" data-domain="electrical" x1="80" y1="10" x2="80" y2="2"/>
+  </g>
+</svg>

@@ -1,12 +1,14 @@
 info: {}
-name: pad_gsg_short_gdsfactorypcomponentsppadsppad_gsg_S22_7__04867846
+name: pad_gsg_open_S22_7_LMMTOP_MS5_Ppad@e21123569cb59600_PP150_RX50
 settings:
   layer_metal: MTOP
   metal_spacing: 5
-  pad: pad
+  pad:
+    definition: pad@e21123569cb59600
+    kind: cell
+    params: {}
   pad_pitch: 150
   route_xsize: 50
-  short: false
   size:
   - 22
   - 7

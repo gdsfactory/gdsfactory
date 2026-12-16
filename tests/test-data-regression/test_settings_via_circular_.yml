@@ -5,10 +5,12 @@ info:
   row_pitch: 2
   xsize: 0.7
   ysize: 0.7
-name: via_circular_gdsfactorypcomponentspviaspvia_R0p35_E1_LV_4f29b34c
+name: via_circular_R0p35_LVIAC_E1_P2_CP0_RP0_AR2p5
 settings:
   angle_resolution: 2.5
+  column_pitch: 0
   enclosure: 1
   layer: VIAC
   pitch: 2
   radius: 0.35
+  row_pitch: 0

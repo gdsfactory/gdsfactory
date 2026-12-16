@@ -1,0 +1,24 @@
+name: null
+instances:
+  a:
+    component: bend_circular
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  a:
+    mirror: true
+    x: 0
+    dx: 0
+    y: 0
+    dy: 0
+    orientation: 0
+    anchor: null
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

@@ -1,5 +1,4 @@
-info:
-  length: 17.071
-name: wire_corner45_straight_WNone_RNone_CSmetal_routing
+info: {}
+name: wire_corner45_straight_R0_CSNone_WNone
 settings:
-  cross_section: metal_routing
+  radius: 0

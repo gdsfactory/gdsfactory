@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="SQUID" data-category="Quantum">
+  <title>SQUID</title>
+  <g fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="1" stroke="black" fill="none" d="M5 40H30M90 40H115M30 40V18H49M71 18H90V62H71M49 62H30V40" />
+    <rect stroke-width="1" stroke="black" fill="none" x="49" y="9" width="22" height="18" />
+    <path stroke-width="1" stroke="black" fill="none" d="M49 9L71 27M49 27L71 9" />
+    <rect stroke-width="1" stroke="black" fill="none" x="49" y="53" width="22" height="18" />
+    <path stroke-width="1" stroke="black" fill="none" d="M49 53L71 71M49 71L71 53" />
+  </g>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="5" y1="40" x2="1" y2="40" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="115" y1="40" x2="119" y2="40" />
+</svg>

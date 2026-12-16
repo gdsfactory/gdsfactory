@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Quarter-wave resonator" data-category="Quantum">
+  <title>Quarter-wave resonator</title>
+  <g fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="1" stroke="black" fill="none" d="M5 40H22V18H42V62H62V18H82V40H100" />
+    <path stroke-width="1" stroke="black" fill="none" d="M100 40H115M115 24V56M115 28L105 18M115 40L105 30M115 52L105 42" />
+  </g>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="5" y1="40" x2="1" y2="40" />
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="115" y1="40" x2="119" y2="40" />
+</svg>

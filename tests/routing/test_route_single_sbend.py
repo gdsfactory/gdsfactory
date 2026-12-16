@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import pytest
-
 import gdsfactory as gf
+import pytest
 
 
 def assert_endpoint_straights(
-    sbend: gf.ComponentReference,
+    sbend: gf.Instance,
     start_straight_length: float,
     end_straight_length: float,
     bend_size: tuple[float, float],

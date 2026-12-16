@@ -1,0 +1,32 @@
+[package]
+name = "gdsf-types"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+gdsii = { path = "../gdsii" }
+earcutr = "0.4"
+# `geo`'s defaults (spade, multithreading) pull in rand/getrandom/rayon, which
+# the wasm builds do not want; BooleanOps only needs i_overlay.
+geo = { version = "0.34", default-features = false }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+# `float_roundtrip` is not a default: without it serde_json parses an f64 by a
+# faster, approximate path, so a parameter like `1.8499999999999999` comes back as
+# the f64 for `1.85`. A parameter is part of an artifact's **key**, so a
+# difference of one ulp is a different key - which is how `coupler_full` and
+# `transformer_concentric_secondary` failed to round-trip.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+roxmltree = "0.20"
+include_dir = "0.7"
+
+usvg = "0.46"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+# `geo` depends on rand, whose getrandom 0.2 needs the `js` backend on the wasm
+# target (unknown-unknown). Enabling it here unifies the feature for the
+# whole graph on wasm.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }

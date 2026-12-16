@@ -1,7 +1,5 @@
-info:
-  min_bend_radius: 11.857
-  path_length: 40.372
-name: add_trenches_gdsfactorypcomponentspcontainerspadd_trenc_ad7f04cc
+info: {}
+name: add_trenches_Ccoupler_LCWG_LTDEEP_ETCH_WT2_CSNone_TNone_BNone_R0_L0
 settings:
   component: coupler
   layer_component: WG

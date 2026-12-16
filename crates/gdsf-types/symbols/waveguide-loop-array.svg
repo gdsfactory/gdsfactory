@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" fill="none" stroke="black" data-port-domain="optical" data-label="Waveguide loop array" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M5 80 V60 A45 45 0 0 1 95 60 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M10 80 V60 A40 40 0 0 1 90 60 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M15 80 V60 A35 35 0 0 1 85 60 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M20 80 V60 A30 30 0 0 1 80 60 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M25 80 V60 A25 25 0 0 1 75 60 V80"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M30 80 V60 A20 20 0 0 1 70 60 V80"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="5" y1="80" x2="5" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="10" y1="80" x2="10" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p3" x1="15" y1="80" x2="15" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p4" x1="20" y1="80" x2="20" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p5" x1="25" y1="80" x2="25" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p6" x1="30" y1="80" x2="30" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p7" x1="95" y1="80" x2="95" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p8" x1="90" y1="80" x2="90" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p9" x1="85" y1="80" x2="85" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p10" x1="80" y1="80" x2="80" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p11" x1="75" y1="80" x2="75" y2="84"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p12" x1="70" y1="80" x2="70" y2="84"/>
+</svg>

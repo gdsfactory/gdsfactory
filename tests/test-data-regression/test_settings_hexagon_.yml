@@ -1,7 +1,6 @@
 info: {}
-name: regular_polygon_gdsfactorypcomponentspshapespregular_po_5e742969
+name: hexagon_SL10_PW0_LWG
 settings:
   layer: WG
-  port_type: placement
+  port_width: 0
   side_length: 10
-  sides: 6

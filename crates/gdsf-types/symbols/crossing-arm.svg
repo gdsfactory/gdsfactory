@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Crossing arm" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 40 H10 M110 40 H120 M10 40 L50 30 H70 L110 40 L70 50 H50 Z"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="40" x2="-8" y2="40"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="120" y1="40" x2="128" y2="40"/>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Contacted germanium photodiode" data-category="Photonics" data-port-domain="optical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 80 H80 M160 50 H240 M160 110 H240"/>
+  <rect stroke="black" stroke-width="1" fill="none" x="80" y="40" width="80" height="80"/>
+  <path stroke="black" stroke-width="1" fill="none" d="M100 55 V105 L140 80 Z M140 55 V105 M140 80 H150 V50 H160 M100 80 H90 V110 H160"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="o1" data-domain="optical" x1="0" y1="80" x2="-8" y2="80"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="bot" data-domain="electrical" x1="240" y1="110" x2="248" y2="110"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="top" data-domain="electrical" x1="240" y1="50" x2="248" y2="50"/>
+  </g>
+</svg>

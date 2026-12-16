@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 120" data-port-domain="optical" data-label="Contacted ring arc" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 25 H60 C120 25 120 105 60 105 C45 105 45 85 45 65 V55"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 35 H60 C100 35 100 95 60 95 C70 95 70 85 70 65 V55"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 15 H60 C140 15 140 115 60 115 C20 115 20 85 20 65 V55"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="25" x2="-8" y2="25"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="45" y1="55" x2="45" y2="47"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e1_top" data-domain="electrical" x1="0" y1="35" x2="-8" y2="35"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e2_top" data-domain="electrical" x1="70" y1="55" x2="70" y2="47"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e1_bot" data-domain="electrical" x1="0" y1="15" x2="-8" y2="15"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e2_bot" data-domain="electrical" x1="20" y1="55" x2="20" y2="47"/>
+  </g>
+</svg>

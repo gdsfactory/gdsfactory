@@ -1,0 +1,58 @@
+# Default arguments for cells that cannot build bare, because they take a
+# required argument. The parity status page (`scripts/triage.py`) builds every
+# `gf.components` cell with no arguments; a cell listed here is built with
+# these arguments instead, on both sides: gdsfactory10's cell and the pinned gdsfactory9
+# gdsfactory's. Add a cell here rather than letting a required argument show
+# as a build failure.
+#
+# A `{ __gdsf_component__ = "<name>" }` table, at any depth, is built with
+# `gf.get_component("<name>")` on each side.
+
+[add_fiber_array_optical_south_electrical_north]
+component = "straight_heater_metal"
+pad = "pad"
+grating_coupler = "grating_coupler_te"
+cross_section_metal = "metal_routing"
+pad_pitch = 100
+
+[bbox]
+component = "mmi1x2"
+layer = "SLAB90"
+
+[bendu_double]
+component = { __gdsf_component__ = "mmi2x2" }
+
+[component_sequence]
+sequence = "-D-"
+symbol_to_component = { "-" = [{ __gdsf_component__ = "straight" }, "o1", "o2"], D = [{ __gdsf_component__ = "bend_circular" }, "o1", "o2"] }
+
+[extend_ports_list]
+component_spec = "mmi1x2"
+extension = "straight"
+
+[pack_doe]
+doe = "mmi1x2"
+settings = { length_mmi = [100, 200] }
+
+[pack_doe_grid]
+doe = "mmi1x2"
+settings = { length_mmi = [100, 200] }
+
+[resistance_meander_net]
+num_rows = 25
+length_row = 38.96
+width = 1.0
+res_layer = "MTOP"
+
+[resistance_meander_row]
+length_row = 38.96
+width = 1.0
+res_layer = "MTOP"
+
+[straight_double]
+component = { __gdsf_component__ = "mmi2x2" }
+
+[straight_piecewise]
+x = [0.0, 1.0, 2.0]
+widths = [0.5, 1.0, 0.5]
+layer = "WG"

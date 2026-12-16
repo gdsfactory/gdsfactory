@@ -1,5 +1,5 @@
 info: {}
-name: coupler_pulley_gdsfactorypcomponentspcouplerspcoupler_p_c4eb3372
+name: coupler_pulley_R10_RW0_G0p2_CA60_WL40_WH10_NS128_LWG_CSstrip
 settings:
   coupling_angle: 60
   cross_section: strip
@@ -7,5 +7,6 @@ settings:
   layer: WG
   n_segments: 128
   radius: 10
+  ring_width: 0
   wg_height: 10
   wg_length: 40

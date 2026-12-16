@@ -1,0 +1,7 @@
+info: {}
+name: polarization_splitter_rotator_bend_LO14p33_D5_W0p404_W0p54
+settings:
+  dy: 5
+  length_out: 14.33
+  width1: 0.404
+  width2: 0.54

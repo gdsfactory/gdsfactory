@@ -1,0 +1,255 @@
+[project]
+site_name = "GDSFactory — the SDK guide"
+site_url = "https://gdsfactory.github.io/gdsfactory/"
+site_description = "GDSFactory: a re-implementation of gdsfactory, with a browser-executable guide."
+site_author = "GDSFactory"
+repo_url = "https://github.com/gdsfactory/gdsfactory"
+repo_name = "gdsfactory/gdsfactory"
+edit_uri = "edit/main/docs/"
+extra_javascript = [
+  { path = "javascripts/gdsf-exec.js", type = "module" },
+]
+extra_css = ["stylesheets/gdsf-exec.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Guide" = [
+    "guide/index.md",
+    { "Fundamentals" = [
+      { "Getting started" = "guide/getting-started.md" },
+      { "Component basics" = "guide/geometry.md" },
+      { "References and placement" = "guide/references.md" },
+      { "Component hierarchy" = "guide/component-hierarchy.md" },
+      { "Cells, naming and caching" = "guide/cells.md" },
+    ] },
+    { "Geometry and components" = [
+      { "Paths and cross-sections" = "guide/paths.md" },
+      { "Built-in components" = "guide/components.md" },
+      { "Booleans and offsets" = "guide/component-geometry.md" },
+      { "Corner modes and repair" = "guide/corner-mode.md" },
+      { "Grid snapping" = "guide/grid.md" },
+    ] },
+    { "Routing" = [
+      { "Optical routing" = "guide/routing.md" },
+      { "Electrical routing" = "guide/routing-electrical.md" },
+    ] },
+    { "Composition and mask assembly" = [
+      { "Packing and grids" = "guide/packing.md" },
+      { "YAML components" = "guide/yaml-components.md" },
+      { "Netlists and schematics" = "guide/schematic.md" },
+      { "Mask assembly" = "guide/mask.md" },
+    ] },
+    { "PDKs, layers and models" = [
+      { "PDKs" = "guide/pdk.md" },
+      { "Importing a PDK" = "guide/pdk-import.md" },
+      { "Layer stack and 3D" = "guide/layer-stack.md" },
+    ] },
+    { "Export and practices" = [
+      { "PCB and Gerber export" = "guide/pcb-gerber.md" },
+      { "Configuration and stores" = "guide/config.md" },
+      { "Best practices" = "guide/best-practices.md" },
+    ] },
+  ] },
+  { "Notebooks" = [
+    "notebooks/index.md",
+    { "Tutorials and walkthroughs" = [
+      { "Getting started" = "notebooks/getting-started.md" },
+      { "Compose and route" = "notebooks/compose-and-route.md" },
+      { "Quickstart" = "notebooks/quickstart.md" },
+    ] },
+    { "Routing and spine materializers" = [
+      { "Materializers vs route_bundle*" = "notebooks/routing-materializers-vs-route-bundle.md" },
+      { "Routing tour" = "notebooks/routing_tour.md" },
+      { "Manhattan routing" = "notebooks/manhattan.md" },
+      { "Non-Manhattan routing" = "notebooks/nonmanhattan.md" },
+      { "Asymmetric routing" = "notebooks/asymmetric_routing.md" },
+      { "Electrical routing" = "notebooks/electrical.md" },
+    ] },
+    { "Geometry and layout topics" = [
+      { "Cross-sections" = "notebooks/cross_sections.md" },
+      { "Dummy fill" = "notebooks/dummy_fill.md" },
+      { "Off-grid behaviour" = "notebooks/offgrid.md" },
+      { "All-angle layout (tutorial)" = "notebooks/all_angle.md" },
+    ] },
+  ] },
+  { "API" = [
+    "api/index.md",
+    { "Core and components" = [
+      { "Core (cell, show, xsection)" = "api/core.md" },
+      { "component" = "api/component.md" },
+      { "component_layout" = "api/component_layout.md" },
+      { "port" = "api/port.md" },
+      { "path" = "api/path.md" },
+      { "cross_section" = "api/cross_section.md" },
+      { "name" = "api/name.md" },
+    ] },
+    { "Routing" = [
+      { "routing" = "api/routing.md" },
+    ] },
+    { "Geometry and layout utilities" = [
+      { "boolean" = "api/boolean.md" },
+      { "functions" = "api/functions.md" },
+      { "grid" = "api/grid.md" },
+      { "pack" = "api/pack.md" },
+      { "snap" = "api/snap.md" },
+      { "add_padding" = "api/add_padding.md" },
+      { "add_pins" = "api/add_pins.md" },
+      { "add_ports" = "api/add_ports.md" },
+      { "labels" = "api/labels.md" },
+    ] },
+    { "PDK, technology and schematics" = [
+      { "pdk" = "api/pdk.md" },
+      { "gpdk" = "api/gpdk.md" },
+      { "technology" = "api/technology.md" },
+      { "get_factories" = "api/get_factories.md" },
+      { "get_netlist" = "api/get_netlist.md" },
+      { "schematic" = "api/schematic.md" },
+      { "symbols" = "api/symbols.md" },
+    ] },
+    { "I/O and serialization" = [
+      { "read" = "api/read.md" },
+      { "export" = "api/export.md" },
+      { "write_cells" = "api/write_cells.md" },
+      { "serialization" = "api/serialization.md" },
+    ] },
+    { "Testing, config and misc" = [
+      { "difftest" = "api/difftest.md" },
+      { "config" = "api/config.md" },
+      { "install" = "api/install.md" },
+      { "utils" = "api/utils.md" },
+    ] },
+  ] },
+  { "Migration" = [
+    "migration/index.md",
+    { "gdsfactory9 → gdsfactory10" = "migration/gdsfactory9-to-gdsfactory10.md" },
+    { "Divergences" = [
+      "migration/divergences/index.md",
+      { "Cached components are copies" = "migration/divergences/copy-not-shared.md" },
+      { "Frozen settings and metadata" = "migration/divergences/frozen-settings.md" },
+      { "Named top-level cells" = "migration/divergences/named-cells.md" },
+      { "get_component and the store" = "migration/divergences/get-component-store.md" },
+      { "PDK as a value" = "migration/divergences/pdk-is-a-value.md" },
+      { "Cross-section slab bbox" = "migration/divergences/bbox-slab.md" },
+      { "Minimum bend radius" = "migration/divergences/min-bend-radius.md" },
+      { "Region miter joins" = "migration/divergences/region-joins.md" },
+      { "Models as declarations" = "migration/divergences/models-are-declarations.md" },
+      { "Port domains" = "migration/divergences/port-domain.md" },
+      { "gf.CONF namespace" = "migration/divergences/conf-namespace.md" },
+      { "Instance labels" = "migration/divergences/instance-labels.md" },
+      { "Netlist defaults" = "migration/divergences/netlist-defaults.md" },
+      { "Recorded netlist nets" = "migration/divergences/recorded-nets.md" },
+      { "show writes GDS" = "migration/divergences/show-format.md" },
+      { "ring_single_pn undoped slab" = "migration/divergences/ring-single-pn.md" },
+      { "Per-cell divergences" = "migration/divergences/cells.md" },
+    ] },
+    { "API compatibility" = [
+      { "Partial ports" = "migration/partial.md" },
+      { "Removed with an alternative" = "migration/removed-with-alternatives.md" },
+      { "Outright removed" = "migration/removed.md" },
+      { "Name index" = "migration/name-index.md" },
+    ] },
+  ] },
+  { "Community" = [
+    { "Contributing" = "contributing.md" },
+    { "Code of conduct" = "code_of_conduct.md" },
+  ] },
+  { "Benchmarks" = "/gdsfactory/benchmarks/" },
+  { "Parity status" = "/gdsfactory/status/" },
+  { "Version 9 (archived)" = "/gdsfactory/9/" },
+]
+
+# Agent-readable output: /llms.txt (index), /llms-full.txt (every page as
+# Markdown) and a .md twin next to each page. Requires site_url.
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = """
+gdsfactory10 is a Rust re-implementation of the gdsfactory photonic layout
+library, imported as `gdsfactory`. Start with the migration guide if you are
+porting gdsfactory9 code; the name index maps every gdsfactory9 name to its
+gdsfactory10 status.
+"""
+
+[project.plugins.llmstxt.sections]
+"Migration from gdsfactory9" = [
+  { "migration/gdsfactory9-to-gdsfactory10.md" = "One-page guide: everything that changes when porting gdsfactory9 code" },
+  { "migration/index.md" = "Ledger of every gdsfactory9 public name and its port status" },
+  "migration/divergences/*.md",
+  "migration/*.md",
+]
+"Guide" = ["index.md", "guide/*.md"]
+"Tutorials" = ["notebooks/*.md"]
+"API reference" = ["api/*.md"]
+
+[project.theme]
+language = "en"
+features = [
+  "announce.dismiss",
+  "content.action.edit",
+  "content.action.view",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  # `navigation.instant` is deliberately off: the executable-code runtime
+  # (docs/javascripts/gdsf-exec.js) boots once per full page load, and an
+  # instant swap would leave the new page's `gdsf` blocks uninitialized.
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.arithmatex.generic = true
+pymdownx.betterem = {}
+pymdownx.caret = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+  { name = "gdsf", class = "gdsf-exec", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}

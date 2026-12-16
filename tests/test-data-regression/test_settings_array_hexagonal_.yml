@@ -1,9 +1,12 @@
 info: {}
-name: array_hexagonal_gdsfactorypcomponentspcontainersparray__3fb4a643
+name: array_hexagonal_Ccircle@93cef387b675dda5_C10_R10_P25_CTrue_APTrue
 settings:
   add_ports: true
   centered: true
   columns: 10
-  component: circle
+  component:
+    definition: circle@93cef387b675dda5
+    kind: cell
+    params: {}
   pitch: 25
   rows: 10

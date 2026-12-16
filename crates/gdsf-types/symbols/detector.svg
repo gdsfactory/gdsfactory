@@ -1,0 +1,11 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Optical detector" data-category="Photonics">
+  <!-- Photodetector: a double-walled circle with incoming photons. -->
+  <circle stroke-width="1" stroke="black" cx="62" cy="40" r="28" fill="none"/>
+  <circle stroke-width="1" stroke="black" cx="62" cy="40" r="18" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="34" y2="40"/>
+  <path stroke-width="1" stroke="black" d="M92,16 L76,32 M76,32 L76,24 M76,32 L84,32" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M104,28 L88,44 M88,44 L88,36 M88,44 L96,44" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="o1"/>
+  </g>
+</svg>

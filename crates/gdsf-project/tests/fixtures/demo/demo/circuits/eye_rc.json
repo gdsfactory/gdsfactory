@@ -1,0 +1,298 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            -20,
+            40
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "p2",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "gdsf.builtin.rect",
+        "params": {
+          "datatype": 0,
+          "layer": 1,
+          "width": 500
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            440,
+            40
+          ],
+          "angle": null,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "GND",
+      "definition": "demo.models.circulox.ground",
+      "schematic": {
+        "placement": {
+          "origin": [
+            0,
+            120
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "R1",
+      "definition": "demo.models.circulox.resistor",
+      "params": {
+        "R": 1000.0
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            120,
+            0
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "C1",
+      "definition": "demo.models.circulox.capacitor",
+      "params": {
+        "C": 5e-13
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            240,
+            160
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "o1",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "R1",
+            "port": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gnd",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "GND",
+            "port": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n1",
+      "terminals": [
+        {
+          "Interface": "p2"
+        },
+        {
+          "Port": {
+            "instance": "R1",
+            "port": "p2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "C1",
+            "port": "p1"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "gnd": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "C1",
+                  "port": "p2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "GND",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                280,
+                290
+              ],
+              [
+                180,
+                290
+              ],
+              [
+                180,
+                150
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n1": {
+        "junctions": {
+          "j1": [
+            280,
+            40
+          ]
+        },
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "p2"
+              }
+            },
+            "to": {
+              "Junction": "j1"
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": "east"
+          },
+          {
+            "from": {
+              "Junction": "j1"
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "R1",
+                  "port": "p2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": "west",
+            "to_direction": null
+          },
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "C1",
+                  "port": "p1"
+                }
+              }
+            },
+            "to": {
+              "Junction": "j1"
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": "north"
+          }
+        ],
+        "materializer": null
+      },
+      "o1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "R1",
+                  "port": "p1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

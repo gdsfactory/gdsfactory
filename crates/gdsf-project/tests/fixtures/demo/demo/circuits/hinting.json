@@ -1,0 +1,394 @@
+{
+  "gdsf": "circuit",
+  "instances": [
+    {
+      "name": "demo.waveguides.straight.straight1",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.34,
+        "ng": 3.4,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          -29320,
+          2087
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            240,
+            -260
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight2",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.34,
+        "ng": 3.4,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          80720,
+          34090
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            840,
+            -60
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight3",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.34,
+        "ng": 3.4,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          -29320,
+          -2720
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            840,
+            0
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 180.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight4",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": "strip",
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.34,
+        "ng": 3.4,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          80720,
+          26044
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            240,
+            -200
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 180.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "n1",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight1",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight2",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n2",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight3",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight4",
+            "port": "o1"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                600,
+                -220
+              ],
+              [
+                600,
+                -20
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight3",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight4",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                590,
+                40
+              ],
+              [
+                590,
+                -160
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  },
+  "layout": {
+    "networks": {
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                28250,
+                2087
+              ],
+              [
+                28250,
+                34090
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": {
+          "kind": "materializer",
+          "definition": "demo.materializer.bend_and_straight",
+          "params": {
+            "radius": 10.0
+          }
+        }
+      },
+      "n2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight3",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight4",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                28800,
+                -2720
+              ],
+              [
+                28800,
+                26044
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": {
+          "kind": "materializer",
+          "definition": "demo.materializer.bend_and_straight",
+          "params": {
+            "radius": 10.0
+          }
+        }
+      }
+    },
+    "route_groups": [
+      {
+        "id": "g2",
+        "name": "group 1",
+        "nets": [
+          "n1",
+          "n2",
+          "n3"
+        ],
+        "sketch": null
+      }
+    ],
+    "text_offsets": {
+      "nets": {
+        "n1": [
+          -862.2404622321665,
+          4406.624736005382
+        ]
+      },
+      "notes": {}
+    }
+  }
+}

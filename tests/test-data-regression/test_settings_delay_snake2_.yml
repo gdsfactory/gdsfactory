@@ -1,9 +1,8 @@
 info:
   length: 1600
-name: delay_snake2_gdsfactorypcomponentspspiralspdelay_snake2_ef000488
+name: delay_snake2_L1600_L0_L0_N2_CSNone_WNone_Bbend_euler180
 settings:
   bend180: bend_euler180
-  cross_section: strip
   length: 1600
   length0: 0
   length2: 0

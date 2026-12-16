@@ -1,0 +1,5202 @@
+{
+  "schema_version": 1,
+  "units": "um",
+  "grid_um": 0.001,
+  "description": "160 orthogonal two-terminal spines. Geometry only: choose endpoint cross-sections when loading. All points are on a 1 nm grid. Rotations, reflections, and translations are included. No duplicate points, collinear interior waypoints, reversals, or centerline self-intersections. Geometric validity does not guarantee materialization feasibility or fabrication clearance.",
+  "families": {
+    "straight": "Single runs, from short to long.",
+    "elbow": "One left or right 90-degree corner, with unequal leg lengths.",
+    "u_return": "Two same-handed corners; these are U-shaped returns, not S-bend candidates.",
+    "s_offset": "Two opposing corners with offsets from 1 to 64 \u00b5m, bracketing common 2R thresholds.",
+    "staircase": "Monotone staircases with 3\u20138 runs and varying run lengths.",
+    "serpentine": "Alternating horizontal runs connected by increasing vertical steps.",
+    "tight_corners": "Short adjacent legs that stress bend reservations; feasibility depends on the materializer.",
+    "multi_offset": "Multiple opposing-corner pairs sharing longitudinal space, with alternating offset signs."
+  },
+  "spines": [
+    {
+      "id": "straight-01",
+      "name": "Straight 01",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -15.5,
+          -22.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-02",
+      "name": "Straight 02",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          -2.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-03",
+      "name": "Straight 03",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          1.5,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "straight-04",
+      "name": "Straight 04",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -11.75
+        ]
+      ]
+    },
+    {
+      "id": "straight-05",
+      "name": "Straight 05",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          30.0,
+          22.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-06",
+      "name": "Straight 06",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          14.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-07",
+      "name": "Straight 07",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -61.5,
+          -11.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-08",
+      "name": "Straight 08",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -51.0
+        ]
+      ]
+    },
+    {
+      "id": "straight-09",
+      "name": "Straight 09",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          75.5,
+          11.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-10",
+      "name": "Straight 10",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          87.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-11",
+      "name": "Straight 11",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -72.0,
+          -22.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-12",
+      "name": "Straight 12",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -90.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-13",
+      "name": "Straight 13",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          68.5,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "straight-14",
+      "name": "Straight 14",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          104.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-15",
+      "name": "Straight 15",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -82.5,
+          22.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-16",
+      "name": "Straight 16",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -129.5
+        ]
+      ]
+    },
+    {
+      "id": "straight-17",
+      "name": "Straight 17",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          114.0,
+          -11.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-18",
+      "name": "Straight 18",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          121.0
+        ]
+      ]
+    },
+    {
+      "id": "straight-19",
+      "name": "Straight 19",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -145.5,
+          11.25
+        ]
+      ]
+    },
+    {
+      "id": "straight-20",
+      "name": "Straight 20",
+      "family": "straight",
+      "tags": [
+        "one_run"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          -112.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-01",
+      "name": "Elbow 01",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -9.5,
+          -22.5
+        ],
+        [
+          -9.5,
+          -16.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-02",
+      "name": "Elbow 02",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          1.75
+        ],
+        [
+          -9.0,
+          1.75
+        ]
+      ]
+    },
+    {
+      "id": "elbow-03",
+      "name": "Elbow 03",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.5,
+          -12.0
+        ]
+      ]
+    },
+    {
+      "id": "elbow-04",
+      "name": "Elbow 04",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -11.75
+        ],
+        [
+          -2.5,
+          -11.75
+        ]
+      ]
+    },
+    {
+      "id": "elbow-05",
+      "name": "Elbow 05",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          28.0,
+          22.5
+        ],
+        [
+          28.0,
+          4.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-06",
+      "name": "Elbow 06",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          10.5
+        ],
+        [
+          38.5,
+          10.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-07",
+      "name": "Elbow 07",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -55.5,
+          -11.25
+        ],
+        [
+          -55.5,
+          12.75
+        ]
+      ]
+    },
+    {
+      "id": "elbow-08",
+      "name": "Elbow 08",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -43.0
+        ],
+        [
+          -27.0,
+          -43.0
+        ]
+      ]
+    },
+    {
+      "id": "elbow-09",
+      "name": "Elbow 09",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          65.5,
+          11.25
+        ],
+        [
+          65.5,
+          41.25
+        ]
+      ]
+    },
+    {
+      "id": "elbow-10",
+      "name": "Elbow 10",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          75.5
+        ],
+        [
+          -50.5,
+          75.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-11",
+      "name": "Elbow 11",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -58.0,
+          -22.5
+        ],
+        [
+          -58.0,
+          -58.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-12",
+      "name": "Elbow 12",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -74.25
+        ],
+        [
+          56.5,
+          -74.25
+        ]
+      ]
+    },
+    {
+      "id": "elbow-13",
+      "name": "Elbow 13",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          50.5,
+          0.0
+        ],
+        [
+          50.5,
+          -42.0
+        ]
+      ]
+    },
+    {
+      "id": "elbow-14",
+      "name": "Elbow 14",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          84.25
+        ],
+        [
+          45.0,
+          84.25
+        ]
+      ]
+    },
+    {
+      "id": "elbow-15",
+      "name": "Elbow 15",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -60.5,
+          22.5
+        ],
+        [
+          -60.5,
+          70.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-16",
+      "name": "Elbow 16",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -105.5
+        ],
+        [
+          -68.5,
+          -105.5
+        ]
+      ]
+    },
+    {
+      "id": "elbow-17",
+      "name": "Elbow 17",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          88.0,
+          -11.25
+        ],
+        [
+          88.0,
+          42.75
+        ]
+      ]
+    },
+    {
+      "id": "elbow-18",
+      "name": "Elbow 18",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          93.0
+        ],
+        [
+          -39.5,
+          93.0
+        ]
+      ]
+    },
+    {
+      "id": "elbow-19",
+      "name": "Elbow 19",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -115.5,
+          11.25
+        ],
+        [
+          -115.5,
+          -48.75
+        ]
+      ]
+    },
+    {
+      "id": "elbow-20",
+      "name": "Elbow 20",
+      "family": "elbow",
+      "tags": [
+        "one_corner"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          -80.5
+        ],
+        [
+          63.0,
+          -80.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-01",
+      "name": "U Return 01",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          12.5,
+          -22.5
+        ],
+        [
+          12.5,
+          -17.5
+        ],
+        [
+          -10.5,
+          -17.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-02",
+      "name": "U Return 02",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          22.75
+        ],
+        [
+          -8.0,
+          22.75
+        ],
+        [
+          -8.0,
+          -3.25
+        ]
+      ]
+    },
+    {
+      "id": "u_return-03",
+      "name": "U Return 03",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -20.5,
+          0.0
+        ],
+        [
+          -20.5,
+          -11.0
+        ],
+        [
+          8.5,
+          -11.0
+        ]
+      ]
+    },
+    {
+      "id": "u_return-04",
+      "name": "U Return 04",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -30.75
+        ],
+        [
+          -3.5,
+          -30.75
+        ],
+        [
+          -3.5,
+          1.25
+        ]
+      ]
+    },
+    {
+      "id": "u_return-05",
+      "name": "U Return 05",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          46.0,
+          22.5
+        ],
+        [
+          46.0,
+          5.5
+        ],
+        [
+          11.0,
+          5.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-06",
+      "name": "U Return 06",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          27.5
+        ],
+        [
+          37.5,
+          27.5
+        ],
+        [
+          37.5,
+          -10.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-07",
+      "name": "U Return 07",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -71.5,
+          -11.25
+        ],
+        [
+          -71.5,
+          11.75
+        ],
+        [
+          -30.5,
+          11.75
+        ]
+      ]
+    },
+    {
+      "id": "u_return-08",
+      "name": "U Return 08",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -58.0
+        ],
+        [
+          -26.0,
+          -58.0
+        ],
+        [
+          -26.0,
+          -14.0
+        ]
+      ]
+    },
+    {
+      "id": "u_return-09",
+      "name": "U Return 09",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          79.5,
+          11.25
+        ],
+        [
+          79.5,
+          40.25
+        ],
+        [
+          32.5,
+          40.25
+        ]
+      ]
+    },
+    {
+      "id": "u_return-10",
+      "name": "U Return 10",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          88.5
+        ],
+        [
+          -49.5,
+          88.5
+        ],
+        [
+          -49.5,
+          38.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-11",
+      "name": "U Return 11",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -70.0,
+          -22.5
+        ],
+        [
+          -70.0,
+          -57.5
+        ],
+        [
+          -17.0,
+          -57.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-12",
+      "name": "U Return 12",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -85.25
+        ],
+        [
+          55.5,
+          -85.25
+        ],
+        [
+          55.5,
+          -29.25
+        ]
+      ]
+    },
+    {
+      "id": "u_return-13",
+      "name": "U Return 13",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          60.5,
+          0.0
+        ],
+        [
+          60.5,
+          -41.0
+        ],
+        [
+          1.5,
+          -41.0
+        ]
+      ]
+    },
+    {
+      "id": "u_return-14",
+      "name": "U Return 14",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          93.25
+        ],
+        [
+          44.0,
+          93.25
+        ],
+        [
+          44.0,
+          31.25
+        ]
+      ]
+    },
+    {
+      "id": "u_return-15",
+      "name": "U Return 15",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -68.5,
+          22.5
+        ],
+        [
+          -68.5,
+          69.5
+        ],
+        [
+          -3.5,
+          69.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-16",
+      "name": "U Return 16",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -112.5
+        ],
+        [
+          -67.5,
+          -112.5
+        ],
+        [
+          -67.5,
+          -44.5
+        ]
+      ]
+    },
+    {
+      "id": "u_return-17",
+      "name": "U Return 17",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          94.0,
+          -11.25
+        ],
+        [
+          94.0,
+          41.75
+        ],
+        [
+          23.0,
+          41.75
+        ]
+      ]
+    },
+    {
+      "id": "u_return-18",
+      "name": "U Return 18",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          98.0
+        ],
+        [
+          -38.5,
+          98.0
+        ],
+        [
+          -38.5,
+          24.0
+        ]
+      ]
+    },
+    {
+      "id": "u_return-19",
+      "name": "U Return 19",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -119.5,
+          11.25
+        ],
+        [
+          -119.5,
+          -47.75
+        ],
+        [
+          -42.5,
+          -47.75
+        ]
+      ]
+    },
+    {
+      "id": "u_return-20",
+      "name": "U Return 20",
+      "family": "u_return",
+      "tags": [
+        "same_handed_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          -83.5
+        ],
+        [
+          62.0,
+          -83.5
+        ],
+        [
+          62.0,
+          -3.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-01",
+      "name": "S Offset 01",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -2.5,
+          -22.5
+        ],
+        [
+          -2.5,
+          -21.5
+        ],
+        [
+          17.5,
+          -21.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-02",
+      "name": "S Offset 02",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          7.75
+        ],
+        [
+          -2.0,
+          7.75
+        ],
+        [
+          -2.0,
+          30.75
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-03",
+      "name": "S Offset 03",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -5.5,
+          0.0
+        ],
+        [
+          -5.5,
+          -3.0
+        ],
+        [
+          -31.5,
+          -3.0
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-04",
+      "name": "S Offset 04",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -15.75
+        ],
+        [
+          -13.5,
+          -15.75
+        ],
+        [
+          -13.5,
+          -44.75
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-05",
+      "name": "S Offset 05",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          31.0,
+          22.5
+        ],
+        [
+          31.0,
+          16.5
+        ],
+        [
+          63.0,
+          16.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-06",
+      "name": "S Offset 06",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          12.5
+        ],
+        [
+          25.5,
+          12.5
+        ],
+        [
+          25.5,
+          47.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-07",
+      "name": "S Offset 07",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -56.5,
+          -11.25
+        ],
+        [
+          -56.5,
+          -1.25
+        ],
+        [
+          -94.5,
+          -1.25
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-08",
+      "name": "S Offset 08",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -43.0
+        ],
+        [
+          -12.0,
+          -43.0
+        ],
+        [
+          -12.0,
+          -84.0
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-09",
+      "name": "S Offset 09",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          64.5,
+          11.25
+        ],
+        [
+          64.5,
+          25.25
+        ],
+        [
+          108.5,
+          25.25
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-10",
+      "name": "S Offset 10",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          73.5
+        ],
+        [
+          -33.5,
+          73.5
+        ],
+        [
+          -33.5,
+          120.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-11",
+      "name": "S Offset 11",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -55.0,
+          -22.5
+        ],
+        [
+          -55.0,
+          -40.5
+        ],
+        [
+          -105.0,
+          -40.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-12",
+      "name": "S Offset 12",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -70.25
+        ],
+        [
+          37.499,
+          -70.25
+        ],
+        [
+          37.499,
+          -123.25
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-13",
+      "name": "S Offset 13",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          45.5,
+          0.0
+        ],
+        [
+          45.5,
+          -20.0
+        ],
+        [
+          101.5,
+          -20.0
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-14",
+      "name": "S Offset 14",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          78.25
+        ],
+        [
+          20.001,
+          78.25
+        ],
+        [
+          20.001,
+          137.25
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-15",
+      "name": "S Offset 15",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -53.5,
+          22.5
+        ],
+        [
+          -53.5,
+          44.5
+        ],
+        [
+          -115.5,
+          44.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-16",
+      "name": "S Offset 16",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -97.5
+        ],
+        [
+          -41.5,
+          -97.5
+        ],
+        [
+          -41.5,
+          -162.5
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-17",
+      "name": "S Offset 17",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          79.0,
+          -11.25
+        ],
+        [
+          79.0,
+          16.75
+        ],
+        [
+          147.0,
+          16.75
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-18",
+      "name": "S Offset 18",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          83.0
+        ],
+        [
+          -14.5,
+          83.0
+        ],
+        [
+          -14.5,
+          154.0
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-19",
+      "name": "S Offset 19",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -104.5,
+          11.25
+        ],
+        [
+          -104.5,
+          -36.75
+        ],
+        [
+          -178.5,
+          -36.75
+        ]
+      ]
+    },
+    {
+      "id": "s_offset-20",
+      "name": "S Offset 20",
+      "family": "s_offset",
+      "tags": [
+        "opposing_corners",
+        "offset_transition"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          -68.5
+        ],
+        [
+          64.0,
+          -68.5
+        ],
+        [
+          64.0,
+          -145.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-01",
+      "name": "Staircase 01",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -5.5,
+          -22.5
+        ],
+        [
+          -5.5,
+          6.5
+        ],
+        [
+          40.5,
+          6.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-02",
+      "name": "Staircase 02",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          13.75
+        ],
+        [
+          -42.0,
+          13.75
+        ],
+        [
+          -42.0,
+          72.75
+        ],
+        [
+          -118.0,
+          72.75
+        ]
+      ]
+    },
+    {
+      "id": "staircase-03",
+      "name": "Staircase 03",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -20.5,
+          0.0
+        ],
+        [
+          -20.5,
+          -55.0
+        ],
+        [
+          -92.5,
+          -55.0
+        ],
+        [
+          -92.5,
+          -144.0
+        ],
+        [
+          -119.5,
+          -144.0
+        ]
+      ]
+    },
+    {
+      "id": "staircase-04",
+      "name": "Staircase 04",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -39.75
+        ],
+        [
+          50.5,
+          -39.75
+        ],
+        [
+          50.5,
+          -124.75
+        ],
+        [
+          73.5,
+          -124.75
+        ],
+        [
+          73.5,
+          -164.75
+        ],
+        [
+          130.5,
+          -164.75
+        ]
+      ]
+    },
+    {
+      "id": "staircase-05",
+      "name": "Staircase 05",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          64.0,
+          22.5
+        ],
+        [
+          64.0,
+          -58.5
+        ],
+        [
+          83.0,
+          -58.5
+        ],
+        [
+          83.0,
+          -94.5
+        ],
+        [
+          136.0,
+          -94.5
+        ],
+        [
+          136.0,
+          -164.5
+        ],
+        [
+          223.0,
+          -164.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-06",
+      "name": "Staircase 06",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          54.5
+        ],
+        [
+          32.5,
+          54.5
+        ],
+        [
+          32.5,
+          86.5
+        ],
+        [
+          81.5,
+          86.5
+        ],
+        [
+          81.5,
+          152.5
+        ],
+        [
+          164.5,
+          152.5
+        ],
+        [
+          164.5,
+          173.5
+        ],
+        [
+          202.5,
+          173.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-07",
+      "name": "Staircase 07",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -107.5,
+          -11.25
+        ],
+        [
+          -107.5,
+          16.75
+        ],
+        [
+          -152.5,
+          16.75
+        ]
+      ]
+    },
+    {
+      "id": "staircase-08",
+      "name": "Staircase 08",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -24.0
+        ],
+        [
+          -41.0,
+          -24.0
+        ],
+        [
+          -41.0,
+          -82.0
+        ],
+        [
+          -116.0,
+          -82.0
+        ]
+      ]
+    },
+    {
+      "id": "staircase-09",
+      "name": "Staircase 09",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          54.5,
+          11.25
+        ],
+        [
+          54.5,
+          65.25
+        ],
+        [
+          125.5,
+          65.25
+        ],
+        [
+          125.5,
+          153.25
+        ],
+        [
+          151.5,
+          153.25
+        ]
+      ]
+    },
+    {
+      "id": "staircase-10",
+      "name": "Staircase 10",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          72.5
+        ],
+        [
+          -84.5,
+          72.5
+        ],
+        [
+          -84.5,
+          156.5
+        ],
+        [
+          -106.5,
+          156.5
+        ],
+        [
+          -106.5,
+          195.5
+        ],
+        [
+          -162.5,
+          195.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-11",
+      "name": "Staircase 11",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -63.0,
+          -22.5
+        ],
+        [
+          -63.0,
+          -102.5
+        ],
+        [
+          -81.0,
+          -102.5
+        ],
+        [
+          -81.0,
+          -137.5
+        ],
+        [
+          -133.0,
+          -137.5
+        ],
+        [
+          -133.0,
+          -206.5
+        ],
+        [
+          -219.0,
+          -206.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-12",
+      "name": "Staircase 12",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -87.25
+        ],
+        [
+          31.5,
+          -87.25
+        ],
+        [
+          31.5,
+          -118.25
+        ],
+        [
+          79.5,
+          -118.25
+        ],
+        [
+          79.5,
+          -183.25
+        ],
+        [
+          161.5,
+          -183.25
+        ],
+        [
+          161.5,
+          -203.25
+        ],
+        [
+          198.5,
+          -203.25
+        ]
+      ]
+    },
+    {
+      "id": "staircase-13",
+      "name": "Staircase 13",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          71.5,
+          0.0
+        ],
+        [
+          71.5,
+          -27.0
+        ],
+        [
+          115.5,
+          -27.0
+        ]
+      ]
+    },
+    {
+      "id": "staircase-14",
+      "name": "Staircase 14",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          34.25
+        ],
+        [
+          40.0,
+          34.25
+        ],
+        [
+          40.0,
+          91.25
+        ],
+        [
+          114.0,
+          91.25
+        ]
+      ]
+    },
+    {
+      "id": "staircase-15",
+      "name": "Staircase 15",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -18.5,
+          22.5
+        ],
+        [
+          -18.5,
+          75.5
+        ],
+        [
+          -88.5,
+          75.5
+        ],
+        [
+          -88.5,
+          162.5
+        ],
+        [
+          -113.5,
+          162.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-16",
+      "name": "Staircase 16",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -71.5
+        ],
+        [
+          -83.5,
+          -71.5
+        ],
+        [
+          -83.5,
+          -154.5
+        ],
+        [
+          -104.5,
+          -154.5
+        ],
+        [
+          -104.5,
+          -192.5
+        ],
+        [
+          -159.5,
+          -192.5
+        ]
+      ]
+    },
+    {
+      "id": "staircase-17",
+      "name": "Staircase 17",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          62.0,
+          -11.25
+        ],
+        [
+          62.0,
+          67.75
+        ],
+        [
+          79.0,
+          67.75
+        ],
+        [
+          79.0,
+          101.75
+        ],
+        [
+          130.0,
+          101.75
+        ],
+        [
+          130.0,
+          169.75
+        ],
+        [
+          215.0,
+          169.75
+        ]
+      ]
+    },
+    {
+      "id": "staircase-18",
+      "name": "Staircase 18",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          75.0
+        ],
+        [
+          4.5,
+          75.0
+        ],
+        [
+          4.5,
+          105.0
+        ],
+        [
+          -42.5,
+          105.0
+        ],
+        [
+          -42.5,
+          169.0
+        ],
+        [
+          -123.5,
+          169.0
+        ],
+        [
+          -123.5,
+          188.0
+        ],
+        [
+          -159.5,
+          188.0
+        ]
+      ]
+    },
+    {
+      "id": "staircase-19",
+      "name": "Staircase 19",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -105.5,
+          11.25
+        ],
+        [
+          -105.5,
+          -14.75
+        ],
+        [
+          -148.5,
+          -14.75
+        ]
+      ]
+    },
+    {
+      "id": "staircase-20",
+      "name": "Staircase 20",
+      "family": "staircase",
+      "tags": [
+        "many_corners",
+        "monotone"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          0.5
+        ],
+        [
+          39.0,
+          0.5
+        ],
+        [
+          39.0,
+          -55.5
+        ],
+        [
+          112.0,
+          -55.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-01",
+      "name": "Serpentine 01",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          22.5,
+          -22.5
+        ],
+        [
+          22.5,
+          -14.5
+        ],
+        [
+          -17.5,
+          -14.5
+        ],
+        [
+          -17.5,
+          -6.5
+        ],
+        [
+          22.5,
+          -6.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-02",
+      "name": "Serpentine 02",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          33.75
+        ],
+        [
+          -10.0,
+          33.75
+        ],
+        [
+          -10.0,
+          -11.25
+        ],
+        [
+          -20.0,
+          -11.25
+        ],
+        [
+          -20.0,
+          33.75
+        ],
+        [
+          -30.0,
+          33.75
+        ],
+        [
+          -30.0,
+          -11.25
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-03",
+      "name": "Serpentine 03",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -32.5,
+          0.0
+        ],
+        [
+          -32.5,
+          -12.0
+        ],
+        [
+          17.5,
+          -12.0
+        ],
+        [
+          17.5,
+          -24.0
+        ],
+        [
+          -32.5,
+          -24.0
+        ],
+        [
+          -32.5,
+          -36.0
+        ],
+        [
+          17.5,
+          -36.0
+        ],
+        [
+          17.5,
+          -48.0
+        ],
+        [
+          -32.5,
+          -48.0
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-04",
+      "name": "Serpentine 04",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -43.75
+        ],
+        [
+          -3.5,
+          -43.75
+        ],
+        [
+          -3.5,
+          11.25
+        ],
+        [
+          10.5,
+          11.25
+        ],
+        [
+          10.5,
+          -43.75
+        ],
+        [
+          24.5,
+          -43.75
+        ],
+        [
+          24.5,
+          11.25
+        ],
+        [
+          38.5,
+          11.25
+        ],
+        [
+          38.5,
+          -43.75
+        ],
+        [
+          52.5,
+          -43.75
+        ],
+        [
+          52.5,
+          11.25
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-05",
+      "name": "Serpentine 05",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          60.0,
+          22.5
+        ],
+        [
+          60.0,
+          6.5
+        ],
+        [
+          0.0,
+          6.5
+        ],
+        [
+          0.0,
+          -9.5
+        ],
+        [
+          60.0,
+          -9.5
+        ],
+        [
+          60.0,
+          -25.5
+        ],
+        [
+          0.0,
+          -25.5
+        ],
+        [
+          0.0,
+          -41.5
+        ],
+        [
+          60.0,
+          -41.5
+        ],
+        [
+          60.0,
+          -57.5
+        ],
+        [
+          0.0,
+          -57.5
+        ],
+        [
+          0.0,
+          -73.5
+        ],
+        [
+          60.0,
+          -73.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-06",
+      "name": "Serpentine 06",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          42.5
+        ],
+        [
+          35.5,
+          42.5
+        ],
+        [
+          35.5,
+          -22.5
+        ],
+        [
+          53.5,
+          -22.5
+        ],
+        [
+          53.5,
+          42.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-07",
+      "name": "Serpentine 07",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -87.5,
+          -11.25
+        ],
+        [
+          -87.5,
+          8.75
+        ],
+        [
+          -17.5,
+          8.75
+        ],
+        [
+          -17.5,
+          28.75
+        ],
+        [
+          -87.5,
+          28.75
+        ],
+        [
+          -87.5,
+          48.75
+        ],
+        [
+          -17.5,
+          48.75
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-08",
+      "name": "Serpentine 08",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -75.0
+        ],
+        [
+          -22.0,
+          -75.0
+        ],
+        [
+          -22.0,
+          0.0
+        ],
+        [
+          -44.0,
+          0.0
+        ],
+        [
+          -44.0,
+          -75.0
+        ],
+        [
+          -66.0,
+          -75.0
+        ],
+        [
+          -66.0,
+          0.0
+        ],
+        [
+          -88.0,
+          0.0
+        ],
+        [
+          -88.0,
+          -75.0
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-09",
+      "name": "Serpentine 09",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          97.5,
+          11.25
+        ],
+        [
+          97.5,
+          35.25
+        ],
+        [
+          17.5,
+          35.25
+        ],
+        [
+          17.5,
+          59.25
+        ],
+        [
+          97.5,
+          59.25
+        ],
+        [
+          97.5,
+          83.25
+        ],
+        [
+          17.5,
+          83.25
+        ],
+        [
+          17.5,
+          107.25
+        ],
+        [
+          97.5,
+          107.25
+        ],
+        [
+          97.5,
+          131.25
+        ],
+        [
+          17.5,
+          131.25
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-10",
+      "name": "Serpentine 10",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          107.5
+        ],
+        [
+          -43.5,
+          107.5
+        ],
+        [
+          -43.5,
+          22.5
+        ],
+        [
+          -69.5,
+          22.5
+        ],
+        [
+          -69.5,
+          107.5
+        ],
+        [
+          -95.5,
+          107.5
+        ],
+        [
+          -95.5,
+          22.5
+        ],
+        [
+          -121.5,
+          22.5
+        ],
+        [
+          -121.5,
+          107.5
+        ],
+        [
+          -147.5,
+          107.5
+        ],
+        [
+          -147.5,
+          22.5
+        ],
+        [
+          -173.5,
+          22.5
+        ],
+        [
+          -173.5,
+          107.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-11",
+      "name": "Serpentine 11",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -90.0,
+          -22.5
+        ],
+        [
+          -90.0,
+          -50.5
+        ],
+        [
+          0.0,
+          -50.5
+        ],
+        [
+          0.0,
+          -78.5
+        ],
+        [
+          -90.0,
+          -78.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-12",
+      "name": "Serpentine 12",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -106.25
+        ],
+        [
+          47.5,
+          -106.25
+        ],
+        [
+          47.5,
+          -11.25
+        ],
+        [
+          77.5,
+          -11.25
+        ],
+        [
+          77.5,
+          -106.25
+        ],
+        [
+          107.5,
+          -106.25
+        ],
+        [
+          107.5,
+          -11.25
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-13",
+      "name": "Serpentine 13",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          82.5,
+          0.0
+        ],
+        [
+          82.5,
+          -32.0
+        ],
+        [
+          -17.5,
+          -32.0
+        ],
+        [
+          -17.5,
+          -64.0
+        ],
+        [
+          82.5,
+          -64.0
+        ],
+        [
+          82.5,
+          -96.0
+        ],
+        [
+          -17.5,
+          -96.0
+        ],
+        [
+          -17.5,
+          -128.0
+        ],
+        [
+          82.5,
+          -128.0
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-14",
+      "name": "Serpentine 14",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          116.25
+        ],
+        [
+          34.0,
+          116.25
+        ],
+        [
+          34.0,
+          11.25
+        ],
+        [
+          68.0,
+          11.25
+        ],
+        [
+          68.0,
+          116.25
+        ],
+        [
+          102.0,
+          116.25
+        ],
+        [
+          102.0,
+          11.25
+        ],
+        [
+          136.0,
+          11.25
+        ],
+        [
+          136.0,
+          116.25
+        ],
+        [
+          170.0,
+          116.25
+        ],
+        [
+          170.0,
+          11.25
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-15",
+      "name": "Serpentine 15",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -92.5,
+          22.5
+        ],
+        [
+          -92.5,
+          58.5
+        ],
+        [
+          17.5,
+          58.5
+        ],
+        [
+          17.5,
+          94.5
+        ],
+        [
+          -92.5,
+          94.5
+        ],
+        [
+          -92.5,
+          130.5
+        ],
+        [
+          17.5,
+          130.5
+        ],
+        [
+          17.5,
+          166.5
+        ],
+        [
+          -92.5,
+          166.5
+        ],
+        [
+          -92.5,
+          202.5
+        ],
+        [
+          17.5,
+          202.5
+        ],
+        [
+          17.5,
+          238.5
+        ],
+        [
+          -92.5,
+          238.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-16",
+      "name": "Serpentine 16",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -137.5
+        ],
+        [
+          -55.5,
+          -137.5
+        ],
+        [
+          -55.5,
+          -22.5
+        ],
+        [
+          -93.5,
+          -22.5
+        ],
+        [
+          -93.5,
+          -137.5
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-17",
+      "name": "Serpentine 17",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          120.0,
+          -11.25
+        ],
+        [
+          120.0,
+          28.75
+        ],
+        [
+          0.0,
+          28.75
+        ],
+        [
+          0.0,
+          68.75
+        ],
+        [
+          120.0,
+          68.75
+        ],
+        [
+          120.0,
+          108.75
+        ],
+        [
+          0.0,
+          108.75
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-18",
+      "name": "Serpentine 18",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          125.0
+        ],
+        [
+          -24.5,
+          125.0
+        ],
+        [
+          -24.5,
+          0.0
+        ],
+        [
+          -66.5,
+          0.0
+        ],
+        [
+          -66.5,
+          125.0
+        ],
+        [
+          -108.5,
+          125.0
+        ],
+        [
+          -108.5,
+          0.0
+        ],
+        [
+          -150.5,
+          0.0
+        ],
+        [
+          -150.5,
+          125.0
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-19",
+      "name": "Serpentine 19",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -147.5,
+          11.25
+        ],
+        [
+          -147.5,
+          -32.75
+        ],
+        [
+          -17.5,
+          -32.75
+        ],
+        [
+          -17.5,
+          -76.75
+        ],
+        [
+          -147.5,
+          -76.75
+        ],
+        [
+          -147.5,
+          -120.75
+        ],
+        [
+          -17.5,
+          -120.75
+        ],
+        [
+          -17.5,
+          -164.75
+        ],
+        [
+          -147.5,
+          -164.75
+        ],
+        [
+          -147.5,
+          -208.75
+        ],
+        [
+          -17.5,
+          -208.75
+        ]
+      ]
+    },
+    {
+      "id": "serpentine-20",
+      "name": "Serpentine 20",
+      "family": "serpentine",
+      "tags": [
+        "many_corners",
+        "same_handed_pairs"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          -112.5
+        ],
+        [
+          46.0,
+          -112.5
+        ],
+        [
+          46.0,
+          22.5
+        ],
+        [
+          92.0,
+          22.5
+        ],
+        [
+          92.0,
+          -112.5
+        ],
+        [
+          138.0,
+          -112.5
+        ],
+        [
+          138.0,
+          22.5
+        ],
+        [
+          184.0,
+          22.5
+        ],
+        [
+          184.0,
+          -112.5
+        ],
+        [
+          230.0,
+          -112.5
+        ],
+        [
+          230.0,
+          22.5
+        ],
+        [
+          276.0,
+          22.5
+        ],
+        [
+          276.0,
+          -112.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-01",
+      "name": "Tight Corners 01",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -16.0,
+          -22.5
+        ],
+        [
+          -16.0,
+          -21.5
+        ],
+        [
+          -11.0,
+          -21.5
+        ],
+        [
+          -11.0,
+          -19.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-02",
+      "name": "Tight Corners 02",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          -7.75
+        ],
+        [
+          -1.0,
+          -7.75
+        ],
+        [
+          -1.0,
+          -1.75
+        ],
+        [
+          -4.0,
+          -1.75
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-03",
+      "name": "Tight Corners 03",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          12.0,
+          -1.0
+        ],
+        [
+          5.0,
+          -1.0
+        ],
+        [
+          5.0,
+          -5.0
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-04",
+      "name": "Tight Corners 04",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          3.75
+        ],
+        [
+          -16.5,
+          3.75
+        ],
+        [
+          -16.5,
+          -4.25
+        ],
+        [
+          -11.5,
+          -4.25
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-05",
+      "name": "Tight Corners 05",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          9.5,
+          22.5
+        ],
+        [
+          9.5,
+          21.5
+        ],
+        [
+          18.5,
+          21.5
+        ],
+        [
+          18.5,
+          19.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-06",
+      "name": "Tight Corners 06",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          -21.0
+        ],
+        [
+          21.5,
+          -21.0
+        ],
+        [
+          21.5,
+          -11.0
+        ],
+        [
+          24.5,
+          -11.0
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-07",
+      "name": "Tight Corners 07",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -21.0,
+          -11.25
+        ],
+        [
+          -21.0,
+          -7.25
+        ],
+        [
+          -32.0,
+          -7.25
+        ],
+        [
+          -32.0,
+          -3.25
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-08",
+      "name": "Tight Corners 08",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -5.5
+        ],
+        [
+          -4.0,
+          -5.5
+        ],
+        [
+          -4.0,
+          -17.5
+        ],
+        [
+          -9.0,
+          -17.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-09",
+      "name": "Tight Corners 09",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          25.0,
+          11.25
+        ],
+        [
+          25.0,
+          15.25
+        ],
+        [
+          38.0,
+          15.25
+        ],
+        [
+          38.0,
+          17.25
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-10",
+      "name": "Tight Corners 10",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          32.0
+        ],
+        [
+          -21.5,
+          32.0
+        ],
+        [
+          -21.5,
+          46.0
+        ],
+        [
+          -24.5,
+          46.0
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-11",
+      "name": "Tight Corners 11",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -1.5,
+          -22.5
+        ],
+        [
+          -1.5,
+          -29.5
+        ],
+        [
+          -16.5,
+          -29.5
+        ],
+        [
+          -16.5,
+          -33.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-12",
+      "name": "Tight Corners 12",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -14.75
+        ],
+        [
+          24.5,
+          -14.75
+        ],
+        [
+          24.5,
+          -30.75
+        ],
+        [
+          29.5,
+          -30.75
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-13",
+      "name": "Tight Corners 13",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          -12.0,
+          0.0
+        ],
+        [
+          -12.0,
+          -7.0
+        ],
+        [
+          5.0,
+          -7.0
+        ],
+        [
+          5.0,
+          -9.0
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-14",
+      "name": "Tight Corners 14",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          18.75
+        ],
+        [
+          7.0,
+          18.75
+        ],
+        [
+          7.0,
+          36.75
+        ],
+        [
+          10.0,
+          36.75
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-15",
+      "name": "Tight Corners 15",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          8.0,
+          22.5
+        ],
+        [
+          8.0,
+          29.5
+        ],
+        [
+          -11.0,
+          29.5
+        ],
+        [
+          -11.0,
+          33.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-16",
+      "name": "Tight Corners 16",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -24.0
+        ],
+        [
+          -27.5,
+          -24.0
+        ],
+        [
+          -27.5,
+          -44.0
+        ],
+        [
+          -32.5,
+          -44.0
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-17",
+      "name": "Tight Corners 17",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          3.5,
+          -11.25
+        ],
+        [
+          3.5,
+          -1.25
+        ],
+        [
+          24.5,
+          -1.25
+        ],
+        [
+          24.5,
+          0.75
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-18",
+      "name": "Tight Corners 18",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          5.5
+        ],
+        [
+          7.5,
+          5.5
+        ],
+        [
+          7.5,
+          27.5
+        ],
+        [
+          4.5,
+          27.5
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-19",
+      "name": "Tight Corners 19",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -25.0,
+          11.25
+        ],
+        [
+          -25.0,
+          1.25
+        ],
+        [
+          -48.0,
+          1.25
+        ],
+        [
+          -48.0,
+          -2.75
+        ]
+      ]
+    },
+    {
+      "id": "tight_corners-20",
+      "name": "Tight Corners 20",
+      "family": "tight_corners",
+      "tags": [
+        "short_runs",
+        "reservation_stress"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          13.0
+        ],
+        [
+          10.0,
+          13.0
+        ],
+        [
+          10.0,
+          -11.0
+        ],
+        [
+          15.0,
+          -11.0
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-01",
+      "name": "Multi Offset 01",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          0.5,
+          -22.5
+        ],
+        [
+          0.5,
+          -20.5
+        ],
+        [
+          29.5,
+          -20.5
+        ],
+        [
+          29.5,
+          -25.5
+        ],
+        [
+          49.5,
+          -25.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-02",
+      "name": "Multi Offset 02",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          0.0,
+          13.75
+        ],
+        [
+          -3.0,
+          13.75
+        ],
+        [
+          -3.0,
+          49.75
+        ],
+        [
+          3.0,
+          49.75
+        ],
+        [
+          3.0,
+          96.75
+        ],
+        [
+          -6.0,
+          96.75
+        ],
+        [
+          -6.0,
+          118.75
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-03",
+      "name": "Multi Offset 03",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          -14.5,
+          0.0
+        ],
+        [
+          -14.5,
+          -4.0
+        ],
+        [
+          -57.5,
+          -4.0
+        ],
+        [
+          -57.5,
+          3.0
+        ],
+        [
+          -111.5,
+          3.0
+        ],
+        [
+          -111.5,
+          -7.0
+        ],
+        [
+          -133.5,
+          -7.0
+        ],
+        [
+          -133.5,
+          6.0
+        ],
+        [
+          -157.5,
+          6.0
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-04",
+      "name": "Multi Offset 04",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -17.5,
+          -27.75
+        ],
+        [
+          -12.5,
+          -27.75
+        ],
+        [
+          -12.5,
+          -77.75
+        ],
+        [
+          -20.5,
+          -77.75
+        ],
+        [
+          -20.5,
+          -95.75
+        ],
+        [
+          -9.5,
+          -95.75
+        ],
+        [
+          -9.5,
+          -124.75
+        ],
+        [
+          -23.5,
+          -124.75
+        ],
+        [
+          -23.5,
+          -164.75
+        ],
+        [
+          -21.5,
+          -164.75
+        ],
+        [
+          -21.5,
+          -190.75
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-05",
+      "name": "Multi Offset 05",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          46.0,
+          22.5
+        ],
+        [
+          46.0,
+          16.5
+        ],
+        [
+          103.0,
+          16.5
+        ],
+        [
+          103.0,
+          25.5
+        ],
+        [
+          131.0,
+          25.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-06",
+      "name": "Multi Offset 06",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          -22.5
+        ],
+        [
+          17.5,
+          30.5
+        ],
+        [
+          24.5,
+          30.5
+        ],
+        [
+          24.5,
+          51.5
+        ],
+        [
+          14.5,
+          51.5
+        ],
+        [
+          14.5,
+          83.5
+        ],
+        [
+          27.5,
+          83.5
+        ],
+        [
+          27.5,
+          113.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-07",
+      "name": "Multi Offset 07",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -11.25
+        ],
+        [
+          -77.5,
+          -11.25
+        ],
+        [
+          -77.5,
+          -3.25
+        ],
+        [
+          -105.5,
+          -3.25
+        ],
+        [
+          -105.5,
+          -14.25
+        ],
+        [
+          -144.5,
+          -14.25
+        ],
+        [
+          -144.5,
+          -0.25
+        ],
+        [
+          -194.5,
+          -0.25
+        ],
+        [
+          -194.5,
+          -2.25
+        ],
+        [
+          -226.5,
+          -2.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-08",
+      "name": "Multi Offset 08",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -24.0
+        ],
+        [
+          -9.0,
+          -24.0
+        ],
+        [
+          -9.0,
+          -59.0
+        ],
+        [
+          3.0,
+          -59.0
+        ],
+        [
+          3.0,
+          -105.0
+        ],
+        [
+          -12.0,
+          -105.0
+        ],
+        [
+          -12.0,
+          -162.0
+        ],
+        [
+          -9.0,
+          -162.0
+        ],
+        [
+          -9.0,
+          -187.0
+        ],
+        [
+          -15.0,
+          -187.0
+        ],
+        [
+          -15.0,
+          -221.0
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-09",
+      "name": "Multi Offset 09",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          11.25
+        ],
+        [
+          48.5,
+          11.25
+        ],
+        [
+          48.5,
+          21.25
+        ],
+        [
+          90.5,
+          21.25
+        ],
+        [
+          90.5,
+          8.25
+        ],
+        [
+          126.5,
+          8.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-10",
+      "name": "Multi Offset 10",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          22.5
+        ],
+        [
+          -17.5,
+          60.5
+        ],
+        [
+          -28.5,
+          60.5
+        ],
+        [
+          -28.5,
+          109.5
+        ],
+        [
+          -14.5,
+          109.5
+        ],
+        [
+          -14.5,
+          169.5
+        ],
+        [
+          -16.5,
+          169.5
+        ],
+        [
+          -16.5,
+          207.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-11",
+      "name": "Multi Offset 11",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -22.5
+        ],
+        [
+          -45.0,
+          -22.5
+        ],
+        [
+          -45.0,
+          -34.5
+        ],
+        [
+          -101.0,
+          -34.5
+        ],
+        [
+          -101.0,
+          -19.5
+        ],
+        [
+          -125.0,
+          -19.5
+        ],
+        [
+          -125.0,
+          -22.5
+        ],
+        [
+          -160.0,
+          -22.5
+        ],
+        [
+          -160.0,
+          -16.5
+        ],
+        [
+          -200.0,
+          -16.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-12",
+      "name": "Multi Offset 12",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          -11.25
+        ],
+        [
+          17.5,
+          -63.25
+        ],
+        [
+          30.5,
+          -63.25
+        ],
+        [
+          30.5,
+          -83.25
+        ],
+        [
+          14.5,
+          -83.25
+        ],
+        [
+          14.5,
+          -114.25
+        ],
+        [
+          18.5,
+          -114.25
+        ],
+        [
+          18.5,
+          -156.25
+        ],
+        [
+          11.5,
+          -156.25
+        ],
+        [
+          11.5,
+          -209.25
+        ],
+        [
+          21.5,
+          -209.25
+        ],
+        [
+          21.5,
+          -251.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-13",
+      "name": "Multi Offset 13",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          0.0
+        ],
+        [
+          41.5,
+          0.0
+        ],
+        [
+          41.5,
+          -14.0
+        ],
+        [
+          68.5,
+          -14.0
+        ],
+        [
+          68.5,
+          -12.0
+        ],
+        [
+          112.5,
+          -12.0
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-14",
+      "name": "Multi Offset 14",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          11.25
+        ],
+        [
+          0.0,
+          34.25
+        ],
+        [
+          15.0,
+          34.25
+        ],
+        [
+          15.0,
+          68.25
+        ],
+        [
+          12.0,
+          68.25
+        ],
+        [
+          12.0,
+          113.25
+        ],
+        [
+          18.0,
+          113.25
+        ],
+        [
+          18.0,
+          159.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-15",
+      "name": "Multi Offset 15",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          22.5
+        ],
+        [
+          -12.5,
+          22.5
+        ],
+        [
+          -12.5,
+          38.5
+        ],
+        [
+          -53.5,
+          38.5
+        ],
+        [
+          -53.5,
+          34.5
+        ],
+        [
+          -105.5,
+          34.5
+        ],
+        [
+          -105.5,
+          41.5
+        ],
+        [
+          -125.5,
+          41.5
+        ],
+        [
+          -125.5,
+          31.5
+        ],
+        [
+          -173.5,
+          31.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-16",
+      "name": "Multi Offset 16",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          -22.5
+        ],
+        [
+          -17.5,
+          -59.5
+        ],
+        [
+          -19.5,
+          -59.5
+        ],
+        [
+          -19.5,
+          -107.5
+        ],
+        [
+          -14.5,
+          -107.5
+        ],
+        [
+          -14.5,
+          -166.5
+        ],
+        [
+          -22.5,
+          -166.5
+        ],
+        [
+          -22.5,
+          -193.5
+        ],
+        [
+          -11.5,
+          -193.5
+        ],
+        [
+          -11.5,
+          -231.5
+        ],
+        [
+          -25.5,
+          -231.5
+        ],
+        [
+          -25.5,
+          -281.5
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-17",
+      "name": "Multi Offset 17",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          -11.25
+        ],
+        [
+          44.0,
+          -11.25
+        ],
+        [
+          44.0,
+          -8.25
+        ],
+        [
+          99.0,
+          -8.25
+        ],
+        [
+          99.0,
+          -14.25
+        ],
+        [
+          151.0,
+          -14.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-18",
+      "name": "Multi Offset 18",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          17.5,
+          0.0
+        ],
+        [
+          17.5,
+          51.0
+        ],
+        [
+          13.5,
+          51.0
+        ],
+        [
+          13.5,
+          70.0
+        ],
+        [
+          20.5,
+          70.0
+        ],
+        [
+          20.5,
+          100.0
+        ],
+        [
+          10.5,
+          100.0
+        ],
+        [
+          10.5,
+          154.0
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-19",
+      "name": "Multi Offset 19",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          -17.5,
+          11.25
+        ],
+        [
+          -75.5,
+          11.25
+        ],
+        [
+          -75.5,
+          6.25
+        ],
+        [
+          -101.5,
+          6.25
+        ],
+        [
+          -101.5,
+          14.25
+        ],
+        [
+          -138.5,
+          14.25
+        ],
+        [
+          -138.5,
+          3.25
+        ],
+        [
+          -186.5,
+          3.25
+        ],
+        [
+          -186.5,
+          17.25
+        ],
+        [
+          -242.5,
+          17.25
+        ]
+      ]
+    },
+    {
+      "id": "multi_offset-20",
+      "name": "Multi Offset 20",
+      "family": "multi_offset",
+      "tags": [
+        "opposing_corners",
+        "shared_reservations",
+        "many_corners"
+      ],
+      "points": [
+        [
+          0.0,
+          22.5
+        ],
+        [
+          0.0,
+          0.5
+        ],
+        [
+          6.0,
+          0.5
+        ],
+        [
+          6.0,
+          -32.5
+        ],
+        [
+          -3.0,
+          -32.5
+        ],
+        [
+          -3.0,
+          -76.5
+        ],
+        [
+          9.0,
+          -76.5
+        ],
+        [
+          9.0,
+          -131.5
+        ],
+        [
+          -6.0,
+          -131.5
+        ],
+        [
+          -6.0,
+          -154.5
+        ],
+        [
+          -3.0,
+          -154.5
+        ],
+        [
+          -3.0,
+          -212.5
+        ]
+      ]
+    }
+  ]
+}

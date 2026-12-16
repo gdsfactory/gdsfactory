@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 45" fill="none" stroke="black" data-port-domain="optical" data-label="Optical switch" data-category="Photonics">
+  <!-- 2x2 switch: bar and cross routes through a switching element. -->
+  <path stroke-width="1" stroke="black" fill="none" d="M0 5 H80 M0 40 H80"/>
+  <rect stroke-width="1" stroke="black" fill="none" x="16" y="1" width="48" height="43"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M16 5 C30 5 34 22.5 40 22.5 C46 22.5 50 40 64 40"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M16 40 C30 40 34 22.5 40 22.5 C46 22.5 50 5 64 5"/>
+  <circle stroke-width="1" stroke="black" fill="none" cx="40" cy="22.5" r="4"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p1" x1="0" y1="5" x2="-4" y2="5"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p2" x1="0" y1="40" x2="-4" y2="40"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p3" x1="80" y1="5" x2="84" y2="5"/>
+  <line stroke-width="1" stroke="black" fill="none" class="port" data-name="p4" x1="80" y1="40" x2="84" y2="40"/>
+</svg>

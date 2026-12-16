@@ -1,0 +1,285 @@
+{
+  "layers": {
+    "substrate": {
+      "layer": {
+        "layer": [
+          999,
+          0
+        ]
+      },
+      "zmin": -13.0,
+      "thickness": 10.0,
+      "material": "si",
+      "mesh_order": 101
+    },
+    "box": {
+      "layer": {
+        "layer": [
+          999,
+          0
+        ]
+      },
+      "zmin": -3.0,
+      "thickness": 3.0,
+      "material": "sio2",
+      "mesh_order": 9
+    },
+    "core": {
+      "layer": {
+        "layer1": {
+          "layer1": {
+            "layer": [
+              1,
+              0
+            ]
+          },
+          "layer2": {
+            "layer": [
+              3,
+              6
+            ]
+          },
+          "operation": "not"
+        },
+        "layer2": {
+          "layer": [
+            2,
+            6
+          ]
+        },
+        "operation": "not"
+      },
+      "derived_layer": {
+        "layer": [
+          1,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 0.22,
+      "material": "si",
+      "mesh_order": 2,
+      "sidewall_angle": 10.0,
+      "width_to_z": 0.5
+    },
+    "shallow_etch": {
+      "layer": {
+        "layer1": {
+          "layer": [
+            2,
+            6
+          ]
+        },
+        "layer2": {
+          "layer": [
+            1,
+            0
+          ]
+        },
+        "operation": "and"
+      },
+      "derived_layer": {
+        "layer": [
+          2,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 0.07,
+      "material": "si",
+      "mesh_order": 1
+    },
+    "deep_etch": {
+      "layer": {
+        "layer": [
+          3,
+          6
+        ]
+      },
+      "derived_layer": {
+        "layer": [
+          3,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 0.13,
+      "material": "si",
+      "mesh_order": 1
+    },
+    "clad": {
+      "layer": {
+        "layer": [
+          999,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 3.0,
+      "material": "sio2",
+      "mesh_order": 10
+    },
+    "slab150": {
+      "layer": {
+        "layer": [
+          2,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 0.15,
+      "material": "si"
+    },
+    "slab90": {
+      "layer": {
+        "layer": [
+          3,
+          0
+        ]
+      },
+      "zmin": 0.0,
+      "thickness": 0.09,
+      "material": "si",
+      "mesh_order": 2
+    },
+    "nitride": {
+      "layer": {
+        "layer": [
+          34,
+          0
+        ]
+      },
+      "zmin": 0.32,
+      "thickness": 0.35000000000000003,
+      "material": "sin",
+      "mesh_order": 2
+    },
+    "ge": {
+      "layer": {
+        "layer": [
+          5,
+          0
+        ]
+      },
+      "zmin": 0.22,
+      "thickness": 0.5,
+      "material": "ge",
+      "mesh_order": 1
+    },
+    "undercut": {
+      "layer": {
+        "layer": [
+          6,
+          0
+        ]
+      },
+      "zmin": -3.0,
+      "thickness": -5.0,
+      "material": "air",
+      "mesh_order": 1,
+      "z_to_bias": [
+        [
+          0.0,
+          0.3,
+          0.6,
+          0.8,
+          0.9,
+          1.0
+        ],
+        [
+          0.0,
+          -0.5,
+          -1.0,
+          -1.5,
+          -2.0,
+          -2.5
+        ]
+      ]
+    },
+    "via_contact": {
+      "layer": {
+        "layer": [
+          40,
+          0
+        ]
+      },
+      "zmin": 0.09,
+      "thickness": 1.01,
+      "material": "Aluminum",
+      "mesh_order": 1,
+      "sidewall_angle": -10.0
+    },
+    "metal1": {
+      "layer": {
+        "layer": [
+          41,
+          0
+        ]
+      },
+      "zmin": 1.1,
+      "thickness": 0.7000000000000001,
+      "material": "Aluminum",
+      "mesh_order": 2
+    },
+    "heater": {
+      "layer": {
+        "layer": [
+          47,
+          0
+        ]
+      },
+      "zmin": 1.1,
+      "thickness": 0.75,
+      "material": "TiN",
+      "mesh_order": 2
+    },
+    "via1": {
+      "layer": {
+        "layer": [
+          44,
+          0
+        ]
+      },
+      "zmin": 1.8000000000000003,
+      "thickness": 0.49999999999999956,
+      "material": "Aluminum",
+      "mesh_order": 1
+    },
+    "metal2": {
+      "layer": {
+        "layer": [
+          45,
+          0
+        ]
+      },
+      "zmin": 2.3,
+      "thickness": 0.7000000000000001,
+      "material": "Aluminum",
+      "mesh_order": 2
+    },
+    "via2": {
+      "layer": {
+        "layer": [
+          43,
+          0
+        ]
+      },
+      "zmin": 3.0,
+      "thickness": 0.20000000000000018,
+      "material": "Aluminum",
+      "mesh_order": 1
+    },
+    "metal3": {
+      "layer": {
+        "layer": [
+          49,
+          0
+        ]
+      },
+      "zmin": 3.2,
+      "thickness": 2.0,
+      "material": "Aluminum",
+      "mesh_order": 2
+    }
+  }
+}

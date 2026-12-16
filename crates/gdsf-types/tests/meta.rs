@@ -1,0 +1,295 @@
+//! Reading KLayout's `$$$CONTEXT_INFO$$$` metadata.
+//!
+
+use gdsf_types::{
+    ingest, parse_property, to_gds, to_gds_with_options, Bbox, Boundary, Cell, CellId, Element,
+    GdsWriteOptions, InfoValue, Library, MetaValue, ParamValue, Params, Port, Property, Reference,
+    Sref, Units,
+};
+
+fn boundary() -> Element {
+    Element::Boundary(Boundary {
+        exact: None,
+        elflags: None,
+        plex: None,
+        layer: 1,
+        datatype: 0,
+        xy: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0],
+        props: Vec::new(),
+    })
+}
+
+fn cell(id: u32, name: &str, elements: Vec<Element>) -> Cell {
+    Cell {
+        id: CellId::new(id),
+        name: name.to_owned(),
+        timestamps: [0; 12],
+        elements,
+        ports: Vec::new(),
+        info: Default::default(),
+        bbox: Bbox::EMPTY,
+    }
+}
+
+fn context_entry(cell_name: &str, value: &str) -> Element {
+    Element::Sref(Sref {
+        elflags: None,
+        plex: None,
+        sname: cell_name.to_owned(),
+        target: None,
+        strans: None,
+        origin: [0, 0],
+        props: vec![Property {
+            attr: 4,
+            value: value.to_owned(),
+        }],
+        exact: None,
+    })
+}
+
+#[test]
+fn ingest_reads_the_context_cell_and_drops_it() {
+    let context = cell(
+        0,
+        "$$$CONTEXT_INFO$$$",
+        vec![context_entry(
+            "child",
+            "META('kfactory:info')={'answer'=>#42,'nested'=>{'b'=>true,'c'=>nil}}",
+        )],
+    );
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![context, cell(1, "child", vec![boundary()])],
+    )
+    .unwrap();
+
+    let bytes = to_gds(&library).unwrap();
+    let read = ingest(&bytes).unwrap();
+
+    // The magic cell is metadata, not a cell.
+    assert!(
+        read.cells()
+            .iter()
+            .all(|cell| cell.name != "$$$CONTEXT_INFO$$$"),
+        "the context cell is not in the library"
+    );
+
+    // Its `kfactory:info` is attached to the cell its `SREF` names.
+    let child = read
+        .cells()
+        .iter()
+        .find(|cell| cell.name == "child")
+        .expect("the child cell");
+    assert_eq!(child.info.get("answer"), Some(&InfoValue::Int(42)));
+    let Some(InfoValue::Map(nested)) = child.info.get("nested") else {
+        panic!("a nested map");
+    };
+    assert_eq!(nested.get("b"), Some(&InfoValue::Bool(true)));
+    assert_eq!(nested.get("c"), Some(&InfoValue::Null));
+}
+
+#[test]
+fn a_cell_without_context_metadata_has_empty_info() {
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![cell(0, "plain", vec![boundary()])],
+    )
+    .unwrap();
+    let bytes = to_gds(&library).unwrap();
+    let read = ingest(&bytes).unwrap();
+    assert!(read.cells()[0].info.is_empty());
+}
+
+#[test]
+fn to_gds_writes_the_context_cell_from_info() {
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("answer".to_owned(), InfoValue::Int(7));
+    child.info.insert(
+        "tags".to_owned(),
+        InfoValue::List(vec![
+            InfoValue::String("a".to_owned()),
+            InfoValue::Bool(true),
+        ]),
+    );
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+
+    // A round-trip through GDS carries the `info` back.
+    let read = ingest(&to_gds(&library).unwrap()).unwrap();
+    let child = read
+        .cells()
+        .iter()
+        .find(|cell| cell.name == "child")
+        .expect("the child cell");
+    assert_eq!(child.info.get("answer"), Some(&InfoValue::Int(7)));
+    assert_eq!(
+        child.info.get("tags"),
+        Some(&InfoValue::List(vec![
+            InfoValue::String("a".to_owned()),
+            InfoValue::Bool(true),
+        ]))
+    );
+}
+
+#[test]
+fn the_context_cell_is_written_first() {
+    // KLayout only recognises `$$$CONTEXT_INFO$$$` as layout metadata when it
+    // is the first structure; written last it is read as an ordinary cell that
+    // references everything, so it becomes the top and its (empty) geometry is
+    // what a reader flattens.
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("answer".to_owned(), InfoValue::Int(7));
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+
+    let bytes = to_gds(&library).unwrap();
+    let names = structure_names(&bytes);
+    assert_eq!(
+        names.first().map(String::as_str),
+        Some("$$$CONTEXT_INFO$$$")
+    );
+    assert_eq!(names.get(1).map(String::as_str), Some("child"));
+}
+
+/// Every structure name in a GDS byte stream, in order.
+fn structure_names(bytes: &[u8]) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut position = 0;
+    while position + 4 <= bytes.len() {
+        let length = usize::from(u16::from_be_bytes([bytes[position], bytes[position + 1]]));
+        let record = bytes[position + 2];
+        let body = &bytes[position + 4..(position + length).min(bytes.len())];
+        if record == 0x06 {
+            let end = body
+                .iter()
+                .position(|byte| *byte == 0)
+                .unwrap_or(body.len());
+            names.push(String::from_utf8_lossy(&body[..end]).into_owned());
+        }
+        position += length.max(4);
+    }
+    names
+}
+
+#[test]
+fn writing_can_opt_out_of_metadata() {
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("answer".to_owned(), InfoValue::Int(7));
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+
+    let bytes = to_gds_with_options(
+        &library,
+        &GdsWriteOptions {
+            metadata: false,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let read = ingest(&bytes).unwrap();
+    assert!(read.cells()[0].info.is_empty(), "no metadata was written");
+}
+
+/// Every `PROPVALUE` string in a GDS byte stream, in order.
+fn property_values(bytes: &[u8]) -> Vec<String> {
+    use gdsii::parser::{GdsEvent, GdsParser};
+    GdsParser::new(bytes)
+        .filter_map(|event| match event {
+            Ok(GdsEvent::Property(property)) => Some(property.value.to_owned()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn to_gds_writes_cell_settings() {
+    let mut params = Params::new();
+    params.set("width", ParamValue::Float(2.0));
+    params.set("count", ParamValue::Int(3));
+    params.set(
+        "sub",
+        ParamValue::CrossSection(Reference::builtin(1, 0, 500)),
+    );
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![cell(0, "child", vec![boundary()])],
+    )
+    .unwrap();
+    let options = GdsWriteOptions {
+        settings: std::collections::BTreeMap::from([("child".to_owned(), params.clone())]),
+        ..GdsWriteOptions::default()
+    };
+    let bytes = to_gds_with_options(&library, &options).unwrap();
+
+    let value = property_values(&bytes)
+        .into_iter()
+        .find(|value| value.starts_with("META('kfactory:settings')"))
+        .expect("the settings property was written");
+    let (key, parsed) = parse_property(&value).unwrap();
+    assert_eq!(key, "kfactory:settings");
+    assert_eq!(parsed, MetaValue::from(&params));
+}
+
+#[test]
+fn to_gds_writes_ports() {
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.ports = vec![Port {
+        name: "o1".to_owned(),
+        position: [0, 100],
+        exact: None,
+        angle: 180.0,
+        cross_section: Reference::builtin(1, 5, 500),
+        domain: Default::default(),
+        info: Default::default(),
+        mirror: false,
+    }];
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+
+    let read = ingest(&to_gds(&library).unwrap()).unwrap();
+    let child = read
+        .cells()
+        .iter()
+        .find(|cell| cell.name == "child")
+        .expect("the child cell");
+    assert_eq!(child.ports.len(), 1);
+    assert_eq!(child.ports[0].name, "o1");
+    assert_eq!(child.ports[0].position, [0, 100]);
+    assert_eq!(child.ports[0].angle, 180.0);
+    assert_eq!(child.ports[0].cross_section, Reference::builtin(1, 5, 500));
+}
+
+/// A GDS written by gdsfactory 9.51 (`fixtures/gdsfactory9_two_ports.gds`):
+/// `o1` 0.5 µm on 2/0 and `e1` 2.0 µm on 49/0. Each port names its profile
+/// through layout-level `kfactory:cross_section:` and
+/// `kfactory:layer_enclosure:` entries, which give it its layer and width.
+#[test]
+fn a_gdsfactory_port_reads_its_layer_and_width() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/gdsfactory9_two_ports.gds");
+    let library = ingest(&std::fs::read(path).unwrap()).unwrap();
+    let cell = library
+        .cells()
+        .iter()
+        .find(|cell| cell.name == "two_ports")
+        .expect("the two_ports cell");
+    let profile = |name: &str| {
+        cell.ports
+            .iter()
+            .find(|port| port.name == name)
+            .unwrap_or_else(|| panic!("port {name}"))
+            .cross_section
+            .clone()
+    };
+    assert_eq!(profile("o1"), Reference::builtin(2, 0, 500));
+    assert_eq!(profile("e1"), Reference::builtin(49, 0, 2000));
+}

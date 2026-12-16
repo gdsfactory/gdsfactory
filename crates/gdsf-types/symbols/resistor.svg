@@ -1,0 +1,10 @@
+<svg data-port-domain="electrical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Resistor" data-category="Analog">
+  <!-- Resistor: leads into a zig-zag. -->
+  <line stroke-width="1" stroke="black" fill="none" x1="0" y1="40" x2="24" y2="40"/>
+  <polyline stroke-width="1" stroke="black" points="24,40 32,28 40,52 48,28 56,52 64,28 72,52 80,40" fill="none"/>
+  <line stroke-width="1" stroke="black" fill="none" x1="80" y1="40" x2="120" y2="40"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="p"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="40" x2="128" y2="40" data-name="n"/>
+  </g>
+</svg>

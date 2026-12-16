@@ -1,9 +1,7 @@
 info: {}
-name: optimal_90deg_gdsfactorypcomponentspsuperconductorspopt_17ade196
+name: optimal_90deg_W100_NP15_LA1_LWG
 settings:
-  layer:
-  - 1
-  - 0
+  layer: WG
   length_adjust: 1
   num_pts: 15
   width: 100

@@ -1,5 +1,5 @@
 info: {}
-name: mmi_gdsfactorypcomponentspmmispmmi_I1_O4_WNone_WT1_LT10_71888a21
+name: mmi_I1_O4_W0_WT1_LT10_LM5p5_WM5_GIT0p25_GOT0p25_CSstrip_Ttaper_Sstraight_IPNone_OPNone
 settings:
   cross_section: strip
   gap_input_tapers: 0.25
@@ -10,5 +10,6 @@ settings:
   outputs: 4
   straight: straight
   taper: taper
+  width: 0
   width_mmi: 5
   width_taper: 1

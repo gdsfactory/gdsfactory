@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-import pytest
-from pytest_regressions.data_regression import DataRegressionFixture
+if TYPE_CHECKING:
+    import collections.abc
 
 import gdsfactory as gf
+import pytest
 from gdsfactory.component import Component
 from gdsfactory.difftest import difftest
+from pytest_regressions.data_regression import DataRegressionFixture
 
 
 @gf.cell
@@ -23,18 +26,20 @@ components = [add_pads0]
 
 
 @pytest.mark.parametrize("add_pads", [gf.routing.add_pads_bot, gf.routing.add_pads_top])
-def test_default_component(add_pads: Any) -> None:
+def test_default_component(
+    add_pads: collections.abc.Callable[..., gf.Component],
+) -> None:
     add_pads()
 
 
 @pytest.fixture(params=components)
-def component(request: pytest.FixtureRequest) -> Any:
+def component(request: pytest.FixtureRequest) -> gf.Component:
     return request.param()
 
 
-def test_gds(component: Component) -> None:
+def test_gds(component: Component, gds_ref: Callable[..., None]) -> None:
     """Avoid regressions in GDS geometry shapes and layers."""
-    difftest(component)
+    difftest(component, dirpath=gds_ref)
 
 
 def test_settings(component: Component, data_regression: DataRegressionFixture) -> None:

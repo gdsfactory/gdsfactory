@@ -1,4 +1,3 @@
-[submodule "test-data-gds"]
-	path = test-data-gds
+[submodule "vendor/gdsfactory-test-data"]
+	path = vendor/gdsfactory-test-data
 	url = https://github.com/gdsfactory/gdsfactory-test-data.git
-	branch = main

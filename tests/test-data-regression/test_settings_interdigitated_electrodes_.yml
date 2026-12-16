@@ -1,6 +1,7 @@
 info: {}
-name: interdigitated_electrodes_gdsfactorypcomponentspanalogp_f23a132c
+name: interdigitated_electrodes_NF10_FW0p5_FL10_FG0p5_BW2_BL0_LMTOP_PTelectrical
 settings:
+  bus_length: 0
   bus_width: 2
   finger_gap: 0.5
   finger_length: 10

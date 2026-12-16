@@ -1,5 +1,5 @@
 info: {}
-name: ring_crow_gdsfactorypcomponentspringspring_crow_G0p2_0p_d55005d8
+name: ring_crow_G0p2_0p2_0p2_0p2_R10_10_10_BNone_RCSNone_LX0_LY0_0_0_ISCSNone_OSCSNone_CSstrip
 settings:
   cross_section: strip
   gaps:
@@ -16,7 +16,3 @@ settings:
   - 10
   - 10
   - 10
-  ring_cross_sections:
-  - strip
-  - strip
-  - strip

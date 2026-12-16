@@ -4,12 +4,14 @@ info:
   row_pitch: 2
   xsize: 0.7
   ysize: 0.7
-name: via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIAC_BL_572539c8
+name: via_S0p7_0p7_LVIAC_E1_P2_CP0_RP0_BLNone_BO0_BONone
 settings:
   bbox_offset: 0
+  column_pitch: 0
   enclosure: 1
   layer: VIAC
   pitch: 2
+  row_pitch: 0
   size:
   - 0.7
   - 0.7

@@ -1,0 +1,84 @@
+{
+  "gdsf": "testbench",
+  "name": "101 wavelength SP",
+  "dut": "DUT",
+  "circuit": {
+    "nets": [
+      {
+        "name": "o1",
+        "terminals": [
+          {
+            "Interface": "o1"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "o2",
+        "terminals": [
+          {
+            "Interface": "o2"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o2"
+            }
+          }
+        ]
+      }
+    ],
+    "interface": [
+      {
+        "name": "o1",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        }
+      },
+      {
+        "name": "o2",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        }
+      }
+    ],
+    "instances": [
+      {
+        "name": "DUT",
+        "definition": "demo.circuits.sax_straight"
+      }
+    ]
+  },
+  "analysis": {
+    "kind": "sp",
+    "sweep": {
+      "wl": [
+        1.5,
+        1.6,
+        101
+      ]
+    },
+    "family": {
+      "reference_ohm": null
+    }
+  },
+  "measurements": {},
+  "checks": []
+}

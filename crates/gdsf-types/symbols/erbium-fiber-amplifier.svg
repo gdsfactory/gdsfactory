@@ -1,0 +1,4 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Erbium fiber amplifier" data-category="Photonics">
+<line stroke-width="1" stroke="black" fill="none" x1="0" y1="30" x2="14" y2="30"/><rect stroke-width="1" stroke="black" fill="none" x="14" y="8" width="72" height="44"/><line stroke-width="1" stroke="black" fill="none" x1="86" y1="30" x2="100" y2="30"/><path stroke-width="1" stroke="black" fill="none" d="M24 30 C24 10 37 10 37 30 S50 50 50 30 S63 10 63 30 S76 50 76 30"/><path stroke-width="1" stroke="black" fill="none" d="M50 0 V8 M46 4 L50 8 L54 4"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="100" y1="30" x2="104.0" y2="30.0"/>
+</svg>

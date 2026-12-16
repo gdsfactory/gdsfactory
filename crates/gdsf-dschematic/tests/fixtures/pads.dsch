@@ -1,0 +1,76 @@
+name: null
+instances:
+  bl:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  tl:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  br:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  tr:
+    component: pad
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements:
+  tl:
+    mirror: false
+    x: 0
+    dx: 0
+    y: 500
+    dy: 0
+    orientation: 0
+    anchor: null
+  br:
+    mirror: false
+    x: 400
+    dx: 0
+    y: 400
+    dy: 0
+    orientation: 0
+    anchor: null
+  tr:
+    mirror: false
+    x: 400
+    dx: 0
+    y: 600
+    dy: 0
+    orientation: 0
+    anchor: null
+nets:
+- net:
+  - instance: tl
+    port: e3
+  - instance: tr
+    port: e1
+  route: electrical
+- net:
+  - instance: bl
+    port: e3
+  - instance: br
+    port: e1
+  route: electrical
+routes:
+  electrical:
+    routing_strategy: route_bundle
+    settings:
+      cross_section: metal_routing
+      separation: 20
+      end_straight_length: 100
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

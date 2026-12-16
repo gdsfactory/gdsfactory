@@ -1,0 +1,22 @@
+name: yaml_anchor
+instances:
+  mzi1:
+    component: mzi
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+  mzi2:
+    component: mzi
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets: []
+routes: {}
+ports: {}
+pins: {}
+constraints: []
+unit: um
+info: {}

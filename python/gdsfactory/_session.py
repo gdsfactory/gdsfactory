@@ -1,0 +1,404 @@
+"""The store a process builds into.
+
+The open session is the extension's (`_gdsf.current_session`); this module
+chooses the store a process uses (`open_store`, or the project's `.gdsf` on
+first use), installs the project's declared grid, runs one build at a time per
+thread, and flushes pending declarations at exit — the last two are effects of
+importing it.
+
+"""
+
+from __future__ import annotations
+
+import atexit
+import contextlib
+import os
+import tempfile
+import typing
+from collections.abc import Callable, Iterator
+
+from gdsfactory import _gdsf
+from gdsfactory._fingerprints import _fingerprint, _local
+from gdsfactory._gdsf import Session
+
+_T = typing.TypeVar("_T")
+
+
+def _default_store_path() -> str:
+    """The store used before `open_store`: the project's default library store
+    `<root>/.gdsf/stores/<default_library>`.
+
+    The default library is the one the project's own package builds in, chosen
+    like any build's: from the package's own tech
+    declaration, or the tech it imports — never from a scan of the project or
+    its environment. Outside any project (no `pyproject.toml` above the current
+    directory) it falls back to a temporary store, which is never shared.
+
+    """
+    root = _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
+    if root is not None:
+        from gdsfactory._context import default_library
+
+        return _gdsf.library_store_dir(root, default_library(root))
+    return os.path.join(tempfile.gettempdir(), "gdsf-python-store.gdsf")
+
+
+#: The store a process uses, resolved on first use (`_store_path()`): choosing
+#: the default reads the project's package, which importing gdsfactory10 must not pay
+#: for, and a script that calls `open_store` never needs it.
+_STORE_PATH: str | None = None
+_PROJECT_ROOT: str | None = _gdsf.pyproject_root(
+    os.path.join(os.getcwd(), "__init__.py")
+)
+# Canonicalize the root the way the scan does: the scanner
+# resolves a symlinked project root, so Python must too or the context (and the
+# cache key) differs between the scan and the SDK.
+if _PROJECT_ROOT is not None:
+    _PROJECT_ROOT = os.path.realpath(_PROJECT_ROOT)
+#: Set by an explicit `open_store(path)` call; when set, automatic context-based
+#: store switching stays pinned to that store unless `with build(library=...)`
+#: explicitly targets another library.
+_PINNED_STORE: str | None = None
+_ACTIVE_LIBRARY: str | None = None
+
+
+def _install_declared_dbu(root: str | None) -> None:
+    """Install the grid `root`'s `pyproject.toml` declares.
+
+    Read **before any cell is built**, because a PDK reads `gf.kcl.dbu` while it
+    is imported to size geometry. Only the declaration installs it; the public
+    views are read-only, and an open store's recorded units still win (a
+    conflict is reported when `Session` opens).
+
+    """
+    _gdsf.set_grid(_gdsf.project_dbu(root) if root is not None else 0.001)
+
+
+_install_declared_dbu(_gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py")))
+
+
+def _frames() -> list:
+    frames = getattr(_local, "frames", None)
+    if frames is None:
+        frames = _local.frames = []
+    return frames
+
+
+def _observe(
+    session: Session,
+    name: str,
+    params: list[tuple[str, object]],
+    source_file: str | None,
+) -> bool:
+    """Observe the input revisions of `name`'s stored candidates that this
+    process has not declared — a factory its body imports lazily, say — by
+    fingerprinting the source file each revision records.
+    Returns whether any was observed, so the lookup is worth repeating."""
+    if not source_file:
+        return False
+    root = _project_root(os.path.abspath(source_file))
+    observed = False
+    for factory, fingerprint, source in session.unknown_inputs(name, params):
+        if not source:
+            continue
+        path = os.path.abspath(os.path.join(root, *source.split("/")))
+        if os.path.isfile(path) and _fingerprint(path) == fingerprint:
+            session.observe(factory, fingerprint)
+            _observed[factory] = (path, fingerprint)
+            observed = True
+    return observed
+
+
+def _recheck_observed(session: Session) -> None:
+    """Withdraw an observation whose source file has changed since: the
+    revision it vouched for is no longer the code on disk."""
+    for factory, (path, fingerprint) in list(_observed.items()):
+        current = _fingerprint(path) if os.path.isfile(path) else None
+        if current != fingerprint:
+            # Fingerprint 0 is no revision: the factory is unknown again.
+            session.observe(factory, current or 0)
+            if current is None:
+                del _observed[factory]
+            else:
+                _observed[factory] = (path, current)
+
+
+def _consume(key: int) -> None:
+    """Record that the running factory body consumed artifact `key`."""
+    frames = _frames()
+    if frames:
+        frames[-1].append(key)
+
+
+def _build(
+    session: Session,
+    lookup: Callable[[], _T | None],
+    run: Callable[[list[int]], _T],
+    publish: bool = True,
+) -> _T:
+    """Resolve one factory call inside a build.
+
+    `lookup()` asks the build and the store for a current result; on a miss,
+    `run(consumed)` runs the body with a fresh consumed-frame and stages the
+    result, returning `(result, key)`. The outermost call publishes everything
+    staged under it, even when a nested call raised: what completed is valid.
+    With `publish=False` (a declaration's own build) the outermost call leaves
+    it for the next publish instead.
+    """
+    session.enter(publish)
+    try:
+        found = lookup()
+        if found is not None:
+            return found
+        frame: list[int] = []
+        frames = _frames()
+        frames.append(frame)
+        try:
+            return run(frame)
+        finally:
+            frames.pop()
+    finally:
+        session.exit(publish)
+
+
+def _project_root_of(store: str) -> str:
+    """The project a store belongs to: the nearest `pyproject.toml` above it.
+
+    A store is usually beside the project's `pyproject.toml`, but a host application may keep
+    one a level deeper (`.gdsf/store`), so the store's parent is not the root.
+    A store under no project at all falls back to its own directory. The root is
+    **canonicalized**, so a symlinked project resolves the same as the scan.
+    """
+    directory = os.path.realpath(os.path.dirname(store))
+    candidate = directory
+    while True:
+        if os.path.exists(os.path.join(candidate, "pyproject.toml")):
+            return candidate
+        parent = os.path.dirname(candidate)
+        if parent == candidate:
+            return directory
+        candidate = parent
+
+
+def open_store(path: str) -> None:
+    """Use `path` as the backing store (call before authoring cells).
+
+    Opening it also fixes the project root that `@cell` records source paths
+    against: the nearest `pyproject.toml` at or above the store. Opening the
+    same path again **reuses** the open store, so its replication journal
+    survives; the web owner is read by the host page after a realize.
+    """
+    global _STORE_PATH, _PROJECT_ROOT, _PINNED_STORE, _ACTIVE_LIBRARY
+    path = os.path.realpath(path)
+    current = _gdsf.current_session()
+    _PINNED_STORE = path
+    _ACTIVE_LIBRARY = _library_id_from_store_path(path)
+    if current is not None and os.path.abspath(current.path) == path:
+        return
+    del current
+    # Registrations still pending belong to the store being left; the new store registers every declaration when it opens.
+    _flush()
+    _STORE_PATH = path
+    _PROJECT_ROOT = _project_root_of(path)
+    _install_declared_dbu(_PROJECT_ROOT)
+    _gdsf.open_pooled_session(path, _PROJECT_ROOT, replace=True)
+
+
+def _library_id_from_store_path(path: str) -> str | None:
+    """Extracts `<library-id>` from `<root>/.gdsf/stores/<library-id>`, if shaped so."""
+    norm = os.path.abspath(path)
+    parent = os.path.dirname(norm)
+    grandparent = os.path.dirname(parent)
+    if (
+        os.path.basename(parent) == "stores"
+        and os.path.basename(grandparent) == ".gdsf"
+    ):
+        return os.path.basename(norm) or None
+    return None
+
+
+def _activate_library_store(
+    library_id: str, project_root: str | None = None, *, force: bool = False
+) -> tuple[Session | None, str | None, str | None, str | None] | None:
+    """Activates `<project_root>/.gdsf/stores/<library_id>` via the session pool.
+
+    Returns a restore token `(prev_session, prev_store_path, prev_project_root,
+    prev_active_library)`, or `None` when store switching is pinned and not
+    forced.
+    """
+    global _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY
+    if _PINNED_STORE is not None and not force:
+        return None
+    root = (
+        project_root
+        or _PROJECT_ROOT
+        or _gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py"))
+    )
+    if root is None:
+        return None
+    target = os.path.abspath(_gdsf.library_store_dir(root, library_id))
+    prev_session = _gdsf.current_session()
+    prev_state = (prev_session, _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY)
+    if (
+        prev_session is not None
+        and os.path.abspath(prev_session.path) == target
+        and _ACTIVE_LIBRARY == library_id
+    ):
+        return prev_state
+    _STORE_PATH = target
+    _PROJECT_ROOT = root
+    _ACTIVE_LIBRARY = library_id
+    _install_declared_dbu(root)
+    _gdsf.open_pooled_session(target, root)
+    return prev_state
+
+
+def _restore_library_store(
+    token: tuple[Session | None, str | None, str | None, str | None] | None,
+) -> None:
+    """Restores the session active before `_activate_library_store`."""
+    global _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY
+    if token is None:
+        return
+    prev_session, prev_store_path, prev_project_root, prev_active_library = token
+    _STORE_PATH = prev_store_path
+    _PROJECT_ROOT = prev_project_root
+    _ACTIVE_LIBRARY = prev_active_library
+    if prev_session is not None:
+        _gdsf.set_current_session(prev_session, prev_project_root)
+
+
+def _flush() -> None:
+    """Write every pooled store's pending registrations, if any."""
+    _gdsf.flush_all_sessions()
+
+
+atexit.register(_flush)
+
+
+@contextlib.contextmanager
+def build(*, library: str | None = None, _switch_store: bool = True) -> Iterator[None]:
+    """Build everything called inside the block as **one** build: what it stages is published in a single write transaction when the
+    block ends, also when it raises.
+
+    Passing `library` pins the build's tech context and target library store for
+    the duration of the block:
+
+        with gdsfactory.build(library="ph18dab"):
+            for factory in library:
+                factory()
+    """
+    from gdsfactory._context import enter_library, leave
+
+    ctx_token = (
+        enter_library(library, switch_store=_switch_store)
+        if library is not None
+        else None
+    )
+    session = _store()
+    session.enter()
+    try:
+        yield
+    finally:
+        try:
+            session.exit()
+        finally:
+            if ctx_token is not None:
+                leave(ctx_token)
+
+
+def _require_session() -> Session:
+    session = _gdsf.current_session()
+    if session is None:
+        raise RuntimeError("no store is open; call gdsfactory.open_store first")
+    return session
+
+
+def revision() -> int:
+    """The open store's revision: how many write transactions have committed
+    changes to it, in any process."""
+    return _require_session().revision()
+
+
+def _store_path() -> str:
+    """The store the process uses: the open one, else the default, resolved once."""
+    global _STORE_PATH
+    if _STORE_PATH is None:
+        _STORE_PATH = _default_store_path()
+    return _STORE_PATH
+
+
+def store_path() -> str:
+    """The store the SDK is currently using."""
+    return _store_path()
+
+
+def definition(
+    name: str,
+) -> tuple[int, list[tuple[str, str]], tuple[str, int] | None] | None:
+    """The stored definition for `name`.
+
+    Returns `(code_hash, [(param, type)], (file, line))`; the source location is
+    `None` if it was not recorded. The port contract is not stored per
+    definition; a realized cell's ports carry it.
+    """
+    return _store().definition(name)
+
+
+def definitions() -> list[tuple[str, str]]:
+    """The store's definitions as `(name, kind)`; kind is `cell`, `circuit`,
+    `xsection`, `materializer` or `abstract`."""
+    return _store().definitions()
+
+
+def factories_by_tag(tag: str) -> list[str]:
+    """The names of the definitions carrying `tag`, sorted.
+
+    gdsfactory9's `Factories.get_by_tag`, over gdsfactory10's store: `@cell(tags=[...])`
+    records the tags with the definition, and this selects by one.
+    """
+    return _store().factories_by_tag(tag)
+
+
+def _relative_source(file: str) -> str:
+    """`file` relative to the project root, `/`-separated.
+
+    The root is the nearest `pyproject.toml` above the file; failing that, the
+    directory the store was opened in; failing that, the file's directory.
+    """
+    absolute = os.path.abspath(file)
+    return os.path.relpath(absolute, _project_root(absolute)).replace(os.sep, "/")
+
+
+def _project_root(absolute: str) -> str:
+    """The project root of an absolute file path (see `_relative_source`)."""
+    root = None
+    directory = os.path.dirname(absolute)
+    while True:
+        if os.path.exists(os.path.join(directory, "pyproject.toml")):
+            root = directory
+            break
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            break
+        directory = parent
+    if root is None:
+        root = _PROJECT_ROOT or os.path.dirname(absolute)
+    return root
+
+
+def _store() -> Session:
+    """The current session, opening the default store when none is current.
+
+    The extension holds it.
+
+    """
+    session = _gdsf.current_session()
+    if session is None:
+        session = _gdsf.open_pooled_session(_store_path(), _PROJECT_ROOT)
+    return session
+
+
+# Revisions this process observed rather than declared: factory name ->
+# (source path, fingerprint), re-checked before each lookup.
+_observed: dict[str, tuple[str, int]] = {}

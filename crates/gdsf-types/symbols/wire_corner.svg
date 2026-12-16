@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="electrical" data-label="Chamfered wire corner" data-category="Analog">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 65 H45 L90 20 V0"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e1" x1="0" y1="65" x2="-8" y2="65"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="e2" x1="90" y1="0" x2="90" y2="-8"/>
+  </g>
+</svg>

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+import gdsfactory as gf
 import numpy as np
+from gdsfactory.path import _fresnel, _fresnel_angular
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from scipy.special import fresnel as scipy_fresnel
-
-import gdsfactory as gf
-from gdsfactory.path import _fresnel, _fresnel_angular
 
 CONFIGS = [
     dict(radius=10, angle=90, p=0.5),

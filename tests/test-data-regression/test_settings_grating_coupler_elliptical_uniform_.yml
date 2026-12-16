@@ -1,8 +1,17 @@
-info:
-  polarization: te
-  wavelength: 1.554
-name: grating_coupler_elliptical_uniform_gdsfactorypcomponent_e3c238de
+info: {}
+name: grating_coupler_elliptical_uniform_NP20_P0p75_FF0p5_TL16p6_TA60_W1p554_FA15_N1p443_LSSLAB150_LG_TTSO-3_STrue_BG0_CSstrip
 settings:
+  bias_gap: 0
+  cross_section: strip
+  fiber_angle: 15
   fill_factor: 0.5
+  layer_grating: ''
+  layer_slab: SLAB150
   n_periods: 20
+  nclad: 1.443
   period: 0.75
+  spiked: true
+  taper_angle: 60
+  taper_length: 16.6
+  taper_to_slab_offset: -3
+  wavelength: 1.554

@@ -1,0 +1,5 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" fill="none" stroke="black" data-label="SAX attenuator">
+<line stroke-width="1" stroke="black" fill="none" x1="10" y1="30" x2="35" y2="30"/><line stroke-width="1" stroke="black" fill="none" x1="85" y1="30" x2="110" y2="30"/>
+<path stroke-width="1" stroke="black" fill="none" d="M35 45 L70 15 L85 45 Z"/><path stroke-width="1" stroke="black" fill="none" d="M45 30 H75"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="30" x2="-8" y2="30"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="120" y1="30" x2="128" y2="30"/>
+</svg>

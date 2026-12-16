@@ -1,11 +1,14 @@
-info:
-  radius: 10
-name: ring_double_gdsfactorypcomponentspringspring_double_G0p_fee0c62d
+info: {}
+name: ring_double_G0p2_GT0_GB0_R10_LX0p01_LY0p01_Bbend_euler_LE0_CSstrip_Sstraight_CRcoupler_ring_CRTNone
 settings:
   bend: bend_euler
   coupler_ring: coupler_ring
   cross_section: strip
   gap: 0.2
+  gap_bot: 0
+  gap_top: 0
+  length_extension: 0
   length_x: 0.01
   length_y: 0.01
+  radius: 10
   straight: straight

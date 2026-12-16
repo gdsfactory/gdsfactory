@@ -1,0 +1,22 @@
+[package]
+name = "gdsf-migrate"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+gdsf-project = { path = "../gdsf-project" }
+gdsf-scan = { path = "../gdsf-scan" }
+pep440_rs = "0.7.3"
+ruff_python_ast = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
+ruff_python_parser = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
+ruff_python_stdlib = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
+ruff_text_size = { git = "https://github.com/astral-sh/ruff.git", rev = "ba65abf8ba7bfbcc059f7fb9712be5ba9cab6abc" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml_edit = "0.25"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"

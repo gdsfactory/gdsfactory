@@ -1,0 +1,50 @@
+OCRA.ttf: free OCR-A font by John Sauter
+========================================
+
+Source:     https://sourceforge.net/projects/ocr-a-font/ (files/OCR-A/1.0/OCRA.ttf)
+Author:     John Sauter, 2004
+Upstream sha256 (unmodified file):
+            a0f58809705d54108fe41409bae70fbb8315a64e989aaf2afa04d5cfbb94f54e
+
+License
+-------
+
+Public domain. The SourceForge project lists its license as "Public Domain",
+and Debian ships the same font in its main archive (package `fonts-ocr-a`)
+with this copyright statement:
+
+    Files: *
+    Copyright: 2004 John Sauter <J_Sauter@Empire.Net>
+    License: public-domain
+     This software is released into the public domain.
+
+Provenance
+----------
+
+From the author's ReadMe.txt: the glyph shapes are those of ANSI Standard
+X3.17-1977 (OCR-A). Sauter rendered the METAFONT definitions by Tor Lillqvist
+and Richard B. Wales to a bitmap, traced it with potrace in FontForge, and
+compared the result against the standard. The METAFONT definitions carry
+this notice, reproduced here for credit:
+
+    METAFONT-84 Definition for OCR-A Optical Character Recognition Font
+    (C) Copyright 1988, 1989 Richard B. Wales.  All Rights Reserved.
+    Based on an earlier version by Tor Lillqvist, Technical Research
+    Centre of Finland.
+
+    Terms of copyright:
+
+    You may do anything you wish with this font definition, as
+    long as you retain the original copyright notice and credit
+    information intact in the source, and do not charge any fee
+    for distribution of either the source or any fonts derived
+    from it beyond a reasonable copying or communications charge.
+
+Modification
+------------
+
+The upstream file's `hhea` ascender and descender are both 0. FreeType and
+skrifa scale text by the `hhea` ascender, so gdsfactory sets them to the
+font's own OS/2 Windows metrics (ascender 1048, descender -202). No other
+byte of the font is changed apart from the checksums that cover them (the
+`hhea` table checksum and `head.checkSumAdjustment`).

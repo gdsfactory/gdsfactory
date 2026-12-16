@@ -1,0 +1,2782 @@
+{
+  "gdsf": "testbench",
+  "name": "100 GBaud PAM4 MZM eye",
+  "dut": "DUT",
+  "circuit": {
+    "schematic": {
+      "networks": {
+        "o1": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o1"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o1"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        },
+        "o2": {
+          "junctions": {},
+          "edges": [
+            {
+              "from": {
+                "Port": {
+                  "Interface": "o2"
+                }
+              },
+              "to": {
+                "Port": {
+                  "Port": {
+                    "instance": "DUT",
+                    "port": "o2"
+                  }
+                }
+              },
+              "waypoints": [],
+              "free": false,
+              "from_direction": null,
+              "to_direction": null
+            }
+          ],
+          "materializer": null
+        }
+      }
+    },
+    "interface": [
+      {
+        "name": "o1",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              -400,
+              0
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      },
+      {
+        "name": "o2",
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "gdsf.builtin.rect",
+          "params": {
+            "datatype": 0,
+            "layer": 1,
+            "width": 500
+          }
+        },
+        "schematic": {
+          "placement": {
+            "position": [
+              400,
+              0
+            ],
+            "angle": null,
+            "side": null,
+            "at": null
+          }
+        }
+      }
+    ],
+    "instances": [
+      {
+        "name": "DUT",
+        "definition": "demo.circuits.eye",
+        "schematic": {
+          "placement": {
+            "origin": [
+              0,
+              0
+            ],
+            "strans": null
+          }
+        }
+      }
+    ],
+    "nets": [
+      {
+        "name": "o1",
+        "terminals": [
+          {
+            "Interface": "o1"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o1"
+            }
+          }
+        ]
+      },
+      {
+        "name": "o2",
+        "terminals": [
+          {
+            "Interface": "o2"
+          },
+          {
+            "Port": {
+              "instance": "DUT",
+              "port": "o2"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "analysis": {
+    "kind": "eye",
+    "time": {
+      "start_s": 0.0,
+      "stop_s": 1.27e-9,
+      "initial_step_s": 1e-13,
+      "samples": 8129,
+      "policy": {
+        "maximum_step_s": 2.5e-13
+      }
+    },
+    "carrier_wavelength_m": null,
+    "sources": [
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "drive",
+        "waveform": {
+          "kind": "constant",
+          "value": -0.0021634689594
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_3",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 3.001422225408905e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_4",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 4.010628526016865e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_6",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 5.941946977149597e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_7",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 7.029775499554371e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_9",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 9.00469271263608e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_10",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 9.960256191295009e-11,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_11",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 1.1011605136957473e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_12",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 1.197206361463108e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_14",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 1.4030841792439738e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_15",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 1.4984663754058713e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_16",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 1.5945802221807225e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_17",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 1.700209960057584e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_18",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.8036730734321132e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_19",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 1.9013797508464718e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_20",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 2.0017745732405594e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_22",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 2.2011643163466192e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_23",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 2.300196172383315e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_24",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 2.3991820821338425e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_25",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 2.4979675300023516e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_27",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 2.699727295544696e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_28",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 2.804726734873963e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_30",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 3.002504157455891e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_32",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 3.2029434918209046e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_33",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 3.30005832350097e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_34",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 3.4010613324001125e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_35",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 3.49969684723465e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_36",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 3.598447160609716e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_37",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 3.698225801287911e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_38",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 3.796710837389365e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_39",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 3.8962096030405906e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_40",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 3.9988794993671347e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_41",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 4.1021068198073795e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_42",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 4.195670603149928e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_44",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 4.4015484308007197e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_45",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 4.499040441637735e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_47",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 4.698787594509541e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_48",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 4.799945858246458e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_49",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 4.902132451772952e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_50",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 4.994037942898983e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_51",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 5.102222951377778e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_52",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 5.196811360113884e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_53",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 5.298371321374143e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_54",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 5.403073282815192e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_55",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 5.50172351920715e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_56",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 5.601016604831827e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_57",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 5.696333075573774e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_58",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 5.79477234356978e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_59",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 5.902248082313875e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_60",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 6.000593527907951e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_64",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 6.401853897606836e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_67",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 6.70004953235112e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_70",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 7.002509177962672e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_71",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 7.100725878776305e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_73",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 7.3002783014916e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_74",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 7.397957503129172e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_76",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 7.599108554805892e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_78",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 7.798951044172916e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_79",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 7.899106917224608e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_81",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 8.103466441766881e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_82",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 8.199412857286916e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_83",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 8.29974435949886e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_84",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 8.397662806719128e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_85",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 8.495184855777517e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_86",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 8.597145198517438e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_87",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 8.700344216333424e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_88",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 8.802307263525654e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_91",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 9.10173835112479e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_92",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 9.202040947720543e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_94",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 9.3988921556106e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_95",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 9.496927847166397e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_97",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 9.697649707811552e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_98",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 9.803135654234645e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_99",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.02,
+          "delay_s": 9.898520442872846e-10,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_100",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 1.0001928386059824e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_101",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.0102718435867898e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_102",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 1.0200504638641825e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_103",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 1.029995373960473e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_104",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 1.039853366278918e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_105",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 1.0500098639048781e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_107",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 1.0704549354286282e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_108",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 1.0801098374474776e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_109",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 1.09075e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_110",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 1.0999171417320326e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_111",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0078365310406,
+          "delay_s": 1.1098180045563794e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_112",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.11955244944542e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_113",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0078365310406,
+          "delay_s": 1.130279391031738e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_114",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 1.1399125468412266e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_116",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.1598273750189293e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_118",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 1.1796947161360082e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_119",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0043269379188,
+          "delay_s": 1.1901132761929203e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_120",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0043269379188,
+          "delay_s": 1.2000176945389567e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_121",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.2100068035947915e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_122",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.0121634689594,
+          "delay_s": 1.2197933561301514e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_123",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": 0.0121634689594,
+          "delay_s": 1.2297746223023665e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "positive": {
+          "port": "o1",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "id": "edge_124",
+        "waveform": {
+          "kind": "smooth_step",
+          "low": 0.0,
+          "high": -0.02,
+          "delay_s": 1.240382235285288e-9,
+          "rise_s": 1e-12
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_0",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 413179101.67767733,
+          "phase_rad": 4.68448928886249,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_1",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 1708831918.7901525,
+          "phase_rad": 3.2486344569638823,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_2",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 2764613944.7892084,
+          "phase_rad": 2.3852556824538853,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_3",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 3621888918.4044137,
+          "phase_rad": 1.3925209413780513,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_4",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 5080511653.689368,
+          "phase_rad": 1.1940586970872575,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_5",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 5930758973.010976,
+          "phase_rad": 5.425004724445257,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_6",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 7246835888.211318,
+          "phase_rad": 3.219944854057855,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_7",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 8076965327.080763,
+          "phase_rad": 4.756239469963787,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_8",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 9332944380.854565,
+          "phase_rad": 3.8284136489721536,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_9",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 10570210483.57261,
+          "phase_rad": 5.61156254828294,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_10",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 11540487394.675724,
+          "phase_rad": 4.20322792121597,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_11",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 12374834225.240707,
+          "phase_rad": 0.7147066304439647,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_12",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 13780127907.123442,
+          "phase_rad": 5.547036836457764,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_13",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 14617633126.36918,
+          "phase_rad": 2.6371784310782718,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_14",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 15663005442.666542,
+          "phase_rad": 2.161788376135348,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_15",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 17110942515.746655,
+          "phase_rad": 2.0384224018638246,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_16",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 17886649436.662384,
+          "phase_rad": 5.934435007684906,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_17",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 19031919707.739162,
+          "phase_rad": 2.3638292310335483,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_18",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 19986021626.40149,
+          "phase_rad": 6.113888401080288,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_19",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 21533844335.469097,
+          "phase_rad": 6.262992956810865,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_20",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 22462061797.465397,
+          "phase_rad": 1.5954951802360133,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_21",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 23451909288.65178,
+          "phase_rad": 0.1768527051920998,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_22",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 24586664597.827873,
+          "phase_rad": 1.3197553394091008,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_23",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 25716375210.58903,
+          "phase_rad": 4.309960823570733,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_24",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 26727873665.172344,
+          "phase_rad": 0.9748113548790917,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_25",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 28019189948.068214,
+          "phase_rad": 2.5589674560764784,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_26",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 28940881113.543488,
+          "phase_rad": 4.855250191380257,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_27",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 29917123099.368526,
+          "phase_rad": 0.1121141472208866,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_28",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 31229068655.10307,
+          "phase_rad": 2.6496176719949056,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_29",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 32193729243.88337,
+          "phase_rad": 1.7721015523473955,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_30",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 33191223785.715557,
+          "phase_rad": 0.9471367320758852,
+          "delay_s": 0.0
+        }
+      },
+      {
+        "kind": "injected",
+        "id": "receiver_noise_31",
+        "positive": {
+          "port": "o2",
+          "mode": null
+        },
+        "negative": {
+          "kind": "ground"
+        },
+        "quantity": "current",
+        "phase_rad": 0.0,
+        "waveform": {
+          "kind": "sinusoid",
+          "offset": 0.0,
+          "amplitude": 2.9999999999999997e-6,
+          "frequency_hz": 34247669307.363216,
+          "phase_rad": 2.5565792820701256,
+          "delay_s": 0.0
+        }
+      }
+    ],
+    "probes": [
+      {
+        "id": "o2",
+        "target": {
+          "kind": "port",
+          "port": {
+            "port": "o2",
+            "mode": null
+          }
+        },
+        "quantity": "voltage"
+      }
+    ],
+    "eye": {
+      "real_probe": "o2",
+      "imaginary_probe": null,
+      "period_s": 1e-11,
+      "start_s": 7.8125e-12,
+      "skip_periods": 8.0,
+      "levels": 4,
+      "bins": 64
+    }
+  },
+  "measurements": {},
+  "checks": []
+}

@@ -1,0 +1,285 @@
+# Per-cell divergences: which cells of the library may differ from pinned
+# gdsfactory, in which check, and why. This file is the only hand-kept list.
+#
+# Edit it, then run `just divergences`: that rewrites the generated regions in
+# the ported tests and the docs page `docs/migration/divergences/cells.md`.
+# `just divergences --check` (run by `just docs-gen` and CI) fails when they
+# drift.
+#
+# Model-level divergences (behaviour the SDK changes by design, for every
+# cell) are not listed here: each has a page under docs/migration/divergences/.
+#
+# Fields:
+#   kind    rounding      an XOR sliver at database-unit scale
+#           labels        only GDS text labels differ; geometry is identical
+#           model         the cell is drawn differently on purpose
+#           netlist       same components, different recorded ports or nets
+#           uncomparable  the cell cannot be compared at all
+#   checks  which checks accept the divergence:
+#           gds      ported test_components.py::test_gds (skipped)
+#           netlist  ported test_netlists.py::test_netlists (skipped)
+#           parity   ported test_upstream_parity.py (left out of the sweep)
+#   reason  one line, shown in the docs page and the skip message
+#   page    optional: the docs page under docs/migration/divergences/ that
+#           explains the model behind it
+
+[cells.add_fiber_array_optical_south_electrical_north]
+kind = "netlist"
+checks = ["netlist", "parity"]
+reason = "gdsfactory9 get_netlist errors; its route_bundle also collides and marks error paths, which gdsfactory10's router does not"
+
+[cells.array_polar]
+kind = "netlist"
+checks = ["gds", "netlist", "parity"]
+reason = "gdsfactory9 ports seem wrong; gdsfactory9 also snaps each all-angle item's origin, gdsfactory10 bakes the items once from their exact placement (under 1 nm, issue #29)"
+
+[cells.awg]
+kind = "model"
+checks = ["parity"]
+reason = "gdsfactory9's arm routing collides and marks error paths on layer 1000; gdsfactory10's router routes"
+
+[cells.component_sequence]
+kind = "labels"
+checks = ["gds"]
+reason = "Named instances in gdsfactory10 generate instance labels"
+page = "instance-labels"
+
+[cells.coupler_adiabatic]
+kind = "model"
+checks = ["parity"]
+reason = "The tapers span length2 and the gaps are edge-to-edge (gdsfactory #4889); v9.51 adds a fixed 10 µm taper and uses a fixed coupling gap."
+
+[cells.coupler_bend]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.coupler_ring_bend]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.crossing_linear_taper]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.cutback_2x2]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_bend]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_bend180]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_bend180circular]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_bend90]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_bend90circular]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_component]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_component_mirror]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.cutback_splitter]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.delay_snake]
+kind = "model"
+checks = ["gds", "netlist", "parity"]
+reason = "gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not"
+page = "instance-labels"
+
+[cells.delay_snake2]
+kind = "model"
+checks = ["gds", "netlist", "parity"]
+reason = "gdsfactory9 get_netlist errors; gdsfactory10 also labels its explicitly named references on LABEL_INSTANCE, which gdsfactory9 does not"
+page = "instance-labels"
+
+[cells.grating_coupler_loss]
+kind = "uncomparable"
+checks = ["parity"]
+reason = "gdsfactory9's build of the cell is state-dependent across a worker's builds (it rejects or draws a different cell)"
+
+[cells.grating_coupler_rectangular]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.inductor]
+kind = "netlist"
+checks = ["netlist"]
+reason = "gdsfactory9 invents 2 nets from stacked rectangles whose ports share a centre; nothing connects them, so gdsfactory10's empty netlist is correct"
+page = "recorded-nets"
+
+[cells.mzi_pads_center]
+kind = "model"
+checks = ["parity"]
+reason = "gdsfactory10's route_bundle_electrical draws different M3 routes than gdsfactory9's router"
+
+[cells.pad_gsg_open]
+kind = "netlist"
+checks = ["netlist"]
+reason = "The two ground pads are routed to the GSG ground with route_quad; gdsfactory10 records those routed connections as nets, gdsfactory9 drops them, so gdsfactory10 is correct"
+page = "recorded-nets"
+
+[cells.pad_gsg_short]
+kind = "netlist"
+checks = ["netlist"]
+reason = "The two ground pads are routed to the GSG ground with route_quad; gdsfactory10 records those routed connections as nets, gdsfactory9 drops them, so gdsfactory10 is correct"
+page = "recorded-nets"
+
+[cells.polarization_splitter_rotator]
+kind = "uncomparable"
+checks = ["parity"]
+reason = "gdsfactory9 caches its bezier cell without the width_function closure, so o2 keeps the first width_out; gdsfactory10's dedicated bend cell is correct"
+
+[cells.polarization_splitter_rotator_bend]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.rectangles]
+kind = "netlist"
+checks = ["netlist"]
+reason = "gdsfactory9 invents 4 nets from concentric rectangles whose ports share a centre; nothing connects them, so gdsfactory10's empty netlist is correct"
+page = "recorded-nets"
+
+[cells.resonator_lumped]
+kind = "netlist"
+checks = ["netlist"]
+reason = "The capacitor is explicitly connected to the inductor lead (allow_width_mismatch); gdsfactory9's port matcher drops that net because the widths differ, gdsfactory10 keeps it, so gdsfactory10 is correct"
+page = "recorded-nets"
+
+[cells.ring_double_bend_coupler]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.ring_double_heater]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.ring_double_pn]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9 builds the ring off-grid and gdsfactory10 snaps it to the database grid, so the ring, its vias and its undoped slab round independently"
+
+[cells.ring_single_bend_coupler]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.ring_single_heater]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.ring_single_pn]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9 simplifies the undoped slab with shapely; gdsfactory10 draws it exact"
+page = "ring-single-pn"
+
+[cells.spiral_inductor]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.spiral_racetrack_fixed_length]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 accounts for the extra 90-degree bend and output route in the target length and caps straight_length so the output route never collides; gdsfactory9 omits the extra 90-degree bend (+47 um) and can collide"
+
+[cells.splitter_tree]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.staircase]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.straight_heater_doped_strip]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory9 pairs transition sections by name, gdsfactory10's cross-sections keep bands only and pair by layer, so gdsfactory10 draws the doped heater bands across the taper where gdsfactory9 drops them"
+
+[cells.straight_heater_metal_simple]
+kind = "netlist"
+checks = ["netlist"]
+reason = "gdsfactory9 get_netlist errors"
+
+[cells.switch_tree]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "gdsfactory10 labels every explicitly named reference on LABEL_INSTANCE; gdsfactory9 labels none here"
+page = "instance-labels"
+
+[cells.taper_meander_arc]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.taper_meander_section]
+kind = "rounding"
+checks = ["gds"]
+reason = "rounding-scale XOR sliver"
+
+[cells.text_freetype]
+kind = "model"
+checks = ["gds", "parity"]
+reason = "licensing: the default font is a public-domain OCR-A, not gdsfactory9's proprietary Monotype OCR-A, so the glyphs differ"
+
+[cells.torus_wave]
+kind = "uncomparable"
+checks = ["parity"]
+reason = "a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets"
+
+[cells.version_stamp]
+kind = "uncomparable"
+checks = ["gds", "parity"]
+reason = "its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second"
+
+[cells.via_corner]
+kind = "netlist"
+checks = ["netlist"]
+reason = "gdsfactory9 get_netlist errors"

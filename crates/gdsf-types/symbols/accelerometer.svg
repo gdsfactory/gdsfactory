@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" fill="none" stroke="black" data-label="Accelerometer" data-category="MEMS">
+<rect stroke-width="1" stroke="black" fill="none" x="35" y="14" width="30" height="32"/><path stroke-width="1" stroke="black" fill="none" d="M0 30 H12 L16 20 L22 40 L28 20 L32 30 H35 M65 30 H72 L76 20 L82 40 L88 20 L92 30 H100 M44 30 H58 M52 25 L58 30 L52 35"/>
+<line stroke-width="1" stroke="black" fill="none" class="port" data-name="in" x1="0" y1="30" x2="-4.0" y2="30.0"/><line stroke-width="1" stroke="black" fill="none" class="port" data-name="out" x1="100" y1="30" x2="104.0" y2="30.0"/>
+</svg>

@@ -1,0 +1,297 @@
+{
+  "gdsf": "circuit",
+  "instances": [
+    {
+      "name": "demo.pads.pad.pad1",
+      "definition": "demo.pads.pad.pad",
+      "params": {
+        "bbox_layers": null,
+        "bbox_offsets": null,
+        "layer": "MTOP",
+        "port_inclusion": 0.0,
+        "port_orientation": 0,
+        "port_orientations": [
+          180,
+          90,
+          0,
+          -90
+        ],
+        "port_type": "pad",
+        "size": [
+          100.0,
+          100.0
+        ]
+      },
+      "layout": {
+        "origin": [
+          110660,
+          107020
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            40,
+            -160
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.pads.pad.pad2",
+      "definition": "demo.pads.pad.pad",
+      "params": {
+        "bbox_layers": null,
+        "bbox_offsets": null,
+        "layer": "MTOP",
+        "port_inclusion": 0.0,
+        "port_orientation": 0,
+        "port_orientations": [
+          180,
+          90,
+          0,
+          -90
+        ],
+        "port_type": "pad",
+        "size": [
+          100.0,
+          100.0
+        ]
+      },
+      "layout": {
+        "origin": [
+          280000,
+          50000
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            600,
+            -160
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_s.bend_s1",
+      "definition": "demo.bends.bend_s.bend_s",
+      "params": {
+        "allow_min_radius_violation": false,
+        "cross_section": "strip",
+        "npoints": 99,
+        "size": [
+          11.0,
+          1.8
+        ],
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          115000,
+          345250
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            60,
+            100
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight1",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.rib",
+          "params": {}
+        },
+        "length": 10.0,
+        "loss_dB_cm": 0.0,
+        "neff": 2.4,
+        "npoints": 2,
+        "width": null,
+        "wl": 1.55
+      },
+      "layout": {
+        "origin": [
+          0,
+          233250
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            -100,
+            40
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "n1",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.pads.pad.pad1",
+            "port": "e3"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.pads.pad.pad2",
+            "port": "e1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n2",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.pads.pad.pad1",
+            "port": "e2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.pads.pad.pad2",
+            "port": "e2"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.pads.pad.pad1",
+                  "port": "e3"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.pads.pad.pad2",
+                  "port": "e1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.pads.pad.pad1",
+                  "port": "e2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.pads.pad.pad2",
+                  "port": "e2"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                100,
+                10
+              ],
+              [
+                660,
+                10
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  }
+}

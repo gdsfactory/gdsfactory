@@ -1,10 +1,10 @@
-info:
-  length: 33.274
-name: bend_euler_s_gdsfactorypcomponentspbendspbend_euler_RNo_e13e5513
+info: {}
+name: bend_euler_s_R10_P0p5_WAFTrue_N0_CSNone_LNone_WNone_Po1_Po2_ASNone_AMRVFalse
 settings:
   allow_min_radius_violation: false
-  cross_section: strip
+  npoints: 0
   p: 0.5
   port1: o1
   port2: o2
+  radius: 10
   with_arc_floorplan: true

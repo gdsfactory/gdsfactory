@@ -1,0 +1,1431 @@
+{
+  "gdsf": "circuit",
+  "interface": [
+    {
+      "name": "o1",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "demo.xsections.strip",
+        "params": {
+          "layer": "WG",
+          "radius_min": 10.0,
+          "width": 0.5
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            -20,
+            -320
+          ],
+          "angle": 0.0,
+          "side": null,
+          "at": null
+        }
+      }
+    },
+    {
+      "name": "o3",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "demo.xsections.strip",
+        "params": {
+          "layer": "WG",
+          "radius_min": 10.0,
+          "width": 0.5
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            660,
+            -360
+          ],
+          "angle": 180.0,
+          "side": null,
+          "at": null
+        },
+        "text_offset": [
+          -7.074018192572794,
+          -15.947791405159592
+        ]
+      }
+    },
+    {
+      "name": "o4",
+      "cross_section": {
+        "kind": "cross_section",
+        "definition": "demo.xsections.strip",
+        "params": {
+          "layer": "WG",
+          "radius_min": 10.0,
+          "width": 0.5
+        }
+      },
+      "schematic": {
+        "placement": {
+          "position": [
+            660,
+            -280
+          ],
+          "angle": 180.0,
+          "side": null,
+          "at": null
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "demo.bends.bend_euler1",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          2800,
+          -11315
+        ],
+        "strans": null
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            220,
+            -340
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler2",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          22800,
+          30125
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 180.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            180,
+            -40
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 180.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler3",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          32800,
+          20125
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 90.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            340,
+            -40
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler4",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          32800,
+          -1315
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 270.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            340,
+            -380
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 270.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler5",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          12800,
+          -22565
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 90.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            220,
+            -380
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler6",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          12800,
+          -22565
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 270.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            220,
+            -580
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 270.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler7",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          22800,
+          -32565
+        ],
+        "strans": null
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            340,
+            -540
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.bends.bend_euler8",
+      "definition": "demo.bends.bend_euler.bend_euler",
+      "params": {
+        "allow_min_radius_violation": false,
+        "angle": 90.0,
+        "angular_step": null,
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "layer": null,
+        "npoints": 0,
+        "p": 0.5,
+        "radius": 10.0,
+        "width": null,
+        "with_arc_floorplan": true
+      },
+      "layout": {
+        "origin": [
+          42800,
+          -12565
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 180.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            300,
+            -380
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 180.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.mmis.mmi2x21",
+      "definition": "demo.mmis.mmi2x2.mmi2x2",
+      "params": {
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "gap_mmi": 0.25,
+        "length_mmi": 5.5,
+        "length_taper": 10.0,
+        "straight": "straight",
+        "taper": "taper",
+        "width": 0.0,
+        "width_mmi": 2.5,
+        "width_taper": 1.0
+      },
+      "layout": {
+        "origin": [
+          52800,
+          -11940
+        ],
+        "strans": {
+          "reflection": true,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 0.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            480,
+            -360
+          ],
+          "strans": {
+            "reflection": true,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 0.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.mmis.mmi1x21",
+      "definition": "demo.mmis.mmi1x2.mmi1x2",
+      "params": {
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "gap_mmi": 0.25,
+        "length_mmi": 5.5,
+        "length_taper": 10.0,
+        "straight": "straight",
+        "taper": "taper",
+        "width": 0.0,
+        "width_mmi": 2.5,
+        "width_taper": 1.0
+      },
+      "layout": {
+        "origin": [
+          -12700,
+          -11940
+        ],
+        "strans": null
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            40,
+            -360
+          ],
+          "strans": null
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight1",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "length": 10.0,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          12800,
+          -1315
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 90.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            220,
+            -220
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    },
+    {
+      "name": "demo.waveguides.straight.straight2",
+      "definition": "demo.waveguides.straight.straight",
+      "params": {
+        "cross_section": {
+          "kind": "cross_section",
+          "definition": "demo.xsections.strip",
+          "params": {
+            "layer": "WG",
+            "radius_min": 10.0,
+            "width": 0.5
+          }
+        },
+        "length": 10.0,
+        "npoints": 2,
+        "width": null
+      },
+      "layout": {
+        "origin": [
+          32800,
+          -1315
+        ],
+        "strans": {
+          "reflection": false,
+          "abs_mag": false,
+          "abs_angle": false,
+          "mag": 1.0,
+          "angle": 90.0
+        }
+      },
+      "schematic": {
+        "placement": {
+          "origin": [
+            340,
+            -220
+          ],
+          "strans": {
+            "reflection": false,
+            "abs_mag": false,
+            "abs_angle": false,
+            "mag": 1.0,
+            "angle": 90.0
+          }
+        }
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "n2",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler5",
+            "port": "o1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler6",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n3",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler6",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler7",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n4",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler7",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler8",
+            "port": "o2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n5",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler8",
+            "port": "o1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi2x21",
+            "port": "o2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n8",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler3",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler2",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n10",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler4",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi2x21",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n11",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi1x21",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler1",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n12",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi1x21",
+            "port": "o3"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler5",
+            "port": "o2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n9",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler1",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight1",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n13",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler4",
+            "port": "o1"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight2",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n15",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight2",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler3",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "boundary_o1",
+      "terminals": [
+        {
+          "Interface": "o1"
+        },
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi1x21",
+            "port": "o1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "boundary_o3",
+      "terminals": [
+        {
+          "Interface": "o3"
+        },
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi2x21",
+            "port": "o3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "boundary_o4",
+      "terminals": [
+        {
+          "Interface": "o4"
+        },
+        {
+          "Port": {
+            "instance": "demo.mmis.mmi2x21",
+            "port": "o4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "n1",
+      "terminals": [
+        {
+          "Port": {
+            "instance": "demo.waveguides.straight.straight1",
+            "port": "o2"
+          }
+        },
+        {
+          "Port": {
+            "instance": "demo.bends.bend_euler2",
+            "port": "o2"
+          }
+        }
+      ]
+    }
+  ],
+  "schematic": {
+    "networks": {
+      "boundary_o1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o1"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi1x21",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "boundary_o3": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o3"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi2x21",
+                  "port": "o3"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "boundary_o4": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Interface": "o4"
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi2x21",
+                  "port": "o4"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler2",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n10": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler4",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi2x21",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                440,
+                -300
+              ],
+              [
+                440,
+                -310
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n11": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi1x21",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler1",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                200,
+                -310
+              ],
+              [
+                200,
+                -300
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n12": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi1x21",
+                  "port": "o3"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler5",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                200,
+                -330
+              ],
+              [
+                200,
+                -340
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n13": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler4",
+                  "port": "o1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n15": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler3",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n2": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler5",
+                  "port": "o1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler6",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n3": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler6",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler7",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n4": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler7",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler8",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n5": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler8",
+                  "port": "o1"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.mmis.mmi2x21",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [
+              [
+                440,
+                -340
+              ],
+              [
+                440,
+                -330
+              ]
+            ],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n8": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler3",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler2",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      },
+      "n9": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": null
+      }
+    }
+  },
+  "layout": {
+    "networks": {
+      "n1": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight1",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler2",
+                  "port": "o2"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": {
+          "kind": "materializer",
+          "definition": "demo.materializer.bend_and_straight",
+          "params": {
+            "radius": 10.0
+          }
+        }
+      },
+      "n15": {
+        "junctions": {},
+        "edges": [
+          {
+            "from": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.waveguides.straight.straight2",
+                  "port": "o2"
+                }
+              }
+            },
+            "to": {
+              "Port": {
+                "Port": {
+                  "instance": "demo.bends.bend_euler3",
+                  "port": "o1"
+                }
+              }
+            },
+            "waypoints": [],
+            "free": false,
+            "from_direction": null,
+            "to_direction": null
+          }
+        ],
+        "materializer": {
+          "kind": "materializer",
+          "definition": "demo.materializer.bend_and_straight",
+          "params": {
+            "radius": 10.0
+          }
+        }
+      }
+    }
+  }
+}

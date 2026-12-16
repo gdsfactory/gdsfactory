@@ -1,10 +1,9 @@
 info:
   xsize: 11
   ysize: 11
-name: via_stack_gdsfactorypcomponentspviaspvia_stack_S11_11_L_bc4df1c7
+name: via_stack_S11_11_LM1_M2_MTOP_LONone_Vvia1_via2_None_LTPONone_CSFalse_SHFalse_SVFalse_PO180_90_0_270
 settings:
   correct_size: false
-  cross_section: metal_routing
   layers:
   - M1
   - M2
@@ -13,7 +12,7 @@ settings:
   - 180
   - 90
   - 0
-  - -90
+  - 270
   size:
   - 11
   - 11

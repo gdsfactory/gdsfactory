@@ -1,0 +1,29 @@
+# Qualification (#738): a known-good circuit. Two explicitly placed
+# instances, a connection that places a third, and two exposed ports.
+name: qualification_known_good
+
+instances:
+  splitter:
+    component: mmi1x2
+  arm:
+    component: straight
+    settings:
+      length: 20
+  combiner:
+    component: mmi1x2
+
+placements:
+  splitter:
+    x: 0
+    y: 0
+  combiner:
+    x: 100
+    y: 0
+    rotation: 180
+
+connections:
+  arm,o1: splitter,o2
+
+ports:
+  o1: splitter,o1
+  o2: combiner,o1

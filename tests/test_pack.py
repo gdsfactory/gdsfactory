@@ -1,6 +1,5 @@
-import numpy as np
-
 import gdsfactory as gf
+import numpy as np
 
 
 def test_pack() -> None:
@@ -21,7 +20,32 @@ def test_pack() -> None:
         sort_by_area=True,  # Pre-sorts the shapes by area
     )
     c = components_packed_list[0]  # Only one bin was created, so we plot that
-    assert c
+    assert isinstance(c, gf.Component)
+
+
+def test_pack_square_aspect_ratio() -> None:
+    """The default 1:1 pack fills a square.
+
+    The shelf used to size its row from one axis of the normalized aspect, so
+    equal squares fell into a column.
+    """
+    squares = [
+        gf.components.rectangle(size=(10, 10), port_type=None) for _ in range(16)
+    ]
+    packed = gf.pack(squares)[0]
+    ratio = packed.xsize / packed.ysize
+    assert 0.9 <= ratio <= 1.1
+
+
+def test_pack_respects_aspect_ratio() -> None:
+    """`aspect_ratio` is the bounding box's width:height."""
+    squares = [
+        gf.components.rectangle(size=(10, 10), port_type=None) for _ in range(16)
+    ]
+    wide = gf.pack(squares, spacing=1.25, aspect_ratio=(2, 1))[0]
+    tall = gf.pack(squares, spacing=1.25, aspect_ratio=(1, 2))[0]
+    assert 1.8 <= wide.xsize / wide.ysize <= 2.3
+    assert 0.4 <= tall.xsize / tall.ysize <= 0.6
 
 
 def test_pack_with_settings() -> None:
@@ -43,4 +67,4 @@ def test_pack_with_settings() -> None:
         sort_by_area=True,  # Pre-sorts the shapes by area
         precision=1e-3,
     )
-    assert components_packed_list[0]
+    assert isinstance(components_packed_list[0], gf.Component)

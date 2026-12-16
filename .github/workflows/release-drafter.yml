@@ -1,22 +1,44 @@
-name: Release Drafter and Labels
+name: Release Drafter
+
 on:
   push:
-    branches:
-      - main
-  pull_request:
-    types: [edited, opened, reopened, synchronize, unlabeled, labeled]
+    branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: release-notes
+
 jobs:
-  update_release_draft:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
-    runs-on: ubuntu-latest
+      pull-requests: read
     steps:
-      # Drafts your next Release notes as Pull Requests are merged into "master"
-      - uses: release-drafter/release-drafter@v7.7.0
+      # Keep the stable draft separate from a/b/rc tags. Without an override
+      # the previous stable release would still suggest a 9.x version.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Determine the upcoming stable version
+        id: next
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python scripts/verify_release.py)
+          stable=${version%%[abr]*}
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "v$stable" != "$latest" ]]; then
+            echo "version=$stable" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: release-drafter/release-drafter@v7.11.0
+        with:
+          version: ${{ steps.next.outputs.version }}
+          publish: false

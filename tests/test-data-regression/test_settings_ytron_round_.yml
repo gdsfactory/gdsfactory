@@ -1,9 +1,5 @@
-info:
-  left_width: 200
-  rho: 1
-  right_width: 200
-  source_width: 401.998
-name: ytron_round_gdsfactorypcomponentspsuperconductorspytron_1247eaa2
+info: {}
+name: ytron_round_R1_AL500_300_SL500_AW200_200_T2p5_TR10_LWG
 settings:
   arm_lengths:
   - 500

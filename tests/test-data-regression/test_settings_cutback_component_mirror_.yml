@@ -1,15 +1,7 @@
 info:
   components: 80
-name: cutback_component_gdsfactorypcomponentsppcmspcutback_co_b3fe1d45
+name: cutback_component_mirror_C4_R5_CSstrip
 settings:
-  bend180: bend_euler180
   cols: 4
-  component: taper_0p5_to_3_l36
   cross_section: strip
-  mirror: true
-  mirror1: false
-  mirror2: false
-  port1: o1
-  port2: o2
   rows: 5
-  straight: straight

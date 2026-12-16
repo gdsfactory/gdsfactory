@@ -1,0 +1,66 @@
+name: sample_array
+instances:
+  sa1:
+    component: straight
+    settings:
+      width: 2
+    array:
+      columns: 5
+      column_pitch: 50.0
+      rows: 4
+      row_pitch: 10.0
+    kcl: DEFAULT
+    virtual: false
+  s2:
+    component: straight
+    settings: {}
+    array: null
+    kcl: DEFAULT
+    virtual: false
+placements: {}
+nets:
+- net:
+  - instance: s2
+    port: o2
+  - instance: sa1
+    port: o1
+    ia: 2
+    ib: 3
+- net:
+  - instance: sa1
+    port: o2
+    ia: 3
+    ib: 0
+  - instance: sa1
+    port: o1
+    ia: 4
+    ib: 0
+  route: b1
+- net:
+  - instance: sa1
+    port: o2
+    ia: 3
+    ib: 1
+  - instance: sa1
+    port: o1
+    ia: 4
+    ib: 1
+  route: b1
+routes:
+  b1:
+    routing_strategy: route_bundle
+    settings:
+      cross_section: strip
+ports:
+  o1:
+    instance: s2
+    port: o1
+  o2:
+    instance: sa1
+    port: o1
+    ia: 0
+    ib: 0
+pins: {}
+constraints: []
+unit: um
+info: {}

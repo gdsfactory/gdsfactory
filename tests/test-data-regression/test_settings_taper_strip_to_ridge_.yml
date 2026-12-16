@@ -1,6 +1,5 @@
-info:
-  length: 10
-name: taper_strip_to_ridge_gdsfactorypcomponentsptapersptaper_eb2ac5f7
+info: {}
+name: taper_strip_to_ridge_L10_W0p5_W0p5_WS0p15_WS6_LWWG_LSSLAB90_CSstrip_USPFalse_SPLNone
 settings:
   cross_section: strip
   layer_slab: SLAB90

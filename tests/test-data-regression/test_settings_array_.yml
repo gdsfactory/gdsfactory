@@ -1,11 +1,14 @@
 info: {}
-name: array_gdsfactorypcomponentspcontainersparray_component__b1820754
+name: array_Cpad@e21123569cb59600_C6_R1_CP150_RP150_APTrue_CFalse_SNone_ARPFalse_PPNone
 settings:
   add_ports: true
   auto_rename_ports: false
   centered: false
   column_pitch: 150
   columns: 6
-  component: pad
+  component:
+    definition: pad@e21123569cb59600
+    kind: cell
+    params: {}
   row_pitch: 150
   rows: 1

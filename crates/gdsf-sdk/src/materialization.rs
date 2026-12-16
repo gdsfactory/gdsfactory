@@ -1,0 +1,384 @@
+//! Independent stored route results shared by composition and footprint drawing.
+use super::*;
+use gdsf_types::{ParamSpec, ParamType};
+
+const FACTORY: &str = "gdsf.internal.route_materialization";
+
+fn meta() -> DefinitionMeta {
+    DefinitionMeta::new(
+        FACTORY,
+        DefinitionKind::Composite,
+        vec![ParamSpec::required("request", ParamType::Str)],
+        CodeHash(1),
+    )
+}
+
+/// Fully resolved routing inputs; unrelated circuit instances are deliberately absent.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteMaterializationRequest {
+    pub spines: Vec<Vec<[i32; 2]>>,
+    pub profile: CrossSection,
+    pub profile_reference: Reference,
+    /// Each edge's end cross-sections, `[from, to]`: an endpoint port's own
+    /// cross-section, or [`profile_reference`](Self::profile_reference) at a
+    /// junction. A declared materializer sees these, so it can transition
+    /// between cross-sections.
+    ///
+    pub ends: Vec<[Reference; 2]>,
+    pub config: Materializer,
+    pub units: Units,
+    pub consumed: Vec<CellKey>,
+    pub context: ContextId,
+    /// Whether this is the reserved built-in materializer. Only the built-in
+    /// is swept in Rust; a declared materializer is realized by its Python
+    /// function and supplies its own elements.
+    ///
+    pub is_builtin: bool,
+}
+
+impl RouteMaterializationRequest {
+    fn params(&self) -> Params {
+        let mut params = Params::new();
+        params.set("request", ParamValue::Str(serde_json::json!({
+            "version": meta().code_hash, "spines": self.spines, "profile": self.profile, "profile_reference": self.profile_reference,
+            "ends": self.ends,
+            "config": self.config, "units": [self.units.db_in_user, self.units.db_in_meters],
+            "is_builtin": self.is_builtin,
+            "consumed": self.consumed, "context": self.context,
+        }).to_string()));
+        params
+    }
+
+    /// Stable request identity for coalescing work and rejecting late UI results.
+    pub fn key(&self) -> CellKey {
+        call_key(meta().id, self.context, &self.params())
+    }
+
+    /// Whether Rust sweeps this route. Only the built-in materializer does;
+    /// every declared one runs its own function.
+    ///
+    pub fn polygons(&self) -> bool {
+        self.is_builtin
+    }
+}
+
+impl Session<'_> {
+    /// Resolve only the routed net's prerequisites; a complete circuit build is unnecessary.
+    pub fn route_materialization_request(
+        &self,
+        module: &Module,
+        name: &str,
+    ) -> Result<RouteMaterializationRequest, SdkError> {
+        let graph = module
+            .layout
+            .networks
+            .get(name)
+            .ok_or_else(|| SdkError::Routing(format!("no route {name}")))?;
+        let wire_nets = gdsf_types::bus_nets(&module.body.nets);
+        let net = wire_nets
+            .iter()
+            .find(|net| net.name == name)
+            .ok_or_else(|| SdkError::Routing(format!("unknown net {name}")))?;
+        graph
+            .validate(&net.terminals, true)
+            .map_err(SdkError::Routing)?;
+        let materializer = graph
+            .materializer
+            .as_ref()
+            .ok_or_else(|| SdkError::Routing("missing materializer".into()))?;
+        let config = self
+            .materializer_at(materializer)?
+            .ok_or_else(|| SdkError::Routing("materializer is not realized".into()))?;
+        if !graph.junctions.is_empty() && !config.handles_junctions {
+            return Err(SdkError::Routing(
+                "junctions require a materializer that handles junctions".into(),
+            ));
+        }
+        let mut consumed = BTreeSet::new();
+        let mut consume = |reference: &Reference| -> Result<(), SdkError> {
+            if !reference.is_builtin() && builtin_materializer(reference).is_none() {
+                let hit = self
+                    .lookup(
+                        &Build::new(),
+                        definition_id(&reference.definition),
+                        &reference.params,
+                    )?
+                    .ok_or_else(|| {
+                        SdkError::Routing(format!("{} is not realized", reference.definition))
+                    })?;
+                consumed.insert(hit.id);
+            }
+            Ok(())
+        };
+        consume(materializer)?;
+        let builtin = builtin_materializer(materializer).is_some();
+        let mut ports = std::collections::HashMap::new();
+        let mut resolved = Vec::new();
+        for terminal in graph
+            .edges
+            .iter()
+            .flat_map(|edge| [&edge.from, &edge.to])
+            .filter_map(|endpoint| endpoint.port())
+        {
+            if ports.contains_key(terminal) {
+                continue;
+            }
+            let port = self.module_port(module, terminal)?.ok_or_else(|| {
+                SdkError::Routing(format!("route endpoint {terminal:?} is not realized"))
+            })?;
+            let profile = self
+                .resolve_cross_section(&port.cross_section)?
+                .ok_or_else(|| SdkError::Routing("cross-section is not realized".into()))?;
+            consume(&port.cross_section)?;
+            resolved.push((profile, port.cross_section.clone()));
+            ports.insert(terminal.clone(), port);
+        }
+        if resolved.is_empty() {
+            return Err(SdkError::Routing("route has no profile".into()));
+        }
+        // The built-in sweeps one profile, so its ends must unify. A declared
+        // materializer validates its own ends at realization; its profile is only the junction/fallback cross-section.
+        let (profile, profile_reference) = match unify_route_profile(&resolved, builtin) {
+            Some(unified) => unified,
+            None if !builtin => {
+                unify_route_profile(&resolved, true).unwrap_or_else(|| resolved[0].clone())
+            }
+            None => {
+                return Err(SdkError::Routing(
+                    "incompatible route cross-sections".into(),
+                ))
+            }
+        };
+        let end = |endpoint: &gdsf_types::routing_graph::Endpoint| -> Reference {
+            endpoint
+                .port()
+                .and_then(|terminal| ports.get(terminal))
+                .map_or_else(
+                    || profile_reference.clone(),
+                    |port| port.cross_section.clone(),
+                )
+        };
+        let ends = graph
+            .edges
+            .iter()
+            .map(|edge| [end(&edge.from), end(&edge.to)])
+            .collect();
+        // Endpoint revisions invalidate the result even if their ports happen to stay put.
+        for terminal in ports.keys() {
+            if let Terminal::Port { instance, .. } = terminal {
+                if let Some(instance) = module
+                    .body
+                    .instances
+                    .iter()
+                    .find(|item| &item.name == instance)
+                {
+                    if let Some(hit) = self.lookup_layout(instance.definition, &instance.params)? {
+                        consumed.insert(hit.id);
+                    }
+                }
+            }
+        }
+        let anchors = |port: &Terminal| ports.get(port).map(|port| (port.position, port.angle));
+        graph
+            .validate_geometry(&anchors)
+            .map_err(SdkError::Routing)?;
+        let spines = (0..graph.edges.len())
+            .map(|i| {
+                graph
+                    .spine(i, &anchors)
+                    .ok_or_else(|| SdkError::Routing("unresolved route spine".into()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(RouteMaterializationRequest {
+            spines,
+            config,
+            units: match self.units() {
+                Ok(units) => units,
+                Err(SdkError::Db(DbError::MissingUnits)) => Units::default(),
+                Err(error) => return Err(error),
+            },
+            context: self.current.context,
+            profile,
+            profile_reference,
+            ends,
+            consumed: consumed.into_iter().collect(),
+            is_builtin: builtin || materializer.is_builtin(),
+        })
+    }
+
+    /// A current route result, including its original polygons and references.
+    pub fn route_materialization(
+        &self,
+        request: &RouteMaterializationRequest,
+    ) -> Result<Option<Hit>, SdkError> {
+        let hit = self.lookup(&Build::new(), meta().id, &request.params())?;
+        if let Some(hit) = &hit {
+            if hit.artifact.revision != meta().code_hash || hit.cell.is_none() {
+                return Ok(None);
+            }
+            let mut pending = hit.artifact.consumed.clone();
+            let mut seen = BTreeSet::new();
+            while let Some(key) = pending.pop() {
+                if !seen.insert(key) {
+                    continue;
+                }
+                let Some(artifact) = self.artifact(key)? else {
+                    return Ok(None);
+                };
+                if !self.is_current(&artifact)? {
+                    return Ok(None);
+                }
+                if artifact.payload == Payload::Cell {
+                    let Some(definition) = self.definition(artifact.factory)? else {
+                        return Ok(None);
+                    };
+                    if self.cell(&cell_name(&definition.name, key))?.is_none() {
+                        return Ok(None);
+                    }
+                }
+                pending.extend(artifact.consumed);
+            }
+            let mut cells = vec![hit.cell.clone().unwrap()];
+            let mut seen = BTreeSet::new();
+            while let Some(cell) = cells.pop() {
+                if !seen.insert(cell.name.clone()) {
+                    continue;
+                }
+                for element in cell.elements {
+                    let name = match element {
+                        Element::Sref(s) => s.sname,
+                        Element::Aref(a) => a.sname,
+                        _ => continue,
+                    };
+                    let Some(child) = self.cell(&name)? else {
+                        return Ok(None);
+                    };
+                    cells.push(child);
+                }
+            }
+        }
+        Ok(hit)
+    }
+}
+
+impl Project {
+    /// Publish an independent route result. Polygon sweeps are produced here;
+    /// component routes supply the placements returned by their real materializer.
+    pub fn store_route_materialization(
+        &self,
+        request: &RouteMaterializationRequest,
+        component_elements: Vec<Element>,
+    ) -> Result<CellKey, SdkError> {
+        self.register(&[meta()])?;
+        let session = self.session()?;
+        if request.context != session.current.context {
+            return Err(SdkError::Routing(
+                "route context changed during materialization".into(),
+            ));
+        }
+        if let Some(hit) = session.route_materialization(request)? {
+            return Ok(hit.id);
+        }
+        for key in &request.consumed {
+            let artifact = session
+                .artifact(*key)?
+                .ok_or_else(|| SdkError::ForeignReference(format!("artifact {:016x}", key.0)))?;
+            if !session.is_current(&artifact)? {
+                return Err(SdkError::Routing(
+                    "route inputs changed during materialization".into(),
+                ));
+            }
+        }
+        let mut elements = if request.polygons() {
+            request
+                .spines
+                .iter()
+                .flat_map(|spine| {
+                    extrude(
+                        spine,
+                        &request.profile,
+                        None,
+                        &[],
+                        &[],
+                        &[],
+                        None,
+                        None,
+                        &[],
+                        None,
+                    )
+                    .elements
+                })
+                .collect()
+        } else {
+            component_elements
+        };
+        if request.polygons() {
+            boolean::merge_elements(&mut elements, None);
+        }
+        if elements.is_empty() {
+            return Err(SdkError::Routing(
+                "materialization produced no geometry".into(),
+            ));
+        }
+        let cell = Cell {
+            id: CellId::new(0),
+            name: FACTORY.into(),
+            timestamps: [0; 12],
+            elements,
+            ports: vec![],
+            info: Default::default(),
+            bbox: Bbox::EMPTY,
+        };
+        // Resolve only this result's closure; an unrelated broken cell must not
+        // prevent a route from materializing.
+        let mut library = vec![cell];
+        let mut indices = BTreeMap::from([(FACTORY.to_owned(), CellId::new(0))]);
+        let mut index = 0;
+        while index < library.len() {
+            let names: Vec<_> = library[index]
+                .elements
+                .iter()
+                .filter_map(|element| match element {
+                    Element::Sref(s) => Some(s.sname.clone()),
+                    Element::Aref(a) => Some(a.sname.clone()),
+                    _ => None,
+                })
+                .collect();
+            for name in names {
+                if indices.contains_key(&name) {
+                    continue;
+                }
+                let mut child = session
+                    .cell(&name)?
+                    .ok_or_else(|| SdkError::ForeignReference(name.clone()))?;
+                child.id = CellId::new(library.len() as u32);
+                indices.insert(name, child.id);
+                library.push(child);
+            }
+            index += 1;
+        }
+        for cell in &mut library {
+            for element in &mut cell.elements {
+                match element {
+                    Element::Sref(s) => s.target = indices.get(&s.sname).copied(),
+                    Element::Aref(a) => a.target = indices.get(&a.sname).copied(),
+                    _ => {}
+                }
+            }
+        }
+        gdsf_types::ingest::compute_bboxes(&mut library)?;
+        let cell = library.remove(0);
+        let mut build = Build::new();
+        let key = session.stage(
+            &mut build,
+            &meta(),
+            &request.params(),
+            Output::Cell(cell),
+            &request.consumed,
+            &Default::default(),
+        )?;
+        drop(session);
+        self.publish(&build)?;
+        Ok(key)
+    }
+}

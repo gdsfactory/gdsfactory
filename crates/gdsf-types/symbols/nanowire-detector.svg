@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" data-label="Superconducting nanowire detector" data-category="Analog" data-port-domain="electrical">
+  <path stroke="black" stroke-width="1" fill="none" d="M0 60 H40 V40 H70 V120 H100 V40 H130 V120 H160 V40 H190 V100 H240 M90 10 L110 30 M102 18 L110 30 L98 22 M130 10 L150 30 M142 18 L150 30 L138 22"/>
+  <g class="ports">
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e1" data-domain="electrical" x1="0" y1="60" x2="-8" y2="60"/>
+    <line stroke="black" stroke-width="1" fill="none" class="port" data-name="e2" data-domain="electrical" x1="240" y1="100" x2="248" y2="100"/>
+  </g>
+</svg>

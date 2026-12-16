@@ -1,0 +1,38 @@
+
+instances:
+  t:
+    component: pad
+    settings:
+      port_orientations:
+        - 270
+      port_orientation: null
+      port_type: electrical
+    array:
+      columns: 3
+      column_pitch: 150
+  b:
+    component: pad
+    settings:
+      port_orientations:
+        - 90
+      port_orientation: null
+      port_type: electrical
+    array:
+      columns: 3
+      column_pitch: 150
+
+placements:
+  t:
+    x: 500
+    y: 900
+
+routes:
+  electrical:
+    settings:
+      start_straight_length: 150
+      end_straight_length: 150
+      cross_section: metal_routing
+      allow_width_mismatch: True
+      sort_ports: True
+    links:
+      t<0-2.0>,e1: b<2-0.0>,e1

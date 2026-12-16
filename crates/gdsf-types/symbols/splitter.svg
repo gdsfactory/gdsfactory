@@ -1,0 +1,10 @@
+<svg data-port-domain="optical" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-label="Splitter" data-category="Photonics">
+  <!-- 1x2 splitter: a Y-junction, one input splitting into two outputs. -->
+  <path stroke-width="1" stroke="black" d="M0,40 C40,40 60,30 120,30" fill="none"/>
+  <path stroke-width="1" stroke="black" d="M0,40 C40,40 60,50 120,50" fill="none"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="0" y1="40" x2="-8" y2="40" data-name="in"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="30" x2="128" y2="30" data-name="out0"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" x1="120" y1="50" x2="128" y2="50" data-name="out1"/>
+  </g>
+</svg>

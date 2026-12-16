@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" data-port-domain="optical" data-label="Paired-bend coupler" data-category="Photonics">
+  <path stroke-width="1" stroke="black" fill="none" d="M0 60 H45 Q95 60 95 10 V0"/>
+  <path stroke-width="1" stroke="black" fill="none" d="M0 50 H45 Q85 50 85 10 V0"/>
+  <g class="ports">
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="0" y1="60" x2="-8" y2="60"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="0" y1="50" x2="-8" y2="50"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="85" y1="0" x2="85" y2="-8"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="95" y1="0" x2="95" y2="-8"/>
+  </g>
+</svg>

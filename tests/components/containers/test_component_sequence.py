@@ -1,6 +1,5 @@
-import pytest
-
 import gdsfactory as gf
+import pytest
 from gdsfactory.components.containers.component_sequence import (
     SequenceGenerator,
     _flip_ref,

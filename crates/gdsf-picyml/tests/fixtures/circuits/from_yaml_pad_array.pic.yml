@@ -1,0 +1,8 @@
+
+name: pad_array
+instances:
+    pad_array:
+      component: pad
+      columns: 3
+      column_pitch: 200
+

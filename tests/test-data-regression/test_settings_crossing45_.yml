@@ -1,11 +1,10 @@
-info:
-  bezier_length: 42.086
-  min_bend_radius: 44.314
-name: crossing45_gdsfactorypcomponentspwaveguidespcrossing_wa_631c2603
+info: {}
+name: crossing45_Ccrossing_PS40_D0_A0p08_N101_CSstrip_CSBstrip
 settings:
   alpha: 0.08
   cross_section: strip
   cross_section_bends: strip
   crossing: crossing
+  dx: 0
   npoints: 101
   port_spacing: 40

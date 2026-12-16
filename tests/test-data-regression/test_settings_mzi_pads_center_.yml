@@ -1,5 +1,5 @@
 info: {}
-name: mzi_pads_center_gdsfactorypcomponentspmzispmzi_pads_cen_0cb9c201
+name: mzi_pads_center_PTstraight_heater_metal_PBstraight_heater_metal_Mmzi_Ppad_small_LX500_LY40_MSTtop_r_e2_MGTtop_l_e2_MSBbot_l_e2_MGBbot_r_e2_PSBe1_1_1_PSTe3_1_3_PGBe4_1_2_PGTe2_1_2_DL40_CSstrip_CSMmetal_routing_PP100_ATFalse
 settings:
   auto_taper: false
   cross_section: strip
@@ -15,7 +15,7 @@ settings:
   pad: pad_small
   pad_gnd_bot: e4_1_2
   pad_gnd_top: e2_1_2
-  pad_pitch: pad_pitch
+  pad_pitch: 100
   pad_sig_bot: e1_1_1
   pad_sig_top: e3_1_3
   ps_bot: straight_heater_metal

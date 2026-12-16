@@ -1,7 +1,8 @@
 info: {}
-name: splitter_tree_gdsfactorypcomponentspcontainerspsplitter_b6d59c93
+name: splitter_tree_Cmmi1x2_N4_S90_50_BSbend_s_BSX0_CSstrip
 settings:
   bend_s: bend_s
+  bend_s_xsize: 0
   coupler: mmi1x2
   cross_section: strip
   noutputs: 4

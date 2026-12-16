@@ -1,0 +1,16 @@
+[package]
+name = "gdsf-rdb"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_rdb"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Reading an `.lyrdb` report back (the writer is ours; the reader parses a
+# remote DRC service's export).
+roxmltree = "0.21"
