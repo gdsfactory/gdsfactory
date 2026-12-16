@@ -26,7 +26,13 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. `boolean::sized` is a separate grid sizing operation. It merges
+  contours before sizing, clips extended tangents at a multiple of the
+  absolute distance (modes 0–5: 0, √2−1, 1, √2+1, 10, 100), snaps to
+  database units and resolves self-crossings by positive winding within
+  each polygon before combining results. Otherwise an inverted miter
+  could cut an unrelated island. The existing `buffer` uses a limited
+  miter and is independent of these modes.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
