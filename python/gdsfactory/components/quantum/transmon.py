@@ -56,7 +56,7 @@ def transmon(
         layer_junction=layer_junction,
         layer_island=layer_island,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 
@@ -104,5 +104,5 @@ def transmon_circular(
         layer_island=layer_island,
         port_type=port_type,
         circle="circle",
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

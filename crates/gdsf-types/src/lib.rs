@@ -17,6 +17,8 @@ pub mod boolean;
 pub mod bus;
 pub mod check;
 pub mod circuit;
+mod contours;
+pub use contours::{Contour, Contours};
 pub mod conventions;
 pub mod cross_section;
 mod profile;
@@ -49,8 +51,8 @@ pub mod tech;
 pub mod transform;
 
 pub use artifact::{
-    call_key, flatten_inputs, Artifact, FactoryRecord, FileInput, NameBinding, Payload,
-    RecordedCircuit, Revisions,
+    call_key, flatten_inputs, Artifact, FactoryKind, FactoryRecord, FileInput, NameBinding,
+    Payload, RecordedCircuit, Revisions,
 };
 pub use bbox::Bbox;
 pub use bus::{

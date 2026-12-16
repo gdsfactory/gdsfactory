@@ -245,11 +245,10 @@ pub(crate) fn assemble(
     metadata: HashMap<String, (Info, Vec<Port>)>,
     cells: Vec<(String, [i16; 12], Vec<Element>)>,
 ) -> Result<Library, IngestError> {
-    let mut cells: Vec<Cell> = cells
+    let cells = cells
         .into_iter()
-        .enumerate()
-        .map(|(index, (name, timestamps, elements))| Cell {
-            id: CellId::new(u32::try_from(index).expect("cell count fits u32")),
+        .map(|(name, timestamps, elements)| Cell {
+            id: CellId::new(0),
             name,
             timestamps,
             elements,
@@ -259,8 +258,36 @@ pub(crate) fn assemble(
         })
         .collect();
 
+    assemble_cells(header, metadata, cells)
+}
+
+/// Assemble a component hierarchy addressed by name, without a file round trip.
+/// Store IDs and unresolved references are not indices in this new arena.
+///
+/// # Errors
+/// Duplicate names, missing children and cycles are refused as in file ingest.
+pub fn component_library(cells: Vec<Cell>, units: Units) -> Result<Library, IngestError> {
+    let header = LibraryHeader {
+        version: 600,
+        name: "library".to_owned(),
+        timestamps: [0; 12],
+        units,
+        reflibs: None,
+        fonts: None,
+        attrtable: None,
+        generations: None,
+    };
+    assemble_cells(header, HashMap::new(), cells)
+}
+
+fn assemble_cells(
+    header: LibraryHeader,
+    metadata: HashMap<String, (Info, Vec<Port>)>,
+    mut cells: Vec<Cell>,
+) -> Result<Library, IngestError> {
     let mut by_name: HashMap<String, CellId> = HashMap::with_capacity(cells.len());
-    for cell in &cells {
+    for (index, cell) in cells.iter_mut().enumerate() {
+        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
         if by_name.insert(cell.name.clone(), cell.id).is_some() {
             return Err(IngestError::DuplicateCell(cell.name.clone()));
         }
@@ -358,12 +385,11 @@ fn convert_strans(strans: &parser::Strans) -> Strans {
 fn convert_element(element: parser::Element<'_>) -> Element {
     match element {
         parser::Element::Boundary(boundary) => Element::Boundary(Boundary {
-            exact: None,
             elflags: boundary.elflags,
             plex: boundary.plex,
             layer: boundary.layer,
             datatype: boundary.datatype,
-            xy: coords(&boundary.xy),
+            geometry: coords(&boundary.xy).into(),
             props: Vec::new(),
         }),
         parser::Element::Path(path) => Element::Path(Path {
@@ -477,7 +503,7 @@ fn cell_bbox(
     let mut bbox = Bbox::EMPTY;
     for element in &cells[index].elements {
         match element {
-            Element::Boundary(boundary) => include_xy(&mut bbox, &boundary.xy),
+            Element::Boundary(boundary) => include_xy(&mut bbox, boundary.geometry.exterior().xy),
             Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
             Element::Node(node) => include_xy(&mut bbox, &node.xy),
             Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),

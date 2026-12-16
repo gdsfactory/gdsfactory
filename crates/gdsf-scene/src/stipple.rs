@@ -19,7 +19,7 @@ const CAP: usize = 6000;
 /// pixels). Each segment is a pair of endpoints.
 #[must_use]
 pub fn segments(stipple: Stipple, polygon: &[[f32; 2]]) -> Vec<[[f32; 2]; 2]> {
-    segments_with_spacing(stipple, polygon, SPACING)
+    segments_with_spacing(stipple, polygon, &[], SPACING)
 }
 
 /// Like [`segments`], but **coarsening** the pattern for a polygon so large
@@ -29,7 +29,16 @@ pub fn segments(stipple: Stipple, polygon: &[[f32; 2]]) -> Vec<[[f32; 2]; 2]> {
 /// it.
 #[must_use]
 pub fn segments_fitted(stipple: Stipple, polygon: &[[f32; 2]]) -> Vec<[[f32; 2]; 2]> {
-    segments_with_spacing(stipple, polygon, spacing_for(stipple, polygon))
+    segments_with_holes(stipple, polygon, &[])
+}
+
+/// Clip stipple lines at both the exterior and the interior contours.
+pub fn segments_with_holes(
+    stipple: Stipple,
+    polygon: &[[f32; 2]],
+    holes: &[Vec<[f32; 2]>],
+) -> Vec<[[f32; 2]; 2]> {
+    segments_with_spacing(stipple, polygon, holes, spacing_for(stipple, polygon))
 }
 
 /// The base spacing [`segments_fitted`] uses for `polygon`: [`SPACING`], or
@@ -71,6 +80,7 @@ pub fn spacing_for(stipple: Stipple, polygon: &[[f32; 2]]) -> f32 {
 fn segments_with_spacing(
     stipple: Stipple,
     polygon: &[[f32; 2]],
+    holes: &[Vec<[f32; 2]>],
     spacing: f32,
 ) -> Vec<[[f32; 2]; 2]> {
     let mut out = Vec::new();
@@ -80,28 +90,34 @@ fn segments_with_spacing(
     match stipple {
         Stipple::Solid | Stipple::Clear => {}
         Stipple::Grid => {
-            line_family(polygon, 0.0, spacing, &mut out);
-            line_family(polygon, 90.0, spacing, &mut out);
+            line_family(polygon, holes, 0.0, spacing, &mut out);
+            line_family(polygon, holes, 90.0, spacing, &mut out);
         }
-        Stipple::Diagonal => line_family(polygon, 45.0, spacing, &mut out),
+        Stipple::Diagonal => line_family(polygon, holes, 45.0, spacing, &mut out),
         Stipple::Diagonals => {
-            line_family(polygon, 45.0, spacing, &mut out);
-            line_family(polygon, 135.0, spacing, &mut out);
+            line_family(polygon, holes, 45.0, spacing, &mut out);
+            line_family(polygon, holes, 135.0, spacing, &mut out);
         }
         Stipple::CrossHatch => {
-            line_family(polygon, 0.0, spacing, &mut out);
-            line_family(polygon, 90.0, spacing, &mut out);
-            line_family(polygon, 45.0, spacing, &mut out);
-            line_family(polygon, 135.0, spacing, &mut out);
+            line_family(polygon, holes, 0.0, spacing, &mut out);
+            line_family(polygon, holes, 90.0, spacing, &mut out);
+            line_family(polygon, holes, 45.0, spacing, &mut out);
+            line_family(polygon, holes, 135.0, spacing, &mut out);
         }
-        Stipple::Dots => dots(polygon, spacing, DOT, &mut out),
-        Stipple::Spray => dots(polygon, spacing * 2.0, DOT, &mut out),
+        Stipple::Dots => dots(polygon, holes, spacing, DOT, &mut out),
+        Stipple::Spray => dots(polygon, holes, spacing * 2.0, DOT, &mut out),
     }
     out
 }
 
 /// Adds one family of parallel lines at `angle_deg`, clipped to `polygon`.
-fn line_family(polygon: &[[f32; 2]], angle_deg: f32, spacing: f32, out: &mut Vec<[[f32; 2]; 2]>) {
+fn line_family(
+    polygon: &[[f32; 2]],
+    holes: &[Vec<[f32; 2]>],
+    angle_deg: f32,
+    spacing: f32,
+    out: &mut Vec<[[f32; 2]; 2]>,
+) {
     let (sin, cos) = angle_deg.to_radians().sin_cos();
     let along = [cos, sin];
     let normal = [-sin, cos];
@@ -115,19 +131,21 @@ fn line_family(polygon: &[[f32; 2]], angle_deg: f32, spacing: f32, out: &mut Vec
         // Where the line n.offset crosses each polygon edge, as a parameter
         // along the line's direction. Edges wrap, so the polygon is closed.
         let mut crossings: Vec<f32> = Vec::new();
-        for i in 0..polygon.len() {
-            let a = polygon[i];
-            let b = polygon[(i + 1) % polygon.len()];
-            let da = a[0] * normal[0] + a[1] * normal[1];
-            let db = b[0] * normal[0] + b[1] * normal[1];
-            let denom = db - da;
-            if denom.abs() < 1e-6 {
-                continue;
-            }
-            let s = (offset - da) / denom;
-            if (0.0..=1.0).contains(&s) {
-                let point = [a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])];
-                crossings.push(point[0] * along[0] + point[1] * along[1]);
+        for polygon in std::iter::once(polygon).chain(holes.iter().map(Vec::as_slice)) {
+            for i in 0..polygon.len() {
+                let a = polygon[i];
+                let b = polygon[(i + 1) % polygon.len()];
+                let da = a[0] * normal[0] + a[1] * normal[1];
+                let db = b[0] * normal[0] + b[1] * normal[1];
+                let denom = db - da;
+                if denom.abs() < 1e-6 {
+                    continue;
+                }
+                let s = (offset - da) / denom;
+                if (0.0..=1.0).contains(&s) {
+                    let point = [a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])];
+                    crossings.push(point[0] * along[0] + point[1] * along[1]);
+                }
             }
         }
         crossings.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -153,7 +171,13 @@ fn line_family(polygon: &[[f32; 2]], angle_deg: f32, spacing: f32, out: &mut Vec
 }
 
 /// Adds a brick grid of short dots whose centre lies inside `polygon`.
-fn dots(polygon: &[[f32; 2]], spacing: f32, size: f32, out: &mut Vec<[[f32; 2]; 2]>) {
+fn dots(
+    polygon: &[[f32; 2]],
+    holes: &[Vec<[f32; 2]>],
+    spacing: f32,
+    size: f32,
+    out: &mut Vec<[[f32; 2]; 2]>,
+) {
     let (min_x, max_x, min_y, max_y) = bbox(polygon);
     let mut row = 0i32;
     let mut y = (min_y / spacing).floor() * spacing;
@@ -164,7 +188,9 @@ fn dots(polygon: &[[f32; 2]], spacing: f32, size: f32, out: &mut Vec<[[f32; 2]; 
             if out.len() >= CAP {
                 return;
             }
-            if point_in_polygon([x, y], polygon) {
+            if point_in_polygon([x, y], polygon)
+                && !holes.iter().any(|h| point_in_polygon([x, y], h))
+            {
                 out.push([[x - size / 2.0, y], [x + size / 2.0, y]]);
             }
             x += spacing;

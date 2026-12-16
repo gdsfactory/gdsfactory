@@ -512,12 +512,11 @@ pub fn extrude(
         xy.push(far[0][0].round() as i32);
         xy.push(far[0][1].round() as i32);
         elements.push(Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: band.layer,
             datatype: band.datatype,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         }));
     }
@@ -777,7 +776,7 @@ mod tests {
 
     fn band_polygon(extrusion: &Extrusion) -> &[i32] {
         match &extrusion.elements[0] {
-            Element::Boundary(boundary) => &boundary.xy,
+            Element::Boundary(boundary) => boundary.geometry.exterior().xy,
             _ => panic!("expected a boundary"),
         }
     }
@@ -1006,7 +1005,7 @@ mod tests {
             None,
         );
         let points = |extrusion: &Extrusion| match &extrusion.elements[0] {
-            Element::Boundary(boundary) => boundary.xy.len(),
+            Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
             _ => panic!("expected a boundary"),
         };
         assert!(
@@ -1036,7 +1035,7 @@ mod tests {
                 None,
             );
             match &extrusion.elements[0] {
-                Element::Boundary(boundary) => boundary.xy.len(),
+                Element::Boundary(boundary) => boundary.geometry.exterior().xy.len(),
                 _ => panic!("expected a boundary"),
             }
         };

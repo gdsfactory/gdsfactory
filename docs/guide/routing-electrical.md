@@ -1,32 +1,22 @@
 # Electrical routing
 
-A metal trace carrying a low-speed DC signal does not need a smooth bend: it can
-turn a sharp corner, which is cheaper to draw and perfectly adequate for the
-signal. gdsfactory10 routes electrical ports with the same bundle router it uses for
-optical ones, but it joins them with `wire_corner` — a right-angle corner —
-instead of a sequence of Euler bends.
-
-The router lives under `gf.routing`. For one pair of ports use
-`route_bundle_electrical`; for a group of ports pass the groups and it spaces the
-traces so they do not collide. Both take a cross-section that carries the trace's
-width and layer, and both attach the placed corners and straights to the
-component as ordinary references.
+A metal trace carrying a low-speed DC signal can turn a sharp corner.
+`gf.routing.route_bundle_electrical` connects one pair of ports or a whole
+bundle. It draws each trace as a single metal polygon with mitered corners.
 
 The blocks on this page run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 
 ## Electrical cross-sections and ports
 
-An electrical cross-section is still a `CrossSection`, but its layer is a metal
-and its width is usually coarse. `metal_routing`, the default for electrical
-routing, is 10 µm wide on layer `(49, 0)`. A port built with it is an electrical
-port.
+An electrical cross-section supplies the layer and width of the trace.
+Here we use `metal_routing`, which is 10 µm wide on layer `(49, 0)`.
 
 ```gdsf
 import gdsfactory as gf
 
 xs = gf.get_cross_section("metal_routing")
-print(f"width: {xs.width} um on layer {xs.layer}")
+print(f"width: {xs.width} µm on layer {xs.layer}")
 
 port = gf.Port(
     "e1", center=(0, 0), orientation=0, cross_section=xs, port_type="electrical"
@@ -38,16 +28,16 @@ A cross-section can be built inline from a list of bands: each band is a layer, 
 start offset and an end offset relative to the centre line.
 
 ```gdsf
-my_metal = gf.CrossSection("my_metal", bands=[((49, 0), -5, 5)])
-print(f"width: {my_metal.width} um on layer {my_metal.layer}")
+my_metal = gf.CrossSection("my_metal", bands=[((49, 0), -5, 5)], domain="electrical")
+print(f"width: {my_metal.width} µm on layer {my_metal.layer}")
 ```
 
 ## Between two pads
 
-A pad array exposes an `e11` port at the end of its first column. Place two of
-them facing each other and `route_bundle_electrical` joins the ports with a
-right-angle corner and a straight. `start_straight_length` runs a straight out of
-each port before the turn.
+Place two pad arrays facing each other and connect the first port (`e11`)
+of each array. The horizontal offset makes the trace turn twice.
+`start_straight_length=20` keeps it straight for at least 20 µm as it leaves
+the top pad.
 
 ```gdsf
 c = gf.Component("pad_pair")
@@ -65,18 +55,17 @@ routes = gf.routing.route_bundle_electrical(
 c.plot()
 ```
 
-The returned routes are the backbones: the polyline each trace followed. A
-route's length is reported in database units (nanometres), like every other
-distance the SDK measures.
+Each returned `Route` describes the **backbone** of one trace. `route.points`
+gives the vertices of this polyline in microns (µm). The distances between
+consecutive vertices add up to `route.length`, here 170 µm.
 
 ```gdsf
-r = routes[0]
-print(f"backbone: {r.length:.0f} dbu")
-print(f"vertices: {r.points.tolist()}")
+route = routes[0]
+print(f"backbone: {route.length:g} µm")
+print(f"vertices (µm): {route.points.tolist()}")
 ```
 
-Instead of a cross-section you can name the layer and width directly; the route
-then carries no profile of its own.
+You can also specify the metal layer and trace width directly.
 
 ```gdsf
 c = gf.Component("bare_trace")
@@ -116,9 +105,9 @@ print(f"{len(routes)} traces")
 
 ## 45-degree corners
 
-The standard corner is a right angle, but the general `route_bundle` router
-accepts a `bend`, so passing `wire_corner45` turns each corner in two 45-degree
-steps instead. Here the same router joins two pads on `metal_routing`.
+To place individual bends and straights, use the general `route_bundle`
+router. Here `bend="wire_corner45"` gives each right-angle turn a 45-degree
+chamfer.
 
 ```gdsf
 c = gf.Component("corner45")
@@ -182,7 +171,7 @@ cc.plot()
 
 ## Next
 
-- [Routing](routing.md) — the same routers for optical ports, with smooth bends.
+- [Routing](routing.md) — connect optical ports with smooth bends.
 - [Paths and cross-sections](paths.md) — the profile an electrical trace carries.
 - [The migration guide](../migration/index.md) — how gdsfactory9's electrical
   routing names map to gdsfactory10's, and what is deliberately different.

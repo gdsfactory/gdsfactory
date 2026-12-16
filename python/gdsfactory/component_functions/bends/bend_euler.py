@@ -58,6 +58,7 @@ def _bend_euler(
         }
     geometry.sweep(c, points, cross_section, 0, angle, extra_ports=extra)
     c.info["length"] = geometry.path_length(points)
+    c.info["radius"] = float(radius)
     return c
 
 

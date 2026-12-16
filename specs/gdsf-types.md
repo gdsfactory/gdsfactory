@@ -22,11 +22,36 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `point_in_polygon`, `port_touch`.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
-- `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
+- `contours` — each `Boundary.geometry` owns an exterior and zero or more
+  direct interiors in contiguous DBU coordinates with hole offsets. An island
+  is a separate boundary. Borrowed contours expose closed grid coordinates
+  and optional exact samples. Authored openings must be simple, strictly
+  contained and disjoint; an envelope index narrows the intersection tests.
+  Low-level file libraries retain their original walks. SDK admission resolves
+  non-simple walks independently with non-zero fill, not by nesting siblings.
+  For a retraced walk, repeated vertices close cycles. The importer removes
+  opposite bridge edges and collinear landings, accepting an owner only if
+  its openings validate and its directed boundary matches the walk. This
+  avoids quantizing wide, already integral coordinates in an overlay.
+  More general intersections still go through non-zero overlay. If the
+  overlay returns nothing, a closed grid walk is omitted only when all
+  directed edges cancel exactly; zero signed area alone is insufficient.
+- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
+  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. For a rectangle perforated by disjoint rectangular holes, a vertical
+  this. Overlay and offset operate on polygons with interiors. The
+  `boolean::projection` module converts results to single point lists for
+  the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
+  are bridged, with triangulation as a fallback. A bridge is traversed twice
+  and is not a physical edge. The grid path rounds before choosing bridges;
+  a non-integral hit on a sloped edge uses a visible vertex rather than
+  bending the edge. File and component walks check directed edge
+  multiplicities on the grid. Subdivisions, internal seams and retraced
+  bridges cancel, but an equal-area displacement is still an error. The exact path retains
+  fractional coordinates.
+  For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
@@ -339,15 +364,14 @@ declarations produce. A
   a result artifact, including unresolved references and failed factory
   calls (sorted; also part of `inputs`).
   `bindings` is the sorted, deduplicated set of short name resolutions
-  made here or by consumed artifacts. Each `NameBinding` hashes its kind,
-  the calling module (cells only) and the selected factory as a dependency key.
+  made here or by consumed artifacts. Each short `NameBinding` hashes the factory
+  kind (including an optional model engine), requested name and result:
+  empty for absence, one qualified winner or sorted tied candidates.
   A scoped profile binding hashes the PDK package prefix, requested name
   and sorted matching declarations (empty for preset fallback, one for
   success, several for ambiguity).
   A dotted lookup hashes the full name and whether it resolved.
-  A failed short cell lookup hashes its requested name and the sorted
-  candidates reported to the caller (empty for absence);
-  both `id()` and `provenance()` include these keys as well as the extra
+  Both `id()` and `provenance()` include these keys as well as the extra
   revision keys. A selection can affect the result without the factory
   ever being called.
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
@@ -784,19 +808,21 @@ them with `gdsii::writer::GdsWriter`:
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
   is not representable is a `GdsWriteError::Float`.
-- A boundary with more points than one `XY` record can carry to every reader
-  (`gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
+- A boundary with more points than `GdsWriteOptions::max_points` (by default
+  `gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
   32756-byte record, under the `0x7FFF` a reader that treats the length as a
-  signed 16-bit value takes; the format itself allows 8190) is
+  signed 16-bit value takes; configurable from 4 up to the format limit
+  `gdsii::MAX_XY_POINTS_PER_RECORD`, 8190) is
   **fractured**: written as several boundaries that each fit, each with the
   original's layer, datatype, flags and properties. `fracture` cuts the ring
   along a vertical or horizontal line through a vertex (the median or a
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
   An edge crossing the line is split at one point both sides share, rounded
-  once to the database grid, so the pieces tile the original with no gap or
-  overlap and cover its area to within that rounding. A ring no cut makes
-  smaller is left whole, and the writer then reports it as too large. Paths
+  once to the database grid. The writer checks the directed edge multiplicity
+  of the pieces against the original. If rounding changed the boundary or a
+  piece is still too large, it tries a triangulation using existing vertices
+  and refuses an uncertified result. Paths
   are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
   several `XY` records) stays an opt-in of that crate; `to_gds` does not use
   it.
@@ -847,7 +873,9 @@ boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
 are equal for a handful of test files and that the first record is a
 `HEADER`, and that a 20 000-point disk writes as pieces of at most 4094 points
 covering its area. `export.rs`'s `record_tests` asserts that no record of a
-6304-point boundary is longer than `0x7FFF`.
+6304-vertex boundary or 900-hole plate exceeds `0x7FFF`, and that
+`GdsWriteOptions::max_points` controls fracturing and rejects out-of-range
+values.
 
 ## OASIS
 

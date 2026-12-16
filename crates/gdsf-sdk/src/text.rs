@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use gdsf_fonts::Font;
-use gdsf_types::{Element, Units};
+use gdsf_types::{Contours, Element, Units};
 
 use crate::boolean;
 use crate::{Component, SdkError};
@@ -38,7 +38,7 @@ pub fn text_freetype(
 ) -> Result<Component, SdkError> {
     let font = Font::new(font_bytes.to_vec())?;
     let glyphs = font.text(text, size)?;
-    let mut placed: Vec<(usize, Vec<Ring>)> = Vec::with_capacity(glyphs.len());
+    let mut placed: Vec<(usize, Vec<Contours>)> = Vec::with_capacity(glyphs.len());
     for glyph in &glyphs {
         placed.push((glyph.line, cut_holes(&glyph.polygons, layer, units)?));
     }
@@ -47,7 +47,7 @@ pub fn text_freetype(
     let mut result = Component::new("text_freetype");
     for (_, rings) in &placed {
         for ring in rings {
-            result.add_polygon(layer, ring);
+            result.add_contours(layer, ring.clone());
         }
     }
     Ok(result)
@@ -55,11 +55,11 @@ pub fn text_freetype(
 
 /// gdsfactory's per-line `justify`, on the database-unit rings: `"left"` sets a
 /// line's maximum x to 0, `"right"` its minimum x to 0, `"center"` centers it.
-fn align(placed: &mut [(usize, Vec<Ring>)], justify: Justify) {
+fn align(placed: &mut [(usize, Vec<Contours>)], justify: Justify) {
     let mut bounds: BTreeMap<usize, (i32, i32)> = BTreeMap::new();
     for (line, rings) in placed.iter() {
         for ring in rings {
-            for [x, _] in ring {
+            for [x, _] in ring.exterior().points() {
                 let entry = bounds.entry(*line).or_insert((*x, *x));
                 entry.0 = entry.0.min(*x);
                 entry.1 = entry.1.max(*x);
@@ -79,9 +79,7 @@ fn align(placed: &mut [(usize, Vec<Ring>)], justify: Justify) {
             continue;
         }
         for ring in rings {
-            for point in ring.iter_mut() {
-                point[0] += shift;
-            }
+            *ring = ring.transform(|[x, y]| [x + f64::from(shift), y]);
         }
     }
 }
@@ -91,7 +89,7 @@ fn cut_holes(
     polygons: &[Vec<[f64; 2]>],
     layer: Layer,
     units: Units,
-) -> Result<Vec<Ring>, SdkError> {
+) -> Result<Vec<Contours>, SdkError> {
     // gdsfactory fills the winding of the largest contour; the other winding is
     // a hole (TrueType's outer contour is one orientation, PostScript the other).
     let outer = polygons
@@ -117,25 +115,15 @@ fn cut_holes(
     Ok(rings(&cut))
 }
 
-/// The difference result's boundaries as open rings.
-fn rings(component: &Component) -> Vec<Ring> {
-    let mut out = Vec::new();
-    for element in component.elements() {
-        if let Element::Boundary(boundary) = element {
-            let mut ring: Ring = boundary
-                .xy
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|pair| [pair[0], pair[1]])
-                .collect();
-            if ring.len() > 1 && ring.first() == ring.last() {
-                ring.pop();
-            }
-            out.push(ring);
-        }
-    }
-    out
+fn rings(component: &Component) -> Vec<Contours> {
+    component
+        .elements()
+        .iter()
+        .filter_map(|e| match e {
+            Element::Boundary(b) => Some(b.geometry.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// A closed polygon as an open database-unit ring (dropping a repeated close).

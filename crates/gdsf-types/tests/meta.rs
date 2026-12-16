@@ -9,12 +9,11 @@ use gdsf_types::{
 
 fn boundary() -> Element {
     Element::Boundary(Boundary {
-        exact: None,
         elflags: None,
         plex: None,
         layer: 1,
         datatype: 0,
-        xy: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0],
+        geometry: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0].into(),
         props: Vec::new(),
     })
 }

@@ -95,10 +95,17 @@ def _same_profile(from_: gt.CrossSectionSpec, to: gt.CrossSectionSpec) -> bool:
 
 
 def _declared_radius(bend: Component) -> float | None:
-    """A square wire corner accepts radius for compatibility but ignores it."""
+    """The radius a built bend reports, else the one it was called with.
+
+    A bend called with `radius=None` (the profile's radius, gdsfactory 9's
+    convention) has no radius argument, but its `info["radius"]` says what it
+    drew, as gdsfactory 9's bends record it. A square wire corner accepts
+    radius for compatibility but ignores it.
+    """
     if bend.function_name == "wire_corner":
         return None
-    return bend.settings.get("radius", None)
+    reported = dict(bend.info).get("radius")
+    return reported if reported is not None else bend.settings.get("radius", None)
 
 
 def _default_radius(
@@ -552,8 +559,8 @@ def _own_shapes_cell(component: _gdsf.Component) -> str | None:
     shapes = Component(f"{component.name}.shapes")
     found = False
     for layer in component.layer_pairs():
-        for points in component.polygons(layer):
-            shapes.add_polygon(points, layer)
+        if component.polygon_contours(layer):
+            shapes._copy_polygons_from(component, layer, layer)
             found = True
         for width, points in component.paths(layer):
             shapes.add_path(layer, width, points)

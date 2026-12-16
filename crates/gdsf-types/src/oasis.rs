@@ -78,7 +78,7 @@ pub fn to_oasis_with_options(
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, OasisWriteError> {
     let renamed = rename_for_export(library, options).map_err(OasisWriteError)?;
-    let (library, options) = (&renamed.library, &renamed.options);
+    let (library, options) = (&*renamed.library, &*renamed.options);
     let mut out = Writer(Vec::new());
     out.0.extend_from_slice(MAGIC);
     // START: version, unit (grid steps per micrometre), table offsets in START
@@ -172,14 +172,25 @@ fn context_lines(
 
 fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteError> {
     let props = match element {
+        Element::Boundary(b) if b.geometry.hole_count() > 0 => {
+            for piece in crate::boolean::project_boundary(b)
+                .map_err(|err| OasisWriteError(err.to_string()))?
+            {
+                write_element(out, &piece)?;
+            }
+            return Ok(());
+        }
         Element::Boundary(b) => {
             let (layer, datatype) = (layer(b.layer)?, layer(b.datatype)?);
-            let mut ring: Vec<[i64; 2]> =
-                b.xy.as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|p| [i64::from(p[0]), i64::from(p[1])])
-                    .collect();
+            let mut ring: Vec<[i64; 2]> = b
+                .geometry
+                .exterior()
+                .xy
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| [i64::from(p[0]), i64::from(p[1])])
+                .collect();
             if ring.len() > 1 && ring.first() == ring.last() {
                 ring.pop();
             }
