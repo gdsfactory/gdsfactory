@@ -47,7 +47,8 @@ pub mod tech;
 pub mod transform;
 
 pub use artifact::{
-    call_key, flatten_inputs, Artifact, FactoryRecord, Payload, RecordedCircuit, Revisions,
+    call_key, flatten_inputs, Artifact, FactoryRecord, NameBinding, Payload, RecordedCircuit,
+    Revisions,
 };
 pub use bbox::Bbox;
 pub use bus::{

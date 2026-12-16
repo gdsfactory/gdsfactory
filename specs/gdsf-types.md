@@ -321,10 +321,19 @@ declarations produce. A
   resolves against.
 - `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
-- `Artifact { factory, revision, context, params, consumed, inputs, extra, payload, circuit }` —
+- `Artifact { factory, revision, context, params, consumed, inputs, extra, bindings, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
   process the call took implicitly. `extra` is the revisions it depends on through
   a reference that resolved to no artifact (sorted; also part of `inputs`).
+  `bindings` is the sorted, deduplicated set of short name resolutions
+  made here or by consumed artifacts. Each `NameBinding` hashes its kind,
+  the calling module (cells only) and the selected factory as a dependency key.
+  A dotted lookup hashes the full name and whether it resolved.
+  A failed short cell lookup hashes its requested name and the sorted
+  candidates reported to the caller (empty for absence);
+  both `id()` and `provenance()` include these keys as well as the extra
+  revision keys. A selection can affect the result without the factory
+  ever being called.
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
   rebuild and ignored by `id()`, so a store
   read projects it without re-running the factory; `None` for a non-cell payload
@@ -333,7 +342,8 @@ declarations produce. A
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
   two results differing only there do not share an id; `call_key()` is the
-  call it answers; `valid_for(&revisions)` holds when every recorded input is
+  call it answers; `valid_for(&revisions)` requires no name bindings (a
+  revision map alone cannot validate them) and every recorded input to be
   the fingerprint `revisions` names (a factory it does not name makes it
   invalid); `provenance()` is it as a `Provenance`.
 - `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,

@@ -270,12 +270,20 @@ converts microns to database units and back, and holds no geometry logic:
   without dropping a custom `port_type=` supplied in the same call. Changing
   the domain later clears a stale type. `info=` is the port's own metadata
   dict, outside the content address. `set_port_info` replaces that dict,
-  including any custom type. `keep_mirror` is accepted for
-  gdsfactory compatibility but not carried. A `Port` reads back `domain`,
+  including any custom type. `keep_mirror=True` retains the copied port’s
+  mirror bit unless `mirror=` explicitly overrides it. A `Port` reads back `domain`,
   `info` and `port_type` (the `info` type, else the domain name), and
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
   since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
+- `gf.c.extend_ports` extends each selected port on its own profile by default,
+  preserving its domain override, metadata and mirror bit at the new endpoint.
+  Unselected ports retain their mirror too, so a later extension of an
+  asymmetric profile keeps its bands on the same side. An explicit extension
+  or cross-section supplies its own far port. `port_type=None` selects all
+  ports when no names are specified. Explicit names select ports, not an
+  output order: each source terminal appears once in source order even
+  when selected out of sequence or more than once.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the
@@ -503,8 +511,9 @@ paths can have the same hash. Do not mutate a path while using it as a key.
 (`DEFAULT_BEND_POINTS_DISTANCE`) where gdsfactory reads the active PDK.
 `Path.extrude(cross_section)` and the module-level `extrude(p, cross_section)`
 re-model onto gdsfactory10's Rust `extrude` and return a component (the layer/width/
-function/inset arguments are not honored). The rest of `gf.path` (`euler`,
-`smooth`, `transition`, `topic`, …) is still a stub.
+function/inset arguments are not honored). `gf.path.euler` mirrors both the points and the
+exit tangent for a negative turn, so appended segments and extruded ports
+follow the same heading.
 
 ### Port selection (Python)
 
@@ -788,11 +797,24 @@ the module the reference's qualified name names (the reference is data).
   wrapper with `_gdsf.register_factory(kind, name, wrapper)` (`cell`,
   `xsection`, `materializer`); `_gdsf.factory(name, kind=None)` and
   `_gdsf.factory_names(kind=None)` read it. `_gdsf.resolve_cell_name(name,
-  process=False)` resolves a short cell name through the store (preferring the
-  calling cell's package, then the open project's, then the SDK library); with
-  `process=True` it also counts this process's unpublished declarations, and
-  `gf._resolve_cell_name` imports `gdsfactory.components` (and its subpackages)
-  between the two, the one step that stays Python. `_gdsf.resolve_cross_section_name`,
+  process=False)` searches stored factories; with `process=True` it searches
+  the union of stored factories and live declarations, deduplicated by full
+  name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
+  first, then asks for the union even on a store hit. A successful short
+  cell lookup records its calling module and winner in the build frame.
+  A failed short lookup records the absence or ambiguity observed by
+  the caller, not an intermediate miss before loading lazy categories:
+  a factory can catch the exception and cache a fallback. A dotted
+  lookup records whether the exact name exists: if it becomes available,
+  a cached leaf fallback is no longer valid, even if the leaf winner
+  has not changed.
+  A short cross-section lookup records the selected declaration, or the
+  bare name when it falls back to the library. A factory cache lookup
+  checks these choices transitively against the open
+  project, stored declarations and live wrapper names, without executing
+  the selected factory. Importing a closer declaration can therefore
+  invalidate a parent even when the previous provider has not changed.
+  `_gdsf.resolve_cross_section_name`,
   `_gdsf.resolve_cross_section(reference)` and `_gdsf.rehydrate(value)` (`gf._rehydrate`)
   are the extension's. The calling cell's module is `_gdsf.set_cell_module` /
   `_gdsf.cell_module`, set by the `@cell` wrapper around its body.
@@ -1216,8 +1238,10 @@ because a reference is an identity that keys a content hash and that
 `Component`: `component` is a callable (a `@gf.cell` function, called with the
 arguments) or a name. A name **with a dot** is a fully qualified
 `module.qualname`; a name **without one** is a short name resolved against the
-store's cell factories, and must be unique — none is a `ValueError`, several is
-a `ValueError` naming the candidates. Only factories resolve (an imported cell
+store's and interpreter's cell factories. A unique closest match by dotted
+prefix to the calling cell wins, then a unique match in the open project,
+then a unique SDK library match. No match or a remaining ambiguity raises
+`ValueError`. Only factories resolve (an imported cell
 does not), a store must be open, and the definition's module is imported the
 way `gdsf realize` imports it. A dotted name resolves in full, and a name that
 does not resolve — a `gdsfactory.`-namespaced one, say — falls back to its leaf,
@@ -1497,9 +1521,15 @@ the value, so a `None` default (optional) is not read as a parameter with no
 default (required); the body still receives `None`, since the wrapper only
 records the value, it does not strip it. A **mapping** argument records as a
 mapping (a `ParamValue::Map`, string keys) — not as the sequence
-of its keys a dict would iterate to — while a `**kwargs` bag records as a
-**sequence of its values**, so a cell is never keyed by the caller's keyword
-names.
+of its keys a dict would iterate to.
+
+`@cell`, `@xsection` and `@materializer` reject `*args` and unannotated
+`**kwargs` at declaration. Some library wrappers expose annotated `**kwargs`
+in their public signatures. Those factories still accept their explicit
+parameters, but binding rejects extra keywords before cache lookup and never
+passes an empty bag as a named argument. Variadic arguments are not in the
+store schema: allowing a body to consume them would let distinct requests
+share one realization. Use explicit parameters or a named mapping instead.
 
 An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the
@@ -1650,7 +1680,27 @@ cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
 cached bend returns without running its body; the sample bend the router builds to check its port type is built at the
-route's `radius`, so it is the bend the route places;
+route's `radius`, so it is the bend the route places. The built-in Manhattan
+materializer expects perpendicular cardinal ports with equal positive tangent
+lengths. Radius-driven bends must match the requested floorplan on the grid;
+an oversized bend (e.g. with extra stubs) raises before automatic tapers.
+For a fixed corner such as `wire_corner`, the planner reserves at least the
+measured tangent length even at radius zero. Placement aligns the intersection
+of the port tangents with the spine corner and trims each adjacent straight by
+the measured length, independent of the cell origin or extra planning clearance.
+The built-in uses the same bend planner as `place_bends_at_corners` and
+`place_bends`. It checks that the transformed exit faces along the outgoing
+leg and bounds each remaining run by the actual transformed ports. If a
+bend overruns a leg or overlaps its neighbour, the two standalone passes
+return the untouched spine; the terminal built-in raises before placement.
+On a single-profile spine the materializer aligns each straight by its
+ordered input port, not its local origin. Its two opposing cardinal ports
+must span the requested run on the grid. A single terminal is invalid; only
+a portless polygon run assumes local endpoints (0, 0) and (length, 0).
+The builtin pass plans all runs and corners before adding any of them.
+`route_single` measures auto-tapers off the destination, then attaches those
+same cells and records the real joins only after the builtin plan succeeds.
+This does not roll back arbitrary user materializers.
 `route_single_electrical`, `route_bundle`, `route_bundle_electrical` and
 `route_loopback` are the same over their own backbones; the electrical and
 fiber-array routers use kfactory's bbox-aware `route_smart` (`route_smart` in
@@ -1670,7 +1720,8 @@ materializes the whole bundle through one `gf.route` call over its port-ended
 spines (collinear interior points dropped, as `route_single` does), so the
 materializer receives the bundle as one work-list; each returned route's
 `instances` are the cells whose ports lie on its own spine. Without `config`
-each pair goes through `route_single`. A
+the same builtin plan as `route_single` validates all lanes together before
+placing any. A
 `cross_section`, or a `layer`/`width`, gives the metal polygon (a `width` or
 `route_width` given with a `cross_section` overrides its width, as gdsfactory's
 `get_cross_section(cross_section, width=route_width)`), and a route adds

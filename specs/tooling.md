@@ -43,7 +43,10 @@ manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
 without the host's mbx shim. Both macOS wheels build on Apple Silicon.
 Each native wheel is tested on its target architecture with Python 3.12 and 3.14;
 Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
-selects Blacksmith for Apple Silicon smoke tests as well.
+selects Blacksmith for Apple Silicon smoke tests as well. Pull requests build
+and smoke-test only the Linux x86_64 wheel with Python 3.12, and skip the
+Pyodide wheel and the six-wheel check; the `verify` job chooses the matrices.
+A newer push cancels an older PR or `main` run, never a tag run.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
 installs exactly the downloaded wheel and its runtime dependencies, runs
 `pip check`, and checks package location, installed/runtime versions, and a

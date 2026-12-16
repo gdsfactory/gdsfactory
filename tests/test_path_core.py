@@ -182,6 +182,14 @@ def test_dmirror() -> None:
     np.testing.assert_allclose(path.points, expected_points, atol=1e-4)
 
 
+def test_right_euler_exit_tangent() -> None:
+    path = gf.path.euler(radius=10, angle=-90, use_eff=True)
+    assert path.end_angle == 270
+    assert path.extrude("strip").ports[1].angle == 270
+    path.append(gf.path.straight(length=7))
+    np.testing.assert_allclose(path.points[-1], (10, -17))
+
+
 def test_path_append_list() -> None:
     p = gf.Path()
 
