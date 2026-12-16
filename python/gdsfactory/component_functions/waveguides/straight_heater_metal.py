@@ -79,8 +79,9 @@ def straight_heater_metal_simple(
     for port in east.ports:
         c.add_port("r_" + port.name, port=port, port_type="electrical")
     heater = core(heater_cross_section)[1]
-    # The heater stack's edge width is its y size (11 by default).
-    width1 = 11.0
+    # The taper starts at the via stack's port width, as gdsfactory9's does:
+    # a PDK's via stack may have ports narrower than its body.
+    width1 = via.ports["e1"].width
     if heater_taper_length:
         (
             c
@@ -229,9 +230,9 @@ def straight_heater_metal_undercut(
             if orientation < 0 or port.orientation == orientation:
                 c.add_port(prefix + port.name, port=port, port_type="electrical")
     heater = core(cross_section_heater)[1]
-    # The via stack is the caller's, so its port width is the caller's too;
-    # gdsfactory9's layout connects the taper to it regardless.
-    width1 = via.ysize
+    # The via stack is the caller's, so the taper starts at its port width, as
+    # gdsfactory9's does: a PDK's via stack may have ports narrower than its body.
+    width1 = west["e3"].width
     (
         c
         << gf.get_cell(taper)(
