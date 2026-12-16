@@ -17,7 +17,7 @@ use gdsii::parser::{
     Sref as PSref, Strans as PStrans, StructureBegin as PStructureBegin, Text as PText, XyCoords,
 };
 use gdsii::writer::GdsWriter;
-use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD};
+use gdsii::{GdsEightByteReal, I16, I32, PORTABLE_XY_POINTS_PER_RECORD};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -555,7 +555,7 @@ fn write_context(
 /// Writes one element followed by its properties.
 fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(), GdsWriteError> {
     let properties: &[Property] = match element {
-        Element::Boundary(b) if b.xy.len() / 2 > MAX_XY_POINTS_PER_RECORD => {
+        Element::Boundary(b) if b.xy.len() / 2 > PORTABLE_XY_POINTS_PER_RECORD => {
             return write_fractured(writer, b);
         }
         Element::Boundary(b) => {
@@ -894,6 +894,116 @@ mod naming_tests {
             )),
             "the parent's reference follows: {:?}",
             parent.elements
+        );
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+    use crate::info::Info;
+    use crate::model::Units;
+
+    /// Every record's length field, as a reader sees it.
+    fn record_lengths(bytes: &[u8]) -> Vec<usize> {
+        let mut lengths = Vec::new();
+        let mut at = 0;
+        while at + 4 <= bytes.len() {
+            let length = usize::from(u16::from_be_bytes([bytes[at], bytes[at + 1]]));
+            if length < 4 {
+                break;
+            }
+            lengths.push(length);
+            at += length;
+        }
+        lengths
+    }
+
+    /// A serpentine boundary with `3 * teeth + 4` points: a strip whose top
+    /// edge zigzags, which is what a comb or a slotted plate writes.
+    fn serpentine(teeth: i32) -> Vec<[i32; 2]> {
+        let mut points = vec![[0, 0], [teeth * 2, 0], [teeth * 2, 1000]];
+        for tooth in (0..teeth).rev() {
+            let x = tooth * 2;
+            points.push([x + 1, 1000]);
+            points.push([x + 1, 2000]);
+            points.push([x, 2000]);
+        }
+        points.push([0, 2000]);
+        points
+    }
+
+    fn library_with(points: Vec<[i32; 2]>) -> Library {
+        let b = crate::model::Boundary {
+            elflags: None,
+            plex: None,
+            layer: 1,
+            datatype: 0,
+            xy: points.iter().flat_map(|p| [p[0], p[1]]).collect(),
+            exact: None,
+            props: Vec::new(),
+        };
+        let cell = Cell {
+            id: CellId::new(0),
+            name: "comb".to_owned(),
+            timestamps: [0; 12],
+            elements: vec![crate::model::Element::Boundary(b)],
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: crate::bbox::Bbox::EMPTY,
+        };
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), vec![cell]).unwrap()
+    }
+
+    fn shoelace(points: &[[i32; 2]]) -> f64 {
+        let n = points.len();
+        let mut twice = 0.0;
+        for i in 0..n {
+            let a = points[i];
+            let b = points[(i + 1) % n];
+            twice += f64::from(a[0]) * f64::from(b[1]) - f64::from(b[0]) * f64::from(a[1]);
+        }
+        twice / 2.0
+    }
+
+    #[test]
+    fn a_boundary_too_large_for_a_signed_record_is_written_in_pieces() {
+        // 3150 teeth: 6304 points, the case a plate with 900 square holes
+        // produces today once the holes are bridged.
+        let boundary = serpentine(2100);
+        assert_eq!(boundary.len(), 6304);
+        let bytes = to_gds(&library_with(boundary.clone())).unwrap();
+        let longest = record_lengths(&bytes).into_iter().max().unwrap();
+        assert!(
+            longest <= 0x7FFF,
+            "a record of {longest} bytes is over the signed 16-bit limit"
+        );
+    }
+
+    #[test]
+    fn the_pieces_cover_the_boundary_they_came_from() {
+        let boundary = serpentine(2100);
+        let expected = shoelace(&boundary);
+        let bytes = to_gds(&library_with(boundary)).unwrap();
+        let read = crate::ingest(&bytes).unwrap();
+        let area: f64 = read
+            .cells()
+            .iter()
+            .flat_map(|cell| cell.elements.iter())
+            .filter_map(|element| match element {
+                crate::model::Element::Boundary(b) => {
+                    let points: Vec<[i32; 2]> =
+                        b.xy.chunks_exact(2)
+                            .map(|pair| [pair[0], pair[1]])
+                            .collect();
+                    Some(shoelace(&points))
+                }
+                _ => None,
+            })
+            .sum();
+        assert!(
+            (area - expected).abs() < 1e-6 * expected.abs().max(1.0),
+            "the pieces cover {area}, the boundary was {expected}"
         );
     }
 }

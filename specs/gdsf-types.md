@@ -784,8 +784,10 @@ them with `gdsii::writer::GdsWriter`:
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
   is not representable is a `GdsWriteError::Float`.
-- A boundary with more points than one `XY` record holds
-  (`gdsii::MAX_XY_POINTS_PER_RECORD`, 8190 with the closing point) is
+- A boundary with more points than one `XY` record can carry to every reader
+  (`gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
+  32756-byte record, under the `0x7FFF` a reader that treats the length as a
+  signed 16-bit value takes; the format itself allows 8190) is
   **fractured**: written as several boundaries that each fit, each with the
   original's layer, datatype, flags and properties. `fracture` cuts the ring
   along a vertical or horizontal line through a vertex (the median or a
@@ -843,8 +845,9 @@ them with `gdsii::writer::GdsWriter`:
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
 are equal for a handful of test files and that the first record is a
-`HEADER`, and that a 20 000-point disk writes as pieces of at most 8190 points
-covering its area.
+`HEADER`, and that a 20 000-point disk writes as pieces of at most 4094 points
+covering its area. `export.rs`'s `record_tests` asserts that no record of a
+6304-point boundary is longer than `0x7FFF`.
 
 ## OASIS
 

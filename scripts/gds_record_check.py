@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Check that a GDS file's records are ones another tool will read.
+
+The layout is written in the core; the file is then opened by KLayout, by the
+foundry's tools, by a DRC service. Those readers do not all agree on how much a
+single record may hold: GDSII's record length is a 16-bit field, so the standard
+allows 65535 bytes, but a reader that treats it as a signed 16-bit value fails on
+anything above 32767. KLayout opens such a file and says so on stderr
+("Record length larger than 0x8000 encountered: interpreting as unsigned"); a
+stricter reader stops.
+
+This script reads the file's records directly, without a layout library, and
+reports every boundary, path, node or text whose record is too long, plus the
+point count that produced it. With `--klayout` it also opens the file with the
+`klayout` module and reports what that reader makes of it, so a run says both
+"the bytes are portable" and "a real tool reads them".
+
+    python3 scripts/gds_record_check.py FILE.gds [--portable 32767] [--klayout]
+
+Exit status is 1 when a record exceeds the limit, so it can gate a build.
+
+The record layout, per the GDSII stream format: every record is a 2-byte length,
+1-byte type, 1-byte data-type, then the payload, so the length is always even and
+includes the four header bytes. A `BOUNDARY` is `XY` (0x1000) points followed by
+`ENDEL` (0x1100); each point is two 4-byte integers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+XY = 0x1000
+# A record's type is the byte after its length; the byte after that is the
+# data type, so a `BOUNDARY`'s `XY` record reads its type as 0x10.
+ELEMENT_NAMES = {
+    0x08: "BOUNDARY",
+    0x09: "PATH",
+    0x0A: "SREF",
+    0x0B: "AREF",
+    0x0C: "TEXT",
+    0x0D: "LAYER",
+    0x0E: "DATATYPE",
+    0x0F: "WIDTH",
+    0x10: "XY",
+    0x11: "ENDEL",
+    0x12: "SNAME",
+    0x21: "BOX",
+    0x2B: "NODE",
+}
+
+
+def scan(path: Path, portable_limit: int) -> list[tuple[int, str, int, int]]:
+    """Every too-long record: `(offset, kind, bytes, points)`.
+
+    `points` is the vertex count for an `XY` record and 0 otherwise.
+    """
+    data = path.read_bytes()
+    found: list[tuple[int, str, int, int]] = []
+    at = 0
+    element = "?"
+    while at + 4 <= len(data):
+        length, record_type = struct.unpack(">HB", data[at : at + 3])
+        name = ELEMENT_NAMES.get(record_type)
+        if name:
+            element = name
+        points = (length - 4) // 8 if record_type == XY else 0
+        if length > portable_limit:
+            found.append(
+                (
+                    at,
+                    element if record_type == XY else name or hex(record_type),
+                    length,
+                    points,
+                )
+            )
+        at += length
+    return found
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument(
+        "--portable",
+        type=int,
+        default=0x7FFF,
+        help="longest record a signed-16-bit reader takes (default 32767)",
+    )
+    parser.add_argument(
+        "--klayout", action="store_true", help="also open each file with klayout"
+    )
+    args = parser.parse_args()
+
+    status = 0
+    for path in args.files:
+        found = scan(path, args.portable)
+        print(f"{path}: {path.stat().st_size} bytes, {len(found)} oversized record(s)")
+        for offset, kind, length, points in found[:10]:
+            print(
+                f"  at {offset}: {kind} holds {length} bytes"
+                + (f" ({points} points)" if points else "")
+            )
+        if len(found) > 10:
+            print(f"  ... and {len(found) - 10} more")
+        if found:
+            status = 1
+        if args.klayout:
+            import klayout.db as kdb
+
+            layout = kdb.Layout()
+            layout.read(str(path))
+            print(
+                f"  klayout: read {layout.cells()} cell(s), dbu {layout.dbu}"
+                " (warnings, if any, are printed above by klayout itself)"
+            )
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
