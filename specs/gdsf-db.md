@@ -35,10 +35,12 @@ seeing its own writes, one batch per commit to a host of the test's own).
 ## Modules
 
 - `encode` — [`encode_cell`] / [`decode_cell`], the columnar cell codec. A
-  realized port encodes its cross-section reference (a postcard blob) after its
-  geometry, then its domain tag, which is part of the content
-  address, then its `info` (a postcard blob) and `mirror`, which are not;
-  the cell's `info` map is one postcard blob after the ports.
+  cell stores a first-use table of length-delimited XS1 profile values and a
+  separate table of optional origins (factory and 64-bit artifact key). Ports
+  refer to these by compact indices, preserving order. The physical address
+  includes the value, semantic label, exact and snapped pose, mirror, domain
+  and type, but excludes the origin and incidental user info. Full encoding
+  preserves both. The cell's info follows the ports.
 - `store` — [`Store`], [`Session`], [`WriteTxn`], [`InsertPolicy`], [`DbError`].
 
 ## The substrate
@@ -60,7 +62,7 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **68**,
+  units. The store records a single on-disk format version (currently **69**,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
   parameter tag, an artifact's external file inputs, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed
@@ -123,7 +125,9 @@ Table shape:
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells
-  have none. `context` is the process it was built in.
+  have none. `context` is the process it was built in. Format 63 resets
+  artifacts built without dependencies from structured parameter values;
+  their input lists cannot certify a hit after a nested factory changes.
 - `calls` — key is `(factory id, call key)` (both big-endian `u64`; the call key
   is `gdsf_types::call_key(factory, context, params)`, the call without a
   revision, in its process);

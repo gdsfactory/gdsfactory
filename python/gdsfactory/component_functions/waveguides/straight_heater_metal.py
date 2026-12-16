@@ -89,6 +89,7 @@ def straight_heater_metal_simple(
                 width1=width1,
                 width2=heater,
                 cross_section=heater_cross_section,
+                port_types=("electrical", "electrical"),
             )
         ).connect("o1", west["e3"], allow_layer_mismatch=True)
         (
@@ -98,6 +99,7 @@ def straight_heater_metal_simple(
                 width1=width1,
                 width2=heater,
                 cross_section=heater_cross_section,
+                port_types=("electrical", "electrical"),
             )
         ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
@@ -237,6 +239,7 @@ def straight_heater_metal_undercut(
             width1=width1,
             width2=heater,
             cross_section=cross_section_heater,
+            port_types=("electrical", "electrical"),
         )
     ).connect("o1", west["e3"], allow_layer_mismatch=True)
     (
@@ -246,6 +249,7 @@ def straight_heater_metal_undercut(
             width1=width1,
             width2=heater,
             cross_section=cross_section_heater,
+            port_types=("electrical", "electrical"),
         )
     ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length

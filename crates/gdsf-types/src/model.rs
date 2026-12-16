@@ -8,9 +8,9 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::bbox::Bbox;
-use crate::definition::Reference;
 use crate::error::IngestError;
 use crate::info::Info;
+use crate::Profile;
 
 /// Stable identifier of a cell within a [`Library`].
 ///
@@ -523,17 +523,13 @@ pub struct Port {
     pub name: String,
     /// Position in database units.
     pub position: [i32; 2],
-    /// The exact position in database units, before the grid snap, while the
-    /// port is built off grid. `None` once the port is
-    /// stored or is already on the grid, so a reader uses `position` itself.
-    /// Not part of any encoding: a stored port's `position` is the truth.
-    ///
+    /// Exact off-grid point in DBU. Native metadata and the store retain
+    /// it separately from the snapped integer placement.
     pub exact: Option<[f64; 2]>,
     /// Outward direction in degrees counter-clockwise.
     pub angle: f64,
-    /// The cross-section this port sits on: a project factory,
-    /// or the built-in layer + width profile for a foreign port.
-    pub cross_section: Reference,
+    /// The complete interface, independent of any producer or store.
+    pub cross_section: Profile,
     /// The physical domain the port carries: its cross-section's, unless set
     /// per port. Part of the content address.
     pub domain: crate::symbol_placement::PortDomain,
@@ -667,6 +663,8 @@ impl Cell {
 /// A parsed GDSII library: the root of the model.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Library {
+    /// Optional origin tokens discarded while reading native port metadata.
+    pub discarded_origins: usize,
     /// Stream version.
     pub version: i16,
     /// Library name.
@@ -739,6 +737,7 @@ impl Library {
             generations: parts.generations,
             cells: parts.cells,
             by_name: parts.by_name,
+            discarded_origins: 0,
             tops: parts.tops,
         }
     }
@@ -780,6 +779,7 @@ impl Library {
             .map(|cell| cell.id)
             .collect();
         Ok(Library {
+            discarded_origins: 0,
             version,
             name,
             timestamps,

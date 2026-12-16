@@ -73,11 +73,6 @@ pub fn to_python(
             collect_factories_config(materializer, &mut factories);
         }
     }
-    for spec in &circuit.interface {
-        if spec.layout.is_some() {
-            collect_factories_reference(&spec.cross_section, &mut factories);
-        }
-    }
 
     // Import factory attributes directly: a package may re-export a function
     // with the same name as its module, hiding dotted module attribute access.
@@ -109,7 +104,7 @@ pub fn to_python(
     let mut interface_partner: BTreeMap<String, (String, String)> = BTreeMap::new();
     for spec in &circuit.interface {
         for wire in gdsf_types::wires(&spec.name) {
-            match partner_of(&expanded_nets, &wire) {
+            match partner_of(&expanded_nets, &wire, &spec.cross_section) {
                 Some((instance, port)) => {
                     interface_partner.insert(wire, (instance, port));
                 }
@@ -199,7 +194,7 @@ pub fn to_python(
                     ),
                     ("orientation".to_owned(), fmt_f64(layout_pos.angle)),
                 ];
-                if spec.cross_section == Reference::builtin(1, 0, 0) {
+                if !matches!(spec.cross_section, gdsf_types::PortBinding::Literal { .. }) {
                     if let Some((instance, port)) = interface_partner.get(&wire) {
                         if placed.contains(instance) {
                             let var = &vars[instance];
@@ -209,27 +204,25 @@ pub fn to_python(
                             ));
                         }
                     }
-                } else if spec.cross_section.definition == BUILTIN_CROSS_SECTION {
-                    if let (
-                        Some(ParamValue::Int(layer)),
-                        Some(ParamValue::Int(datatype)),
-                        Some(ParamValue::Int(width)),
-                    ) = (
-                        spec.cross_section.params.get("layer"),
-                        spec.cross_section.params.get("datatype"),
-                        spec.cross_section.params.get("width"),
-                    ) {
-                        args.push((
-                            "width".to_owned(),
-                            fmt_f64(microns(*width as i32, dbu_per_um)),
-                        ));
-                        args.push(("layer".to_owned(), format!("({layer}, {datatype})")));
-                    }
-                } else {
+                } else if let gdsf_types::PortBinding::Literal {
+                    profile,
+                    domain,
+                    mirror,
+                    port_type,
+                    ..
+                } = &spec.cross_section
+                {
                     args.push((
-                        "cross_section".to_owned(),
-                        reference_call(&spec.cross_section, 8, &aliases, dbu_per_um),
+                        "cross_section".into(),
+                        reference_call(&profile.descriptor(), 8, &aliases, dbu_per_um),
                     ));
+                    args.push(("domain".into(), py_str(domain.name())));
+                    if *mirror {
+                        args.push(("mirror".into(), "True".into()))
+                    }
+                    if let Some(kind) = port_type {
+                        args.push(("port_type".into(), py_str(kind)))
+                    }
                 }
                 body.push_str(&format!(
                     "\n    component.add_port(\n        {},\n{}    )\n",
@@ -429,7 +422,11 @@ pub fn to_python(
 
 /// The instance port an interface port lands on, if any
 /// (`interface:port` is one net with one instance port).
-fn partner_of(nets: &[gdsf_types::ModuleNet], name: &str) -> Option<(String, String)> {
+fn partner_of(
+    nets: &[gdsf_types::ModuleNet],
+    name: &str,
+    binding: &gdsf_types::PortBinding,
+) -> Option<(String, String)> {
     for net in nets {
         let has_interface = net
             .terminals
@@ -440,7 +437,9 @@ fn partner_of(nets: &[gdsf_types::ModuleNet], name: &str) -> Option<(String, Str
         }
         for terminal in &net.terminals {
             if let Terminal::Port { instance, port } = terminal {
-                return Some((instance.clone(), port.clone()));
+                if binding.accepts_source(instance, port) {
+                    return Some((instance.clone(), port.clone()));
+                }
             }
         }
     }

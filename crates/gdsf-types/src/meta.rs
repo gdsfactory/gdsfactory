@@ -66,7 +66,9 @@ pub enum MetaValue {
     Map(BTreeMap<String, MetaValue>),
     /// `[trans:r<angle> <x>,<y>]`: an integer transform, a quarter turn.
     Transform {
-        /// The rotation, in degrees (a multiple of 90).
+        /// A reflection (`m`) rather than a rotation (`r`).
+        mirror: bool,
+        /// Rotation in degrees, or the mirror axis (half the turn).
         angle: i64,
         /// The x displacement, in database units.
         x: i64,
@@ -78,8 +80,10 @@ pub enum MetaValue {
     /// as an integer `Trans` (quarter turns only), so anything else is written
     /// here, as gdsfactory does.
     DcplxTransform {
-        /// The rotation, in degrees.
-        angle: i64,
+        /// A reflection (`m`) rather than a rotation (`r`).
+        mirror: bool,
+        /// Rotation or mirror axis in degrees, including fractional angles.
+        angle: f64,
         /// The magnification.
         mag: f64,
         /// The x displacement.
@@ -295,9 +299,24 @@ pub fn serialize_value(value: &MetaValue) -> String {
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        MetaValue::Transform { angle, x, y } => format!("[trans:r{angle} {x},{y}]"),
-        MetaValue::DcplxTransform { angle, mag, x, y } => {
-            format!("[dcplxtrans:r{angle} *{mag} {x},{y}]")
+        MetaValue::Transform {
+            mirror,
+            angle,
+            x,
+            y,
+        } => {
+            let kind = if *mirror { 'm' } else { 'r' };
+            format!("[trans:{kind}{angle} {x},{y}]")
+        }
+        MetaValue::DcplxTransform {
+            mirror,
+            angle,
+            mag,
+            x,
+            y,
+        } => {
+            let kind = if *mirror { 'm' } else { 'r' };
+            format!("[dcplxtrans:{kind}{angle} *{mag} {x},{y}]")
         }
         MetaValue::Layer {
             name,
@@ -489,12 +508,13 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// `r<angle> [*<mag>]` of a transform, returning `(angle, mag)`.
-    fn parse_transform_angle(&mut self) -> Result<(i64, f64), MetaError> {
-        if !self.consume("r") {
-            return Err(self.error("expected `r` in a transform"));
+    /// The angle after `m` specifies a mirror axis, not a rotation.
+    fn parse_transform_angle<T: std::str::FromStr>(&mut self) -> Result<(bool, T, f64), MetaError> {
+        let mirror = self.consume("m");
+        if !mirror && !self.consume("r") {
+            return Err(self.error("expected `r` or `m` in a transform"));
         }
-        let angle: i64 = self
+        let angle: T = self
             .take_number()
             .parse()
             .map_err(|_| self.error("a malformed transform angle"))?;
@@ -505,7 +525,7 @@ impl<'a> Parser<'a> {
             1.0
         };
         self.skip_whitespace();
-        Ok((angle, mag))
+        Ok((mirror, angle, mag))
     }
 
     /// A float, for a transform coordinate.
@@ -521,7 +541,7 @@ impl<'a> Parser<'a> {
         let start = self.position;
         self.consume("[");
         if self.consume("dcplxtrans:") {
-            let (angle, mag) = self.parse_transform_angle()?;
+            let (mirror, angle, mag) = self.parse_transform_angle()?;
             let x = self.parse_float("transform x")?;
             if !self.consume(",") {
                 return Err(self.error("expected `,` in a transform"));
@@ -530,10 +550,16 @@ impl<'a> Parser<'a> {
             if !self.consume("]") {
                 return Err(self.error("expected `]`"));
             }
-            return Ok(MetaValue::DcplxTransform { angle, mag, x, y });
+            return Ok(MetaValue::DcplxTransform {
+                mirror,
+                angle,
+                mag,
+                x,
+                y,
+            });
         }
         if self.consume("trans:") {
-            let (angle, _) = self.parse_transform_angle()?;
+            let (mirror, angle, _) = self.parse_transform_angle()?;
             let x: i64 = self
                 .take_number()
                 .parse()
@@ -548,7 +574,12 @@ impl<'a> Parser<'a> {
             if !self.consume("]") {
                 return Err(self.error("expected `]`"));
             }
-            return Ok(MetaValue::Transform { angle, x, y });
+            return Ok(MetaValue::Transform {
+                mirror,
+                angle,
+                x,
+                y,
+            });
         }
         if self.consume("layer:") {
             // A named layer is `<name> (<l>/<d>)`; an unnamed one is a bare
@@ -685,6 +716,7 @@ mod tests {
         assert_eq!(
             round_trip("[trans:r0 5000,0]"),
             MetaValue::Transform {
+                mirror: false,
                 angle: 0,
                 x: 5000,
                 y: 0
@@ -695,7 +727,8 @@ mod tests {
         assert_eq!(
             round_trip("[dcplxtrans:r210 *1 -7.5,-4.33]"),
             MetaValue::DcplxTransform {
-                angle: 210,
+                mirror: false,
+                angle: 210.0,
                 mag: 1.0,
                 x: -7.5,
                 y: -4.33

@@ -1,3 +1,4 @@
 {
-  "gdsf": "circuit"
+  "gdsf": "circuit",
+  "schema_version": 2
 }

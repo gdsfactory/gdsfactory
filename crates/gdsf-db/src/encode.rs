@@ -9,8 +9,8 @@
 //! kinds is not preserved, but order within a kind is.
 
 use gdsf_types::{
-    Aref, Boundary, Cell, CellId, Element, GdsBox, Info, Node, Path, Port, Property, Reference,
-    Sref, Strans, Text,
+    Aref, Boundary, Cell, CellId, Element, GdsBox, Info, Node, Path, Port, Profile, ProfileOrigin,
+    Property, Sref, Strans, Text,
 };
 
 const MAGIC: &[u8; 4] = b"GDSF";
@@ -80,14 +80,29 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
     }
 
     w.u32(u32::try_from(cell.ports.len()).expect("port count fits u32"));
+    // Emit each definition at its first use. Only that next index can
+    // introduce a value, so forward references and unused entries are impossible.
+    let mut values = std::collections::HashMap::new();
+    let mut origins = std::collections::HashMap::new();
     for port in &cell.ports {
         w.string(&port.name);
         w.i32(port.position[0]);
         w.i32(port.position[1]);
         w.f64(port.angle);
-        let bytes = postcard::to_allocvec(&port.cross_section).expect("reference encodes");
-        w.u32(u32::try_from(bytes.len()).expect("reference fits u32"));
-        w.bytes(&bytes);
+        let xs = &port.cross_section;
+        let next = values.len();
+        let index = *values.entry(xs.value()).or_insert(next);
+        w.index(index);
+        if index == next {
+            let bytes = xs.encode();
+            w.index(bytes.len());
+            w.bytes(&bytes);
+        }
+        w.string(xs.label());
+        w.u8(u8::from(port.mirror));
+        if !port_extras {
+            w.string(&port.port_type());
+        }
         w.u8(port.domain.tag());
         // The exact position of an off-grid port (issue #29):
         // part of the content address, since a parent places by it.
@@ -103,11 +118,18 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
             let info = postcard::to_allocvec(&port.info).expect("port info encodes");
             w.u32(u32::try_from(info.len()).expect("port info fits u32"));
             w.bytes(&info);
-            // The mirror is stored with the port but, like `info`, is not
-            // part of the content address: it is derived
-            // from the profile that made the port.
-            //
-            w.u8(u8::from(port.mirror));
+            if let Some(origin) = xs.origin() {
+                let next = origins.len() + 1;
+                let index = *origins.entry(origin).or_insert(next);
+                w.index(index);
+                if index == next {
+                    let (name, id) = origin.parts();
+                    w.string(name);
+                    w.bytes(&id.0.to_le_bytes());
+                }
+            } else {
+                w.index(0);
+            }
         }
     }
 
@@ -213,15 +235,32 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
     };
 
     let port_count = r.u32()? as usize;
+    if port_count > r.remaining() / 24 {
+        return Err(EncodeError::Truncated);
+    }
     let mut ports = Vec::with_capacity(port_count);
+    let mut values = Vec::new();
+    let mut origins = vec![None];
+    let mut seen = std::collections::HashSet::new();
+    let mut seen_origins = std::collections::HashSet::new();
     for _ in 0..port_count {
         let name = r.string()?;
         let position = [r.i32()?, r.i32()?];
         let angle = r.f64()?;
-        let length = r.u32()? as usize;
-        let bytes = r.bytes(length)?;
-        let cross_section = postcard::from_bytes::<Reference>(bytes)
-            .map_err(|error| EncodeError::Definition(error.to_string()))?;
+        let index = r.index()?;
+        if index == values.len() {
+            let length = r.index()?;
+            let bytes = r.bytes(length)?;
+            if !seen.insert(bytes) {
+                return Err(EncodeError::Definition("duplicate profile".into()));
+            }
+            values.push(Profile::decode(bytes).map_err(|e| EncodeError::Definition(e.into()))?);
+        }
+        let value = values
+            .get(index)
+            .ok_or_else(|| EncodeError::Definition("bad profile index".into()))?;
+        let label = r.string()?;
+        let mirror = r.u8()? != 0;
         let tag = r.u8()?;
         let domain = gdsf_types::PortDomain::from_tag(tag)
             .ok_or_else(|| EncodeError::Info(format!("unknown port domain tag {tag}")))?;
@@ -233,7 +272,21 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
         let info_length = r.u32()? as usize;
         let port_info = postcard::from_bytes::<Info>(r.bytes(info_length)?)
             .map_err(|error| EncodeError::Info(error.to_string()))?;
-        let mirror = r.u8()? != 0;
+        let origin_index = r.index()?;
+        if origin_index == origins.len() {
+            let name = r.string()?;
+            let key = gdsf_types::CellKey(u64::from_le_bytes(r.take(8)?.try_into().unwrap()));
+            let origin = ProfileOrigin::new(&name, key)
+                .ok_or_else(|| EncodeError::Definition("bad origin".into()))?;
+            if !seen_origins.insert(origin.clone()) {
+                return Err(EncodeError::Definition("duplicate origin".into()));
+            }
+            origins.push(Some(origin));
+        }
+        let origin = origins
+            .get(origin_index)
+            .ok_or_else(|| EncodeError::Definition("bad origin index".into()))?;
+        let cross_section = value.bind(label, origin.clone());
         ports.push(Port {
             name,
             position,
@@ -294,6 +347,10 @@ struct Writer {
 }
 
 impl Writer {
+    fn index(&mut self, value: usize) {
+        let mut buf = [0; 5];
+        self.bytes(postcard::to_slice(&(value as u32), &mut buf).expect("bounded index"));
+    }
     fn u8(&mut self, value: u8) {
         self.buf.push(value);
     }
@@ -634,6 +691,17 @@ impl<'a> Reader<'a> {
         self.bytes.len().saturating_sub(self.position)
     }
 
+    fn index(&mut self) -> Result<usize, EncodeError> {
+        let (value, rest) = postcard::take_from_bytes::<u32>(&self.bytes[self.position..])
+            .map_err(|_| EncodeError::Truncated)?;
+        let consumed = self.bytes.len() - rest.len() - self.position;
+        let shortest = ((32 - value.leading_zeros()).max(1)).div_ceil(7);
+        if consumed != shortest as usize {
+            return Err(EncodeError::Definition("noncanonical table index".into()));
+        }
+        self.position = self.bytes.len() - rest.len();
+        Ok(value as usize)
+    }
     fn u8(&mut self) -> Result<u8, EncodeError> {
         Ok(self.take(1)?[0])
     }

@@ -127,6 +127,20 @@ def _recheck_observed(session: Session) -> None:
                 _observed[factory] = (path, current)
 
 
+def _consume_profile(key: int) -> None:
+    """A live profile used directly by add_port or extrude is a build input."""
+    frames = _frames()
+    if frames and key not in frames[-1]:
+        if _store()._argument_is_stale(key):
+            raise RuntimeError(
+                "cross-section was built from stale inputs; call it again"
+            )
+        _consume(key)
+
+
+_gdsf.set_profile_consumer(_consume_profile)
+
+
 def _consume(key: int) -> None:
     """Record that the running factory body consumed artifact `key`."""
     frames = _frames()

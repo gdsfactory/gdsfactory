@@ -165,6 +165,10 @@ sweep reports.
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit
   on the origin (`via_stack`/`via_stack_with_offset`, `_add_layer_ports`).
+- For a width change, `extend_ports` with automatic tapering uses
+  `add_auto_tapers` on the selected extension entrance's profile, including
+  the process layer taper. Unless mismatches are explicitly allowed, a
+  transition which does not reach the entrance width is an error.
 - A rectangular band is built from its half-extents
   (`CrossSection("rect", [(layer, -w/2, w/2)])`), not by snapping `w` and
   halving it, so a taper port and the waveguide it joins round to the same
@@ -254,8 +258,10 @@ converts microns to database units and back, and holds no geometry logic:
   layer=None, width=None, port=None, port_type=None, keep_mirror=None,
   mirror=None, domain=None, info=None)` —
   records a `Port` and **returns it**.
-  It names the profile the factory reference `cross_section` carries, or the
-  built-in layer + width profile from its core band when it is anonymous. `center`
+  It freezes the supplied profile, preserving every band. Width or layer
+  overrides on a copied port edit its sole designated core, preserve auxiliary
+  bands and clear origin on change. Multiple cores require a replacement
+  profile. `center`
   is `(x, y)` microns and `orientation` is degrees. With `port=` (a `Port`,
   e.g. a child reference's), it copies that port's position, orientation and
   profile, and a given `center`/`orientation`/`cross_section`/`layer`/`width`
@@ -312,14 +318,18 @@ converts microns to database units and back, and holds no geometry logic:
   `x`, `y`, `center` (microns), `angle` and gdsfactory's `orientation`,
   `width` (the core band's width, derived from the profile, since a port has
   none of its own), `layer` (the core
-  band's `(layer, datatype)` pair, or `None` when the profile cannot be
-  resolved), `cross_section`
-  (the kind-tagged reference) and `cross_section_name` (its `gdsf-types`
-  summary, `name(params)`). A `Port` can also be **constructed detached** —
+  band's `(layer, datatype)` pair), `cross_section` (a detached immutable
+  value), `cross_section_name` (a semantic label or inline summary), and
+  `cross_section_origin` (an optional inspection token). A `Port` can also be **constructed detached** —
   `Port(name=…, center=…, orientation=…, width=…, layer=…)` or with
   `cross_section=…` — to hand to a router; it is **immutable** (no setters;
   `moved()`/`flipped()` return new ports) and carries no component and no net,
-  unlike `add_port(port=ref["o2"])`.
+  unlike `add_port(port=ref["o2"])`. `Port(port=p)` inherits the source
+  center (including off-grid coordinates), heading and mirror. A supplied
+  center or orientation overrides just that part, including an explicit
+  zero. Without a source the defaults are the origin and zero degrees.
+  `p.moved(dx, dy)` preserves a live off-grid center across translations;
+  it does not snap each displacement to the project grid.
   There is no `port_specs()`; the contract is derived from the ports.
 - `bbox` — `((xmin, ymin), (xmax, ymax))` in microns, zeros when there is no
   geometry; `xmin`, `ymin`, `xmax`, `ymax`, `xsize`, `ysize`, and the centre
@@ -422,14 +432,19 @@ converts microns to database units and back, and holds no geometry logic:
   The semantics are `gdsf_sdk::Component`'s (see `gdsf-sdk.md`). Lengths are
   microns, converted unrounded, so the builder rounds once. A builder error is
   a `KeyError` for a missing port and a `ValueError` otherwise.
-- **`connect`'s profiles.** `connect` compares ports through profiles. A
-  built-in profile is read from its reference. A cross-section given its
-  reference in this process is remembered by it, which covers profiles staged
-  in an unpublished build. Anything else is resolved in the extension's current
-  session, against the active build's process (the context provider's id) and
-  unpublished artifacts. A cached cell's named
-  profiles remain available in a cold process without running their factories;
-  the usual width, layer and type checks still apply.
+- **Physical profiles.** Connections compare realized ordered core bands
+  and effective domains. No Python registry, active PDK or producer is
+  required. `session.profile_origin(port)` checks the named artifact ID,
+  factory, grid, payload kind and physical value locally, returning the
+  recorded call, revision and context or `None` when unavailable. A mismatch
+  is an error. This is not authentication or a request to execute code.
+  A new factory output supplies its own identity; physical edits drop the
+  old one. A detached port profile is not a live factory argument.
+- `Component.write` supports `with_provenance=False` to omit origins,
+  `strict_foreign=True` to reject native-only port projections and
+  `with_metadata=False` to omit metadata altogether. Geometry-only
+  `Component.read(..., with_metadata=False)` warns about the discarded
+  ports, settings and info.
 - `name`, `factory_name`, `function_name`, `key`, `cell_name()` (`name$<key>`;
   the format is `gdsf-types`' `conventions::cell_name`, exposed to Python — the
   SDK does not hand-roll it), `element_count()`,
@@ -651,6 +666,11 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
+Path width and offset functions are sampled by fractional distance along
+the input polyline. The low-level `band_offsets` maps a band to two edge
+sequences in microns; an invalid index or a length other than the input
+point count raises `ValueError` before drawing. Consecutive points that
+snap together do not turn a varying band into a constant one.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`
@@ -677,8 +697,11 @@ constructor does. The presets forward `cladding_simplify`; `rib` defaults it
 to 50 nm and `rib2` simplifies its slab at 50 nm, as gdsfactory's do.
 gdsfactory 9's profile-level `port_names` is an alternative
 (`extrude(ports=)`), as are the heater's `insets` and the pn `slab_inset`
-(`extrude(insets=)`: an inset is measured from the path's ends, an extrusion
-property), and `main_section_name` is removed: a profile is a band
+(`extrude(insets={band: (start, end)})`: distances in µm trim that
+band's geometry and ports from the ends of the path; negative distances
+extend the end segments. A constant band can be inset independently
+of a taper in a different band. An inset that exhausts the path, targets a
+missing band or acts on sampled edges raises `ValueError` before drawing), and `main_section_name` is removed: a profile is a band
 stack with band 0 as its core. `gf.Section` and
 `gf.ComponentAlongPath` are real carriers, re-exported at `gf.cross_section` and
 the top level; `cross_section(...)` forwards its legacy arguments into the same
@@ -1198,8 +1221,20 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    that made it) whose factory this process now declares at another revision
    is refused (`_refuse_stale_arguments`): the store would resolve its
    reference at the declared revision while the body used the object.
+   The check descends through lists, tuples and dictionary values before
+   lookup. A literal dictionary is not itself a factory reference, even
+   when one of its keys is `kind`.
    `Component.revision` and `CrossSection.revision` are set by the wrapper
-   that returned them (0 for one built by hand). It then resolves inside a build
+   that returned them (0 for one built by hand). A matching revision is
+   not enough for a retained argument: a dependency of the factory can
+   change while the factory itself stays the same. Before lookup the
+   wrapper checks the original artifact (`Component.key` or the profile's
+   internal `_artifact_key`) against the session's current inputs. A stale
+   staged or stored result raises `RuntimeError` rather than pairing old
+   geometry with a current reference. This additional check requires the
+   artifact to be present in the active store or build; a foreign value
+   still gets the direct revision check.
+   It then resolves inside a build
    (`_build`): `Session.enter()`, then `Session.lookup(name, code_hash, params)` — the
    staged or stored artifact whose recorded inputs are all revisions this
    process declared or observed. When
@@ -1214,8 +1249,9 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    the store (decision 5).
 3. On a miss it pushes a **consumed-frame**, calls the body to obtain a
    `Component`, and stages it with the frame's ids (`Session.stage`); the
-   store adds the cells it places (`add_ref`) and the profiles its ports and
-   reference parameters resolve to, and keys the artifact by all of it. Every factory
+   store adds the cells it places (`add_ref`) and live reference arguments.
+   A live cross-section used only to add a port or extrude also records its
+   exact artifact in that frame. Frozen inputs key on the inline descriptor. Every factory
    result — hit or miss — appends its key to the enclosing frame, so a parent
    records what its body consumed — including a module-level call a lazy
    import makes inside the body (the body may read its result); only
@@ -1254,14 +1290,15 @@ the artifact's params, folding its nested params into the artifact id. The
 kind-tagged form is also what `param_to_json`/`param_from_json` use, so a
 reference round-trips through a circuit file and `gdsf realize`.
 `Component.reference` and `CrossSection.reference` expose the reference.
+A `CrossSection` has read-only `name`, `reference` and `revision`. Publishing
+a factory call produces a distinct profile with that identity, even if
+its body returns a previously realized argument. Rebinding the original
+would let distinct widths claim the same call key.
 `extrude(component, cross_section, points, ports, extra_ports, simplify)` sets
-the profile reference on the core group's ports (and their `PortSpec`s), so the
-profile travels with the port; an `extra_ports` band's port names its own
-built-in rect, and a `simplify` band's offset polylines are Douglas-Peucker
-simplified.
-`Component.add_port(...)` takes the profile a hand-placed port sits on (the
-built-in from its main core band when the profile is anonymous);
-`Component.port_cross_sections()` returns them. `rect(layer, width)` is the
+the actual end profiles after sampling, including designated cores.
+An auxiliary port carries its own band at its inset face. A longitudinal
+callback is never part of a port value. `Component.port_cross_sections()`
+returns ordered inline descriptors, not invocations of the original recipe. `rect(layer, width)` is the
 built-in one-band profile: a `width`-wide (microns) waveguide on the
 `(layer, datatype)` pair `layer`, naming the reserved reference
 `gdsf.builtin.rect(datatype=…, layer=…, width=…)`, so a port using it matches a
@@ -1708,6 +1745,12 @@ gdsfactory's `backbone`/`start_port`/`end_port` names for `points`/`start`/`end`
 Its `length` is the spine's, in microns; `route_length` is the length
 gdsfactory's route reports (kfactory's area/width length in database units for
 a manhattan route, microns for `route_dubins` and `route_bundle_all_angle`).
+The rectangular wire routers `route_single_electrical` and
+`route_bundle_electrical` take the profile layer and width from its first
+designated core, not a leading auxiliary band. Explicit single-wire layer
+and width and bundle width overrides take precedence. They extrude without
+ports so existing component terminals, links and mirrors stay in place.
+
 Every router that places routes — `route_single_electrical`, `route_bundle`,
 `route_bundle_electrical`, `route_astar`, `route_dubins`,
 `route_bundle_all_angle`, `route_ports_to_side`/`_x`/`_y` and `route_south` —
@@ -2011,6 +2054,13 @@ such layer), and a callable that draws nothing disables the labels. A
 `make_connection`) pick the element ports `ports[name, ia, ib]`, so the
 connection moves the source array or instance until that element meets the
 destination.
+
+`add_pin_path` writes a directed, width-bearing path from inside to outside,
+not just its rectangular footprint. Polygon queries still see its stroke.
+`add_ports_from_siepic_pins` reconstructs the midpoint, width and heading
+of each path, including diagonal directions, using the requested port type.
+A matching same-name port already present from metadata retains its profile;
+a conflicting marker or directionless path raises `ValueError`.
 
 `add_ports_from_markers_center`, `add_ports_from_markers_inside` (`center` with
 `inside=True`) and `add_ports_from_boxes` run gdsfactory 9.51's algorithm on

@@ -223,7 +223,7 @@ fn finds_circuit_files_and_derives_their_names() {
     std::fs::create_dir(directory.path().join("circuits")).unwrap();
     std::fs::write(
         directory.path().join("circuits/mzi.json"),
-        r#"{ "gdsf": "circuit" }"#,
+        r#"{ "gdsf": "circuit", "schema_version": 2 }"#,
     )
     .unwrap();
     // A JSON file without the marker is not a circuit.
@@ -470,11 +470,15 @@ fn a_broken_circuit_file_is_reported_and_kept() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::create_dir(directory.path().join("circuits")).unwrap();
     let path = directory.path().join("circuits/mzi.json");
-    std::fs::write(&path, r#"{ "gdsf": "circuit" }"#).unwrap();
+    std::fs::write(&path, r#"{ "gdsf": "circuit", "schema_version": 2 }"#).unwrap();
     let before = open(directory.path()).expect("scan");
     assert_eq!(before.circuits.len(), 1);
 
-    std::fs::write(&path, r#"{ "gdsf": "circuit", "instances": [ "#).unwrap();
+    std::fs::write(
+        &path,
+        r#"{ "gdsf": "circuit", "schema_version": 2, "instances": [ "#,
+    )
+    .unwrap();
     let after = before.rescan();
 
     assert_eq!(after.failed.len(), 1, "{:?}", after.failed);
@@ -493,7 +497,7 @@ fn a_broken_circuit_file_is_reported_and_kept() {
     // the marker is readable in the text though the file does not parse.
     std::fs::write(
         directory.path().join("handwritten.json"),
-        r#"{ "gdsf": "circuit", "instances": ["#,
+        r#"{ "gdsf": "circuit", "schema_version": 2, "instances": ["#,
     )
     .unwrap();
     let after = after.rescan();

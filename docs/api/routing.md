@@ -1087,7 +1087,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1141`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1141)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1139`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1139)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
@@ -1886,7 +1886,7 @@ Place one metal route between two ports, as `gf.routing.route_single_electrical`
 
 A mitered polygon swept along the backbone, matching
 kfactory's `place_single_wire`: the profile is a rect of `width` on `layer`.
-`cross_section` (a `CrossSection`) supplies `layer` and `width` when they are
+The first designated core of `cross_section` supplies `layer` and `width` when they are
 not given; `layer` is a resolved `(layer, datatype)` pair. Returns the routed
 `Spine`.
 

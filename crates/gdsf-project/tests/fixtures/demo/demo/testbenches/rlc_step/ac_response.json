@@ -3,6 +3,7 @@
   "name": "AC response",
   "dut": "DUT",
   "circuit": {
+    "schema_version": 2,
     "schematic": {
       "notes": [
         {
@@ -127,15 +128,7 @@
     "interface": [
       {
         "name": "o1",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        },
+        "cross_section": {"kind": "inherit"},
         "schematic": {
           "placement": {
             "position": [
@@ -150,15 +143,7 @@
       },
       {
         "name": "o2",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        },
+        "cross_section": {"kind": "inherit"},
         "schematic": {
           "placement": {
             "position": [

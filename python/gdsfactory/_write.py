@@ -40,6 +40,9 @@ def _write_layout(
     format: str = "",
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    with_metadata: bool = True,
+    strict_foreign: bool = False,
+    with_provenance: bool = True,
 ) -> None:
     """The canonical writer: `format` is `""` (from the path's extension),
     `"gds"` or `"oas"`."""
@@ -50,6 +53,9 @@ def _write_layout(
         parameterized_names,
         project_prefix,
         format,
+        with_metadata,
+        strict_foreign,
+        with_provenance,
     )
 
 
@@ -59,6 +65,9 @@ def write_gds(
     *,
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    with_metadata: bool = True,
+    strict_foreign: bool = False,
+    with_provenance: bool = True,
 ) -> None:
     """Write components to a `.gds` file, resolving referenced cells from the store.
 
@@ -78,6 +87,9 @@ def write_gds(
         format="gds",
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        with_metadata=with_metadata,
+        strict_foreign=strict_foreign,
+        with_provenance=with_provenance,
     )
 
 
@@ -87,6 +99,9 @@ def write_oas(
     *,
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    with_metadata: bool = True,
+    strict_foreign: bool = False,
+    with_provenance: bool = True,
 ) -> None:
     """Write components to an OASIS (`.oas`) file, resolving referenced cells
     from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
@@ -99,4 +114,7 @@ def write_oas(
         format="oas",
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        with_metadata=with_metadata,
+        strict_foreign=strict_foreign,
+        with_provenance=with_provenance,
     )

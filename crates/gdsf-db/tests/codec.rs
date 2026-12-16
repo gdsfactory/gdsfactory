@@ -192,11 +192,10 @@ fn round_trips_every_element_kind_and_optional_field() {
             position: [10, 20],
             exact: None,
             angle: 180.0,
-            cross_section: gdsf_types::Reference::new("components.strip", {
-                let mut params = gdsf_types::Params::new();
-                params.set("width", gdsf_types::ParamValue::Int(500));
-                params
-            }),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 500).bind(
+                "components.strip".into(),
+                gdsf_types::ProfileOrigin::new("components.strip", gdsf_types::CellKey(3)),
+            ),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -259,7 +258,8 @@ fn one_port_cell(domain: gdsf_types::PortDomain, info: gdsf_types::Info) -> Cell
             position: [0, 0],
             exact: None,
             angle: 0.0,
-            cross_section: gdsf_types::Reference::new("components.cpw", gdsf_types::Params::new()),
+            cross_section: gdsf_types::Profile::rectangle(2, 0, 900)
+                .bind("components.cpw".into(), None),
             mirror: false,
             domain,
             info,
@@ -288,10 +288,16 @@ fn the_domain_is_addressed_and_the_info_is_not() {
     let electrical = one_port_cell(PortDomain::Electrical, Info::new());
     assert_ne!(address(&optical), address(&electrical));
     let mut info = Info::new();
-    info.insert("port_type".to_owned(), InfoValue::String("pad".to_owned()));
+    info.insert("test_note".to_owned(), InfoValue::String("pad".to_owned()));
     let annotated = one_port_cell(PortDomain::Optical, info);
     assert_eq!(address(&optical), address(&annotated));
     assert_ne!(encode_cell(&optical), encode_cell(&annotated));
+    let mut typed = optical.clone();
+    typed.ports[0].set_port_type("special");
+    assert_ne!(address(&typed), address(&optical));
+    let mut reflected = optical.clone();
+    reflected.ports[0].mirror = true;
+    assert_ne!(address(&reflected), address(&optical));
 }
 
 #[test]

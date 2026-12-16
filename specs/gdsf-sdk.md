@@ -138,7 +138,7 @@ params)`, `unknown_inputs(factory, params)` (the stored
   current fingerprint here, each once, so a caller can observe them from
   their source files), `lookup(build, factory, params)`,
   `stage(build, meta, params, output, consumed)`; the kind views
-  `cross_section(definition, params)`, `resolve_cross_section(reference)`,
+  `cross_section(definition, params)`,
   `cross_sections(definition)`, `materializer(name)`, `materializers()`; the
   realization views `realization(definition, key)`, `realizations(definition)`,
   `realized_interface(definition, params)`, `realized_cell(definition,
@@ -163,7 +163,8 @@ params)`, `unknown_inputs(factory, params)` (the stored
   overlap at joins. Component materializations are keyed by `net:edge`.
   `route_materialization_request(module, net)` resolves an independent net's
   spines, unified profile, each edge's `ends` (`[from, to]`: an endpoint
-  port's own cross-section, or the unified profile's reference at a junction),
+  port's own cross-section, or the unified profile at a junction), endpoint
+  frames (pose including exact point and reflection, domain and type),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
   a transition.
@@ -212,7 +213,9 @@ units.
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward
   direction `(angle + 180°) % 360`, adopting its partner instance port's
-  cross-section when still on the zero-width placeholder); an unplaced
+  cross-section when explicitly inherited). Sources must agree on the value,
+  label, handedness and terminal attributes; different origins are dropped.
+  Missing and conflicting inherited values are routing errors. An unplaced
   (promoted) interface port is the first instance port on its net, placed where
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
   is omitted.
@@ -229,9 +232,11 @@ units.
   `add_polygon(layer, points)` (closed when it has at least three points);
   `add_path(layer, width, points)`. A layer is a `(layer, datatype)` pair.
 - **Ports:** a component has `Port`s only. `add_port(name, position, angle,
-  cross_section)` adds one; `extrude(path, cross_section, port_reference, ports,
+  cross_section)` adds one; `extrude(path, cross_section, endpoint_profiles, ports,
   extra_ports, simplify)` sweeps a profile with `gdsf_types::extrude`, adding its
-  geometry and core ports, each naming `port_reference`. `ports()`, `port(name)`,
+  geometry and core ports with their physical endpoint values. If a nonzero
+  band inset prevents the sweep, it returns `ComponentError::InvalidInset`
+  before changing the component. `ports()`, `port(name)`,
   and `port_specs()`, the definition interface derived from the ports (name and
   cross-section). A port carries `mirror`: the **start** port
   of an extrusion of a profile that is not symmetric about its core is `true`,
@@ -363,16 +368,14 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
     so it is not a pure reflection away from the line;
   - `mirror_x_instance(id, x)` and `mirror_y_instance(id, y)`: pure reflections
     across the vertical line at `x` and the horizontal line at `y`;
-  - `connect_instance(id, port, other, options, profiles)`: the reference's port
+  - `connect_instance(id, port, other, options)`: the reference's port
     `port` onto the port `other`, facing it. Like kfactory's defaults
     (`use_mirror=False`, `use_angle=True`), it replaces the transform with
     `other · (R180 or M90) · port⁻¹`, keeping the reflection XORed with
     `options.mirror`. Unless `ConnectOptions` allows it, ports whose core
     group's widths or layers differ are refused (`ComponentError::Mismatch`);
-    port domains are not compared here. Identical
-    cross-section references are not compared; others are resolved with
-    `profiles`, and one that does not resolve is `UnknownProfile`. The core
-    group's `(layer, datatype, width)` bands come from
+    incompatible domains require the independent type override. No name
+    or artifact lookup is needed. The core group's `(layer, datatype, width)` bands come from
     `CrossSection::core_band_keys()`, the one compatibility rule route
     realization also uses; the
     schematic's **link** asks the weaker node identity, the core's `(layer,
@@ -384,7 +387,7 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
     `Y`: the bounds' midpoint, gdsfactory's `x` and `y`), is at `value`.
 
   Errors are `ComponentError`: `NoInstance`, `NoPort` (with the ports the
-  child has), `Mismatch`, `UnknownProfile`.
+  child has), `Mismatch`.
 - **`add_ports(ports, prefix, suffix)`**, gdsfactory's: a copy of each port,
   renamed `prefix + name + suffix`; and **`clear_ports()`**, gdsfactory's
   `component.ports.clear()`, which removes them all. A cleared port's links
@@ -646,8 +649,13 @@ build or the store, else `SdkError::ForeignReference`. To it the store adds
 what it sees in the result: each placed `Sref`/`Aref` target that is an
 artifact (staged or stored) — looking **through** a placed stored cell that is
 not an artifact (a route or imported cell), recursively, to the artifacts it
-places — and the artifact each port's cross-section and each reference
-parameter resolves to. Any placed target that is neither a known artifact
+places — and the artifacts that live reference parameters resolve to.
+The caller records consumption of live profiles at construction, including
+when only a port is added. A frozen profile, its label and its origin neither
+execute a recipe nor retain an artifact. This includes typed cell and cross-section references
+nested in sequence and map values: measuring a supplied part can affect the
+result even if the body neither calls its factory nor places the part.
+Any placed target that is neither a known artifact
 whose cell is held under that name (staged or stored) nor a stored cell — artifact-named (`<name>$<key>`, built against another store) or
 plain-named — is `ForeignReference`, so a result never publishes a dangling
 reference. A reference that

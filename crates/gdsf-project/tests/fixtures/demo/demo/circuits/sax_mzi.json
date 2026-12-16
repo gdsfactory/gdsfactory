@@ -1,53 +1,22 @@
 {
   "gdsf": "circuit",
+  "schema_version": 2,
   "interface": [
     {
       "name": "o1",
-      "cross_section": {
-        "kind": "cross_section",
-        "definition": "gdsf.builtin.rect",
-        "params": {
-          "datatype": 0,
-          "layer": 1,
-          "width": 500
-        }
-      }
+      "cross_section": {"kind": "inherit"}
     },
     {
       "name": "o2",
-      "cross_section": {
-        "kind": "cross_section",
-        "definition": "gdsf.builtin.rect",
-        "params": {
-          "datatype": 0,
-          "layer": 1,
-          "width": 500
-        }
-      }
+      "cross_section": {"kind": "inherit"}
     },
     {
       "name": "o3",
-      "cross_section": {
-        "kind": "cross_section",
-        "definition": "gdsf.builtin.rect",
-        "params": {
-          "datatype": 0,
-          "layer": 1,
-          "width": 500
-        }
-      }
+      "cross_section": {"kind": "inherit"}
     },
     {
       "name": "o4",
-      "cross_section": {
-        "kind": "cross_section",
-        "definition": "gdsf.builtin.rect",
-        "params": {
-          "datatype": 0,
-          "layer": 1,
-          "width": 500
-        }
-      }
+      "cross_section": {"kind": "inherit"}
     }
   ],
   "instances": [

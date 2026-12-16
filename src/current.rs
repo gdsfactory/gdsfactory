@@ -41,6 +41,21 @@ static SESSIONS: Mutex<Option<HashMap<String, Py<Session>>>> = Mutex::new(None);
 /// The callable returning the current build's context id, registered by `gdsfactory._context`.
 static CONTEXT_PROVIDER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 
+// The Python build driver owns the thread-local consumption stack. Register
+// its hook in the same direction as the context provider (no package imports).
+static PROFILE_CONSUMER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+#[pyfunction]
+pub(crate) fn set_profile_consumer(consumer: Py<PyAny>) {
+    *lock(&PROFILE_CONSUMER) = Some(consumer);
+}
+pub(crate) fn consume_profile(py: Python<'_>, key: u64) -> PyResult<()> {
+    let hook = lock(&PROFILE_CONSUMER).as_ref().map(|f| f.clone_ref(py));
+    if let Some(f) = hook {
+        f.call1(py, (key,))?;
+    }
+    Ok(())
+}
+
 /// gdsfactory 9's `CrossSection(...)` reduction, handed over by
 /// `gdsfactory.cross_section.utils` when it is imported.
 ///

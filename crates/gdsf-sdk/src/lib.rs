@@ -24,12 +24,11 @@ use std::path::Path;
 use gdsf_db::{DbError, InsertPolicy, Store};
 use gdsf_types::{
     builtin_materializer, builtin_profile, call_key, cell_name, definition_id, extrude,
-    flatten_inputs, interface_from_ports, parse_cell_name, to_gds, unify_route_profile, Artifact,
-    Bbox, Cell, CellId, CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord,
-    CrossSection, CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta,
-    FactoryRecord, FileInput, GdsWriteOptions, Interface, Library, Materializer, Module,
-    ParamValue, Params, Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal,
-    Transform, Units,
+    flatten_inputs, parse_cell_name, to_gds, unify_route_profile, Artifact, Bbox, Cell, CellId,
+    CellKey, CheckKind, CheckRecord, CodeHash, ContextId, ContextRecord, CrossSection,
+    CrossSectionRealization, DefinitionId, DefinitionKind, DefinitionMeta, FactoryRecord,
+    FileInput, GdsWriteOptions, Interface, Library, Materializer, Module, ParamValue, Params,
+    Payload, ProcessKind, Provenance, Reference, Revisions, Sref, Terminal, Transform, Units,
 };
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
@@ -57,7 +56,7 @@ use gdsf_types::NameBinding;
 pub use selection::{FactoryScope, LiveNames};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod python;
-pub use materialization::RouteMaterializationRequest;
+pub use materialization::{EndpointFrame, RouteMaterializationRequest};
 pub mod text;
 pub use component::{
     cell_has_off_grid_srefs, Bound, CircuitReport, Component, ComponentError, ConnectIntent,
@@ -2207,7 +2206,7 @@ impl Session<'_> {
         // The ports come from the realized cell; the pins, which are not
         // geometry, come from the circuit the artifact recorded.
         //
-        let mut interface = interface_from_ports(&cell.ports);
+        let mut interface = gdsf_types::interface_on_grid(&cell.ports, self.profile_units()?);
         if let Some(circuit) = &hit.artifact.circuit {
             interface.pins = circuit.module.interface.pins.clone();
         }
@@ -2455,20 +2454,12 @@ impl Session<'_> {
                 let Some(placed) = spec.layout else {
                     return Ok(None);
                 };
-                let cross_section = self.interface_port_cross_section(module, spec)?;
-                let domain = self.cross_section_domain(&cross_section)?;
-                Ok(Some(Port {
-                    name: spec.name.clone(),
-                    position: placed.position,
-                    // Internal routes meet a placed interface port from the
-                    // interior, opposite its outward cell orientation.
-                    angle: placed.routing_angle(),
-                    cross_section,
-                    exact: None,
-                    domain,
-                    info: Default::default(),
-                    mirror: false,
-                }))
+                Ok(Some(self.interface_terminal(
+                    module,
+                    spec,
+                    placed.position,
+                    placed.routing_angle(),
+                )?))
             }
             Terminal::Open | Terminal::Ground | Terminal::Global(_) | Terminal::Tap { .. } => {
                 Ok(None)
@@ -2476,36 +2467,102 @@ impl Session<'_> {
         }
     }
 
-    /// The effective cross-section of a circuit interface port: its own
-    /// reference unless it is still the zero-width placeholder
-    /// `Reference::builtin(1, 0, 0)`, in which case it adopts the cross-section
-    /// of a partner instance port on the same net.
-    fn interface_port_cross_section(
+    /// A store without any layout yet uses the SDK default grid.
+    fn profile_units(&self) -> Result<Units, SdkError> {
+        match self.units() {
+            Err(SdkError::Db(DbError::MissingUnits)) => Ok(Units::default()),
+            result => result,
+        }
+    }
+
+    fn interface_terminal(
         &self,
         module: &Module,
         spec: &gdsf_types::PortSpec,
-    ) -> Result<Reference, SdkError> {
-        if spec.cross_section != Reference::builtin(1, 0, 0) {
-            return Ok(spec.cross_section.clone());
-        }
-        let partner = module.body.nets.iter().find_map(|net| {
-            net.terminals
-                .iter()
-                .any(|terminal| matches!(terminal, Terminal::Interface(port) if port == &spec.name))
-                .then(|| {
-                    net.terminals.iter().find_map(|terminal| match terminal {
-                        Terminal::Port { instance, port } => Some((instance, port)),
-                        _ => None,
-                    })
-                })
-                .flatten()
-        });
-        if let Some((instance, port)) = partner {
-            if let Some(resolved) = self.instance_port(module, instance, port)? {
-                return Ok(resolved.cross_section);
+        position: [i32; 2],
+        angle: f64,
+    ) -> Result<Port, SdkError> {
+        let binding = match &spec.cross_section {
+            gdsf_types::PortBinding::Literal { .. } => spec.cross_section.clone(),
+            gdsf_types::PortBinding::Inherit | gdsf_types::PortBinding::InheritFrom { .. } => {
+                let mut candidate: Option<Port> = None;
+                for net in &module.body.nets {
+                    if !net
+                        .terminals
+                        .iter()
+                        .any(|t| matches!(t,Terminal::Interface(name) if name==&spec.name))
+                    {
+                        continue;
+                    }
+                    for terminal in &net.terminals {
+                        let Terminal::Port { instance, port } = terminal else {
+                            continue;
+                        };
+                        if !spec.cross_section.accepts_source(instance, port) {
+                            continue;
+                        }
+                        let Some(next) = self.instance_port(module, instance, port)? else {
+                            continue;
+                        };
+                        if let Some(previous) = &mut candidate {
+                            if previous.cross_section.value() != next.cross_section.value()
+                                || previous.cross_section.label() != next.cross_section.label()
+                                || previous.domain != next.domain
+                                || previous.port_type() != next.port_type()
+                                || previous.mirror != next.mirror
+                            {
+                                return Err(SdkError::Routing(format!(
+                                    "ambiguous inherited profile for {}",
+                                    spec.name
+                                )));
+                            }
+                            if previous.cross_section.origin() != next.cross_section.origin() {
+                                previous.cross_section = previous
+                                    .cross_section
+                                    .bind(previous.cross_section.label().into(), None);
+                            }
+                        } else {
+                            candidate = Some(next)
+                        }
+                    }
+                }
+                let source = candidate.ok_or_else(|| {
+                    SdkError::Routing(format!("missing inherited profile for {}", spec.name))
+                })?;
+                gdsf_types::PortBinding::on_grid(&source, self.profile_units()?)
             }
+        };
+        let gdsf_types::PortBinding::Literal {
+            dbu_m,
+            profile,
+            domain,
+            mirror,
+            port_type,
+        } = binding
+        else {
+            unreachable!()
+        };
+        if dbu_m != self.profile_units()?.db_in_meters {
+            return Err(SdkError::Routing(format!(
+                "incompatible profile grid for {}",
+                spec.name
+            )));
         }
-        Ok(spec.cross_section.clone())
+        let mut result = Port {
+            name: spec.name.clone(),
+            position,
+            exact: None,
+            angle,
+            cross_section: profile,
+            domain,
+            mirror,
+            info: Default::default(),
+        };
+        if let Some(kind) = port_type {
+            result.set_port_type(&kind);
+            result.domain = domain
+        }
+        Ok(result)
     }
 
     /// `instance`'s port `port` with `placement` applied: the realized child's
@@ -3152,12 +3209,7 @@ impl Session<'_> {
                 let Some(port) = self.module_port(module, terminal)? else {
                     continue;
                 };
-                let profile = self
-                    .resolve_cross_section(&port.cross_section)?
-                    .ok_or_else(|| {
-                        SdkError::Routing(format!("net {name:?} has an unresolved cross-section"))
-                    })?;
-                resolved.push((profile, port.cross_section.clone()));
+                resolved.push(port.cross_section.value().clone());
                 ports.insert(terminal.clone(), port);
             }
             let profile = if resolved.is_empty() {
@@ -3180,11 +3232,10 @@ impl Session<'_> {
                                     .unwrap_or_else(|| resolved[0].clone())
                             })
                         })
-                        .map(|(profile, _)| profile)
                         .ok_or_else(|| {
                             let shown: Vec<String> = resolved
                                 .iter()
-                                .map(|(profile, _)| {
+                                .map(|profile| {
                                     format!(
                                         "{} {:?}",
                                         profile.name,
@@ -3294,18 +3345,7 @@ impl Session<'_> {
         let mut ports = Vec::new();
         for spec in &module.interface.ports {
             if let Some(placed) = spec.layout {
-                let cross_section = self.interface_port_cross_section(module, spec)?;
-                let domain = self.cross_section_domain(&cross_section)?;
-                ports.push(Port {
-                    name: spec.name.clone(),
-                    position: placed.position,
-                    angle: placed.angle,
-                    cross_section,
-                    exact: None,
-                    domain,
-                    info: Default::default(),
-                    mirror: false,
-                });
+                ports.push(self.interface_terminal(module, spec, placed.position, placed.angle)?);
                 continue;
             }
             let partner = module.body.nets.iter().find_map(|net| {
@@ -3314,13 +3354,22 @@ impl Session<'_> {
                     .any(|terminal| matches!(terminal, Terminal::Interface(port) if port == &spec.name))
                     .then(|| {
                         net.terminals.iter().find_map(|terminal| match terminal {
-                            Terminal::Port { instance, port } => Some((instance, port)),
+                            Terminal::Port { instance, port } if spec.cross_section.accepts_source(instance,port) => Some((instance, port)),
                             _ => None,
                         })
                     })
                     .flatten()
             });
             let Some((instance, port)) = partner else {
+                if matches!(
+                    spec.cross_section,
+                    gdsf_types::PortBinding::InheritFrom { .. }
+                ) {
+                    return Err(SdkError::Routing(format!(
+                        "missing explicit source for {}",
+                        spec.name
+                    )));
+                }
                 continue;
             };
             let Some(placement) = module
@@ -3333,11 +3382,23 @@ impl Session<'_> {
             let Some(placed) = self.placed_instance_port(module, instance, port, placement)? else {
                 continue;
             };
-            ports.push(Port {
-                name: spec.name.clone(),
-                cross_section: spec.cross_section.clone(),
-                ..placed
-            });
+            let mut promoted = placed;
+            let expected =
+                self.interface_terminal(module, spec, promoted.position, promoted.angle)?;
+            if expected.cross_section.value() != promoted.cross_section.value()
+                || !expected.domain.compatible(promoted.domain)
+            {
+                return Err(SdkError::Routing(format!(
+                    "interface profile disagrees with promoted port {}",
+                    spec.name
+                )));
+            }
+            promoted.name = spec.name.clone();
+            if matches!(spec.cross_section, gdsf_types::PortBinding::Inherit) {
+                // Multiple agreeing partners may not have a unique producer.
+                promoted.cross_section = expected.cross_section;
+            }
+            ports.push(promoted);
         }
         // The reference library the composed cell is measured against: the
         // store's cells plus the children the running build staged, the composed
@@ -3940,15 +4001,30 @@ impl<R: Reads> Resolver<'_, R> {
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
         let mut extra = revisions.to_vec();
-        let mut references: Vec<&Reference> = resolved
-            .iter()
-            .filter_map(|(_, value)| match value {
+        // Containers preserve the reference's call, not its realized revision.
+        // A consumer can measure a nested argument without placing it.
+        fn collect_references<'a>(value: &'a ParamValue, out: &mut Vec<&'a Reference>) {
+            match value {
                 ParamValue::CrossSection(reference) | ParamValue::Cell(reference) => {
-                    Some(reference)
+                    out.push(reference);
                 }
-                _ => None,
-            })
-            .collect();
+                ParamValue::Sequence(items) => {
+                    for item in items {
+                        collect_references(item, out);
+                    }
+                }
+                ParamValue::Map(entries) => {
+                    for item in entries.values() {
+                        collect_references(item, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut references = Vec::new();
+        for (_, value) in resolved.iter() {
+            collect_references(value, &mut references);
+        }
         for id in &consumed {
             if build.get(*id).is_none() && self.reads.artifact(*id)?.is_none() {
                 return Err(SdkError::ForeignReference(format!(
@@ -3960,7 +4036,7 @@ impl<R: Reads> Resolver<'_, R> {
         if let Output::Cell(cell) | Output::Realized(cell, _) = &output {
             let mut seen = BTreeSet::new();
             self.placed_artifacts(build, in_memory, cell, &mut consumed, &mut seen)?;
-            references.extend(cell.ports.iter().map(|port| &port.cross_section));
+            // Physical output bindings are not recipes. Producers are consumed at construction.
         }
         for reference in references {
             // A built-in profile is `gdsf-types`' own, with no factory.

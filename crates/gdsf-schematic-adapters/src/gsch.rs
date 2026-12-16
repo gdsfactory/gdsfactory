@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use gdsf_gsch::{Component, ComponentType, Document, Entry};
 use gdsf_types::{
     CircuitFile, CircuitInstance, CircuitInstanceSchematic, CircuitParam, CircuitPort,
-    CircuitPortSchematic, ModuleNet, Placement, PortPlacement, Reference, Strans, Terminal, Units,
+    CircuitPortSchematic, ModuleNet, Placement, PortPlacement, Strans, Terminal, Units,
 };
 
 use crate::Resolver;
@@ -264,7 +264,7 @@ pub fn from_gsch(
             }
             circuit.interface.push(CircuitPort {
                 name: name.clone(),
-                cross_section: cross_section.unwrap_or_else(|| Reference::builtin(1, 0, 500)),
+                cross_section: cross_section.unwrap_or(gdsf_types::PortBinding::Inherit),
                 schematic: Some(CircuitPortSchematic {
                     placement: schematic_point([port.x, port.y]).map(|position| PortPlacement {
                         position: Some(position),
