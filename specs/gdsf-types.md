@@ -157,8 +157,14 @@ entry — the convention gdsfactory uses. An entry is a map with the port's
 read back into the domain and `info`). The
 `cross_section` text is the leaf a PDK looks up
 (`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
-entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
-port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
+entry's `info`: the full cross-section reference (`gdsf:reference`), exact angle
+(`gdsf:angle`), physical domain (`gdsf:domain`, independent of the legacy type)
+and mirror bit (`gdsf:mirror` when reflected). GDS and OASIS carry the port's
+JSON-like metadata in the same map. User keys beginning with `gdsf:` are
+nested under `gdsf:info` to avoid collisions. Foreign entries keep supported
+fields even if another field contains a transform or other unsupported value.
+Context strings escape quotes, backslashes and control characters; non-ASCII
+UTF-8 bytes use KLayout's octal escapes. Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
 `ingest` reads the entry back. A foreign entry with none of gdsfactory10's keys still
 imports: gdsfactory writes its `cross_section` as the key of a layout-level

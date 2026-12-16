@@ -240,6 +240,40 @@ fn to_gds_writes_cell_settings() {
 }
 
 #[test]
+fn both_stream_formats_keep_port_properties() {
+    use gdsf_types::{from_oasis, to_oasis, PortDomain};
+
+    let mut child = cell(0, "sensor", vec![boundary()]);
+    let port = Port {
+        name: "probe".to_owned(),
+        position: [1000, 2000],
+        exact: None,
+        angle: 45.0,
+        cross_section: Reference::builtin(3, 1, 800),
+        domain: PortDomain::Electrical,
+        info: [
+            ("port_type".into(), "sense".into()),
+            ("gdsf:angle".into(), "note".into()),
+            (
+                "probe's label".into(),
+                InfoValue::List(vec![InfoValue::Float(1.25), "μm".into(), true.into()]),
+            ),
+        ]
+        .into(),
+        mirror: true,
+    };
+    child.ports.push(port.clone());
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+    for read in [
+        ingest(&to_gds(&library).unwrap()).unwrap(),
+        from_oasis(&to_oasis(&library).unwrap()).unwrap(),
+    ] {
+        assert_eq!(read.cells()[0].ports, std::slice::from_ref(&port));
+    }
+}
+
+#[test]
 fn to_gds_writes_ports() {
     let mut child = cell(0, "child", vec![boundary()]);
     child.ports = vec![Port {
