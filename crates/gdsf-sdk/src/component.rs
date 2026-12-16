@@ -1064,10 +1064,12 @@ impl Component {
         self.ports
             .iter()
             .map(|port| {
-                PortSpec::new(
+                let mut spec = PortSpec::new(
                     port.name.clone(),
                     gdsf_types::PortBinding::on_grid(port, self.units),
-                )
+                );
+                spec.attributes = gdsf_types::TerminalAttributes::of(port);
+                spec
             })
             .collect()
     }

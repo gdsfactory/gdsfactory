@@ -20,7 +20,7 @@ pub mod circuit;
 pub mod conventions;
 pub mod cross_section;
 mod profile;
-pub use profile::{PortBinding, Profile, ProfileOrigin};
+pub use profile::{CrossSectionSpec, PortBinding, Profile, ProfileOrigin, TerminalAttributes};
 pub mod definition;
 pub mod error;
 pub mod export;

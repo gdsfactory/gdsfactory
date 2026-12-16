@@ -454,8 +454,15 @@ converts microns to database units and back, and holds no geometry logic:
   is an error. This is not authentication or a request to execute code.
   A new factory output supplies its own identity; physical edits drop the
   old one. A detached port profile is not a live factory argument.
-- `Component.write` supports `with_provenance=False` to omit origins,
-  `strict_foreign=True` to reject native-only port projections and
+  `xs.freeze()` explicitly detaches a live result without discarding
+  its optional history. `xs.to_literal()` produces the JSON form accepted
+  by profile consumers; an incompatible grid is rejected. Factory arguments
+  remain live unless explicitly frozen. Equal physical values with different
+  origins can have different build keys: cache hits must restore the caller's
+  metadata rather than whichever profile was passed first. A canonical
+  port type contradicting an explicit domain is rejected.
+- `Component.write` preserves available origins in ports and settings with
+  metadata enabled. It supports `strict_foreign=True` to reject native-only port projections and
   `with_metadata=False` to omit metadata altogether. Geometry-only
   `Component.read(..., with_metadata=False)` warns about the discarded
   ports, settings and info.

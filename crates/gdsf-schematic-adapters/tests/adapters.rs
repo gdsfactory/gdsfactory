@@ -750,7 +750,7 @@ ports:
 #[test]
 fn generating_a_pcell_transcribes_the_circuit() {
     let text = r#"{
-  "gdsf": "circuit", "schema_version": 2,
+  "gdsf": "circuit", "schema_version": 1,
   "interface": [
     {
       "name": "o1",
@@ -1015,7 +1015,7 @@ fn generating_a_pcell_transcribes_the_circuit() {
 fn python_export_keeps_junction_to_junction_edges_and_unions_each_net() {
     use gdsf_types::{CircuitFile, Endpoint, GraphEdge, NetGraph, Terminal};
     let mut file = CircuitFile::parse(r#"{
-        "gdsf": "circuit", "schema_version": 2,
+        "gdsf": "circuit", "schema_version": 1,
         "instances": [{"name": "a", "definition": "test.cells.straight", "layout": {"origin": [0,0]}},
             {"name": "b", "definition": "test.cells.straight", "layout": {"origin": [3000,0]}}]
     }"#).unwrap();
@@ -1312,6 +1312,30 @@ fn dictionary_kind_fields_survive_all_exports() {
 }
 
 #[test]
+fn to_python_retains_literal_grid_history_and_terminal_overrides() {
+    let circuit = gdsf_types::CircuitFile::parse(
+        r#"{"gdsf":"circuit","schema_version":1,
+        "interface":[{"name":"p","cross_section":{"kind":"literal","domain":"Optical","dbu_m":1e-9,
+        "bands":[[1,0,-250,250]],"core_bands":[0],"radius_min":10,"simplify":[[0,2]],
+        "origin":"demo.line$0000000000000001"},"layout":{"position":[0,0]},
+        "mirror":false,"info":{"custom":[true,null]}}]}"#,
+    )
+    .unwrap();
+    let (source, _) =
+        gdsf_schematic_adapters::to_python(&circuit, "top", "top", gdsf_types::Units::default());
+    for fragment in [
+        "gf.get_cross_section({",
+        "demo.line$0000000000000001",
+        "dbu_m",
+        "simplify",
+        "mirror=False",
+        r#"info={"custom": [True, None]}"#,
+    ] {
+        assert!(source.contains(fragment), "{source}");
+    }
+}
+
+#[test]
 fn to_python_emits_placed_interface_port_and_inward_route_spine() {
     use gdsf_types::{
         builtin_materializer_reference, CircuitFile, CircuitInstance, CircuitPort,
@@ -1320,6 +1344,7 @@ fn to_python_emits_placed_interface_port_and_inward_route_spine() {
 
     let mut circuit = CircuitFile::empty();
     circuit.interface.push(CircuitPort {
+        attributes: Default::default(),
         name: "in".into(),
         cross_section: gdsf_types::PortBinding::Inherit,
         schematic: None,
@@ -1467,11 +1492,11 @@ fn buses_and_explicit_taps_expand_per_wire_across_all_exports() {
         gdsf_schematic_adapters::to_python(&parsed, "demo.circuits.bus", "bus", Units::default());
     assert!(py_report.is_empty(), "{py_report:?}");
     assert!(
-        py.contains(r#"component.add_port("d[1]", port=r["q[1]"])"#),
+        py.contains(r#"component.add_port("d[1]", port=r["q[1]"], cross_section=gf.get_cross_section({"kind": "literal""#),
         "{py}"
     );
     assert!(
-        py.contains(r#"component.add_port("d[0]", port=r["q[0]"])"#),
+        py.contains(r#"component.add_port("d[0]", port=r["q[0]"], cross_section=gf.get_cross_section({"kind": "literal""#),
         "{py}"
     );
 }
@@ -1498,7 +1523,7 @@ connections:
 /// fans out onto `q[1:0]` and `ff[1:0].clk` broadcasts onto `clk`.
 #[test]
 fn an_iterated_instance_exports_as_its_copies() {
-    let json = r#"{"gdsf":"circuit", "schema_version": 2,
+    let json = r#"{"gdsf":"circuit", "schema_version": 1,
         "interface":[
             {"name":"q[1:0]","cross_section":{"kind":"inherit"}},
             {"name":"clk","cross_section":{"kind":"inherit"}}],

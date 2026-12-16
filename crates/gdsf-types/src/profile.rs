@@ -241,18 +241,79 @@ impl Profile {
     }
 }
 
+/// An explicit authoring choice. Only a factory creates a live dependency.
+/// Literals carry their grid even when nested inside arbitrary settings.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CrossSectionSpec {
+    Factory(Reference),
+    Literal { dbu_m: f64, profile: Profile },
+}
+
+impl CrossSectionSpec {
+    pub fn reference(&self) -> Reference {
+        match self {
+            Self::Factory(r) => r.clone(),
+            Self::Literal { dbu_m, profile } => {
+                let mut r = profile.descriptor();
+                r.params.set("dbu_m", ParamValue::Float(*dbu_m));
+                r
+            }
+        }
+    }
+
+    pub fn from_reference(r: &Reference) -> Self {
+        if let Some(ParamValue::Float(dbu_m)) = r.params.get("dbu_m") {
+            if let Some(xs) = crate::builtin_profile(r) {
+                let origin = match r.params.get("origin") {
+                    Some(ParamValue::Str(s)) => ProfileOrigin::try_from(s.clone()).ok(),
+                    _ => None,
+                };
+                let name = xs.name.clone();
+                if let Ok(profile) = Profile::new(xs, name, origin) {
+                    return Self::Literal {
+                        dbu_m: *dbu_m,
+                        profile,
+                    };
+                }
+            }
+        }
+        Self::Factory(r.clone())
+    }
+}
+
+/// Terminal attributes are independent of how the aperture is obtained.
+/// None means inherit, not an explicit unspecified domain or false mirror.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TerminalAttributes {
+    pub domain: Option<PortDomain>,
+    pub mirror: Option<bool>,
+    pub info: crate::Info,
+}
+impl TerminalAttributes {
+    pub fn of(port: &crate::Port) -> Self {
+        Self {
+            domain: Some(port.domain),
+            mirror: Some(port.mirror),
+            info: port.info.clone(),
+        }
+    }
+    pub fn apply(&self, port: &mut crate::Port) {
+        if let Some(domain) = self.domain {
+            port.set_domain(domain);
+        }
+        if let Some(mirror) = self.mirror {
+            port.mirror = mirror;
+        }
+        port.info.extend(self.info.clone());
+    }
+}
+
 /// Draft interfaces may have no physical source yet. Never encode this as a
 /// rectangle of width zero: a real taper can have exactly that aperture.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum PortBinding {
     Inherit,
-    Literal {
-        dbu_m: f64,
-        profile: Profile,
-        domain: PortDomain,
-        mirror: bool,
-        port_type: Option<String>,
-    },
+    Explicit(CrossSectionSpec),
     /// A port explicitly exposed by an adapter, not an arbitrary member
     /// of its electrical net. The source must belong to the same net.
     InheritFrom {
@@ -274,22 +335,16 @@ impl PortBinding {
         Self::on_grid(port, crate::Units::default())
     }
     pub fn on_grid(port: &crate::Port, units: crate::Units) -> Self {
-        Self::Literal {
+        Self::Explicit(CrossSectionSpec::Literal {
             dbu_m: units.db_in_meters,
             profile: port.cross_section.clone(),
-            domain: port.domain,
-            mirror: port.mirror,
-            port_type: (port.port_type() != port.domain.name()).then(|| port.port_type()),
-        }
+        })
     }
     pub fn literal(profile: Profile) -> Self {
-        Self::Literal {
+        Self::Explicit(CrossSectionSpec::Literal {
             dbu_m: crate::Units::default().db_in_meters,
-            domain: profile.value().domain,
             profile,
-            mirror: false,
-            port_type: None,
-        }
+        })
     }
     pub fn rectangle(layer: i16, datatype: i16, width: i32) -> Self {
         Self::literal(Profile::rectangle(layer, datatype, width))

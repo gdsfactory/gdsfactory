@@ -223,9 +223,13 @@ Rust-first and in memory.
   flags. `DefinitionMeta`, its schema and the contract are serde-serializable so
   the store can persist them (see [`gdsf-db`](gdsf-db.md)).
 - The **contract** is `params -> Interface`: logical `PortSpec`s (a name, a
-  `PortBinding`, and an optional placement). A binding is a literal with
-  owning DBU and terminal attributes, or an explicit request to inherit
-  from a connected instance. A physical port never inherits lazily.
+  `PortBinding`, terminal attributes and an optional placement). Explicit
+  bindings use the same `CrossSectionSpec` as nested circuit parameters:
+  `kind: cross_section` (definition and parameters) or `kind: literal`
+  (owning dbu_m, ordered bands, core_bands, radius_min, domain, simplify,
+  optional label and origin). Only a terminal can instead inherit
+  from a connected instance. Optional terminal domain and mirror override
+  defaults independently; info carries legacy classifications. A physical port never inherits lazily.
   The interface also carries **pins**: named groups of its port names,
   a declaration that those ports are one connection point. A pin has no
   geometry and no cross-section of its own; it is a name over existing ports.
@@ -443,13 +447,17 @@ by `"gdsf": "circuit"`. Each `CircuitInstance` owns its name, qualified
 `definition`, typed `params`, array, virtual flag, absolute `layout` placement,
 `relative` physical-placement instructions, layout text offsets, and optional
 `schematic` presentation (placement, pinning, headline and text offsets).
-Native circuit documents require `"schema_version": 2`, including the
-circuit inside a testbench. Older documents are rejected before repair.
+Native circuit documents require `"schema_version": 1`, including the
+circuit inside a testbench. This first explicit document version is independent
+of the cache format. Missing and unknown versions are rejected before
+repair: review old bindings before adding the header, replacing implicit
+inheritance placeholders with explicit inheritance rather than guessing
+intent from a width.
 An inherited binding may name a source (`instance`, `port`) on its own net.
 This preserves the terminal explicitly exposed by a netlist even if other
 members of the same net have different apertures. Without a source,
 inheritance requires agreement.
-Each `CircuitPort` owns its name, literal or inherited binding, optional explicit
+Each `CircuitPort` owns its name, factory, literal or inherited binding, optional explicit
 layout placement (`LayoutPortPlacement { position, angle }`;
 `None` keeps it as a promoted alias), layout label offset and optional schematic
 placement and label offset. Instance and interface-port presentation therefore

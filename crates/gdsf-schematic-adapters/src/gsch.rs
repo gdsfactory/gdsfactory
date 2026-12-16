@@ -263,6 +263,7 @@ pub fn from_gsch(
                 report.unsupported.insert(format!("{key}.cross_section"));
             }
             circuit.interface.push(CircuitPort {
+                attributes: Default::default(),
                 name: name.clone(),
                 cross_section: cross_section.unwrap_or(gdsf_types::PortBinding::Inherit),
                 schematic: Some(CircuitPortSchematic {

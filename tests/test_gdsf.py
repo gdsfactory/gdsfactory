@@ -462,7 +462,7 @@ def test_compose_circuit_builds_in_the_placing_projects_context(
     (package / "runner.py").write_text(
         "import json, os, gdsfactory\n"
         "def compose(root):\n"
-        "    circuit = {'gdsf': 'circuit', 'schema_version': 2, 'instances': [{'name': 'p1',"
+        "    circuit = {'gdsf': 'circuit', 'schema_version': 1, 'instances': [{'name': 'p1',"
         " 'definition': 'layered.cells.pair', 'params': {'length': 10.0}}], 'nets': []}\n"
         "    open(os.path.join(root, 'probe.json'), 'w').write(json.dumps(circuit))\n"
         "    from gdsfactory._context import compose_context\n"
@@ -811,7 +811,7 @@ def test_a_composed_circuit_keeps_its_instance_ports(tmp_path: pathlib.Path) -> 
         "gdsfactory.open_store(sys.argv[2])\n"
         "gdsfactory.realize(root, sys.argv[2], 'layered.cells.wire', {'length': 10.0})\n"
         "placement = lambda x: {'origin': [x, 0], 'strans': None}\n"
-        "circuit = {'gdsf': 'circuit', 'schema_version': 2, 'interface': [],"
+        "circuit = {'gdsf': 'circuit', 'schema_version': 1, 'interface': [],"
         " 'instances': [{'name': 'a', 'definition': 'layered.cells.wire',"
         " 'params': {'length': 10.0}, 'layout': placement(0)}, {'name': 'b',"
         " 'definition': 'layered.cells.wire', 'params': {'length': 10.0},"

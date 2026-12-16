@@ -294,7 +294,8 @@ fn the_domain_is_addressed_and_the_info_is_not() {
     assert_ne!(encode_cell(&optical), encode_cell(&annotated));
     let mut typed = optical.clone();
     typed.ports[0].set_port_type("special");
-    assert_ne!(address(&typed), address(&optical));
+    assert_eq!(address(&typed), address(&optical));
+    assert_ne!(encode_cell(&typed), encode_cell(&optical));
     let mut reflected = optical.clone();
     reflected.ports[0].mirror = true;
     assert_ne!(address(&reflected), address(&optical));

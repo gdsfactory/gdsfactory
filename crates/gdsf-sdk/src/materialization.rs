@@ -44,7 +44,6 @@ pub struct EndpointFrame {
     pub angle: f64,
     pub mirror: bool,
     pub domain: gdsf_types::PortDomain,
-    pub port_type: String,
 }
 impl RouteMaterializationRequest {
     fn params(&self) -> Params {
@@ -149,6 +148,19 @@ impl Session<'_> {
             if ports.contains_key(terminal) {
                 continue;
             }
+            if let Terminal::Interface(name) = terminal {
+                if let Some(gdsf_types::PortBinding::Explicit(
+                    gdsf_types::CrossSectionSpec::Factory(r),
+                )) = module
+                    .interface
+                    .ports
+                    .iter()
+                    .find(|p| &p.name == name)
+                    .map(|p| &p.cross_section)
+                {
+                    consume(r)?;
+                }
+            }
             let port = self.module_port(module, terminal)?.ok_or_else(|| {
                 SdkError::Routing(format!("route endpoint {terminal:?} is not realized"))
             })?;
@@ -194,7 +206,6 @@ impl Session<'_> {
                 angle: p.angle,
                 mirror: p.mirror,
                 domain: p.domain,
-                port_type: p.port_type(),
             })
         };
         let frames = graph

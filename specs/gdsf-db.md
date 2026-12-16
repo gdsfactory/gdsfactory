@@ -39,8 +39,8 @@ seeing its own writes, one batch per commit to a host of the test's own).
   separate table of optional origins (factory and 64-bit artifact key). Ports
   refer to these by compact indices, preserving order. The physical address
   includes the value, semantic label, exact and snapped pose, mirror, domain
-  and type, but excludes the origin and incidental user info. Full encoding
-  preserves both. The cell's info follows the ports.
+  but excludes origin and user info (including legacy type). Full encoding
+  preserves all three. The cell's info follows the ports.
 - `store` — [`Store`], [`Session`], [`WriteTxn`], [`InsertPolicy`], [`DbError`].
 
 ## The substrate

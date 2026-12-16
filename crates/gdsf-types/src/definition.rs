@@ -814,6 +814,7 @@ pub struct PortSpec {
     pub name: String,
     /// A realized contract or an explicit instruction to inherit at realization.
     pub cross_section: crate::PortBinding,
+    pub attributes: crate::TerminalAttributes,
     /// Optional explicit pin, overriding the default symbol layout.
     #[serde(default, skip_serializing_if = "crate::circuit::omit_schematic")]
     pub placement: Option<PortPlacement>,
@@ -836,6 +837,7 @@ impl PortSpec {
         PortSpec {
             name: name.into(),
             cross_section,
+            attributes: Default::default(),
             placement: None,
             text_offset: None,
             layout: None,
@@ -891,6 +893,7 @@ pub fn interface_on_grid(ports: &[Port], units: crate::Units) -> Interface {
             .map(|port| PortSpec {
                 name: port.name.clone(),
                 cross_section: crate::PortBinding::on_grid(port, units),
+                attributes: crate::TerminalAttributes::of(port),
                 placement: None,
                 text_offset: None,
                 layout: None,

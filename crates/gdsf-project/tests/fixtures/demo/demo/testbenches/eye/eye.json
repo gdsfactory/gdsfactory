@@ -3,7 +3,7 @@
   "name": "100 GBaud PAM4 MZM eye",
   "dut": "DUT",
   "circuit": {
-    "schema_version": 2,
+    "schema_version": 1,
     "schematic": {
       "networks": {
         "o1": {

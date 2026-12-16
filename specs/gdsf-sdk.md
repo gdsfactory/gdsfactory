@@ -165,7 +165,7 @@ params)`, `unknown_inputs(factory, params)` (the stored
   `route_materialization_request(module, net)` resolves an independent net's
   spines, unified profile, each edge's `ends` (`[from, to]`: an endpoint
   port's own cross-section, or the unified profile at a junction), endpoint
-  frames (pose including exact point and reflection, domain and type),
+  frames (pose including exact point and reflection, and effective domain),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
   a transition.
@@ -215,7 +215,10 @@ units.
   `module_port` resolves it as a route endpoint facing the opposite inward
   direction `(angle + 180°) % 360`, adopting its partner instance port's
   cross-section when explicitly inherited). Sources must agree on the value,
-  label, handedness and terminal attributes; different origins are dropped.
+  label, handedness and effective domain; different origins and disagreeing
+  info entries are dropped. Explicit factory bindings resolve to a realized
+  cross-section, literals require a matching grid. Terminal overrides apply
+  after resolution. Legacy type is metadata, not a physical routing constraint.
   Missing and conflicting inherited values are routing errors. An unplaced
   (promoted) interface port is the first instance port on its net, placed where
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
@@ -736,11 +739,12 @@ revisions, and every artifact whose factory is it or whose `inputs` name it
 (so nothing left consumes what went), with their cells, and every
 content-addressed plain cell (`is_content_addressed_cell`, a route cell) that
 placed one of them or such a cell (to a fixpoint), returning how many
-artifacts went. `content_address(cell)` is the FNV-1a of the cell's content as
-`same_content` compares it (name, timestamps, bounding box and resolved
-targets ignored, `-0.0` as `0.0`; elements, ports and `info` included), and
-`content_addressed_name(cell)` is
-`<name>@<16 hex of it>`; `is_content_addressed(name)` checks only the shape. `insert_cell` and
+artifacts went. `content_address(cell)` hashes physical content (ignoring
+name, timestamps, bounding box, resolved targets, port info and provenance;
+`-0.0` as `0.0`). `content_addressed_name(cell)` uses the same normalization
+but includes port metadata, as does `same_content`: an anonymous argument
+must not acquire another caller's history or classification. Its spelling
+is `<name>@<16 hex of the FNV-1a hash>`; `is_content_addressed(name)` checks only the shape. `insert_cell` and
 `save_cell` refuse any `<name>$<key>` cell name (`SdkError::ReservedCellName`),
 and `delete_cell` refuses one an artifact names, so an artifact's cell is
 written and removed only with its artifact. `save_cell`, `update_cell` and

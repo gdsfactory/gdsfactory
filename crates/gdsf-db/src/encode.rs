@@ -100,9 +100,6 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
         }
         w.string(xs.label());
         w.u8(u8::from(port.mirror));
-        if !port_extras {
-            w.string(&port.port_type());
-        }
         w.u8(port.domain.tag());
         // The exact position of an off-grid port (issue #29):
         // part of the content address, since a parent places by it.

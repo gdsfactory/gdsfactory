@@ -327,6 +327,7 @@ impl Draft {
                     }),
             };
             interface.push(PortSpec {
+                attributes: Default::default(),
                 name: port.name.clone(),
                 cross_section,
                 placement: (port.position.is_some() || port.angle.is_some()).then_some({
@@ -370,7 +371,7 @@ impl Draft {
             }
         }
         let circuit = CircuitFile {
-            schema_version: 2,
+            schema_version: 1,
             symbol: None,
             gdsf: CIRCUIT_MARKER.to_owned(),
             interface: interface.into_iter().map(Into::into).collect(),

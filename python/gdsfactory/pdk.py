@@ -476,6 +476,10 @@ class Pdk:
 
         if isinstance(cross_section, Mapping):
             cross_section = dict(cross_section)
+            if cross_section.get("kind") == "literal":
+                from gdsfactory._resolve import _rehydrate
+
+                return self.get_cross_section(_rehydrate(cross_section), **kwargs)
             if "cross_section" not in cross_section:
                 if "definition" in cross_section:
                     from gdsfactory._resolve import _rehydrate, _resolve_cross_section
@@ -511,7 +515,11 @@ class Pdk:
         if isinstance(cross_section, CrossSection):
             if not kwargs:
                 return cross_section
-            factory = self.cross_sections.get(cross_section.name)
+            factory = (
+                self.cross_sections.get(cross_section.name)
+                if cross_section.reference is not None
+                else None
+            )
             if factory is not None and factory() == cross_section:
                 return self.get_cross_section(factory(**kwargs))
             if set(kwargs) != {"width"}:

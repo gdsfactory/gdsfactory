@@ -87,6 +87,8 @@ pub struct CircuitPort {
     pub name: String,
     #[serde(with = "cross_section_serde")]
     pub cross_section: crate::PortBinding,
+    #[serde(flatten, with = "TerminalWire")]
+    pub attributes: crate::TerminalAttributes,
     #[serde(default, skip_serializing_if = "skip_schematic")]
     pub schematic: Option<CircuitPortSchematic>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -100,6 +102,7 @@ impl From<PortSpec> for CircuitPort {
         Self {
             name: port.name,
             cross_section: port.cross_section,
+            attributes: port.attributes,
             schematic: (port.placement.is_some() || port.text_offset.is_some()).then_some(
                 CircuitPortSchematic {
                     placement: port.placement,
@@ -299,7 +302,7 @@ impl CircuitFile {
         CircuitFile {
             symbol: None,
             gdsf: CIRCUIT_MARKER.to_owned(),
-            schema_version: 2,
+            schema_version: 1,
             interface: Vec::new(),
             pins: Vec::new(),
             instances: Vec::new(),
@@ -792,16 +795,16 @@ impl CircuitFile {
         if header.gdsf.as_deref() != Some(CIRCUIT_MARKER) {
             return Err(CircuitError::NotACircuit);
         }
-        if header.schema_version != Some(2) {
+        if header.schema_version != Some(1) {
             return Err(CircuitError::Parse(
-                "unsupported circuit schema: expected schema_version 2".into(),
+                "unsupported circuit schema: expected schema_version 1".into(),
             ));
         }
         Ok(())
     }
     fn check_marker(&self) -> Result<(), CircuitError> {
-        if self.schema_version != 2 {
-            return Err(CircuitError::Parse("expected schema_version 2".into()));
+        if self.schema_version != 1 {
+            return Err(CircuitError::Parse("expected schema_version 1".into()));
         }
         if self.gdsf == CIRCUIT_MARKER {
             Ok(())
@@ -854,6 +857,7 @@ impl CircuitFile {
             .map(|port| PortSpec {
                 name: port.name.clone(),
                 cross_section: port.cross_section.clone(),
+                attributes: port.attributes.clone(),
                 placement: port.schematic.as_ref().and_then(|s| s.placement),
                 text_offset: port.schematic.as_ref().and_then(|s| s.text_offset),
                 layout: port.layout,
@@ -925,7 +929,7 @@ impl CircuitFile {
         let mut file = CircuitFile {
             symbol: None,
             gdsf: CIRCUIT_MARKER.to_owned(),
-            schema_version: 2,
+            schema_version: 1,
             interface: ports,
             pins: module.interface.pins.clone(),
             instances,
@@ -1016,6 +1020,7 @@ enum ParameterRepr {
     Str(String),
     Sequence(Vec<ParameterRepr>),
     Reference(ParameterReference),
+    Profile(#[serde(with = "cross_section_serde::explicit")] crate::CrossSectionSpec),
     EscapedMap(EscapedParameterMap),
     Map(ParameterMap),
 }
@@ -1024,10 +1029,6 @@ enum ParameterRepr {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum ParameterReference {
     Cell {
-        definition: String,
-        params: BTreeMap<String, ParameterRepr>,
-    },
-    CrossSection {
         definition: String,
         params: BTreeMap<String, ParameterRepr>,
     },
@@ -1056,7 +1057,7 @@ impl TryFrom<BTreeMap<String, ParameterRepr>> for ParameterMap {
     type Error = &'static str;
     fn try_from(map: BTreeMap<String, ParameterRepr>) -> Result<Self, Self::Error> {
         if matches!(map.get("kind"), Some(ParameterRepr::Str(kind))
-            if matches!(kind.as_str(), "cell" | "cross_section" | "map"))
+            if matches!(kind.as_str(), "cell" | "cross_section" | "literal" | "map"))
         {
             return Err("invalid parameter reference or escaped map");
         }
@@ -1092,14 +1093,9 @@ impl From<&ParamValue> for ParameterRepr {
                     .map(|(k, v)| (k.to_owned(), Self::from(v)))
                     .collect(),
             }),
-            ParamValue::CrossSection(r) => Self::Reference(ParameterReference::CrossSection {
-                definition: r.definition.clone(),
-                params: r
-                    .params
-                    .iter()
-                    .map(|(k, v)| (k.to_owned(), Self::from(v)))
-                    .collect(),
-            }),
+            ParamValue::CrossSection(r) => {
+                Self::Profile(crate::CrossSectionSpec::from_reference(r))
+            }
         }
     }
 }
@@ -1125,9 +1121,7 @@ impl From<ParameterRepr> for ParamValue {
             ParameterRepr::Reference(ParameterReference::Cell { definition, params }) => {
                 Self::Cell(reference_from_typed(definition, params))
             }
-            ParameterRepr::Reference(ParameterReference::CrossSection { definition, params }) => {
-                Self::CrossSection(reference_from_typed(definition, params))
-            }
+            ParameterRepr::Profile(spec) => Self::CrossSection(spec.reference()),
         }
     }
 }
@@ -1204,9 +1198,9 @@ mod params_serde {
 
 fn schema_version<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     let version = u32::deserialize(d)?;
-    if version != 2 {
+    if version != 1 {
         return Err(serde::de::Error::custom(
-            "expected circuit schema_version 2; reopen older drawings with their original producer",
+            "expected circuit schema_version 1; reopen older drawings with their original producer",
         ));
     }
     Ok(version)
@@ -1214,12 +1208,88 @@ fn schema_version<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Erro
 
 // Keep authored files readable. The enum used inside postcard records must
 // not depend on serde's self-describing tagged-enum representation.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "crate::TerminalAttributes")]
+struct TerminalWire {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    domain: Option<crate::PortDomain>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mirror: Option<bool>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        with = "terminal_info"
+    )]
+    info: crate::Info,
+}
+
+mod terminal_info {
+    use super::*;
+    use crate::InfoValue as V;
+    use serde_json::Value as Json;
+    fn encode(v: &V) -> Json {
+        match v {
+            V::Null => Json::Null,
+            V::Bool(x) => (*x).into(),
+            V::String(x) => x.clone().into(),
+            V::Int(x) => (*x).into(),
+            V::Float(x) => (*x).into(),
+            V::List(xs) => Json::Array(xs.iter().map(encode).collect()),
+            V::Map(xs) => Json::Object(xs.iter().map(|(k, v)| (k.clone(), encode(v))).collect()),
+        }
+    }
+    fn decode(v: Json) -> V {
+        match v {
+            Json::Null => V::Null,
+            Json::Bool(x) => V::Bool(x),
+            Json::String(x) => V::String(x),
+            Json::Number(n) => n
+                .as_i64()
+                .map(V::Int)
+                .unwrap_or_else(|| V::Float(n.as_f64().expect("finite JSON number"))),
+            Json::Array(xs) => V::List(xs.into_iter().map(decode).collect()),
+            Json::Object(xs) => V::Map(xs.into_iter().map(|(k, v)| (k, decode(v))).collect()),
+        }
+    }
+    pub fn serialize<S: serde::Serializer>(v: &crate::Info, s: S) -> Result<S::Ok, S::Error> {
+        v.iter()
+            .map(|(k, v)| (k, encode(v)))
+            .collect::<BTreeMap<_, _>>()
+            .serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<crate::Info, D::Error> {
+        Ok(BTreeMap::<String, Json>::deserialize(d)?
+            .into_iter()
+            .map(|(k, v)| (k, decode(v)))
+            .collect())
+    }
+}
+
 mod cross_section_serde {
+    use crate::CrossSectionSpec as Spec;
+    // The same wire representation inside settings, but never inheritance.
+    pub(super) mod explicit {
+        use super::*;
+        pub fn serialize<S: serde::Serializer>(spec: &Spec, s: S) -> Result<S::Ok, S::Error> {
+            super::serialize(&PortBinding::Explicit(spec.clone()), s)
+        }
+        pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Spec, D::Error> {
+            match super::deserialize(d)? {
+                PortBinding::Explicit(spec) => Ok(spec),
+                _ => Err(serde::de::Error::custom("only terminals can inherit")),
+            }
+        }
+    }
     use super::*;
     use crate::{Band, CrossSection, PortBinding, PortDomain, Profile, ProfileOrigin};
     #[derive(Serialize, Deserialize)]
     #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
     enum Wire {
+        CrossSection {
+            definition: String,
+            #[serde(default, with = "params_serde")]
+            params: BTreeMap<String, ParamValue>,
+        },
         Inherit {
             #[serde(default, skip_serializing_if = "Option::is_none")]
             source: Option<Source>,
@@ -1231,11 +1301,10 @@ mod cross_section_serde {
             radius_min: i64,
             domain: PortDomain,
             simplify: Vec<(usize, i64)>,
+            #[serde(default)]
             label: String,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
             origin: Option<ProfileOrigin>,
-            effective_domain: PortDomain,
-            mirror: bool,
-            port_type: Option<String>,
         },
     }
     #[derive(Serialize, Deserialize)]
@@ -1253,13 +1322,11 @@ mod cross_section_serde {
                     port: port.clone(),
                 }),
             },
-            PortBinding::Literal {
-                dbu_m,
-                profile,
-                domain,
-                mirror,
-                port_type,
-            } => {
+            PortBinding::Explicit(Spec::Factory(r)) => Wire::CrossSection {
+                definition: r.definition.clone(),
+                params: params_to_typed(&r.params),
+            },
+            PortBinding::Explicit(Spec::Literal { dbu_m, profile }) => {
                 let xs = profile.value();
                 Wire::Literal {
                     dbu_m: *dbu_m,
@@ -1274,9 +1341,6 @@ mod cross_section_serde {
                     simplify: xs.simplify.clone(),
                     label: profile.label().into(),
                     origin: profile.origin().cloned(),
-                    effective_domain: *domain,
-                    mirror: *mirror,
-                    port_type: port_type.clone(),
                 }
             }
         }
@@ -1284,6 +1348,9 @@ mod cross_section_serde {
     }
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<PortBinding, D::Error> {
         match Wire::deserialize(d)? {
+            Wire::CrossSection { definition, params } => Ok(PortBinding::Explicit(Spec::Factory(
+                Reference::new(definition, params_from_typed(&params)),
+            ))),
             Wire::Inherit { source: None } => Ok(PortBinding::Inherit),
             Wire::Inherit {
                 source: Some(Source { instance, port }),
@@ -1297,9 +1364,6 @@ mod cross_section_serde {
                 simplify,
                 label,
                 origin,
-                effective_domain,
-                mirror,
-                port_type,
             } => {
                 if !dbu_m.is_finite() || dbu_m <= 0. {
                     return Err(serde::de::Error::custom(
@@ -1318,13 +1382,7 @@ mod cross_section_serde {
                     simplify,
                 };
                 let profile = Profile::new(xs, label, origin).map_err(serde::de::Error::custom)?;
-                Ok(PortBinding::Literal {
-                    dbu_m,
-                    profile,
-                    domain: effective_domain,
-                    mirror,
-                    port_type,
-                })
+                Ok(PortBinding::Explicit(Spec::Literal { dbu_m, profile }))
             }
         }
     }
@@ -1706,7 +1764,7 @@ mod tests {
         // A file that predates the omission still reads: the field defaults.
         let legacy: CircuitFile = serde_json::from_str(
             r#"{
-            "gdsf": "circuit", "schema_version": 2, "instances": [{ "name": "c1", "definition": "components.mmi",
+            "gdsf": "circuit", "schema_version": 1, "instances": [{ "name": "c1", "definition": "components.mmi",
             "array": { "columns": 1, "rows": 1, "column_pitch": 0.0, "row_pitch": 0.0 } }]
         }"#,
         )
@@ -1878,8 +1936,8 @@ mod tests {
     #[test]
     fn old_wire_and_route_schemas_are_refused() {
         for text in [
-            r#"{"gdsf":"circuit", "schema_version": 2,"schematic":{"wires":[]}}"#,
-            r#"{"gdsf":"circuit", "schema_version": 2,"layout":{"routes":{}}}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"schematic":{"wires":[]}}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"layout":{"routes":{}}}"#,
         ] {
             assert!(CircuitFile::parse(text).is_err());
         }
@@ -1895,7 +1953,7 @@ mod tests {
             r#"{"kind":"cell","definition":"test.route","params":{}}"#,
         ] {
             let text = format!(
-                r#"{{"gdsf":"circuit", "schema_version": 2,"layout":{{"networks":{{"n":{{"junctions":{{}},"edges":[],"materializer":{materializer}}}}}}}}}"#
+                r#"{{"gdsf":"circuit", "schema_version": 1,"layout":{{"networks":{{"n":{{"junctions":{{}},"edges":[],"materializer":{materializer}}}}}}}}}"#
             );
             assert!(CircuitFile::parse(&text).is_err(), "{text}");
         }
@@ -1966,23 +2024,23 @@ mod tests {
 
     #[test]
     fn globals_validate_uniqueness_naming_and_canonical_ground() {
-        let valid = r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"}]}]}"#;
+        let valid = r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"}]}]}"#;
         let parsed = CircuitFile::parse(valid).unwrap();
         assert_eq!(parsed.nets[0].terminals[0], Terminal::Global("VDD".into()));
 
         for bad in [
             // Ground names must be canonical Ground, never Global
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"0","terminals":[{"Global":"0"}]}]}"#,
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"GND","terminals":[{"Global":"GND"}]}]}"#,
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"Ground","terminals":[{"Global":"Ground"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"0","terminals":[{"Global":"0"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"GND","terminals":[{"Global":"GND"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"Ground","terminals":[{"Global":"Ground"}]}]}"#,
             // Empty global name
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"","terminals":[{"Global":""}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"","terminals":[{"Global":""}]}]}"#,
             // Net not named after its global
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"n1","terminals":[{"Global":"VDD"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"n1","terminals":[{"Global":"VDD"}]}]}"#,
             // Two globals on one net
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"},{"Global":"VSS"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"},{"Global":"VSS"}]}]}"#,
             // Same global on two nets
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"}]},{"name":"n1","terminals":[{"Global":"VDD"}]}]}"#,
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"VDD","terminals":[{"Global":"VDD"}]},{"name":"n1","terminals":[{"Global":"VDD"}]}]}"#,
         ] {
             assert!(CircuitFile::parse(bad).is_err(), "expected error for {bad}");
         }
@@ -2011,14 +2069,14 @@ mod tests {
         assert_eq!(back.to_module("c").flags, module.flags);
 
         // Unknown net in schematic.flags fails strict parse and heals in parse_repairing.
-        let orphan = r#"{"gdsf":"circuit", "schema_version": 2,"nets":[],"schematic":{"flags":{"ghost":[{"anchor":{"Point":[0,0]}}]}}}"#;
+        let orphan = r#"{"gdsf":"circuit", "schema_version": 1,"nets":[],"schematic":{"flags":{"ghost":[{"anchor":{"Point":[0,0]}}]}}}"#;
         assert!(CircuitFile::parse(orphan).is_err());
         let (repaired, repairs) = CircuitFile::parse_repairing(orphan).unwrap();
         assert!(repaired.schematic.flags.is_empty());
         assert_eq!(repairs.len(), 1);
 
         // Stale port flag on a net that no longer carries that port fails strict parse and heals.
-        let stale_port = r#"{"gdsf":"circuit", "schema_version": 2,"interface":[{"name":"a","cross_section":{"kind":"inherit"}}],"nets":[{"name":"n1","terminals":[{"Interface":"a"}]}],"schematic":{"flags":{"n1":[{"anchor":{"Port":{"Interface":"b"}}}]}}}"#;
+        let stale_port = r#"{"gdsf":"circuit", "schema_version": 1,"interface":[{"name":"a","cross_section":{"kind":"inherit"}}],"nets":[{"name":"n1","terminals":[{"Interface":"a"}]}],"schematic":{"flags":{"n1":[{"anchor":{"Port":{"Interface":"b"}}}]}}}"#;
         assert!(CircuitFile::parse(stale_port).is_err());
         let (repaired, repairs) = CircuitFile::parse_repairing(stale_port).unwrap();
         assert!(repaired.schematic.flags.is_empty());
@@ -2029,14 +2087,14 @@ mod tests {
     fn validate_names_refuses_duplicates_and_dangling_targets() {
         // Duplicate instance.
         assert!(CircuitFile::parse(
-            r#"{"gdsf":"circuit", "schema_version": 2,"instances":[{"name":"u","definition":"a"},{"name":"u","definition":"b"}]}"#
+            r#"{"gdsf":"circuit", "schema_version": 1,"instances":[{"name":"u","definition":"a"},{"name":"u","definition":"b"}]}"#
         )
         .unwrap_err()
         .to_string()
         .contains("duplicate instance"));
         // Overlapping interface bus wires.
         assert!(CircuitFile::parse(
-            r#"{"gdsf":"circuit", "schema_version": 2,"interface":[
+            r#"{"gdsf":"circuit", "schema_version": 1,"interface":[
                 {"name":"d[3:0]","cross_section":{"kind":"inherit"}},
                 {"name":"d[2]","cross_section":{"kind":"inherit"}}
             ]}"#
@@ -2046,21 +2104,21 @@ mod tests {
         .contains("overlaps"));
         // Dangling instance terminal.
         assert!(CircuitFile::parse(
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"n","terminals":[{"Port":{"instance":"ghost","port":"o1"}}]}]}"#
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"n","terminals":[{"Port":{"instance":"ghost","port":"o1"}}]}]}"#
         )
         .unwrap_err()
         .to_string()
         .contains("unknown instance"));
         // Dangling interface terminal.
         assert!(CircuitFile::parse(
-            r#"{"gdsf":"circuit", "schema_version": 2,"nets":[{"name":"n","terminals":[{"Interface":"missing"}]}]}"#
+            r#"{"gdsf":"circuit", "schema_version": 1,"nets":[{"name":"n","terminals":[{"Interface":"missing"}]}]}"#
         )
         .unwrap_err()
         .to_string()
         .contains("unknown interface"));
         // Mismatched bus widths on a net.
         assert!(CircuitFile::parse(
-            r#"{"gdsf":"circuit", "schema_version": 2,"instances":[{"name":"u","definition":"a"}],
+            r#"{"gdsf":"circuit", "schema_version": 1,"instances":[{"name":"u","definition":"a"}],
                 "nets":[{"name":"n","terminals":[
                     {"Port":{"instance":"u","port":"q[3:0]"}},
                     {"Port":{"instance":"u","port":"r[1:0]"}}
@@ -2074,7 +2132,7 @@ mod tests {
     #[test]
     fn parse_repairing_heals_stale_text_offsets_and_route_groups() {
         let text = r#"{
-            "gdsf": "circuit", "schema_version": 2,
+            "gdsf": "circuit", "schema_version": 1,
             "instances": [{"name": "u", "definition": "a"}],
             "nets": [{"name": "n1", "terminals": [{"Port": {"instance": "u", "port": "o1"}}]}],
             "schematic": {"text_offsets": {"nets": {"gone": [1.0, 2.0]}, "notes": {"missing_note": [3.0, 4.0]}}},
@@ -2216,15 +2274,15 @@ mod tests {
         // A copy's name is reserved, and iteration does not combine with an array.
         for (json, error) in [
             (
-                r#"{"gdsf":"circuit", "schema_version": 2,"instances":[{"name":"inv[3:0]","definition":"a"},{"name":"inv[2]","definition":"a"}]}"#,
+                r#"{"gdsf":"circuit", "schema_version": 1,"instances":[{"name":"inv[3:0]","definition":"a"},{"name":"inv[2]","definition":"a"}]}"#,
                 "overlaps",
             ),
             (
-                r#"{"gdsf":"circuit", "schema_version": 2,"instances":[{"name":"inv[3:0]","definition":"a"},{"name":"inv[7:2]","definition":"a"}]}"#,
+                r#"{"gdsf":"circuit", "schema_version": 1,"instances":[{"name":"inv[3:0]","definition":"a"},{"name":"inv[7:2]","definition":"a"}]}"#,
                 "overlaps",
             ),
             (
-                r#"{"gdsf":"circuit", "schema_version": 2,"instances":[{"name":"inv[3:0]","definition":"a","array":{"columns":2,"rows":2,"column_pitch":10.0,"row_pitch":10.0}}]}"#,
+                r#"{"gdsf":"circuit", "schema_version": 1,"instances":[{"name":"inv[3:0]","definition":"a","array":{"columns":2,"rows":2,"column_pitch":10.0,"row_pitch":10.0}}]}"#,
                 "cannot also be an array",
             ),
         ] {

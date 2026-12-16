@@ -224,10 +224,11 @@ def _param(value: object) -> object:
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
     reference = getattr(value, "reference", None)
-    if reference is None and isinstance(value, CrossSection):
-        # An anonymous profile (no factory reference) is still a spec: name its
-        # built-in core profile.
-        reference = dict(value.port_reference())
+    if isinstance(value, CrossSection) and (
+        reference is None or reference["definition"] == "gdsf.builtin.rect"
+    ):
+        # Typed inline descriptors retain the grid even in nested arguments.
+        reference = dict(value._literal_reference())
     if reference is None and callable(value):
         # A factory (or a partially applied one) is a spec: its name and bound
         # keywords.
@@ -291,6 +292,8 @@ def _param(value: object) -> object:
         # `post_process`, say) hashes as a spec list.
         return [_param(item) for item in value]
     if reference is None and isinstance(value, dict):
+        if value.get("kind") == "literal" and "bands" in value:
+            return _param(_gdsf.rehydrate(value))
         entries = {key: _param(inner) for key, inner in value.items()}
         if "kind" in value:
             return {"kind": "map", "entries": entries}

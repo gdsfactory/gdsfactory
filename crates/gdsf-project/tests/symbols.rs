@@ -202,7 +202,7 @@ fn circuit_symbols_round_trip_through_project_files() {
     // An empty `nets` is valid but not what the schema writes, so it
     // surviving shows the document is edited, not re-serialized (unknown
     // fields are rejected).
-    let original = serde_json::json!({"gdsf": "circuit", "schema_version": 2, "nets": []});
+    let original = serde_json::json!({"gdsf": "circuit", "schema_version": 1, "nets": []});
     files
         .write(&root.join(source_file), &original.to_string())
         .unwrap();
@@ -284,7 +284,7 @@ fn declare_circuit_names_a_built_in_and_keeps_metadata() {
     // An empty `nets` is valid but not what the schema writes, so it
     // surviving shows the document is edited, not re-serialized (unknown
     // fields are rejected).
-    let original = serde_json::json!({"gdsf": "circuit", "schema_version": 2, "nets": []});
+    let original = serde_json::json!({"gdsf": "circuit", "schema_version": 1, "nets": []});
     files
         .write(&root.join(source_file), &original.to_string())
         .unwrap();

@@ -34,8 +34,11 @@ def test_producer_inspection_and_metadata_controls(tmp_path: Path, suffix: str) 
     assert record["call"] == xs.reference
     assert record["revision"] == xs.revision
     assert isinstance(record["context"], int)
+    # A literal without history stays anonymous on both ports and in settings.
+    spec = p.cross_section.to_literal()
+    del spec["origin"]
     anonymous = gf.Component.read(
-        c.write(tmp_path / f"anon.{suffix}", with_provenance=False)
+        gf.c.straight(cross_section=spec).write(tmp_path / f"anon.{suffix}")
     )
     assert anonymous.ports[0].cross_section_origin is None
     assert anonymous.ports[0].cross_section == p.cross_section

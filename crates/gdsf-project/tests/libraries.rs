@@ -233,7 +233,7 @@ def my_mzi():
     write(
         root,
         &format!("{sp}/cspdk/si220/cband/circuits/rlc_step.json"),
-        r#"{"gdsf": "circuit", "schema_version": 2}"#,
+        r#"{"gdsf": "circuit", "schema_version": 1}"#,
     );
     write(
         root,

@@ -76,7 +76,6 @@ def _component_write(
     on_name_collision: str = "suffix",
     with_metadata: bool = True,
     strict_foreign: bool = False,
-    with_provenance: bool = True,
 ) -> pathlib.Path:
     """gdsfactory10's canonical `Component.write(filename)`: write this component to
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
@@ -101,7 +100,6 @@ def _component_write(
         on_name_collision=on_name_collision,
         with_metadata=with_metadata,
         strict_foreign=strict_foreign,
-        with_provenance=with_provenance,
     )
     return path
 

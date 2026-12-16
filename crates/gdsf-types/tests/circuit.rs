@@ -6,7 +6,7 @@ use gdsf_types::{CircuitFile, ModuleNet, NetGraph, Terminal};
 #[test]
 fn a_marker_is_what_makes_a_file_a_circuit() {
     assert!(CircuitFile::is_circuit(
-        r#"{ "gdsf": "circuit", "schema_version": 2 }"#
+        r#"{ "gdsf": "circuit", "schema_version": 1 }"#
     ));
     assert!(!CircuitFile::is_circuit(r#"{ "gdsf": "something" }"#));
     assert!(!CircuitFile::is_circuit(r#"{ "hello": 1 }"#));
@@ -18,7 +18,7 @@ fn a_net_without_wires_is_a_valid_circuit() {
     // presentation and may be absent.
     let mut file: CircuitFile = serde_json::from_str(
         r#"{
-        "gdsf":"circuit", "schema_version": 2, "instances":[
+        "gdsf":"circuit", "schema_version": 1, "instances":[
             {"name":"a","definition":"test.straight"},
             {"name":"b","definition":"test.straight"}
         ]
@@ -56,7 +56,7 @@ fn a_net_without_wires_is_a_valid_circuit() {
 fn a_broken_circuit_still_declares_itself() {
     // The case `declares_circuit` exists for: a circuit caught mid-save cannot
     // be parsed, so the marker is the only thing that says the file is ours.
-    let half_written = r#"{ "gdsf": "circuit", "schema_version": 2, "instances": ["#;
+    let half_written = r#"{ "gdsf": "circuit", "schema_version": 1, "instances": ["#;
     assert!(!CircuitFile::is_circuit(half_written));
     assert!(CircuitFile::declares_circuit(half_written));
 
@@ -100,7 +100,7 @@ fn text_positions_survive_file_and_module_round_trips() {
 
 fn presented_circuit() -> CircuitFile {
     CircuitFile::parse(r#"{
-        "gdsf":"circuit", "schema_version": 2, "symbol":"resistor",
+        "gdsf":"circuit", "schema_version": 1, "symbol":"resistor",
         "interface":[{"name":"in","cross_section":{"kind":"inherit"},
             "schematic":{"placement":{"position":[10,20],"angle":90.0},"text_offset":[1.0,2.0]},
             "layout_text_offset":[3.0,4.0]}],
@@ -225,7 +225,7 @@ fn malformed_parameters_and_provenance_are_rejected_during_deserialization() {
         r#"[{"kind":"cell","params":{}}]"#,
     ] {
         let text = format!(
-            r#"{{"gdsf":"circuit", "schema_version": 2,"instances":[{{"name":"a","definition":"test.cell","params":{{"value":{value}}}}}]}}"#
+            r#"{{"gdsf":"circuit", "schema_version": 1,"instances":[{{"name":"a","definition":"test.cell","params":{{"value":{value}}}}}]}}"#
         );
         assert!(
             serde_json::from_str::<CircuitFile>(&text).is_err(),
@@ -233,10 +233,10 @@ fn malformed_parameters_and_provenance_are_rejected_during_deserialization() {
         );
     }
     assert!(serde_json::from_str::<CircuitFile>(
-        r#"{"gdsf":"circuit", "schema_version": 2,"derived_from":{"params":{}}}"#
+        r#"{"gdsf":"circuit", "schema_version": 1,"derived_from":{"params":{}}}"#
     )
     .is_err());
-    assert!(serde_json::from_str::<CircuitFile>(r#"{"gdsf":"circuit", "schema_version": 2,"interface":[{"name":"p","cross_section":{"kind":"cell","definition":"test.cell"}}]}"#).is_err());
+    assert!(serde_json::from_str::<CircuitFile>(r#"{"gdsf":"circuit", "schema_version": 1,"interface":[{"name":"p","cross_section":{"kind":"cell","definition":"test.cell"}}]}"#).is_err());
 }
 
 #[test]
@@ -260,19 +260,42 @@ fn nested_parameters_are_typed_and_round_trip_through_serde() {
 fn outdated_documents_are_never_repaired_as_current() {
     for old in [
         r#"{"gdsf":"circuit"}"#,
-        r#"{"gdsf":"circuit","schema_version":1,"interface":[{"cross_section":{}}]}"#,
+        r#"{"gdsf":"circuit","schema_version":99,"interface":[{"cross_section":{}}]}"#,
     ] {
         assert!(CircuitFile::parse(old)
             .unwrap_err()
             .to_string()
-            .contains("schema_version 2"));
+            .contains("schema_version 1"));
         assert!(CircuitFile::parse_repairing(old).is_err());
     }
 }
 
 #[test]
+fn one_profile_syntax_for_terminals_and_nested_arguments() {
+    let literal = serde_json::json!({"kind":"literal","dbu_m":1e-9,"bands":[[7,0,-300,300]],"core_bands":[0],"radius_min":8000,"domain":"Optical","label":"tracks.line","simplify":[]});
+    let factory = serde_json::json!({"kind":"cross_section","definition":"tracks.wrap","params":{"base":literal}});
+    let file = serde_json::json!({"gdsf":"circuit","schema_version":1,
+        "interface":[{"name":"a","cross_section":factory,"mirror":false,"domain":"Electrical","info":{"port_type":"test","a":[3,true]}},{"name":"b","cross_section":literal}],
+        "instances":[{"name":"s","definition":"cells.straight","params":{"xs":[literal,factory]}}]});
+    let doc = CircuitFile::parse(&file.to_string()).unwrap();
+    let out: serde_json::Value = serde_json::from_str(&doc.to_json().unwrap()).unwrap();
+    assert_eq!(out["interface"], file["interface"]);
+    assert_eq!(
+        out["instances"][0]["params"],
+        file["instances"][0]["params"]
+    );
+    assert_eq!(
+        doc.to_module("top").interface.ports[0].attributes.mirror,
+        Some(false)
+    );
+    let mut invalid = file;
+    invalid["interface"][1]["cross_section"]["mirror"] = true.into();
+    assert!(CircuitFile::parse(&invalid.to_string()).is_err());
+}
+
+#[test]
 fn inherited_ports_are_explicit() {
-    let file = CircuitFile::parse(r#"{"gdsf":"circuit", "schema_version": 2,"interface":[{"name":"p","cross_section":{"kind":"inherit"}}]}"#).unwrap();
+    let file = CircuitFile::parse(r#"{"gdsf":"circuit", "schema_version": 1,"interface":[{"name":"p","cross_section":{"kind":"inherit"}}]}"#).unwrap();
     assert_eq!(
         file.interface[0].cross_section,
         gdsf_types::PortBinding::Inherit
@@ -311,13 +334,13 @@ fn the_shared_module_serializes_without_schematic_data() {
 fn reference_fields_reject_kinds_they_do_not_represent() {
     for kind in ["cell", "materializer"] {
         let text = format!(
-            r#"{{"gdsf":"circuit", "schema_version": 2,"interface":[{{"name":"p","cross_section":{{"kind":"{kind}","definition":"test.strip"}}}}]}}"#
+            r#"{{"gdsf":"circuit", "schema_version": 1,"interface":[{{"name":"p","cross_section":{{"kind":"{kind}","definition":"test.strip"}}}}]}}"#
         );
         assert!(CircuitFile::parse(&text).is_err());
     }
     for kind in ["cell", "cross_section"] {
         let text = format!(
-            r#"{{"gdsf":"circuit", "schema_version": 2,"layout":{{"networks":{{"n":{{"junctions":{{}},"edges":[],"materializer":{{"kind":"{kind}","definition":"test.route"}}}}}}}}}}"#
+            r#"{{"gdsf":"circuit", "schema_version": 1,"layout":{{"networks":{{"n":{{"junctions":{{}},"edges":[],"materializer":{{"kind":"{kind}","definition":"test.route"}}}}}}}}}}"#
         );
         assert!(CircuitFile::parse(&text).is_err());
     }

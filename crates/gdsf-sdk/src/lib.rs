@@ -299,18 +299,23 @@ pub fn is_content_addressed(name: &str) -> bool {
     })
 }
 
-/// A cell's content address: the hash of its content as [`same_content`]
-/// compares it, so the stored cell hashes as the one written.
+/// Physical address: excludes incidental port info and producer history.
 #[must_use]
 pub fn content_address(cell: &Cell) -> u64 {
-    gdsf_types::definition::fnv1a(&canonical(cell))
+    gdsf_types::definition::fnv1a(&canonical(cell, false))
+}
+
+// Anonymous components are observable factory arguments too. Sharing their
+// storage by physical address would let the first caller supply later metadata.
+fn stored_address(cell: &Cell) -> u64 {
+    gdsf_types::definition::fnv1a(&canonical(cell, true))
 }
 
 /// The content-addressed name of `cell`, `<name>@<content address>`: never
 /// replaced, since another content would have another name.
 #[must_use]
 pub fn content_addressed_name(cell: &Cell) -> String {
-    format!("{}@{:016x}", cell.name, content_address(cell))
+    format!("{}@{:016x}", cell.name, stored_address(cell))
 }
 
 /// Whether the cell stored as `name` is content-addressed: immutable, and
@@ -319,7 +324,7 @@ pub fn content_addressed_name(cell: &Cell) -> String {
 #[must_use]
 pub fn is_content_addressed_cell(name: &str, cell: &Cell) -> bool {
     name.rsplit_once('@').is_some_and(|(_, hash)| {
-        is_content_addressed(name) && u64::from_str_radix(hash, 16) == Ok(content_address(cell))
+        is_content_addressed(name) && u64::from_str_radix(hash, 16) == Ok(stored_address(cell))
     })
 }
 
@@ -327,11 +332,11 @@ pub fn is_content_addressed_cell(name: &str, cell: &Cell) -> bool {
 /// groups elements by kind): elements and ports, with the name, timestamps,
 /// bounding box and resolved reference targets (a library index) ignored.
 fn same_content(a: &Cell, b: &Cell) -> bool {
-    canonical(a) == canonical(b)
+    canonical(a, true) == canonical(b, true)
 }
 
 /// A cell's content as [`same_content`] compares it.
-fn canonical(cell: &Cell) -> Vec<u8> {
+fn canonical(cell: &Cell, with_metadata: bool) -> Vec<u8> {
     let mut cell = cell.clone();
     cell.name = String::new();
     cell.timestamps = [0; 12];
@@ -367,7 +372,7 @@ fn canonical(cell: &Cell) -> Vec<u8> {
     for port in &mut cell.ports {
         zero(&mut port.angle);
     }
-    gdsf_db::encode_cell_with(&cell, false)
+    gdsf_db::encode_cell_with(&cell, with_metadata)
 }
 
 /// The cell names a cell places.
@@ -2491,8 +2496,58 @@ impl Session<'_> {
         position: [i32; 2],
         angle: f64,
     ) -> Result<Port, SdkError> {
-        let binding = match &spec.cross_section {
-            gdsf_types::PortBinding::Literal { .. } => spec.cross_section.clone(),
+        use gdsf_types::{CrossSectionSpec, PortBinding, Profile, ProfileOrigin};
+        let mut result = match &spec.cross_section {
+            PortBinding::Explicit(xs) => {
+                let profile = match xs {
+                    CrossSectionSpec::Literal { dbu_m, profile } => {
+                        if *dbu_m != self.profile_units()?.db_in_meters {
+                            return Err(SdkError::Routing(format!(
+                                "incompatible profile grid for {}",
+                                spec.name
+                            )));
+                        }
+                        profile.clone()
+                    }
+                    CrossSectionSpec::Factory(r) => {
+                        if let Some(value) = builtin_profile(r) {
+                            let name = value.name.clone();
+                            Profile::new(value, name, None)
+                                .map_err(|e| SdkError::Routing(e.into()))?
+                        } else {
+                            let Some((
+                                id,
+                                Artifact {
+                                    payload: Payload::CrossSection(value),
+                                    ..
+                                },
+                            )) = self.resolve(definition_id(&r.definition), &r.params)?
+                            else {
+                                return Err(SdkError::Routing(format!(
+                                    "cross-section {} for {} is not realized",
+                                    r.definition, spec.name
+                                )));
+                            };
+                            Profile::new(
+                                value,
+                                r.definition.clone(),
+                                ProfileOrigin::new(&r.definition, id),
+                            )
+                            .map_err(|e| SdkError::Routing(e.into()))?
+                        }
+                    }
+                };
+                Port {
+                    name: spec.name.clone(),
+                    position,
+                    exact: None,
+                    angle,
+                    domain: profile.value().domain,
+                    cross_section: profile,
+                    mirror: false,
+                    info: Default::default(),
+                }
+            }
             gdsf_types::PortBinding::Inherit | gdsf_types::PortBinding::InheritFrom { .. } => {
                 let mut candidate: Option<Port> = None;
                 for net in &module.body.nets {
@@ -2517,7 +2572,6 @@ impl Session<'_> {
                             if previous.cross_section.value() != next.cross_section.value()
                                 || previous.cross_section.label() != next.cross_section.label()
                                 || previous.domain != next.domain
-                                || previous.port_type() != next.port_type()
                                 || previous.mirror != next.mirror
                             {
                                 return Err(SdkError::Routing(format!(
@@ -2525,6 +2579,8 @@ impl Session<'_> {
                                     spec.name
                                 )));
                             }
+                            // Don't pick a legacy classification or incidental metadata by net order.
+                            previous.info.retain(|k, v| next.info.get(k) == Some(v));
                             if previous.cross_section.origin() != next.cross_section.origin() {
                                 previous.cross_section = previous
                                     .cross_section
@@ -2538,39 +2594,16 @@ impl Session<'_> {
                 let source = candidate.ok_or_else(|| {
                     SdkError::Routing(format!("missing inherited profile for {}", spec.name))
                 })?;
-                gdsf_types::PortBinding::on_grid(&source, self.profile_units()?)
+                Port {
+                    name: spec.name.clone(),
+                    position,
+                    exact: None,
+                    angle,
+                    ..source
+                }
             }
         };
-        let gdsf_types::PortBinding::Literal {
-            dbu_m,
-            profile,
-            domain,
-            mirror,
-            port_type,
-        } = binding
-        else {
-            unreachable!()
-        };
-        if dbu_m != self.profile_units()?.db_in_meters {
-            return Err(SdkError::Routing(format!(
-                "incompatible profile grid for {}",
-                spec.name
-            )));
-        }
-        let mut result = Port {
-            name: spec.name.clone(),
-            position,
-            exact: None,
-            angle,
-            cross_section: profile,
-            domain,
-            mirror,
-            info: Default::default(),
-        };
-        if let Some(kind) = port_type {
-            result.set_port_type(&kind);
-            result.domain = domain
-        }
+        spec.attributes.apply(&mut result);
         Ok(result)
     }
 
@@ -3327,9 +3360,6 @@ impl Session<'_> {
             }
             elements.extend(polygons);
         }
-        if elements.is_empty() {
-            return Ok(None);
-        }
         // The circuit's interface: a placed interface port sits at its own
         // explicit layout position and outward orientation; an
         // unplaced one promotes the instance port it shares a net with.
@@ -3385,11 +3415,17 @@ impl Session<'_> {
                 )));
             }
             promoted.name = spec.name.clone();
+            spec.attributes.apply(&mut promoted);
+            // Preserve the promoted pose, but don't borrow producer history
+            // from a partner when an explicit or consensus value was chosen.
+            promoted.cross_section = expected.cross_section;
             if matches!(spec.cross_section, gdsf_types::PortBinding::Inherit) {
-                // Multiple agreeing partners may not have a unique producer.
-                promoted.cross_section = expected.cross_section;
+                promoted.info = expected.info;
             }
             ports.push(promoted);
+        }
+        if elements.is_empty() && ports.is_empty() {
+            return Ok(None);
         }
         // The reference library the composed cell is measured against: the
         // store's cells plus the children the running build staged, the composed

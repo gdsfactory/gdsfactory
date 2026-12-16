@@ -1912,9 +1912,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         .to_string()
         .contains("missing inherited profile"));
     let mut binding = gdsf_types::PortBinding::rectangle(1, 0, 10);
-    if let gdsf_types::PortBinding::Literal { domain, .. } = &mut binding {
-        *domain = gdsf_types::PortDomain::Electrical;
-    }
+    module.interface.ports[0].attributes.domain = Some(gdsf_types::PortDomain::Electrical);
     module.interface.ports[0].cross_section = binding.clone();
     for error in [
         session
@@ -1929,7 +1927,10 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
             "{error}"
         );
     }
-    if let gdsf_types::PortBinding::Literal { dbu_m, .. } = &mut binding {
+    if let gdsf_types::PortBinding::Explicit(gdsf_types::CrossSectionSpec::Literal {
+        dbu_m, ..
+    }) = &mut binding
+    {
         *dbu_m = 1e-8;
     }
     module.interface.ports[0].cross_section = binding;
