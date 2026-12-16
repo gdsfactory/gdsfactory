@@ -4794,16 +4794,20 @@ impl CrossSection {
             .map(|reference| ReferenceOutput::new(reference, ParameterReferenceKind::CrossSection))
     }
 
-    #[setter]
-    fn set_reference(&mut self, value: Option<ReferenceInput>) {
-        self.reference = value.map(ReferenceInput::into_reference);
+    /// Publish a distinct value: a wrapper may return its argument or
+    /// another factory's result, neither of which belongs to this call.
+    fn _published(&self, name: String, value: ReferenceInput, revision: u64) -> Self {
+        let mut profile = self.clone();
+        profile.inner.name = name;
+        let reference = value.into_reference();
         // Known by reference from now on, for `connect`'s port checks.
-        if let Some(reference) = &self.reference {
-            PROFILES
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(reference.summary(), self.inner.clone());
-        }
+        PROFILES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(reference.summary(), profile.inner.clone());
+        profile.reference = Some(reference);
+        profile.revision = revision;
+        profile
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
@@ -4814,19 +4818,9 @@ impl CrossSection {
         self.revision
     }
 
-    #[setter]
-    fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
-    }
-
     #[getter]
     fn name(&self) -> &str {
         &self.inner.name
-    }
-
-    #[setter]
-    fn set_name(&mut self, name: String) {
-        self.inner.name = name;
     }
 
     /// The minimum bend radius the profile supports, in microns.
@@ -6350,11 +6344,13 @@ impl Session {
         consumed: Vec<u64>,
         context: u64,
     ) -> PyResult<u64> {
+        let mut profile = cross_section.inner.clone();
+        profile.name = name.to_owned();
         self.stage_output(
             name,
             code_hash,
             params,
-            Output::CrossSection(cross_section.inner.clone()),
+            Output::CrossSection(profile),
             consumed,
             std::collections::HashMap::new(),
             context,

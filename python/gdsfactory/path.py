@@ -611,7 +611,7 @@ def extrude(
             )
             # Name it as the factory call it is, so the port's profile travels
             # as a reference and reads back with these very sections.
-            profile.reference = {
+            reference = {
                 "kind": "cross_section",
                 "definition": "gdsfactory.cross_section.cross_section",
                 "params": {
@@ -620,7 +620,7 @@ def extrude(
                     "domain": cross_section.domain,
                 },
             }
-            profiles.append(profile)
+            profiles.append(profile._published(profile.name, reference, 0))
         profiles = (profiles[0], profiles[1])
     _extrude(
         component,

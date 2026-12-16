@@ -1190,6 +1190,10 @@ the artifact's params, folding its nested params into the artifact id. The
 kind-tagged form is also what `param_to_json`/`param_from_json` use, so a
 reference round-trips through a circuit file and `gdsf realize`.
 `Component.reference` and `CrossSection.reference` expose the reference.
+A `CrossSection` has read-only `name`, `reference` and `revision`. Publishing
+a factory call produces a distinct profile with that identity, even if
+its body returns a previously realized argument. Rebinding the original
+would let distinct widths claim the same call key.
 `extrude(component, cross_section, points, ports, extra_ports, simplify)` sets
 the profile reference on the core group's ports (and their `PortSpec`s), so the
 profile travels with the port; an `extra_ports` band's port names its own
