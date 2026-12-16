@@ -17,7 +17,7 @@ use crate::model::{
     Aref, Boundary, Cell, CellId, Element, GdsBox, Library, LibraryParts, Node, Path, Port,
     Property, Sref, Strans, Text, Units,
 };
-use crate::ports::{port_from_meta_in, ForeignProfiles, PORTS_PREFIX};
+use crate::ports::{port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX};
 use crate::transform::Transform;
 
 /// Parses GDSII bytes into a [`Library`].
@@ -135,7 +135,10 @@ impl Builder {
                 continue;
             };
             let lines = sref.props.iter().map(|property| property.value.as_str());
-            metadata.insert(sref.sname.clone(), metadata_from_lines(lines, &profiles));
+            metadata.insert(
+                sref.sname.clone(),
+                metadata_from_lines(lines, &profiles, self.units),
+            );
         }
 
         assemble(
@@ -184,6 +187,7 @@ pub(crate) fn foreign_profiles<'a>(lines: impl IntoIterator<Item = &'a str>) -> 
 pub(crate) fn metadata_from_lines<'a>(
     lines: impl IntoIterator<Item = &'a str>,
     profiles: &ForeignProfiles,
+    units: Units,
 ) -> (Info, Vec<Port>) {
     let mut info = Info::new();
     let mut ports: Vec<(u32, Port)> = Vec::new();
@@ -196,9 +200,10 @@ pub(crate) fn metadata_from_lines<'a>(
                 info = map;
             }
         } else if let Some(index) = key.strip_prefix(PORTS_PREFIX) {
-            if let (Ok(index), Some(port)) =
-                (index.parse::<u32>(), port_from_meta_in(&value, profiles))
-            {
+            if let (Ok(index), Some(port)) = (
+                index.parse::<u32>(),
+                port_from_meta_with_units(&value, profiles, units),
+            ) {
                 ports.push((index, port));
             }
         }

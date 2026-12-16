@@ -34,7 +34,7 @@ use crate::export::{rename_for_export, GdsWriteOptions};
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Cell, Element, Library, Property, Strans};
-use crate::ports::{port_to_meta, PORTS_PREFIX};
+use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
 mod read;
 
@@ -90,8 +90,14 @@ pub fn to_oasis_with_options(
     for _ in 0..12 {
         out.uint(0);
     }
+    if options.metadata {
+        let profiles = crate::ports::profile_lines(library);
+        if !profiles.is_empty() {
+            out.context(&profiles);
+        }
+    }
     for cell in library.cells() {
-        write_cell(&mut out, cell, options)?;
+        write_cell(&mut out, cell, options, library.units)?;
     }
     // END: padding so that the record is 256 bytes, validation scheme 0.
     out.byte(2);
@@ -121,11 +127,12 @@ fn write_cell(
     out: &mut Writer,
     cell: &Cell,
     options: &GdsWriteOptions,
+    units: crate::Units,
 ) -> Result<(), OasisWriteError> {
     out.byte(14);
     out.string(&cell.name);
     if options.metadata {
-        let lines = context_lines(cell, options.settings.get(&cell.name));
+        let lines = context_lines(cell, options.settings.get(&cell.name), units);
         if !lines.is_empty() {
             out.context(&lines);
         }
@@ -139,7 +146,11 @@ fn write_cell(
 
 /// The `KLAYOUT_CONTEXT` lines a cell carries, as the GDS writer puts in
 /// `$$$CONTEXT_INFO$$$`: its `info`, its ports and its frozen settings.
-fn context_lines(cell: &Cell, settings: Option<&crate::definition::Params>) -> Vec<String> {
+fn context_lines(
+    cell: &Cell,
+    settings: Option<&crate::definition::Params>,
+    units: crate::Units,
+) -> Vec<String> {
     let mut lines = Vec::new();
     if !cell.info.is_empty() {
         lines.push(serialize_property(
@@ -150,7 +161,7 @@ fn context_lines(cell: &Cell, settings: Option<&crate::definition::Params>) -> V
     for (index, port) in cell.ports.iter().enumerate() {
         lines.push(serialize_property(
             &format!("{PORTS_PREFIX}{index}"),
-            &port_to_meta(port),
+            &port_to_meta_with_units(port, units),
         ));
     }
     if let Some(params) = settings {

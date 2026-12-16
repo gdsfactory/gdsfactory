@@ -27,7 +27,7 @@ use crate::fracture::fracture_for_gds;
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
-use crate::ports::{port_to_meta, PORTS_PREFIX};
+use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
 /// The GDS property attribute a `$$$CONTEXT_INFO$$$` entry is written with
 /// (the id gdsfactory/KLayout use).
@@ -416,6 +416,21 @@ fn write_context(
         timestamps: &stamps,
         name: CONTEXT_CELL,
     }))?;
+    // KLayout stores layout-wide metadata on a degenerate boundary in
+    // the context structure, not on the SREFs that identify individual cells.
+    let profiles = crate::ports::profile_lines(library);
+    for chunk in profiles.chunks(i16::MAX as usize + 1) {
+        writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
+            elflags: None,
+            plex: None,
+            layer: 0,
+            datatype: 0,
+            xy: coords(&[0; 10]),
+        })))?;
+        for (attr, value) in (0..=i16::MAX).zip(chunk) {
+            writer.write_event(&GdsEvent::Property(PProperty { attr, value }))?;
+        }
+    }
     for cell in cells {
         writer.write_event(&GdsEvent::Element(PElement::Sref(PSref {
             elflags: None,
@@ -432,7 +447,10 @@ fn write_context(
             }))?;
         }
         for (index, port) in cell.ports.iter().enumerate() {
-            let value = serialize_property(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port));
+            let value = serialize_property(
+                &format!("{PORTS_PREFIX}{index}"),
+                &port_to_meta_with_units(port, library.units),
+            );
             writer.write_event(&GdsEvent::Property(PProperty {
                 attr: META_ATTR,
                 value: &value,

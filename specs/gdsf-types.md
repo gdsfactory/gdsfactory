@@ -154,9 +154,21 @@ GDSII has no port concept, so a port is carried in KLayout's
 entry — the convention gdsfactory uses. An entry is a map with the port's
 `name`, its `trans` (position and rotation), its `cross_section` and
 `port_type` (the port's `port_type`, written unless it is `unspecified`, and
-read back into the domain and `info`). The
+read back into the domain and `info`). Quarter turns use integer `trans`
+coordinates in database units. Other rotations use `dcplx_trans` with a
+floating-point angle in degrees and a displacement in microns. File codecs
+convert using the file's database grid; the standalone metadata helpers
+assume the default 1 nm grid. The
 `cross_section` text is the leaf a PDK looks up
-(`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
+(`demo.xsections.strip` is written `strip`). For a built-in rectangle with a
+positive even width, it is instead a stable name containing the layer,
+datatype and width in database units. Metadata-enabled GDS and OASIS
+declare each such profile and its layer enclosure in the layout context,
+so readers without a `rect` factory can resolve it. A GDS layout declaration
+rides on a zero-area context boundary, not a design cell. The foreign
+symmetric format requires equal integer half-widths: odd widths keep
+the native reference, never a rounded declaration. Named and multiband
+profiles are not synthesized as rectangles. gdsfactory10 adds its own under the
 entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
 port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.

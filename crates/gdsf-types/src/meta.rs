@@ -78,8 +78,8 @@ pub enum MetaValue {
     /// as an integer `Trans` (quarter turns only), so anything else is written
     /// here, as gdsfactory does.
     DcplxTransform {
-        /// The rotation, in degrees.
-        angle: i64,
+        /// The rotation, in degrees, including fractional angles.
+        angle: f64,
         /// The magnification.
         mag: f64,
         /// The x displacement.
@@ -447,11 +447,11 @@ impl<'a> Parser<'a> {
     }
 
     /// `r<angle> [*<mag>]` of a transform, returning `(angle, mag)`.
-    fn parse_transform_angle(&mut self) -> Result<(i64, f64), MetaError> {
+    fn parse_transform_angle<T: std::str::FromStr>(&mut self) -> Result<(T, f64), MetaError> {
         if !self.consume("r") {
             return Err(self.error("expected `r` in a transform"));
         }
-        let angle: i64 = self
+        let angle: T = self
             .take_number()
             .parse()
             .map_err(|_| self.error("a malformed transform angle"))?;
@@ -642,7 +642,7 @@ mod tests {
         assert_eq!(
             round_trip("[dcplxtrans:r210 *1 -7.5,-4.33]"),
             MetaValue::DcplxTransform {
-                angle: 210,
+                angle: 210.0,
                 mag: 1.0,
                 x: -7.5,
                 y: -4.33

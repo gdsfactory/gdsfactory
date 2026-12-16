@@ -268,6 +268,99 @@ fn to_gds_writes_ports() {
     assert_eq!(child.ports[0].cross_section, Reference::builtin(1, 5, 500));
 }
 
+#[test]
+fn complex_transforms_use_microns_and_preserve_fractional_angles() {
+    let units = Units {
+        db_in_meters: 2e-9,
+        db_in_user: 0.002,
+    };
+    let mut tile = cell(0, "rotated", vec![boundary()]);
+    tile.ports.push(Port {
+        name: "tip".to_owned(),
+        position: [2000, -125],
+        exact: None,
+        angle: 90.25,
+        cross_section: Reference::builtin(1, 5, 500),
+        domain: Default::default(),
+        info: Default::default(),
+        mirror: false,
+    });
+    let library = Library::from_cells("lib".to_owned(), 0, [0; 12], units, vec![tile]).unwrap();
+    let gds = to_gds(&library).unwrap();
+    let oas = gdsf_types::to_oasis(&library).unwrap();
+    for bytes in [&gds, &oas] {
+        assert!(String::from_utf8_lossy(bytes).contains("[dcplxtrans:r90.25 *1 4,-0.25]"));
+    }
+    for read in [ingest(&gds).unwrap(), gdsf_types::from_oasis(&oas).unwrap()] {
+        let port = &read.cells()[0].ports[0];
+        assert_eq!(port.position, [2000, -125]);
+        assert_eq!(port.angle, 90.25);
+    }
+}
+
+#[test]
+fn foreign_complex_transforms_do_not_require_native_metadata() {
+    let value =
+        parse_property("META('p')={'name'=>'in','dcplx_trans'=>[dcplxtrans:r30.25 *1 4,-0.25]}")
+            .unwrap()
+            .1;
+    let port = gdsf_types::port_from_meta(&value).unwrap();
+    assert_eq!(port.position, [4000, -250]);
+    assert_eq!(port.angle, 30.25);
+}
+
+#[test]
+fn exported_port_profile_names_have_layout_declarations() {
+    let mut tile = cell(0, "tile", vec![boundary()]);
+    for (name, width) in [("a", 500), ("b", 700), ("c", 500)] {
+        tile.ports.push(Port {
+            name: name.to_owned(),
+            position: [0, 0],
+            exact: None,
+            angle: 0.0,
+            cross_section: Reference::builtin(1, 5, width),
+            domain: Default::default(),
+            info: Default::default(),
+            mirror: false,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![tile]).unwrap();
+
+    check_profile_declarations(&to_gds(&library).unwrap());
+    check_profile_declarations(&gdsf_types::to_oasis(&library).unwrap());
+
+    let options = GdsWriteOptions {
+        metadata: false,
+        ..Default::default()
+    };
+    for bytes in [
+        to_gds_with_options(&library, &options).unwrap(),
+        gdsf_types::to_oasis_with_options(&library, &options).unwrap(),
+    ] {
+        assert!(!String::from_utf8_lossy(&bytes).contains("kfactory:"));
+    }
+}
+
+fn check_profile_declarations(bytes: &[u8]) {
+    let text = String::from_utf8_lossy(bytes);
+    assert_eq!(text.matches("kfactory:layer_enclosure:").count(), 1);
+    assert!(text.contains("'main_layer'=>[layer:1/5]"));
+    assert_eq!(text.matches("kfactory:cross_section:").count(), 2);
+    for (width, uses) in [(500, 2), (700, 1)] {
+        let profile = format!("gdsf_L1_D5_W{width}");
+        assert!(text.contains(&format!("kfactory:cross_section:{profile}")));
+        assert!(text.contains(&format!(
+            "'layer_enclosure'=>'gdsf_L1_D5','width'=>#{width}"
+        )));
+        assert_eq!(
+            text.matches(&format!("'cross_section'=>'{profile}'"))
+                .count(),
+            uses
+        );
+    }
+}
+
 /// A GDS written by gdsfactory 9.51 (`fixtures/gdsfactory9_two_ports.gds`):
 /// `o1` 0.5 µm on 2/0 and `e1` 2.0 µm on 49/0. Each port names its profile
 /// through layout-level `kfactory:cross_section:` and

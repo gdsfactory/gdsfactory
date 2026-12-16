@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::definition::{ParamValue, Params, Reference};
 use crate::meta::MetaValue;
-use crate::model::Port;
+use crate::model::{Port, Units};
 use crate::symbol_placement::PortDomain;
 
 /// The key prefix of a port entry, `kfactory:ports:<n>`.
@@ -46,20 +46,24 @@ const ANGLE_KEY: &str = "gdsf:angle";
 /// A port as its metadata entry ([`PORTS_PREFIX`]-suffixed key aside).
 #[must_use]
 pub fn port_to_meta(port: &Port) -> MetaValue {
+    port_to_meta_with_units(port, Units::default())
+}
+
+pub(crate) fn port_to_meta_with_units(port: &Port, units: Units) -> MetaValue {
     let mut info = BTreeMap::new();
     info.insert(
         REFERENCE_KEY.to_owned(),
         reference_to_meta(&port.cross_section),
     );
     info.insert(ANGLE_KEY.to_owned(), MetaValue::Float(port.angle));
-    let angle = port.angle.round() as i64;
-    // A non-orthogonal angle is a `dcplx_trans`, which KLayout reads as a
-    // complex transform; a plain `trans` is an integer quarter turn.
-    let (trans_key, trans) = if angle % 90 == 0 {
+    // A plain Trans uses integer database units; DCplxTrans carries
+    // microns. Rounding the angle before choosing the variant would
+    // misclassify e.g. 90.25 degrees as a quarter turn.
+    let (trans_key, trans) = if port.angle % 90.0 == 0.0 {
         (
             "trans",
             MetaValue::Transform {
-                angle,
+                angle: port.angle as i64,
                 x: i64::from(port.position[0]),
                 y: i64::from(port.position[1]),
             },
@@ -68,17 +72,20 @@ pub fn port_to_meta(port: &Port) -> MetaValue {
         (
             "dcplx_trans",
             MetaValue::DcplxTransform {
-                angle,
+                angle: port.angle,
                 mag: 1.0,
-                x: f64::from(port.position[0]),
-                y: f64::from(port.position[1]),
+                x: units.dbu_to_um(i64::from(port.position[0])),
+                y: units.dbu_to_um(i64::from(port.position[1])),
             },
         )
     };
     let mut entry = BTreeMap::from([
         (
             "cross_section".to_owned(),
-            MetaValue::Text(kfactory_cross_section_name(&port.cross_section.definition)),
+            MetaValue::Text(Rectangle::of(port).map_or_else(
+                || kfactory_cross_section_name(&port.cross_section.definition),
+                Rectangle::name,
+            )),
         ),
         ("info".to_owned(), MetaValue::Map(info)),
         ("name".to_owned(), MetaValue::Text(port.name.clone())),
@@ -159,6 +166,14 @@ pub fn port_from_meta(value: &MetaValue) -> Option<Port> {
 /// entry has no name.
 #[must_use]
 pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Option<Port> {
+    port_from_meta_with_units(value, profiles, Units::default())
+}
+
+pub(crate) fn port_from_meta_with_units(
+    value: &MetaValue,
+    profiles: &ForeignProfiles,
+    units: Units,
+) -> Option<Port> {
     let MetaValue::Map(entry) = value else {
         return None;
     };
@@ -174,11 +189,8 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
         angle: turn, x, y, ..
     }) = entry.get("dcplx_trans")
     {
-        angle = *turn as f64;
-        position = [
-            i32::try_from(x.round() as i64).ok()?,
-            i32::try_from(y.round() as i64).ok()?,
-        ];
+        angle = *turn;
+        position = [units.um_to_dbu(*x).ok()?, units.um_to_dbu(*y).ok()?];
     }
 
     // gdsfactory10's own entries restore the exact profile and angle; a foreign entry
@@ -211,6 +223,93 @@ pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Optio
         port.set_port_type(port_type);
     }
     Some(port)
+}
+
+/// Foreign readers resolve a profile by its layout-level name. "rect"
+/// alone conflates every layer and width, and does not name a factory in
+/// their registry. Only publish a symmetric profile we can describe exactly.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Rectangle {
+    layer: i16,
+    datatype: i16,
+    width: i32,
+}
+
+impl Rectangle {
+    fn of(port: &Port) -> Option<Self> {
+        let reference = &port.cross_section;
+        if reference.definition != crate::definition::BUILTIN_CROSS_SECTION {
+            return None;
+        }
+        let width = i32::try_from(reference.params.get("width")?.as_int()?).ok()?;
+        // The foreign symmetric model requires two equal integer half-widths.
+        if width <= 0 || width % 2 != 0 {
+            return None;
+        }
+        Some(Self {
+            layer: i16::try_from(reference.params.get("layer")?.as_int()?).ok()?,
+            datatype: i16::try_from(reference.params.get("datatype")?.as_int()?).ok()?,
+            width,
+        })
+    }
+
+    fn enclosure(self) -> String {
+        format!("gdsf_L{}_D{}", self.layer, self.datatype)
+    }
+
+    fn name(self) -> String {
+        format!("{}_W{}", self.enclosure(), self.width)
+    }
+}
+
+/// The layout context shared by GDS and OASIS. Emit each enclosure once,
+/// before its cross sections, independent of cell and port traversal order.
+pub(crate) fn profile_lines(library: &crate::model::Library) -> Vec<String> {
+    use crate::meta::serialize_property;
+    let profiles: std::collections::BTreeSet<_> = library
+        .cells()
+        .iter()
+        .flat_map(|cell| cell.ports.iter())
+        .filter_map(Rectangle::of)
+        .collect();
+    let mut lines = Vec::new();
+    let mut previous = None;
+    for profile in profiles {
+        let Rectangle {
+            layer,
+            datatype,
+            width,
+        } = profile;
+        let enclosure = profile.enclosure();
+        if previous != Some((layer, datatype)) {
+            let info = MetaValue::Map(BTreeMap::from([
+                (
+                    "main_layer".to_owned(),
+                    MetaValue::Layer {
+                        name: String::new(),
+                        layer,
+                        datatype,
+                    },
+                ),
+                ("name".to_owned(), MetaValue::Text(enclosure.clone())),
+                ("sections".to_owned(), MetaValue::List(Vec::new())),
+            ]));
+            lines.push(serialize_property(
+                &format!("{LAYER_ENCLOSURE_PREFIX}{enclosure}"),
+                &info,
+            ));
+            previous = Some((layer, datatype));
+        }
+        let info = MetaValue::Map(BTreeMap::from([
+            ("layer_enclosure".to_owned(), MetaValue::Text(enclosure)),
+            ("width".to_owned(), MetaValue::Int(i64::from(width))),
+        ]));
+        lines.push(serialize_property(
+            &format!("{CROSS_SECTION_PREFIX}{}", profile.name()),
+            &info,
+        ));
+    }
+    lines
 }
 
 /// The name a PDK's cross-section registry is keyed by: the leaf of a
@@ -461,7 +560,7 @@ mod tests {
         };
         assert!(matches!(
             entry.get("dcplx_trans"),
-            Some(MetaValue::DcplxTransform { angle: 300, .. })
+            Some(MetaValue::DcplxTransform { angle: 300.0, .. })
         ));
         assert!(!entry.contains_key("trans"), "not an integer Trans");
         let read = port_from_meta(&MetaValue::Map(entry)).expect("a port");

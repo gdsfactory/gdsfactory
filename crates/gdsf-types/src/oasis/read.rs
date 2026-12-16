@@ -1213,6 +1213,10 @@ impl State {
         // carries metadata per cell (as GDS ingest does); only gdsfactory's
         // cross-section and layer-enclosure entries are read from it, to name a
         // foreign port's profile.
+        let units = Units {
+            db_in_user: decimal_unit(1.0 / self.unit),
+            db_in_meters: decimal_unit(1e-6 / self.unit),
+        };
         let file_lines = self.context(&self.file_properties)?;
         let profiles = foreign_profiles(file_lines.iter().map(String::as_str));
         let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
@@ -1223,7 +1227,7 @@ impl State {
             if !lines.is_empty() {
                 metadata.insert(
                     name.clone(),
-                    metadata_from_lines(lines.iter().map(String::as_str), &profiles),
+                    metadata_from_lines(lines.iter().map(String::as_str), &profiles, units),
                 );
             }
             let mut elements = Vec::new();
@@ -1232,15 +1236,11 @@ impl State {
             }
             cells.push((name, [0i16; 12], elements));
         }
-        let unit = self.unit;
         let header = LibraryHeader {
             version: 600,
             name: "LIB".into(),
             timestamps: [0; 12],
-            units: Units {
-                db_in_user: decimal_unit(1.0 / unit),
-                db_in_meters: decimal_unit(1e-6 / unit),
-            },
+            units,
             reflibs: None,
             fonts: None,
             attrtable: None,
