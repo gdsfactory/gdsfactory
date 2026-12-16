@@ -18,6 +18,9 @@ use gdsf_types::{
 use crate::placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 use crate::SdkError;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+pub(crate) mod import;
 
 /// A `(from, to)` layer pair mapping used by the layer remap operations.
 pub type LayerMapping = ((i16, i16), (i16, i16));
@@ -73,7 +76,9 @@ pub struct Component {
     /// `flatten`/`write`/publish resolve a child that is not a stored or staged
     /// cell (a component built in memory, not returned by a `@cell`).
     /// Transient: never stored, never serialized.
-    in_memory: HashMap<String, Cell>,
+    in_memory: Arc<HashMap<String, Cell>>,
+    imports: Vec<Arc<import::ImportedLayout>>,
+    origin: Option<Arc<(String, Cell)>>,
     /// The store grid this component's database units are on: the 1 nm grid by default, the store's recorded units when the
     /// component was read from one. `circuit` converts the component's
     /// database-unit array pitches to microns with it.
@@ -400,7 +405,9 @@ impl Component {
             connects: Vec::new(),
             cleared: Vec::new(),
             adopted: None,
-            in_memory: HashMap::new(),
+            in_memory: Arc::default(),
+            imports: Vec::new(),
+            origin: None,
             units: Units::default(),
         };
         component.reconstruct_placed();
@@ -530,7 +537,9 @@ impl Component {
     /// the read component can flatten its hierarchy without the store.
     ///
     pub fn remember_in_memory(&mut self, name: String, cell: Cell) {
-        self.in_memory.entry(name).or_insert(cell);
+        Arc::make_mut(&mut self.in_memory)
+            .entry(name)
+            .or_insert(cell);
     }
 
     /// The cell this component is stored as, named `name$<key>`, with its
@@ -1327,7 +1336,7 @@ impl Component {
                     } else {
                         crate::content_addressed_name(&cell)
                     };
-                    self.in_memory.insert(name.clone(), cell);
+                    Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
                     memo.insert(sname, name.clone());
                     name
                 }
@@ -1881,12 +1890,28 @@ impl Component {
         // a keyed child keeps its ordinary name and dependency.
         // The child's own bare children travel with it, so this component can
         // flatten or project through them.
-        for (child_name, child_cell) in &child.in_memory {
-            self.in_memory
-                .entry(child_name.clone())
-                .or_insert_with(|| child_cell.clone());
+        for source in &child.imports {
+            if !self.imports.iter().any(|s| Arc::ptr_eq(s, source)) {
+                self.imports.push(source.clone());
+            }
         }
-        let sname = if child.key == 0 {
+        if self.in_memory.is_empty() {
+            self.in_memory = child.in_memory.clone();
+        } else if !child.in_memory.is_empty() && !Arc::ptr_eq(&self.in_memory, &child.in_memory) {
+            let memory = Arc::make_mut(&mut self.in_memory);
+            for (child_name, child_cell) in child.in_memory.iter() {
+                memory
+                    .entry(child_name.clone())
+                    .or_insert_with(|| child_cell.clone());
+            }
+        }
+        let imported = child.import_identity();
+        let sname = if let Some((name, _)) = &imported {
+            if let Some((_, key)) = parse_cell_name(name) {
+                self.dependencies.push(key.0);
+            }
+            name.to_string()
+        } else if child.key == 0 {
             // No artifact for the intermediate copy: pass its dependencies
             // through to the parent that will actually be staged.
             self.dependencies.extend_from_slice(child.dependency_keys());
@@ -1899,7 +1924,7 @@ impl Component {
             } else {
                 crate::content_addressed_name(&cell)
             };
-            self.in_memory.insert(name.clone(), cell);
+            Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
             name
         } else {
             self.dependencies.push(child.key);
@@ -1933,12 +1958,17 @@ impl Component {
             name: None,
             child: Child {
                 cell_name: sname,
-                display_name: child.display_name().map(str::to_owned),
+                display_name: imported
+                    .as_ref()
+                    .map(|_| child.factory_name().to_owned())
+                    .or_else(|| child.display_name().map(str::to_owned)),
                 ports: child.ports.clone(),
                 bbox: child.bbox(),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
-                reference: child.reference().cloned(),
+                reference: imported
+                    .map(|(_, reference)| reference)
+                    .or_else(|| child.reference().cloned()),
             },
             placement,
             array,
@@ -2018,6 +2048,7 @@ impl Component {
             .ok_or(ComponentError::NoInstance(id.0))?;
         let mut out = Component::new(self.name.clone());
         out.in_memory = self.in_memory.clone();
+        out.imports.clone_from(&self.imports);
         out.dependencies = self.dependencies.clone();
         out.elements.push(element);
         out.placed.push(Placed {

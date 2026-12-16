@@ -637,6 +637,29 @@ revisions and file inputs but does not infer which Python modules are live.
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
 revision `meta` produced (`Output::Cell`, `CrossSection` or `Materializer`) and
 adds it to the `Build`, returning its id; a cell is renamed `<factory>$<id>`.
+### File-local structures
+
+The reader fingerprints and parses one buffer and verifies the physical
+grid before passing the library and fingerprint to
+`Component::from_imported_library`. The built-in
+`gdsf.builtin.import_cell(source, name)` identifies each structure by the
+BLAKE2b-64 fingerprint of that buffer and its original name. Its decoder
+revision is present even in a strict declared session, its context is zero
+and it consumes the structures it places. Both references and arrays use
+the resulting `factory$key` names, so combining two files never resolves
+a child by an unqualified name from a different file.
+
+Read views share the source hierarchy in memory. The editable root can
+be placed as the original artifact only while its cell value is unchanged;
+a post-processed root follows ordinary anonymous addressing. Reading does
+not publish. `stage_imports` stages all structures in the file, children
+first, with their consumer. The consumer tracks the path and fingerprint;
+the imported artifacts themselves have no path input, so identical files
+at different paths can share them. This is separate from bulk `Project::import_gds`, which
+writes plain cells to the project.
+
+### Staging a build
+
 A `Build` (`new`, `is_empty`, `staged`, `get(id)`, `without(ids)` — the build
 less some staged artifacts) is one top-level call's
 unpublished output, children first, as `Staged { id, artifact, cell }` rows; it
