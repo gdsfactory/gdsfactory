@@ -14,7 +14,7 @@ use super::Component;
 use crate::{placed_names, Build, SdkError, Staged};
 
 /// The decoder's revision, independent of the caller's process.
-pub(crate) const REVISION: CodeHash = CodeHash(1);
+pub(crate) const REVISION: CodeHash = CodeHash(2);
 
 #[derive(Debug)]
 pub(super) struct ImportedLayout {
@@ -27,7 +27,11 @@ pub(super) struct ImportedLayout {
 }
 
 impl ImportedLayout {
-    fn new(library: &Library, digest: u64) -> Result<(Arc<Self>, Vec<String>), SdkError> {
+    fn new(
+        library: &Library,
+        digest: u64,
+        metadata: bool,
+    ) -> Result<(Arc<Self>, Vec<String>), SdkError> {
         let meta = DefinitionMeta::new(
             BUILTIN_IMPORT_CELL,
             DefinitionKind::Primitive,
@@ -40,7 +44,12 @@ impl ImportedLayout {
                 .to_vec(),
             REVISION,
         );
-        let source = format!("{digest:016x}");
+        // Same source bytes, different observable interface and payload.
+        let source = if metadata {
+            format!("{digest:016x}")
+        } else {
+            format!("geometry:{digest:016x}")
+        };
         let originals = library.cells();
         let mut pending = vec![0; originals.len()];
         let mut parents: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -162,8 +171,9 @@ impl Component {
         library: &Library,
         digest: u64,
         top_only: bool,
+        metadata: bool,
     ) -> Result<Vec<Self>, SdkError> {
-        let (layout, names) = ImportedLayout::new(library, digest)?;
+        let (layout, names) = ImportedLayout::new(library, digest, metadata)?;
         if top_only {
             let top = library.tops().iter().map(|id| id.index()).max_by_key(|&i| {
                 let c = &library.cells()[i];

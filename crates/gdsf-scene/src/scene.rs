@@ -895,27 +895,8 @@ fn collect(
             -transform.m[0][0] * sin + transform.m[0][1] * cos,
             -transform.m[1][0] * sin + transform.m[1][1] * cos,
         ];
-        // Read the recorded aperture directly: rebuilding an integer band
-        // around zero would truncate an odd database-unit width. For an inline
-        // multi-band profile, fall back to its core extent.
-        let profile = gdsf_types::cross_section::builtin_profile(&port.cross_section);
-        let width = port
-            .cross_section
-            .is_builtin()
-            .then(|| {
-                port.cross_section
-                    .params
-                    .get("width")
-                    .and_then(|value| value.as_int())
-                    .or_else(|| {
-                        profile
-                            .as_ref()
-                            .and_then(|p| p.core_extent())
-                            .map(|(lo, hi)| i64::from(hi.saturating_sub(lo)))
-                    })
-            })
-            .flatten()
-            .map(|width| width as f64 * transverse[0].hypot(transverse[1]));
+        let core = port.cross_section.primary();
+        let width = Some(f64::from(core.width()) * transverse[0].hypot(transverse[1]));
         ports.push(ScenePort {
             name: port.name.clone(),
             position: transform.apply(port.position),
@@ -924,11 +905,7 @@ fn collect(
                 .to_degrees()
                 .rem_euclid(360.0),
             width,
-            layer: profile.and_then(|profile| {
-                profile
-                    .core()
-                    .map(|core| LayerKey::new(core.layer, core.datatype))
-            }),
+            layer: Some(LayerKey::new(core.layer, core.datatype)),
             top_level: depth == 0,
             dangling: false,
             instance,
@@ -1826,14 +1803,14 @@ mod tests {
 
     #[test]
     fn placed_port_direction_follows_rotation_and_reflection() {
-        use gdsf_types::{Port, Reference, Strans};
+        use gdsf_types::{Port, Strans};
         let mut child = cell(0, "child", vec![]);
         child.ports.push(Port {
             name: "o1".into(),
             position: [10, 20],
             exact: None,
             angle: 90.0,
-            cross_section: Reference::builtin(1, 0, 501),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 501),
             domain: Default::default(),
             info: Default::default(),
             mirror: false,

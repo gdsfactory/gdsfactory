@@ -97,8 +97,8 @@ def _optical(ports: gf.Ports | list[gf.Port]) -> list[gf.Port]:
     return [
         port
         for port in ports
-        if not port.cross_section_name.startswith("gdsf.builtin.")
-        or f"layer={waveguide_layer}," in port.cross_section_name
+        if port.domain == "optical"
+        or (port.domain == "unspecified" and port.layer[0] == waveguide_layer)
     ]
 
 

@@ -100,18 +100,33 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
     no longer declares: the store would resolve
     its reference at the declared revision while the body uses the object."""
     for parameter, value in bound.arguments.items():
-        reference = getattr(value, "reference", None)
-        revision = getattr(value, "revision", 0)
-        if reference is None or not revision:
-            continue
-        definition = reference["definition"]
-        current = _gdsf.factory(definition, "cell") or _gdsf.factory(
-            definition, "xsection"
+        _check_argument(value, name, parameter)
+
+
+def _check_argument(value: object, name: str, parameter: str) -> None:
+    reference = getattr(value, "reference", None)
+    if reference is None:
+        # Match _param: literal maps contain values, not reference envelopes.
+        if isinstance(value, (list, tuple, dict)):
+            for item in value.values() if isinstance(value, dict) else value:
+                _check_argument(item, name, parameter)
+        return
+    revision = getattr(value, "revision", 0)
+    if not revision:
+        return
+    definition = reference["definition"]
+    current = _gdsf.factory(definition, "cell") or _gdsf.factory(definition, "xsection")
+    if current is not None and current.code_hash != revision:
+        raise RuntimeError(
+            f"{name}: argument {parameter!r} was made by another revision of {definition} than "
+            "this process declares (it was redeclared since); call it again"
         )
-        if current is not None and current.code_hash != revision:
+    if isinstance(value, (Component, CrossSection)):
+        key = value.key if isinstance(value, Component) else value._artifact_key
+        if key and _store()._argument_is_stale(key):
             raise RuntimeError(
-                f"{name}: argument {parameter!r} was made by another revision of {definition} than "
-                "this process declares (it was redeclared since); call it again"
+                f"{name}: argument {parameter!r} was built from stale inputs "
+                f"of {definition}; call it again"
             )
 
 
@@ -209,10 +224,11 @@ def _param(value: object) -> object:
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
     reference = getattr(value, "reference", None)
-    if reference is None and isinstance(value, CrossSection):
-        # An anonymous profile (no factory reference) is still a spec: name its
-        # built-in core profile.
-        reference = dict(value.port_reference())
+    if isinstance(value, CrossSection) and (
+        reference is None or reference["definition"] == "gdsf.builtin.rect"
+    ):
+        # Typed inline descriptors retain the grid even in nested arguments.
+        reference = dict(value._literal_reference())
     if reference is None and callable(value):
         # A factory (or a partially applied one) is a spec: its name and bound
         # keywords.
@@ -276,6 +292,8 @@ def _param(value: object) -> object:
         # `post_process`, say) hashes as a spec list.
         return [_param(item) for item in value]
     if reference is None and isinstance(value, dict):
+        # Encode what the factory actually receives. A profile-aware argument
+        # is resolved before this point; a lookalike map is still user data.
         entries = {key: _param(inner) for key, inner in value.items()}
         if "kind" in value:
             return {"kind": "map", "entries": entries}

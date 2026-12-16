@@ -897,7 +897,7 @@ def place_straights(
 # ---------------------------------------------------------------------------
 
 
-def _compatible(a: gf.Port, b: gf.Port) -> bool:
+def _compatible(a: gf.CrossSection, b: gf.CrossSection) -> bool:
     """Whether two cross-sections make a legal straight join.
 
     Full equality: the transition cell must expose *exactly* the cross-section

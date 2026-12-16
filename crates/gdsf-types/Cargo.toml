@@ -12,7 +12,9 @@ earcutr = "0.4"
 # the wasm builds do not want; BooleanOps only needs i_overlay.
 geo = { version = "0.34", default-features = false }
 thiserror = "2"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
+postcard = { version = "1", features = ["alloc"] }
+base64 = "0.22"
 # `float_roundtrip` is not a default: without it serde_json parses an f64 by a
 # faster, approximate path, so a parameter like `1.8499999999999999` comes back as
 # the f64 for `1.85`. A parameter is part of an artifact's **key**, so a

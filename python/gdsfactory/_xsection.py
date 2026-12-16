@@ -200,7 +200,9 @@ def xsection(
                 found = session.lookup_cross_section(
                     qualified, code_hash, params, context
                 )
-                if found is None and _observe(session, qualified, params, source_file):
+                if found is None and _observe(
+                    session, qualified, params, source_file, context
+                ):
                     found = session.lookup_cross_section(
                         qualified, code_hash, params, context
                     )
@@ -213,7 +215,6 @@ def xsection(
                         f"cross_section {qualified!r} must return a CrossSection, "
                         f"got {type(profile).__name__}"
                     )
-                profile.name = qualified
                 return profile, session.stage_cross_section(
                     qualified, code_hash, params, profile, consumed, context
                 )
@@ -221,21 +222,22 @@ def xsection(
             profile, key = _build(session, lookup, run, qualified, code_hash)
         finally:
             leave(token)
+        display_name = qualified
         if preset:
             # The qualified name stays the store key and the reference's
             # definition; the profile is `strip`, or the call's own `name=`.
             explicit = bound.arguments.get("name")
-            profile.name = (
+            display_name = (
                 explicit if isinstance(explicit, str) and explicit else func.__name__
             )
-        profile.reference = {
+        reference = {
             "kind": "cross_section",
             "definition": qualified,
             "params": {name: _param(value) for name, value in bound.arguments.items()},
         }
-        profile.revision = code_hash
+        result = profile._published(display_name, reference, code_hash, key)
         _consume(key)
-        return profile
+        return result
 
     wrapper.cross_section_name = qualified
     wrapper.code_hash = code_hash

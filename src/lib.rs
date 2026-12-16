@@ -21,7 +21,7 @@ use gdsf_sdk::gdsf_types::{
     definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
     CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
     DefinitionMeta, Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params,
-    PortDomain, Reference, SourceLocation, Units,
+    PortDomain, Profile, ProfileOrigin, Reference, SourceLocation, Units,
 };
 use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, SymbolLibrary};
 use gdsf_sdk::gdsf_types::{
@@ -1798,7 +1798,10 @@ impl Component {
             .ports()
             .iter()
             .map(|port| {
-                ReferenceOutput::new(&port.cross_section, ParameterReferenceKind::CrossSection)
+                ReferenceOutput::new(
+                    &port.cross_section.descriptor(),
+                    ParameterReferenceKind::CrossSection,
+                )
             })
             .collect()
     }
@@ -2024,24 +2027,13 @@ impl Component {
             (None, None) => return Err(missing("orientation")),
         };
         let reference = match (cross_section.as_ref(), width, layer, copied) {
-            (Some(value), _, _, _) => cross_section_reference(slf.py(), value)?,
-            (None, Some(width), layer, copied) => {
-                let (l, d) = match layer {
-                    Some(Layer(l, d)) => (l, d),
-                    None => copied
-                        .and_then(|port| core_layer(&port.cross_section))
-                        .ok_or_else(|| missing("layer with width"))?,
-                };
-                Reference::builtin(l, d, dbu_of("width", width)?)
+            (Some(value), _, _, _) => physical_cross_section(slf.py(), value)?,
+            (None, width, layer, Some(port)) => edit_aperture(&port.cross_section, width, layer)?,
+            (None, Some(width), Some(Layer(l, d)), None) => {
+                physical_rectangle(l, d, dbu_of("width", width)?)?
             }
-            (None, None, Some(Layer(l, d)), copied) => {
-                let width = copied
-                    .and_then(|port| profile_width(&port.cross_section))
-                    .ok_or_else(|| missing("cross_section (or layer and width)"))?;
-                Reference::builtin(l, d, width)
-            }
-            (None, None, None, Some(port)) => port.cross_section.clone(),
-            (None, None, None, None) => return Err(missing("cross_section (or layer and width)")),
+            (None, Some(_), None, None) => return Err(missing("layer with width")),
+            (None, None, _, None) => return Err(missing("cross_section (or layer and width)")),
         };
         // The domain follows the cross-section, or the copied port when it
         // keeps the copied cross-section; `port_type`, then `domain`, override
@@ -2070,6 +2062,12 @@ impl Component {
                 Info::new(),
             ),
         };
+        let (domain, info) = port_attributes(
+            inherited,
+            info.unwrap_or(inherited_info),
+            port_type.clone(),
+            domain,
+        )?;
         let mut this = slf.borrow_mut();
         // An off-grid position stays exact, and makes the component off grid
         // (issue #29); an on-grid one snaps, as before.
@@ -2093,8 +2091,6 @@ impl Component {
                 )?;
             }
         }
-        let (domain, info) =
-            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain);
         this.inner.set_port_domain(&added_name, domain);
         this.inner.set_port_info(&added_name, info);
         // gdsfactory's `keep_mirror` keeps the copied port's bit; `mirror` is
@@ -2602,9 +2598,18 @@ fn port_attributes(
     mut info: Info,
     port_type: Option<String>,
     domain: Option<PortDomain>,
-) -> (PortDomain, Info) {
+) -> PyResult<(PortDomain, Info)> {
     use gdsf_sdk::gdsf_types::model::PORT_TYPE_INFO_KEY;
 
+    if let (Some(explicit), Some(canonical)) =
+        (domain, port_type.as_deref().and_then(PortDomain::parse))
+    {
+        if explicit != canonical {
+            return Err(PyValueError::new_err(
+                "port_type contradicts explicit domain",
+            ));
+        }
+    }
     let domain = domain
         .or_else(|| port_type.as_deref().and_then(PortDomain::from_port_type))
         .unwrap_or(inherited);
@@ -2618,7 +2623,7 @@ fn port_attributes(
             info.remove(PORT_TYPE_INFO_KEY);
         }
     }
-    (domain, info)
+    Ok((domain, info))
 }
 
 /// A domain name as a `PortDomain`.
@@ -2685,10 +2690,8 @@ fn port_info_from_py(value: &Bound<'_, PyAny>) -> PyResult<Info> {
 
 /// The domain a cross-section reference declares: unspecified for a built-in
 /// or one this process cannot resolve.
-fn cross_section_domain(reference: &Reference) -> gdsf_sdk::gdsf_types::PortDomain {
-    resolve_profile(reference)
-        .map(|profile| profile.domain)
-        .unwrap_or_default()
+fn cross_section_domain(profile: &Profile) -> gdsf_sdk::gdsf_types::PortDomain {
+    profile.value().domain
 }
 
 /// An `InfoValue` as Python: null, bool, number, string, list or dict.
@@ -3187,6 +3190,14 @@ enum PortOrigin {
     },
 }
 
+/// Keep the unsnapped point on a live view, just as on a builder port.
+fn off_grid_center(center: (f64, f64), position: [i32; 2]) -> Option<[f64; 2]> {
+    let exact = dbu_f(center);
+    ((exact[0] - f64::from(position[0])).abs() > 1e-9
+        || (exact[1] - f64::from(position[1])).abs() > 1e-9)
+        .then_some(exact)
+}
+
 #[pymethods]
 impl PortView {
     /// A detached `Port`, as gdsfactory9's `kfactory.DPort`: gdsfactory10's ports are
@@ -3197,48 +3208,39 @@ impl PortView {
     /// Its `domain` follows `cross_section` (or the copied `port`), unless
     /// `port_type` or `domain` set it; `info` is free-form metadata.
     ///
-    #[pyo3(signature = (name = None, *, center = (0.0, 0.0), width = None, orientation = 0.0, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
+    /// An omitted center or orientation inherits the source port's value,
+    /// defaulting to the origin and zero degrees without a source.
+    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
-        center: (f64, f64),
+        center: Option<(f64, f64)>,
         width: Option<f64>,
-        orientation: f64,
+        orientation: Option<f64>,
         layer: Option<Layer>,
         port_type: Option<String>,
-        cross_section: Option<PyRef<CrossSection>>,
+        cross_section: Option<Bound<'_, PyAny>>,
         port: Option<PyRef<PortView>>,
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
-        let declared = cross_section
+        let cross_section = cross_section
             .as_ref()
-            .map(|cross_section| cross_section.inner.domain);
+            .map(|v| physical_cross_section(v.py(), v))
+            .transpose()?;
+        let declared = cross_section.as_ref().map(|xs| xs.value().domain);
         let copied = port.as_ref().map(|port| &port.inner);
         let name = name
             .or_else(|| copied.map(|port| port.name.clone()))
             .unwrap_or_default();
         let reference = if let Some(cross_section) = cross_section {
-            cross_section.port_reference_model()
-        } else if let Some(width) = width {
-            let (l, d) = match layer {
-                Some(Layer(l, d)) => (l, d),
-                None => copied
-                    .and_then(|port| core_layer(&port.cross_section))
-                    .ok_or_else(|| {
-                        PyTypeError::new_err("Port: give layer with width, or cross_section=")
-                    })?,
-            };
-            Reference::builtin(l, d, dbu_of("width", width)?)
-        } else if let Some(Layer(l, d)) = layer {
-            let width = copied
-                .and_then(|port| profile_width(&port.cross_section))
-                .unwrap_or(0);
-            Reference::builtin(l, d, width)
+            cross_section
         } else if let Some(port) = copied {
-            port.cross_section.clone()
+            edit_aperture(&port.cross_section, width, layer)?
+        } else if let (Some(width), Some(Layer(l, d))) = (width, layer) {
+            physical_rectangle(l, d, dbu_of("width", width)?)?
         } else {
             return Err(PyTypeError::new_err(
                 "Port: give cross_section, or layer and width",
@@ -3259,22 +3261,23 @@ impl PortView {
                 (cross_section_domain(&reference), info)
             }
         };
-        let position = dbu_point("port center", center)?;
-        let exact_dbu = dbu_f(center);
-        let exact = ((exact_dbu[0] - f64::from(position[0])).abs() > 1e-9
-            || (exact_dbu[1] - f64::from(position[1])).abs() > 1e-9)
-            .then_some(exact_dbu);
+        let (position, exact) = if let Some(center) = center {
+            let position = dbu_point("port center", center)?;
+            (position, off_grid_center(center, position))
+        } else {
+            copied.map_or(([0, 0], None), |p| (p.position, p.exact))
+        };
         let (domain, info) =
-            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain);
+            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain)?;
         let inner = gdsf_sdk::Port {
             name,
             position,
             exact,
-            angle: orientation,
+            angle: orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
             cross_section: reference,
             domain,
             info,
-            mirror: false,
+            mirror: copied.is_some_and(|p| p.mirror),
         };
         Ok(PortView {
             inner,
@@ -3345,30 +3348,22 @@ impl PortView {
         self.inner.angle
     }
 
-    /// The width of the port's core band, in microns (gdsfactory's
-    /// `port.width`). A port whose profile cannot be resolved is 0.
+    /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        let Some(profile) = resolve_profile(&self.inner.cross_section) else {
-            return 0.0;
-        };
-        let index = profile.core_bands.first().copied().unwrap_or(0);
-        profile
-            .bands
-            .get(index)
-            .map_or(0.0, |band| um_f(f64::from(band.max - band.min)))
+        um_f(f64::from(self.inner.cross_section.primary().width()))
     }
 
-    /// The profile it sits on, as the `CrossSection` gdsfactory returns.
+    /// A detached physical value: reading a port cannot execute its producer.
     #[getter]
-    fn cross_section(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let reference = ReferenceOutput::new(
-            &self.inner.cross_section,
-            ParameterReferenceKind::CrossSection,
-        )
-        .into_pyobject(py)?
-        .into_any();
-        Ok(current::rehydrate(py, &reference)?.unbind())
+    fn cross_section(&self) -> CrossSection {
+        CrossSection::frozen(self.inner.cross_section.clone())
+    }
+
+    /// Historical producer token. Inspect explicitly against a store; never execute it.
+    #[getter]
+    fn cross_section_origin(&self) -> Option<&str> {
+        self.inner.cross_section.origin().map(ProfileOrigin::token)
     }
 
     /// The profile's qualified `name(params)` summary, as `gdsf-types` writes
@@ -3434,8 +3429,9 @@ impl PortView {
         // its `base`: `array()` promotes a reference's ports once per element,
         // and `add_port(name, port=...)` records the link only because the copy
         // still knows the reference it came from.
-        port.inner.position = [dbu_of("dx", self.x() + dx)?, dbu_of("dy", self.y() + dy)?];
-        port.inner.exact = None;
+        let center = (self.x() + dx, self.y() + dy);
+        port.inner.position = [dbu_of("dx", center.0)?, dbu_of("dy", center.1)?];
+        port.inner.exact = off_grid_center(center, port.inner.position);
         Ok(port)
     }
 
@@ -3787,11 +3783,9 @@ impl Ports {
                         .is_none_or(|wanted| port.domain.name() == wanted)
                     && name.as_ref().is_none_or(|wanted| &port.name == wanted)
                     && width.is_none_or(|wanted| {
-                        resolve_profile(&port.cross_section)
-                            .and_then(|profile| profile.core())
-                            .is_some_and(|band| {
-                                (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
-                            })
+                        port.cross_section.value().core().is_some_and(|band| {
+                            (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
+                        })
                     })
             })
             .cloned()
@@ -4539,7 +4533,7 @@ impl Instance {
             allow_type_mismatch: allow_type_mismatch.unwrap_or(false),
         };
         slf.borrow().with_parent(py, |parent, id| {
-            parent.connect_instance(id, &port, &target, options, &resolve_profile)?;
+            parent.connect_instance(id, &port, &target, options)?;
             if let Some(remote) = remote {
                 parent.record_connect(id, &port, remote);
             }
@@ -4590,65 +4584,51 @@ fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
     [x / size, y / size]
 }
 
-/// Profiles by reference, registered as cross-sections get their reference,
-/// so `connect` can compare ports without a store read.
-static PROFILES: std::sync::Mutex<
-    std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CrossSection>,
-> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-
-/// The `(layer, datatype)` a reference's core band sits on, for a constructed
-/// `Port`'s `layer`.
-///
-fn core_layer(reference: &Reference) -> Option<(i16, i16)> {
-    resolve_profile(reference)
-        .and_then(|profile| profile.core().map(|band| (band.layer, band.datatype)))
-}
-
-/// The width a reference's core band spans, in database units.
-fn profile_width(reference: &Reference) -> Option<i32> {
-    resolve_profile(reference).and_then(|profile| profile.core().map(|band| band.width()))
-}
-
-/// The profile a port's reference names, for `connect`'s checks: a built-in,
-/// a cross-section this process holds, or the open store's.
-fn resolve_profile(reference: &Reference) -> Option<gdsf_sdk::gdsf_types::CrossSection> {
-    if let Some(profile) = gdsf_sdk::gdsf_types::builtin_profile(reference) {
-        return Some(profile);
+/// A scalar override on a copied port edits its one designated core,
+/// not the auxiliary bands. Choose the same half-grid bias as a rect.
+fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> PyResult<Profile> {
+    if width.is_none() && layer.is_none() {
+        return Ok(source.clone());
     }
-    if let Some(profile) = PROFILES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&reference.summary())
-    {
-        return Some(profile.clone());
-    }
-    Python::attach(|py| {
-        let session = current::current_session(py)?;
-        let session = session.borrow(py);
-        // A cached cell can carry a named profile whose factory has not run
-        // in this process. Resolve it in the active build's process, including
-        // unpublished profiles, just as a factory lookup does. The project's
-        // default session has context zero and misses a PDK's stored profiles.
-        let context = current::context_id(py);
-        let mut current = (*session.project.current()).clone();
-        current.context = ContextId(context);
-        let store = session
-            .project
-            .session_with(std::sync::Arc::new(current))
-            .ok()?;
-        let building = session.building();
-        let hit = store
-            .lookup(
-                &building.build,
-                definition_id(&reference.definition),
-                &reference.params,
-            )
-            .ok()??;
-        match hit.artifact.payload {
-            Payload::CrossSection(profile) => Some(profile),
-            _ => None,
+    let mut xs = source.value().clone();
+    let [index] = xs.core_bands.as_slice() else {
+        return Err(PyValueError::new_err(
+            "multiple core bands: give an explicit cross_section",
+        ));
+    };
+    let core = &mut xs.bands[*index];
+    if let Some(width) = width {
+        let width = dbu_of("width", width)?;
+        if width < 0 {
+            return Err(PyValueError::new_err("negative port width"));
         }
-    })
+        let center = core.min + core.width() / 2;
+        let overflow = || PyValueError::new_err("port aperture exceeds the grid");
+        core.min = center.checked_sub(width / 2).ok_or_else(overflow)?;
+        core.max = core.min.checked_add(width).ok_or_else(overflow)?;
+    }
+    if let Some(Layer(l, d)) = layer {
+        core.layer = l;
+        core.datatype = d;
+    }
+    if &xs == source.value() {
+        return Ok(source.clone());
+    }
+    Profile::new(xs, source.label().to_owned(), None).map_err(PyValueError::new_err)
+}
+
+fn physical_rectangle(layer: i16, datatype: i16, width: i32) -> PyResult<Profile> {
+    if width < 0 {
+        return Err(PyValueError::new_err("negative port width"));
+    }
+    Ok(Profile::rectangle(layer, datatype, width))
+}
+fn core_layer(xs: &Profile) -> Option<(i16, i16)> {
+    let b = xs.primary();
+    Some((b.layer, b.datatype))
+}
+fn profile_width(xs: &Profile) -> Option<i32> {
+    Some(xs.primary().width())
 }
 
 /// The open store's units, or the project's declared grid (default 1 nm) when
@@ -4675,17 +4655,56 @@ fn store_units() -> Units {
 #[derive(Clone)]
 struct CrossSection {
     inner: ModelCrossSection,
+    // Distinguish realizations of one revision after a child changes.
+    artifact_key: u64,
+    frozen: Option<Profile>,
     reference: Option<Reference>,
     /// The fingerprint of the factory revision that made it; 0 when none did.
     revision: u64,
 }
 
 impl CrossSection {
+    fn frozen(profile: Profile) -> Self {
+        let mut inner = profile.value().clone();
+        inner.name = profile.label().into();
+        Self {
+            inner,
+            frozen: Some(profile),
+            artifact_key: 0,
+            revision: 0,
+            reference: None,
+        }
+    }
+
+    fn physical(&self) -> PyResult<Profile> {
+        if let Some(value) = &self.frozen {
+            return Ok(value.clone());
+        }
+        let label = self
+            .reference
+            .as_ref()
+            .filter(|r| !r.is_builtin())
+            .map_or_else(|| self.inner.name.clone(), |r| r.definition.clone());
+        let origin = self
+            .reference
+            .as_ref()
+            .and_then(|r| ProfileOrigin::new(&r.definition, CellKey(self.artifact_key)));
+        if self.artifact_key != 0 {
+            // A retained live result may be used only to construct a port, with
+            // no argument or instance for the stage walker to discover.
+            Python::attach(|py| current::consume_profile(py, self.artifact_key))?;
+        }
+        Profile::new(self.inner.clone(), label, origin).map_err(PyValueError::new_err)
+    }
+
     /// The reference a port on this profile names: the factory reference it
     /// carries, or a self-contained built-in reference (`gdsf.builtin.rect`
     /// for a plain rect, else `gdsf.builtin.cross_section` with the profile's
     /// full bands, core indices, bend radius, domain and name inlined).
     fn port_reference_model(&self) -> Reference {
+        if let Some(profile) = &self.frozen {
+            return profile.descriptor();
+        }
         self.reference
             .clone()
             .unwrap_or_else(|| Reference::from_profile(&self.inner))
@@ -4867,6 +4886,8 @@ impl CrossSection {
                 simplify,
             },
             revision: 0,
+            artifact_key: 0,
+            frozen: None,
             reference: None,
         })
     }
@@ -4889,6 +4910,39 @@ impl CrossSection {
             .collect()
     }
 
+    /// Detach from the recipe, keeping physical values and optional history.
+    fn freeze(&self) -> PyResult<Self> {
+        Ok(Self::frozen(self.physical()?))
+    }
+
+    /// The internal typed representation of a value in a parameter tree.
+    fn _literal_reference(&self) -> PyResult<ReferenceOutput> {
+        let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
+            dbu_m: grid().db_in_meters,
+            profile: self.physical()?,
+        };
+        Ok(ReferenceOutput::new(
+            &spec.reference(),
+            ParameterReferenceKind::CrossSection,
+        ))
+    }
+
+    /// A JSON-compatible literal on the current database grid.
+    fn to_literal(&self, py: Python<'_>) -> PyResult<Py<pyo3::types::PyDict>> {
+        let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
+            dbu_m: grid().db_in_meters,
+            profile: self.physical()?,
+        };
+        let param = gdsf_sdk::gdsf_types::CircuitParam(ParamValue::CrossSection(spec.reference()));
+        let json =
+            serde_json::to_string(&param).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(py
+            .import("json")?
+            .call_method1("loads", (json,))?
+            .cast_into::<pyo3::types::PyDict>()?
+            .unbind())
+    }
+
     /// The definition reference this profile was realized from, if any.
     #[getter]
     fn reference(&self) -> Option<ReferenceOutput> {
@@ -4897,16 +4951,18 @@ impl CrossSection {
             .map(|reference| ReferenceOutput::new(reference, ParameterReferenceKind::CrossSection))
     }
 
-    #[setter]
-    fn set_reference(&mut self, value: Option<ReferenceInput>) {
-        self.reference = value.map(ReferenceInput::into_reference);
-        // Known by reference from now on, for `connect`'s port checks.
-        if let Some(reference) = &self.reference {
-            PROFILES
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(reference.summary(), self.inner.clone());
-        }
+    /// Publish a distinct value: a wrapper may return its argument or
+    /// another factory's result, neither of which belongs to this call.
+    #[pyo3(signature=(name,value,revision,key=0))]
+    fn _published(&self, name: String, value: ReferenceInput, revision: u64, key: u64) -> Self {
+        let mut profile = self.clone();
+        profile.inner.name = name;
+        let reference = value.into_reference();
+        profile.frozen = None;
+        profile.artifact_key = key;
+        profile.reference = Some(reference);
+        profile.revision = revision;
+        profile
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
@@ -4917,19 +4973,13 @@ impl CrossSection {
         self.revision
     }
 
-    #[setter]
-    fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
+    #[getter]
+    fn _artifact_key(&self) -> u64 {
+        self.artifact_key
     }
-
     #[getter]
     fn name(&self) -> &str {
         &self.inner.name
-    }
-
-    #[setter]
-    fn set_name(&mut self, name: String) {
-        self.inner.name = name;
     }
 
     /// The minimum bend radius the profile supports, in microns.
@@ -5084,7 +5134,7 @@ fn extrude<'py>(
     // walk needs.
     let exact = exact
         .map(|points| {
-            let dbu = f64::from(grid().um_to_dbu(1.0).unwrap_or(1000));
+            let dbu = 1.0 / grid().dbu_to_um(1);
             points
                 .as_array()
                 .rows()
@@ -5099,6 +5149,12 @@ fn extrude<'py>(
         .map(|map| {
             map.iter()
                 .map(|(band, (near, far))| {
+                    if *band >= cross_section.inner.bands.len()
+                        || near.len() != path.len() || far.len() != path.len() {
+                        return Err(PyValueError::new_err(format!(
+                            "band {band}: expected a valid band and one sample per edge per path point"
+                        )));
+                    }
                     let near: Vec<f64> = near
                         .iter()
                         .map(|value| dbu_of("band offset", *value).map(f64::from))
@@ -5113,28 +5169,33 @@ fn extrude<'py>(
         })
         .transpose()?
         .unwrap_or_default();
-    // A per-end profile goes through the same reference boundary every other
-    // profile does, so the port reads it back by naming it.
-    let profile_references = match &profiles {
+    let main = cross_section.physical()?;
+    let endpoints = match &profiles {
         Some((start, end)) => Some((
-            cross_section_reference(py, start.bind(py))?,
-            cross_section_reference(py, end.bind(py))?,
+            physical_cross_section(py, start.bind(py))?,
+            physical_cross_section(py, end.bind(py))?,
         )),
         None => None,
     };
-    component.inner.extrude(
-        &path,
-        &cross_section.inner,
-        &cross_section.port_reference_model(),
-        ports,
-        &extra,
-        &simplify,
-        &insets,
-        angles,
-        (!exact.is_empty()).then_some(exact.as_slice()),
-        &band_offsets,
-        profile_references.as_ref().map(|(start, end)| (start, end)),
-    );
+    component
+        .inner
+        .extrude(
+            &path,
+            &cross_section.inner,
+            ports,
+            &extra,
+            &simplify,
+            &insets,
+            angles,
+            (!exact.is_empty()).then_some(exact.as_slice()),
+            &band_offsets,
+            Some(
+                endpoints
+                    .as_ref()
+                    .map_or((&main, &main), |(start, end)| (start, end)),
+            ),
+        )
+        .map_err(component_error)?;
     if let Some(port_types) = port_types {
         for (name, port_type) in port_types {
             component.inner.set_port_type(&name, &port_type);
@@ -5187,21 +5248,24 @@ fn simplify<'py>(
 #[pyo3(signature = (layer, width))]
 fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
     let Layer(layer, datatype) = layer;
-    // Snap each half-extent, not the width: a named band of the same width
-    // rounds each edge, so `-width/2` on the snapped width would land a dbu
-    // away for an odd width (both are `-w/2 … w/2` in dbu).
-    let half = dbu_of("width", width / 2.0)?;
+    let width = dbu_of("width", width)?;
+    if width < 0 {
+        return Err(PyValueError::new_err("negative width"));
+    }
+    let half = width / 2;
     Ok(CrossSection {
         inner: ModelCrossSection {
             name: "rect".to_owned(),
-            bands: vec![Band::new(layer, datatype, -half, half)],
+            bands: vec![Band::new(layer, datatype, -half, width - half)],
             core_bands: vec![0],
             radius_min: 0,
             domain: gdsf_sdk::gdsf_types::PortDomain::Unspecified,
             simplify: Vec::new(),
         },
         revision: 0,
-        reference: Some(Reference::builtin(layer, datatype, half * 2)),
+        artifact_key: 0,
+        frozen: None,
+        reference: Some(Reference::builtin(layer, datatype, width)),
     })
 }
 
@@ -5392,17 +5456,25 @@ fn text_freetype(
 #[pyfunction]
 fn builtin_cross_section(reference: ReferenceInput) -> PyResult<CrossSection> {
     let reference = reference.into_reference();
+    if let Some(ParamValue::Float(dbu)) = reference.params.get("dbu_m") {
+        if *dbu != grid().db_in_meters {
+            return Err(PyValueError::new_err("incompatible profile grid"));
+        }
+    }
     let inner = gdsf_sdk::gdsf_types::builtin_profile(&reference).ok_or_else(|| {
         PyValueError::new_err(format!(
             "{} is not a built-in cross-section reference",
             reference.summary()
         ))
     })?;
-    Ok(CrossSection {
-        inner,
-        revision: 0,
-        reference: Some(reference),
-    })
+    let origin = match reference.params.get("origin") {
+        Some(ParamValue::Str(s)) => ProfileOrigin::try_from(s.clone()).ok(),
+        _ => None,
+    };
+    let label = inner.name.clone();
+    Ok(CrossSection::frozen(
+        Profile::new(inner, label, origin).map_err(PyValueError::new_err)?,
+    ))
 }
 
 /// Rounds a micron length to the database-unit grid, exactly as every other
@@ -6238,12 +6310,19 @@ impl Session {
     /// The input revisions of a call's stored candidates this process neither
     /// declared nor observed, as `(factory name, fingerprint, source file)`;
     /// the source is root-relative, or `None` if none was recorded.
+    #[pyo3(signature = (name, params, context = 0))]
     fn unknown_inputs(
         &self,
         name: &str,
         params: Vec<(String, ParamInput)>,
+        context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
-        let session = self.project.session().map_err(to_py)?;
+        // Search the same process-specific call index as the failed lookup.
+        let mut current = self.project.current();
+        if current.context != ContextId(context) {
+            std::sync::Arc::make_mut(&mut current).context = ContextId(context);
+        }
+        let session = self.project.session_with(current).map_err(to_py)?;
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
@@ -6346,6 +6425,68 @@ impl Session {
         self.building().lock.is_some()
     }
 
+    /// Inspect a port's exact producer without invoking a provider. Absence
+    /// is normal for imported layouts and after cache collection.
+    fn profile_origin(&self, py: Python<'_>, port: &PortView) -> PyResult<Option<Py<PyAny>>> {
+        let binding = &port.inner.cross_section;
+        let Some(origin) = binding.origin() else {
+            return Ok(None);
+        };
+        let (name, id) = origin.parts();
+        let session = self.project.session().map_err(to_py)?;
+        let building = self.building();
+        let artifact = if let Some(staged) = building.build.get(id) {
+            staged.artifact.clone()
+        } else if let Some(saved) = session.artifact(id).map_err(to_py)? {
+            saved
+        } else {
+            return Ok(None);
+        };
+        let matches = if let Payload::CrossSection(value) = &artifact.payload {
+            Profile::new(value.clone(), String::new(), None)
+                .is_ok_and(|p| p.value() == binding.value())
+        } else {
+            false
+        };
+        if !matches
+            || artifact.id() != id
+            || artifact.factory != definition_id(name)
+            || session.units().is_ok_and(|u| u != grid())
+        {
+            return Err(PyValueError::new_err(
+                "profile origin does not match the stored artifact",
+            ));
+        }
+        let result = pyo3::types::PyDict::new(py);
+        result.set_item(
+            "call",
+            ReferenceOutput::new(
+                &Reference::new(name, artifact.params),
+                ParameterReferenceKind::CrossSection,
+            ),
+        )?;
+        result.set_item("revision", artifact.revision.0)?;
+        result.set_item("context", artifact.context.0)?;
+        Ok(Some(result.into_any().unbind()))
+    }
+
+    /// Check an actual argument's inputs, not the artifact that its nominal
+    /// reference happens to resolve to now. No flush or body execution.
+    fn _argument_is_stale(&self, key: u64) -> PyResult<bool> {
+        let session = self.project.session().map_err(to_py)?;
+        let building = self.building();
+        let id = CellKey(key);
+        if let Some(staged) = building.build.get(id) {
+            return Ok(!session.is_current(&staged.artifact).map_err(to_py)?);
+        }
+        // An object from a different store has no local provenance to
+        // inspect. Its nominal revision is still checked by the wrapper.
+        let Some(artifact) = session.artifact(id).map_err(to_py)? else {
+            return Ok(false);
+        };
+        Ok(!session.is_current(&artifact).map_err(to_py)?)
+    }
+
     /// The current cell for a factory call, if the build or the store holds
     /// one: a lookup, with no writes.
     #[pyo3(signature = (name, code_hash, params, context = 0))]
@@ -6415,6 +6556,8 @@ impl Session {
                 Payload::CrossSection(profile) => Some((
                     CrossSection {
                         inner: profile,
+                        artifact_key: hit.id.0,
+                        frozen: None,
                         revision: 0,
                         reference: None,
                     },
@@ -6534,15 +6677,18 @@ impl Session {
         consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
-        self.stage_output(
+        let mut profile = cross_section.inner.clone();
+        profile.name = name.to_owned();
+        let key = self.stage_output(
             name,
             code_hash,
             params,
-            Output::CrossSection(cross_section.inner.clone()),
+            Output::CrossSection(profile),
             consumed,
             std::collections::HashMap::new(),
             context,
-        )
+        )?;
+        Ok(key)
     }
 
     /// Stages a config a materializer factory produced at `params`; returns its
@@ -6843,7 +6989,23 @@ impl Session {
             routes.insert(net, gdsf_sdk::RouteMaterialization::Placed(placed));
         }
         let file = load_circuit(root, name)?;
-        let module = file.to_module(name);
+        // Resolve authored recipes before opening the read session. This consumes
+        // the exact live result in an enclosing build, including on a cache hit.
+        // Preserve the authored binding in the recorded circuit below.
+        use gdsf_sdk::gdsf_types::{CrossSectionSpec, PortBinding};
+        let mut module = file.to_module(name);
+        for terminal in &mut module.interface.ports {
+            if let PortBinding::Explicit(CrossSectionSpec::Factory(r)) = &terminal.cross_section {
+                let reference = ReferenceOutput::new(r, ParameterReferenceKind::CrossSection)
+                    .into_pyobject(py)?;
+                let xs = current::resolve_cross_section(py, reference.cast()?)?
+                    .extract::<CrossSection>()?;
+                terminal.cross_section = PortBinding::Explicit(CrossSectionSpec::Literal {
+                    dbu_m: grid().db_in_meters,
+                    profile: xs.physical()?,
+                });
+            }
+        }
         // A circuit is a parameter-less pcell: composing it
         // is a build that resolves in the enclosing build's context when there
         // is one, else in the project the circuit file belongs to. The caller
@@ -6887,7 +7049,7 @@ impl Session {
                 instance.definition.clone(),
             );
         }
-        component.inner.adopt_circuit(module.clone(), names);
+        component.inner.adopt_circuit(file.to_module(name), names);
         // The circuit's interface ports come with the composed cell: the SDK
         // places each where the instance port it promotes landed.
         Ok(component)
@@ -7047,14 +7209,27 @@ impl Session {
 /// Reads a `.gds` or `.oas` byte stream into a [`Library`], dispatching on the
 /// OASIS magic bytes.
 ///
-fn read_library(bytes: &[u8]) -> PyResult<Library> {
+fn read_library(bytes: &[u8], metadata: bool) -> PyResult<Library> {
     let library = if bytes.starts_with(gdsf_sdk::gdsf_types::oasis::MAGIC) {
-        gdsf_sdk::gdsf_types::from_oasis(bytes)
+        gdsf_sdk::gdsf_types::oasis::from_oasis_with_metadata(bytes, metadata)
             .map_err(|error| PyValueError::new_err(error.to_string()))?
     } else {
-        gdsf_sdk::gdsf_types::ingest(bytes)
+        gdsf_sdk::gdsf_types::ingest::ingest_with_metadata(bytes, metadata)
             .map_err(|error| PyValueError::new_err(error.to_string()))?
     };
+    if library.discarded_origins != 0 {
+        Python::attach(|py| {
+            py.import("warnings")?
+                .call_method1(
+                    "warn",
+                    (format!(
+                        "discarded {} invalid port origin token(s)",
+                        library.discarded_origins
+                    ),),
+                )
+                .map(|_| ())
+        })?;
+    }
     // Components have no private grid. Reinterpreting the file's integers
     // on another one scales every shape, placement, path width and port.
     // Compare the physical unit only: GDS user units are a display choice.
@@ -7073,7 +7248,12 @@ fn read_library(bytes: &[u8]) -> PyResult<Library> {
 
 /// Fingerprint the same buffer we parse, not a second read that could
 /// already see a different version of the file.
-fn layout_components(py: Python<'_>, path: &str, top_only: bool) -> PyResult<Vec<Component>> {
+fn layout_components(
+    py: Python<'_>,
+    path: &str,
+    top_only: bool,
+    metadata: bool,
+) -> PyResult<Vec<Component>> {
     let source = std::fs::read(path).map(|bytes| {
         let digest = gdsf_sdk::gdsf_scan::fingerprint::digest(&bytes);
         (bytes, digest)
@@ -7088,22 +7268,24 @@ fn layout_components(py: Python<'_>, path: &str, top_only: bool) -> PyResult<Vec
         }
     }
     let (bytes, digest) = source.map_err(|error| PyIOError::new_err(error.to_string()))?;
-    let library = read_library(&bytes)?;
-    let cells = gdsf_sdk::Component::from_imported_library(&library, digest, top_only)
+    let library = read_library(&bytes, metadata)?;
+    let cells = gdsf_sdk::Component::from_imported_library(&library, digest, top_only, metadata)
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
     Ok(cells.into_iter().map(Component::from_inner).collect())
 }
 
 /// Reads a layout into editable components (one per structure).
 #[pyfunction]
-fn read_gds(py: Python<'_>, path: &str) -> PyResult<Vec<Component>> {
-    layout_components(py, path, false)
+#[pyo3(signature=(path,metadata=true))]
+fn read_gds(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Vec<Component>> {
+    layout_components(py, path, false, metadata)
 }
 
 /// The top with the most elements, breaking ties by structure name.
 #[pyfunction]
-fn read_top_cell(py: Python<'_>, path: &str) -> PyResult<Component> {
-    layout_components(py, path, true)?
+#[pyo3(signature=(path,metadata=true))]
+fn read_top_cell(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Component> {
+    layout_components(py, path, true, metadata)?
         .pop()
         .ok_or_else(|| PyValueError::new_err(format!("{path} holds no cells")))
 }
@@ -7127,7 +7309,7 @@ fn is_oasis_path(path: &str, format: &str) -> bool {
 /// GDSII and `"oas"` forces OASIS.
 ///
 #[pyfunction]
-#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = "", max_name_length = None, on_name_collision = "suffix", with_metadata = true))]
+#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = "", max_name_length = None, on_name_collision = "suffix", with_metadata = true, strict_foreign = false))]
 fn write_gds(
     session: &Session,
     components: Vec<PyRef<Component>>,
@@ -7138,6 +7320,7 @@ fn write_gds(
     max_name_length: Option<usize>,
     on_name_collision: &str,
     with_metadata: bool,
+    strict_foreign: bool,
 ) -> PyResult<()> {
     use gdsf_sdk::gdsf_types::export::NameCollision;
     let on_name_collision = match on_name_collision {
@@ -7243,6 +7426,27 @@ fn write_gds(
             cells.push(cell);
         }
         index += 1;
+    }
+    if with_metadata {
+        let mut unsupported = Vec::new();
+        for cell in &cells {
+            for port in &cell.ports {
+                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
+                    unsupported.push(format!("{}:{}", cell.name, port.name));
+                }
+            }
+        }
+        if let Some(first) = unsupported.first() {
+            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
+            if strict_foreign {
+                return Err(PyValueError::new_err(message));
+            }
+            Python::attach(|py| {
+                py.import("warnings")?
+                    .call_method1("warn", (message,))
+                    .map(|_| ())
+            })?;
+        }
     }
     // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
     // a referenced realization, and the factory schema's parameter order. The
@@ -7664,18 +7868,17 @@ fn flatten_copy_in(
     Ok(copy)
 }
 
-/// A profile's port reference: a `CrossSection`, a factory (called), or a
+/// Freeze an authoring input: a `CrossSection`, a factory (called), or a
 /// stored kind-tagged reference (rehydrated). A name or gdsfactory's dict spec is
-/// normalized to a `CrossSection` by `gdsfactory.get_cross_section` before it
-/// reaches the extension.
+/// normalized by the registered Python resolver, never by importing the package.
 ///
-fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Reference> {
+fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Profile> {
     if let Ok(cross_section) = value.extract::<PyRef<CrossSection>>() {
-        return Ok(cross_section.port_reference_model());
+        return cross_section.physical();
     }
     if value.is_callable() {
         // A partially applied factory, or a plain factory: call it.
-        return cross_section_reference(py, &value.call0()?);
+        return physical_cross_section(py, &value.call0()?);
     }
     if let Ok(mapping) = value.cast::<pyo3::types::PyDict>() {
         // Only a kind-tagged reference is rehydrated: a spec without `kind`
@@ -7685,9 +7888,16 @@ fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult
         if mapping.contains("kind")? {
             let resolved = current::rehydrate(py, value)?;
             if resolved.cast::<pyo3::types::PyDict>().is_err() {
-                return cross_section_reference(py, &resolved);
+                return physical_cross_section(py, &resolved);
             }
         }
+    }
+    if value.is_instance_of::<pyo3::types::PyString>()
+        || value
+            .cast::<pyo3::types::PyDict>()
+            .is_ok_and(|d| !d.contains("kind").unwrap_or(true))
+    {
+        return current::resolve_profile_spec(py, value)?.physical();
     }
     let shown = value
         .repr()
@@ -8962,6 +9172,10 @@ mod _gdsf {
     use super::current::set_generic_layers;
     #[pymodule_export]
     use super::current::set_legacy_cross_section;
+    #[pymodule_export]
+    use super::current::set_profile_consumer;
+    #[pymodule_export]
+    use super::current::set_profile_resolver;
     #[pymodule_export]
     use super::views::kcl;
     #[pymodule_export]

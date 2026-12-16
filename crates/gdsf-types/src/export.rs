@@ -27,7 +27,7 @@ use crate::fracture::fracture_for_gds;
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
-use crate::ports::{port_to_meta, PORTS_PREFIX};
+use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
 /// Handling for distinct structures with the same requested export name.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -486,6 +486,21 @@ fn write_context(
         timestamps: &stamps,
         name: CONTEXT_CELL,
     }))?;
+    // KLayout stores layout-wide metadata on a degenerate boundary in
+    // the context structure, not on the SREFs that identify individual cells.
+    let profiles = crate::ports::profile_lines(library);
+    for chunk in profiles.chunks(i16::MAX as usize + 1) {
+        writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
+            elflags: None,
+            plex: None,
+            layer: 0,
+            datatype: 0,
+            xy: coords(&[0; 10]),
+        })))?;
+        for (attr, value) in (0..=i16::MAX).zip(chunk) {
+            writer.write_event(&GdsEvent::Property(PProperty { attr, value }))?;
+        }
+    }
     for cell in cells {
         writer.write_event(&GdsEvent::Element(PElement::Sref(PSref {
             elflags: None,
@@ -504,10 +519,18 @@ fn write_context(
                     format!("too many metadata entries for GDS cell {:?}", cell.name),
                 )
             })?;
-            writer.write_event(&GdsEvent::Property(PProperty {
-                attr,
-                value: &serialize_property(key, value),
-            }))
+            let text = serialize_property(key, value);
+            if text.len() > 65530 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!(
+                        "GDS cell {:?} property {key} exceeds the record limit",
+                        cell.name
+                    ),
+                )
+                .into());
+            }
+            writer.write_event(&GdsEvent::Property(PProperty { attr, value: &text }))
         };
         if !cell.info.is_empty() {
             write_meta(
@@ -516,7 +539,10 @@ fn write_context(
             )?;
         }
         for (index, port) in cell.ports.iter().enumerate() {
-            write_meta(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port))?;
+            write_meta(
+                &format!("{PORTS_PREFIX}{index}"),
+                &port_to_meta_with_units(port, library.units),
+            )?;
         }
         if let Some(params) = options.settings.get(&cell.name) {
             write_meta(SETTINGS_KEY, &MetaValue::from(params))?;

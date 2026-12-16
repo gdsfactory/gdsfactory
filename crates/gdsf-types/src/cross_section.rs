@@ -13,8 +13,8 @@ use crate::model::{Boundary, Element, Port};
 
 /// One transverse band of a cross-section: a strip on the layer `(layer,
 /// datatype)` from `min` to `max`, in database units, signed about the path.
-/// The first band of a [`CrossSection`] is its core.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+/// Core membership is explicit in [`CrossSection::core_bands`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Band {
     /// GDS layer number.
     pub layer: i16,
@@ -49,7 +49,7 @@ impl Band {
 /// A transverse profile: ordered [`Band`]s, the indices of those that carry the
 /// default port (`core_bands`), and the minimum bend radius the profile
 /// supports. Immutable and serializable.
-#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CrossSection {
     /// Qualified name (`module.function`), or empty for an anonymous profile.
     pub name: String,
@@ -219,8 +219,7 @@ impl CrossSection {
     }
 }
 
-/// The single profile a route sweeps, from each endpoint's resolved profile and
-/// reference (`(profile, reference)`).
+/// The single profile a route sweeps, from the physical endpoint profiles.
 ///
 /// The fast path returns the shared profile when every endpoint resolves to
 /// exactly one cross-section. Otherwise, when `lenient` is set (a route whose
@@ -232,13 +231,10 @@ impl CrossSection {
 /// maximum. `None` when the endpoints cannot be one sweep.
 ///
 #[must_use]
-pub fn unify_route_profile(
-    profiles: &[(CrossSection, Reference)],
-    lenient: bool,
-) -> Option<(CrossSection, Reference)> {
-    let (first, first_reference) = profiles.first()?;
-    if profiles.iter().all(|(profile, _)| profile == first) {
-        return Some((first.clone(), first_reference.clone()));
+pub fn unify_route_profile(profiles: &[CrossSection], lenient: bool) -> Option<CrossSection> {
+    let first = profiles.first()?;
+    if profiles.iter().all(|profile| profile == first) {
+        return Some(first.clone());
     }
     if !lenient {
         return None;
@@ -259,7 +255,7 @@ pub fn unify_route_profile(
     };
     if !profiles
         .iter()
-        .all(|(profile, _)| same_structure(first, profile))
+        .all(|profile| same_structure(first, profile))
     {
         return None;
     }
@@ -273,23 +269,24 @@ pub fn unify_route_profile(
     let base = profiles
         .iter()
         .enumerate()
-        .min_by_key(|(_, (profile, _))| core_width(profile))
+        .min_by_key(|(_, profile)| core_width(profile))
         .map(|(index, _)| index)?;
-    let mut sweep = profiles[base].0.clone();
+    let mut sweep = profiles[base].clone();
     let core_bands = sweep.core_bands.clone();
     for &index in &core_bands {
         sweep.bands[index] = profiles
             .iter()
-            .map(|(profile, _)| profile.bands[index])
+            .map(|profile| profile.bands[index])
             .min_by_key(|band| (band.width(), band.min))
             .expect("profiles is not empty");
     }
     sweep.radius_min = profiles
         .iter()
-        .map(|(profile, _)| profile.radius_min)
+        .map(|profile| profile.radius_min)
         .max()
         .unwrap_or(0);
-    Some((sweep, profiles[base].1.clone()))
+    sweep.name.clear();
+    Some(sweep)
 }
 
 /// What [`extrude`] produced: boundary polygons and ports.
@@ -327,7 +324,7 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
         let width = i32::try_from(reference.params.get("width")?.as_int()?).ok()?;
         let profile = CrossSection::new(
             "rect",
-            vec![Band::new(layer, datatype, -width / 2, width / 2)],
+            vec![Band::new(layer, datatype, -(width / 2), width - width / 2)],
         );
         return Some(profile);
     }
@@ -405,10 +402,12 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 /// end, offset to the band's centre. `simplify` gives a band index a tolerance
 /// (database units) its offset polylines are Douglas-Peucker simplified at
 /// before rounding; a band it does not name takes the
-/// profile's own tolerance, if any. Every port names the built-in rect of the
-/// band it sits on; the caller replaces the core group's with the profile
-/// reference. A path shorter than two points, or a profile
-/// with no bands, yields nothing.
+/// profile's own tolerance, if any. Core ports carry the supplied end
+/// values (or the constant sweep); auxiliary ports carry the aperture at
+/// their own face. A path shorter than two points, or a profile
+/// with no bands, yields nothing. So does an inset which consumes the
+/// path, references a missing band or would require resampling a varying
+/// band. Nonzero insets cut or extend each constant band independently.
 ///
 #[must_use]
 #[allow(clippy::too_many_arguments)]
@@ -422,28 +421,74 @@ pub fn extrude(
     angles: Option<(f64, f64)>,
     exact: Option<&[[f64; 2]]>,
     band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
-    profiles: Option<(&Reference, &Reference)>,
+    profiles: Option<(&crate::Profile, &crate::Profile)>,
 ) -> Extrusion {
-    let points = dedup(path);
+    // A sample belongs to an input vertex. Keep the same projection for
+    // both edges when snapping merges consecutive vertices. Otherwise a
+    // single sub-grid segment can turn the entire taper into a straight.
+    if band_offsets.iter().any(|(i, near, far)| {
+        *i >= cross_section.bands.len() || near.len() != path.len() || far.len() != path.len()
+    }) {
+        return Extrusion::default();
+    }
+    let mut retained = Vec::new();
+    let points: Vec<_> = dedup(path, (!band_offsets.is_empty()).then_some(&mut retained))
+        .into_iter()
+        .map(|p| p.map(f64::from))
+        .collect();
     if points.len() < 2 {
         return Extrusion::default();
     }
+    // Only an inset needs the exact walk. Don't change the grid used
+    // for other bands just because one has a setback.
+    let mut clipped = Vec::new();
+    for &(index, start, end) in insets {
+        if start == 0.0 && end == 0.0 {
+            continue;
+        }
+        if index >= cross_section.bands.len()
+            || band_offsets.iter().any(|(band, _, _)| *band == index)
+        {
+            return Extrusion::default();
+        }
+        let mut spine = exact.unwrap_or(&points).to_vec();
+        spine.dedup();
+        let Some(trimmed) = inset_path(&spine, start, end) else {
+            return Extrusion::default();
+        };
+        clipped.push((index, trimmed, start, end));
+    }
+    let path_for = |band: usize| {
+        if let Some((_, spine, start, end)) = clipped.iter().find(|entry| entry.0 == band) {
+            (
+                spine.as_slice(),
+                angles.filter(|_| *start == 0.0).map(|a| a.0),
+                angles.filter(|_| *end == 0.0).map(|a| a.1),
+            )
+        } else {
+            (points.as_slice(), angles.map(|a| a.0), angles.map(|a| a.1))
+        }
+    };
     let mut elements = Vec::new();
     for (index, band) in cross_section.bands.iter().enumerate() {
         if band.width() <= 0 {
             continue;
         }
+        let (points, _, _) = path_for(index);
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
-            Some((_, near, far)) if far.len() == points.len() => (far.clone(), near.clone()),
+            Some((_, near, far)) => (
+                retained.iter().map(|&i| far[i]).collect(),
+                retained.iter().map(|&i| near[i]).collect(),
+            ),
             _ => (
                 vec![f64::from(band.max); points.len()],
                 vec![f64::from(band.min); points.len()],
             ),
         };
-        let mut far = offset_polyline_varying(&points, &far_at);
-        let mut near = offset_polyline_varying(&points, &near_at);
+        let mut far = offset_polyline_varying(points, &far_at);
+        let mut near = offset_polyline_varying(points, &near_at);
         let tolerance = simplify
             .iter()
             .find(|(band, _)| *band == index)
@@ -477,74 +522,42 @@ pub fn extrude(
         }));
     }
 
-    // An **inset** moves a port that far along the path from its end, so its
-    // tangent is the one *there* — gdsfactory's `extrude(insets=...)`
-    // (`path.py`, measured: an inset endpoint keeps that point's tangent, not
-    // the extrusion's).
-    // The inset walk uses the caller's **exact** polyline when it has one: the
-    // grid-rounded points shift a tangent by ~0.07 degrees, which an inset port
-    // would inherit.
-    let inset_of = |band: usize, from_end: bool| -> Option<f64> {
-        insets
-            .iter()
-            .find(|(index, _, _)| *index == band)
-            .map(|(_, start, end)| if from_end { *end } else { *start })
-            .filter(|inset| *inset > 0.0)
-    };
-    let (start_at, start_angle) = match inset_of(0, false) {
-        Some(inset) => inset_tangent_exact(&points, exact, inset, false),
-        // A path knows its own start/end tangents, which a polyline only
-        // approximates (an euler's last segment is 15.124 where its analytic end
-        // angle is 15): the caller's, when it has them, are what gdsfactory uses.
-        None => (
-            points[0],
-            normalize_angle(
-                angles.map_or_else(|| segment_angle(points[0], points[1]), |(start, _)| start)
-                    + 180.0,
-            ),
-        ),
-    };
-    let (end_at, end_angle) = match inset_of(0, true) {
-        Some(inset) => inset_tangent_exact(&points, exact, inset, true),
-        None => (
-            points[points.len() - 1],
-            normalize_angle(angles.map_or_else(
-                || segment_angle(points[points.len() - 2], points[points.len() - 1]),
-                |(_, end)| end,
-            )),
-        ),
-    };
     let mut port_list = Vec::new();
     let mut core_ports = 0;
-    if let (Some(core), Some((start, end))) = (cross_section.core(), ports) {
+    if let (Some(_), Some((start, end))) = (cross_section.core(), ports) {
+        let (spine, a, b) = path_for(cross_section.core_bands[0]);
+        let (start_at, start_angle) = band_end(spine, false, 0.0, a);
+        let (end_at, end_angle) = band_end(spine, true, 0.0, b);
         // A per-end profile (a width/offset function) replaces the caller's, so
         // the port reports the profile that end was swept at.
-        let start_reference = profiles.map_or_else(
-            || Reference::builtin(core.layer, core.datatype, core.width()),
-            |(start, _)| start.clone(),
-        );
-        let end_reference = profiles.map_or_else(
-            || Reference::builtin(core.layer, core.datatype, core.width()),
-            |(_, end)| end.clone(),
-        );
+        let (start_reference, end_reference) = if let Some((a, b)) = profiles {
+            (a.clone(), b.clone())
+        } else {
+            let Ok(profile) =
+                crate::Profile::new(cross_section.clone(), cross_section.name.clone(), None)
+            else {
+                return Extrusion::default();
+            };
+            (profile.clone(), profile)
+        };
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
             exact: None,
             angle: start_angle,
+            domain: start_reference.value().domain,
+            mirror: start_reference.value().is_asymmetric(),
             cross_section: start_reference,
-            domain: cross_section.domain,
             info: crate::info::Info::new(),
             // The start port of an asymmetric profile is the reflected one.
-            mirror: cross_section.is_asymmetric(),
         });
         port_list.push(Port {
             name: end.to_owned(),
             position: end_at,
             exact: None,
             angle: end_angle,
+            domain: end_reference.value().domain,
             cross_section: end_reference,
-            domain: cross_section.domain,
             info: crate::info::Info::new(),
             mirror: false,
         });
@@ -554,14 +567,38 @@ pub fn extrude(
         let Some(band) = cross_section.bands.get(index) else {
             continue;
         };
-        let centre = f64::from(band.min + band.max) / 2.0;
-        let reference = Reference::builtin(band.layer, band.datatype, band.width());
+        let offsets = band_offsets.iter().find(|(i, _, _)| *i == index);
+        let face = |end: bool| {
+            let (low, high) = if let Some((_, near, far)) = offsets {
+                let i = if end {
+                    retained[retained.len() - 1]
+                } else {
+                    retained[0]
+                };
+                (near[i], far[i])
+            } else {
+                (f64::from(band.min), f64::from(band.max))
+            };
+            (
+                (low + high) / 2.0,
+                crate::Profile::rectangle(
+                    band.layer,
+                    band.datatype,
+                    (high - low).abs().round() as i32,
+                ),
+            )
+        };
+        let (start_centre, start_reference) = face(false);
+        let (end_centre, end_reference) = face(true);
+        let (spine, a, b) = path_for(index);
+        let (start_at, start_angle) = band_end(spine, false, start_centre, a);
+        let (end_at, end_angle) = band_end(spine, true, end_centre, b);
         port_list.push(Port {
             name: start.to_owned(),
-            position: endpoint_offset(&points, true, centre),
+            position: start_at,
             exact: None,
             angle: start_angle,
-            cross_section: reference.clone(),
+            cross_section: start_reference,
             // A band port sits on a built-in profile: no domain of its own.
             domain: crate::symbol_placement::PortDomain::Unspecified,
             info: crate::info::Info::new(),
@@ -569,10 +606,10 @@ pub fn extrude(
         });
         port_list.push(Port {
             name: end.to_owned(),
-            position: endpoint_offset(&points, false, centre),
+            position: end_at,
             exact: None,
             angle: end_angle,
-            cross_section: reference,
+            cross_section: end_reference,
             domain: crate::symbol_placement::PortDomain::Unspecified,
             info: crate::info::Info::new(),
             mirror: false,
@@ -585,142 +622,96 @@ pub fn extrude(
     }
 }
 
-/// The path's start (`at_start`) or end point offset `d` along its end
-/// segment's right-hand normal: where a band's centre meets the end face.
-fn endpoint_offset(points: &[[i32; 2]], at_start: bool, d: f64) -> [i32; 2] {
-    // The end port is based at the path's last point but keeps the last
-    // segment's direction, so its normal is the same side as the start's.
-    let (base, a, b) = if at_start {
-        (points[0], points[0], points[1])
-    } else {
-        (
-            points[points.len() - 1],
-            points[points.len() - 2],
-            points[points.len() - 1],
-        )
-    };
-    let dx = f64::from(b[0] - a[0]);
-    let dy = f64::from(b[1] - a[1]);
-    let len = dx.hypot(dy);
-    if len <= 1e-9 {
-        return base;
+/// Walk an inset from each end in path order. Keep only vertices strictly
+/// inside the surviving interval: at a vertex it is the *remaining* segment
+/// that defines the face normal. A negative inset extends an end segment.
+fn inset_path(points: &[[f64; 2]], start: f64, end: f64) -> Option<Vec<[f64; 2]>> {
+    let mut at = vec![0.0];
+    for pair in points.windows(2) {
+        let distance = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+        at.push(at.last()? + distance);
     }
-    let offset = shift(
-        [f64::from(base[0]), f64::from(base[1])],
-        (dx / len, dy / len),
-        d,
-    );
-    [offset[0].round() as i32, offset[1].round() as i32]
+    let length = *at.last()?;
+    let stop = length - end;
+    if length <= 0.0 || start >= stop || start >= length || stop <= 0.0 {
+        return None;
+    }
+    let point = |d: f64| {
+        let i = at.partition_point(|s| *s < d).clamp(1, at.len() - 1);
+        let t = (d - at[i - 1]) / (at[i] - at[i - 1]);
+        std::array::from_fn(|j| points[i - 1][j] + t * (points[i][j] - points[i - 1][j]))
+    };
+    let mut out = vec![point(start)];
+    for (&s, &p) in at.iter().zip(points) {
+        // An extension replaces the old endpoint; leaving it as a
+        // redundant vertex can kink a sloped edge when it snaps.
+        if s > start.max(0.0) && s < stop.min(length) {
+            out.push(p);
+        }
+    }
+    out.push(point(stop));
+    // A sub-grid remnant cannot support two distinct end faces.
+    out.windows(2)
+        .any(|w| rounded(w[0]) != rounded(w[1]))
+        .then_some(out)
+}
+
+fn rounded(point: [f64; 2]) -> [i32; 2] {
+    point.map(|v| v.round() as i32)
+}
+
+/// Position and outward heading on one band's own path. The caller's
+/// analytic heading survives at an untouched end. An auxiliary band sits
+/// on the face of the swept polygon, perpendicular to the end segment.
+fn band_end(
+    points: &[[f64; 2]],
+    from_end: bool,
+    offset: f64,
+    angle: Option<f64>,
+) -> ([i32; 2], f64) {
+    let last = points.len() - 1;
+    let i = if from_end { last - 1 } else { 0 };
+    let dx = points[i + 1][0] - points[i][0];
+    let dy = points[i + 1][1] - points[i][1];
+    let len = dx.hypot(dy);
+    let base = points[if from_end { last } else { 0 }];
+    let position = if offset == 0.0 || len == 0.0 {
+        base
+    } else {
+        shift(base, (dx / len, dy / len), offset)
+    };
+    let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
+    (
+        rounded(position),
+        (heading + if from_end { 0.0 } else { 180.0 }).rem_euclid(360.0),
+    )
 }
 
 /// Drops consecutive duplicate points (and, if the path repeats its start,
 /// that too); a degenerate path becomes empty.
-fn dedup(path: &[[i32; 2]]) -> Vec<[i32; 2]> {
+fn dedup(path: &[[i32; 2]], mut retained: Option<&mut Vec<usize>>) -> Vec<[i32; 2]> {
     let mut out: Vec<[i32; 2]> = Vec::with_capacity(path.len());
-    for point in path {
+    for (i, point) in path.iter().enumerate() {
         if out.last() != Some(point) {
             out.push(*point);
+            if let Some(indices) = retained.as_mut() {
+                indices.push(i);
+            }
         }
     }
     if out.len() >= 2 && out.first() == out.last() {
         out.pop();
+        if let Some(indices) = retained {
+            indices.pop();
+        }
+    } else if out.len() >= 2 {
+        // Prefer the last sample of a run at the far face, so that
+        // neither of the two endpoint widths can be lost.
+        if let Some(indices) = retained {
+            indices[out.len() - 1] = path.len() - 1;
+        }
     }
     out
-}
-
-/// The outward angle of the segment from `a` to `b`, in degrees counter-
-/// clockwise from +x.
-/// [`inset_tangent`] over the caller's **exact** polyline, rounding the point it
-/// finds; the grid-rounded one is the fallback.
-fn inset_tangent_exact(
-    points: &[[i32; 2]],
-    exact: Option<&[[f64; 2]]>,
-    inset: f64,
-    from_end: bool,
-) -> ([i32; 2], f64) {
-    let Some(exact) = exact else {
-        return inset_tangent(points, inset, from_end);
-    };
-    let ordered: Vec<[f64; 2]> = if from_end {
-        exact.iter().rev().copied().collect()
-    } else {
-        exact.to_vec()
-    };
-    let mut walked = 0.0;
-    for pair in ordered.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let length = f64::hypot(b[0] - a[0], b[1] - a[1]);
-        if walked + length >= inset {
-            let t = if length > 0.0 {
-                (inset - walked) / length
-            } else {
-                0.0
-            };
-            let at = [
-                (a[0] + t * (b[0] - a[0])).round() as i32,
-                (a[1] + t * (b[1] - a[1])).round() as i32,
-            ];
-            // The walk is reversed for an end inset, so its pair reads
-            // backwards: the tangent in the path's own direction is `a - b`.
-            let angle = if from_end {
-                (a[1] - b[1]).atan2(a[0] - b[0]).to_degrees()
-            } else {
-                (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees() + 180.0
-            };
-            return (at, normalize_angle(angle));
-        }
-        walked += length;
-    }
-    inset_tangent(points, inset, from_end)
-}
-
-/// The point `inset` (in the polyline's own units) along `points` from its end,
-/// and the tangent of the segment that point lies on — the port an inset names.
-fn inset_tangent(points: &[[i32; 2]], inset: f64, from_end: bool) -> ([i32; 2], f64) {
-    let ordered: Vec<[i32; 2]> = if from_end {
-        points.iter().rev().copied().collect()
-    } else {
-        points.to_vec()
-    };
-    let mut walked = 0.0;
-    for pair in ordered.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let length = f64::hypot(f64::from(b[0] - a[0]), f64::from(b[1] - a[1]));
-        if walked + length >= inset {
-            let t = if length > 0.0 {
-                (inset - walked) / length
-            } else {
-                0.0
-            };
-            let at = [
-                (f64::from(a[0]) + t * f64::from(b[0] - a[0])).round() as i32,
-                (f64::from(a[1]) + t * f64::from(b[1] - a[1])).round() as i32,
-            ];
-            // The tangent in the **path's own direction**: the walk is reversed
-            // for an end inset, so its pair reads backwards. An end port faces
-            // along the path; a start port faces backwards, as the un-inset one
-            // does.
-            let angle = if from_end {
-                segment_angle(b, a)
-            } else {
-                segment_angle(a, b) + 180.0
-            };
-            return (at, normalize_angle(angle));
-        }
-        walked += length;
-    }
-    let last = *ordered.last().unwrap_or(&points[points.len() - 1]);
-    (last, 0.0)
-}
-
-fn segment_angle(a: [i32; 2], b: [i32; 2]) -> f64 {
-    let dx = f64::from(b[0] - a[0]);
-    let dy = f64::from(b[1] - a[1]);
-    dy.atan2(dx).to_degrees()
-}
-
-fn normalize_angle(angle: f64) -> f64 {
-    angle.rem_euclid(360.0)
 }
 
 /// Offsets a polyline along its right-hand normal (`(dy, -dx)`), mitering the
@@ -729,22 +720,21 @@ fn normalize_angle(angle: f64) -> f64 {
 /// The result stays in database units as `f64`, so a caller can simplify
 /// before rounding.
 ///
-fn offset_polyline_varying(points: &[[i32; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
+fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
     // Unit direction of each segment, as (dx, dy); None for a zero-length one.
     let mut dirs: Vec<Option<(f64, f64)>> = Vec::with_capacity(n - 1);
     for window in points.windows(2) {
-        let a = [f64::from(window[0][0]), f64::from(window[0][1])];
-        let b = [f64::from(window[1][0]), f64::from(window[1][1])];
+        let (a, b) = (window[0], window[1]);
         let dx = b[0] - a[0];
         let dy = b[1] - a[1];
         let len = dx.hypot(dy);
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
     for (index, point) in points.iter().enumerate() {
-        let p = [f64::from(point[0]), f64::from(point[1])];
+        let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
@@ -815,45 +805,29 @@ mod tests {
         // The built-in (lenient) rule reconciles a width-only
         // change at the narrowest core, independent of endpoint order; the
         // strict rule still demands one profile.
-        let wide = (
-            CrossSection::new("strip", vec![Band::new(1, 0, -50, 50)]),
-            Reference::builtin(1, 0, 100),
-        );
-        let narrow = (
-            CrossSection::new("strip", vec![Band::new(1, 0, -10, 10)]),
-            Reference::builtin(1, 0, 20),
-        );
+        let wide = CrossSection::new("strip", vec![Band::new(1, 0, -50, 50)]);
+        let narrow = CrossSection::new("strip", vec![Band::new(1, 0, -10, 10)]);
         assert_eq!(
             unify_route_profile(&[wide.clone(), narrow.clone()], false),
             None
         );
-        let (profile, reference) =
+        let profile =
             unify_route_profile(&[wide.clone(), narrow.clone()], true).expect("reconciled");
         assert_eq!(profile.bands, vec![Band::new(1, 0, -10, 10)]);
-        assert_eq!(reference, narrow.1);
+
         // B→A stores the same geometry and names the same narrow reference.
-        let (reverse, reverse_reference) =
+        let reverse =
             unify_route_profile(&[narrow.clone(), wide.clone()], true).expect("reconciled");
         assert_eq!(reverse, profile);
-        assert_eq!(reverse_reference, narrow.1);
     }
 
     #[test]
     fn unify_route_profile_refuses_a_different_core_or_cladding() {
-        let strip = (
-            CrossSection::new("strip", vec![Band::new(1, 0, -10, 10)]),
-            Reference::builtin(1, 0, 20),
-        );
-        let other_core = (
-            CrossSection::new("strip", vec![Band::new(2, 0, -10, 10)]),
-            Reference::builtin(2, 0, 20),
-        );
-        let rib = (
-            CrossSection::new(
-                "rib",
-                vec![Band::new(1, 0, -10, 10), Band::new(2, 0, -20, 20)],
-            ),
-            Reference::builtin(1, 0, 20),
+        let strip = CrossSection::new("strip", vec![Band::new(1, 0, -10, 10)]);
+        let other_core = CrossSection::new("strip", vec![Band::new(2, 0, -10, 10)]);
+        let rib = CrossSection::new(
+            "rib",
+            vec![Band::new(1, 0, -10, 10), Band::new(2, 0, -20, 20)],
         );
         // A different core layer is not one node, even for the built-in.
         assert_eq!(
@@ -863,9 +837,36 @@ mod tests {
         // Nor is a different cladding: the sweep has no width-only rule for it.
         assert_eq!(unify_route_profile(&[strip.clone(), rib], true), None);
         // An identical pair never needs the lenient rule.
-        let (profile, _) =
-            unify_route_profile(&[strip.clone(), strip.clone()], false).expect("shared");
-        assert_eq!(profile, strip.0);
+        let profile = unify_route_profile(&[strip.clone(), strip.clone()], false).expect("shared");
+        assert_eq!(profile, strip);
+    }
+
+    #[test]
+    fn a_sampled_sweep_retains_both_faces_when_points_coincide() {
+        let xs = CrossSection::new("strip", vec![Band::new(1, 0, -1, 1)]);
+        let result = extrude(
+            &[[0, 0], [0, 0], [10, 0], [10, 0]],
+            &xs,
+            None,
+            &[],
+            &[],
+            &[],
+            None,
+            None,
+            &[(0, vec![-1., -2., -3., -4.], vec![1., 2., 3., 4.])],
+            None,
+        );
+        assert_eq!(band_polygon(&result), &[0, -1, 10, -4, 10, 4, 0, 1, 0, -1]);
+    }
+
+    #[test]
+    fn an_extension_replaces_the_endpoint_before_snapping() {
+        let path = [[0., 0.], [10., 0.], [20., 10.]];
+        let extended = inset_path(&path, -1., -2.).unwrap();
+        assert_eq!(extended.len(), 3);
+        assert_eq!(extended[0], [-1., 0.]);
+        assert_eq!(extended[1], [10., 0.]);
+        assert_eq!(rounded(extended[2]), [21, 11]);
     }
 
     #[test]
@@ -892,7 +893,10 @@ mod tests {
         assert_eq!(result.ports[0].name, "o1");
         assert_eq!(result.ports[0].position, [0, 0]);
         assert_eq!(result.ports[0].angle, 180.0);
-        assert_eq!(result.ports[0].cross_section, Reference::builtin(1, 0, 20));
+        assert_eq!(
+            result.ports[0].cross_section.primary(),
+            Band::new(1, 0, -10, 10)
+        );
         assert_eq!(result.ports[1].position, [100, 0]);
         assert_eq!(result.ports[1].angle, 0.0);
     }
@@ -921,8 +925,7 @@ mod tests {
             _ => panic!("expected a boundary"),
         }
         let reference = &result.ports[0].cross_section;
-        assert_eq!(*reference, Reference::builtin(1, 5, 20));
-        let profile = builtin_profile(reference).expect("a built-in profile");
+        let profile = reference.value();
         assert_eq!(profile.bands, vec![Band::new(1, 5, -10, 10)]);
     }
 

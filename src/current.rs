@@ -41,6 +41,37 @@ static SESSIONS: Mutex<Option<HashMap<String, Py<Session>>>> = Mutex::new(None);
 /// The callable returning the current build's context id, registered by `gdsfactory._context`.
 static CONTEXT_PROVIDER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 
+// The Python build driver owns the thread-local consumption stack. Register
+// its hook in the same direction as the context provider (no package imports).
+static PROFILE_RESOLVER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+#[pyfunction]
+pub(crate) fn set_profile_resolver(resolver: Py<PyAny>) {
+    *lock(&PROFILE_RESOLVER) = Some(resolver);
+}
+pub(crate) fn resolve_profile_spec(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+) -> PyResult<super::CrossSection> {
+    let resolver = lock(&PROFILE_RESOLVER)
+        .as_ref()
+        .map(|f| f.clone_ref(py))
+        .ok_or_else(|| PyValueError::new_err("no cross-section resolver registered"))?;
+    Ok(resolver.call1(py, (value,))?.extract(py)?)
+}
+
+static PROFILE_CONSUMER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+#[pyfunction]
+pub(crate) fn set_profile_consumer(consumer: Py<PyAny>) {
+    *lock(&PROFILE_CONSUMER) = Some(consumer);
+}
+pub(crate) fn consume_profile(py: Python<'_>, key: u64) -> PyResult<()> {
+    let hook = lock(&PROFILE_CONSUMER).as_ref().map(|f| f.clone_ref(py));
+    if let Some(f) = hook {
+        f.call1(py, (key,))?;
+    }
+    Ok(())
+}
+
 /// gdsfactory 9's `CrossSection(...)` reduction, handed over by
 /// `gdsfactory.cross_section.utils` when it is imported.
 ///
@@ -583,6 +614,27 @@ pub(crate) fn rehydrate<'py>(
     let Ok(kind) = kind.extract::<String>() else {
         return rehydrate_map(py, dict);
     };
+    if kind == "literal" {
+        // Share the strict authored schema with circuit parameters and terminals.
+        use gdsf_sdk::gdsf_types::{CircuitParam, CrossSectionSpec, ParamValue};
+        let text: String = py
+            .import("json")?
+            .call_method1("dumps", (dict,))?
+            .extract()?;
+        let CircuitParam(ParamValue::CrossSection(r)) = serde_json::from_str::<CircuitParam>(&text)
+            .map_err(|e| PyValueError::new_err(format!("invalid literal cross-section: {e}")))?
+        else {
+            return Err(PyValueError::new_err("invalid literal cross-section"));
+        };
+        let CrossSectionSpec::Literal { dbu_m, profile } = CrossSectionSpec::from_reference(&r)
+        else {
+            return Err(PyValueError::new_err("invalid physical profile"));
+        };
+        if dbu_m != super::grid().db_in_meters {
+            return Err(PyValueError::new_err("incompatible profile grid"));
+        }
+        return Ok(Bound::new(py, super::CrossSection::frozen(profile))?.into_any());
+    }
     if kind == "map" {
         let entries = dict
             .get_item("entries")?

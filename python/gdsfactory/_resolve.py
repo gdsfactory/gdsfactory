@@ -250,6 +250,10 @@ def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
     return get_cross_section(value)
 
 
+# Free Port construction can receive the same PDK shorthands as add_port.
+_gdsf.set_profile_resolver(_as_cross_section)
+
+
 def _resolve_pcell(reference: dict[str, object]) -> gt.ComponentFactory:
     """The factory a component reference names, with its recorded parameters bound.
 

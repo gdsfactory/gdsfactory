@@ -119,18 +119,21 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   up to floating-point noise), `um_to_dbu(um)` — snapping to the nearest unit,
   ties away from zero, and refusing a length that is not finite or does not fit
   in `i32` with a `UnitError` (`NotFinite` / `OutOfRange`) — and `dbu_to_um(dbu)`,
-  its inverse on the grid. Nothing in this crate stores a float coordinate.
+  its inverse on the grid. Exact positions may accompany the snapped coordinates.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
-  angle) and the **cross-section reference** it sits on; it has no
+  angle and mirror) and its immutable **physical profile**; it has no
   width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
   `port_type` under `info["port_type"]`.
   `PortDomain::compatible` treats `Unspecified` as compatible with either.
-  Its `exact` field holds an unrounded position while the port is built off
-  grid; it is
-  transient and not encoded, so a stored cell's `position` is the truth.
+  Its optional `exact` position in DBU survives storage and native files.
+  A `Profile` shares a validated transverse value (ordered signed bands,
+  increasing designated core indices, radius, default domain and per-band
+  tolerances). The first designated core supplies width and layer. Neither
+  the semantic label nor optional origin changes those numbers. Mirroring
+  changes the frame, not the bands.
   `ingest` populates ports from a cell's `kfactory:ports:<n>` metadata entries
   (see *Ports and connectivity*).
 
@@ -165,9 +168,18 @@ entry — the convention gdsfactory uses. An entry is a map with the port's
 `name`, its `trans` (position and rotation), its `cross_section` and
 `port_type` (the port's `port_type`, written unless it is `unspecified`, and
 read back into the domain and `info`). The
-`cross_section` text is the leaf a PDK looks up
-(`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
-entry's `info`: the full cross-section reference (`gdsf:reference`), exact angle
+foreign `cross_section` text identifies a file-local projection. Centered
+even-width single bands have rectangle declarations. Other apertures have
+a native-only identifier rather than a misleading rectangle.
+The authoritative `info["gdsf:xs"]` is `1:` and unpadded base64url of XS1:
+postcard (domain byte, ordered (i16 layer, i16 datatype, i32 low, i32 high)
+bands, u32 core indices, u64 radius, (u32 index, u64 tolerance) entries).
+Domain tags are 0 unspecified, 1 optical, 2 electrical. Counts are bounded
+before allocation (1024 bands; 32 KiB payload). Decoding requires canonical
+bytes and full consumption. A corrupt native field never falls back to a
+foreign declaration. The optional semantic label (`gdsf:xs_name`) and
+origin (`gdsf:origin`, qualified name plus `$` and 16 lowercase hex digits)
+are not recipes. Native metadata also includes exact angle
 (`gdsf:angle`), physical domain (`gdsf:domain`, independent of the legacy type)
 and mirror bit (`gdsf:mirror` when reflected). GDS and OASIS carry the port's
 JSON-like metadata in the same map. User keys beginning with `gdsf:` are
@@ -180,9 +192,9 @@ schematic terminals.
 imports: gdsfactory writes its `cross_section` as the key of a layout-level
 `kfactory:cross_section:<name>` entry (a map with the `width` in database
 units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
-entry's `main_layer` is the layer. The port names the built-in profile of that
-layer and width; when either entry is missing it
-names the built-in profile on the default layer (1/0, width 0).
+entry's `main_layer` is the layer. The layer and width define the value. Missing declarations
+are an error, not a zero-width default. Explicit geometry-only ingestion
+discards all context.
 [`ForeignProfiles`] collects those entries from the layout-level context lines
 (the GDS context structure's non-`SREF` elements, an OASIS file's
 `KLAYOUT_CONTEXT`). `port_to_meta` / `port_from_meta` (`port_from_meta_in`,
@@ -221,16 +233,14 @@ Rust-first and in memory.
   flags. `DefinitionMeta`, its schema and the contract are serde-serializable so
   the store can persist them (see [`gdsf-db`](gdsf-db.md)).
 - The **contract** is `params -> Interface`: logical `PortSpec`s (a name, a
-  **cross-section reference**, and an optional `placement`) with no coordinates.
-  It may depend on parameters (an N-way splitter declares N outputs). A port
-  **has** a cross-section — a project factory, or the built-in layer + width
-  profile for a foreign port — and never a scalar width/layer/direction/domain. The
-  built-in is `Reference::builtin(layer, datatype, width)` (the reserved
-  definition `gdsf.builtin.rect`, with the layer pair as the flat parameters
-  `layer` and `datatype`); it is the only built-in
-  cross-section; `builtin_profile` rebuilds its one-band profile;
-  `interface_from_ports` copies a realized `Port`'s reference through. The
-  interface also carries **pins**: named groups of its port names,
+  `PortBinding`, terminal attributes and an optional placement). Explicit
+  bindings use the same `CrossSectionSpec` as nested circuit parameters:
+  `kind: cross_section` (definition and parameters) or `kind: literal`
+  (owning dbu_m, ordered bands, core_bands, radius_min, domain, simplify,
+  optional label and origin). Only a terminal can instead inherit
+  from a connected instance. Optional terminal domain and mirror override
+  defaults independently; info carries legacy classifications. A physical port never inherits lazily.
+  The interface also carries **pins**: named groups of its port names,
   a declaration that those ports are one connection point. A pin has no
   geometry and no cross-section of its own; it is a name over existing ports.
 - The **realization** is `params -> Realization`: drawn `Element`s, realized
@@ -238,9 +248,7 @@ Rust-first and in memory.
   The realized interface must match the contract.
 - A `Provider` supplies definitions and executes contracts and realizations.
   Rust providers run in process; `code_hash` is a build identity.
-  `Provider::cross_section(&Reference) -> Option<CrossSection>` resolves a
-  port's profile so a consumer can compare ports by **core bands** instead of
-  by name; the default is `None`.
+  Physical comparisons use the realized core bands without a provider.
 - `Params` is canonical (defaults applied, sorted by name) so keys are stable;
   `Params::resolve` validates against the schema, coercing numbers so one value
   has one spelling: an `Int` for a `Float` parameter becomes a `Float`, and an
@@ -449,7 +457,17 @@ by `"gdsf": "circuit"`. Each `CircuitInstance` owns its name, qualified
 `definition`, typed `params`, array, virtual flag, absolute `layout` placement,
 `relative` physical-placement instructions, layout text offsets, and optional
 `schematic` presentation (placement, pinning, headline and text offsets).
-Each `CircuitPort` owns its name, cross-section reference, optional explicit
+Native circuit documents require `"schema_version": 1`, including the
+circuit inside a testbench. This first explicit document version is independent
+of the cache format. Missing and unknown versions are rejected before
+repair: review old bindings before adding the header, replacing implicit
+inheritance placeholders with explicit inheritance rather than guessing
+intent from a width.
+An inherited binding may name a source (`instance`, `port`) on its own net.
+This preserves the terminal explicitly exposed by a netlist even if other
+members of the same net have different apertures. Without a source,
+inheritance requires agreement.
+Each `CircuitPort` owns its name, factory, literal or inherited binding, optional explicit
 layout placement (`LayoutPortPlacement { position, angle }`;
 `None` keeps it as a promoted alias), layout label offset and optional schematic
 placement and label offset. Instance and interface-port presentation therefore
@@ -626,7 +644,7 @@ A [`CrossSection`] is a pure transverse profile:
 an ordered list of [`Band`]s — a layer pair `(layer, datatype)` and `min`/`max`
 signed database-unit bounds
 — a `core_bands` group (sorted indices into the list, default `(0,)`) naming the
-bands whose default port references the profile, and the minimum bend
+bands whose default port carries the profile, and the minimum bend
 `radius_min` the profile supports, the `domain` ([`PortDomain`], default `Unspecified`) its ports
 default to, and `simplify`, per-band simplification tolerances
 `(band, tolerance)` in database units (gdsfactory's `cladding_simplify` and
@@ -656,9 +674,15 @@ datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
 that band at each end, offset to the band's centre and naming the built-in rect
 of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifies
 that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
-profile's own `simplify`. The caller replaces
-the core group's reference with the profile's; an extra band's keeps its rect.
-Insets and width/offset functions are not part of the profile and are deferred.
+profile's own `simplify`. The core group carries the physical profile at each
+end, not a longitudinal recipe. Band insets move the polygon face and its
+terminal together.
+Samples belong to the input path, not its deduplicated grid vertices.
+Each pair of sampled edges has one value per original point. Runs that
+snap together keep the first sample, except at the final face which
+retains the last. Auxiliary ports use their own endpoint samples for
+both centre and width. A missing band or a sample count mismatch yields
+an empty extrusion instead of substituting a constant width.
 
 A cross-section is *declared by a factory*: the factory is a schema-only
 definition of kind `DefinitionKind::CrossSection` (its `params` are the
