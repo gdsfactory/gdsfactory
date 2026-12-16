@@ -96,6 +96,13 @@ def _refuse_stale_arguments(bound: inspect.BoundArguments, name: str) -> None:
                 f"{name}: argument {parameter!r} was made by another revision of {definition} than "
                 "this process declares (it was redeclared since); call it again"
             )
+        if isinstance(value, (Component, CrossSection)):
+            key = value.key if isinstance(value, Component) else value._artifact_key
+            if key and _store()._argument_is_stale(key):
+                raise RuntimeError(
+                    f"{name}: argument {parameter!r} was built from stale inputs "
+                    f"of {definition}; call it again"
+                )
 
 
 def _require_defaults(signature: inspect.Signature, kind: str, qualified: str) -> None:

@@ -4572,6 +4572,8 @@ fn store_units() -> Units {
 #[derive(Clone)]
 struct CrossSection {
     inner: ModelCrossSection,
+    // Distinguish realizations of one revision after a child changes.
+    artifact_key: u64,
     reference: Option<Reference>,
     /// The fingerprint of the factory revision that made it; 0 when none did.
     revision: u64,
@@ -4764,6 +4766,7 @@ impl CrossSection {
                 simplify,
             },
             revision: 0,
+            artifact_key: 0,
             reference: None,
         })
     }
@@ -4812,6 +4815,11 @@ impl CrossSection {
     #[getter]
     fn revision(&self) -> u64 {
         self.revision
+    }
+
+    #[getter]
+    fn _artifact_key(&self) -> u64 {
+        self.artifact_key
     }
 
     #[setter]
@@ -5097,6 +5105,7 @@ fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
             simplify: Vec::new(),
         },
         revision: 0,
+        artifact_key: 0,
         reference: Some(Reference::builtin(layer, datatype, half * 2)),
     })
 }
@@ -5297,6 +5306,7 @@ fn builtin_cross_section(reference: ReferenceInput) -> PyResult<CrossSection> {
     Ok(CrossSection {
         inner,
         revision: 0,
+        artifact_key: 0,
         reference: Some(reference),
     })
 }
@@ -6177,6 +6187,23 @@ impl Session {
         self.building().lock.is_some()
     }
 
+    /// Check an actual argument's inputs, not the artifact that its nominal
+    /// reference happens to resolve to now. No flush or body execution.
+    fn _argument_is_stale(&self, key: u64) -> PyResult<bool> {
+        let session = self.project.session().map_err(to_py)?;
+        let building = self.building();
+        let id = CellKey(key);
+        if let Some(staged) = building.build.get(id) {
+            return Ok(!session.is_current(&staged.artifact).map_err(to_py)?);
+        }
+        // An object from a different store has no local provenance to
+        // inspect. Its nominal revision is still checked by the wrapper.
+        let Some(artifact) = session.artifact(id).map_err(to_py)? else {
+            return Ok(false);
+        };
+        Ok(!session.is_current(&artifact).map_err(to_py)?)
+    }
+
     /// The current cell for a factory call, if the build or the store holds
     /// one: a lookup, with no writes.
     #[pyo3(signature = (name, code_hash, params, context = 0))]
@@ -6241,6 +6268,7 @@ impl Session {
                 Payload::CrossSection(profile) => Some((
                     CrossSection {
                         inner: profile,
+                        artifact_key: hit.id.0,
                         revision: 0,
                         reference: None,
                     },
@@ -6346,11 +6374,11 @@ impl Session {
         name: &str,
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
-        cross_section: &CrossSection,
+        mut cross_section: PyRefMut<'_, CrossSection>,
         consumed: Vec<u64>,
         context: u64,
     ) -> PyResult<u64> {
-        self.stage_output(
+        let key = self.stage_output(
             name,
             code_hash,
             params,
@@ -6358,7 +6386,9 @@ impl Session {
             consumed,
             std::collections::HashMap::new(),
             context,
-        )
+        )?;
+        cross_section.artifact_key = key;
+        Ok(key)
     }
 
     /// Stages a config a materializer factory produced at `params`; returns its

@@ -1148,7 +1148,16 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    is refused (`_refuse_stale_arguments`): the store would resolve its
    reference at the declared revision while the body used the object.
    `Component.revision` and `CrossSection.revision` are set by the wrapper
-   that returned them (0 for one built by hand). It then resolves inside a build
+   that returned them (0 for one built by hand). A matching revision is
+   not enough for a retained argument: a dependency of the factory can
+   change while the factory itself stays the same. Before lookup the
+   wrapper checks the original artifact (`Component.key` or the profile's
+   internal `_artifact_key`) against the session's current inputs. A stale
+   staged or stored result raises `RuntimeError` rather than pairing old
+   geometry with a current reference. This additional check requires the
+   artifact to be present in the active store or build; a foreign value
+   still gets the direct revision check.
+   It then resolves inside a build
    (`_build`): `Session.enter()`, then `Session.lookup(name, code_hash, params)` — the
    staged or stored artifact whose recorded inputs are all revisions this
    process declared or observed. When
