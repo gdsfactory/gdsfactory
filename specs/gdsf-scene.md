@@ -6,6 +6,9 @@ The portable layout geometry, with **no GPUI dependency** so the Python
 extension can link it native and under Pyodide. A GUI viewer can depend on it too, so this is the one owner
 of the model every painter uses.
 
+Boundary shapes keep their interior contours in `Shape.holes`, transformed
+in the same frame as the exterior. Stipple clips against all contours.
+
 ## Modules
 
 - `scene` — the retained `Scene` and its loader:

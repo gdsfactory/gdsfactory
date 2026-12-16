@@ -84,8 +84,8 @@ PathType = str | pathlib.Path
 def _only(component: gf.Component, layer: tuple[int, int]) -> gf.Component:
     """A cell holding just `component`'s own polygons on `layer`."""
     piece = gf.Component()
-    for polygon in component.polygons(layer):
-        piece.add_polygon(polygon, layer)
+    for polygon in component.polygon_contours(layer):
+        piece.add_polygon(polygon.exterior, layer, holes=polygon.holes)
     return piece
 
 
@@ -147,8 +147,8 @@ def _xor_region(
     for layer in sorted(set(old_flat.layers()) | set(new_flat.layers())):
         ref_only = _only(old_flat, layer)
         run_only = _only(new_flat, layer)
-        for polygon in boolean(ref_only, run_only, "xor").polygons(layer):
-            cell.add_polygon(polygon, layer)
+        for polygon in boolean(ref_only, run_only, "xor").polygon_contours(layer):
+            cell.add_polygon(polygon.exterior, layer, holes=polygon.holes)
     return cell
 
 
@@ -352,7 +352,7 @@ def _is_sliver(
         return False
     shrunk = region.copy_anonymous()
     shrunk.offset(layer, -sliver_tolerance * 0.001)
-    return not shrunk.polygons(layer)
+    return not shrunk.polygon_contours(layer)
 
 
 @mirrors("gdsfactory.difftest.diff")
@@ -506,8 +506,8 @@ def diff(
                     run_area=run_area,
                     iou=iou,
                     bbox=(xmin, ymin, xmax, ymax),
-                    polygon_count_ref=len(ref_only.polygons(layer)),
-                    polygon_count_run=len(run_only.polygons(layer)),
+                    polygon_count_ref=len(ref_only.polygon_contours(layer)),
+                    polygon_count_run=len(run_only.polygon_contours(layer)),
                     present_in=present_in,
                 )
             )

@@ -83,10 +83,12 @@ def to_np(
         int(np.ceil((ymax - ymin) * pixels_per_um)),
     )
     image = np.zeros(shape, dtype=float)
+    flat = component.copy_anonymous()
+    flat.flatten()
     if layers is None:
         # The flattened component's layers, since a referenced cell's polygons
         # count too.
-        layers = tuple(component.get_polygons(by="tuple"))
+        layers = tuple(flat.layer_pairs())
     values = values or [1] * len(layers)
 
     rows, cols = np.mgrid[0 : shape[0], 0 : shape[1]]
@@ -95,9 +97,10 @@ def to_np(
     px = xmin + (rows + 0.5) / pixels_per_um
     py = ymin + (cols + 0.5) / pixels_per_um
 
-    points = component.get_polygons_points(layers=layers)
-    for index, value in enumerate(values):
-        for polygon in points[index]:
-            image[_fill(np.asarray(polygon, dtype=np.float64), px, py)] = value
-
+    for layer, value in zip(layers, values, strict=True):
+        for polygon in flat.polygon_contours(layer):
+            mask = _fill(np.asarray(polygon.exterior, dtype=np.float64), px, py)
+            for hole in polygon.holes:
+                mask &= ~_fill(np.asarray(hole, dtype=np.float64), px, py)
+            image[mask] = value
     return np.pad(image, pad_width=pad_width)

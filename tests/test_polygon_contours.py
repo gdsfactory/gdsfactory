@@ -1,0 +1,134 @@
+"""The component API keeps native hole ownership; lists are just a projection."""
+
+from pathlib import Path
+
+import gdsfactory as gf
+import numpy as np
+import pytest
+
+L = (1, 0)
+
+
+def square(r: float) -> list[tuple[float, float]]:
+    return [(-r, -r), (r, -r), (r, r), (-r, r)]
+
+
+def solid(r: float) -> gf.Component:
+    c = gf.Component()
+    c.add_polygon(square(r), L)
+    return c
+
+
+def frame() -> gf.Component:
+    c = gf.Component()
+    c.add_polygon(np.array(square(5)), L, holes=[square(3)])
+    return c
+
+
+def check_frame(c: gf.Component) -> None:
+    (polygon,) = c.polygon_contours(L)
+    assert len(polygon.exterior) == 5
+    (hole,) = polygon.holes
+    assert len(hole) == 5
+    assert polygon.exterior[0] == polygon.exterior[-1]
+    assert hole[0] == hole[-1]
+    assert c.area(L) == 64
+
+
+def test_subtract_union_offset_keep_hole_ownership() -> None:
+    c = gf.boolean(solid(5), solid(3), "not", layer=L)
+    check_frame(c)
+    island = gf.boolean(c, solid(1), "or", layer=L)
+    assert island.area(L) == 68
+    assert sorted(len(p.holes) for p in island.polygon_contours(L)) == [0, 1]
+    island.offset(layer=L, distance=0.5)
+    assert island.area(L) == 105
+    assert sorted(len(p.holes) for p in island.polygon_contours(L)) == [0, 1]
+    island.offset(layer=L, distance=0.5)
+    assert island.area(L) == 144
+    assert not island.polygon_contours(L)[0].holes
+
+
+def test_holes_are_local_not_global_subtraction() -> None:
+    c = frame()
+    c.add_rectangle(L, 1, -1, 4, 1)
+    assert c.area(L) == 68
+    c = gf.merge(c)
+    assert c.area(L) == 68
+    assert len(c.polygon_contours(L)[0].holes) == 1
+
+
+def test_no_bridge_through_layer_copy_trim_raster_and_mesh() -> None:
+    from gdsfactory.export.to_np import to_np
+    from gdsfactory.export.to_stl import _triangles
+    from gdsfactory.functions import extract, trim
+
+    c = frame()
+    check_frame(extract(c, layers=[L]))
+    check_frame(trim(c, domain=square(6)))
+    image = to_np(c, layers=[L], nm_per_pixel=1000, pad_width=0)
+    assert image.sum() == 64
+    assert image[5, 5] == 0
+    cap_area = wall_area = 0.0
+    for a, b, d in _triangles(c, L, 0, 1):
+        normal = np.cross(b - a, d - a)
+        if normal[2] > 0:
+            cap_area += normal[2] / 2
+        elif normal[2] == 0:
+            wall_area += float(np.linalg.norm(normal)) / 2
+    assert cap_area == 64
+    assert wall_area == 64
+
+
+def test_hole_units_and_validation_are_atomic() -> None:
+    c = gf.Component()
+    raw = gf.kdb.Polygon
+    c.add_polygon(L, raw(square(5000)), holes=[raw(square(3000))])
+    check_frame(c)
+    for holes in ([square(5)], [square(6)], [square(2), square(1)], [square(0)]):
+        with pytest.raises(ValueError, match="contour"):
+            c.add_polygon(square(5), L, holes=holes)
+    with pytest.raises(ValueError, match="DBU"):
+        c.add_polygon(raw(square(5000)), L, holes=[square(3)])
+    check_frame(c)
+
+
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("metadata", [True, False])
+def test_file_projection_is_local_and_import_resolves_walks(
+    tmp_path: Path, suffix: str, metadata: bool
+) -> None:
+    c = frame()
+    before = c.polygon_contours(L)
+    (walk,) = c.polygons(L)
+    assert len(walk) > 10
+    assert walk[0] == walk[-1]
+    path = c.write(tmp_path / f"frame.{suffix}", with_metadata=metadata)
+    check_frame(gf.Component.read(path))
+    assert c.polygon_contours(L) == before
+
+
+@gf.cell
+def perforated() -> gf.Component:
+    c = gf.Component()
+    # An exact port makes this an off-grid cell: ordinary cells settle on
+    # their own grid, not in a future placement frame.
+    c.add_port("o1", center=(5.0004, 0), orientation=0, width=1, layer=L)
+    c.add_polygon(square(5), L, holes=[square(3.0004)])
+    return c
+
+
+def test_exact_interior_remains_attached_through_cached_placement() -> None:
+    perforated()
+    c = perforated()
+    check_frame(c)
+    (polygon,) = c.polygon_contours(L, exact=True)
+    assert max(x for x, _ in polygon.holes[0]) == pytest.approx(3.0004)
+    parent = gf.Component()
+    ref = parent.add_ref(c)
+    ref.mirror_x()
+    ref.rotate(90)
+    ref.dmove((20, 0))
+    parent.flatten()
+    check_frame(parent)
+    assert min(x for x, _ in parent.polygon_contours(L)[0].holes[0]) == 17

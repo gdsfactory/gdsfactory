@@ -54,12 +54,11 @@ impl Path {
         xy.push(round_to_i32(ring[0][0]));
         xy.push(round_to_i32(ring[0][1]));
         vec![Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: self.layer,
             datatype: self.datatype,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         }]
     }
@@ -311,7 +310,7 @@ mod tests {
         path.stroked_boundaries()
             .iter()
             .map(|boundary| {
-                let points = boundary.xy.as_chunks::<2>().0;
+                let points = boundary.geometry.exterior().xy.as_chunks::<2>().0;
                 let count = points.len();
                 let mut twice: i64 = 0;
                 for index in 0..count {
@@ -331,7 +330,7 @@ mod tests {
     fn bbox(path: &Path) -> crate::Bbox {
         let mut bbox = crate::Bbox::EMPTY;
         for boundary in path.stroked_boundaries() {
-            for point in boundary.xy.as_chunks::<2>().0 {
+            for point in boundary.geometry.exterior().xy.as_chunks::<2>().0 {
                 bbox.include(*point);
             }
         }
@@ -359,7 +358,8 @@ mod tests {
             path.stroked_boundaries()
                 .iter()
                 .map(|boundary| {
-                    let mut ring: Vec<[i32; 2]> = boundary.xy.as_chunks::<2>().0.to_vec();
+                    let mut ring: Vec<[i32; 2]> =
+                        boundary.geometry.exterior().xy.as_chunks::<2>().0.to_vec();
                     if ring.len() > 1 && ring.first() == ring.last() {
                         ring.pop();
                     }

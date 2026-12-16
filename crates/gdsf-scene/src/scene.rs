@@ -234,6 +234,8 @@ pub struct Shape {
     pub kind: ShapeKind,
     /// World vertices (a polygon, a polyline, a box's corners, or one anchor).
     pub points: Vec<[f64; 2]>,
+    /// Interior contours of a filled shape in the same frame as its exterior.
+    pub holes: Vec<Vec<[f64; 2]>>,
     /// World bounds `[min_x, min_y, max_x, max_y]`, for viewport culling.
     pub bounds: [f64; 4],
     /// Hierarchy depth: `0` for the root cell's own geometry.
@@ -980,7 +982,8 @@ fn collect(
 fn collect_element(element: &Element, transform: &Transform, depth: usize, out: &mut Vec<Shape>) {
     match element {
         Element::Boundary(boundary) => {
-            let points = transform_xy(transform, &boundary.xy);
+            let points = transform_xy(transform, boundary.geometry.exterior().xy);
+            let index = out.len();
             push(
                 out,
                 boundary.layer_key(),
@@ -988,6 +991,14 @@ fn collect_element(element: &Element, transform: &Transform, depth: usize, out: 
                 points,
                 depth,
             );
+            if let Some(shape) = out.get_mut(index) {
+                shape.holes = boundary
+                    .geometry
+                    .contours()
+                    .skip(1)
+                    .map(|r| transform_xy(transform, r.xy))
+                    .collect();
+            }
         }
         Element::Path(path) => {
             let points = transform_xy(transform, &path.xy);
@@ -1339,6 +1350,7 @@ fn push(
         include(&mut bounds, *point);
     }
     out.push(Shape {
+        holes: Vec::new(),
         layer,
         kind,
         points,
@@ -1447,12 +1459,11 @@ mod tests {
 
     fn boundary(layer: i16, xy: Vec<i32>) -> Element {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype: 0,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         })
     }

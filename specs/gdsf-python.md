@@ -422,6 +422,16 @@ converts microns to database units and back, and holds no geometry logic:
   live when the `@cell` returns and through the store (persisted as an exact
   origin on the stored `Sref`), so a cache hit returns the same
   instances, exact placements, and recorded netlist as a fresh build.
+  `add_polygon(points, layer, *, holes=())` accepts a sequence of openings.
+  All contours share one unit convention (typed DBU or ordinary microns).
+  Invalid openings fail before mutation. `polygon_contours(layer, *, exact=False)`
+  returns local polygon and stroked path snapshots with immutable closed
+  `exterior` and `holes` in microns. Exact reads use unrounded samples where
+  retained. Legacy point-list queries project openings into walks on request.
+  Extraction, clipping, derived layers and comparisons carry the contours.
+  The array exporter masks openings per polygon. 3D extrusion passes holes
+  to the mesh builder; ASCII STL triangulates caps and generates side walls
+  from the original contours, not from a cap's internal edges.
   `component.off_grid` is derived, never set: it reads
   true when an exact reference sits off grid or when a port is off grid. An
   off-grid reference reads its exact, unrounded port centres. `add_polygon`

@@ -22,16 +22,27 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `point_in_polygon`, `port_touch`.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
-- `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
+- `contours` — each `Boundary.geometry` owns an exterior and zero or more
+  direct interiors in contiguous DBU coordinates with hole offsets. An island
+  is a separate boundary. Borrowed contours expose closed grid coordinates
+  and optional exact samples. Authored openings must be simple, strictly
+  contained and disjoint; an envelope index narrows the intersection tests.
+  Low-level file libraries retain their original walks. SDK admission resolves
+  non-simple walks independently with non-zero fill, not by nesting siblings.
+- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
+  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
   this. Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
-  the ring APIs and cell boundaries. A plain exterior keeps its order; holes
+  the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
   are bridged, with triangulation as a fallback. A bridge is traversed twice
   and is not a physical edge. The grid path rounds before choosing bridges;
-  the exact path retains fractional coordinates.
+  a non-integral hit on a sloped edge uses a visible vertex rather than
+  bending the edge. File and component walks reject an area change and
+  check the filled-set XOR on decomposition. The exact path retains
+  fractional coordinates.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies

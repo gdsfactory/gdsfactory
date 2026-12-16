@@ -358,12 +358,11 @@ fn convert_strans(strans: &parser::Strans) -> Strans {
 fn convert_element(element: parser::Element<'_>) -> Element {
     match element {
         parser::Element::Boundary(boundary) => Element::Boundary(Boundary {
-            exact: None,
             elflags: boundary.elflags,
             plex: boundary.plex,
             layer: boundary.layer,
             datatype: boundary.datatype,
-            xy: coords(&boundary.xy),
+            geometry: coords(&boundary.xy).into(),
             props: Vec::new(),
         }),
         parser::Element::Path(path) => Element::Path(Path {
@@ -477,7 +476,7 @@ fn cell_bbox(
     let mut bbox = Bbox::EMPTY;
     for element in &cells[index].elements {
         match element {
-            Element::Boundary(boundary) => include_xy(&mut bbox, &boundary.xy),
+            Element::Boundary(boundary) => include_xy(&mut bbox, boundary.geometry.exterior().xy),
             Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
             Element::Node(node) => include_xy(&mut bbox, &node.xy),
             Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),

@@ -17,7 +17,7 @@ use std::cmp::Ordering;
 
 use gdsf_types::Bbox;
 
-use crate::boolean::{self, Op, Ring};
+use crate::boolean::{self, Contours, Op};
 use crate::Component;
 
 /// A fill region source: a layer's own boundaries, buffered by `keepout`
@@ -34,13 +34,13 @@ pub struct FillLayer {
 /// all unioned into one ring set.
 ///
 #[must_use]
-pub fn region(component: &Component, layers: &[FillLayer]) -> Vec<Ring> {
-    let mut rings: Vec<Ring> = Vec::new();
+pub fn region(component: &Component, layers: &[FillLayer]) -> Vec<Contours> {
+    let mut rings: Vec<Contours> = Vec::new();
     for source in layers {
-        let own = boolean::rings_on(component, source.layer);
-        rings.extend(boolean::buffer(&own, f64::from(source.keepout)));
+        let own = boolean::polygons_on(component, source.layer);
+        rings.extend(boolean::buffer_polygons(&own, f64::from(source.keepout)));
     }
-    boolean::union_rings(&rings)
+    boolean::union_polygons(&rings, false)
 }
 
 /// Tiles `fill_cell` over `region` (database-unit rings), anchored at `target`'s
@@ -54,7 +54,7 @@ pub fn region(component: &Component, layers: &[FillLayer]) -> Vec<Ring> {
 ///
 pub fn fill(
     target: &mut Component,
-    region: &[Ring],
+    region: &[Contours],
     fill_cell: &Component,
     column_pitch: i32,
     row_pitch: i32,
@@ -72,7 +72,11 @@ pub fn fill(
     }
     let origin = frame.min;
     let size = [cell.max[0] - cell.min[0], cell.max[1] - cell.min[1]];
-    let bounds = Bbox::from_points(region.iter().flatten().copied());
+    let bounds = Bbox::from_points(
+        region
+            .iter()
+            .flat_map(|g| g.exterior().xy.as_chunks::<2>().0.iter().copied()),
+    );
     let last_i = (bounds.max[0] - origin[0]) / column_pitch;
     let last_j = (bounds.max[1] - origin[1]) / row_pitch;
     if last_i < 0 || last_j < 0 {
@@ -169,37 +173,19 @@ fn emit_run(
     placed
 }
 
-/// The **true boundary** of `region`: every directed edge of its rings, with
-/// coincident opposite edges cancelled.
-///
-/// Ring projection bridges a hole into its shell with a zero-width slit, so a
-/// bridged ring carries each slit edge twice in opposite directions. Those are
-/// not the region's boundary (the region is on both sides) and would fool the
-/// sweep, so the net traversal per undirected segment is taken and the segments
-/// that cancel are dropped.
-fn boundary_edges(region: &[Ring]) -> Vec<([i32; 2], [i32; 2])> {
-    use std::collections::HashMap;
-
-    let mut net: HashMap<([i32; 2], [i32; 2]), i64> = HashMap::new();
-    for ring in region {
-        let n = ring.len();
-        if n < 3 {
-            continue;
-        }
-        for k in 0..n {
-            let a = ring[k];
-            let b = ring[(k + 1) % n];
-            if a == b {
-                continue;
-            }
-            let (key, sign) = if a <= b { ((a, b), 1) } else { ((b, a), -1) };
-            *net.entry(key).or_insert(0) += sign;
-        }
+/// Region polygons already own their holes. No bridge edges to cancel.
+fn boundary_edges(region: &[Contours]) -> Vec<([i32; 2], [i32; 2])> {
+    let mut edges = Vec::new();
+    for ring in region.iter().flat_map(Contours::contours) {
+        let pts = ring.points();
+        edges.extend(
+            pts.iter()
+                .copied()
+                .zip(pts.iter().copied().cycle().skip(1))
+                .filter(|(a, b)| a != b),
+        );
     }
-    net.into_iter()
-        .filter(|(_, value)| *value != 0)
-        .map(|(key, _)| key)
-        .collect()
+    edges
 }
 
 /// The integer `x` at which a box's lower-left corner may sit for the whole row
@@ -364,7 +350,7 @@ fn clamp_i32(value: i64) -> i32 {
 #[allow(clippy::too_many_arguments)]
 fn fill_naive(
     target: &mut Component,
-    region: &[Ring],
+    region: &[Contours],
     fill_cell: &Component,
     origin: [i32; 2],
     size: [i32; 2],
@@ -404,11 +390,11 @@ fn fill_naive(
 
 /// Whether a `size` box whose lower-left corner is at `at` lies wholly inside
 /// `region`: the box minus the region is empty.
-fn fits_boolean(region: &[Ring], at: [i32; 2], size: [i32; 2]) -> bool {
+fn fits_boolean(region: &[Contours], at: [i32; 2], size: [i32; 2]) -> bool {
     let [x, y] = at;
     let [w, h] = size;
-    let box_ring: Ring = vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-    boolean::combine(std::slice::from_ref(&box_ring), region, Op::Not).is_empty()
+    let box_ring = Contours::from(vec![x, y, x + w, y, x + w, y + h, x, y + h, x, y]);
+    boolean::combine_polygons(std::slice::from_ref(&box_ring), region, Op::Not).is_empty()
 }
 
 #[cfg(test)]
@@ -428,13 +414,10 @@ mod tests {
     }
 
     /// The region a filled box sweeps, as rings.
-    fn square(from: [i32; 2], to: [i32; 2]) -> Ring {
-        vec![
-            [from[0], from[1]],
-            [to[0], from[1]],
-            [to[0], to[1]],
-            [from[0], to[1]],
-        ]
+    fn square(from: [i32; 2], to: [i32; 2]) -> Contours {
+        let [x, y] = from;
+        let [u, v] = to;
+        Contours::from(vec![x, y, u, y, u, v, x, v, x, y])
     }
 
     #[test]
@@ -442,7 +425,7 @@ mod tests {
         // A 10x10 µm region (0..10000), a 1x1 µm fill cell with no spacing,
         // a 2 µm grid anchored at the corner: grid points 0, 2000, 4000, 6000,
         // 8000 are all inside (the last ends at 9000), so 5 per row, 5 rows.
-        let region = vec![vec![[0, 0], [10000, 0], [10000, 10000], [0, 10000]]];
+        let region = vec![square([0, 0], [10000, 10000])];
         let mut target = Component::new("target");
         target.add_rectangle((1, 0), [0, 0], [10000, 10000]);
         let fill_cell = block("fill", (2, 0), [0, 0], [1000, 1000]);
@@ -455,7 +438,7 @@ mod tests {
     #[test]
     fn fill_skips_a_cell_that_crosses_the_boundary() {
         // A 1.5 µm-wide region cannot hold a 2 µm cell, so nothing is placed.
-        let region = vec![vec![[0, 0], [1500, 0], [1500, 1500], [0, 1500]]];
+        let region = vec![square([0, 0], [1500, 1500])];
         let mut target = Component::new("target");
         target.add_rectangle((1, 0), [0, 0], [1500, 1500]);
         let fill_cell = block("fill", (2, 0), [0, 0], [2000, 2000]);
@@ -466,7 +449,7 @@ mod tests {
     fn fill_tiles_a_cell_whose_geometry_is_off_its_origin() {
         // The cell's rectangle starts at (500, 500): the bbox's lower-left still
         // lands on the grid, and the cell is still placed.
-        let region = vec![vec![[0, 0], [10000, 0], [10000, 10000], [0, 10000]]];
+        let region = vec![square([0, 0], [10000, 10000])];
         let mut target = Component::new("target");
         target.add_rectangle((1, 0), [0, 0], [10000, 10000]);
         let fill_cell = block("fill", (2, 0), [500, 500], [1500, 1500]);
@@ -484,7 +467,11 @@ mod tests {
                 keepout: 500,
             }],
         );
-        let bounds = Bbox::from_points(rings.iter().flatten().copied());
+        let bounds = Bbox::from_points(
+            rings
+                .iter()
+                .flat_map(|g| g.exterior().xy.as_chunks::<2>().0.iter().copied()),
+        );
         assert_eq!(
             bounds.min,
             [-500, -500],
@@ -501,16 +488,21 @@ mod tests {
         let outer = square([0, 0], [9000, 7000]);
         let hole = square([3000, 2000], [6000, 5000]);
         let notch = square([0, 5000], [3000, 7000]);
-        let regions: Vec<Vec<Ring>> = vec![
+        let regions: Vec<Vec<Contours>> = vec![
             vec![outer.clone()],
-            boolean::combine(std::slice::from_ref(&outer), &[hole], Op::Not),
-            boolean::combine(std::slice::from_ref(&outer), &[notch], Op::Not),
+            boolean::combine_polygons(std::slice::from_ref(&outer), &[hole], Op::Not),
+            boolean::combine_polygons(std::slice::from_ref(&outer), &[notch], Op::Not),
             vec![outer.clone(), square([20000, 0], [25000, 7000])],
-            boolean::buffer(&[square([0, 0], [12000, 9000])], -2500.0),
+            boolean::buffer_polygons(&[square([0, 0], [12000, 9000])], -2500.0),
         ];
         for region in regions {
             let edges = boundary_edges(&region);
-            let x_max = Bbox::from_points(region.iter().flatten().copied()).max[0];
+            let x_max = Bbox::from_points(
+                region
+                    .iter()
+                    .flat_map(|g| g.exterior().xy.as_chunks::<2>().0.iter().copied()),
+            )
+            .max[0];
             for (w, h) in [(1000, 1000), (2500, 1500)] {
                 for y0 in [0, 1000, 3000, 5000, 7000] {
                     let expected: Vec<(i32, i32)> = (-1000..=x_max)

@@ -56,12 +56,11 @@ fn boundary_cell(name: &str) -> Cell {
         name: name.to_owned(),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+            geometry: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0].into(),
             props: vec![],
         })],
         ports: vec![],

@@ -121,36 +121,18 @@ fn area_by_layer(component: &Component, scale: f64) -> BTreeMap<(i16, i16), f64>
         match element {
             Element::Boundary(boundary) => {
                 *map.entry((boundary.layer, boundary.datatype)).or_default() +=
-                    shoelace(&boundary.xy) * scale;
+                    boundary.geometry.twice_area() as f64 * 0.5 * scale;
             }
             Element::Path(path) => {
                 for stroked in path.stroked_boundaries() {
                     *map.entry((path.layer, path.datatype)).or_default() +=
-                        shoelace(&stroked.xy) * scale;
+                        stroked.geometry.twice_area() as f64 * 0.5 * scale;
                 }
             }
             _ => {}
         }
     }
     map
-}
-
-/// The polygon area by the shoelace formula, over `i32` database-unit pairs.
-fn shoelace(xy: &[i32]) -> f64 {
-    let count = xy.len() / 2;
-    if count < 3 {
-        return 0.0;
-    }
-    let mut sum: i64 = 0;
-    for i in 0..count {
-        let j = (i + 1) % count;
-        let x0 = i64::from(xy[2 * i]);
-        let y0 = i64::from(xy[2 * i + 1]);
-        let x1 = i64::from(xy[2 * j]);
-        let y1 = i64::from(xy[2 * j + 1]);
-        sum += x0 * y1 - x1 * y0;
-    }
-    (sum.abs() as f64) / 2.0
 }
 
 #[cfg(test)]

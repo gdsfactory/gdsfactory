@@ -11,6 +11,10 @@ type Walk<T> = Vec<[T; 2]>;
 
 /// Round the overlay result before choosing bridges on the database grid.
 pub(super) fn grid(multi: MultiPolygon<f64>) -> Vec<Ring> {
+    checked_grid(multi).expect("cannot represent polygon as grid walks")
+}
+
+pub(super) fn checked_grid(multi: MultiPolygon<f64>) -> Result<Vec<Ring>, &'static str> {
     project(multi, round, link_holes)
 }
 
@@ -19,13 +23,14 @@ pub(super) fn exact(multi: MultiPolygon<f64>) -> Vec<Walk<f64>> {
     project(multi, std::convert::identity, |shell, holes| {
         link_holes_exact(shell, holes)
     })
+    .expect("cannot represent polygon as exact walks")
 }
 
 fn project<T: Copy + Into<f64>>(
     multi: MultiPolygon<f64>,
     convert: impl Fn(f64) -> T,
     link: impl Fn(&Walk<T>, &[Walk<T>]) -> Option<Walk<T>>,
-) -> Vec<Walk<T>> {
+) -> Result<Vec<Walk<T>>, &'static str> {
     let open = |LineString(mut coords): LineString<f64>| {
         if coords.len() > 1 && coords.first() == coords.last() {
             coords.pop();
@@ -49,23 +54,25 @@ fn project<T: Copy + Into<f64>>(
             .map(open)
             .filter(|h| h.len() >= 3)
             .collect();
+        #[cfg(feature = "projection-trace")]
+        super::PROJECTIONS.with(|count| count.set(count.get() + 1));
         if let Some(linked) = link(&exterior, &holes) {
             walks.push(linked);
         } else {
-            triangulate(exterior, &holes, &convert, &mut walks);
+            triangulate(exterior, &holes, &convert, &mut walks)?;
         }
     }
-    walks
+    Ok(walks)
 }
 
 /// Earcut needs a flat array of xy pairs and the starting vertex of each
 /// interior. Grid vertices here have already been snapped by the caller.
-fn triangulate<T: Copy + Into<f64>>(
+pub(super) fn triangulate<T: Copy + Into<f64>>(
     exterior: Walk<T>,
     holes: &[Walk<T>],
     convert: impl Fn(f64) -> T,
     walks: &mut Vec<Walk<T>>,
-) {
+) -> Result<(), &'static str> {
     let mut vertices = Vec::new();
     let mut starts = Vec::with_capacity(holes.len());
     for (index, ring) in std::iter::once(&exterior).chain(holes).enumerate() {
@@ -77,7 +84,7 @@ fn triangulate<T: Copy + Into<f64>>(
         }
     }
     match earcutr::earcut(&vertices, &starts, 2) {
-        Ok(indices) => {
+        Ok(indices) if !indices.is_empty() && indices.len() % 3 == 0 => {
             for triangle in indices.as_chunks::<3>().0 {
                 walks.push(
                     triangle
@@ -87,9 +94,9 @@ fn triangulate<T: Copy + Into<f64>>(
                 );
             }
         }
-        // Preserve the legacy, infallible ring API's behavior on invalid input.
-        Err(_) => walks.push(exterior),
+        _ => return Err("hole decomposition failed"),
     }
+    Ok(())
 }
 
 /// Bridges every hole into its exterior with a zero-width slit, as gdstk's
@@ -104,6 +111,41 @@ fn link_holes(exterior: &Ring, holes: &[Ring]) -> Option<Ring> {
         }
     }
     link_holes_general(contour, holes)
+}
+
+/// When the horizontal ray lands between grid points, moving that hit to
+/// an integer would bend a real edge. Instead join a visible vertex on the
+/// already assembled contour. All as-yet unlinked holes start to the right.
+fn visible_vertex(contour: &Ring, start: [i32; 2]) -> Option<usize> {
+    let side = |a: [i32; 2], b: [i32; 2], c: [i32; 2]| {
+        let diff = |x: i32, y: i32| i128::from(x) - i128::from(y);
+        diff(b[0], a[0]) * diff(c[1], a[1]) - diff(b[1], a[1]) * diff(c[0], a[0])
+    };
+    let mut candidates: Vec<_> = contour
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p[0] < start[0])
+        .collect();
+    candidates.sort_by_key(|(_, p)| {
+        let dx = i128::from(start[0]) - i128::from(p[0]);
+        let dy = i128::from(start[1]) - i128::from(p[1]);
+        dx * dx + dy * dy
+    });
+    candidates.into_iter().find_map(|(index, &end)| {
+        contour
+            .iter()
+            .zip(contour.iter().cycle().skip(1))
+            .all(|(&a, &b)| {
+                if a == end || b == end {
+                    // No overlap along an incident edge.
+                    return side(start, end, if a == end { b } else { a }) != 0;
+                }
+                let same_side = |u: i128, v: i128| u.signum() != 0 && u.signum() == v.signum();
+                same_side(side(start, end, a), side(start, end, b))
+                    || same_side(side(a, b, start), side(a, b, end))
+            })
+            .then_some((index + 1) % contour.len())
+    })
 }
 
 fn link_holes_general(mut contour: Ring, holes: &[Ring]) -> Option<Ring> {
@@ -121,17 +163,23 @@ fn link_holes_general(mut contour: Ring, holes: &[Ring]) -> Option<Ring> {
         // minimum point, at the closest x on that edge.
         let n = contour.len();
         let mut closest: Option<usize> = None;
-        let mut xnew = 0i32;
+        let mut hit = (0i128, 1i128);
         for index in 0..n {
             let prev = contour[(index + n - 1) % n];
             let next = contour[index];
             let (py, ny) = (prev[1], next[1]);
             let hy = hole_min[1];
             if (ny <= hy && hy < py) || (py < hy && hy <= ny) {
-                let temp = f64::from(prev[0] - next[0]) * f64::from(hy - ny) / f64::from(py - ny);
-                let x = next[0] + temp.round() as i32;
-                if (x > xnew || closest.is_none()) && x <= hole_min[0] {
-                    xnew = x;
+                let dy = i128::from(py) - i128::from(ny);
+                let denominator = dy.abs();
+                let numerator = i128::from(next[0]) * denominator
+                    + (i128::from(prev[0]) - i128::from(next[0]))
+                        * (i128::from(hy) - i128::from(ny))
+                        * dy.signum();
+                if (numerator * hit.1 > hit.0 * denominator || closest.is_none())
+                    && numerator <= i128::from(hole_min[0]) * denominator
+                {
+                    hit = (numerator, denominator);
                     closest = Some(index);
                 }
             } else if py == hy
@@ -140,14 +188,19 @@ fn link_holes_general(mut contour: Ring, holes: &[Ring]) -> Option<Ring> {
                     || (prev[0] <= hole_min[0] && hole_min[0] <= next[0]))
             {
                 // A horizontal edge at the hole's height spans it.
-                xnew = hole_min[0];
+                hit = (i128::from(hole_min[0]), 1);
                 closest = Some(index);
                 break;
             }
         }
         let index = closest?;
+        let (index, p_new) = if hit.0 % hit.1 == 0 {
+            (index, [(hit.0 / hit.1) as i32, hole_min[1]])
+        } else {
+            let index = visible_vertex(&contour, hole_min)?;
+            (index, contour[(index + n - 1) % n])
+        };
         let p_closest = contour[(index + n - 1) % n];
-        let p_new = [xnew, hole_min[1]];
         let rotated: Vec<[i32; 2]> = hole[min_index..]
             .iter()
             .chain(hole[..min_index].iter())
@@ -254,6 +307,18 @@ mod tests {
     use geo::Polygon;
 
     #[test]
+    fn a_sloped_edge_is_not_rounded_to_create_a_bridge() {
+        let shell = vec![[0, 0], [100, 0], [100, 100], [17, 100]];
+        let hole = vec![[30, 17], [60, 17], [60, 60], [30, 60]];
+        let ring = link_holes(&shell, std::slice::from_ref(&hole)).unwrap();
+        assert!(ring.iter().all(|p| shell.contains(p) || hole.contains(p)));
+        use geo::BooleanOps;
+        let expected =
+            super::super::as_region(&[shell]).difference(&super::super::as_region(&[hole]));
+        assert!(super::super::as_region(&[ring]).xor(&expected).0.is_empty());
+    }
+
+    #[test]
     fn a_refused_bridge_decomposes_the_frame_but_not_the_opening() {
         let frame = Polygon::new(
             LineString::from(vec![(0., 0.), (10., 0.), (10., 10.), (0., 10.)]),
@@ -266,7 +331,7 @@ mod tests {
         );
         let source = MultiPolygon::new(vec![frame]);
         // Force the fallback without depending on a particular bridge heuristic.
-        let triangles = project(source.clone(), round, |_, _| None);
+        let triangles = project(source.clone(), round, |_, _| None).unwrap();
         assert_eq!(triangles.len(), 8);
         assert!(triangles.iter().all(|ring| ring.len() == 3));
         use geo::BooleanOps;

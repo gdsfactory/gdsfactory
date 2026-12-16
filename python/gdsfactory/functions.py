@@ -250,8 +250,11 @@ def extract(
     c = type(component)()
     layer_tuples = [get_layer_tuple(layer) for layer in layers]
     # A referenced child's geometry counts (the read flattens).
-    available = component.get_polygons(by="tuple")
-    component_layers = list(available)
+    flat = component.copy_anonymous()
+    flat.flatten()
+    component_layers = [
+        layer for layer in flat.layer_pairs() if flat.polygon_contours(layer)
+    ]
     for layer_tuple in layer_tuples:
         if layer_tuple not in component_layers:
             warnings.warn(
@@ -261,8 +264,8 @@ def extract(
             )
     for layer_tuple in component_layers:
         if layer_tuple in layer_tuples:
-            for polygon in available[layer_tuple]:
-                c.add_polygon(polygon, layer_tuple)
+            for polygon in flat.polygon_contours(layer_tuple):
+                c.add_polygon(polygon.exterior, layer_tuple, holes=polygon.holes)
     return c
 
 
@@ -822,24 +825,24 @@ def remove_shapes_near_exclusion(
         flat.add_ref(out)
     flat.flatten()
     halo = Component()
-    for polygon in flat.polygons(exclusion):
-        halo.add_polygon(polygon, exclusion)
+    for polygon in flat.polygon_contours(exclusion):
+        halo.add_polygon(polygon.exterior, exclusion, holes=polygon.holes)
     if margin:
         halo.offset(exclusion, margin)
 
     shapes = Component()
-    for polygon in out.polygons(target):
-        shapes.add_polygon(polygon, target)
+    for polygon in out.polygon_contours(target):
+        shapes.add_polygon(polygon.exterior, target, holes=polygon.holes)
     if remove_entire_shapes:
         merged = boolean(
             shapes, shapes, "or", layer=target, layer1=target, layer2=target
         )
-        halo_boxes = [_bbox(p) for p in halo.polygons(exclusion)]
+        halo_boxes = [_bbox(p.exterior) for p in halo.polygon_contours(exclusion)]
         kept = []
-        for polygon in merged.polygons(target):
-            if any(_intersects(_bbox(polygon), box) for box in halo_boxes):
+        for polygon in merged.polygon_contours(target):
+            if any(_intersects(_bbox(polygon.exterior), box) for box in halo_boxes):
                 piece = Component()
-                piece.add_polygon(polygon, target)
+                piece.add_polygon(polygon.exterior, target, holes=polygon.holes)
                 hit = boolean(
                     piece, halo, "and", layer=target, layer1=target, layer2=exclusion
                 )
@@ -849,11 +852,11 @@ def remove_shapes_near_exclusion(
     else:
         kept = boolean(
             shapes, halo, "not", layer=target, layer1=target, layer2=exclusion
-        ).polygons(target)
+        ).polygon_contours(target)
 
     out.remove_layers([target])
     for polygon in kept:
-        out.add_polygon(polygon, target)
+        out.add_polygon(polygon.exterior, target, holes=polygon.holes)
     return out
 
 
@@ -951,47 +954,6 @@ def snap_angle(a: float) -> float:
     return 0
 
 
-def _clip_polygon(subject: np.ndarray, clip: np.ndarray) -> list[tuple[float, float]]:
-    """Sutherland–Hodgman clip of a polygon against a convex `clip` polygon."""
-
-    def inside(
-        p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]
-    ) -> bool:
-        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-12
-
-    def intersect(
-        p: tuple[float, float],
-        q: tuple[float, float],
-        a: tuple[float, float],
-        b: tuple[float, float],
-    ) -> tuple[float, float]:
-        # line p-q against the clip edge a-b
-        denom = (p[0] - q[0]) * (a[1] - b[1]) - (p[1] - q[1]) * (a[0] - b[0])
-        if abs(denom) < 1e-18:
-            return q
-        t = ((p[0] - a[0]) * (a[1] - b[1]) - (p[1] - a[1]) * (a[0] - b[0])) / denom
-        return (p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
-
-    output = [tuple(p) for p in subject]
-    n = len(clip)
-    for i in range(n):
-        a, b = tuple(clip[i]), tuple(clip[(i + 1) % n])
-        if not output:
-            return []
-        input_list = output
-        output = []
-        s = input_list[-1]
-        for e in input_list:
-            if inside(e, a, b):
-                if not inside(s, a, b):
-                    output.append(intersect(s, e, a, b))
-                output.append(e)
-            elif inside(s, a, b):
-                output.append(intersect(s, e, a, b))
-            s = e
-    return output
-
-
 @mirrors("gdsfactory.functions.trim")
 def trim(
     component: Component,
@@ -1022,22 +984,17 @@ def trim(
     """
     import numpy as np
 
-    from gdsfactory._gdsf import Component
+    from gdsfactory._gdsf import Component, boolean
 
     clip = np.asarray(domain, dtype=float)
-    # Normalize to counter-clockwise so the clip test is orientation-agnostic.
-    signed = float(
-        np.sum(
-            clip[:, 0] * np.roll(clip[:, 1], -1) - np.roll(clip[:, 0], -1) * clip[:, 1]
-        )
-    )
-    if signed < 0:
-        clip = clip[::-1]
+    flat = component.copy_anonymous()
+    flat.flatten()
     c = Component()
-    for layer, polygons in component.get_polygons().items():
-        for polygon in polygons:
-            clipped = _clip_polygon(np.asarray(polygon, dtype=float), clip)
-            if len(clipped) >= 3:
-                c.add_polygon(clipped, tuple(layer))
+    for layer in flat.layer_pairs():
+        mask = Component()
+        mask.add_polygon(clip, layer)
+        clipped = boolean(flat, mask, "and", layer=layer, layer1=layer, layer2=layer)
+        for polygon in clipped.polygon_contours(layer):
+            c.add_polygon(polygon.exterior, layer, holes=polygon.holes)
     c.add_ports(component.ports)
     return c

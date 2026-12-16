@@ -1352,12 +1352,11 @@ impl State {
                         ring.push(first);
                     }
                     Element::Boundary(Boundary {
-                        exact: None,
                         elflags: None,
                         plex: None,
                         layer: number(*layer)?,
                         datatype: number(*datatype)?,
-                        xy: shift(&ring)?,
+                        geometry: shift(&ring)?.into(),
                         props: props.clone(),
                     })
                 }

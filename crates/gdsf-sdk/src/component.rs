@@ -1086,7 +1086,9 @@ impl Component {
         let mut bbox = Bbox::EMPTY;
         for element in &self.elements {
             match element {
-                Element::Boundary(boundary) => include_xy(&mut bbox, &boundary.xy),
+                Element::Boundary(boundary) => {
+                    include_xy(&mut bbox, boundary.geometry.exterior().xy)
+                }
                 Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
                 Element::Node(node) => include_xy(&mut bbox, &node.xy),
                 Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),
@@ -1111,7 +1113,7 @@ impl Component {
         let mut points = Vec::new();
         for element in &self.elements {
             match element {
-                Element::Boundary(boundary) => points.extend(boundary.xy.as_chunks::<2>().0),
+                Element::Boundary(boundary) => points.extend(boundary.geometry.exterior().points()),
                 Element::Node(node) => points.extend(node.xy.as_chunks::<2>().0),
                 Element::Box(boxed) => points.extend(boxed.xy.as_chunks::<2>().0),
                 Element::Path(path) => points.extend(bbox_corners(path.stroked_bbox())),
@@ -1138,12 +1140,11 @@ impl Component {
         let ([x0, y0], [x1, y1]) = (from, to);
         self.changed();
         self.elements.push(Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype,
-            xy: vec![x0, y0, x1, y0, x1, y1, x0, y1, x0, y0],
+            geometry: vec![x0, y0, x1, y0, x1, y1, x0, y1, x0, y0].into(),
             props: Vec::new(),
         }));
     }
@@ -1375,9 +1376,22 @@ impl Component {
                 if points.len() >= 3 {
                     exact.push(points[0]);
                 }
-                boundary.exact = Some(exact);
+                boundary.geometry.set_exact(Some(exact));
             }
         }
+    }
+
+    /// Add one resolved polygon, retaining its interior contours.
+    pub fn add_contours(&mut self, (layer, datatype): (i16, i16), geometry: gdsf_types::Contours) {
+        self.changed();
+        self.elements.push(Element::Boundary(Boundary {
+            geometry,
+            elflags: None,
+            plex: None,
+            layer,
+            datatype,
+            props: Vec::new(),
+        }));
     }
 
     /// A polygon through `points`, closed when it has at least three.
@@ -1388,12 +1402,11 @@ impl Component {
         }
         self.changed();
         self.elements.push(Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         }));
     }
@@ -1581,7 +1594,7 @@ impl Component {
         }
         for element in &mut self.elements {
             if let Element::Boundary(boundary) = element {
-                boundary.exact = None;
+                boundary.geometry.set_exact(None);
             }
         }
     }
@@ -2776,7 +2789,7 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     let mut points = Vec::new();
     for element in &cell.elements {
         match element {
-            Element::Boundary(boundary) => points.extend(boundary.xy.as_chunks::<2>().0),
+            Element::Boundary(boundary) => points.extend(boundary.geometry.exterior().points()),
             Element::Node(node) => points.extend(node.xy.as_chunks::<2>().0),
             Element::Box(boxed) => points.extend(boxed.xy.as_chunks::<2>().0),
             Element::Path(path) => points.extend(bbox_corners(path.stroked_bbox())),
@@ -3196,24 +3209,8 @@ fn transform_element(element: &Element, placement: &Placement) -> Element {
 /// placement rounds from them too.
 ///
 fn transform_boundary(boundary: &Boundary, placement: &Placement) -> Boundary {
-    let placed: Vec<[f64; 2]> = match boundary.exact_points() {
-        Some(points) => points.iter().map(|point| placement.apply(*point)).collect(),
-        None => boundary
-            .xy
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|[x, y]| placement.apply([f64::from(*x), f64::from(*y)]))
-            .collect(),
-    };
-    let xy = placed
-        .iter()
-        .flat_map(|[x, y]| [on_grid(*x), on_grid(*y)])
-        .collect();
-    let off_grid = !placed.iter().flatten().all(|value| is_on_grid(*value));
     Boundary {
-        xy,
-        exact: off_grid.then_some(placed),
+        geometry: boundary.geometry.transform(|p| placement.apply(p)),
         ..boundary.clone()
     }
 }
@@ -3333,7 +3330,10 @@ mod tests {
         let Element::Boundary(boundary) = &cell.elements[0] else {
             panic!("a boundary");
         };
-        assert_eq!(boundary.xy, vec![0, 0, 10, 0, 10, 5, 0, 5, 0, 0]);
+        assert_eq!(
+            boundary.geometry.exterior().xy,
+            vec![0, 0, 10, 0, 10, 5, 0, 5, 0, 0]
+        );
         assert_eq!((boundary.layer, boundary.datatype), (1, 0));
     }
 
@@ -3344,7 +3344,7 @@ mod tests {
         c.add_polygon((1, 0), &[[0, 0], [4, 0]]);
         let cell = c.to_cell();
         let xy = |index: usize| match &cell.elements[index] {
-            Element::Boundary(boundary) => boundary.xy.clone(),
+            Element::Boundary(boundary) => boundary.geometry.exterior().xy.to_vec(),
             _ => panic!("a boundary"),
         };
         assert_eq!(xy(0), vec![0, 0, 4, 0, 0, 3, 0, 0]);
@@ -3840,7 +3840,14 @@ mod tests {
         let Some(Element::Boundary(boundary)) = cell.elements.first() else {
             panic!("no boundary");
         };
-        let mut xs: Vec<i32> = boundary.xy.iter().step_by(2).copied().collect();
+        let mut xs: Vec<i32> = boundary
+            .geometry
+            .exterior()
+            .xy
+            .iter()
+            .step_by(2)
+            .copied()
+            .collect();
         xs.sort_unstable();
         xs.dedup();
         xs
@@ -3860,10 +3867,7 @@ mod tests {
         let Some(Element::Boundary(boundary)) = stored.elements.first() else {
             panic!("no boundary");
         };
-        assert!(
-            boundary.exact_points().is_some(),
-            "the exact points are stored"
-        );
+        assert!(boundary.geometry.has_exact(), "the exact points are stored");
         let mut c = Component::new("off_grid");
         c.add_ref_placed(&tile, Placement::translation([0.4, 0.0]));
         c.flatten_to_grid(false, &mut |_target| Ok(stored.clone()))
@@ -3878,7 +3882,7 @@ mod tests {
             panic!("no boundary");
         };
         assert_eq!(
-            baked.exact_points().map(<[_]>::len),
+            baked.geometry.exterior().exact.map(<[_]>::len),
             Some(5),
             "the baked boundary keeps its exact points for the next parent"
         );
@@ -3892,7 +3896,7 @@ mod tests {
         let Some(Element::Boundary(boundary)) = cell.elements.first() else {
             panic!("no boundary");
         };
-        assert_eq!(boundary.exact, None);
+        assert_eq!(boundary.geometry.exterior().exact, None);
     }
 
     #[test]
@@ -3909,12 +3913,12 @@ mod tests {
         let Some(Element::Boundary(boundary)) = stored.elements.first_mut() else {
             panic!("no boundary");
         };
-        for x in boundary.xy.iter_mut().step_by(2) {
+        for x in boundary.geometry.exterior_mut().iter_mut().step_by(2) {
             if *x == 1000 {
                 *x = 2000;
             }
         }
-        assert_eq!(boundary.exact_points(), None);
+        assert_eq!(boundary.geometry.exterior().exact, None);
         let mut c = Component::new("off_grid");
         c.add_ref_placed(&tile, Placement::translation([0.4, 0.0]));
         c.flatten_to_grid(false, &mut |_target| Ok(stored.clone()))
@@ -4050,7 +4054,7 @@ mod tests {
             "rotated T-junction stays one welded boundary"
         );
         assert!(
-            boundaries[0].exact_points().is_some(),
+            boundaries[0].geometry.has_exact(),
             "baked rotated boundary keeps exact points for the next parent"
         );
     }
@@ -4244,7 +4248,10 @@ mod tests {
             })
             .collect();
         assert_eq!(boundaries.len(), 2);
-        assert_eq!(boundaries[1].xy, vec![5, 7, 15, 7, 15, 27, 5, 27, 5, 7]);
+        assert_eq!(
+            boundaries[1].geometry.exterior().xy,
+            vec![5, 7, 15, 7, 15, 27, 5, 27, 5, 7]
+        );
         // The child is still an input, even though it is no longer placed.
         assert_eq!(parent.dependency_keys().len(), 1);
         assert_eq!(parent.element_count(), 2);

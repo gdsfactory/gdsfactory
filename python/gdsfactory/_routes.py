@@ -552,8 +552,8 @@ def _own_shapes_cell(component: _gdsf.Component) -> str | None:
     shapes = Component(f"{component.name}.shapes")
     found = False
     for layer in component.layer_pairs():
-        for points in component.polygons(layer):
-            shapes.add_polygon(points, layer)
+        for polygon in component.polygon_contours(layer, exact=True):
+            shapes.add_polygon(polygon.exterior, layer, holes=polygon.holes)
             found = True
         for width, points in component.paths(layer):
             shapes.add_path(layer, width, points)
