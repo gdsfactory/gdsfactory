@@ -1504,7 +1504,10 @@ placement whose interface has one port per element, named by the element.
 A port promoted off an **array reference** (`array()`, `pad_array`) is named by
 its element (`o1_1_1`): `Port.moved` keeps the reference it came from, and
 `add_port(port=)` records the interface link under that name, so the netlist
-keeps one entry per element rather than one per repeated child port. The
+keeps one entry per element rather than one per repeated child port. An
+element view (`ports[name, ia, ib]`) names its element itself, so promoting
+one links that element whatever the new port is called (`tap_0`, or the
+child's `o1`). The
 exported netlist writes gdsfactory's spelling of that element
 (`{instance}<{column}.{row}>,{port}`), and the reader turns it back.
 A `.pic.yml` terminal's port part may be an **inclusive, directional range** —

@@ -2053,17 +2053,29 @@ impl Component {
             // A port promoted off an **array** reference is named by its element
             // (`o1_1_1`): the index *is* the port, so
             // recording the child's name would collapse the elements onto one
-            // instance port. A plain reference keeps the child's name, which is
-            // what `get_netlist` reports for a promoted port.
+            // instance port. An element view (`ports[name, ia, ib]`) names its
+            // element in its origin, whatever the new port is called; otherwise
+            // the new port's own name is the element (`array(add_ports=True)`).
+            // A plain reference keeps the child's name, which is what
+            // `get_netlist` reports for a promoted port.
             //
-            let repeats = this
-                .inner
-                .instance_array(id)
-                .is_ok_and(|(columns, rows, _, _)| columns > 1 || rows > 1);
-            let recorded = if repeats {
-                added_name.clone()
-            } else {
-                port_name
+            let array = this.inner.instance_array(id).ok().map(
+                |(columns, rows, column_pitch, row_pitch)| gdsf_sdk::gdsf_types::Array {
+                    columns,
+                    rows,
+                    column_pitch,
+                    row_pitch,
+                },
+            );
+            let recorded = match array {
+                Some(array) if !array.is_single() => {
+                    if array.element_port(&port_name).is_some() {
+                        port_name
+                    } else {
+                        added_name.clone()
+                    }
+                }
+                _ => port_name,
             };
             this.inner.record_interface_link(&added_name, id, &recorded);
         }
