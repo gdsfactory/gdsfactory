@@ -235,7 +235,10 @@ converts microns to database units and back, and holds no geometry logic:
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
   `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
   `geo` buffer — a morphological opening and closing — and `trim(left, bottom,
-  right, top, flatten=False)` clips **every** layer to the box.
+  right, top, flatten=False)` clips local polygonal geometry on **every**
+  layer to the box. With `flatten=True` it bakes the hierarchy first,
+  so placed shapes are clipped in parent coordinates and the source cells
+  are unchanged. Otherwise placements remain intact.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
   excludes: the

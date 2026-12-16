@@ -1135,10 +1135,12 @@ impl Component {
     ) -> PyResult<()> {
         let min = [Session::to_dbu(left) as i32, Session::to_dbu(bottom) as i32];
         let max = [Session::to_dbu(right) as i32, Session::to_dbu(top) as i32];
-        gdsf_sdk::boolean::clip(&mut self.inner, min, max);
+        // clip reads local shapes only. Bake placements before clipping
+        // so geometry outside the box cannot reappear from a child.
         if flatten {
             self.inner = flatten_copy(py, &self.inner, true)?;
         }
+        gdsf_sdk::boolean::clip(&mut self.inner, min, max);
         Ok(())
     }
 
