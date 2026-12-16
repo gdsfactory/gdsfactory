@@ -602,6 +602,20 @@ def rename_clockwise_key(port: gf.Port) -> tuple[int, float, float]:
     return a, key_1, key_2
 
 
+def add_numbered_ports(
+    component: gf.Component, ports: list[gf.Port], prefix: str = "o", start: int = 1
+) -> None:
+    """Promote in construction order, assigning clockwise names in place.
+
+    Keep the instance ports as the sources: clearing and re-adding anonymous
+    ports after sorting would discard their circuit links.
+    """
+    order = sorted(range(len(ports)), key=lambda i: rename_clockwise_key(ports[i]))
+    names = {i: f"{prefix}{rank}" for rank, i in enumerate(order, start)}
+    for i, port in enumerate(ports):
+        component.add_port(names[i], port=port)
+
+
 def auto_rename_ports(
     component: gf.Component, optical: Sequence[str], electrical: Sequence[str]
 ) -> dict[str, str]:

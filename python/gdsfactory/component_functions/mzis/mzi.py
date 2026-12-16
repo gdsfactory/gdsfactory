@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions._geometry import add_numbered_ports
 from gdsfactory.component_functions.xsections import pin as pin_profile
 
 __all__ = [
@@ -238,21 +239,14 @@ def mzi(
     # Optical ports, clockwise from the west: the splitter's inputs, then the
     # combiner's outputs (gdsfactory's `auto_rename_ports`). Without a placed
     # splitter, the free arm ports are the inputs.
-    east = sorted(
-        (p for p in cp2.ports if abs(p.orientation) < 1e-6), key=lambda p: -p.y
-    )
+    east = [p for p in cp2.ports if abs(p.orientation) < 1e-6]
     if with_splitter:
-        west = sorted(
-            (p for p in cp1_ports if abs(p.orientation - 180.0) < 1e-6),
-            key=lambda p: p.y,
-        )
-        for index, port in enumerate(west + east):
-            c.add_port(f"o{index + 1}", port=port)
+        west = [p for p in cp1_ports if abs(p.orientation - 180.0) < 1e-6]
+        add_numbered_ports(c, west + east)
     else:
         c.add_port(port1, port=b1["o1"])
         c.add_port(port2, port=b5["o1"])
-        for index, port in enumerate(east):
-            c.add_port(f"o{index + 3}", port=port)
+        add_numbered_ports(c, east, start=3)
     # Electrical ports of the top/bottom straights (a heater), clockwise too,
     # named `e1`... as gdsfactory's `auto_rename_ports` does.
     electrical = [
@@ -260,21 +254,7 @@ def mzi(
         for port in list(sxt.ports) + list(sxb.ports)
         if port.name.startswith(("l_", "r_", "top_", "bot_"))
     ]
-    if electrical:
-        # kfactory's `rename_clockwise`: W, N, E, S (the internal angle mapped),
-        # each by its own position with the same tie-breakers, so a port that
-        # shares a coordinate with another is ordered as gdsfactory's is.
-        def rename_key(port: gf.Port) -> tuple[int, float, float]:
-            internal = int(round(port.orientation / 90.0)) % 4
-            a = {2: 0, 1: 1, 0: 2}.get(internal, 3)
-            dir_1 = 1 if a < 2 else -1
-            dir_2 = -1 if internal < 2 else 1
-            key_1 = dir_1 * (port.x if a % 2 else port.y)
-            key_2 = dir_2 * (port.y if a % 2 else port.x)
-            return a, key_1, key_2
-
-        for index, port in enumerate(sorted(electrical, key=rename_key)):
-            c.add_port(f"e{index + 1}", port=port)
+    add_numbered_ports(c, electrical, prefix="e")
     if add_optical_ports_arms:
         for port in sxt.ports:
             if port.port_type == "optical":

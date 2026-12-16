@@ -120,6 +120,6 @@ def ring_single(
         (c << riser).connect("o1", br["o1"]).connect("o2", cb["o3"])
     else:
         br.connect("o1", cb["o3"])
-    c.add_port("o1", port=cb["o1"])
     c.add_port("o2", port=cb["o4"])
+    c.add_port("o1", port=cb["o1"])
     return c
