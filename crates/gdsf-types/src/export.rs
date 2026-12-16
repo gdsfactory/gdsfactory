@@ -446,22 +446,27 @@ pub fn to_gds_with_options(
     if options.metadata {
         write_context(&mut writer, library, options)?;
     }
+    let mut scratch = Vec::new();
     for cell in library.cells() {
-        write_cell(&mut writer, cell)?;
+        write_cell(&mut writer, cell, &mut scratch)?;
     }
     writer.write_event(&GdsEvent::LibraryEnd)?;
     Ok(writer.into_inner())
 }
 
 /// Writes one structure (cell) and its elements.
-fn write_cell(writer: &mut GdsWriter<Vec<u8>>, cell: &Cell) -> Result<(), GdsWriteError> {
+fn write_cell(
+    writer: &mut GdsWriter<Vec<u8>>,
+    cell: &Cell,
+    scratch: &mut Vec<I32>,
+) -> Result<(), GdsWriteError> {
     let timestamps = timestamps(&cell.timestamps);
     writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
         timestamps: &timestamps,
         name: &cell.name,
     }))?;
     for element in &cell.elements {
-        write_element(writer, element)?;
+        write_element(writer, element, scratch)?;
     }
     writer.write_event(&GdsEvent::StructureEnd)?;
     Ok(())
@@ -565,11 +570,15 @@ fn write_context(
 }
 
 /// Writes one element followed by its properties.
-fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(), GdsWriteError> {
+fn write_element(
+    writer: &mut GdsWriter<Vec<u8>>,
+    element: &Element,
+    scratch: &mut Vec<I32>,
+) -> Result<(), GdsWriteError> {
     let properties: &[Property] = match element {
         Element::Boundary(b) if b.geometry.hole_count() > 0 => {
             for piece in crate::boolean::project_boundary(b)? {
-                write_element(writer, &piece)?;
+                write_element(writer, &piece, scratch)?;
             }
             return Ok(());
         }
@@ -582,7 +591,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: b.plex,
                 layer: b.layer,
                 datatype: b.datatype,
-                xy: coords(b.geometry.exterior().xy),
+                xy: scratch_coords(scratch, b.geometry.exterior().xy),
             })))?;
             &b.props
         }
@@ -596,7 +605,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 width: p.width,
                 bgn_extn: p.bgn_extn,
                 end_extn: p.end_extn,
-                xy: coords(&p.xy),
+                xy: scratch_coords(scratch, &p.xy),
             })))?;
             &p.props
         }
@@ -606,7 +615,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: s.plex,
                 sname: &s.sname,
                 strans: strans(s.strans.as_ref())?,
-                xy: coords(&s.origin),
+                xy: scratch_coords(scratch, &s.origin),
             })))?;
             &s.props
         }
@@ -617,7 +626,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 sname: &a.sname,
                 strans: strans(a.strans.as_ref())?,
                 colrow: a.colrow,
-                xy: coords(&a.xy),
+                xy: scratch_coords(scratch, &a.xy),
             })))?;
             &a.props
         }
@@ -631,7 +640,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 pathtype: t.pathtype,
                 width: t.width,
                 strans: strans(t.strans.as_ref())?,
-                xy: coords(&t.origin),
+                xy: scratch_coords(scratch, &t.origin),
                 string: &t.string,
             })))?;
             &t.props
@@ -642,7 +651,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: n.plex,
                 layer: n.layer,
                 nodetype: n.nodetype,
-                xy: coords(&n.xy),
+                xy: scratch_coords(scratch, &n.xy),
             })))?;
             &n.props
         }
@@ -652,7 +661,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: b.plex,
                 layer: b.layer,
                 boxtype: b.boxtype,
-                xy: coords(&b.xy),
+                xy: scratch_coords(scratch, &b.xy),
             })))?;
             &b.props
         }
@@ -714,6 +723,13 @@ fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), 
         }
     }
     Ok(())
+}
+
+/// Reuses `scratch` to encode flat coordinates in the writer's representation.
+fn scratch_coords<'a>(scratch: &'a mut Vec<I32>, values: &[i32]) -> XyCoords<'a> {
+    scratch.clear();
+    scratch.extend(values.iter().map(|value| I32::new(*value)));
+    XyCoords::from(scratch.as_slice())
 }
 
 /// Owns a copy of flat coordinates in the writer's big-endian representation.
