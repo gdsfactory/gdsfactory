@@ -272,6 +272,12 @@ converts microns to database units and back, and holds no geometry logic:
   `Component.set_port_type`/`set_port_domain`/`set_port_info` change them,
   since a port is a read-only view. gdsfactory10's positional `x`, `y`, `angle` and
   `cross_section` remain accepted as a convenience.
+- `gf.path.extrude_transition` inherits the domain separately at each end,
+  with a per-band `ports` entry's type overriding it. A centered primary
+  endpoint matching its swept width retains the endpoint profile. A
+  secondary, offset or width-modulated terminal sits at the measured band
+  center with a single-band profile, snapping the span once rather than
+  rounding the two half-widths separately.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the

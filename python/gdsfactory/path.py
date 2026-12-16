@@ -1055,8 +1055,8 @@ def _section_ports(
 def _add_section_port(
     component: _gdsf.Component,
     name: str,
-    port_type: str,
-    bands: Sequence[tuple[tuple[int, int], float, float]],
+    port_type: str | None,
+    endpoint: _gdsf.CrossSection,
     index: int,
     points1: np.ndarray,
     points2: np.ndarray,
@@ -1066,19 +1066,34 @@ def _add_section_port(
 ) -> None:
     if not name:
         return
-    from gdsfactory.cross_section.utils import cross_section as _cross_section
-
     a, b = points1[end], points2[end]
     center = (a + b) / 2
     width = float(np.linalg.norm(a - b))
-    layer = bands[index][0]
-    profile = _cross_section(width=width, layer=layer)
+    layer, low, high = endpoint.bands()[index]
+    if (
+        index == endpoint.core_bands[0]
+        and low == -high
+        and math.isclose(width, high - low, rel_tol=0, abs_tol=1e-9)
+    ):
+        profile = endpoint
+    else:
+        # This port is already at the swept band's own center, not the
+        # profile origin. Keep the measured span, snapping it only once.
+        grid = _gdsf.dbu()
+        span = math.floor(width / grid + 0.5)
+        half = span // 2
+        profile = _gdsf.CrossSection(
+            "rect",
+            [(layer, -half * grid, (span - half) * grid)],
+            domain=endpoint.domain,
+        )
     component.add_port(
         name,
         x=float(center[0]),
         y=float(center[1]),
         angle=angle,
         cross_section=profile,
+        port_type=port_type,
         mirror=mirror,
     )
 
@@ -1222,8 +1237,8 @@ def extrude_transition(
             _add_section_port(
                 c,
                 start,
-                port_type,
-                s1,
+                port_type if ports is not None else None,
+                x1,
                 i,
                 points1,
                 points2,
@@ -1232,7 +1247,15 @@ def extrude_transition(
                 mirror=x1.is_asymmetric(),
             )
             _add_section_port(
-                c, end, port_type, s2, j, points1, points2, -1, p.end_angle
+                c,
+                end,
+                port_type if ports is not None else None,
+                x2,
+                j,
+                points1,
+                points2,
+                -1,
+                p.end_angle,
             )
     c.info["length"] = p.length()
     return c
