@@ -6852,11 +6852,25 @@ impl Session {
 /// OASIS magic bytes.
 ///
 fn read_library(bytes: &[u8]) -> PyResult<Library> {
-    if bytes.starts_with(gdsf_sdk::gdsf_types::oasis::MAGIC) {
-        from_oasis(bytes).map_err(|error| PyValueError::new_err(error.to_string()))
+    let library = if bytes.starts_with(gdsf_sdk::gdsf_types::oasis::MAGIC) {
+        from_oasis(bytes).map_err(|error| PyValueError::new_err(error.to_string()))?
     } else {
-        ingest(bytes).map_err(|error| PyValueError::new_err(error.to_string()))
+        ingest(bytes).map_err(|error| PyValueError::new_err(error.to_string()))?
+    };
+    // Components have no private grid. Reinterpreting the file's integers
+    // on another one scales every shape, placement, path width and port.
+    // Compare the physical unit only: GDS user units are a display choice.
+    // OASIS stores the reciprocal and normalizes to 15 significant digits.
+    let file = library.units.db_in_meters;
+    let project = grid().db_in_meters;
+    if !file.is_finite() || file <= 0.0 || (file - project).abs() > 32.0 * f64::EPSILON * project {
+        return Err(PyValueError::new_err(format!(
+            "layout database unit ({} µm) differs from the project grid ({} µm); \
+             use a project with matching [tool.gdsfactory.units] dbu or rescale the file before import",
+            file * 1e6, project * 1e6
+        )));
     }
+    Ok(library)
 }
 
 /// Reads a `.gds` file into components (one per structure).

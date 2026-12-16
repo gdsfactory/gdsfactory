@@ -64,6 +64,32 @@ def test_declaration_sets_the_grid_before_any_store(tmp_path: pathlib.Path) -> N
     assert result.stdout.strip() == "0.0005"
 
 
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("dbu", [0.0005, 0.002])
+def test_layout_readers_never_reinterpret_a_different_grid(
+    tmp_path: pathlib.Path, suffix: str, dbu: float
+) -> None:
+    _declare(tmp_path, dbu)
+    path = tmp_path / f"tile.{suffix}"
+    own = _run(
+        tmp_path,
+        "import gdsfactory as gf; "
+        "c = gf.Component('tile'); c.add_rectangle((1, 0), 0, 0, 6, 2); "
+        f"c.write({path.name!r}); "
+        f"assert gf.Component.read({path.name!r}).xsize == 6; "
+        f"assert gf.read_gds({path.name!r})[0].ysize == 2",
+    )
+    assert own.returncode == 0, own.stderr
+    for read in (
+        lambda: gf.Component.read(path),
+        lambda: gf.Component.read(path, cellname="tile"),
+        lambda: gf.import_gds(str(path)),
+    ):
+        with pytest.raises(ValueError, match="database unit.*project"):
+            read()
+    assert gf.kcl.dbu == 0.001
+
+
 def test_store_records_the_declaration(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.0005)
     first = _run(tmp_path, "import gdsfactory as gf; gf._store(); print(gf.kcl.dbu)")
