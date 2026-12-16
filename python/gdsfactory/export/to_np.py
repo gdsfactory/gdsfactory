@@ -7,7 +7,6 @@ component (gdsfactory10 keeps its dependencies to numpy).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -24,9 +23,7 @@ if TYPE_CHECKING:
 __all__ = ["to_np"]
 
 
-def _fill(
-    polygon: Sequence[tuple[float, float]], px: np.ndarray, py: np.ndarray
-) -> np.ndarray:
+def _fill(polygon: NDArray[np.float64], px: np.ndarray, py: np.ndarray) -> np.ndarray:
     """A boolean mask of the pixel centres inside `polygon` (even-odd rule)."""
     inside = np.zeros(px.shape, dtype=bool)
     x = polygon[:, 0]

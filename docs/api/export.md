@@ -264,7 +264,7 @@ any(out.glob("*.gbr"))
 def to_np(component: Component, nm_per_pixel: int = 20, layers: Layers | None = ((1, 0),), values: Floats | None = None, pad_width: int = 1) -> NDArray[np.float64]
 ```
 
-*Source: [`python/gdsfactory/export/to_np.py:47`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_np.py#L47)*
+*Source: [`python/gdsfactory/export/to_np.py:44`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/export/to_np.py#L44)*
 
 A pixelated numpy array from a component's polygons, as gdsfactory9's.
 
