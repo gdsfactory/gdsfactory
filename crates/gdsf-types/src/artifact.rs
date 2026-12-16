@@ -96,8 +96,8 @@ pub struct Artifact {
     pub inputs: Vec<(DefinitionId, CodeHash)>,
     /// Direct and transitive external inputs, sorted and deduplicated.
     pub files: Vec<FileInput>,
-    /// The revisions it depends on through a reference that resolved to no
-    /// artifact: part of `inputs`, and of the id, so two results that differ
+    /// Revisions used without a result artifact (an unresolved reference
+    /// or a caught failure): part of `inputs` and the id, so results differing
     /// only there do not share one. Sorted.
     pub extra: Vec<(DefinitionId, CodeHash)>,
     /// What it holds.

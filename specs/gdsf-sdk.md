@@ -628,8 +628,9 @@ current revision to the artifact's `extra` (sorted, deduplicated) instead.
 `inputs` is the revision itself plus `extra` plus every consumed artifact's
 inputs, sorted and deduplicated.
 
-`Session::stage_with_inputs` accepts `StageInputs { consumed, files }`;
-`stage` supplies no direct file reads. Both flatten the file dependencies
+`Session::stage_with_inputs` accepts `StageInputs { consumed, files, revisions }`.
+Revisions consumed without an artifact (e.g. when catching a factory error)
+also enter `extra`. `stage` supplies no direct file reads or extra revisions. Both flatten the file dependencies
 of all consumed artifacts, including hits already stored. A parent can
 therefore validate its inputs without re-entering its children. The resolver
 checks each file against its recorded content digest on staged and stored

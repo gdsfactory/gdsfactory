@@ -340,8 +340,8 @@ fn file_inputs_invalidate_both_staged_and_stored_ancestors() {
                 &width(2),
                 Output::Cell(empty_cell()),
                 StageInputs {
-                    consumed: &[],
                     files: &[input.clone(), input.clone()],
+                    ..StageInputs::default()
                 },
                 &Default::default(),
             )

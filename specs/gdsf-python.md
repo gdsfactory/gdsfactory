@@ -1168,7 +1168,12 @@ registry (`_gdsf.factory`), and `vcell` is `cell` with a
    result — hit or miss — appends its key to the enclosing frame, so a parent
    records what its body consumed — including a module-level call a lazy
    import makes inside the body (the body may read its result); only
-   declaration-time builds run with their own frame stack. `Session.exit()` publishes at the outermost
+   declaration-time builds run with their own frame stack. If a nested
+   body raises, its frame forwards its consumed keys and the failed
+   factory's revision to the enclosing frame. A caller that catches the
+   error and builds a fallback therefore depends on both, including when
+   the failed body read only cached results. There is no artifact for the
+   failure itself. `Session.exit()` publishes at the outermost
    call, also when the body raised: what completed is published.
 
 So the same arguments reuse the stored cell, and a code change to the cell or to

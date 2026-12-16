@@ -1797,7 +1797,7 @@ impl Session<'_> {
             output,
             StageInputs {
                 consumed,
-                files: &[],
+                ..StageInputs::default()
             },
             in_memory,
         )
@@ -3648,6 +3648,8 @@ struct Resolver<'a, R: Reads> {
 pub struct StageInputs<'a> {
     /// Artifacts whose values were used, including non-placement reads.
     pub consumed: &'a [CellKey],
+    /// Revisions used without a result, e.g. a failed optional factory.
+    pub revisions: &'a [(DefinitionId, CodeHash)],
     /// Files fingerprinted from the bytes actually passed to the reader.
     pub files: &'a [FileInput],
 }
@@ -3854,7 +3856,11 @@ impl<R: Reads> Resolver<'_, R> {
         inputs: StageInputs<'_>,
         in_memory: &std::collections::HashMap<String, Cell>,
     ) -> Result<CellKey, SdkError> {
-        let StageInputs { consumed, files } = inputs;
+        let StageInputs {
+            consumed,
+            files,
+            revisions,
+        } = inputs;
         // The bare (undeclared) children this component holds are readable for
         // the rest of the build.
         for (name, cell) in in_memory {
@@ -3862,7 +3868,7 @@ impl<R: Reads> Resolver<'_, R> {
         }
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
-        let mut extra: Vec<(DefinitionId, CodeHash)> = Vec::new();
+        let mut extra = revisions.to_vec();
         let mut references: Vec<&Reference> = resolved
             .iter()
             .filter_map(|(_, value)| match value {
@@ -4442,7 +4448,7 @@ impl Transaction<'_> {
             Output::Realized(cell.clone(), recorded),
             StageInputs {
                 consumed,
-                files: &[],
+                ..StageInputs::default()
             },
             &std::collections::HashMap::new(),
         )?;

@@ -5700,12 +5700,21 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         output: Output,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         in_memory: std::collections::HashMap<String, Cell>,
         context: u64,
     ) -> PyResult<u64> {
         let meta = Self::declared_meta(name, code_hash)?;
-        let consumed: Vec<CellKey> = consumed.into_iter().map(CellKey).collect();
+        let mut keys = Vec::with_capacity(consumed.len());
+        let mut revisions = Vec::new();
+        for input in consumed {
+            match input {
+                Consumed::Artifact(key) => keys.push(CellKey(key)),
+                Consumed::Revision((factory, hash)) => {
+                    revisions.push((definition_id(&factory), CodeHash(hash)))
+                }
+            }
+        }
         let session = self.session_for(name, code_hash, context)?;
         let mut building = self.building();
         let state = &mut *building;
@@ -5717,7 +5726,8 @@ impl Session {
                 &params_from(params),
                 output,
                 StageInputs {
-                    consumed: &consumed,
+                    consumed: &keys,
+                    revisions: &revisions,
                     files,
                 },
                 &in_memory,
@@ -6299,12 +6309,19 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         component: &Component,
-        mut consumed: Vec<u64>,
+        mut consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         // Every child the component ever referenced, so a flattened cell still
         // consumes what it baked in.
-        consumed.extend_from_slice(component.inner.dependency_keys());
+        consumed.extend(
+            component
+                .inner
+                .dependency_keys()
+                .iter()
+                .copied()
+                .map(Consumed::Artifact),
+        );
         let derived_from = component.derived_from.clone();
         // The bare children this component holds: `stage` publishes them with
         // the build, and its resolution sees them.
@@ -6360,7 +6377,7 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         cross_section: &CrossSection,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         self.stage_output(
@@ -6383,7 +6400,7 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         config: &Bound<'_, PyAny>,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         let config = config_from_py(config)?;
@@ -7197,6 +7214,13 @@ fn referenced_names(cell: &Cell) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// A completed result or the revision of a body whose error was caught.
+#[derive(FromPyObject)]
+enum Consumed {
+    Artifact(u64),
+    Revision((String, u64)),
 }
 
 /// A parameter value accepted from Python.

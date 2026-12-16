@@ -317,8 +317,9 @@ declarations produce. A
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
 - `Artifact { factory, revision, context, params, consumed, inputs, files, extra, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
-  process the call took implicitly. `extra` is the revisions it depends on through
-  a reference that resolved to no artifact (sorted; also part of `inputs`).
+  process the call took implicitly. `extra` holds revisions used without
+  a result artifact, including unresolved references and failed factory
+  calls (sorted; also part of `inputs`).
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
   rebuild and ignored by `id()`, so a store
   read projects it without re-running the factory; `None` for a non-cell payload

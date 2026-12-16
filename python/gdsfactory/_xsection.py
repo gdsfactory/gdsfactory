@@ -28,6 +28,7 @@ from gdsfactory._params import (
 from gdsfactory._session import (
     _build,
     _consume,
+    _Consumed,
     _observe,
     _observed,
     _recheck_observed,
@@ -218,7 +219,7 @@ def xsection(
                     )
                 return found
 
-            def run(consumed: list[int]) -> tuple[_gdsf.CrossSection, int]:
+            def run(consumed: _Consumed) -> tuple[_gdsf.CrossSection, int]:
                 profile = func(*bound.args, **bound.kwargs)
                 if not isinstance(profile, CrossSection):
                     raise TypeError(
@@ -230,7 +231,7 @@ def xsection(
                     qualified, code_hash, params, profile, consumed, context
                 )
 
-            profile, key = _build(session, lookup, run)
+            profile, key = _build(session, lookup, run, qualified, code_hash)
         finally:
             leave(token)
         if preset:
