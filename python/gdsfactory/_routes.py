@@ -94,6 +94,24 @@ def _same_profile(from_: gt.CrossSectionSpec, to: gt.CrossSectionSpec) -> bool:
     return a.bands() == b.bands()
 
 
+def _declared_radius(bend: Component) -> float | None:
+    """A square wire corner accepts radius for compatibility but ignores it."""
+    if bend.function_name == "wire_corner":
+        return None
+    return bend.settings.get("radius", None)
+
+
+def _default_radius(
+    cross_section: gt.CrossSectionSpec | None, fixed: float | None = None
+) -> float:
+    """Only a planner-chosen radius can grow to meet the profile minimum."""
+    if fixed is not None:
+        return fixed
+    if cross_section is None:
+        return 10.0
+    return max(10.0, _as_cross_section(cross_section).radius_min)
+
+
 def _accepts_radius(bend: gt.ComponentFactory) -> bool:
     """Whether `bend` takes a `radius` keyword that shapes its geometry.
 
@@ -249,6 +267,7 @@ def _materialize_bends(
         to,
         bend_right=bend_right,
         start_mirror=start_mirror,
+        radius_profile=_as_cross_section(from_) if from_ is not None else None,
     ):
         component.add_ref(cell, *transform)
 
@@ -264,6 +283,7 @@ def _plan_bends(
     *,
     bend_right: gt.ComponentFactory | None = None,
     start_mirror: bool = False,
+    radius_profile: _gdsf.CrossSection | None,
 ) -> _Placements:
     """Plan `straight` / `bend` along an axis-aligned polyline.
 
@@ -344,7 +364,14 @@ def _plan_bends(
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
         raise ValueError("expected a Manhattan quarter turn")
-    legs = _plan_corners(np.asarray(spine), bend_for, only_90=True, off_grid=False)
+    legs = _plan_corners(
+        np.asarray(spine),
+        bend_for,
+        only_90=True,
+        off_grid=False,
+        profile=radius_profile,
+        strict_radius=True,
+    )
     if legs is None:
         raise ValueError("the bend radius does not fit the polyline")
 

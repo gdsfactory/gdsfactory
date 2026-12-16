@@ -26,6 +26,7 @@ from gdsfactory._migration import (
     MirrorTypeDivergence,
     mirrors,
 )
+from gdsfactory._routes import _default_radius
 
 from ._smart import _Box, _Router, route_smart
 from ._trans import _dbu, _trans_of, _um
@@ -516,7 +517,8 @@ def route_bundle(
         bend: function for the bend. Defaults to euler.
         straight: function for the straight. Defaults to straight.
         cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
-        radius: bend radius. If None, defaults to cross_section.radius.
+        radius: bend radius in um. If None, use a pre-built bend's radius or
+            10 um raised to the cross-section's minimum if necessary.
         start_straight_length: minimum straight length in um after the start ports.
         end_straight_length: minimum straight length in um before the end ports.
         separation: bundle separation (center to center) in um.
@@ -608,7 +610,15 @@ def route_bundle(
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
-        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+        fixed = _bend_radius(bend)
+        if cross_section is None and fixed is None:
+            # All lanes share one floorplan; reserve enough room for each.
+            radius = max(
+                _default_radius(getattr(port, "cross_section", None))
+                for port, _ in pairs
+            )
+        else:
+            radius = _default_radius(cross_section, fixed)
     planning_radius = radius
     resolved, run = bend, straight
     if config is None:
@@ -689,7 +699,7 @@ def route_bundle(
 
         assert run is not None and resolved is not None
         # Validate every lane before committing the first placement.
-        plans = _plan_builtin(bundle, run, resolved, radius)
+        plans = _plan_builtin(bundle, run, resolved, radius, cross_section)
         placements = [
             _place_run(component, one, pieces)
             for one, pieces in zip(bundle, plans, strict=True)
