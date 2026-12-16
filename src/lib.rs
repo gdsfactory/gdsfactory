@@ -4980,7 +4980,7 @@ fn extrude<'py>(
     // walk needs.
     let exact = exact
         .map(|points| {
-            let dbu = f64::from(grid().um_to_dbu(1.0).unwrap_or(1000));
+            let dbu = 1.0 / grid().dbu_to_um(1);
             points
                 .as_array()
                 .rows()
@@ -5018,19 +5018,22 @@ fn extrude<'py>(
         )),
         None => None,
     };
-    component.inner.extrude(
-        &path,
-        &cross_section.inner,
-        &cross_section.port_reference_model(),
-        ports,
-        &extra,
-        &simplify,
-        &insets,
-        angles,
-        (!exact.is_empty()).then_some(exact.as_slice()),
-        &band_offsets,
-        profile_references.as_ref().map(|(start, end)| (start, end)),
-    );
+    component
+        .inner
+        .extrude(
+            &path,
+            &cross_section.inner,
+            &cross_section.port_reference_model(),
+            ports,
+            &extra,
+            &simplify,
+            &insets,
+            angles,
+            (!exact.is_empty()).then_some(exact.as_slice()),
+            &band_offsets,
+            profile_references.as_ref().map(|(start, end)| (start, end)),
+        )
+        .map_err(component_error)?;
     if let Some(port_types) = port_types {
         for (name, port_type) in port_types {
             component.inner.set_port_type(&name, &port_type);

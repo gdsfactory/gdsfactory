@@ -231,7 +231,9 @@ units.
 - **Ports:** a component has `Port`s only. `add_port(name, position, angle,
   cross_section)` adds one; `extrude(path, cross_section, port_reference, ports,
   extra_ports, simplify)` sweeps a profile with `gdsf_types::extrude`, adding its
-  geometry and core ports, each naming `port_reference`. `ports()`, `port(name)`,
+  geometry and core ports, each naming `port_reference`. If a nonzero
+  band inset prevents the sweep, it returns `ComponentError::InvalidInset`
+  before changing the component. `ports()`, `port(name)`,
   and `port_specs()`, the definition interface derived from the ports (name and
   cross-section). A port carries `mirror`: the **start** port
   of an extrusion of a profile that is not symmetric about its core is `true`,

@@ -625,7 +625,13 @@ of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifie
 that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
 profile's own `simplify`. The caller replaces
 the core group's reference with the profile's; an extra band's keeps its rect.
-Insets and width/offset functions are not part of the profile and are deferred.
+Insets and sampled width/offset functions are extrusion inputs, not part
+of the profile. A signed inset trims (negative: extends) the specified
+band's centreline before offsetting its edges. The face and port share
+the surviving segment tangent at a cut; an untouched end retains the
+supplied angle. The first designated core supplies the main port frame.
+An exhausted path, invalid band index or nonzero inset on a band with
+sampled edges yields an empty extrusion rather than a partial stack.
 
 A cross-section is *declared by a factory*: the factory is a schema-only
 definition of kind `DefinitionKind::CrossSection` (its `params` are the

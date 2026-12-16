@@ -647,8 +647,10 @@ constructor does. The presets forward `cladding_simplify`; `rib` defaults it
 to 50 nm and `rib2` simplifies its slab at 50 nm, as gdsfactory's do.
 gdsfactory 9's profile-level `port_names` is an alternative
 (`extrude(ports=)`), as are the heater's `insets` and the pn `slab_inset`
-(`extrude(insets=)`: an inset is measured from the path's ends, an extrusion
-property), and `main_section_name` is removed: a profile is a band
+(`extrude(insets={band: (start, end)})`: distances in µm trim that
+band's geometry and ports from the ends of the path; negative distances
+extend the end segments. An inset that exhausts the path, targets a
+missing band or acts on sampled edges raises `ValueError` before drawing), and `main_section_name` is removed: a profile is a band
 stack with band 0 as its core. `gf.Section` and
 `gf.ComponentAlongPath` are real carriers, re-exported at `gf.cross_section` and
 the top level; `cross_section(...)` forwards its legacy arguments into the same

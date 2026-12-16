@@ -303,6 +303,9 @@ impl CircuitReport {
 /// Why a reference operation failed.
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ComponentError {
+    /// A setback would leave no usable path, or cannot be applied to the band.
+    #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
+    InvalidInset,
     /// No reference has that handle.
     #[error("no reference {0} in this component")]
     NoInstance(usize),
@@ -1669,6 +1672,9 @@ impl Component {
 
     /// Sweeps `cross_section` along `path`, adding its geometry and its core
     /// ports, each naming `port_reference` as its profile.
+    ///
+    /// # Errors
+    /// An invalid inset rejects the entire sweep before any geometry is added.
     #[allow(clippy::too_many_arguments)]
     pub fn extrude(
         &mut self,
@@ -1683,7 +1689,7 @@ impl Component {
         exact: Option<&[[f64; 2]]>,
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
         profiles: Option<(&Reference, &Reference)>,
-    ) {
+    ) -> Result<(), ComponentError> {
         let result = extrude(
             path,
             cross_section,
@@ -1696,6 +1702,9 @@ impl Component {
             band_offsets,
             profiles,
         );
+        if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
+            return Err(ComponentError::InvalidInset);
+        }
         let core_ports = result.core_ports;
         self.changed();
         self.elements.extend(result.elements);
@@ -1712,6 +1721,7 @@ impl Component {
             }
             self.ports.push(port);
         }
+        Ok(())
     }
 
     /// Places `child` with its origin at `origin`, turned `angle` degrees

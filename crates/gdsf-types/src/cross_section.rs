@@ -408,7 +408,9 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
 /// profile's own tolerance, if any. Every port names the built-in rect of the
 /// band it sits on; the caller replaces the core group's with the profile
 /// reference. A path shorter than two points, or a profile
-/// with no bands, yields nothing.
+/// with no bands, yields nothing. So does an inset which consumes the
+/// path, references a missing band or would require resampling a varying
+/// band. Nonzero insets cut or extend each constant band independently.
 ///
 #[must_use]
 #[allow(clippy::too_many_arguments)]
@@ -424,15 +426,46 @@ pub fn extrude(
     band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
     profiles: Option<(&Reference, &Reference)>,
 ) -> Extrusion {
-    let points = dedup(path);
+    let points: Vec<_> = dedup(path).into_iter().map(|p| p.map(f64::from)).collect();
     if points.len() < 2 {
         return Extrusion::default();
     }
+    // Only an inset needs the exact walk. Don't change the grid used
+    // for other bands just because one has a setback.
+    let mut clipped = Vec::new();
+    for &(index, start, end) in insets {
+        if start == 0.0 && end == 0.0 {
+            continue;
+        }
+        if index >= cross_section.bands.len()
+            || band_offsets.iter().any(|(band, _, _)| *band == index)
+        {
+            return Extrusion::default();
+        }
+        let mut spine = exact.unwrap_or(&points).to_vec();
+        spine.dedup();
+        let Some(trimmed) = inset_path(&spine, start, end) else {
+            return Extrusion::default();
+        };
+        clipped.push((index, trimmed, start, end));
+    }
+    let path_for = |band: usize| {
+        if let Some((_, spine, start, end)) = clipped.iter().find(|entry| entry.0 == band) {
+            (
+                spine.as_slice(),
+                angles.filter(|_| *start == 0.0).map(|a| a.0),
+                angles.filter(|_| *end == 0.0).map(|a| a.1),
+            )
+        } else {
+            (points.as_slice(), angles.map(|a| a.0), angles.map(|a| a.1))
+        }
+    };
     let mut elements = Vec::new();
     for (index, band) in cross_section.bands.iter().enumerate() {
         if band.width() <= 0 {
             continue;
         }
+        let (points, _, _) = path_for(index);
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
@@ -442,8 +475,8 @@ pub fn extrude(
                 vec![f64::from(band.min); points.len()],
             ),
         };
-        let mut far = offset_polyline_varying(&points, &far_at);
-        let mut near = offset_polyline_varying(&points, &near_at);
+        let mut far = offset_polyline_varying(points, &far_at);
+        let mut near = offset_polyline_varying(points, &near_at);
         let tolerance = simplify
             .iter()
             .find(|(band, _)| *band == index)
@@ -477,46 +510,12 @@ pub fn extrude(
         }));
     }
 
-    // An **inset** moves a port that far along the path from its end, so its
-    // tangent is the one *there* — gdsfactory's `extrude(insets=...)`
-    // (`path.py`, measured: an inset endpoint keeps that point's tangent, not
-    // the extrusion's).
-    // The inset walk uses the caller's **exact** polyline when it has one: the
-    // grid-rounded points shift a tangent by ~0.07 degrees, which an inset port
-    // would inherit.
-    let inset_of = |band: usize, from_end: bool| -> Option<f64> {
-        insets
-            .iter()
-            .find(|(index, _, _)| *index == band)
-            .map(|(_, start, end)| if from_end { *end } else { *start })
-            .filter(|inset| *inset > 0.0)
-    };
-    let (start_at, start_angle) = match inset_of(0, false) {
-        Some(inset) => inset_tangent_exact(&points, exact, inset, false),
-        // A path knows its own start/end tangents, which a polyline only
-        // approximates (an euler's last segment is 15.124 where its analytic end
-        // angle is 15): the caller's, when it has them, are what gdsfactory uses.
-        None => (
-            points[0],
-            normalize_angle(
-                angles.map_or_else(|| segment_angle(points[0], points[1]), |(start, _)| start)
-                    + 180.0,
-            ),
-        ),
-    };
-    let (end_at, end_angle) = match inset_of(0, true) {
-        Some(inset) => inset_tangent_exact(&points, exact, inset, true),
-        None => (
-            points[points.len() - 1],
-            normalize_angle(angles.map_or_else(
-                || segment_angle(points[points.len() - 2], points[points.len() - 1]),
-                |(_, end)| end,
-            )),
-        ),
-    };
     let mut port_list = Vec::new();
     let mut core_ports = 0;
     if let (Some(core), Some((start, end))) = (cross_section.core(), ports) {
+        let (spine, a, b) = path_for(cross_section.core_bands[0]);
+        let (start_at, start_angle) = band_end(spine, false, 0.0, a);
+        let (end_at, end_angle) = band_end(spine, true, 0.0, b);
         // A per-end profile (a width/offset function) replaces the caller's, so
         // the port reports the profile that end was swept at.
         let start_reference = profiles.map_or_else(
@@ -554,11 +553,14 @@ pub fn extrude(
         let Some(band) = cross_section.bands.get(index) else {
             continue;
         };
-        let centre = f64::from(band.min + band.max) / 2.0;
+        let centre = (f64::from(band.min) + f64::from(band.max)) / 2.0;
+        let (spine, a, b) = path_for(index);
+        let (start_at, start_angle) = band_end(spine, false, centre, a);
+        let (end_at, end_angle) = band_end(spine, true, centre, b);
         let reference = Reference::builtin(band.layer, band.datatype, band.width());
         port_list.push(Port {
             name: start.to_owned(),
-            position: endpoint_offset(&points, true, centre),
+            position: start_at,
             exact: None,
             angle: start_angle,
             cross_section: reference.clone(),
@@ -569,7 +571,7 @@ pub fn extrude(
         });
         port_list.push(Port {
             name: end.to_owned(),
-            position: endpoint_offset(&points, false, centre),
+            position: end_at,
             exact: None,
             angle: end_angle,
             cross_section: reference,
@@ -585,32 +587,69 @@ pub fn extrude(
     }
 }
 
-/// The path's start (`at_start`) or end point offset `d` along its end
-/// segment's right-hand normal: where a band's centre meets the end face.
-fn endpoint_offset(points: &[[i32; 2]], at_start: bool, d: f64) -> [i32; 2] {
-    // The end port is based at the path's last point but keeps the last
-    // segment's direction, so its normal is the same side as the start's.
-    let (base, a, b) = if at_start {
-        (points[0], points[0], points[1])
-    } else {
-        (
-            points[points.len() - 1],
-            points[points.len() - 2],
-            points[points.len() - 1],
-        )
-    };
-    let dx = f64::from(b[0] - a[0]);
-    let dy = f64::from(b[1] - a[1]);
-    let len = dx.hypot(dy);
-    if len <= 1e-9 {
-        return base;
+/// Walk an inset from each end in path order. Keep only vertices strictly
+/// inside the surviving interval: at a vertex it is the *remaining* segment
+/// that defines the face normal. A negative inset extends an end segment.
+fn inset_path(points: &[[f64; 2]], start: f64, end: f64) -> Option<Vec<[f64; 2]>> {
+    let mut at = vec![0.0];
+    for pair in points.windows(2) {
+        let distance = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+        at.push(at.last()? + distance);
     }
-    let offset = shift(
-        [f64::from(base[0]), f64::from(base[1])],
-        (dx / len, dy / len),
-        d,
-    );
-    [offset[0].round() as i32, offset[1].round() as i32]
+    let length = *at.last()?;
+    let stop = length - end;
+    if length <= 0.0 || start >= stop || start >= length || stop <= 0.0 {
+        return None;
+    }
+    let point = |d: f64| {
+        let i = at.partition_point(|s| *s < d).clamp(1, at.len() - 1);
+        let t = (d - at[i - 1]) / (at[i] - at[i - 1]);
+        std::array::from_fn(|j| points[i - 1][j] + t * (points[i][j] - points[i - 1][j]))
+    };
+    let mut out = vec![point(start)];
+    for (&s, &p) in at.iter().zip(points) {
+        // An extension replaces the old endpoint; leaving it as a
+        // redundant vertex can kink a sloped edge when it snaps.
+        if s > start.max(0.0) && s < stop.min(length) {
+            out.push(p);
+        }
+    }
+    out.push(point(stop));
+    // A sub-grid remnant cannot support two distinct end faces.
+    out.windows(2)
+        .any(|w| rounded(w[0]) != rounded(w[1]))
+        .then_some(out)
+}
+
+fn rounded(point: [f64; 2]) -> [i32; 2] {
+    point.map(|v| v.round() as i32)
+}
+
+/// Position and outward heading on one band's own path. The caller's
+/// analytic heading survives at an untouched end. An auxiliary band sits
+/// on the face of the swept polygon, perpendicular to the end segment.
+fn band_end(
+    points: &[[f64; 2]],
+    from_end: bool,
+    offset: f64,
+    angle: Option<f64>,
+) -> ([i32; 2], f64) {
+    let last = points.len() - 1;
+    let i = if from_end { last - 1 } else { 0 };
+    let dx = points[i + 1][0] - points[i][0];
+    let dy = points[i + 1][1] - points[i][1];
+    let len = dx.hypot(dy);
+    let base = points[if from_end { last } else { 0 }];
+    let position = if offset == 0.0 || len == 0.0 {
+        base
+    } else {
+        shift(base, (dx / len, dy / len), offset)
+    };
+    let heading = angle.unwrap_or_else(|| dy.atan2(dx).to_degrees());
+    (
+        rounded(position),
+        (heading + if from_end { 0.0 } else { 180.0 }).rem_euclid(360.0),
+    )
 }
 
 /// Drops consecutive duplicate points (and, if the path repeats its start,
@@ -628,123 +667,27 @@ fn dedup(path: &[[i32; 2]]) -> Vec<[i32; 2]> {
     out
 }
 
-/// The outward angle of the segment from `a` to `b`, in degrees counter-
-/// clockwise from +x.
-/// [`inset_tangent`] over the caller's **exact** polyline, rounding the point it
-/// finds; the grid-rounded one is the fallback.
-fn inset_tangent_exact(
-    points: &[[i32; 2]],
-    exact: Option<&[[f64; 2]]>,
-    inset: f64,
-    from_end: bool,
-) -> ([i32; 2], f64) {
-    let Some(exact) = exact else {
-        return inset_tangent(points, inset, from_end);
-    };
-    let ordered: Vec<[f64; 2]> = if from_end {
-        exact.iter().rev().copied().collect()
-    } else {
-        exact.to_vec()
-    };
-    let mut walked = 0.0;
-    for pair in ordered.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let length = f64::hypot(b[0] - a[0], b[1] - a[1]);
-        if walked + length >= inset {
-            let t = if length > 0.0 {
-                (inset - walked) / length
-            } else {
-                0.0
-            };
-            let at = [
-                (a[0] + t * (b[0] - a[0])).round() as i32,
-                (a[1] + t * (b[1] - a[1])).round() as i32,
-            ];
-            // The walk is reversed for an end inset, so its pair reads
-            // backwards: the tangent in the path's own direction is `a - b`.
-            let angle = if from_end {
-                (a[1] - b[1]).atan2(a[0] - b[0]).to_degrees()
-            } else {
-                (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees() + 180.0
-            };
-            return (at, normalize_angle(angle));
-        }
-        walked += length;
-    }
-    inset_tangent(points, inset, from_end)
-}
-
-/// The point `inset` (in the polyline's own units) along `points` from its end,
-/// and the tangent of the segment that point lies on — the port an inset names.
-fn inset_tangent(points: &[[i32; 2]], inset: f64, from_end: bool) -> ([i32; 2], f64) {
-    let ordered: Vec<[i32; 2]> = if from_end {
-        points.iter().rev().copied().collect()
-    } else {
-        points.to_vec()
-    };
-    let mut walked = 0.0;
-    for pair in ordered.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let length = f64::hypot(f64::from(b[0] - a[0]), f64::from(b[1] - a[1]));
-        if walked + length >= inset {
-            let t = if length > 0.0 {
-                (inset - walked) / length
-            } else {
-                0.0
-            };
-            let at = [
-                (f64::from(a[0]) + t * f64::from(b[0] - a[0])).round() as i32,
-                (f64::from(a[1]) + t * f64::from(b[1] - a[1])).round() as i32,
-            ];
-            // The tangent in the **path's own direction**: the walk is reversed
-            // for an end inset, so its pair reads backwards. An end port faces
-            // along the path; a start port faces backwards, as the un-inset one
-            // does.
-            let angle = if from_end {
-                segment_angle(b, a)
-            } else {
-                segment_angle(a, b) + 180.0
-            };
-            return (at, normalize_angle(angle));
-        }
-        walked += length;
-    }
-    let last = *ordered.last().unwrap_or(&points[points.len() - 1]);
-    (last, 0.0)
-}
-
-fn segment_angle(a: [i32; 2], b: [i32; 2]) -> f64 {
-    let dx = f64::from(b[0] - a[0]);
-    let dy = f64::from(b[1] - a[1]);
-    dy.atan2(dx).to_degrees()
-}
-
-fn normalize_angle(angle: f64) -> f64 {
-    angle.rem_euclid(360.0)
-}
-
 /// Offsets a polyline along its right-hand normal (`(dy, -dx)`), mitering the
 /// joins, with a **per-point** offset: a width/offset function makes every
 /// point's offset its own. Endpoints offset perpendicular to their end segment.
 /// The result stays in database units as `f64`, so a caller can simplify
 /// before rounding.
 ///
-fn offset_polyline_varying(points: &[[i32; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
+fn offset_polyline_varying(points: &[[f64; 2]], offsets: &[f64]) -> Vec<[f64; 2]> {
     let d = |index: usize| offsets.get(index).copied().unwrap_or(0.0);
     let n = points.len();
     let mut out = Vec::with_capacity(n);
     // Unit direction of each segment, as (dx, dy); None for a zero-length one.
     let mut dirs: Vec<Option<(f64, f64)>> = Vec::with_capacity(n - 1);
     for window in points.windows(2) {
-        let a = [f64::from(window[0][0]), f64::from(window[0][1])];
-        let b = [f64::from(window[1][0]), f64::from(window[1][1])];
+        let (a, b) = (window[0], window[1]);
         let dx = b[0] - a[0];
         let dy = b[1] - a[1];
         let len = dx.hypot(dy);
         dirs.push((len > 1e-9).then(|| (dx / len, dy / len)));
     }
     for (index, point) in points.iter().enumerate() {
-        let p = [f64::from(point[0]), f64::from(point[1])];
+        let p = *point;
         let prev = if index > 0 { dirs[index - 1] } else { None };
         let next = if index + 1 < n { dirs[index] } else { None };
         out.push(match (prev, next) {
@@ -866,6 +809,16 @@ mod tests {
         let (profile, _) =
             unify_route_profile(&[strip.clone(), strip.clone()], false).expect("shared");
         assert_eq!(profile, strip.0);
+    }
+
+    #[test]
+    fn an_extension_replaces_the_endpoint_before_snapping() {
+        let path = [[0., 0.], [10., 0.], [20., 10.]];
+        let extended = inset_path(&path, -1., -2.).unwrap();
+        assert_eq!(extended.len(), 3);
+        assert_eq!(extended[0], [-1., 0.]);
+        assert_eq!(extended[1], [10., 0.]);
+        assert_eq!(rounded(extended[2]), [21, 11]);
     }
 
     #[test]
