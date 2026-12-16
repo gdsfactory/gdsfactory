@@ -400,37 +400,8 @@ fn link_holes(exterior: &Ring, holes: &[Ring]) -> Option<Ring> {
     for hole in holes {
         let (min_index, hole_min) = hole.iter().enumerate().min_by_key(|&(_, point)| *point)?;
         let hole_min = *hole_min;
-        // The bridge leaves the contour on the edge just left of the hole's
-        // minimum point, at the closest x on that edge.
-        let n = contour.len();
-        let mut closest: Option<usize> = None;
-        let mut xnew = 0i32;
-        for index in 0..n {
-            let prev = contour[(index + n - 1) % n];
-            let next = contour[index];
-            let (py, ny) = (prev[1], next[1]);
-            let hy = hole_min[1];
-            if (ny <= hy && hy < py) || (py < hy && hy <= ny) {
-                let temp = f64::from(prev[0] - next[0]) * f64::from(hy - ny) / f64::from(py - ny);
-                let x = next[0] + temp.round() as i32;
-                if (x > xnew || closest.is_none()) && x <= hole_min[0] {
-                    xnew = x;
-                    closest = Some(index);
-                }
-            } else if py == hy
-                && ny == hy
-                && ((next[0] <= hole_min[0] && hole_min[0] <= prev[0])
-                    || (prev[0] <= hole_min[0] && hole_min[0] <= next[0]))
-            {
-                // A horizontal edge at the hole's height spans it.
-                xnew = hole_min[0];
-                closest = Some(index);
-                break;
-            }
-        }
-        let index = closest?;
-        let p_closest = contour[(index + n - 1) % n];
-        let p_new = [xnew, hole_min[1]];
+        let (index, p_new) = bridge(&contour, hole_min)?;
+        let p_closest = contour[(index + contour.len() - 1) % contour.len()];
         let rotated: Vec<[i32; 2]> = hole[min_index..]
             .iter()
             .chain(hole[..min_index].iter())
@@ -446,6 +417,72 @@ fn link_holes(exterior: &Ring, holes: &[Ring]) -> Option<Ring> {
         contour.splice(index..index, insert);
     }
     Some(contour)
+}
+
+/// Find where the hole's leftward ray hits the contour. Return an insertion
+/// index and an anchor *on* the contour. Rounding the hit to the nearest
+/// database unit would bend a sloping edge and change the filled region.
+fn bridge(contour: &Ring, h: [i32; 2]) -> Option<(usize, [i32; 2])> {
+    let n = contour.len();
+    // Keep intersections as fractions with positive denominators. Products
+    // of coordinate differences need more than 64 bits on the full i32 grid.
+    let mut best: Option<(usize, i128, i128)> = None;
+    for i in 0..n {
+        let a = contour[(i + n - 1) % n];
+        let b = contour[i];
+        let (lo, hi) = if a[1] < b[1] { (a, b) } else { (b, a) };
+        if lo[1] == hi[1] {
+            if lo[1] == h[1] && (a[0].min(b[0])..=a[0].max(b[0])).contains(&h[0]) {
+                return Some((i, h));
+            }
+            continue;
+        }
+        if !(b[1] <= h[1] && h[1] < a[1] || a[1] < h[1] && h[1] <= b[1]) {
+            continue;
+        }
+        let den = delta(hi[1], lo[1]);
+        let num = i128::from(lo[0]) * den + delta(hi[0], lo[0]) * delta(h[1], lo[1]);
+        if num <= i128::from(h[0]) * den && best.is_none_or(|(_, x, d)| num * d > x * den) {
+            best = Some((i, num, den));
+        }
+    }
+    let (i, num, den) = best?;
+    if num % den == 0 {
+        return Some((i, [i32::try_from(num / den).ok()?, h[1]]));
+    }
+
+    // Pivot the ray toward an endpoint of the hit edge. A reflex vertex
+    // inside the swept triangle can block that endpoint: stop at the first
+    // vertex the ray reaches (smallest slope, then nearest on a tie).
+    // Later holes all start at or to the right of h.
+    let a = contour[(i + n - 1) % n];
+    let b = contour[i];
+    let cross = |p: [i32; 2], q: [i32; 2], r: [i32; 2]| {
+        delta(q[0], p[0]) * delta(r[1], p[1]) - delta(r[0], p[0]) * delta(q[1], p[1])
+    };
+    let sign = cross(a, b, h).signum();
+    let mut closest = None;
+    let mut slope = (1, 0);
+    for (j, &v) in contour.iter().enumerate() {
+        let dx = delta(h[0], v[0]);
+        if dx <= 0
+            || cross(a, b, v) * sign < 0
+            || cross(b, h, v) * sign < 0
+            || cross(h, a, v) * sign < 0
+        {
+            continue;
+        }
+        let dy = delta(h[1], v[1]).abs();
+        if (dy * slope.1, dx) < (slope.0 * dx, slope.1) {
+            closest = Some((j + 1, v));
+            slope = (dy, dx);
+        }
+    }
+    closest
+}
+
+fn delta(a: i32, b: i32) -> i128 {
+    i128::from(a) - i128::from(b)
 }
 
 /// A polygon with holes as triangles, one per three vertices: the fallback when
@@ -793,6 +830,26 @@ mod tests {
         assert_eq!(rings_area(&rings), 1_000_000 - 250_000);
         assert_eq!(rings.len(), 1, "the hole is bridged, not triangulated");
         assert!(rings.iter().all(|ring| ring.len() >= 3));
+    }
+
+    #[test]
+    fn a_bridge_must_not_change_a_sloped_boundary() {
+        // At y=2000 the left edge is at x=166 2/3. Rounding that
+        // intersection to 167 would remove a triangle of area 2000.
+        let plate = vec![vec![[0, 0], [10000, 0], [10000, 12000], [1000, 12000]]];
+        let hole = vec![vec![[3000, 2000], [5000, 2000], [5000, 4000], [3000, 4000]]];
+        let result = combine(&plate, &hole, Op::Not);
+        assert_eq!(result.len(), 1);
+        assert_eq!(rings_area(&result), 110_000_000);
+        assert!(combine(&combine(&result, &hole, Op::Or), &plate, Op::Xor).is_empty());
+    }
+
+    #[test]
+    fn a_reflex_vertex_can_block_the_diagonal_bridge() {
+        // The ray hits x = 5/11. Turning toward (0, 0) would cut the
+        // triangular notch out of the bottom edge, so stop at its tip.
+        let contour = vec![[0, 0], [5, 0], [6, 4], [7, 0], [12, 0], [12, 11], [1, 11]];
+        assert_eq!(bridge(&contour, [9, 5]), Some((3, [6, 4])));
     }
 
     #[test]

@@ -26,7 +26,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. Grid holes are serialized as zero-width return bridges. A
+  horizontal bridge may split a contour edge only at an exact grid
+  intersection. For a fractional hit it pivots to a visible contour
+  vertex instead: rounding the contact would change the boundary and
+  hence the region. Off-grid contours retain floating-point contacts.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
