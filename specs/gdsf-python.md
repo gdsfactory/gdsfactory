@@ -169,6 +169,11 @@ sweep reports.
   (`CrossSection("rect", [(layer, -w/2, w/2)])`), not by snapping `w` and
   halving it, so a taper port and the waveguide it joins round to the same
   width.
+- Euler and circular bends default to 10 µm. An explicit `radius=None`
+  raises a named `ValueError`: a profile supplies a minimum, not a preferred
+  radius. For `route_single` and `route_bundle`, `None` asks the planner to
+  use a pre-built bend's radius if present, otherwise 10 µm or the supplied
+  profile's minimum, whichever is larger. Explicit radii are not enlarged.
 - A bend validates its radius against the profile's `radius_min` — raising the
   gdsfactory `ValueError` when it is smaller, unless
   `allow_min_radius_violation=True`. The bend
@@ -1718,14 +1723,12 @@ it; a
 `None`/name `bend`/`straight` resolves to the project's `bend_euler`/`straight`, and
 `waypoints` is the polyline itself, as gdsfactory's is); `bend` also accepts a
 2-tuple `(left_bend, right_bend)` of specs or built components (inferred
-`radius` falls back to a built bend's `settings["radius"]` before
-`cross_section.radius`), and for an asymmetric cross-section with a single bend
+`radius` uses a built bend's declared radius before the shared default), and for an asymmetric cross-section with a single bend
 factory accepting `angle` a right-turn bend with `angle=-90` is derived
 automatically so off-center conductors stay continuous without mirroring; a `bend` that accepts
 `with_arc_floorplan` is pinned to `True`, so a route's `radius` is the
 **floorplan radius** its bend occupies and the spine router reserves the same
-circular footprint; before placing anything, `route_single` — and so `route_bundle`, which
-materializes each pair through it — checks the route's `radius` against its
+circular footprint. Before placement, both routers check the route's `radius` against its
 cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
@@ -1739,7 +1742,18 @@ measured tangent length even at radius zero. Placement aligns the intersection
 of the port tangents with the spine corner and trims each adjacent straight by
 the measured length, independent of the cell origin or extra planning clearance.
 The built-in uses the same bend planner as `place_bends_at_corners` and
-`place_bends`. It checks that the transformed exit faces along the outgoing
+`place_bends`. The routers and `bends_and_straights` choose the larger of
+10 µm and the profile minimum unless a radius is specified. An explicit
+route profile takes precedence over the start port's profile; otherwise a
+bundle reserves the largest default across its starts for the shared
+floorplan. Direct materialization chooses per spine. Synthetic ports on
+bare, unprofiled points do not impose a strip minimum on custom bends.
+The common planner checks each selected bend's declared radius, including
+a distinct right turn, against that profile. A sharp `wire_corner` has no
+radius even if given the ignored argument; `allow_min_radius_violation`
+opts out. An undersized bend leaves the whole spine for a later pass in
+the standalone APIs and raises before any lane is placed in the built-in.
+The planner checks that the transformed exit faces along the outgoing
 leg and bounds each remaining run by the actual transformed ports. If a
 bend overruns a leg or overlaps its neighbour, the two standalone passes
 return the untouched spine; the terminal built-in raises before placement.

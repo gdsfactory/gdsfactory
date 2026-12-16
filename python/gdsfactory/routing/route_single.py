@@ -24,6 +24,7 @@ from gdsfactory._resolve import (
     _spec_name,
     _spec_settings,
 )
+from gdsfactory._routes import _declared_radius, _default_radius
 
 from ._smart import route_smart
 from ._trans import _dbu, _trans_of, _um
@@ -77,12 +78,7 @@ def _bend_pair(
 def _bend_radius(bend: _Bend | None) -> float | None:
     """The radius of a pre-built bend component (or 2-tuple of them), if any."""
     left, _ = _bend_pair(bend)
-    settings = getattr(left, "settings", None)
-    if settings is not None and not callable(left):
-        value = settings.get("radius", None)
-        if value is not None:
-            return value
-    return None
+    return _declared_radius(left) if isinstance(left, gf.Component) else None
 
 
 def _factory(
@@ -265,9 +261,8 @@ def _takes_radius(bend: _Bend | None) -> bool:
     if isinstance(bend, tuple):
         left, right = bend
         return _takes_radius(left) or _takes_radius(right)
-    settings = getattr(bend, "settings", None)
-    if settings is not None and not callable(bend):
-        return settings.get("radius", None) is not None
+    if isinstance(bend, gf.Component):
+        return _declared_radius(bend) is not None
     try:
         factory = _factory(bend, "bend_euler")
         if not callable(factory):
@@ -478,6 +473,7 @@ def _plan_builtin(
     straight: gt.ComponentSpecOrComponent,
     bend: _Bend,
     radius: float,
+    cross_section: gt.CrossSectionSpec | None,
 ) -> list[_Placements]:
     """Use the same encoded cell references as the serializable materializer."""
     import json
@@ -490,6 +486,9 @@ def _plan_builtin(
         straight=json.dumps(_param(straight)),
         bend=json.dumps(_param(left)),
         bend_right=None if right is None else json.dumps(_param(right)),
+        route_profile=gf.get_cross_section(cross_section)
+        if cross_section is not None
+        else None,
         radius=radius,
     )
 
@@ -536,7 +535,7 @@ def route_single(
 
     The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
     materialized with the same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
-    `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
+    `straight`, `cross_section` and `radius` (at least the profile minimum by default); a
     `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
     is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
     interior hint; `steps` are lowered to the interior of that polyline, as
@@ -552,7 +551,8 @@ def route_single(
         bend: bend spec.
         straight: straight spec.
         cross_section: spec.
-        radius: bend radius. If None, defaults to cross_section.radius.
+        radius: bend radius in um. If None, use a pre-built bend's radius or
+            10 um raised to the cross-section's minimum if necessary.
         start_straight_length: length of starting straight.
         end_straight_length: length of end straight.
         waypoints: optional list of points to pass through.
@@ -587,7 +587,12 @@ def route_single(
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
-        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+        profile = (
+            cross_section
+            if cross_section is not None
+            else getattr(port1, "cross_section", None)
+        )
+        radius = _default_radius(profile, _bend_radius(bend))
     resolved_bend = bend
     resolved_straight = straight
     if config is None:
@@ -627,7 +632,9 @@ def route_single(
     pieces = []
     if config is None and routed.length >= 5e-4:
         assert resolved_straight is not None and resolved_bend is not None
-        (pieces,) = _plan_builtin([routed], resolved_straight, resolved_bend, radius)
+        (pieces,) = _plan_builtin(
+            [routed], resolved_straight, resolved_bend, radius, cross_section
+        )
     if any(taper is not None for taper in tapers):
         port1, port2 = (
             _attach(component, port, cell)

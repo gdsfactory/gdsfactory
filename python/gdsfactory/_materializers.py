@@ -67,7 +67,12 @@ import numpy.typing
 import gdsfactory as gf
 from gdsfactory import _gdsf
 from gdsfactory._resolve import _resolve_pcell
-from gdsfactory._routes import _Placements, _plan_bends
+from gdsfactory._routes import (
+    _declared_radius,
+    _default_radius,
+    _Placements,
+    _plan_bends,
+)
 
 if TYPE_CHECKING:
     from typing_extensions import TypeIs
@@ -188,6 +193,9 @@ class Spine:
         if len(points) == 1:
             # A route between two coincident ports: a spine of no length.
             points = np.vstack([points, points])
+        # Raw points with no profile get synthetic strip ports for linking.
+        # That fallback must not impose strip's minimum on a custom bend.
+        self._has_start_profile = self.start is not None
         self.points = points
         self.start = _end_port(self.start, points, at_start=True)
         self.end = _end_port(self.end, points, at_start=False)
@@ -201,6 +209,10 @@ class Spine:
                     f"the spine's {name} port is at {tuple(center.tolist())}, "
                     f"not at its endpoint {tuple(point.tolist())}"
                 )
+
+    @property
+    def _radius_profile(self) -> gf.CrossSection | None:
+        return self.start.cross_section if self._has_start_profile else None
 
     @property
     def length(self) -> float:
@@ -534,6 +546,8 @@ def _plan_corners(
     *,
     only_90: bool,
     off_grid: bool,
+    profile: gf.CrossSection | None,
+    strict_radius: bool = False,
 ) -> list[_Leg] | None:
     """Plan the bend pass without touching a component.
 
@@ -575,6 +589,20 @@ def _plan_corners(
         angle = math.degrees(math.acos(max(-1.0, min(1.0, dot))))
         cross = float(u[0] * v[1] - u[1] * v[0])
         bend, in_port, out_port = bend_for(angle if cross > 0 else -angle)
+        # A cached or pre-built bend may have been checked against a
+        # different profile. Its tangent length is not its declared radius.
+        if profile is not None and profile.radius_min:
+            radius = _declared_radius(bend)
+            if (
+                radius is not None
+                and radius < profile.radius_min
+                and not bend.settings.get("allow_min_radius_violation", False)
+            ):
+                if strict_radius:
+                    from gdsfactory.cross_section.utils import validate_radius
+
+                    validate_radius(profile, radius)
+                return None
         transform = _bend_transform(bend, in_port, out_port, corner, u, v)
         pin, pout = bend.ports[in_port], bend.ports[out_port]
         legs[i - 1].bend = bend, transform
@@ -613,6 +641,7 @@ def _split_at_corners(
         lambda turn: (bend_for(turn), in_port, out_port),
         only_90=only_90,
         off_grid=off_grid,
+        profile=spine._radius_profile,
     )
     if legs is None:
         return [spine]
@@ -705,8 +734,8 @@ def place_bends_at_corners(
     the references unrounded (for a route in an off-grid build). See
     :func:`place_bends` for the all-angle version.
 
-    A corner whose legs are too short for the bend's tangents leaves the whole
-    spine as a leftover: the pass declines what it cannot place.
+    A bend below the spine's minimum radius or too large for its legs
+    leaves the whole spine as a leftover: the pass declines what it cannot place.
     """
     # A single Spine and a list of them are both useful: the materializer
     # threads a work-list, but a quick check is nicer with one. Normalise and
@@ -753,8 +782,8 @@ def place_bends(
     rotated to the spine's turn, and the spine is split at its ports.
     ``off_grid`` places the reference unrounded.
 
-    A corner whose legs are too short for the bend leaves the whole spine as a
-    leftover, like the Manhattan pass. Returns the leftover straight spines.
+    A bend below the spine's minimum radius or too large for its legs leaves
+    the whole spine as a leftover, like the Manhattan pass. Returns the leftover straight spines.
     """
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     leftover: list[Spine] = []
@@ -1838,10 +1867,13 @@ def bends_and_straights(
     straight: str | None = None,
     bend: str | None = None,
     bend_right: str | None = None,
-    radius: float = 10.0,
+    radius: float | None = None,
     transition: str | None = None,
 ) -> None:
     """The SDK's fallback bend-and-straight materializer.
+
+    Without an explicit radius, each spine uses 10 µm or its profile's
+    minimum, whichever is larger. An explicit radius is never enlarged.
 
     `straight`/`bend`/`bend_right` are **encoded references** (a JSON string of
     the `{kind, definition, params}` form), resolved to partially-applied
@@ -1872,39 +1904,39 @@ def _plan_runs(
     straight: str | None = None,
     bend: str | None = None,
     bend_right: str | None = None,
-    radius: float = 10.0,
+    radius: float | None = None,
     transition: str | None = None,
+    route_profile: gf.CrossSection | None = None,
 ) -> list[_Placements]:
     import json
+    from functools import partial
 
-    def factory(
-        encoded: str | None, fallback: str | None
-    ) -> gt.ComponentFactory | None:
-        if encoded:
-            return _resolve_pcell(json.loads(encoded))
-        return (
-            _resolve_pcell({"definition": fallback, "params": {}}) if fallback else None
-        )
+    def factory(encoded: str | None) -> gt.ComponentFactory | None:
+        return _resolve_pcell(json.loads(encoded)) if encoded else None
 
-    straight_factory = factory(straight, "gdsfactory.components.straight")
-    bend_factory = factory(bend, "gdsfactory.components.bend_euler")
-    assert straight_factory is not None and bend_factory is not None
-    bend_right_factory = factory(bend_right, None)
-    transition_factory = factory(transition, None)
-    return [
-        _plan_bends(
+    straight_factory = factory(straight)
+    bend_factory = factory(bend)
+    bend_right_factory = factory(bend_right)
+    transition_factory = factory(transition)
+
+    def plan(spine: Spine) -> _Placements:
+        # An explicit route profile can differ from the port it connects.
+        # A direct materializer call instead plans each spine on its own.
+        profile = route_profile if route_profile is not None else spine._radius_profile
+        return _plan_bends(
             spine.points,
-            straight_factory,
-            bend_factory,
-            radius,
+            straight_factory or partial(gf.c.straight, cross_section=profile),
+            bend_factory or partial(gf.c.bend_euler, cross_section=profile),
+            _default_radius(profile, radius),
+            radius_profile=profile,
             transition=transition_factory,
             from_=spine.start.cross_section,
             to=spine.end.cross_section,
             bend_right=bend_right_factory,
             start_mirror=bool(getattr(spine.start, "mirror", False)),
         )
-        for spine in spines
-    ]
+
+    return [plan(spine) for spine in spines]
 
 
 def _place_run(
