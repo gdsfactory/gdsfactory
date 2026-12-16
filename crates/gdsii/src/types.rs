@@ -35,6 +35,18 @@ pub const MAX_RECORD_BODY: usize = u16::MAX as usize - 4;
 /// instead.
 pub const MAX_XY_POINTS_PER_RECORD: usize = 8190;
 
+/// The most points a record may hold and still be read by a tool that treats
+/// the record length as a **signed** 16-bit value: 4094 points, a 32756-byte
+/// record, under `0x7FFF`.
+///
+/// The standard's field is unsigned, so [`MAX_XY_POINTS_PER_RECORD`] is what a
+/// writer technically may use; but a reader that reads the length as signed
+/// stops on anything above `0x8000`, and one widely used reader says so on
+/// stderr ("Record length larger than 0x8000 ... interpreting as unsigned")
+/// and carries on. A file handed to a foundry has to be read by tools we do not
+/// choose, so boundaries are fractured at this limit instead.
+pub const PORTABLE_XY_POINTS_PER_RECORD: usize = 4094;
+
 /// GDSII Record Type (1 byte).
 ///
 /// Records are always an even number of bytes long. The first four bytes of a record are the
