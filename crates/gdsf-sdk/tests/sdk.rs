@@ -381,7 +381,7 @@ fn a_realized_interface_is_read_back_from_the_cells_ports() {
             position: [0, 0],
             exact: None,
             angle: 0.0,
-            cross_section: gdsf_types::Reference::builtin(1, 0, 500),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 500),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -409,7 +409,7 @@ fn a_realized_interface_is_read_back_from_the_cells_ports() {
     assert_eq!(interface.names().collect::<Vec<_>>(), ["o1"]);
     assert_eq!(
         interface.port("o1").unwrap().cross_section,
-        gdsf_types::Reference::builtin(1, 0, 500)
+        gdsf_types::PortBinding::rectangle(1, 0, 500)
     );
 
     // Model-only settings must not change which geometry an instance uses.
@@ -447,7 +447,7 @@ fn a_realized_interface_is_read_back_from_the_cells_ports() {
 #[test]
 fn an_artifact_records_what_it_consumed_and_its_inputs() {
     use gdsf_sdk::{Build, Output};
-    use gdsf_types::{definition_id, Band, CodeHash, CrossSection, ParamValue, Params, Reference};
+    use gdsf_types::{definition_id, Band, CodeHash, CrossSection, ParamValue, Params};
 
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();
@@ -456,7 +456,7 @@ fn an_artifact_records_what_it_consumed_and_its_inputs() {
     let mut params = Params::new();
     params.set("n", ParamValue::Int(2));
 
-    // The store derives what a cell consumed from the cell itself: the artifact it places, then the profile its port sits on.
+    // Placement is structural; profile consumption is recorded at the call, not inferred from a port.
     let schema = |name: &str, kind: gdsf_types::DefinitionKind, hash: u64| {
         gdsf_types::DefinitionMeta::new(
             name,
@@ -526,7 +526,10 @@ fn an_artifact_records_what_it_consumed_and_its_inputs() {
         position: [0, 0],
         exact: None,
         angle: 180.0,
-        cross_section: Reference::new("demo.strip", params.clone()),
+        cross_section: gdsf_types::Profile::rectangle(1, 0, 500).bind(
+            "demo.strip".into(),
+            gdsf_types::ProfileOrigin::new("demo.strip", profile),
+        ),
         mirror: false,
         domain: Default::default(),
         info: Default::default(),
@@ -537,7 +540,7 @@ fn an_artifact_records_what_it_consumed_and_its_inputs() {
             &mzi,
             &params,
             Output::Cell(empty(vec![port], vec![placed])),
-            &[],
+            &[profile],
             &std::collections::HashMap::new(),
         )
         .unwrap();
@@ -634,7 +637,7 @@ fn a_layout_facet_composes_and_exports_as_gds() {
                 position: [0, 0],
                 exact: None,
                 angle: 180.0,
-                cross_section: gdsf_types::Reference::builtin(1, 0, 10),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
                 mirror: false,
                 domain: Default::default(),
                 info: Default::default(),
@@ -644,7 +647,7 @@ fn a_layout_facet_composes_and_exports_as_gds() {
                 position: [100, 0],
                 exact: None,
                 angle: 0.0,
-                cross_section: gdsf_types::Reference::builtin(1, 0, 10),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
                 mirror: false,
                 domain: Default::default(),
                 info: Default::default(),
@@ -755,7 +758,7 @@ fn a_layout_facet_composes_and_exports_as_gds() {
 fn a_composed_layout_carries_its_interface_ports() {
     use gdsf_types::{
         cell_name, definition_id, Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Instance,
-        Module, ModuleNet, Params, Placement, PortSpec, Provenance, Reference, Strans, Terminal,
+        Module, ModuleNet, Params, Placement, PortSpec, Provenance, Strans, Terminal,
     };
 
     let dir = tempfile::tempdir().unwrap();
@@ -775,7 +778,7 @@ fn a_composed_layout_carries_its_interface_ports() {
         position,
         exact: None,
         angle,
-        cross_section: Reference::builtin(1, 0, 10),
+        cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
         mirror: false,
         domain: Default::default(),
         info: Default::default(),
@@ -827,15 +830,15 @@ fn a_composed_layout_carries_its_interface_ports() {
             ..Strans::default()
         }),
     });
-    let xs = Reference::builtin(1, 0, 10);
-    module
-        .interface
-        .ports
-        .push(PortSpec::new("out".to_owned(), xs.clone()));
-    module
-        .interface
-        .ports
-        .push(PortSpec::new("in".to_owned(), xs.clone()));
+    let xs = gdsf_types::Profile::rectangle(1, 0, 10);
+    module.interface.ports.push(PortSpec::new(
+        "out".to_owned(),
+        gdsf_types::PortBinding::literal(xs.clone()),
+    ));
+    module.interface.ports.push(PortSpec::new(
+        "in".to_owned(),
+        gdsf_types::PortBinding::literal(xs.clone()),
+    ));
     module.body.nets.push(ModuleNet {
         name: "n1".into(),
         terminals: vec![
@@ -1069,7 +1072,7 @@ fn a_component_route_references_its_materialized_cell() {
 fn two_taps_materialize_the_junction_to_junction_edge_and_union_the_net() {
     use gdsf_types::{
         Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Endpoint, GraphEdge, Instance,
-        Module, ModuleNet, NetGraph, Params, Placement, Port, Reference, Terminal,
+        Module, ModuleNet, NetGraph, Params, Placement, Port, Terminal,
     };
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();
@@ -1093,7 +1096,7 @@ fn two_taps_materialize_the_junction_to_junction_edge_and_union_the_net() {
         position,
         exact: None,
         angle,
-        cross_section: Reference::builtin(1, 0, 10),
+        cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
         mirror: false,
         domain: Default::default(),
         info: Default::default(),
@@ -1101,7 +1104,7 @@ fn two_taps_materialize_the_junction_to_junction_edge_and_union_the_net() {
     .collect();
     let mut incompatible = ports[0].clone();
     incompatible.name = "wide".into();
-    incompatible.cross_section = Reference::builtin(1, 0, 20);
+    incompatible.cross_section = gdsf_types::Profile::rectangle(1, 0, 20);
     ports.push(incompatible);
     let cell = Cell {
         id: CellId::new(0),
@@ -1304,7 +1307,7 @@ fn two_taps_materialize_the_junction_to_junction_edge_and_union_the_net() {
 fn a_builtin_route_necks_to_the_narrowest_core() {
     use gdsf_types::{
         Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Instance, Module, ModuleNet,
-        NetGraph, Params, Placement, Port, Reference, Terminal,
+        NetGraph, Params, Placement, Port, Terminal,
     };
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();
@@ -1316,7 +1319,7 @@ fn a_builtin_route_necks_to_the_narrowest_core() {
             position,
             exact: None,
             angle,
-            cross_section: Reference::builtin(1, 0, width),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, width),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -1393,7 +1396,10 @@ fn a_builtin_route_necks_to_the_narrowest_core() {
     );
     assert_eq!(
         request.ends,
-        vec![[Reference::builtin(1, 0, 20), Reference::builtin(1, 0, 10)]],
+        vec![[
+            gdsf_types::Profile::rectangle(1, 0, 20),
+            gdsf_types::Profile::rectangle(1, 0, 10)
+        ]],
         "each edge keeps its own end cross-sections"
     );
     let composed = session.compose_layout(&module, "top").unwrap().unwrap();
@@ -1429,8 +1435,12 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
     let mut request = RouteMaterializationRequest {
         spines: vec![vec![[0, 0], [100, 0], [100, 100]]],
         profile: CrossSection::new("", vec![Band::new(1, 0, -5, 5), Band::new(2, 0, 10, 20)]),
-        profile_reference: Reference::builtin(1, 0, 10),
-        ends: vec![[Reference::builtin(1, 0, 10), Reference::builtin(1, 0, 10)]],
+
+        frames: vec![[None, None]],
+        ends: vec![[
+            gdsf_types::Profile::rectangle(1, 0, 10),
+            gdsf_types::Profile::rectangle(1, 0, 10),
+        ]],
         config: Materializer {
             name: gdsf_types::BUILTIN_MATERIALIZER.to_owned(),
             params: "{}".to_owned(),
@@ -1465,7 +1475,7 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
             0 => changed.spines[0][1][0] += 10,
             1 => changed.profile.bands[0].max += 1,
             2 => changed.config.domain = Some("optical".to_owned()),
-            3 => changed.ends[0][1] = Reference::builtin(1, 0, 20),
+            3 => changed.ends[0][1] = gdsf_types::Profile::rectangle(1, 0, 20),
             _ => changed.units.db_in_user *= 2.0,
         }
         assert_ne!(request.key(), changed.key());
@@ -1566,7 +1576,7 @@ fn stored_route_materializations_track_inputs_references_and_deletion() {
 fn project_export_cell_gds_is_one_top_cell_with_its_ports() {
     use std::collections::BTreeSet;
 
-    use gdsf_types::{Cell, CellId, Library, Port, Reference, Sref, Units};
+    use gdsf_types::{Cell, CellId, Library, Port, Sref, Units};
 
     let rectangle = |layer: i16| {
         Element::Boundary(Boundary {
@@ -1584,7 +1594,7 @@ fn project_export_cell_gds_is_one_top_cell_with_its_ports() {
         position,
         exact: None,
         angle,
-        cross_section: Reference::builtin(49, 0, 1000),
+        cross_section: gdsf_types::Profile::rectangle(49, 0, 1000),
         mirror: false,
         domain: Default::default(),
         info: Default::default(),
@@ -1744,9 +1754,9 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
                 position: [0, 0],
                 exact: None,
                 angle: 180.0,
-                cross_section: gdsf_types::Reference::builtin(1, 0, 10),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
                 mirror: false,
-                domain: Default::default(),
+                domain: gdsf_types::PortDomain::Optical,
                 info: Default::default(),
             },
             gdsf_types::Port {
@@ -1754,7 +1764,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
                 position: [100, 0],
                 exact: None,
                 angle: 0.0,
-                cross_section: gdsf_types::Reference::builtin(1, 0, 10),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
                 mirror: false,
                 domain: Default::default(),
                 info: Default::default(),
@@ -1776,19 +1786,19 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
 
     // Place `c1` at (100, 0) so `c1.o1` sits at (100, 0) facing 180° (west).
     // Place interface port `in` at (0, 0) facing 180° (west, outward from the cell),
-    // with the zero-width placeholder cross-section so it adopts `c1.o1`'s profile.
+    // with an explicit request to inherit `c1.o1`'s profile.
     // Leave interface port `out` unplaced (promoted onto `c1.o2`).
     let mut module = Module {
         name: "top".to_owned(),
         ..Module::default()
     };
     module.interface.ports.push(
-        gdsf_types::PortSpec::new("in", gdsf_types::Reference::builtin(1, 0, 0))
+        gdsf_types::PortSpec::new("in", gdsf_types::PortBinding::Inherit)
             .with_layout([0, 0], 180.0),
     );
     module.interface.ports.push(gdsf_types::PortSpec::new(
         "out",
-        gdsf_types::Reference::builtin(1, 0, 10),
+        gdsf_types::PortBinding::rectangle(1, 0, 10),
     ));
     module.body.instances.push(Instance {
         array: Default::default(),
@@ -1850,7 +1860,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
     assert_eq!(routing_port.angle, 0.0);
     assert_eq!(
         routing_port.cross_section,
-        gdsf_types::Reference::builtin(1, 0, 10)
+        gdsf_types::Profile::rectangle(1, 0, 10)
     );
     // An unplaced (promoted) interface port still resolves to None as a route endpoint.
     assert!(session
@@ -1875,7 +1885,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
     assert_eq!(in_port.angle, 180.0);
     assert_eq!(
         in_port.cross_section,
-        gdsf_types::Reference::builtin(1, 0, 10)
+        gdsf_types::Profile::rectangle(1, 0, 10)
     );
     let out_port = composed
         .ports
@@ -1884,13 +1894,58 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         .expect("promoted interface port emitted");
     assert_eq!(out_port.position, [200, 0]);
     assert_eq!(out_port.angle, 0.0);
+
+    // A literal is an assertion, not permission to silently substitute
+    // whatever terminal happens to be first on the net.
+    module.interface.ports[1].cross_section = gdsf_types::PortBinding::rectangle(1, 0, 0);
+    let err = session.compose_layout(&module, "top").unwrap_err();
+    assert!(err.to_string().contains("disagrees with promoted port out"));
+
+    let terminal = gdsf_types::Terminal::Interface("in".into());
+    module.interface.ports[0].cross_section = gdsf_types::PortBinding::InheritFrom {
+        instance: "c1".into(),
+        port: "o2".into(),
+    };
+    assert!(session
+        .module_port(&module, &terminal)
+        .unwrap_err()
+        .to_string()
+        .contains("missing inherited profile"));
+    let mut binding = gdsf_types::PortBinding::rectangle(1, 0, 10);
+    module.interface.ports[0].attributes.domain = Some(gdsf_types::PortDomain::Electrical);
+    module.interface.ports[0].cross_section = binding.clone();
+    for error in [
+        session
+            .route_materialization_request(&module, "n_in")
+            .unwrap_err(),
+        session.compose_layout(&module, "top").unwrap_err(),
+    ] {
+        assert!(
+            error
+                .to_string()
+                .contains("incompatible route port domains"),
+            "{error}"
+        );
+    }
+    if let gdsf_types::PortBinding::Explicit(gdsf_types::CrossSectionSpec::Literal {
+        dbu_m, ..
+    }) = &mut binding
+    {
+        *dbu_m = 1e-8;
+    }
+    module.interface.ports[0].cross_section = binding;
+    assert!(session
+        .module_port(&module, &terminal)
+        .unwrap_err()
+        .to_string()
+        .contains("incompatible profile grid"));
 }
 
 #[test]
 fn a_bus_interface_and_explicit_tap_compose_to_per_wire_layout_ports_and_routes() {
     use gdsf_types::{
         BusSlice, Cell, CellId, CodeHash, DefinitionKind, DefinitionMeta, Instance, Module,
-        ModuleNet, NetGraph, Params, Placement, Port, PortSpec, Reference, Terminal,
+        ModuleNet, NetGraph, Params, Placement, Port, PortSpec, Terminal,
     };
     let dir = tempfile::tempdir().unwrap();
     let project = Project::open(dir.path().join("p")).unwrap();
@@ -1902,7 +1957,7 @@ fn a_bus_interface_and_explicit_tap_compose_to_per_wire_layout_ports_and_routes(
             position: [0, 100 * bit],
             exact: None,
             angle: 180.0,
-            cross_section: Reference::builtin(1, 0, 10),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -1927,7 +1982,7 @@ fn a_bus_interface_and_explicit_tap_compose_to_per_wire_layout_ports_and_routes(
             position: [0, 0],
             exact: None,
             angle: 0.0,
-            cross_section: Reference::builtin(1, 0, 10),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -1957,10 +2012,10 @@ fn a_bus_interface_and_explicit_tap_compose_to_per_wire_layout_ports_and_routes(
     txn.commit().unwrap();
 
     let mut module = Module::default();
-    module
-        .interface
-        .ports
-        .push(PortSpec::new("d[3:0]", Reference::builtin(1, 0, 10)));
+    module.interface.ports.push(PortSpec::new(
+        "d[3:0]",
+        gdsf_types::PortBinding::rectangle(1, 0, 10),
+    ));
     module.body.instances.push(Instance {
         name: "r".into(),
         definition: reg_def,

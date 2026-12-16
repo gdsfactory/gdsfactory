@@ -75,6 +75,7 @@ def _component_write(
     max_name_length: int | None = None,
     on_name_collision: str = "suffix",
     with_metadata: bool = True,
+    strict_foreign: bool = False,
 ) -> pathlib.Path:
     """gdsfactory10's canonical `Component.write(filename)`: write this component to
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
@@ -98,6 +99,7 @@ def _component_write(
         max_name_length=max_name_length,
         on_name_collision=on_name_collision,
         with_metadata=with_metadata,
+        strict_foreign=strict_foreign,
     )
     return path
 
@@ -128,7 +130,7 @@ def _component_write_gds(
     else:
         path = pathlib.Path(tempfile.gettempdir()) / f"{self.name}.gds"
     _warn_oasis_through_gds(path)
-    return _component_write(self, path, format="gds")
+    return _component_write(self, path, format="gds", with_metadata=with_metadata)
 
 
 def _component_write_oas(
@@ -151,11 +153,17 @@ def _component_write_oas(
         path = pathlib.Path(oasdir) / f"{self.name}.oas"
     else:
         path = pathlib.Path(tempfile.gettempdir()) / f"{self.name}.oas"
-    return _component_write(self, path, format="oas")
+    return _component_write(
+        self, path, format="oas", with_metadata=bool(kwargs.get("with_metadata", True))
+    )
 
 
 def _component_read(
-    cls: type[Component], path: str | pathlib.Path, cellname: str | None = None
+    cls: type[Component],
+    path: str | pathlib.Path,
+    cellname: str | None = None,
+    *,
+    with_metadata: bool = True,
 ) -> _gdsf.Component:
     """gdsfactory10's canonical `Component.read(path)`: read a `.gds` or `.oas` file
     and return a `Component`, the format taken from the file's bytes.
@@ -165,9 +173,15 @@ def _component_read(
     `ValueError`. It is a classmethod: gdsfactory9's instance `read` merges into
     an existing cell, which gdsfactory10's realized components do not do.
     """
+    if not with_metadata:
+        import warnings
+
+        warnings.warn(
+            "Reading geometry only: discarding ports, settings and info", stacklevel=2
+        )
     if cellname is None:
-        return read_top_cell(str(path))
-    for cell in read_gds(str(path)):
+        return read_top_cell(str(path), with_metadata)
+    for cell in read_gds(str(path), with_metadata):
         if cell.cell_name() == cellname:
             return cell
     raise ValueError(f"cellname {cellname!r} not in {path}")

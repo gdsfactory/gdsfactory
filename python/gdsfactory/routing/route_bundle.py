@@ -1049,10 +1049,9 @@ def route_bundle_electrical(
     if cross_section is not None:
         # A spec may be a name, a dict, a factory or a profile.
         cross_section = gf.get_cross_section(cross_section)
-        band = cross_section.bands()[0]
-        layer = band[0]
+        layer = cross_section.layer
         if width is None and route_width is None:
-            width = band[2] - band[1]
+            width = cross_section.width
     # As gdsfactory's `get_cross_section(cross_section, width=route_width)`:
     # a given width overrides the cross-section's.
     line_width = width if width is not None else route_width
@@ -1068,6 +1067,9 @@ def route_bundle_electrical(
             width1=line_width,
             width2=float(port_width),
             cross_section=cross_section,
+            settings={"port_types": ("electrical", "electrical")}
+            if taper == "taper"
+            else None,
         )
         ref.connect("o2", port)
         return ref.ports["o1"]
@@ -1133,14 +1135,10 @@ def route_bundle_electrical(
             (first[i], second[j], _without_collinear(spine))
             for i, j, spine in corridors
         ]
-    previous = list(component.ports)
     spines: list[Route] = []
     for start, end, spine in routed:
         spines.append(_route(start, end, spine, layer=layer, width=line_width))
-        gf.extrude(component, gf.rect(layer, line_width), spine)
-    component.clear_ports()
-    for port in previous:
-        component.add_port(port.name, port=port)
+        gf.extrude(component, gf.rect(layer, line_width), spine, ports=None)
     for start, end, _ in routed:
         component.record_route_connect(start, end)
     _label_lengths(component, spines, layer_label)

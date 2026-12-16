@@ -23,6 +23,18 @@ def _source(path: Path, root: str, width: int) -> None:
     path.write_bytes(data.replace(address.encode(), b"tile".ljust(len(address), b"x")))
 
 
+@pytest.mark.parametrize("ext", ["gds", "oas"])
+def test_metadata_mode_separates_imports(tmp_path: Path, ext: str) -> None:
+    path = tmp_path / f"source.{ext}"
+    gf.c.straight().write(path)
+    pair = gf.Component()
+    pair.add_ref(gf.Component.read(path))
+    with pytest.warns(UserWarning, match="geometry only"):
+        pair.add_ref(gf.Component.read(path, with_metadata=False), y=5)
+    assert len(set(pair.called_cells())) == 2
+    assert [len(ref.ports) for ref in pair.insts] == [2, 0]
+
+
 def test_top_selection_uses_the_same_parse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

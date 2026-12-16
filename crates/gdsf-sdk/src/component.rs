@@ -9,10 +9,10 @@
 //! the way gdsfactory does.
 
 use gdsf_types::{
-    cell_name, definition_id, extrude, interface_from_ports, parse_cell_name, Aref, Bbox, Boundary,
-    Cell, CellId, CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info,
-    Instance, LayoutFacet, Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec,
-    Property, Realization, Reference, Sref, Terminal, Text, Units,
+    cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
+    CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
+    Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec, Property, Realization,
+    Reference, Sref, Terminal, Text, Units,
 };
 
 use crate::placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
@@ -308,6 +308,9 @@ impl CircuitReport {
 /// Why a reference operation failed.
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ComponentError {
+    /// A setback would leave no usable path, or cannot be applied to the band.
+    #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
+    InvalidInset,
     /// No reference has that handle.
     #[error("no reference {0} in this component")]
     NoInstance(usize),
@@ -336,16 +339,6 @@ pub enum ComponentError {
         detail: String,
         /// The option that allows it.
         flag: &'static str,
-    },
-    /// A profile could not be resolved, so the ports cannot be compared.
-    #[error("cannot connect {port:?} to {other:?}: the profile {profile} is unknown; allow mismatches to connect anyway")]
-    UnknownProfile {
-        /// This reference's port.
-        port: String,
-        /// The port it connects to.
-        other: String,
-        /// The profile that did not resolve.
-        profile: String,
     },
     /// A port is already a member of another pin.
     #[error("port {port:?} is already on pin {pin:?}; a port belongs to at most one pin")]
@@ -829,7 +822,7 @@ impl Component {
             });
         }
         let nets = self.close_nets(&mut report);
-        let mut interface = interface_from_ports(&self.ports);
+        let mut interface = gdsf_types::interface_on_grid(&self.ports, self.units);
         interface.pins = self.pins.clone();
         let mut module = Module {
             name: name.into(),
@@ -1070,7 +1063,14 @@ impl Component {
     pub fn port_specs(&self) -> Vec<PortSpec> {
         self.ports
             .iter()
-            .map(|port| PortSpec::new(port.name.clone(), port.cross_section.clone()))
+            .map(|port| {
+                let mut spec = PortSpec::new(
+                    port.name.clone(),
+                    gdsf_types::PortBinding::on_grid(port, self.units),
+                );
+                spec.attributes = gdsf_types::TerminalAttributes::of(port);
+                spec
+            })
             .collect()
     }
 
@@ -1440,7 +1440,7 @@ impl Component {
         name: impl Into<String>,
         position: [i32; 2],
         angle: f64,
-        cross_section: Reference,
+        cross_section: gdsf_types::Profile,
     ) {
         self.changed();
         let name = name.into();
@@ -1450,8 +1450,8 @@ impl Component {
             position,
             exact: None,
             angle,
+            domain: cross_section.value().domain,
             cross_section,
-            domain: Default::default(),
             info: Default::default(),
             mirror: false,
         });
@@ -1505,7 +1505,7 @@ impl Component {
         name: impl Into<String>,
         position: [f64; 2],
         angle: f64,
-        cross_section: Reference,
+        cross_section: gdsf_types::Profile,
     ) {
         self.changed();
         let snapped = [on_grid(position[0]), on_grid(position[1])];
@@ -1517,8 +1517,8 @@ impl Component {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle,
+            domain: cross_section.value().domain,
             cross_section,
-            domain: Default::default(),
             info: Default::default(),
             mirror: false,
         });
@@ -1752,13 +1752,15 @@ impl Component {
     }
 
     /// Sweeps `cross_section` along `path`, adding its geometry and its core
-    /// ports, each naming `port_reference` as its profile.
+    /// ports, carrying their actual end profiles.
+    ///
+    /// # Errors
+    /// An invalid inset rejects the entire sweep before any geometry is added.
     #[allow(clippy::too_many_arguments)]
     pub fn extrude(
         &mut self,
         path: &[[i32; 2]],
         cross_section: &CrossSection,
-        port_reference: &Reference,
         ports: Option<(&str, &str)>,
         extra_ports: &[(usize, &str, &str)],
         simplify: &[(usize, f64)],
@@ -1766,8 +1768,8 @@ impl Component {
         angles: Option<(f64, f64)>,
         exact: Option<&[[f64; 2]]>,
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
-        profiles: Option<(&Reference, &Reference)>,
-    ) {
+        profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
+    ) -> Result<(), ComponentError> {
         let result = extrude(
             path,
             cross_section,
@@ -1780,22 +1782,13 @@ impl Component {
             band_offsets,
             profiles,
         );
-        let core_ports = result.core_ports;
+        if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
+            return Err(ComponentError::InvalidInset);
+        }
         self.changed();
         self.elements.extend(result.elements);
-        for (index, mut port) in result.ports.into_iter().enumerate() {
-            // Only the core group's port names the profile; an extra band's
-            // keeps its built-in rect.
-            //
-            // The core group's port names the profile — unless
-            // the extrusion swept its own, which a width/offset function makes
-            // per-end: then that is the profile the port was built at.
-            //
-            if index < core_ports && profiles.is_none() {
-                port.cross_section = port_reference.clone();
-            }
-            self.ports.push(port);
-        }
+        self.ports.extend(result.ports);
+        Ok(())
     }
 
     /// Places `child` with its origin at `origin`, turned `angle` degrees
@@ -2356,27 +2349,25 @@ impl Component {
     /// translation, magnification) and keeps its reflection, XORed with
     /// `options.mirror`. The
     /// ports' profiles are compared (core width, core layer, domain) unless
-    /// the matching `allow_*` is set; `profiles` resolves a profile
-    /// reference, and identical references are not resolved at all.
+    /// the matching `allow_*` is set.
     ///
     /// # Errors
     ///
     /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`],
-    /// [`ComponentError::Mismatch`] or [`ComponentError::UnknownProfile`].
+    /// or [`ComponentError::Mismatch`].
     pub fn connect_instance(
         &mut self,
         id: InstanceId,
         port: &str,
         other: &Port,
         options: ConnectOptions,
-        profiles: &dyn Fn(&Reference) -> Option<CrossSection>,
     ) -> Result<(), ComponentError> {
         let placed = self.placed(id)?;
         // An array element's port (`o2_1_3`) is the child port shifted by the
         // element's pitch offset, so the whole array moves until that
         // element's port meets `other` (kfactory's `ports[name, ia, ib]`).
         let own = placed_child_port(placed, port)?;
-        check_profiles(&own, other, options, profiles)?;
+        check_profiles(&own, other, options)?;
         let reflected = options.mirror ^ placed.placement.mirror;
         // KLayout's M90 (reflect about x, then turn 180°) or R180.
         let connection = Placement {
@@ -2385,11 +2376,9 @@ impl Component {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        // kfactory #1101's transform: the **destination** port's mirror is kept
-        // and the **moving** port's is dropped, so a moved asymmetric port
-        // lands the way gdsfactory lands it.
-        //
-        let destination = Placement::of_port(other);
+        // The destination's asymmetric aperture sets the handedness;
+        // the moving port's mirror does not constrain the join.
+        let destination = Placement::connection_target(other);
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
@@ -2694,30 +2683,8 @@ fn child_port<'a>(child: &'a Child, name: &str) -> Result<&'a Port, ComponentErr
 /// gdsfactory's port check before a connection: the two cross-sections must be
 /// equal, unless the caller allows the mismatch.
 ///
-fn check_profiles(
-    own: &Port,
-    other: &Port,
-    options: ConnectOptions,
-    profiles: &dyn Fn(&Reference) -> Option<CrossSection>,
-) -> Result<(), ComponentError> {
-    if own.cross_section == other.cross_section
-        || (options.allow_width_mismatch
-            && options.allow_layer_mismatch
-            && options.allow_type_mismatch)
-    {
-        return Ok(());
-    }
-    let resolve = |port: &Port| {
-        profiles(&port.cross_section).ok_or_else(|| ComponentError::UnknownProfile {
-            port: own.name.clone(),
-            other: other.name.clone(),
-            profile: port.cross_section.summary(),
-        })
-    };
-    let (mine, theirs) = (resolve(own)?, resolve(other)?);
-    if mine == theirs {
-        return Ok(());
-    }
+fn check_profiles(own: &Port, other: &Port, options: ConnectOptions) -> Result<(), ComponentError> {
+    let (mine, theirs) = (own.cross_section.value(), other.cross_section.value());
     let mismatch = |what, detail: String, flag| ComponentError::Mismatch {
         port: own.name.clone(),
         other: other.name.clone(),
@@ -2725,13 +2692,23 @@ fn check_profiles(
         detail,
         flag,
     };
+    if !options.allow_type_mismatch && !own.domain.compatible(other.domain) {
+        return Err(mismatch(
+            "domains",
+            format!("{} and {}", own.domain.name(), other.domain.name()),
+            "allow_type_mismatch",
+        ));
+    }
     // A connection aligns the ports' cores, so compare the core group's bands; the extra bands may differ (a heater over a waveguide).
     // The rule lives in one place.
     //
     let widths =
         |core: &[(i16, i16, i32)]| core.iter().map(|&(_, _, width)| width).collect::<Vec<_>>();
-    let layers =
-        |core: &[(i16, i16, i32)]| core.iter().map(|&(layer, _, _)| layer).collect::<Vec<_>>();
+    let layers = |core: &[(i16, i16, i32)]| {
+        core.iter()
+            .map(|&(layer, datatype, _)| (layer, datatype))
+            .collect::<Vec<_>>()
+    };
     let (a, b) = (mine.core_band_keys(), theirs.core_band_keys());
     if !options.allow_width_mismatch && widths(&a) != widths(&b) {
         return Err(mismatch(
@@ -3311,8 +3288,8 @@ mod tests {
     use super::*;
     use gdsf_types::InfoValue;
 
-    fn profile() -> Reference {
-        Reference::builtin(1, 0, 500)
+    fn profile() -> gdsf_types::Profile {
+        gdsf_types::Profile::rectangle(1, 0, 500)
     }
 
     /// An array reference's port is named by its **element**
@@ -3380,7 +3357,10 @@ mod tests {
         c.add_port("o1", [-5, 0], 180.0, profile());
         assert_eq!(c.ports()[0].position, [-5, 0]);
         assert_eq!(c.port_specs()[0].name, "o1");
-        assert_eq!(c.port_specs()[0].cross_section, profile());
+        assert_eq!(
+            c.port_specs()[0].cross_section,
+            gdsf_types::PortBinding::literal(profile())
+        );
         assert_eq!(c.port("o1").map(|port| port.angle), Some(180.0));
     }
 
@@ -3567,10 +3547,6 @@ mod tests {
         c
     }
 
-    fn none(_: &Reference) -> Option<CrossSection> {
-        None
-    }
-
     /// A reference as `(angle, mirror, origin, bbox, [(port, x, y, angle)])`.
     type State = (f64, bool, [i32; 2], [i32; 4], Vec<(String, i32, i32, f64)>);
 
@@ -3717,8 +3693,7 @@ mod tests {
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         c.rotate_instance(b, 45.0, None).unwrap();
         c.mirror_y_instance(b, 0.0).unwrap();
-        c.connect_instance(b, "o1", &target, options, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, options).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3732,8 +3707,7 @@ mod tests {
 
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         c.move_instance(b, [3000.0, 3000.0], None).unwrap();
-        c.connect_instance(b, "o1", &target, options, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, options).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3750,8 +3724,7 @@ mod tests {
             mirror: true,
             ..options
         };
-        c.connect_instance(b, "o1", &target, mirrored, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, mirrored).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3771,7 +3744,7 @@ mod tests {
         c.rotate_instance(a, 30.0, None).unwrap();
         let target = c.instance_port(a, "o2").unwrap();
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
-        c.connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
+        c.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
         assert_eq!(
             state(&c, b),
@@ -3800,7 +3773,7 @@ mod tests {
 
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         let target = c.instance_port(b, "o2").unwrap();
-        c.connect_instance(a, "o1_2_3", &target, ConnectOptions::default(), &none)
+        c.connect_instance(a, "o1_2_3", &target, ConnectOptions::default())
             .unwrap();
         let moved = c.instance_port(a, "o1_2_3").unwrap();
         assert_eq!(moved.exact_position(), target.exact_position());
@@ -3825,7 +3798,7 @@ mod tests {
         // The placed port is exact, and `connect` keeps the unrounded origin.
         let target = c.instance_port(a, "o2").unwrap();
         assert_eq!(target.exact_position(), [1000.4, 0.0]);
-        c.connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
+        c.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
         assert_eq!(c.instance_placement(b).unwrap().origin, [1000.4, 0.0]);
         assert!(c.is_off_grid());
@@ -4085,14 +4058,19 @@ mod tests {
     #[test]
     fn connect_checks_the_profiles_unless_allowed() {
         let mut wide = Component::new("wide");
-        wide.add_port("o1", [0, 0], 180.0, Reference::builtin(1, 0, 900));
+        wide.add_port(
+            "o1",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 900),
+        );
         let mut c = Component::new("top");
         let a = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         let target = c.instance_port(a, "o2").unwrap();
         let b = c.add_ref(&wide, [0, 0], 0.0, false, 1.0);
-        let builtin = |reference: &Reference| gdsf_types::builtin_profile(reference);
+
         let error = c
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &builtin)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "widths", .. }),
@@ -4102,18 +4080,14 @@ mod tests {
             allow_width_mismatch: true,
             ..ConnectOptions::default()
         };
-        c.connect_instance(b, "o1", &target, allowed, &builtin)
-            .unwrap();
-        // A profile that does not resolve cannot be compared.
-        let error = c
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
-            .unwrap_err();
-        assert!(
-            matches!(error, ComponentError::UnknownProfile { .. }),
-            "{error}"
-        );
+        c.connect_instance(b, "o1", &target, allowed).unwrap();
+        // A failed lookup can no longer conceal an actual mismatch.
         assert!(matches!(
-            c.connect_instance(b, "nope", &target, allowed, &builtin),
+            c.connect_instance(b, "o1", &target, ConnectOptions::default()),
+            Err(ComponentError::Mismatch { .. })
+        ));
+        assert!(matches!(
+            c.connect_instance(b, "nope", &target, allowed),
             Err(ComponentError::NoPort { .. })
         ));
     }
@@ -4130,19 +4104,19 @@ mod tests {
             CrossSection::new(name, vec![gdsf_types::Band::new(1, 0, -250, 250), second])
                 .with_core_bands([0, 1])
         };
-        let matching = Reference::new("pdk.matching", Params::new());
-        let same = Reference::new("pdk.same", Params::new());
-        let wider = Reference::new("pdk.wider", Params::new());
-        let relaid = Reference::new("pdk.relaid", Params::new());
-        let profiles = |reference: &Reference| match reference.definition.as_str() {
-            "pdk.matching" | "pdk.same" => {
-                Some(two_band("pair", gdsf_types::Band::new(2, 0, -100, 100)))
-            }
-            "pdk.wider" => Some(two_band("pair", gdsf_types::Band::new(2, 0, -150, 150))),
-            "pdk.relaid" => Some(two_band("pair", gdsf_types::Band::new(3, 0, -100, 100))),
-            _ => None,
+        let bind = |name: &str, layer, half: i32| {
+            gdsf_types::Profile::new(
+                two_band("pair", gdsf_types::Band::new(layer, 0, -half, half)),
+                name.to_owned(),
+                None,
+            )
+            .unwrap()
         };
-        let candidate = |reference: Reference| {
+        let matching = bind("pdk.matching", 2, 100);
+        let same = bind("pdk.same", 2, 100);
+        let wider = bind("pdk.wider", 2, 150);
+        let relaid = bind("pdk.relaid", 3, 100);
+        let candidate = |reference: gdsf_types::Profile| {
             let mut c = Component::new("candidate");
             c.set_key(3);
             c.add_port("o1", [0, 0], 180.0, reference);
@@ -4159,13 +4133,13 @@ mod tests {
 
         // A different reference to an equal two-band core joins.
         let b = top.add_ref(&candidate(same), [0, 0], 0.0, false, 1.0);
-        top.connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+        top.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
 
         // The second core band's width differs: it is compared.
         let b = top.add_ref(&candidate(wider), [0, 0], 0.0, false, 1.0);
         let error = top
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "widths", .. }),
@@ -4175,13 +4149,12 @@ mod tests {
             allow_width_mismatch: true,
             ..ConnectOptions::default()
         };
-        top.connect_instance(b, "o1", &target, allow_width, &profiles)
-            .unwrap();
+        top.connect_instance(b, "o1", &target, allow_width).unwrap();
 
         // And its layer differs: that is compared too.
         let b = top.add_ref(&candidate(relaid), [0, 0], 0.0, false, 1.0);
         let error = top
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "layers", .. }),
@@ -4357,7 +4330,7 @@ mod tests {
         let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         let (circuit, report) = top.circuit("top");
@@ -4488,7 +4461,7 @@ mod tests {
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         top.set_instance_name(b, Some("b")).unwrap();
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         top.clear_ports();
@@ -4505,7 +4478,7 @@ mod tests {
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         top.set_instance_name(b, Some("b")).unwrap();
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         top.move_instance(a, [5000.0, 0.0], None).unwrap();
@@ -4567,7 +4540,7 @@ mod tests {
         let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let b = top.add_ref(&leaf("demo.straight"), [10000, 0], 0.0, false, 1.0);
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         let realization = top.realization();
@@ -4596,8 +4569,13 @@ mod tests {
     #[test]
     fn add_pin_records_it_on_the_interface() {
         let mut component = Component::new("demo.pinned");
-        component.add_port("o1", [0, 0], 0.0, Reference::builtin(1, 0, 500));
-        component.add_port("o2", [0, 0], 180.0, Reference::builtin(1, 0, 500));
+        component.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+        component.add_port(
+            "o2",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
         component
             .add_pin("p", &["o1".to_owned(), "o2".to_owned()])
             .unwrap();
@@ -4614,8 +4592,13 @@ mod tests {
     #[test]
     fn a_port_belongs_to_at_most_one_pin() {
         let mut component = Component::new("demo.pinned");
-        component.add_port("o1", [0, 0], 0.0, Reference::builtin(1, 0, 500));
-        component.add_port("o2", [0, 0], 180.0, Reference::builtin(1, 0, 500));
+        component.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+        component.add_port(
+            "o2",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
         component.add_pin("p", &["o1".to_owned()]).unwrap();
         // `o1` is already on `p`, so a second pin that names it is refused.
         let error = component.add_pin("q", &["o1".to_owned()]).unwrap_err();
@@ -4661,7 +4644,7 @@ mod units_tests {
                 position: [0, index * 1000],
                 exact: None,
                 angle: 0.0,
-                cross_section: Reference::builtin(1, 0, 500),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 500),
                 domain: Default::default(),
                 info: Default::default(),
                 mirror: false,
@@ -4692,7 +4675,7 @@ mod units_tests {
                 format!("o{index}"),
                 [0, 0],
                 0.0,
-                Reference::builtin(1, 0, 500),
+                gdsf_types::Profile::rectangle(1, 0, 500),
             );
         }
         let members: Vec<String> = (1..=4).map(|index| format!("o{index}")).collect();
