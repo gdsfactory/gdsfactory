@@ -251,6 +251,7 @@ def _as_cross_section(value: gt.CrossSectionSpec | None) -> _gdsf.CrossSection:
 
 
 # Free Port construction can receive the same PDK shorthands as add_port.
+_gdsf.set_cell_resolver(_resolve_cell_name)
 _gdsf.set_profile_resolver(_as_cross_section)
 
 

@@ -1816,7 +1816,7 @@ c.plot()
 def route_single(component: Component, port1: Port, port2: Port, *, config: Annotated[dict[str, object] | None, MirrorAdded] = None, bend: ComponentSpec | None = None, straight: ComponentSpec | None = None, cross_section: CrossSectionSpec | None = None, radius: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, waypoints: WayPoints | None = None, steps: Sequence[dict[str, float]] | None = None, auto_taper: bool = True) -> Annotated[PlacedRoute, MirrorTypeDivergence("gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute")]
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:496`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L496)*
+*Source: [`python/gdsfactory/routing/route_single.py:501`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L501)*
 
 Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
@@ -1882,7 +1882,7 @@ c.plot()
 def route_single_electrical(component: Component, port1: Port, port2: Port, *, layer: LayerSpec | None = None, width: float | None = None, cross_section: CrossSectionSpec | None = None, start_straight_length: float | None = 0.0, end_straight_length: float | None = 0.0, radius: Annotated[float, MirrorAdded] = 0.0) -> PlacedRoute
 ```
 
-*Source: [`python/gdsfactory/routing/route_single.py:661`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L661)*
+*Source: [`python/gdsfactory/routing/route_single.py:666`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_single.py#L666)*
 
 Place one metal route between two ports, as `gf.routing.route_single_electrical`.
 

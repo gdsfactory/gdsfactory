@@ -160,6 +160,47 @@ for name in {order!r}.split() * 2:
         )
 
 
+def test_loopback_does_not_register_implementation_functions(tmp_path: Path) -> None:
+    run(
+        tmp_path,
+        """
+import gdsfactory as gf
+
+gf.open_store("store")
+bend, straight = gf.c.bend_euler, gf.c.straight
+assert len(gf.c.edge_coupler_array_with_loopback().get_netlist()["nets"]) == 8
+gf.c.loop_mirror()
+names = gf._gdsf.factory_names("cell")
+for factory in (bend, straight):
+    matches = [name for name in names if name.endswith("." + factory.__name__)]
+    assert matches == [factory.cell_name], matches
+# The warm-up builds SDK cells directly, then a design composes them.
+with gf.build(library="design"):
+    assert gf.get_cell("bend_euler") is bend
+    assert gf.get_cell("straight") is straight
+    gf.c.bend_euler180()
+""",
+    )
+
+
+def test_router_reuses_public_factory_for_an_sdk_implementation(tmp_path: Path) -> None:
+    run(
+        tmp_path,
+        """
+import gdsfactory as gf
+import gdsfactory.component_functions as cf
+from gdsfactory.routing.route_single import _factory
+
+gf.open_store("store")
+for name in ("straight", "bend_euler"):
+    implementation = getattr(cf, name)
+    public = getattr(gf.c, name)
+    assert _factory(implementation, name) is public
+    assert gf.get_cell(name) is public
+""",
+    )
+
+
 def test_internal_primitives_are_pinned(tmp_path: Path) -> None:
     (tmp_path / "drawing.py").write_text("""
 import gdsfactory as gf

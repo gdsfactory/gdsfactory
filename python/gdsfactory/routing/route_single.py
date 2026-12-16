@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 
 import gdsfactory as gf
 from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence, mirrors
-from gdsfactory._params import _param
+from gdsfactory._params import _cell_builder, _param
 from gdsfactory._resolve import (
     _definition,
     _resolve_cell_name,
@@ -86,8 +86,8 @@ def _factory(
 ) -> gt.ComponentFactory | gf.Component:
     """A cell spec as its factory wrapper: a name resolved, or a wrapper itself.
 
-    A bare (undecorated) callable is decorated on first use, so an undecorated
-    implementation can serve as a router's bend/straight.
+    SDK implementations already have a cell wrapper. Only a bare user
+    callable needs decorating on first use.
 
     """
     import functools
@@ -150,6 +150,11 @@ def _factory(
             if wrapper is None:
                 if not callable(spec):
                     raise TypeError("expected a cell factory")
+                name, builder = _cell_builder(spec)
+                if builder is None:
+                    raise ValueError(f"no cell factory named {name!r}")
+                if builder is not spec:
+                    return builder
                 wrapper = gf.cell(spec)
                 _BARE_FACTORIES[id(spec)] = wrapper
             return wrapper

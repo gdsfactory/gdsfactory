@@ -9238,6 +9238,8 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::resolve_model_name;
     #[pymodule_export]
+    use super::current::set_cell_resolver;
+    #[pymodule_export]
     use super::current::set_context_provider;
     #[pymodule_export]
     use super::current::set_current_session;

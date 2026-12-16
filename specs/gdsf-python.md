@@ -61,7 +61,8 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   editor's hover document both layers; the sub-cells a body builds are
   **parameters** — a keyword-only, default-less spec (a name or a callable)
   resolved with `gf.get_cell(part)(…)`, passed by the wrapper (its own parameter
-  of that name, else the literal name), so a body's child is a factory reference
+  of that name, a literal name for late binding, or the SDK callable for
+  a fixed implementation), so a body's child is a factory reference
   rather than a content address;
   they are generated from the implementations by a script in the development
   repository, which also checks them for staleness.
@@ -886,7 +887,9 @@ the module the reference's qualified name names (the reference is data).
   process=False)` searches stored factories; with `process=True` it searches
   the union of stored factories and live declarations, deduplicated by full
   name. For a short name `gf._resolve_cell_name` loads its lazy SDK export
-  first, then asks for the union even on a store hit. A successful short
+  first, then asks for the union even on a store hit. The extension uses
+  this same registered resolver for short cell references in serialized
+  settings without importing the Python package. A successful short
   lookup records the factory kind, requested name and winner in the build frame.
   A failed short lookup records the absence or ambiguity observed by
   the caller, not an intermediate miss before loading lazy categories:
@@ -1804,6 +1807,11 @@ gdsfactory's `backbone`/`start_port`/`end_port` names for `points`/`start`/`end`
 Its `length` is the spine's, in microns; `route_length` is the length
 gdsfactory's route reports (kfactory's area/width length in database units for
 a manhattan route, microns for `route_dubins` and `route_bundle_all_angle`).
+The edge-coupler loopbacks use the SDK Euler bend and straight factories;
+the loop mirror also uses the SDK straight. Routing and parameter encoding
+map an undecorated SDK implementation to its public cell wrapper. Only a
+bare user callable needs decorating: registering a second SDK cell during
+routing would change subsequent short-name lookups.
 The rectangular wire routers `route_single_electrical` and
 `route_bundle_electrical` take the profile layer and width from its first
 designated core, not a leading auxiliary band. Explicit single-wire layer

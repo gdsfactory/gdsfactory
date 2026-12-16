@@ -45,6 +45,25 @@ static CONTEXT_PROVIDER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 
 // The Python build driver owns the thread-local consumption stack. Register
 // its hook in the same direction as the context provider (no package imports).
+static CELL_RESOLVER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+
+#[pyfunction]
+pub(crate) fn set_cell_resolver(resolver: Py<PyAny>) {
+    *lock(&CELL_RESOLVER) = Some(resolver);
+}
+
+/// The Python boundary loads a matching lazy export before comparing
+/// declarations. Use the same path for a short name in serialized settings.
+fn short_cell_factory(py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
+    let resolver = lock(&CELL_RESOLVER)
+        .as_ref()
+        .map(|f| f.clone_ref(py))
+        .ok_or_else(|| PyValueError::new_err("no cell resolver registered"))?;
+    let qualified = resolver.call1(py, (name,))?.extract::<String>(py)?;
+    callable_named(py, &qualified, "cell")?
+        .ok_or_else(|| PyValueError::new_err(format!("unknown component {qualified:?}")))
+}
+
 static PROFILE_RESOLVER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 #[pyfunction]
 pub(crate) fn set_profile_resolver(resolver: Py<PyAny>) {
@@ -712,11 +731,9 @@ pub(crate) fn rehydrate<'py>(
         .extract()?;
     let params = rehydrate_params(py, dict)?;
     if !definition.contains(['.', '@']) {
-        let wrapper = py
-            .import("gdsfactory.pdk")?
-            .getattr("_resolve_factory")?
-            .call1((&definition,))?;
-        return wrapper.call((), Some(&params));
+        return short_cell_factory(py, &definition)?
+            .bind(py)
+            .call((), Some(&params));
     }
     if let Some(wrapper) = factory(py, &definition, Some("cell")) {
         return wrapper.bind(py).call((), Some(&params));
@@ -765,6 +782,9 @@ pub(crate) fn load_component(py: Python<'_>, name: &str) -> PyResult<Option<Comp
 /// A cell factory by name, called with no arguments: this process's wrapper,
 /// the store's resolution of the name, or the module the name names.
 pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
+    if !name.contains('.') {
+        return short_cell_factory(py, name)?.bind(py).call0();
+    }
     let qualified = resolve_cell_name(py, name, true, true)?.unwrap_or_else(|| name.to_owned());
     let wrapper = callable_named(py, &qualified, "cell")?
         .ok_or_else(|| PyValueError::new_err(format!("no cell factory named {name:?}")))?;

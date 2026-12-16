@@ -211,6 +211,32 @@ class _Default:
         return f"<default {name}{tail}>"
 
 
+def _cell_builder(func: Callable) -> tuple[str, Callable | None]:
+    """Use the declared wrapper for an SDK implementation, never a second cell.
+
+    Parameter encoding and routing must agree on the factory a callable
+    denotes. Import only its matching module if the wrapper is still lazy.
+    """
+    name = getattr(func, "cell_name", None)
+    if name is not None:
+        return name, func
+    name = f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
+    prefix = "gdsfactory.component_functions."
+    if not name.startswith(prefix):
+        return name, func
+    name = "gdsfactory.components." + name.removeprefix(prefix)
+    builder = _gdsf.factory(name, "cell")
+    if builder is None:
+        import importlib
+
+        module_name, _, attr = name.rpartition(".")
+        try:
+            builder = getattr(importlib.import_module(module_name), attr, None)
+        except ImportError:
+            builder = None
+    return name, builder
+
+
 @overload
 def _param(value: Component | CrossSection) -> dict[str, object]: ...
 
@@ -238,38 +264,13 @@ def _param(value: object) -> object:
             func = func.func
         if any(arg is not None for arg in getattr(value, "args", ())):
             return value
-        name = getattr(func, "cross_section_name", None) or getattr(
-            func, "cell_name", None
-        )
-        if name is None:
-            name = (
-                f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
-            )
-        # The `@gdsfactory.xsection` decorator marks the factory; the module name is
-        # not the tell (a project's cross-sections live in any module).
-        kind = (
-            "cross_section"
-            if getattr(func, "cross_section_name", None) is not None
-            else "cell"
-        )
-        # A generated wrapper defaults a cell dependency to the implementation
-        # function under `component_functions`, which carries no factory
-        # reference; name (and build through) the umbrella wrapper it mirrors.
-        builder = func
-        if kind == "cell" and name.startswith("gdsfactory.component_functions."):
-            name = (
-                "gdsfactory.components."
-                + name[len("gdsfactory.component_functions.") :]
-            )
-            builder = _gdsf.factory(name, "cell")
-            if builder is None:
-                import importlib
-
-                module_name, _, attr = name.rpartition(".")
-                try:
-                    builder = getattr(importlib.import_module(module_name), attr, None)
-                except Exception:
-                    builder = None
+        name = getattr(func, "cross_section_name", None)
+        if name is not None:
+            kind = "cross_section"
+            builder = func
+        else:
+            kind = "cell"
+            name, builder = _cell_builder(func)
         # Record the *built* reference: a cross-section factory expands its own
         # defaults when called, so a bare factory would otherwise round-trip as
         # the defaults it resolved to, and the two netlists would differ.
