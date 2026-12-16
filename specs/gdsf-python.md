@@ -1916,6 +1916,15 @@ references) raises gdsfactory's `GDS file has multiple top cells` `ValueError`.
 ...)` returns `{name: Component}` for the top cells only; a requested name that
 is not a top cell raises gdsfactory's `Unknown cellnames requested` `ValueError`.
 Both run each `post_process` callable on every returned component.
+
+The component readers (`gf.read_gds`, `Component.read` and the import
+helpers) reject GDS and OASIS files with a different physical database
+unit before exposing any component or running post-processing. Coordinates
+are integers on the active project grid; the readers neither change that
+grid nor rescale foreign coordinates. Use a project with matching
+`[tool.gdsfactory.units] dbu` or rescale the file before importing it.
+The GDS user-unit display convention does not change the physical grid.
+
 `rename_duplicated_cells` and `skip_new_cells` select KLayout's conflict
 resolution against cells already in the target layout; gdsfactory10 reads each file on
 its own, so they are dropped with a `GdsfDivergenceWarning`.
