@@ -200,7 +200,9 @@ def xsection(
                 found = session.lookup_cross_section(
                     qualified, code_hash, params, context
                 )
-                if found is None and _observe(session, qualified, params, source_file):
+                if found is None and _observe(
+                    session, qualified, params, source_file, context
+                ):
                     found = session.lookup_cross_section(
                         qualified, code_hash, params, context
                     )

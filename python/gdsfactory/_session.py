@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import importlib.machinery
 import os
+import sys
 import tempfile
 import typing
 from collections.abc import Callable, Iterator
@@ -88,25 +90,66 @@ def _frames() -> list[_Consumed]:
     return frames
 
 
+def _input_source(factory: str) -> str | None:
+    """Find a lazy dependency without executing its package or its body.
+
+    A stored relative path belongs to the *child's* project. The same path
+    under the caller can still exist after switching library installations.
+    Walk ordinary file-backed modules as the import path resolves them,
+    honoring packages already loaded. Unresolvable names are cache misses.
+    """
+    module = factory.rpartition(".")[0]
+    parts = module.split(".")
+    if not all(part.isidentifier() for part in parts):
+        return None
+    search = None
+    for i in range(len(parts)):
+        name = ".".join(parts[: i + 1])
+        if name in sys.modules:
+            loaded = sys.modules[name]
+            if loaded is None:
+                return None
+            source = vars(loaded).get("__file__")
+            search = vars(loaded).get("__path__")
+        else:
+            try:
+                spec = importlib.machinery.PathFinder.find_spec(name, search)
+            except (ImportError, KeyError, OSError):
+                # A nested namespace package can require its parent's
+                # live __path__. Importing it here would run user code.
+                return None
+            if spec is None or not isinstance(
+                spec.loader, importlib.machinery.SourceFileLoader
+            ):
+                return None
+            source = spec.origin
+            search = spec.submodule_search_locations
+        if i + 1 == len(parts):
+            return os.path.abspath(source) if source else None
+        if search is None:
+            return None
+    return None
+
+
 def _observe(
     session: Session,
     name: str,
     params: list[tuple[str, object]],
     source_file: str | None,
+    context: int,
 ) -> bool:
     """Observe the input revisions of `name`'s stored candidates that this
     process has not declared — a factory its body imports lazily, say — by
-    fingerprinting the source file each revision records.
+    fingerprinting the source selected by the current import path.
     Returns whether any was observed, so the lookup is worth repeating."""
     if not source_file:
         return False
-    root = _project_root(os.path.abspath(source_file))
     observed = False
-    for factory, fingerprint, source in session.unknown_inputs(name, params):
+    for factory, fingerprint, source in session.unknown_inputs(name, params, context):
         if not source:
             continue
-        path = os.path.abspath(os.path.join(root, *source.split("/")))
-        if os.path.isfile(path) and _fingerprint(path) == fingerprint:
+        path = _input_source(factory)
+        if path and os.path.isfile(path) and _fingerprint(path) == fingerprint:
             session.observe(factory, fingerprint)
             _observed[factory] = (path, fingerprint)
             observed = True
@@ -117,7 +160,11 @@ def _recheck_observed(session: Session) -> None:
     """Withdraw an observation whose source file has changed since: the
     revision it vouched for is no longer the code on disk."""
     for factory, (path, fingerprint) in list(_observed.items()):
-        current = _fingerprint(path) if os.path.isfile(path) else None
+        current = (
+            _fingerprint(path)
+            if _input_source(factory) == path and os.path.isfile(path)
+            else None
+        )
         if current != fingerprint:
             # Fingerprint 0 is no revision: the factory is unknown again.
             session.observe(factory, current or 0)
