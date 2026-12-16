@@ -154,7 +154,10 @@ evict or restore each other's objects. Only protected branch pushes save cache
 entries; wheel builds on `main` populate release-profile entries for all six
 targets, while PRs, merge groups, tags and manual runs read only. Post-merge
 pushes to `main` in the test, docs/benchmark and wheel-validation workflows use
-Blacksmith flex scheduling (`;scheduling=flex`).
+Blacksmith flex scheduling (`;scheduling=flex`). Every CI job runs on
+Blacksmith apart from the `x86_64-apple-darwin` wheel smoke test, which needs
+GitHub's `macos-15-intel` because Blacksmith's macOS runners are Apple Silicon
+only.
 
 Benchmark JSON publication and history sync remain on S3 (`BENCH_S3_PREFIX`):
 the `bench` job in `docs.yml` assumes the S3 writer role only on protected

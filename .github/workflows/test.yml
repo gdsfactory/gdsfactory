@@ -161,11 +161,10 @@ jobs:
   reports:
     if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')
     needs: [python, rust-coverage]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: read
-      code-quality: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -175,20 +174,6 @@ jobs:
         with:
           pattern: "{pytest-*,rust-coverage}"
           path: reports
-      - uses: actions/upload-code-coverage@v1
-        if: hashFiles('reports/pytest-Linux-3.12/coverage.xml') != ''
-        with:
-          file: reports/pytest-Linux-3.12/coverage.xml
-          language: Python
-          label: code-coverage/pytest
-          fail-on-error: false
-      - uses: actions/upload-code-coverage@v1
-        if: hashFiles('reports/rust-coverage/coverage.xml') != ''
-        with:
-          file: reports/rust-coverage/coverage.xml
-          language: Rust
-          label: code-coverage/llvm-cov
-          fail-on-error: false
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
@@ -204,7 +189,7 @@ jobs:
           directory: reports
 
   pre-commit:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -219,7 +204,7 @@ jobs:
   correctness:
     if: ${{ always() }}
     needs: [rust, python, pre-commit, docs-check]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       - name: Require every correctness job to pass
