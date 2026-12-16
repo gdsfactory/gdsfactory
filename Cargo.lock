@@ -921,6 +921,7 @@ dependencies = [
  "include_dir",
  "miniz_oxide 0.8.9",
  "roxmltree 0.20.0",
+ "rstar",
  "serde",
  "serde_json",
  "thiserror",

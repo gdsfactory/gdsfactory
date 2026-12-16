@@ -26,7 +26,14 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. `boolean::fix_spacing` indexes the merged contours' edges with an
+  R-tree, excluding the zero-width bridges used to serialize holes. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

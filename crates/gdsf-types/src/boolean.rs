@@ -13,6 +13,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+mod spacing;
+pub use spacing::fix_spacing;
+
 use crate::{Boundary, Element};
 use geo::algorithm::bool_ops::FillRule;
 use geo::algorithm::buffer::{Buffer, BufferStyle, LineJoin};

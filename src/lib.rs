@@ -1099,10 +1099,8 @@ impl Component {
         Ok(())
     }
 
-    /// gdsfactory's `Component.fix_spacing`: close gaps narrower than
-    /// `min_space` (microns) by a morphological **closing** — dilate by half the
-    /// space, then erode by it — rebaking the layer, which is
-    /// `over_under`'s arithmetic with a spacing's name.
+    /// Fill gaps between facing edges strictly closer than `min_space`
+    /// (microns). Check the snapped result before replacing any geometry.
     ///
     #[pyo3(signature = (layer, min_space, recursive = false))]
     fn fix_spacing(
@@ -1113,9 +1111,18 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         let key = resolve_layer(py, layer)?;
-        let half = Session::to_dbu(min_space) / 2.0;
+        if !min_space.is_finite() || min_space < 0.0 {
+            return Err(PyValueError::new_err(
+                "min_space must be finite and non-negative",
+            ));
+        }
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, half, -half, true);
+        let repaired =
+            gdsf_sdk::gdsf_types::boolean::fix_spacing(&rings, Session::to_dbu(min_space))
+                .map_err(PyValueError::new_err)?;
+        if recursive || repaired != rings {
+            self.inner.replace_region(key, &repaired);
+        }
         Ok(())
     }
 

@@ -497,7 +497,7 @@ The same machinery is exposed as a general **polygon algebra** for the viewer's
 (`Vec<[i32; 2]>` in database units), `Op { And, Or, Xor, Not }`, and
 `combine(a, b, op) -> Vec<Ring>`, `union_rings(rings)` and
 `buffer(rings, distance)` (`geo`'s `Buffer`; positive expands, negative shrinks,
-**rounded joins and caps**). Before offsetting, the buffer normalizes the
+with a miter join and a limit at 60°). Before offsetting, the buffer normalizes the
 input into real exterior and interior contours, so a zero-width hole bridge
 does not erode into a slit. Result holes use the usual bridged-ring encoding
 (with triangulation as a fallback), so they survive another operation and
@@ -507,6 +507,10 @@ extrude as prisms. The buffer is also a component op over a layer:
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+
+`Component::replace_region` replaces only a layer's boundaries and paths
+with supplied rings. Unlike removing the entire layer before rebaking,
+this leaves text on the same layer intact, as well as all references.
 
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Ring>` builds a region from

@@ -229,13 +229,19 @@ converts microns to database units and back, and holds no geometry logic:
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
   morphological closing (grow, then shrink) that welds a sub-`2·distance` gap
-  and drops a sub-`distance` feature. The joins are `geo`'s rounded ones;
+  and drops a sub-`distance` feature. The joins use `geo`'s limited miter;
   gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
   a corner other than the default, and the polygon set differs from
-  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
-  `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
-  `geo` buffer — a morphological opening and closing — and `trim(left, bottom,
-  right, top, flatten=False)` clips **every** layer to the box.
+  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` uses
+  a morphological opening. `fix_spacing(layer, min_space)` instead fills
+  gaps between opposing edges strictly closer than the grid-rounded
+  minimum. It leaves legal geometry untouched on a local no-op, preserves
+  labels and raises `ValueError` before editing on a non-finite or negative
+  minimum or if the grid repair fails to converge. With `recursive=True`
+  the merged result is written to the parent without changing the children.
+  The check is for facing edges in the native region, not a foundry rule
+  deck; snapped intersections on sloping edges can differ by grid slivers.
+  `trim(left, bottom, right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
   excludes: the
