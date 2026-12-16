@@ -183,38 +183,13 @@ pub struct Boundary {
     pub layer: i16,
     /// Datatype number.
     pub datatype: i16,
-    /// Flat coordinates `[x0, y0, x1, y1, ...]` in database units.
-    pub xy: Vec<i32>,
+    /// The filled exterior and its own interiors, never independent elements.
+    pub geometry: crate::Contours,
     /// Attached properties.
     pub props: Vec<Property>,
-    /// The exact points `xy` was rounded from, in database units and closed
-    /// like `xy`, when any of them is off grid (issue #29). A parent that
-    /// places the cell off grid rounds these, once, in its own frame. Valid
-    /// only while rounding them gives `xy`: a reader checks that
-    /// ([`Boundary::exact_points`]), so an edit to `xy` that left them behind
-    /// falls back to `xy`.
-    ///
-    pub exact: Option<Vec<[f64; 2]>>,
 }
 
 impl Boundary {
-    /// The exact points, when they are recorded and still round to `xy`.
-    #[must_use]
-    pub fn exact_points(&self) -> Option<&[[f64; 2]]> {
-        let exact = self.exact.as_deref()?;
-        let rounds = exact.len() * 2 == self.xy.len()
-            && exact
-                .iter()
-                .zip(self.xy.as_chunks::<2>().0)
-                .all(|(point, xy)| {
-                    // The grid snap: round half away from zero, as `on_grid`.
-                    #[allow(clippy::cast_possible_truncation)]
-                    let snap = |value: f64| value.round() as i32;
-                    snap(point[0]) == xy[0] && snap(point[1]) == xy[1]
-                });
-        rounds.then_some(exact)
-    }
-
     /// The layer/datatype key.
     #[must_use]
     pub const fn layer_key(&self) -> LayerKey {

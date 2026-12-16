@@ -54,6 +54,43 @@ fn round_trip(cell: &Cell) -> Cell {
     decode_cell(cell.id, &bytes).expect("decode")
 }
 
+#[test]
+fn contour_ownership_and_exact_interiors_round_trip() {
+    let mut cell = Cell {
+        id: gdsf_types::CellId::new(0),
+        name: "perforated".into(),
+        timestamps: [0; 12],
+        elements: vec![],
+        ports: Vec::new(),
+        info: Default::default(),
+        bbox: gdsf_types::Bbox::EMPTY,
+    };
+    let square = |x: f64, r: f64| vec![[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]];
+    for contours in [
+        vec![square(0., 10.), square(-4., 2.25), square(4., 1.)],
+        vec![square(4., 0.5)],
+    ] {
+        cell.elements.push(Element::Boundary(Boundary {
+            elflags: Some(3),
+            plex: Some(42),
+            layer: 1,
+            datatype: 2,
+            geometry: gdsf_types::Contours::checked(contours).unwrap(),
+            props: vec![Property {
+                attr: 7,
+                value: "preserved".into(),
+            }],
+        }));
+    }
+    assert_eq!(round_trip(&cell), cell);
+    let mut bytes = encode_cell(&cell);
+    for length in 0..bytes.len() {
+        assert!(decode_cell(cell.id, &bytes[..length]).is_err());
+    }
+    bytes.push(0);
+    assert!(decode_cell(cell.id, &bytes).is_err());
+}
+
 fn gds_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/gdsfactory-test-data/gds")
 }
@@ -105,12 +142,11 @@ fn round_trips_every_element_kind_and_optional_field() {
         timestamps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         elements: vec![
             Element::Boundary(Boundary {
-                exact: None,
                 elflags: Some(0x8000),
                 plex: Some(42),
                 layer: 3,
                 datatype: 7,
-                xy: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+                geometry: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0].into(),
                 props: vec![Property {
                     attr: 1,
                     value: "metal".to_owned(),

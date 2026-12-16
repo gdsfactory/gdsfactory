@@ -923,6 +923,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "postcard",
  "roxmltree 0.20.0",
+ "rstar",
  "serde",
  "serde_json",
  "thiserror",

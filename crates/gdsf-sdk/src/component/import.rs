@@ -14,7 +14,7 @@ use super::Component;
 use crate::{placed_names, Build, SdkError, Staged};
 
 /// The decoder's revision, independent of the caller's process.
-pub(crate) const REVISION: CodeHash = CodeHash(2);
+pub(crate) const REVISION: CodeHash = CodeHash(4);
 
 #[derive(Debug)]
 pub(super) struct ImportedLayout {
@@ -70,6 +70,7 @@ impl ImportedLayout {
         while let Some(i) = ready.pop() {
             let original = &originals[i];
             let mut cell = original.clone();
+            gdsf_types::boolean::resolve_import(&mut cell).map_err(SdkError::Polygon)?;
             let mut consumed = BTreeSet::new();
             for element in &mut cell.elements {
                 let name = match element {

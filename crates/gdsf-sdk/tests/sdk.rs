@@ -36,12 +36,11 @@ fn import_read_update_flow() {
     let version = txn
         .update_cell(MZI, |cell| {
             cell.elements.push(Element::Boundary(Boundary {
-                exact: None,
                 elflags: None,
                 plex: None,
                 layer: 99,
                 datatype: 0,
-                xy: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0],
+                geometry: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0].into(),
                 props: vec![],
             }));
         })
@@ -1196,7 +1195,14 @@ fn two_taps_materialize_the_junction_to_junction_edge_and_union_the_net() {
         1,
         "the branches and trunk form one polygon region"
     );
-    let points: Vec<_> = polygons[0].xy.as_chunks::<2>().0.iter().collect();
+    let points: Vec<_> = polygons[0]
+        .geometry
+        .exterior()
+        .xy
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .collect();
     let area2: i64 = points
         .iter()
         .zip(points.iter().cycle().skip(1))
@@ -1409,6 +1415,8 @@ fn a_builtin_route_necks_to_the_narrowest_core() {
         .filter_map(|element| match element {
             Element::Boundary(boundary) => {
                 let ys: Vec<i32> = boundary
+                    .geometry
+                    .exterior()
                     .xy
                     .as_chunks::<2>()
                     .0
@@ -1580,12 +1588,11 @@ fn project_export_cell_gds_is_one_top_cell_with_its_ports() {
 
     let rectangle = |layer: i16| {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype: 0,
-            xy: vec![0, 0, 4000, 0, 4000, 1000, 0, 1000, 0, 0],
+            geometry: vec![0, 0, 4000, 0, 4000, 1000, 0, 1000, 0, 0].into(),
             props: vec![],
         })
     };
@@ -1740,12 +1747,11 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         name: cell_name(child_name, provenance.cell_key()),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![0, -5, 100, -5, 100, 5, 0, 5, 0, -5],
+            geometry: vec![0, -5, 100, -5, 100, 5, 0, 5, 0, -5].into(),
             props: Vec::new(),
         })],
         ports: vec![

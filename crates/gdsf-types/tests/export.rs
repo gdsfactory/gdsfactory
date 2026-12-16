@@ -87,12 +87,11 @@ fn an_oversized_polygon_is_fractured_to_fit_the_record_limit() {
         name: "disk".to_owned(),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy,
+            geometry: xy.into(),
             props: props.clone(),
         })],
         ports: Vec::new(),
@@ -120,15 +119,19 @@ fn an_oversized_polygon_is_fractured_to_fit_the_record_limit() {
 
     assert!(pieces.len() > 1, "{} pieces", pieces.len());
     for piece in &pieces {
-        assert!(piece.xy.len() / 2 <= 8190, "{} points", piece.xy.len() / 2);
+        assert!(
+            piece.geometry.exterior().xy.len() / 2 <= 8190,
+            "{} points",
+            piece.geometry.exterior().xy.len() / 2
+        );
         assert_eq!((piece.layer, piece.datatype), (1, 0));
         assert_eq!(piece.props, props);
     }
-    // The pieces tile the disk: their areas add up to its own, give or take the
-    // rounding of each cut's crossings onto the 1 nm grid (well under 1 µm²).
-    let total: i128 = pieces.iter().map(|piece| area2(&piece.xy)).sum();
-    assert!(
-        (total - original).abs() < 2_000_000,
-        "pieces cover {total}, the disk {original} (twice the area, nm²)"
-    );
+    // Even when a cut falls between grid points, the pieces must tile the
+    // disk exactly. Matching area alone is not the writer's certificate.
+    let total: i128 = pieces
+        .iter()
+        .map(|piece| area2(&piece.geometry.exterior().xy))
+        .sum();
+    assert_eq!(total, original);
 }

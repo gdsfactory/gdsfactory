@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Never, TypedDict, TypeGuard, Unpack, cast
+from typing import TYPE_CHECKING, NamedTuple, Never, TypedDict, TypeGuard, Unpack, cast
 
 from gdsfactory import _gdsf, _progress, kdb
 from gdsfactory._gdsf import Component, Port, read_gds, read_top_cell
@@ -239,7 +239,29 @@ def _dbu_points(points: Sequence[object]) -> TypeGuard[Sequence[kdb.Point]]:
     return True
 
 
-def _component_add_polygon(self: Component, points: object, layer: object) -> None:
+class PolygonContours(NamedTuple):
+    """One exterior and its own holes, as closed contours in microns."""
+
+    exterior: tuple[tuple[float, float], ...]
+    holes: tuple[tuple[tuple[float, float], ...], ...]
+
+
+def _component_polygon_contours(
+    self: Component, layer: gt.LayerSpec | int, *, exact: bool = False
+) -> list[PolygonContours]:
+    """Return immutable snapshots of local polygons and stroked paths, without merging.
+
+    Use exact=True for unrounded coordinates. Flatten a copy for child geometry.
+    """
+    return [
+        PolygonContours(tuple(shell), tuple(tuple(h) for h in holes))
+        for shell, *holes in self._polygon_contours(layer, exact=exact)
+    ]
+
+
+def _component_add_polygon(
+    self: Component, points: object, layer: object, *, holes: Sequence[object] = ()
+) -> None:
     """Draw (points, layer) or (layer, points). Only kdb integer geometry uses DBU."""
     # Dispatch before NumPy erases the point types. An ordinary layer pair
     # contains two integers, never pairs of coordinates.
@@ -248,6 +270,23 @@ def _component_add_polygon(self: Component, points: object, layer: object) -> No
     ):
         points, layer = layer, points
 
+    if len(holes):
+        import numpy as np
+
+        contours = [points, *holes]
+        tags = [isinstance(r, (list, tuple)) and _dbu_points(r) for r in contours]
+        if any(tags) and not all(tags):
+            raise ValueError("cannot mix DBU and micron points in one polygon")
+        runs = []
+        for i, contour in enumerate(contours):
+            array = np.asarray(contour, dtype=float)
+            if array.ndim != 2 or array.shape[1] != 2:
+                raise ValueError(f"polygon contour {i} must have shape (n, 2)")
+            if tags[0]:
+                array = array * self.kcl.to_um(1)
+            runs.append([tuple(p) for p in array.tolist()])
+        self._add_contours(cast("gt.LayerSpec | int", layer), runs)
+        return
     if isinstance(points, (list, tuple)) and _dbu_points(points):
         to_um = self.kcl.to_um
         points = [(to_um(x), to_um(y)) for x, y in points]
@@ -371,6 +410,9 @@ def _component_to_3d(self: Component) -> trimesh.Scene:
 if not TYPE_CHECKING:
     Component.add_rectangle = _component_add_rectangle
     Component.add_polygon = _component_add_polygon
+
+
+Component.polygon_contours = _component_polygon_contours
 
 Component.add_port = _component_add_port
 Component.fill = _component_fill

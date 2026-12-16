@@ -17,6 +17,8 @@ pub mod boolean;
 pub mod bus;
 pub mod check;
 pub mod circuit;
+mod contours;
+pub use contours::{Contour, Contours};
 pub mod conventions;
 pub mod cross_section;
 mod profile;

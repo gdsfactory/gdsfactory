@@ -68,6 +68,13 @@ c.add_polygon((2, 0), gf.kdb.Polygon([(0, 0), (1000, 0), (0, 500)]))
 assert c.area((1, 0)) == c.area((2, 0)) == 1.0
 assert (1.0, 1.0) in c.polygons((1, 0))[0]
 assert (2.0, 0.0) in c.polygons((2, 0))[0]
+shell = gf.kdb.Polygon([(0,0), (1000,0), (1000,1000), (0,1000)])
+hole = gf.kdb.Polygon([(250,250), (750,250), (750,750), (250,750)])
+c.add_polygon(shell, (3,0), holes=[hole])
+assert c.area((3,0)) == 3.0
+frame, = c.polygon_contours((3,0))
+assert (2.0, 2.0) in frame.exterior
+assert (1.5, 1.5) in frame.holes[0]
 """,
     )
     assert result.returncode == 0, result.stderr
