@@ -1165,7 +1165,8 @@ pub struct Provenance {
     pub params: Params,
     /// The definition's code hash at the time.
     pub code_hash: CodeHash,
-    /// The content keys of the cells this one depends on, at realization time.
+    /// Content keys of dependencies at realization time, including any
+    /// extra revision or external file keys projected from an artifact.
     pub dependencies: Vec<CellKey>,
     /// The process it was realized in.
     ///

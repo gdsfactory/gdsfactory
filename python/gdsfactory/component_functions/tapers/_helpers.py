@@ -22,9 +22,11 @@ def _resolve(cross_section: gf.cross_section.CrossSectionSpec) -> gf.CrossSectio
 def core(
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> tuple[tuple[int, int], float]:
-    """A profile's core: its first band's layer and width."""
-    layer, low, high = _resolve(cross_section).bands()[0]
-    return layer, high - low
+    """The first designated core's layer and width, not an auxiliary band."""
+    xs = _resolve(cross_section)
+    if xs.layer is None:
+        raise ValueError("the cross-section has no core band")
+    return xs.layer, xs.width
 
 
 def profile(

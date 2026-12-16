@@ -43,7 +43,10 @@ manylinux2014 (glibc 2.17), rather than hiding Cargo inside a container
 without the host's mbx shim. Both macOS wheels build on Apple Silicon.
 Each native wheel is tested on its target architecture with Python 3.12 and 3.14;
 Intel smoke tests run on GitHub's `macos-15-intel`. `BLACKSMITH_MACOS=true`
-selects Blacksmith for Apple Silicon smoke tests as well.
+selects Blacksmith for Apple Silicon smoke tests as well. Pull requests build
+and smoke-test only the Linux x86_64 wheel with Python 3.12, and skip the
+Pyodide wheel and the six-wheel check; the `verify` job chooses the matrices.
+A newer push cancels an older PR or `main` run, never a tag run.
 `scripts/smoke_wheel.py` creates a fresh temporary venv outside the checkout,
 installs exactly the downloaded wheel and its runtime dependencies, runs
 `pip check`, and checks package location, installed/runtime versions, and a
@@ -143,12 +146,17 @@ label/build configuration together, then rebuild the combined site. Normal
 v10 documentation updates do not move the v9 pin.
 
 Rust compilation in the test, release, benchmark and docs workflows uses
-Blacksmith runners and the mbx Cargo shim. Only protected branch pushes can
-write the S3 cache. Wheel builds on `main` populate release-profile entries
-for all six targets; PRs, merge groups, tags and manual runs read only.
-Without cache configuration or OIDC the build runs uncached.
+Blacksmith runners and the mbx Cargo shim backed by the Actions cache
+(`backend: github`, `github-cache-mode: objects`, `isolate-objects-cache: true`),
+which Blacksmith serves from its colocated cache with no S3 egress. Each build
+family passes a `scope` into `cache-generation` so unrelated targets do not
+evict or restore each other's objects. Only protected branch pushes save cache
+entries; wheel builds on `main` populate release-profile entries for all six
+targets, while PRs, merge groups, tags and manual runs read only. Post-merge
+pushes to `main` in the test, docs/benchmark and wheel-validation workflows use
+Blacksmith flex scheduling (`;scheduling=flex`).
 
-The S3 cache action exposes `can_publish` only after successfully assuming
-the writer role on a protected-branch push. Benchmark uploads additionally
-require `main` and a configured benchmark prefix. Manual runs and tags use
-the reader role and cannot publish records or overwrite `latest.json`.
+Benchmark JSON publication and history sync remain on S3 (`BENCH_S3_PREFIX`):
+the `bench` job in `docs.yml` assumes the S3 writer role only on protected
+pushes to `main` after the benchmark completes, while `docs.yml`'s `build` job
+and `bench-gate.yml` assume the S3 reader role when OIDC is available.

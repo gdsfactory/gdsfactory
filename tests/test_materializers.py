@@ -12,12 +12,14 @@ from functools import partial
 
 import gdsfactory as gf
 import numpy as np
+import pytest
 from gdsfactory._materializers import (
     Spine,
     UnplacedError,
     chain,
     place,
     place_all,
+    place_bends,
     place_bends_at_corners,
     place_crossings,
     place_extrude,
@@ -296,6 +298,46 @@ def test_a_bend_that_does_not_fit_is_a_leftover_not_an_error() -> None:
     assert leftover == [spine]
     assert component.element_count() == 0
     assert len(list(component.insts)) == 0
+
+
+@pytest.mark.parametrize("fixed", [True, False])
+def test_wire_bend_pass_uses_both_port_positions(fixed: bool) -> None:
+    _open_store()
+    bend = gf.c.wire_corner()
+    xs = bend.ports["e1"].cross_section
+    c = gf.Component()
+    place_turns = (
+        partial(place_bends_at_corners, bend=bend)
+        if fixed
+        else partial(place_bends, bend=lambda turn: bend)
+    )
+    # Two 5 um tangents share the middle leg. A late overlap must
+    # decline the entire spine, not leave the first corner behind.
+    tight = Spine([(0, 0), (20, 0), (20, 9), (40, 9)], xs, xs)
+    assert place_turns(c, tight, in_port="e1", out_port="e2") == [tight]
+    assert not list(c.insts)
+
+    exact = Spine([(0, 0), (20, 0), (20, 10), (40, 10)], xs, xs)
+    first, last = place_turns(c, exact, in_port="e1", out_port="e2")
+    left, right = c.insts
+    assert first.end.center == left.ports["e1"].center == (15, 0)
+    assert left.ports["e2"].center == right.ports["e1"].center == (20, 5)
+    assert last.start.center == right.ports["e2"].center == (25, 10)
+
+
+@pytest.mark.parametrize("fixed", [True, False])
+def test_bend_pass_rejects_wrong_exit_heading(fixed: bool) -> None:
+    _open_store()
+    bend = gf.c.bend_euler(angle=45)
+    xs = bend.ports["o1"].cross_section
+    spine = Spine([(0, 0), (20, 0), (20, 20)], xs, xs)
+    c = gf.Component()
+    with pytest.raises(ValueError, match="turn"):
+        if fixed:
+            place_bends_at_corners(c, spine, bend)
+        else:
+            place_bends(c, spine, lambda turn: bend)
+    assert not list(c.insts)
 
 
 def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
