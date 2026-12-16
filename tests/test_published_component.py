@@ -98,7 +98,9 @@ def test_copy_of_cache_hit_has_editable_circuit() -> None:
         assert list(source.insts.keys()) == ["track"]
 
 
-def test_views_obtained_while_building_do_not_bypass_publication(tmp_path: Path) -> None:
+def test_views_obtained_while_building_do_not_bypass_publication(
+    tmp_path: Path,
+) -> None:
     gf.open_store(str(tmp_path / "views"))
     c = gf.Component()
     ref = c.add_ref(gf.c.straight())
