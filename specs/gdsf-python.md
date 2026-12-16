@@ -432,9 +432,20 @@ converts microns to database units and back, and holds no geometry logic:
   name** (`<leaf>_<params>`, the parameterized
   spelling with no project prefix or key), `factory_name` is the qualified factory, `function_name` its
   leaf (or `None` for an anonymous cell) and `cell_name()` the store identity;
-  the three mean the same in the SDK. A stored
-  realization's `name` is read-only — an anonymous copy
-  (`Component.copy_anonymous()`) is the namable route.
+  the three mean the same in the SDK. A realization is read-only once
+  keyed, whether just built, returned from cache or read from the store.
+  Writes through instances, instance collections and live info views
+  check their owner at mutation time too. Use `copy()`, `dup()` or
+  `copy_anonymous()` to edit a detached value. These preserve the layout,
+  hierarchy, ports and info but not the key, factory reference, revision
+  or settings. The original remains a dependency. Mutable Python `routes`
+  reports belong to the builder, not the stored artifact; a published
+  component and its copies expose an empty report on both misses and hits.
+  Returning another
+  factory's result from a cell detaches it before naming or post-processing.
+  `route_fiber_array` leaves its caller's builder editable; the two-pass
+  pad and fiber helpers realize the completed intermediate row as a cell
+  with the row's content-addressed component as its parameter.
 - `get_circuit()` — the circuit the component built, as a dict in the
   `CircuitFile` shape. `add_ref`
   records an instance from the child's reference; both reference ports and
@@ -466,7 +477,8 @@ converts microns to database units and back, and holds no geometry logic:
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
   `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
-  and writes go to the component; a nested map or list is itself a live view, so
+  and writes go to the component; lists read as plain copies and a nested
+  map is itself a live view, so
   `c.info["a"]["b"] = 1` sticks. A value is a null, bool, number, string, list
   or dict of those; anything else is a `TypeError`, and a non-finite float is a
   `ValueError`.

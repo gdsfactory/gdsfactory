@@ -1144,11 +1144,88 @@ impl Component {
         &self.elements
     }
 
+    /// An editable value derived from this component. The original artifact
+    /// remains an input, not the identity or callable reference of the copy.
+    #[must_use]
+    pub fn detached_copy(&self) -> Self {
+        let mut copy = self.clone();
+        if self.key != 0 {
+            copy.dependencies.push(self.key);
+        }
+        copy.name = self.name().to_owned();
+        copy.key = 0;
+        copy.display = None;
+        copy.reference = None;
+        copy.revision = 0;
+        copy.resume_recording();
+        copy
+    }
+
+    /// A hit normally projects its frozen circuit. When copying a layout
+    /// recording, restore the child references and terminal links so new
+    /// edits (including renames) are visible to the circuit too. A separately
+    /// authored schematic need not correspond to the placed instances: do
+    /// not reinterpret it as a layout recording.
+    fn resume_recording(&mut self) {
+        let Some(recorded) = &self.adopted else {
+            return;
+        };
+        let module = &recorded.module;
+        let ids: HashMap<_, _> = self.instances().into_iter().collect();
+        if ids.len() != module.body.instances.len()
+            || ids.len() != self.placed.len()
+            || recorded.derived_from.is_some()
+        {
+            return;
+        }
+        let mut references = Vec::new();
+        for instance in &module.body.instances {
+            let (Some(&id), Some(factory)) = (
+                ids.get(&instance.name),
+                recorded.names.get(&instance.definition),
+            ) else {
+                return;
+            };
+            references.push((id, Reference::new(factory.clone(), instance.params.clone())));
+        }
+        let mut links = Vec::new();
+        for net in &module.body.nets {
+            let mut first: Option<Remote> = None;
+            for terminal in &net.terminals {
+                let remote = match terminal {
+                    Terminal::Interface(name) => Remote::Interface(name.clone()),
+                    Terminal::Port { instance, port } => {
+                        let Some(&id) = ids.get(instance) else {
+                            return;
+                        };
+                        Remote::Instance(id, port.clone())
+                    }
+                    _ => return,
+                };
+                if let Some(start) = &first {
+                    links.push((start.clone(), remote));
+                } else {
+                    first = Some(remote);
+                }
+            }
+        }
+        self.adopted = None;
+        for (id, reference) in references {
+            self.placed[id.0].child.reference = Some(reference);
+        }
+        // Closed nets do not distinguish routes from abutments. Preserve
+        // recorded connectivity without assuming the two ends coincide.
+        for (first, other) in links {
+            self.record_route_connect(first, other);
+        }
+    }
+
     /// A copy with only the elements on `layers`.
     ///
     #[must_use]
     pub fn extract(&self, layers: &[(i16, i16)]) -> Component {
-        let mut component = self.clone();
+        let mut component = self.detached_copy();
+        component.changed();
         component
             .elements
             .retain(|element| element_layer(element).is_some_and(|layer| layers.contains(&layer)));
@@ -1266,10 +1343,8 @@ impl Component {
             }
         }
         self.placed = placed;
-        // Every reference now names a copy, which has no store identity, so a
-        // key it used to depend on is no longer a dependency.
-        //
-        self.dependencies.clear();
+        // Like flattening, editing through copies still consumes the
+        // original realizations whose geometry is baked into the result.
         self.changed();
         Ok(())
     }
@@ -1812,6 +1887,9 @@ impl Component {
                 .or_insert_with(|| child_cell.clone());
         }
         let sname = if child.key == 0 {
+            // No artifact for the intermediate copy: pass its dependencies
+            // through to the parent that will actually be staged.
+            self.dependencies.extend_from_slice(child.dependency_keys());
             let cell = child.to_cell();
             // A child that is already its own content address keeps it: a second
             // addressing would append the hash again, and a round trip carries

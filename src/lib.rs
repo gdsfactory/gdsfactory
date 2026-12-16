@@ -297,6 +297,17 @@ struct Component {
 }
 
 impl Component {
+    // Check the owner at the time of the write: an instance or an info
+    // view may have escaped while the component was still being built.
+    fn require_editable(&self) -> PyResult<()> {
+        if self.inner.key() != 0 {
+            return Err(PyValueError::new_err(
+                "a realized component is read-only; call copy() or dup() before editing",
+            ));
+        }
+        Ok(())
+    }
+
     fn to_cell(&self) -> Cell {
         self.inner.to_cell()
     }
@@ -410,8 +421,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_store_path(&mut self, path: Option<String>) {
+    fn set_store_path(&mut self, path: Option<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.store_path = path;
+        Ok(())
     }
 
     #[getter]
@@ -445,8 +458,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_routes(&mut self, routes: Py<pyo3::PyAny>) {
+    fn set_routes(&mut self, routes: Py<pyo3::PyAny>) -> PyResult<()> {
+        self.require_editable()?;
         self.routes = Some(std::sync::Arc::new(routes));
+        Ok(())
     }
 
     /// The qualified factory this component was realized from, or the raw name
@@ -461,15 +476,19 @@ impl Component {
     /// result). Not a user rename.
     ///
     #[setter]
-    fn set_factory_name(&mut self, name: String) {
+    fn set_factory_name(&mut self, name: String) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_name(name);
+        Ok(())
     }
 
     /// Sets the gdsfactory name.
     ///
     #[setter]
-    fn set_display_name(&mut self, display: Option<String>) {
+    fn set_display_name(&mut self, display: Option<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_display_name(display);
+        Ok(())
     }
 
     #[getter]
@@ -486,8 +505,16 @@ impl Component {
     }
 
     #[setter]
-    fn set_key(&mut self, key: u64) {
+    fn set_key(&mut self, key: u64) -> PyResult<()> {
+        self.require_editable()?;
+        // The Python-only route reports can hold mutable arrays and
+        // handles into the builder. They are not part of the artifact
+        // and are absent on a cache hit; don't retain them on a miss.
+        if key != 0 {
+            self.routes = None;
+        }
         self.inner.set_key(key);
+        Ok(())
     }
 
     /// The content-addressed cell name, `name$<key>`.
@@ -512,14 +539,18 @@ impl Component {
     }
 
     #[setter]
-    fn set_reference(&mut self, value: Option<ReferenceInput>) {
+    fn set_reference(&mut self, value: Option<ReferenceInput>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner
             .set_reference(value.map(ReferenceInput::into_reference));
+        Ok(())
     }
 
     /// Declares the circuit this cell realizes, for `@cell(schematic=…)`.
-    fn set_circuit_derived_from(&mut self, circuit: String) {
+    fn set_circuit_derived_from(&mut self, circuit: String) -> PyResult<()> {
+        self.require_editable()?;
         self.derived_from = Some(Reference::new(circuit, Params::new()));
+        Ok(())
     }
 
     /// The recorded circuit as a dict: the `CircuitFile` JSON form, derived
@@ -676,8 +707,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_revision(&mut self, revision: u64) {
+    fn set_revision(&mut self, revision: u64) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_revision(revision);
+        Ok(())
     }
 
     fn element_count(&self) -> usize {
@@ -900,8 +933,8 @@ impl Component {
     /// gdsfactory's `Component.copy`: an independent copy of the component.
     fn copy(&self) -> Component {
         Component {
-            inner: self.inner.clone(),
-            settings: self.settings.clone(),
+            inner: self.inner.detached_copy(),
+            settings: Params::new(),
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
@@ -921,15 +954,10 @@ impl Component {
 
     /// A detached, anonymous copy: the same geometry with no
     /// store identity, so its `.name` may be set. The route for naming a
-    /// realized component's copy; `copy`/`dup` keep the identity.
+    /// realized component's copy; equivalent to `copy` and `dup`.
     ///
     fn copy_anonymous(&self) -> Component {
-        let mut copy = self.copy();
-        let name = copy.inner.name().to_owned();
-        copy.inner.set_key(0);
-        copy.inner.set_display_name(None);
-        copy.inner.set_name(name);
-        copy
+        self.copy()
     }
 
     /// gdsfactory's `Component.called_cells`: the distinct child cells this
@@ -960,7 +988,7 @@ impl Component {
         let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         Ok(Component {
             inner: flat.extract(&wanted),
-            settings: self.settings.clone(),
+            settings: Params::new(),
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
@@ -978,6 +1006,7 @@ impl Component {
         layers: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let wanted = resolve_layers(py, layers)?;
         self.inner.remove_layers(&wanted);
         if recursive {
@@ -999,6 +1028,7 @@ impl Component {
         layers_mapping: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let mapping = resolve_layer_mapping(py, layers_mapping)?;
         self.inner.remap_layers(&mapping);
         if recursive {
@@ -1019,6 +1049,7 @@ impl Component {
         layers_mapping: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let mapping = resolve_layer_mapping(py, layers_mapping)?;
         self.inner.copy_layers(&mapping);
         if recursive {
@@ -1045,6 +1076,7 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         warn_ignored_corner_mode(py, corner_mode)?;
         if flatten {
             self.inner = flatten_copy(py, &self.inner, true)?;
@@ -1071,6 +1103,7 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         warn_ignored_corner_mode(py, corner_mode)?;
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
@@ -1093,6 +1126,7 @@ impl Component {
         min_width: f64,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let key = resolve_layer(py, layer)?;
         let half = Session::to_dbu(min_width) / 2.0;
         let rings = region_rings(py, self, key, recursive)?;
@@ -1113,6 +1147,7 @@ impl Component {
         min_space: f64,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let key = resolve_layer(py, layer)?;
         let half = Session::to_dbu(min_space) / 2.0;
         let rings = region_rings(py, self, key, recursive)?;
@@ -1134,6 +1169,7 @@ impl Component {
         top: f64,
         flatten: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let min = [Session::to_dbu(left) as i32, Session::to_dbu(bottom) as i32];
         let max = [Session::to_dbu(right) as i32, Session::to_dbu(top) as i32];
         gdsf_sdk::boolean::clip(&mut self.inner, min, max);
@@ -1188,6 +1224,7 @@ impl Component {
         tile_border: Option<(f64, f64)>,
         multi: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let _ = (n_threads, tile_size, tile_border, multi);
         refuse_regions(fill_regions, "fill_regions")?;
         refuse_regions(exclude_regions, "exclude_regions")?;
@@ -1351,6 +1388,7 @@ impl Component {
     ///
     #[pyo3(signature = (merge = false))]
     fn flatten(slf: Bound<'_, Self>, py: Python<'_>, merge: bool) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let session = slf.borrow().origin_session(py);
         let Some(session) = session else {
             // No store open: flatten from the component's remembered cells, so a
@@ -1394,6 +1432,7 @@ impl Component {
         reference: Py<Instance>,
         levels: i64,
     ) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         if levels < 0 {
             return Err(PyValueError::new_err("absorb: levels must not be negative"));
         }
@@ -1442,6 +1481,7 @@ impl Component {
     ///
     #[pyo3(signature = (keep_exact = false))]
     fn flatten_to_grid(slf: Bound<'_, Self>, py: Python<'_>, keep_exact: bool) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let session = slf.borrow().origin_session(py);
         let Some(session) = session else {
             return Err(PyRuntimeError::new_err(
@@ -1479,8 +1519,10 @@ impl Component {
 
     /// Sets the frozen `settings` view (called by the `@cell` wrapper once it
     /// knows the canonical call).
-    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) {
+    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) -> PyResult<()> {
+        self.require_editable()?;
         self.settings = params_from(params);
+        Ok(())
     }
 
     /// gdsfactory's `Component.to_dict(with_ports=False, *, exclude_none=True)`:
@@ -1533,8 +1575,10 @@ impl Component {
 
     /// gdsfactory's `copy_child_info`: copies `child`'s `info` into this
     /// component.
-    fn copy_child_info(&mut self, child: PyRef<Component>) {
+    fn copy_child_info(&mut self, child: PyRef<Component>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.copy_child_info(&child.inner);
+        Ok(())
     }
 
     /// A port by name: `component["o1"]` (gdsfactory's `Component.__getitem__`).
@@ -1751,6 +1795,7 @@ impl Component {
 
     /// A rectangle between two corners, in microns.
     fn add_rectangle(&mut self, layer: Layer, x0: f64, y0: f64, x1: f64, y1: f64) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let from = dbu_point("rectangle corner", (x0, y0))?;
         let to = dbu_point("rectangle corner", (x1, y1))?;
@@ -1766,6 +1811,7 @@ impl Component {
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
         layer: Layer,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         // Off-grid points are kept exact too, so a parent that places this
         // component off grid rounds them once, in its frame (issue #29).
@@ -1793,6 +1839,7 @@ impl Component {
         width: f64,
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let width = dbu_of("path width", width)?;
         let points = dbu_points("path point", points)?;
@@ -1812,6 +1859,7 @@ impl Component {
         text: Option<String>,
         position: Option<(f64, f64)>,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let (x, y) = position.unwrap_or((x.unwrap_or(0.0), y.unwrap_or(0.0)));
         let origin = dbu_point("label position", (x, y))?;
@@ -1824,6 +1872,7 @@ impl Component {
     /// connection point.
     ///
     fn add_pin(&mut self, name: String, ports: Vec<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.add_pin(name, &ports).map_err(component_error)
     }
 
@@ -1836,6 +1885,7 @@ impl Component {
         ports: &Bound<'_, PyAny>,
         pin_type: Option<String>,
     ) -> PyResult<Pin> {
+        slf.borrow().require_editable()?;
         let mut names = Vec::new();
         let mut values = Vec::new();
         {
@@ -1897,6 +1947,7 @@ impl Component {
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PortView>> {
+        slf.borrow().require_editable()?;
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
         let copied = port.as_ref().map(|port| &port.inner);
@@ -2095,19 +2146,23 @@ impl Component {
 
     /// Set a port's `port_type` (`"optical"`, `"electrical"`, …), as gdsfactory's
     /// `Component.set_port_type`: through its domain and `info`.
-    fn set_port_type(&mut self, name: &str, port_type: &str) {
+    fn set_port_type(&mut self, name: &str, port_type: &str) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_type(name, port_type);
+        Ok(())
     }
 
     /// Set a port's physical domain (`"optical"`, `"electrical"` or
     /// `"unspecified"`).
     fn set_port_domain(&mut self, name: &str, domain: &str) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_domain(name, domain_from_py(domain)?);
         Ok(())
     }
 
     /// Replace a port's `info` metadata.
     fn set_port_info(&mut self, name: &str, info: &Bound<'_, PyAny>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_info(name, port_info_from_py(info)?);
         Ok(())
     }
@@ -2148,6 +2203,7 @@ impl Component {
         prefix: &str,
         suffix: &str,
     ) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let mut copies = Vec::new();
         let mut origins = Vec::new();
         for port in ports.try_iter()? {
@@ -2191,6 +2247,7 @@ impl Component {
         name: &str,
         ports: &Bound<'_, PyAny>,
     ) -> PyResult<Vec<String>> {
+        slf.borrow().require_editable()?;
         let mut copies = Vec::new();
         let mut origins = Vec::new();
         for port in ports.try_iter()? {
@@ -2237,6 +2294,7 @@ impl Component {
         port1: &Bound<'_, PyAny>,
         port2: &Bound<'_, PyAny>,
     ) -> PyResult<bool> {
+        slf.borrow().require_editable()?;
         let component_ptr = slf.as_ptr() as usize;
         let resolve = |value: &Bound<'_, PyAny>| -> Option<gdsf_sdk::Remote> {
             let view = value.cast::<PortView>().ok()?;
@@ -2266,8 +2324,10 @@ impl Component {
     }
 
     /// gdsfactory's `component.ports.clear()`: removes every port.
-    fn clear_ports(&mut self) {
+    fn clear_ports(&mut self) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.clear_ports();
+        Ok(())
     }
 
     /// Places `child` with its origin at `(x, y)` microns (the origin by
@@ -2292,6 +2352,7 @@ impl Component {
         row_pitch: f64,
         name: Option<String>,
     ) -> PyResult<Instance> {
+        slf.borrow().require_editable()?;
         // gdsfactory9's `add_ref(component, name)` puts the name second; gdsfactory10's
         // own positional form is `add_ref(component, x, y)`. A leading string
         // is the name.
@@ -2395,6 +2456,7 @@ impl Component {
         reflection: bool,
         mag: f64,
     ) -> PyResult<Instance> {
+        slf.borrow().require_editable()?;
         let placement = gdsf_sdk::Placement {
             angle,
             mirror: reflection,
@@ -2781,6 +2843,7 @@ impl InfoView {
         let value = info_from_py(value)?;
         let seg = path_seg(key)?;
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let PathSeg::Key(key) = seg else {
                 return Err(PyTypeError::new_err("info: a map is indexed by a string"));
@@ -2815,6 +2878,7 @@ impl InfoView {
     fn __delitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<()> {
         let seg = path_seg(key)?;
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let PathSeg::Key(key) = seg else {
                 return Err(PyTypeError::new_err("info: a map is indexed by a string"));
@@ -2897,6 +2961,7 @@ impl InfoView {
             }
         }
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let map = component.inner.info_mut();
             for (key, value) in pairs {
@@ -2921,6 +2986,7 @@ impl InfoView {
 
     fn clear(&self, py: Python<'_>) -> PyResult<()> {
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             component.inner.info_mut().clear();
             return Ok(());
@@ -3471,6 +3537,7 @@ impl Instances {
                 .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(name))?
         };
         let mut parent = self.parent.borrow_mut(py);
+        parent.require_editable()?;
         parent
             .inner
             .remove_instance(gdsf_sdk::InstanceId::from_index(index))
@@ -3790,6 +3857,7 @@ impl Instance {
         ) -> Result<T, gdsf_sdk::ComponentError>,
     ) -> PyResult<T> {
         let mut parent = self.parent.borrow_mut(py);
+        parent.require_editable()?;
         operation(&mut parent.inner, self.instance_id()).map_err(component_error)
     }
 
@@ -4953,6 +5021,7 @@ fn extrude<'py>(
     profiles: Option<(Py<PyAny>, Py<PyAny>)>,
     port_types: Option<std::collections::BTreeMap<String, String>>,
 ) -> PyResult<()> {
+    component.require_editable()?;
     let path = dbu_points("extrusion point", points)?;
     let ports = ports
         .as_ref()
@@ -6260,6 +6329,11 @@ impl Session {
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
         component.inner.set_key(id.0);
+        component.settings = hit.artifact.params;
+        component
+            .inner
+            .set_reference(Some(Reference::new(name, component.settings.clone())));
+        component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
         if let Ok(Some(display)) = self.display_name(id.0) {
@@ -6535,6 +6609,12 @@ impl Session {
             component
                 .inner
                 .resolve_instances(|child| self.load_cell(child));
+            // A detached copy matches recorded circuit terminals to these
+            // placed names, including unnamed instances with settings.
+            component.inner.resolve_display_names(|child| {
+                parse_store_cell_name(child)
+                    .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
+            });
             // The gdsfactory name of a realization: the store
             // has the parameters and the schema, so a cold read recomputes it.
             //
