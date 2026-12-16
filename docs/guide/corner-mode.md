@@ -3,25 +3,14 @@
 A polygon **offset** grows or shrinks a shape by a fixed distance: a *dilation*
 for a positive distance, an *erosion* for a negative one. Every corner of the
 original shape has to be met by the offset boundary, and how that meeting happens
-is the **corner mode** — it can round the corner, cut it flat, or meet it at an
-acute angle. gdsfactory9 exposes the choice as `CornerMode` (`diamond_limit`,
-`octagon_limit`, `square_limit`, `acute_limit`, `no_limit`) and a `corner_mode`
-argument on `Component.offset` and `Component.over_under`.
+is the **corner mode**. The shifted edges can meet at a sharp point or stop
+short, with a flat cut joining their ends.
 
-gdsfactory10 carries the same enum (`gf.typings.CornerMode`) and accepts the same
-argument, so gdsfactory9 code runs. But gdsfactory10's offset is `geo`'s buffer, whose
-joins are **rounded**: it does not implement five distinct corner geometries.
-Only the default, `square_limit` (`2`), is accepted silently. Asking for any
-other mode is **not honored** — gdsfactory10 warns and still offsets with the round
-corner.
-The mode is a compatibility argument, not a switch.
-
-What the modes were really used for was repairing design rules: a
-positive-then-negative offset welds gaps narrower than the minimum spacing, and a
-negative-then-positive one removes features narrower than the minimum width.
-gdsfactory10 names those two repairs directly as `fix_spacing` and `fix_width` — the same
-`geo` buffer, but an explicit contract. This page shows the offset family, the
-corner modes gdsfactory10 accepts and does not, and the named repairs.
+`Component.offset` and `Component.over_under` accept the five named
+`gf.typings.CornerMode` values and the additional integer mode 5.
+The choice limits how far each edge can extend in its own direction
+past the original vertex. It affects outward corners when growing and
+reentrant corners when shrinking.
 
 The blocks below run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
@@ -89,8 +78,8 @@ shrunk.bbox()
 
 `over_under(layer, distance)` is the morphological **closing**: grow by
 `distance`, then shrink by it. The two steps leave the outline roughly where it
-was but weld any gap narrower than `2·distance` and drop any feature narrower
-than `distance` — the shape of a minimum-spacing repair.
+was but can weld gaps up to twice the distance. This is not a guarantee
+that every gap now satisfies a spacing rule.
 
 ```gdsf
 closed = extreme_shape().copy()
@@ -104,11 +93,11 @@ closed.bbox()
 ```
 
 `fix_spacing(layer, min_space)` and `fix_width(layer, min_width)` are the two
-repairs by name, built from the same buffer. `fix_spacing` is the closing above;
-`fix_width` is the mirror **opening** — erode by half the width, then dilate by
-it — which leaves geometry at least `min_width` wide or removes it. Eroding a
-thin arm and growing it back does not restore it, so a large `min_width` sweeps
-the arms of the test shape away, while `fix_spacing` keeps the outline:
+named repairs. `fix_width` uses a morphological **opening** — erode by
+half the width, then dilate by it. Eroding a thin arm and growing it
+back does not restore it. Compare how the two operations affect the
+extents of the test shape, and check the result against the applicable
+design rules:
 
 ```gdsf
 narrow = extreme_shape().copy()
@@ -132,34 +121,33 @@ from gdsfactory.typings import CornerMode
 [(mode.name, int(mode)) for mode in CornerMode]
 ```
 
-The default `square_limit` is accepted without complaint. Any other mode warns
-that it is not honored, and gdsfactory10 offsets with the round corner regardless:
+Grow a 4 × 3 µm rectangle by 1 µm. All modes have the same bounding
+box, so compare the **areas** to see the cuts:
 
 ```gdsf
-import warnings
+def grown_area(mode):
+    shape = gf.Component()
+    shape.add_rectangle((64, 0), 0, 0, 4, 3)
+    shape.offset(layer=(64, 0), distance=1, corner_mode=mode)
+    return shape.area(layer=(64, 0))
 
-with warnings.catch_warnings(record=True) as caught:
-    warnings.simplefilter("always")
-    octagon = extreme_shape().copy()
-    octagon.offset(layer=(64, 0), distance=1, corner_mode=CornerMode.octagon_limit)
-
-str(caught[0].message)
+[(mode.name, grown_area(mode)) for mode in CornerMode]
 ```
 
-The mode cannot change the geometry, so two offsets that differ only in their
-mode produce the same polygon set — gdsfactory10 ignores the choice rather than lying
-about it:
+The default `square_limit` preserves right angles, giving a 6 × 5 µm
+rectangle. `diamond_limit` cuts off four right triangles of area 0.5 µm²
+each. `octagon_limit` lies between the two:
 
 ```gdsf
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    square = extreme_shape().copy()
-    square.offset(layer=(64, 0), distance=1, corner_mode=CornerMode.square_limit)
-    diamond = extreme_shape().copy()
-    diamond.offset(layer=(64, 0), distance=1, corner_mode=CornerMode.diamond_limit)
-
-square.polygons((64, 0)) == diamond.polygons((64, 0))
+assert grown_area(CornerMode.diamond_limit) == 28
+assert 28 < grown_area(CornerMode.octagon_limit) < 30
+assert grown_area(CornerMode.square_limit) == 30
 ```
+
+The larger limits matter at sharper tips. Despite its name, `no_limit`
+(mode 4) caps each extension at ten times the offset. Integer mode 5
+raises that cap to one hundred. See [region sizing and corner modes](../migration/divergences/region-joins.md)
+for the complete table and grid-rounding caveats.
 
 ## Clipping, and stacking results on layers
 
