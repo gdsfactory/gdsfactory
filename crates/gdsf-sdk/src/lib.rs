@@ -52,6 +52,9 @@ pub mod klayout_sync;
 mod materialization;
 mod placement;
 pub mod process;
+mod selection;
+use gdsf_types::NameBinding;
+pub use selection::{FactoryScope, LiveNames};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod python;
 pub use materialization::RouteMaterializationRequest;
@@ -219,6 +222,8 @@ pub enum RouteMaterialization {
 ///
 #[derive(Clone, Debug, PartialEq)]
 pub struct Current {
+    /// When supplied, replay short factory names against this host's namespace.
+    pub factory_scope: Option<FactoryScope>,
     /// The fingerprints the caller knows, by factory.
     pub revisions: Revisions,
     /// Whether a factory missing from `revisions` resolves to its latest
@@ -236,6 +241,7 @@ pub struct Current {
 impl Default for Current {
     fn default() -> Self {
         Current {
+            factory_scope: None,
             revisions: Revisions::new(),
             fallback_to_latest: true,
             schemas: BTreeMap::new(),
@@ -249,6 +255,7 @@ impl Current {
     #[must_use]
     pub fn declared(revisions: Revisions) -> Self {
         Current {
+            factory_scope: None,
             revisions,
             fallback_to_latest: false,
             schemas: BTreeMap::new(),
@@ -260,6 +267,7 @@ impl Current {
     #[must_use]
     pub fn over_latest(revisions: Revisions) -> Self {
         Current {
+            factory_scope: None,
             revisions,
             fallback_to_latest: true,
             schemas: BTreeMap::new(),
@@ -1395,13 +1403,7 @@ impl Session<'_> {
             }
             return Ok(out);
         }
-        for factory in self.inner.factories()? {
-            if is_kind(&factory) && gdsf_types::conventions::leaf(&factory.name) == name {
-                out.push(factory.name);
-            }
-        }
-        out.sort();
-        Ok(out)
+        Ok(self.inner.factories_named(kind, name)?)
     }
 
     /// One revision of a factory, by fingerprint.
@@ -1803,7 +1805,7 @@ impl Session<'_> {
         )
     }
 
-    /// Like [`Self::stage`], with the external inputs read by the body.
+    /// Like [`Self::stage`], with the name bindings and external inputs observed by the body.
     ///
     /// # Errors
     ///
@@ -3593,6 +3595,7 @@ impl Session<'_> {
 /// What resolution reads: a session's snapshot, or a write transaction's own
 /// view, so a transaction can stage and publish in one go.
 trait Reads {
+    fn factories_named(&self, kind: DefinitionKind, name: &str) -> Result<Vec<String>, DbError>;
     fn factory(&self, id: DefinitionId) -> Result<Option<FactoryRecord>, DbError>;
     fn revision(
         &self,
@@ -3607,6 +3610,13 @@ trait Reads {
 macro_rules! impl_reads {
     ($ty:ty) => {
         impl Reads for $ty {
+            fn factories_named(
+                &self,
+                kind: DefinitionKind,
+                name: &str,
+            ) -> Result<Vec<String>, DbError> {
+                <$ty>::factories_named(self, kind, name)
+            }
             fn factory(&self, id: DefinitionId) -> Result<Option<FactoryRecord>, DbError> {
                 <$ty>::factory(self, id)
             }
@@ -3652,6 +3662,8 @@ pub struct StageInputs<'a> {
     pub revisions: &'a [(DefinitionId, CodeHash)],
     /// Files fingerprinted from the bytes actually passed to the reader.
     pub files: &'a [FileInput],
+    /// Short names resolved during this call.
+    pub bindings: &'a [NameBinding],
 }
 
 fn file_is_current(input: &FileInput) -> bool {
@@ -3769,6 +3781,54 @@ impl<R: Reads> Resolver<'_, R> {
                 return Ok(false);
             }
         }
+        if let Some(scope) = &self.current.factory_scope {
+            for binding in &artifact.bindings {
+                let same = match binding {
+                    NameBinding::Cell { caller, target } => {
+                        let name = gdsf_types::conventions::leaf(target);
+                        let candidates = self
+                            .reads
+                            .factories_named(DefinitionKind::Primitive, name)?;
+                        scope.select(name, caller, candidates).as_ref() == Ok(target)
+                    }
+                    NameBinding::QualifiedCell { name, present } => {
+                        let leaf = gdsf_types::conventions::leaf(name);
+                        let live = scope
+                            .live
+                            .cells
+                            .get(leaf)
+                            .is_some_and(|cells| cells.contains(name));
+                        let found =
+                            live || self.reads.factory(definition_id(name))?.is_some_and(
+                                |record| {
+                                    record.kind == DefinitionKind::Primitive && record.name == *name
+                                },
+                            );
+                        found == *present
+                    }
+                    NameBinding::UnresolvedCell {
+                        caller,
+                        name,
+                        candidates,
+                    } => {
+                        let stored = self
+                            .reads
+                            .factories_named(DefinitionKind::Primitive, name)?;
+                        scope.select(name, caller, stored).as_ref() == Err(candidates)
+                    }
+                    NameBinding::Profile { target } => {
+                        let name = gdsf_types::conventions::leaf(target);
+                        let candidates = self
+                            .reads
+                            .factories_named(DefinitionKind::CrossSection, name)?;
+                        scope.select_profile(name, candidates) == *target
+                    }
+                };
+                if !same {
+                    return Ok(false);
+                }
+            }
+        }
         Ok(artifact.files.iter().all(file_is_current))
     }
 
@@ -3858,6 +3918,7 @@ impl<R: Reads> Resolver<'_, R> {
     ) -> Result<CellKey, SdkError> {
         let StageInputs {
             consumed,
+            bindings,
             files,
             revisions,
         } = inputs;
@@ -3906,6 +3967,7 @@ impl<R: Reads> Resolver<'_, R> {
         let consumed: Vec<CellKey> = consumed.into_iter().collect();
         extra.sort_unstable_by_key(|(factory, fingerprint)| (factory.0, fingerprint.0));
         extra.dedup();
+        let mut bindings: BTreeSet<_> = bindings.iter().cloned().collect();
         let mut children: Vec<Vec<(DefinitionId, CodeHash)>> = vec![extra.clone()];
         // A cached parent skips the entire subtree. It must therefore
         // validate even a file read several calls below it.
@@ -3913,9 +3975,11 @@ impl<R: Reads> Resolver<'_, R> {
         for id in &consumed {
             if let Some(staged) = build.get(*id) {
                 files.extend(staged.artifact.files.iter().cloned());
+                bindings.extend(staged.artifact.bindings.iter().cloned());
                 children.push(staged.artifact.inputs.clone());
             } else if let Some(artifact) = self.reads.artifact(*id)? {
                 files.extend(artifact.files);
+                bindings.extend(artifact.bindings);
                 children.push(artifact.inputs);
             }
         }
@@ -3941,6 +4005,7 @@ impl<R: Reads> Resolver<'_, R> {
             inputs,
             files: files.into_iter().collect(),
             extra,
+            bindings: bindings.into_iter().collect(),
             payload,
             circuit,
         };

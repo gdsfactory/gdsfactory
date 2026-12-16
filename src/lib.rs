@@ -21,7 +21,7 @@ use gdsf_sdk::gdsf_types::{
     definition_id, ingest, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
     CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
     DefinitionMeta, Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params,
-    Reference, SourceLocation, Units,
+    PortDomain, Reference, SourceLocation, Units,
 };
 use gdsf_sdk::gdsf_types::{
     from_oasis, to_gds_with_options, to_oasis_with_options, Artifact, DefinitionId,
@@ -2032,15 +2032,10 @@ impl Component {
                 )?;
             }
         }
-        this.inner.set_port_domain(&added_name, inherited);
-        this.inner
-            .set_port_info(&added_name, info.unwrap_or(inherited_info));
-        if let Some(value) = port_type.as_deref() {
-            this.inner.set_port_type(&added_name, value);
-        }
-        if let Some(domain) = domain {
-            this.inner.set_port_domain(&added_name, domain);
-        }
+        let (domain, info) =
+            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain);
+        this.inner.set_port_domain(&added_name, domain);
+        this.inner.set_port_info(&added_name, info);
         // gdsfactory's `keep_mirror` keeps the copied port's bit; `mirror` is
         // gdsfactory10's explicit form.
         let wanted_mirror = match mirror {
@@ -2526,6 +2521,32 @@ fn info_navigate_mut<'a>(info: &'a mut Info, path: &[PathSeg]) -> PyResult<&'a m
         current = index_value_mut(current, seg)?;
     }
     Ok(current)
+}
+
+/// Resolve constructor arguments together. A later domain change invalidates
+/// an inherited type, but not a label supplied alongside the new domain.
+fn port_attributes(
+    inherited: PortDomain,
+    mut info: Info,
+    port_type: Option<String>,
+    domain: Option<PortDomain>,
+) -> (PortDomain, Info) {
+    use gdsf_sdk::gdsf_types::model::PORT_TYPE_INFO_KEY;
+
+    let domain = domain
+        .or_else(|| port_type.as_deref().and_then(PortDomain::from_port_type))
+        .unwrap_or(inherited);
+    match port_type {
+        Some(label) if PortDomain::parse(&label).is_none() => {
+            info.insert(PORT_TYPE_INFO_KEY.to_owned(), InfoValue::String(label));
+        }
+        None if domain == inherited => {}
+        // A domain name is shorthand for the domain, not a legacy label.
+        _ => {
+            info.remove(PORT_TYPE_INFO_KEY);
+        }
+    }
+    (domain, info)
 }
 
 /// A domain name as a `PortDomain`.
@@ -3167,22 +3188,18 @@ impl PortView {
         let exact = ((exact_dbu[0] - f64::from(position[0])).abs() > 1e-9
             || (exact_dbu[1] - f64::from(position[1])).abs() > 1e-9)
             .then_some(exact_dbu);
-        let mut inner = gdsf_sdk::Port {
+        let (domain, info) =
+            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain);
+        let inner = gdsf_sdk::Port {
             name,
             position,
             exact,
             angle: orientation,
             cross_section: reference,
-            domain: inherited,
-            info: info.unwrap_or(inherited_info),
+            domain,
+            info,
             mirror: false,
         };
-        if let Some(port_type) = port_type.as_deref() {
-            inner.set_port_type(port_type);
-        }
-        if let Some(domain) = domain {
-            inner.set_domain(domain);
-        }
         Ok(PortView {
             inner,
             origin: None,
@@ -5360,6 +5377,7 @@ struct Building {
     // One frame per nested factory, per thread. Reads are registered
     // before parsing, so even a caught import failure is an input.
     files: Vec<Vec<FileInput>>,
+    bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
     /// The store's shared build lock, held by the outermost call until it
     /// has published, so a cleanup cannot remove what the build consumed.
@@ -5672,9 +5690,16 @@ impl Session {
         // resolves: a flavor's cells never see another's.
         //
         own.context = ContextId(context);
+        own.factory_scope = Some(current::factory_scope());
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
+    }
+
+    fn record_binding(&self, binding: gdsf_sdk::gdsf_types::NameBinding) {
+        if let Some(frame) = self.building().bindings.last_mut() {
+            frame.push(binding);
+        }
     }
 
     fn lookup_hit(
@@ -5719,6 +5744,7 @@ impl Session {
         let mut building = self.building();
         let state = &mut *building;
         let files = state.files.last().map_or(&[][..], Vec::as_slice);
+        let bindings = state.bindings.last().map_or(&[][..], Vec::as_slice);
         let id = session
             .stage_with_inputs(
                 &mut state.build,
@@ -5729,11 +5755,17 @@ impl Session {
                     consumed: &keys,
                     revisions: &revisions,
                     files,
+                    bindings,
                 },
                 &in_memory,
             )
             .map_err(to_py)?;
         drop(session);
+        // A successful artifact carries its own bindings. Only propagate
+        // uncommitted choices to a caller that catches a failure.
+        if let Some(bindings) = building.bindings.last_mut() {
+            bindings.clear();
+        }
         if building.files.is_empty() {
             let build = std::mem::take(&mut building.build);
             drop(building);
@@ -6161,6 +6193,7 @@ impl Session {
             }
         }
         building.files.push(Vec::new());
+        building.bindings.push(Vec::new());
         Ok(())
     }
 
@@ -6172,6 +6205,12 @@ impl Session {
     #[pyo3(signature = (publish = true))]
     fn exit(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
+        if let Some(unpublished) = building.bindings.pop() {
+            // A caller may catch a failed build and return a fallback.
+            if let Some(parent) = building.bindings.last_mut() {
+                parent.extend(unpublished);
+            }
+        }
         let files = building.files.pop().unwrap_or_default();
         if let Some(parent) = building.files.last_mut() {
             // A caller can catch a failed child read and use a fallback.

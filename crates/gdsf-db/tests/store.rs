@@ -3,6 +3,53 @@
 use gdsf_db::{DbError, InsertPolicy, Store, WriteTxn};
 use gdsf_types::{Bbox, Boundary, Cell, CellId, Element, Sref, Strans, Units};
 
+#[test]
+fn cell_leaf_index_tracks_committed_declarations() {
+    use gdsf_types::{definition_id, CodeHash, DefinitionKind, FactoryRecord};
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let factory = |name: &str| FactoryRecord {
+        id: definition_id(name),
+        name: name.to_owned(),
+        kind: DefinitionKind::Primitive,
+        latest: CodeHash(1),
+    };
+    let mut txn = store.write().unwrap();
+    for name in ["z.pad", "a.pad", "b.pads", "a.pad"] {
+        txn.put_factory(&factory(name)).unwrap();
+    }
+    assert_eq!(
+        txn.factories_named(DefinitionKind::Primitive, "pad")
+            .unwrap(),
+        ["a.pad", "z.pad"]
+    );
+    txn.commit().unwrap();
+    let mut txn = store.write().unwrap();
+    txn.put_factory(&FactoryRecord {
+        kind: DefinitionKind::CrossSection,
+        ..factory("z.pad")
+    })
+    .unwrap();
+    txn.delete_factory(definition_id("a.pad")).unwrap();
+    txn.commit().unwrap();
+    let read = store.read().unwrap();
+    assert!(read
+        .factories_named(DefinitionKind::Primitive, "pad")
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        read.factories_named(DefinitionKind::CrossSection, "pad")
+            .unwrap(),
+        ["z.pad"]
+    );
+    assert_eq!(
+        read.factories_named(DefinitionKind::Primitive, "pads")
+            .unwrap(),
+        ["b.pads"]
+    );
+}
+
 fn boundary_cell(name: &str) -> Cell {
     Cell {
         id: CellId::new(0),
@@ -500,6 +547,7 @@ fn artifacts_and_calls_round_trip() {
         inputs: vec![(factory, CodeHash(7))],
         files: Vec::new(),
         extra: Vec::new(),
+        bindings: Vec::new(),
         payload: Payload::Cell,
         circuit: Some(gdsf_types::RecordedCircuit {
             module,

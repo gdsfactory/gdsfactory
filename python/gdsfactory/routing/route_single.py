@@ -34,6 +34,7 @@ if TYPE_CHECKING:
 
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
+    from gdsfactory._routes import _Placements
     from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import (
         ComponentSpec,
@@ -393,10 +394,14 @@ def _spine_between(
     return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
 
 
-def _require_bend_ports(
-    port: gf.Port, bend: _Bend | None, radius: float | None = None
-) -> None:
-    """Raise as gdsfactory9 when the chosen bend has no port of the route's type.
+def _planning_radius(
+    port: gf.Port | SimpleNamespace,
+    bend: _Bend | None,
+    radius: float,
+    *,
+    check_footprint: bool = True,
+) -> float:
+    """Reserve at least the measured bend footprint and check the route domain.
 
     A route between optical ports cannot use an electrical bend (`wire_corner`),
     and gdsfactory9 rejects it before placing anything. Ports compare by domain: an unspecified port matches any. The sample bend is built
@@ -404,33 +409,36 @@ def _require_bend_ports(
     route places, not one at the factory's default radius.
     """
     required = getattr(port, "domain", None)
-    if required in (None, "unspecified"):
-        return
+    if not check_footprint and required in (None, "unspecified"):
+        return radius
     if isinstance(bend, tuple):
-        left, right = bend
-        _require_bend_ports(port, left, radius)
-        _require_bend_ports(port, right, radius)
-        return
+        return max(
+            _planning_radius(port, spec, radius, check_footprint=check_footprint)
+            for spec in bend
+        )
+    from gdsfactory._routes import _accepts_radius, _bend_footprint
+
     factory = _factory(bend, "bend_euler")
-    kwargs = (
-        {"radius": radius}
-        if radius is not None and callable(factory) and _takes_radius(factory)
-        else {}
-    )
+    shaped = callable(factory) and _accepts_radius(factory)
+    kwargs = {"radius": radius} if shaped else {}
     sample = gf.get_component(factory, **kwargs)
     count = sum(
         1 for candidate in sample.ports if candidate.domain in ("unspecified", required)
     )
-    if count == 0:
+    if required not in (None, "unspecified") and count == 0:
         raise ValueError(f"{count} {required!r} ports")
+    if not check_footprint:
+        return radius
+    _, _, tangent = _bend_footprint(sample, radius if shaped else None)
+    return max(radius, tangent)
 
 
 def _auto_taper_ends(
-    component: gf.Component,
+    tapers: list[gf.Component | None],
     port1: gf.Port,
     port2: gf.Port,
     waypoints: np.ndarray | Sequence[tuple[float, float]] | None,
-    cross_section: gf.cross_section.CrossSectionSpec | None,
+    cross_section: gf.cross_section.CrossSectionSpec,
 ) -> tuple[gf.Port, gf.Port, list[tuple[float, float]] | None]:
     """Both route ends tapered to `cross_section`, as gdsfactory9's `auto_taper`.
 
@@ -441,15 +449,18 @@ def _auto_taper_ends(
     """
     from gdsfactory._materializers import _is_port
 
-    from .auto_taper import add_auto_tapers
+    from .auto_taper import _attach, _auto_taper_cells
 
     points = None if waypoints is None else [(float(x), float(y)) for x, y in waypoints]
     ends = []
     for port in (port1, port2):
-        if not _is_port(port):
-            ends.append(port)
-            continue
-        tapered = add_auto_tapers(component, [port], cross_section)[0]
+        cell = (
+            _auto_taper_cells([port], cross_section)[0][1] if _is_port(port) else None
+        )
+        tapers.append(cell)
+        # Use the real cell's pose, but don't connect it on the destination
+        # until the entire path is known to fit.
+        tapered = port if cell is None else _attach(gf.Component(), port, cell)
         ends.append(tapered)
         if points and tapered is not port:
             old = np.asarray(port.center, dtype=np.float64)
@@ -460,6 +471,27 @@ def _auto_taper_ends(
             x, y = tapered.center
             points[index] = (float(x), float(y))
     return ends[0], ends[1], points
+
+
+def _plan_builtin(
+    spines: list[gf.Spine],
+    straight: gt.ComponentSpecOrComponent,
+    bend: _Bend,
+    radius: float,
+) -> list[_Placements]:
+    """Use the same encoded cell references as the serializable materializer."""
+    import json
+
+    from gdsfactory._materializers import _plan_runs
+
+    left, right = _bend_pair(bend)
+    return _plan_runs(
+        spines,
+        straight=json.dumps(_param(straight)),
+        bend=json.dumps(_param(left)),
+        bend_right=None if right is None else json.dumps(_param(right)),
+        radius=radius,
+    )
 
 
 @mirrors(
@@ -503,8 +535,7 @@ def route_single(
     """Place one bends-and-straights route between two ports, as `gf.routing.route_single`.
 
     The backbone is `route_manhattan` (kfactory's `place_manhattan`), and it is
-    materialized through `gdsfactory.route` — this places no geometry
-    itself. With no `config`, a `BendsAndStraights` is built from `bend`,
+    materialized with the same passes as `gdsfactory.route`. With no `config`, a `BendsAndStraights` is built from `bend`,
     `straight`, `cross_section` and `radius` (the cross-section's, or 10 µm); a
     `None` bend/straight resolves to `bend_euler`/`straight`. When `waypoints`
     is given it is the polyline itself (as gdsfactory9's `waypoints`), not an
@@ -558,41 +589,22 @@ def route_single(
     if radius is None:
         radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
     resolved_bend = bend
+    resolved_straight = straight
     if config is None:
-        import json
-
         resolved_bend, resolved_straight = _default_cells(
             cross_section, radius, bend, straight
         )
         _require_bend_radius(cross_section, radius, resolved_bend)
-        bend_left, bend_right = _bend_pair(resolved_bend)
-        params = {
-            "straight": json.dumps(_param(resolved_straight)),
-            "bend": json.dumps(_param(bend_left)),
-            "radius": radius,
-        }
-        if bend_right is not None:
-            params["bend_right"] = json.dumps(_param(bend_right))
-        # The SDK's fallback materializer: a declared function
-        # named with no project store. The cells cross as encoded references, so
-        # their bound profile and `with_arc_floorplan` survive.
-        #
-        config = {
-            "kind": {
-                "function": {
-                    "name": "gdsf.builtin.bends_and_straights",
-                    "params": json.dumps(params),
-                }
-            },
-        }
-    _require_bend_ports(port1, resolved_bend, radius)
+    planning_radius = _planning_radius(
+        port1, resolved_bend, radius, check_footprint=config is None
+    )
     if steps and waypoints is not None:
         raise ValueError("Provide only one of steps or waypoints")
-    # Tapers go in only once the route is known to be placeable, so a
-    # rejected route leaves the component unchanged.
+    original = port1, port2
+    tapers: list[gf.Component | None] = []
     if auto_taper and cross_section is not None:
         port1, port2, waypoints = _auto_taper_ends(
-            component, port1, port2, waypoints, cross_section
+            tapers, port1, port2, waypoints, cross_section
         )
     if steps:
         from .route_bundle import _steps_waypoints
@@ -604,14 +616,30 @@ def route_single(
         spine = _without_collinear(waypoints)
     else:
         spine = route_manhattan(
-            port1, port2, radius, start_straight_length, end_straight_length
+            port1, port2, planning_radius, start_straight_length, end_straight_length
         )
+    from gdsfactory._materializers import _place_run
+
+    from .auto_taper import _attach
     from .route_bundle import Route
 
-    before = len(list(component.insts))
     routed = _spine_between(port1, port2, spine, cross_section)
-    gf.route(component, routed, config)
-    placed = list(component.insts)[before:]
+    pieces = []
+    if config is None and routed.length >= 5e-4:
+        assert resolved_straight is not None and resolved_bend is not None
+        (pieces,) = _plan_builtin([routed], resolved_straight, resolved_bend, radius)
+    if any(taper is not None for taper in tapers):
+        port1, port2 = (
+            _attach(component, port, cell)
+            for port, cell in zip(original, tapers, strict=True)
+        )
+        routed = _spine_between(port1, port2, spine, cross_section)
+    if config is None:
+        placed = _place_run(component, routed, pieces)
+    else:
+        before = len(list(component.insts))
+        gf.route(component, routed, config)
+        placed = list(component.insts)[before:]
     return Route(
         routed.points,
         routed.start,

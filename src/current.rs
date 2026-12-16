@@ -305,6 +305,7 @@ pub(crate) fn cell_module() -> Option<String> {
 #[pyfunction]
 pub(crate) fn register_factory(kind: String, name: String, wrapper: Py<PyAny>) {
     lock(&FACTORIES).insert(name, (kind, wrapper));
+    *lock(&LIVE_NAMES) = None;
 }
 
 /// The wrapper this process declared under `name`, if any; only one of `kind`
@@ -333,54 +334,31 @@ fn leaf(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
-/// The project's top-level importable package, or `""`.
-fn project_package() -> String {
-    current_project_root()
-        .and_then(|root| gdsf_sdk::gdsf_project::package_of(std::path::Path::new(&root)))
-        .unwrap_or_default()
-}
+// Registration is infrequent compared with lookup. A snapshot contains
+// only names, not Python objects; holding it across a read cannot run Python.
+static LIVE_NAMES: Mutex<Option<std::sync::Arc<gdsf_sdk::LiveNames>>> = Mutex::new(None);
 
-/// The candidates under the open project's package.
-fn project_candidates(candidates: &[String]) -> Vec<String> {
-    let package = project_package();
-    if package.is_empty() {
-        return Vec::new();
+pub(crate) fn factory_scope() -> gdsf_sdk::FactoryScope {
+    let live = lock(&LIVE_NAMES)
+        .get_or_insert_with(|| {
+            let mut names = gdsf_sdk::LiveNames::default();
+            for (name, (kind, _)) in lock(&FACTORIES).iter() {
+                let map = match kind.as_str() {
+                    "cell" => &mut names.cells,
+                    "xsection" => &mut names.profiles,
+                    _ => continue,
+                };
+                map.entry(leaf(name).to_owned())
+                    .or_default()
+                    .push(name.clone());
+            }
+            std::sync::Arc::new(names)
+        })
+        .clone();
+    gdsf_sdk::FactoryScope {
+        live,
+        root: current_project_root(),
     }
-    let prefix = format!("{package}.");
-    candidates
-        .iter()
-        .filter(|candidate| candidate.starts_with(&prefix))
-        .cloned()
-        .collect()
-}
-
-/// The candidates closest to the calling cell's own package:
-/// the longest shared dotted prefix wins, so a sub-package beats a sibling.
-fn calling_candidates(candidates: &[String]) -> Vec<String> {
-    let Some(caller) = cell_module() else {
-        return Vec::new();
-    };
-    let caller: Vec<&str> = caller.split('.').collect();
-    let common = |candidate: &str| {
-        caller
-            .iter()
-            .zip(candidate.split('.'))
-            .take_while(|(left, right)| *left == right)
-            .count()
-    };
-    let best = candidates
-        .iter()
-        .map(|candidate| common(candidate))
-        .max()
-        .unwrap_or(0);
-    if best == 0 {
-        return Vec::new();
-    }
-    candidates
-        .iter()
-        .filter(|candidate| common(candidate) == best)
-        .cloned()
-        .collect()
 }
 
 fn session_call<T>(
@@ -394,72 +372,81 @@ fn session_call<T>(
     read(&session).map(Some)
 }
 
-/// The qualified name a cell-factory `name` stands for:
-/// itself when the store knows it, else the one cell factory with that leaf,
-/// the calling cell's package, then the open project's, then the SDK library
-/// breaking a tie. `None` when nothing this process can see matches: the
-/// caller imports the library and asks again with `process=True`, which also
-/// counts this process's own (unpublished) declarations.
+/// Resolve over stored factories and, when requested, live declarations.
+/// Building a cell publishes it; publication must not change which of two
+/// already declared factories a caller sees.
 #[pyfunction]
-#[pyo3(signature = (name, process = false))]
+#[pyo3(signature = (name, process = false, *, record_missing = true))]
 pub(crate) fn resolve_cell_name(
     py: Python<'_>,
     name: &str,
     process: bool,
+    record_missing: bool,
 ) -> PyResult<Option<String>> {
-    let mut candidates =
-        session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
-    if candidates.is_empty() {
-        let declared: Vec<String> = factory_names(Some("cell"))
-            .into_iter()
-            .filter(|qualified| qualified == name || leaf(qualified) == name)
-            .collect();
-        if process {
-            candidates = declared;
-        } else {
-            // What the calling cell's own package declared resolves without the
-            // library, and is what the tie-break below would pick anyway.
-            if let Some(caller) = cell_module() {
-                let package = caller.split('.').next().unwrap_or_default().to_owned();
-                if package != "gdsfactory" {
-                    let mine: Vec<String> = declared
-                        .iter()
-                        .filter(|qualified| qualified.split('.').next() == Some(package.as_str()))
-                        .cloned()
-                        .collect();
-                    if mine.len() == 1 {
-                        return Ok(mine.into_iter().next());
-                    }
-                }
+    let candidates = session_call(py, |session| session.cell_factories(name))?.unwrap_or_default();
+    if name.contains('.') {
+        let found = candidates.iter().any(|candidate| candidate == name)
+            || (process
+                && lock(&FACTORIES)
+                    .get(name)
+                    .is_some_and(|(kind, _)| kind == "cell"));
+        if process && (found || record_missing) {
+            session_call(py, |session| {
+                session.record_binding(gdsf_sdk::gdsf_types::NameBinding::QualifiedCell {
+                    name: name.to_owned(),
+                    present: found,
+                });
+                Ok(())
+            })?;
+        }
+        return Ok(found.then(|| name.to_owned()));
+    }
+    let scope = if process {
+        factory_scope()
+    } else {
+        gdsf_sdk::FactoryScope {
+            root: current_project_root(),
+            ..Default::default()
+        }
+    };
+    let caller = cell_module().unwrap_or_default();
+    match scope.select(name, &caller, candidates) {
+        Ok(target) => {
+            if process {
+                session_call(py, |session| {
+                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::Cell {
+                        caller,
+                        target: target.clone(),
+                    });
+                    Ok(())
+                })?;
             }
-            return Ok(None);
+            Ok(Some(target))
+        }
+        Err(names) => {
+            // The caller may catch this exception and publish a fallback.
+            // A provisional miss before loading lazy categories is not an
+            // observation, but an ambiguity always reaches the caller.
+            if process && (record_missing || !names.is_empty()) {
+                session_call(py, |session| {
+                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::UnresolvedCell {
+                        caller,
+                        name: name.to_owned(),
+                        candidates: names.clone(),
+                    });
+                    Ok(())
+                })?;
+            }
+            if names.is_empty() {
+                Ok(None)
+            } else {
+                Err(PyValueError::new_err(format!(
+                    "{name:?} is ambiguous: {}",
+                    names.join(", ")
+                )))
+            }
         }
     }
-    if candidates.is_empty() {
-        return Ok(None);
-    }
-    if candidates.len() == 1 {
-        return Ok(candidates.into_iter().next());
-    }
-    for preferred in [
-        calling_candidates(&candidates),
-        project_candidates(&candidates),
-    ] {
-        if preferred.len() == 1 {
-            return Ok(preferred.into_iter().next());
-        }
-    }
-    let library: Vec<&String> = candidates
-        .iter()
-        .filter(|candidate| candidate.starts_with("gdsfactory.components."))
-        .collect();
-    if library.len() == 1 {
-        return Ok(Some(library[0].clone()));
-    }
-    Err(PyValueError::new_err(format!(
-        "{name:?} is ambiguous: {}",
-        candidates.join(", ")
-    )))
 }
 
 /// The qualified name a cross-section `name` stands for:
@@ -471,26 +458,19 @@ pub(crate) fn resolve_cross_section_name(py: Python<'_>, name: &str) -> String {
     if name.contains('.') {
         return name.to_owned();
     }
-    let mut candidates = session_call(py, |session| session.cross_section_factories(name))
+    let candidates = session_call(py, |session| session.cross_section_factories(name))
         .ok()
         .flatten()
         .unwrap_or_default();
-    for qualified in factory_names(Some("xsection")) {
-        if leaf(&qualified) == name && !candidates.contains(&qualified) {
-            candidates.push(qualified);
-        }
+    let target = factory_scope().select_profile(name, candidates);
+    if let Some(session) = current_session(py) {
+        session
+            .borrow(py)
+            .record_binding(gdsf_sdk::gdsf_types::NameBinding::Profile {
+                target: target.clone(),
+            });
     }
-    if candidates.is_empty() {
-        return name.to_owned();
-    }
-    candidates.sort();
-    if candidates.len() > 1 {
-        let preferred = project_candidates(&candidates);
-        if preferred.len() == 1 {
-            return preferred[0].clone();
-        }
-    }
-    candidates[0].clone()
+    target
 }
 
 /// The callable a qualified `name` names: this process's wrapper, else the
@@ -640,7 +620,7 @@ pub(crate) fn load_component(py: Python<'_>, name: &str) -> PyResult<Option<Comp
 /// A cell factory by name, called with no arguments: this process's wrapper,
 /// the store's resolution of the name, or the module the name names.
 pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
-    let qualified = resolve_cell_name(py, name, true)?.unwrap_or_else(|| name.to_owned());
+    let qualified = resolve_cell_name(py, name, true, true)?.unwrap_or_else(|| name.to_owned());
     let wrapper = callable_named(py, &qualified, "cell")?
         .ok_or_else(|| PyValueError::new_err(format!("no cell factory named {name:?}")))?;
     wrapper.bind(py).call0()
