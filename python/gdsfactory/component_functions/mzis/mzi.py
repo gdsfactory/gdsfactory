@@ -196,6 +196,11 @@ def mzi(
     # The radius the bend reports, as gdsfactory 9 reads it; a bend called with
     # `radius=None` (the profile's radius) has no radius argument to read.
     radius = _declared_radius(bend_component)
+    if radius is None:
+        raise ValueError(
+            "the bend neither reports the radius it drew in `info['radius']` nor "
+            "takes one, and `mzi` spaces the combiner off it"
+        )
     cp2.xmin = sxt["o2"].x + radius * nbends + 2 * min_length
     b3 = (c << bend_component).connect("o2", sxt["o2"])
     sytr = (c << _straight_y(top_arm + combiner_offset)).connect("o2", b3["o1"])
