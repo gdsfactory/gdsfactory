@@ -70,11 +70,8 @@ class _RegisteredCrossSections(Mapping):
     (`gdsfactory._xsection`, store-declaring) fills: there is no dict of its own
     to fall out of step with the store, and no second decorator writes to it.
     Keys are qualified names (`gdsfactory.cross_section.presets.strip`); a leaf
-    (`cross_sections["strip"]`, gdsfactory9's key) is accepted. A leaf several
-    factories share resolves as gdsfactory9's last-write-wins dict does for a
-    project: a factory outside `gdsfactory.*` (decorated after the library)
-    first, then the `gdsfactory.cross_section` preset; otherwise it is a
-    `KeyError` naming the matches.
+    (`cross_sections["strip"]`, gdsfactory9's key) is accepted. Short names use the same build context as
+    `get_cross_section`; an absent or ambiguous key raises `KeyError`.
 
     """
 
@@ -82,24 +79,14 @@ class _RegisteredCrossSections(Mapping):
         return sorted(_gdsf.factory_names("xsection"))
 
     def __getitem__(self, key: str) -> CrossSectionFactory:
-        names = self._names()
-        if key not in names:
-            matches = [name for name in names if name.rpartition(".")[2] == key]
-            if len(matches) > 1:
-                for keep in (
-                    lambda name: not name.startswith("gdsfactory."),
-                    lambda name: name.startswith("gdsfactory.cross_section."),
-                ):
-                    preferred = [name for name in matches if keep(name)]
-                    if len(preferred) == 1:
-                        matches = preferred
-                        break
-            if len(matches) > 1:
-                raise KeyError(f"{key!r} is ambiguous: {', '.join(matches)}")
-            if not matches:
-                raise KeyError(key)
-            key = matches[0]
-        return _gdsf.factory(key, "xsection")
+        try:
+            qualified = _gdsf.resolve_cross_section_name(key)
+        except ValueError as error:
+            raise KeyError(str(error)) from error
+        factory = _gdsf.factory(qualified, "xsection")
+        if factory is None:
+            raise KeyError(key)
+        return factory
 
     def __iter__(self) -> collections.abc.Iterator[str]:
         return iter(self._names())

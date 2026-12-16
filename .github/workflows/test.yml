@@ -11,6 +11,15 @@ on:
 permissions:
   contents: read
 
+# Pull requests and merge-queue groups test Linux with Python 3.12 only: almost
+# all of the CI bill was the macOS and Windows legs on every PR push, and they
+# rarely catch what Linux misses. Pushes to `main`, manual dispatches (on any
+# branch, to test one PR everywhere) and the release's reusable call run every
+# platform and Python version; on `main` a newer push cancels the older run.
+#
+# Jobs that are bound by cache hits and linking rather than by cores run on
+# 4 vCPU; the Python suite, which runs pytest with four workers, keeps 8.
+
 concurrency:
   # A release's reusable call must not cancel the standalone PR/main run.
   group: correctness-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -21,11 +30,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [blacksmith-8vcpu-ubuntu-2404, blacksmith-6vcpu-macos-15, blacksmith-8vcpu-windows-2025]
-    runs-on: ${{ matrix.runner }}
+        runner: >-
+          ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+          && '["blacksmith-4vcpu-ubuntu-2404"]'
+          || '["blacksmith-4vcpu-ubuntu-2404", "blacksmith-6vcpu-macos-15", "blacksmith-8vcpu-windows-2025"]') }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -33,37 +44,28 @@ jobs:
           submodules: true
       - name: Install the pinned Rust toolchain
         run: rustup show
-      - &setup-mbx
-        uses: ./.github/actions/setup-mbx-cache
+      - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          scope: rust
       - name: Test the Rust workspace
         run: cargo test --workspace --locked
       - &mbx-stats
         name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
 
   python:
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        runner: [blacksmith-8vcpu-ubuntu-2404]
-        python-version: ["3.12", "3.14"]
-        include:
-          - runner: blacksmith-6vcpu-macos-15
-            python-version: "3.12"
-          - runner: blacksmith-8vcpu-windows-2025
-            python-version: "3.12"
+      matrix: >-
+        ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        && '{"runner": ["blacksmith-8vcpu-ubuntu-2404"], "python-version": ["3.12"]}'
+        || '{"runner": ["blacksmith-8vcpu-ubuntu-2404"], "python-version": ["3.12", "3.14"],
+        "include": [{"runner": "blacksmith-6vcpu-macos-15", "python-version": "3.12"},
+        {"runner": "blacksmith-8vcpu-windows-2025", "python-version": "3.12"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,7 +77,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: python
+          key-suffix: py${{ matrix.python-version }}
       - name: Rebuild the extension and test the Python SDK
         shell: bash
         run: |
@@ -99,10 +104,9 @@ jobs:
         run: uv run --locked ty check
 
   docs-check:
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 25
     env:
       UV_LOCKED: "1"
@@ -114,7 +118,9 @@ jobs:
         with:
           python-version: "3.12"
       - uses: extractions/setup-just@v4
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: python
       - name: Check generated pages, including new files
         run: |
           just docs-gen
@@ -128,11 +134,10 @@ jobs:
 
   rust-coverage:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 40
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -141,7 +146,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.9.4
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: rust-coverage
       - run: cargo llvm-cov --workspace --locked --cobertura --output-path coverage.xml
       - *mbx-stats
       - uses: actions/upload-artifact@v4
@@ -154,11 +161,10 @@ jobs:
   reports:
     if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')
     needs: [python, rust-coverage]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: read
-      code-quality: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -168,20 +174,6 @@ jobs:
         with:
           pattern: "{pytest-*,rust-coverage}"
           path: reports
-      - uses: actions/upload-code-coverage@v1
-        if: hashFiles('reports/pytest-Linux-3.12/coverage.xml') != ''
-        with:
-          file: reports/pytest-Linux-3.12/coverage.xml
-          language: Python
-          label: code-coverage/pytest
-          fail-on-error: false
-      - uses: actions/upload-code-coverage@v1
-        if: hashFiles('reports/rust-coverage/coverage.xml') != ''
-        with:
-          file: reports/rust-coverage/coverage.xml
-          language: Rust
-          label: code-coverage/llvm-cov
-          fail-on-error: false
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
@@ -197,7 +189,7 @@ jobs:
           directory: reports
 
   pre-commit:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -212,7 +204,7 @@ jobs:
   correctness:
     if: ${{ always() }}
     needs: [rust, python, pre-commit, docs-check]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       - name: Require every correctness job to pass

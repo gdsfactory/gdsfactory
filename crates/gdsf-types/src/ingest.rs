@@ -17,7 +17,7 @@ use crate::model::{
     Aref, Boundary, Cell, CellId, Element, GdsBox, Library, LibraryParts, Node, Path, Port,
     Property, Sref, Strans, Text, Units,
 };
-use crate::ports::{port_from_meta_in, ForeignProfiles, PORTS_PREFIX};
+use crate::ports::{port_from_meta_with_units, ForeignProfiles, PORTS_PREFIX};
 use crate::transform::Transform;
 
 /// Parses GDSII bytes into a [`Library`].
@@ -28,11 +28,17 @@ use crate::transform::Transform;
 /// defined twice, if a reference names an undefined structure, or if
 /// references form a cycle.
 pub fn ingest(bytes: &[u8]) -> Result<Library, IngestError> {
+    ingest_with_metadata(bytes, true)
+}
+
+/// With metadata disabled, ignore the context structure, including unsupported
+/// or incomplete port declarations. Never synthesize substitute ports.
+pub fn ingest_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library, IngestError> {
     let mut builder = Builder::default();
     for event in parser::GdsParser::new(bytes) {
         builder.push(event?);
     }
-    builder.finish()
+    builder.finish(metadata)
 }
 
 #[derive(Default)]
@@ -101,14 +107,16 @@ impl Builder {
         }
     }
 
-    fn finish(self) -> Result<Library, IngestError> {
+    fn finish(self, metadata: bool) -> Result<Library, IngestError> {
         // The context structure is metadata, not a cell: read it aside and
         // leave it out of the library.
         let mut context: Vec<Element> = Vec::new();
         let mut cells: Vec<(String, [i16; 12], Vec<Element>)> = Vec::new();
         for cell in self.cells {
             if cell.name == CONTEXT_CELL {
-                context = cell.elements;
+                if metadata {
+                    context = cell.elements;
+                }
             } else {
                 cells.push((cell.name, cell.timestamps, cell.elements));
             }
@@ -129,16 +137,20 @@ impl Builder {
                 })
                 .flatten(),
         );
+        let mut discarded = 0;
         let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
         for element in &context {
             let Element::Sref(sref) = element else {
                 continue;
             };
             let lines = sref.props.iter().map(|property| property.value.as_str());
-            metadata.insert(sref.sname.clone(), metadata_from_lines(lines, &profiles));
+            metadata.insert(
+                sref.sname.clone(),
+                metadata_from_lines(lines, &profiles, self.units, &sref.sname, &mut discarded)?,
+            );
         }
 
-        assemble(
+        let mut library = assemble(
             LibraryHeader {
                 version: self.version,
                 name: self.name,
@@ -151,7 +163,9 @@ impl Builder {
             },
             metadata,
             cells,
-        )
+        )?;
+        library.discarded_origins = discarded;
+        Ok(library)
     }
 }
 
@@ -184,11 +198,17 @@ pub(crate) fn foreign_profiles<'a>(lines: impl IntoIterator<Item = &'a str>) -> 
 pub(crate) fn metadata_from_lines<'a>(
     lines: impl IntoIterator<Item = &'a str>,
     profiles: &ForeignProfiles,
-) -> (Info, Vec<Port>) {
+    units: Units,
+    cell: &str,
+    discarded: &mut usize,
+) -> Result<(Info, Vec<Port>), IngestError> {
     let mut info = Info::new();
     let mut ports: Vec<(u32, Port)> = Vec::new();
     for line in lines {
         let Ok((key, value)) = parse_property(line) else {
+            if line.contains(PORTS_PREFIX) {
+                return Err(IngestError::InvalidPortMetadata(cell.into()));
+            }
             continue;
         };
         if key == INFO_KEY {
@@ -196,15 +216,24 @@ pub(crate) fn metadata_from_lines<'a>(
                 info = map;
             }
         } else if let Some(index) = key.strip_prefix(PORTS_PREFIX) {
-            if let (Ok(index), Some(port)) =
-                (index.parse::<u32>(), port_from_meta_in(&value, profiles))
+            let index = index
+                .parse::<u32>()
+                .map_err(|_| IngestError::InvalidPortMetadata(cell.into()))?;
             {
+                let port = port_from_meta_with_units(&value, profiles, units)
+                    .ok_or_else(|| IngestError::InvalidPort(cell.to_owned(), index))?;
+                if port.cross_section.origin().is_none() && crate::ports::has_origin(&value) {
+                    *discarded += 1;
+                }
                 ports.push((index, port));
             }
         }
     }
     ports.sort_by_key(|(index, _)| *index);
-    (info, ports.into_iter().map(|(_, port)| port).collect())
+    if ports.windows(2).any(|p| p[0].0 == p[1].0) {
+        return Err(IngestError::InvalidPortMetadata(cell.into()));
+    }
+    Ok((info, ports.into_iter().map(|(_, port)| port).collect()))
 }
 
 /// Builds a [`Library`] from named cells: assigns ids, attaches per-cell
@@ -216,11 +245,10 @@ pub(crate) fn assemble(
     metadata: HashMap<String, (Info, Vec<Port>)>,
     cells: Vec<(String, [i16; 12], Vec<Element>)>,
 ) -> Result<Library, IngestError> {
-    let mut cells: Vec<Cell> = cells
+    let cells = cells
         .into_iter()
-        .enumerate()
-        .map(|(index, (name, timestamps, elements))| Cell {
-            id: CellId::new(u32::try_from(index).expect("cell count fits u32")),
+        .map(|(name, timestamps, elements)| Cell {
+            id: CellId::new(0),
             name,
             timestamps,
             elements,
@@ -230,8 +258,36 @@ pub(crate) fn assemble(
         })
         .collect();
 
+    assemble_cells(header, metadata, cells)
+}
+
+/// Assemble a component hierarchy addressed by name, without a file round trip.
+/// Store IDs and unresolved references are not indices in this new arena.
+///
+/// # Errors
+/// Duplicate names, missing children and cycles are refused as in file ingest.
+pub fn component_library(cells: Vec<Cell>, units: Units) -> Result<Library, IngestError> {
+    let header = LibraryHeader {
+        version: 600,
+        name: "library".to_owned(),
+        timestamps: [0; 12],
+        units,
+        reflibs: None,
+        fonts: None,
+        attrtable: None,
+        generations: None,
+    };
+    assemble_cells(header, HashMap::new(), cells)
+}
+
+fn assemble_cells(
+    header: LibraryHeader,
+    metadata: HashMap<String, (Info, Vec<Port>)>,
+    mut cells: Vec<Cell>,
+) -> Result<Library, IngestError> {
     let mut by_name: HashMap<String, CellId> = HashMap::with_capacity(cells.len());
-    for cell in &cells {
+    for (index, cell) in cells.iter_mut().enumerate() {
+        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
         if by_name.insert(cell.name.clone(), cell.id).is_some() {
             return Err(IngestError::DuplicateCell(cell.name.clone()));
         }
@@ -329,12 +385,11 @@ fn convert_strans(strans: &parser::Strans) -> Strans {
 fn convert_element(element: parser::Element<'_>) -> Element {
     match element {
         parser::Element::Boundary(boundary) => Element::Boundary(Boundary {
-            exact: None,
             elflags: boundary.elflags,
             plex: boundary.plex,
             layer: boundary.layer,
             datatype: boundary.datatype,
-            xy: coords(&boundary.xy),
+            geometry: coords(&boundary.xy).into(),
             props: Vec::new(),
         }),
         parser::Element::Path(path) => Element::Path(Path {
@@ -448,7 +503,7 @@ fn cell_bbox(
     let mut bbox = Bbox::EMPTY;
     for element in &cells[index].elements {
         match element {
-            Element::Boundary(boundary) => include_xy(&mut bbox, &boundary.xy),
+            Element::Boundary(boundary) => include_xy(&mut bbox, boundary.geometry.exterior().xy),
             Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
             Element::Node(node) => include_xy(&mut bbox, &node.xy),
             Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),

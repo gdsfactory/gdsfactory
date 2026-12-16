@@ -157,8 +157,9 @@ and it is the counterpart of the exports above:
   profile becomes `gf.rect((layer, datatype), width)`.
 - **ports** — for a placed interface port (`layout: Some`), an
   explicit `component.add_port("name", center=(x, y), orientation=angle, …)`
-  with its cross-section (or partner port's cross-section when still on the
-  zero-width placeholder), routed to using `component.ports["name"]` and the
+  with its literal (including grid, tolerances and optional origin),
+  factory cross-section or explicit inheritance from its
+  partner port, routed to using `component.ports["name"]` and the
   inward `(x, y, (angle + 180) % 360)` spine anchor; for a promoted interface
   port, `component.add_port("name", port=<ref>["port"])`, anchored on the
   instance port its net joins, the same rule `compose_circuit` uses.
@@ -331,7 +332,7 @@ reported. Livewire layout placements use the v2 y-down bbox-centre-to-origin
 conversion, including rotation and reflection; absent physical coordinates
 leave layout placement unset. Interface cross-sections inherit from an attached
 resolved port, preferring realized physical profiles over schematic anchors;
-otherwise the builtin placeholder is reported.
+otherwise the missing source is reported and the binding remains inherited.
 Text entries with a `text` property become schematic notes. Structural `group`
 entries are reported as unsupported and create no instances or connectivity.
 

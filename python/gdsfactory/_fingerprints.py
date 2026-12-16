@@ -28,10 +28,8 @@ from typing import Literal
 from gdsfactory import _gdsf
 
 # There is no in-process cache of results: every call resolves through the
-# store, since another process may change it. The factories
-# this process declared, and the module of the cell being built, are held by the
-# extension: `_gdsf.register_factory`/`_gdsf.factory`
-# and `_gdsf.set_cell_module`/`_gdsf.cell_module`.
+# store, since another process may change it. The extension holds declared
+# factories; the build context supplies their resolution scope.
 #
 # Per thread (a build belongs to its thread): one frame per
 # factory call whose body is running, holding the artifact ids its nested
@@ -835,7 +833,9 @@ def _closure_text(value: object) -> str | Literal[_Source.UNFINGERPRINTABLE]:
     return _UNFINGERPRINTABLE
 
 
-def _callback_revision(func: FunctionType) -> int | None:
+def _callback_revision(
+    func: FunctionType, sources: dict[str, int] | None
+) -> int | None:
     """Track a callback's module even if the caller doesn't import it."""
     module = sys.modules.get(func.__module__)
     file = _module_file(module)
@@ -851,6 +851,11 @@ def _callback_revision(func: FunctionType) -> int | None:
             f"{func.__qualname__} callback source or an import changed on disk; "
             "reload it or restart before building"
         )
+    if sources is not None and fingerprint is not None and _project_file(file):
+        # A store reader only has the saved argument, not a live callback
+        # from which to recompute its revision. Validate the same bytes as
+        # ordinary file dependencies, including imports of the callback.
+        sources.update(_gdsf.closure_digests(file) or ())
     return fingerprint
 
 

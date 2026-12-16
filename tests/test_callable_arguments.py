@@ -91,13 +91,37 @@ def test_callback_imports_are_inputs_even_outside_the_callers_module(
     (tmp_path / "rules.py").write_text(
         "from limits import width\ndef measure(): return width\n"
     )
+    # Save the encoded arguments. A store reader has these and the scanned
+    # factory revision, not the live callback or a way to run it.
+    reader = """
+import ast
+from pathlib import Path
+import gdsfactory as gf
+from gdsfactory._session import _store
+gf.open_store("disk")
+from device import panel
+params = ast.literal_eval(Path("params.txt").read_text())
+hit = _store().lookup(panel.cell_name, panel.code_hash, params, 0)
+print(hit.xsize if hit is not None else "stale")
+"""
     driver = (
         "import gdsfactory as gf; gf.open_store('disk'); "
+        "from gdsfactory._params import _param; from pathlib import Path; "
         "from device import panel; from rules import measure; "
-        "print(panel(measure).xsize)"
+        "print(panel(measure).xsize); "
+        "Path('params.txt').write_text(repr([('rule', _param(measure))]))"
     )
+    previous = None
     for width, build in [(3, True), (3, False), (12, True), (12, False), (3, False)]:
         (tmp_path / "limits.py").write_text(f"width = {width}\n")
+        if (tmp_path / "params.txt").exists():
+            stored = subprocess.check_output(
+                [sys.executable, "-B", "-c", reader], cwd=tmp_path, text=True
+            )
+            assert stored.strip() == (
+                str(float(width)) if previous == width else "stale"
+            )
+        previous = width
         result = subprocess.run(
             [sys.executable, "-B", "-c", driver],
             cwd=tmp_path,
