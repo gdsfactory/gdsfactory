@@ -157,10 +157,16 @@ fn ring_area(ring: &[[i32; 2]]) -> i128 {
 
 /// A flat database-unit coordinate run as `(x, y)` micron points.
 fn um_points(xy: &[i32]) -> Vec<(f64, f64)> {
+    let units = grid();
     xy.as_chunks::<2>()
         .0
         .iter()
-        .map(|point| (f64::from(point[0]) / 1000.0, f64::from(point[1]) / 1000.0))
+        .map(|point| {
+            (
+                units.dbu_to_um(point[0].into()),
+                units.dbu_to_um(point[1].into()),
+            )
+        })
         .collect()
 }
 
@@ -768,7 +774,7 @@ impl Component {
                 total += ring_area(&ring);
             }
         }
-        total as f64 / 1_000_000.0
+        total as f64 / grid().dbu_per_um().powi(2)
     }
 
     /// This component's own paths on `layer`, each `(width, [(x, y), …])` with

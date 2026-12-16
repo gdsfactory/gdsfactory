@@ -29,6 +29,7 @@ from gdsfactory._gdsf import Component
 from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
     _canonical_arguments,
+    _check_sequence_units,
     _Default,
     _factory_signature,
     _param,
@@ -364,6 +365,10 @@ def cell(
             # Serialized arguments are decoded at the realization boundary.
             if parameter_types.get(parameter) in ("map", "sequence", "any"):
                 continue
+            # Rehydration rebuilds plain sequences, erasing DBU tags before
+            # the parameter encoder can reject them.
+            if isinstance(value, (list, tuple, dict)):
+                _check_sequence_units(value, recursive=True)
             bound.arguments[parameter] = _rehydrate(value)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, name)

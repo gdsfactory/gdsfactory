@@ -13,7 +13,7 @@ import inspect
 from collections.abc import Callable
 from typing import TYPE_CHECKING, overload
 
-from gdsfactory import _gdsf
+from gdsfactory import _gdsf, kdb
 from gdsfactory._gdsf import Component, CrossSection
 from gdsfactory._session import _store
 from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
@@ -21,6 +21,21 @@ from gdsfactory.typings import LayerSpec as _LayerSpec
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+
+def _check_sequence_units(value: object, *, recursive: bool = False) -> None:
+    # A stored sequence cannot distinguish DBU coordinates from ordinary
+    # integer microns. Never reuse one shape's artifact for the other.
+    if isinstance(value, (kdb.Point, kdb.Box, kdb.Polygon)):
+        raise TypeError(
+            "DBU geometry cannot be a stored parameter; construct the kdb "
+            "value inside the factory from plain coordinates"
+        )
+    if recursive and isinstance(value, (list, tuple, dict)):
+        items = value.values() if isinstance(value, dict) else value
+        for item in items:
+            if isinstance(item, (list, tuple, dict)):
+                _check_sequence_units(item, recursive=True)
 
 
 def _canonical_arguments(
@@ -42,6 +57,8 @@ def _canonical_arguments(
             )
         kind = types.get(name)
         if kind == "sequence":
+            # Check before tuple conversion can strip the DBU tag.
+            _check_sequence_units(value)
             if isinstance(value, list):
                 value = tuple(value)
             elif value is not None and not isinstance(value, tuple):
@@ -269,6 +286,7 @@ def _param(value: object) -> object:
             "params": {key: _param(inner) for key, inner in keywords.items()},
         }
     if reference is None and isinstance(value, (list, tuple)):
+        _check_sequence_units(value)
         # A sequence is spec'd element-wise, so a list of callables (a
         # `post_process`, say) hashes as a spec list.
         return [_param(item) for item in value]

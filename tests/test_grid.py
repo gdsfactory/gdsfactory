@@ -57,6 +57,22 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_kdb_geometry_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+c = gf.Component()
+c.add_rectangle((1, 0), gf.kdb.Box(0, 0, 500, 500))
+c.add_polygon((2, 0), gf.kdb.Polygon([(0, 0), (1000, 0), (0, 500)]))
+assert c.area((1, 0)) == c.area((2, 0)) == 1.0
+assert (1.0, 1.0) in c.polygons((1, 0))[0]
+assert (2.0, 0.0) in c.polygons((2, 0))[0]
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_declaration_sets_the_grid_before_any_store(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.0005)
     result = _run(tmp_path, "import gdsfactory as gf; print(gf.kcl.dbu)")
