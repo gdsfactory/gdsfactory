@@ -2418,8 +2418,11 @@ impl Session<'_> {
             // editor's renderer.
             let dbu = self.units().map_or(1e3, |units| units.dbu_per_um());
             let [column_pitch, row_pitch] = placed.array.pitch_in_dbu(dbu);
-            local.position[0] += (f64::from(column - 1) * column_pitch).round() as i32;
-            local.position[1] += (f64::from(row - 1) * row_pitch).round() as i32;
+            local = Placement::translation([
+                f64::from(column - 1) * column_pitch,
+                f64::from(row - 1) * row_pitch,
+            ])
+            .port(&local);
         }
         Ok(Some(local))
     }
@@ -2575,22 +2578,10 @@ impl Session<'_> {
         port: &str,
         placement: &gdsf_types::Placement,
     ) -> Result<Option<Port>, SdkError> {
-        let Some(mut port) = self.instance_port(module, instance, port)? else {
-            return Ok(None);
-        };
-        let strans = placement.strans.unwrap_or_default();
-        let transform = Transform::from_strans(&strans, placement.origin);
-        let position = transform.apply(port.position);
-        port.position = [position[0].round() as i32, position[1].round() as i32];
-        // The outward direction turns with the reference: reflected
-        // about the x axis first, then rotated, as GDS applies them.
-        let angle = if strans.reflection {
-            -port.angle
-        } else {
-            port.angle
-        };
-        port.angle = (angle + strans.angle).rem_euclid(360.0);
-        Ok(Some(port))
+        let at = Placement::from_strans(placement.strans.as_ref(), placement.origin);
+        Ok(self
+            .instance_port(module, instance, port)?
+            .map(|port| at.port(&port)))
     }
 
     /// The placement a connection gives an unplaced instance:
@@ -2640,17 +2631,8 @@ impl Session<'_> {
             antecedent.angle = relative.rotation;
             antecedent.mirror = relative.mirror.is_on();
         }
-        let strans = other_at.strans.unwrap_or_default();
-        let transform = Transform::from_strans(&strans, other_at.origin);
-        let position = transform.apply(theirs.position);
-        let mut target = theirs.clone();
-        target.position = [position[0].round() as i32, position[1].round() as i32];
-        let angle = if strans.reflection {
-            -theirs.angle
-        } else {
-            theirs.angle
-        };
-        target.angle = (angle + strans.angle).rem_euclid(360.0);
+        let target =
+            Placement::from_strans(other_at.strans.as_ref(), other_at.origin).port(&theirs);
         let connection = Placement {
             angle: 180.0,
             mirror: false,

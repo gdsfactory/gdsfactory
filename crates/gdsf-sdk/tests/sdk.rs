@@ -1786,7 +1786,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
 
     // Place `c1` at (100, 0) so `c1.o1` sits at (100, 0) facing 180° (west).
     // Place interface port `in` at (0, 0) facing 180° (west, outward from the cell),
-    // with the zero-width placeholder cross-section so it adopts `c1.o1`'s profile.
+    // with an explicit request to inherit `c1.o1`'s profile.
     // Leave interface port `out` unplaced (promoted onto `c1.o2`).
     let mut module = Module {
         name: "top".to_owned(),
@@ -1894,6 +1894,33 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         .expect("promoted interface port emitted");
     assert_eq!(out_port.position, [200, 0]);
     assert_eq!(out_port.angle, 0.0);
+
+    // A literal is an assertion, not permission to silently substitute
+    // whatever terminal happens to be first on the net.
+    module.interface.ports[1].cross_section = gdsf_types::PortBinding::rectangle(1, 0, 0);
+    let err = session.compose_layout(&module, "top").unwrap_err();
+    assert!(err.to_string().contains("disagrees with promoted port out"));
+
+    let terminal = gdsf_types::Terminal::Interface("in".into());
+    module.interface.ports[0].cross_section = gdsf_types::PortBinding::InheritFrom {
+        instance: "c1".into(),
+        port: "o2".into(),
+    };
+    assert!(session
+        .module_port(&module, &terminal)
+        .unwrap_err()
+        .to_string()
+        .contains("missing inherited profile"));
+    let mut binding = gdsf_types::PortBinding::rectangle(1, 0, 10);
+    if let gdsf_types::PortBinding::Literal { dbu_m, .. } = &mut binding {
+        *dbu_m = 1e-8;
+    }
+    module.interface.ports[0].cross_section = binding;
+    assert!(session
+        .module_port(&module, &terminal)
+        .unwrap_err()
+        .to_string()
+        .contains("incompatible profile grid"));
 }
 
 #[test]

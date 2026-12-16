@@ -240,7 +240,10 @@ units.
   and `port_specs()`, the definition interface derived from the ports (name and
   cross-section). A port carries `mirror`: the **start** port
   of an extrusion of a profile that is not symmetric about its core is `true`,
-  every other port `false`, by `CrossSection::is_asymmetric` (gdsfactory's own
+  every other port `false`. A placed port transforms the exact point before
+  rounding and composes handedness by XOR with the reference reflection,
+  including circuit promotions and array elements. Initial handedness
+  follows `CrossSection::is_asymmetric` (gdsfactory's own
   predicate). `Placement::of_port` carries the bit and `connect_instance` keeps
   the **destination** port's mirror while dropping the moving port's, which is
   what kfactory #1101's `^ p.trans.mirror` does. `set_port_mirror(name, mirror)` is how an owner sets it

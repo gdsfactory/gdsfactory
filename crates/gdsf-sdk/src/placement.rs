@@ -271,6 +271,7 @@ impl Placement {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle: normalized(angle),
+            mirror: self.mirror ^ port.mirror,
             ..port.clone()
         }
     }
@@ -421,5 +422,13 @@ mod tests {
         .port(&port);
         assert_eq!(placed.position, [0, 10]);
         assert_eq!(placed.angle, 90.0);
+        assert!(placed.mirror);
+        let second = Placement {
+            mirror: true,
+            ..Placement::IDENTITY
+        }
+        .port(&placed);
+        assert!(!second.mirror);
+        assert_eq!(second.cross_section, port.cross_section);
     }
 }

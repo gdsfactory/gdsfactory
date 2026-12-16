@@ -331,7 +331,7 @@ reported. Livewire layout placements use the v2 y-down bbox-centre-to-origin
 conversion, including rotation and reflection; absent physical coordinates
 leave layout placement unset. Interface cross-sections inherit from an attached
 resolved port, preferring realized physical profiles over schematic anchors;
-otherwise the builtin placeholder is reported.
+otherwise the missing source is reported and the binding remains inherited.
 Text entries with a `text` property become schematic notes. Structural `group`
 entries are reported as unsupported and create no instances or connectivity.
 

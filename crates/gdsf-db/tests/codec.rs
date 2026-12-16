@@ -298,6 +298,15 @@ fn the_domain_is_addressed_and_the_info_is_not() {
     let mut reflected = optical.clone();
     reflected.ports[0].mirror = true;
     assert_ne!(address(&reflected), address(&optical));
+    let mut historical = optical.clone();
+    let p = &mut historical.ports[0];
+    p.cross_section = p.cross_section.bind(
+        p.cross_section.label().into(),
+        gdsf_types::ProfileOrigin::new("tracks.line", gdsf_types::CellKey(123)),
+    );
+    assert_eq!(address(&historical), address(&optical));
+    assert_ne!(encode_cell(&historical), encode_cell(&optical));
+    assert_eq!(normalize(&historical), round_trip(&historical));
 }
 
 #[test]
