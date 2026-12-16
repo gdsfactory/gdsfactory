@@ -251,13 +251,12 @@ def _default_cells(
 def _takes_radius(bend: _Bend | None) -> bool:
     """Whether a route's bend is built at the route's radius.
 
-    A bend declares a radius when it has one that is not `None`: a built bend
-    in its settings, a factory as its `radius` default. A square corner
-    (`wire_corner`, `radius=None`) has none, as `route_fiber_array` already
-    asks of its bend.
+    A built bend has a radius when its settings record one. A factory has one
+    when it declares a `radius` keyword, whatever its default: `radius=None`
+    is gdsfactory9's "the profile's radius", not a square corner. A square
+    corner (`wire_corner`) takes the keyword and ignores it, so it has none;
+    this is the materializer's own test (`_accepts_radius`).
     """
-    import inspect
-
     if isinstance(bend, tuple):
         left, right = bend
         return _takes_radius(left) or _takes_radius(right)
@@ -267,10 +266,11 @@ def _takes_radius(bend: _Bend | None) -> bool:
         factory = _factory(bend, "bend_euler")
         if not callable(factory):
             return False
-        parameter = inspect.signature(factory).parameters.get("radius")
     except (TypeError, ValueError):
         return False
-    return parameter is not None and parameter.default is not None
+    from gdsfactory._routes import _accepts_radius
+
+    return _accepts_radius(factory)
 
 
 def _require_bend_radius(
