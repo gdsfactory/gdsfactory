@@ -20,7 +20,7 @@ import pytest
 def _route(
     router: Callable[..., object],
     xs: gf.cross_section.CrossSectionSpec,
-    radius: float,
+    radius: float | None,
     bend: gt.ComponentSpecOrComponent | None = None,
 ) -> gf.Component:
     c = gf.Component()
@@ -41,6 +41,44 @@ def _route(
             bend=bend,
         )
     return c
+
+
+@pytest.mark.parametrize("router", ["route_single", "route_bundle"])
+@pytest.mark.parametrize("minimum,expected", [(3.5, 10), (50, 50)])
+def test_router_chooses_a_legal_radius(
+    router: Callable[..., object], minimum: float, expected: float
+) -> None:
+    xs = gf.cross_section.strip(radius_min=minimum)
+    c = _route(router, xs, None)
+    turns = [i.cell for i in c.insts if i.cell.name.startswith("bend")]
+    assert turns
+    for turn in turns:
+        assert turn.settings["radius"] == expected
+        assert turn.ports["o2"].center == pytest.approx((expected, expected))
+
+
+@pytest.mark.parametrize("router", ["route_single", "route_bundle"])
+def test_prebuilt_bend_is_not_silently_enlarged(router: Callable[..., object]) -> None:
+    xs = gf.cross_section.strip(radius_min=50)
+    with pytest.raises(ValueError, match="CrossSection.radius_min 50"):
+        _route(router, xs, None, bend=gf.c.bend_euler(radius=15))
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        gf.c.bend_euler,
+        gf.c.bend_euler_all_angle,
+        gf.c.bend_circular,
+        gf.c.bend_circular_all_angle,
+    ],
+)
+@pytest.mark.parametrize("allow", [False, True])
+def test_null_bend_radius_names_the_argument(
+    factory: Callable[..., object], allow: bool
+) -> None:
+    with pytest.raises(ValueError, match="radius=None"):
+        factory(radius=None, allow_min_radius_violation=allow)
 
 
 @pytest.mark.parametrize("router", ["route_single", "route_bundle"])

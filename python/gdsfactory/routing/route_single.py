@@ -84,6 +84,18 @@ def _bend_radius(bend: _Bend | None) -> float | None:
     return None
 
 
+def _default_radius(
+    bend: _Bend | None, cross_section: gf.cross_section.CrossSectionSpec | None
+) -> float:
+    """Choose a legal planning radius without resizing an existing bend."""
+    fixed = _bend_radius(bend)
+    if fixed is not None:
+        return fixed
+    if cross_section is None:
+        return 10.0
+    return max(10.0, gf.get_cross_section(cross_section).radius_min)
+
+
 def _factory(
     spec: gt.ComponentSpecOrComponent | None, default: gt.ComponentSpecOrComponent
 ) -> gt.ComponentFactory | gf.Component:
@@ -521,7 +533,8 @@ def route_single(
         bend: bend spec.
         straight: straight spec.
         cross_section: spec.
-        radius: bend radius. If None, defaults to cross_section.radius.
+        radius: bend radius in um. If None, use a pre-built bend's radius or
+            10 um raised to the cross-section's minimum if necessary.
         start_straight_length: length of starting straight.
         end_straight_length: length of end straight.
         waypoints: optional list of points to pass through.
@@ -556,7 +569,7 @@ def route_single(
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
-        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+        radius = _default_radius(bend, cross_section)
     resolved_bend = bend
     if config is None:
         import json

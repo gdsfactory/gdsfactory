@@ -169,6 +169,11 @@ sweep reports.
   (`CrossSection("rect", [(layer, -w/2, w/2)])`), not by snapping `w` and
   halving it, so a taper port and the waveguide it joins round to the same
   width.
+- Euler and circular bends default to 10 µm. An explicit `radius=None`
+  raises a named `ValueError`: a profile supplies a minimum, not a preferred
+  radius. For `route_single` and `route_bundle`, `None` asks the planner to
+  use a pre-built bend's radius if present, otherwise 10 µm or the supplied
+  profile's minimum, whichever is larger. Explicit radii are not enlarged.
 - A bend validates its radius against the profile's `radius_min` — raising the
   gdsfactory `ValueError` when it is smaller, unless
   `allow_min_radius_violation=True`. The bend

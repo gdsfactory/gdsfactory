@@ -29,7 +29,12 @@ from gdsfactory._migration import (
 
 from ._smart import _Box, _Router, route_smart
 from ._trans import _dbu, _trans_of, _um
-from .route_single import _bend_radius, _spine_between, _without_collinear, route_single
+from .route_single import (
+    _default_radius,
+    _spine_between,
+    _without_collinear,
+    route_single,
+)
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -516,7 +521,8 @@ def route_bundle(
         bend: function for the bend. Defaults to euler.
         straight: function for the straight. Defaults to straight.
         cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
-        radius: bend radius. If None, defaults to cross_section.radius.
+        radius: bend radius in um. If None, use a pre-built bend's radius or
+            10 um raised to the cross-section's minimum if necessary.
         start_straight_length: minimum straight length in um after the start ports.
         end_straight_length: minimum straight length in um before the end ports.
         separation: bundle separation (center to center) in um.
@@ -608,7 +614,7 @@ def route_bundle(
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
-        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+        radius = _default_radius(bend, cross_section)
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
     routers = route_smart(
