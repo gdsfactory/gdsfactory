@@ -41,7 +41,10 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. Overlay and offset operate on polygons with interiors. The
+  this. `combine` normalizes each ring operand with the same non-zero fill
+  as `union_rings`, even for a single walk. A twice-wound interior is solid;
+  a hole traced in the opposite direction remains empty.
+  Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
   the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
   are bridged, with triangulation as a fallback. A bridge is traversed twice

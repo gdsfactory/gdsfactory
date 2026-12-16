@@ -83,17 +83,12 @@ pub enum Op {
 
 /// Applies `op` to two polygon sets and projects the result to ring walks.
 ///
-/// Each operand is a **region**: a multi-boundary operand is normalized to its
-/// non-zero filled region before the overlay, so overlapping boundaries in one
-/// input count as their union, as KLayout's regions do.
+/// Each operand is a non-zero filled region. A single self-intersecting
+/// walk can cover a point more than once, just like overlapping boundaries.
 ///
 /// This is the general algebra behind a layer stack's `DerivedLayer`.
 #[must_use]
 pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
-    // `geo`'s `and`/`xor`/`not` default to the even-odd rule, under which two
-    // overlapping boundaries in one operand cancel each other; KLayout treats a
-    // layer as the union of its boundaries. The union path already folded under
-    // the non-zero rule, which is why only it agreed.
     projection::grid(overlay(as_region(a), as_region(b), op))
 }
 
@@ -212,16 +207,10 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
     *elements = result;
 }
 
-/// `rings` as a non-zero region: a **multi-boundary** operand is unioned, so
-/// its overlapping boundaries count as their union, as KLayout's regions do. A single ring is already a region, and is left exactly as
-/// `to_multi` built it so a bridged hole keeps its winding.
+/// Normalize even one walk before overlay: the default even-odd rule
+/// would otherwise cancel its twice-wound interior.
 fn as_region(rings: &[Ring]) -> MultiPolygon<f64> {
-    let multi = to_multi(rings);
-    if multi.0.len() > 1 {
-        union_all(&multi.0)
-    } else {
-        multi
-    }
+    union_all(&to_multi(rings).0)
 }
 
 /// The union of `rings`, projected to walks.
@@ -231,7 +220,7 @@ fn as_region(rings: &[Ring]) -> MultiPolygon<f64> {
 /// counts as inside.
 ///
 fn merge(rings: &[Ring]) -> Vec<Ring> {
-    projection::grid(union_all(&to_multi(rings).0))
+    projection::grid(as_region(rings))
 }
 
 /// Unions `polygons` as a balanced pairwise fold, all under the non-zero fill
@@ -828,6 +817,28 @@ mod tests {
         assert_eq!(rings_area(&combine(&a, &union, Op::Not)), 0);
         assert_eq!(rings_area(&combine(&union, &a, Op::Not)), 0);
         assert_eq!(rings_area(&combine(&a, &union, Op::Or)), 1_750_000);
+    }
+
+    #[test]
+    fn a_single_boundary_uses_nonzero_fill_too() {
+        // This window is strictly inside the twice-wound center of a star.
+        // Its intersection must be solid even without another boundary
+        // on the same input layer to trigger the preliminary union.
+        // Choose a scale divisible by 49, 5, 4 and 3 so all intersections
+        // and the bridge to the window land exactly on the grid.
+        const U: i32 = 2940;
+        let scale = |ring: Ring| vec![ring.into_iter().map(|p| p.map(|x| x * U)).collect()];
+        let window = scale(vec![[4, 4], [6, 4], [6, 5], [4, 5]]);
+        let mut star = scale(vec![[0, 6], [10, 6], [2, 0], [5, 10], [8, 0]]);
+        let area = 2 * i64::from(U).pow(2);
+        for _ in 0..2 {
+            assert_eq!(rings_area(&combine(&star, &window, Op::And)), area);
+            assert!(combine(&window, &star, Op::Not).is_empty());
+            let solid = rings_area(&combine(&star, &window, Op::Or));
+            assert_eq!(rings_area(&combine(&star, &window, Op::Xor)), solid - area);
+            assert_eq!(rings_area(&combine(&star, &window, Op::Not)), solid - area);
+            star[0].reverse();
+        }
     }
 
     #[test]
