@@ -507,22 +507,23 @@ let two overlapping boundaries in one operand cancel each other. A union uses
 cancel an overlap, and folds the boundaries in a **balanced tree** of pairwise
 unions rather than one overlay over the whole set: a foundry layer can hold
 hundreds of overlapping, self-intersecting boundaries, and the single overlay
-blows up in memory while the fold does not. A polygon
-without a hole becomes one boundary; a polygon with a hole is triangulated
-(`earcutr`), so the pieces have no holes and survive another difference, and
-KLayout merges them back to the same region. `Component::elements()` reads a
+blows up in memory while the fold does not. A polygon is one boundary, including its
+interior contours. An island in an opening is a separate polygon. Overlays,
+offsets, glyphs, fill and comparison consume these contours directly.
+When a fractional owner settles, its rounded openings are unioned and
+subtracted from its own rounded exterior. A collapsed opening disappears,
+a shared edge becomes a notch, and a split creates siblings with the same
+metadata. Later placement handles follow their new element indices.
+A grid query performs this operation on a temporary view; it does not
+destroy the exact samples needed by a subsequent placement.
+`Component::elements()` reads a
 component's own shapes (no references), which is what an operand must be.
 
-The same machinery is exposed as a general **polygon algebra** for the viewer's
-3D layer stack: the `Ring` type
-(`Vec<[i32; 2]>` in database units), `Op { And, Or, Xor, Not }`, and
-`combine(a, b, op) -> Vec<Ring>`, `union_rings(rings)` and
-`buffer(rings, distance)` (`geo`'s `Buffer`; positive expands, negative shrinks,
-**rounded joins and caps**). Before offsetting, the buffer normalizes the
-input into real exterior and interior contours, so a zero-width hole bridge
-does not erode into a slit. Result holes use the usual bridged-ring encoding
-(with triangulation as a fallback), so they survive another operation and
-extrude as prisms. The buffer is also a component op over a layer:
+The component operations use `Contours` in database units. `polygons_on`
+collects local boundaries and stroked paths. `combine_polygons` unions
+each operand before applying the operation; `buffer_polygons` offsets
+material with miter joins, shrinking holes as exteriors grow. The legacy
+`Ring` functions project to single walks on demand. The buffer is also a component op over a layer:
 `boolean::buffer_layers(component, layers, outward, inward, replace)` rebakes
 (grown by `outward` then by `inward`, `replace` dropping the layer's old
 elements),
@@ -530,7 +531,7 @@ which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
 
 `gdsf_sdk::fill` is the **pattern generator**:
-`fill::region(component, layers) -> Vec<Ring>` builds a region from
+`fill::region(component, layers) -> Vec<Contours>` builds a region from
 `FillLayer { layer, keepout }` sources (each layer's boundaries buffered by its
 keepout, unioned), and `fill::fill(target, region, fill_cell, column_pitch,
 row_pitch) -> usize` places `fill_cell` as references anchored at `target`'s
@@ -539,9 +540,8 @@ box lies wholly inside `region`. The placement test is a **sweep over the
 region's boundary** — a row's valid x's are the region's cross-section at the
 box's mid-height, minus the x-intervals its crossing edges forbid, shifted by the
 box's width — so a fill is `O(rows × boundary edges)` however many cells it
-places, not a boolean per candidate, and it cancels the zero-width slits that
-bridge a hole to
-recover the true boundary. It only **adds** references to `target`: it
+places, not a boolean per candidate. It sweeps exterior and interior edges
+without synthetic bridge segments. It only **adds** references to `target`: it
 never removes a layer and never edits a child, so the region may be read
 recursively through a flattened copy.
 

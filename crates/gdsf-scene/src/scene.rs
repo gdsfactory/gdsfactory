@@ -234,6 +234,8 @@ pub struct Shape {
     pub kind: ShapeKind,
     /// World vertices (a polygon, a polyline, a box's corners, or one anchor).
     pub points: Vec<[f64; 2]>,
+    /// Interior contours of a filled shape in the same frame as its exterior.
+    pub holes: Vec<Vec<[f64; 2]>>,
     /// World bounds `[min_x, min_y, max_x, max_y]`, for viewport culling.
     pub bounds: [f64; 4],
     /// Hierarchy depth: `0` for the root cell's own geometry.
@@ -300,11 +302,16 @@ const MAX_DEPTH: usize = 64;
 pub fn load(path: &str) -> Result<Scene, String> {
     let bytes = std::fs::read(path)
         .map_err(|error| format!("reading {path}: {error} (is the test data checked out?)"))?;
-    let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
+    let mut library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
         gdsf_types::from_oasis(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     } else {
         gdsf_types::ingest(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     };
+    // A file walk can contain a retraced bridge. Resolve it before any
+    // outline, hit test or stipple sees the artificial edge.
+    for cell in library.cells_mut() {
+        gdsf_types::boolean::resolve_import(cell)?;
+    }
     let mut scene = flatten(&library, path.to_owned());
     scene.source = Some(path.to_owned());
     Ok(scene)
@@ -980,7 +987,8 @@ fn collect(
 fn collect_element(element: &Element, transform: &Transform, depth: usize, out: &mut Vec<Shape>) {
     match element {
         Element::Boundary(boundary) => {
-            let points = transform_xy(transform, &boundary.xy);
+            let points = transform_xy(transform, boundary.geometry.exterior().xy);
+            let index = out.len();
             push(
                 out,
                 boundary.layer_key(),
@@ -988,6 +996,14 @@ fn collect_element(element: &Element, transform: &Transform, depth: usize, out: 
                 points,
                 depth,
             );
+            if let Some(shape) = out.get_mut(index) {
+                shape.holes = boundary
+                    .geometry
+                    .contours()
+                    .skip(1)
+                    .map(|r| transform_xy(transform, r.xy))
+                    .collect();
+            }
         }
         Element::Path(path) => {
             let points = transform_xy(transform, &path.xy);
@@ -1339,6 +1355,7 @@ fn push(
         include(&mut bounds, *point);
     }
     out.push(Shape {
+        holes: Vec::new(),
         layer,
         kind,
         points,
@@ -1447,12 +1464,11 @@ mod tests {
 
     fn boundary(layer: i16, xy: Vec<i32>) -> Element {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype: 0,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         })
     }

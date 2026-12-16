@@ -67,6 +67,9 @@ pub use placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 /// Errors from the SDK.
 #[derive(Debug, thiserror::Error)]
 pub enum SdkError {
+    /// An imported walk could not be resolved to filled polygons.
+    #[error("polygon: {0}")]
+    Polygon(String),
     /// A routing graph violates its net, geometry or materializer contract.
     #[error("routing: {0}")]
     Routing(String),
@@ -1030,11 +1033,14 @@ impl Project {
     pub fn import_gds(&self, bytes: &[u8]) -> Result<usize, SdkError> {
         // OASIS streams are recognised by their magic bytes; everything else
         // is read as GDS.
-        let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
+        let mut library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
             gdsf_types::from_oasis(bytes)?
         } else {
             gdsf_types::ingest(bytes)?
         };
+        for cell in library.cells_mut() {
+            gdsf_types::boolean::resolve_import(cell).map_err(SdkError::Polygon)?;
+        }
         let count = library.cells().len();
         let mut txn = self.transaction()?;
         // The file's units become the store's only when it holds no cells:

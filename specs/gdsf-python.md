@@ -422,6 +422,16 @@ converts microns to database units and back, and holds no geometry logic:
   live when the `@cell` returns and through the store (persisted as an exact
   origin on the stored `Sref`), so a cache hit returns the same
   instances, exact placements, and recorded netlist as a fresh build.
+  `add_polygon(points, layer, *, holes=())` accepts a sequence of openings.
+  All contours share one unit convention (typed DBU or ordinary microns).
+  Invalid openings fail before mutation. `polygon_contours(layer, *, exact=False)`
+  returns local polygon and stroked path snapshots with immutable closed
+  `exterior` and `holes` in microns. Exact reads use unrounded samples where
+  retained. Legacy point-list queries project openings into walks on request.
+  Extraction, clipping, derived layers and comparisons carry the contours.
+  The array exporter masks openings per polygon. 3D extrusion passes holes
+  to the mesh builder; ASCII STL triangulates caps and generates side walls
+  from the original contours, not from a cap's internal edges.
   `component.off_grid` is derived, never set: it reads
   true when an exact reference sits off grid or when a port is off grid. An
   off-grid reference reads its exact, unrounded port centres. `add_polygon`
@@ -2230,7 +2240,11 @@ component in a project, realized into the `gdsfactory` library's store while
 the current store is the project's, still reaches the running host.
 
 `gf.plot(component, ...)` and `Component.plot()` render in-process with
-`gdsf-render`. With `show=False` (or
+`gdsf-render` directly from the native hierarchy. Each component library
+resolves single and array references by name in its own cell arena and
+recomputes subtree bounds, never using store IDs as indices. File input resolves bridged
+walks before rendering; only the additional notebook layout payload needs
+GDS serialization of a component. With `show=False` (or
 `out=`), they return the PNG as `bytes`; otherwise they return a rich `_Png`
 carrying `_repr_png_`/`_repr_html_`, so a notebook cell ending in `c.plot()`
 shows the picture through the ordinary rich-output protocol, and a plain REPL

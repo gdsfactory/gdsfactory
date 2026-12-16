@@ -22,11 +22,36 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `point_in_polygon`, `port_touch`.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
-- `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
+- `contours` — each `Boundary.geometry` owns an exterior and zero or more
+  direct interiors in contiguous DBU coordinates with hole offsets. An island
+  is a separate boundary. Borrowed contours expose closed grid coordinates
+  and optional exact samples. Authored openings must be simple, strictly
+  contained and disjoint; an envelope index narrows the intersection tests.
+  Low-level file libraries retain their original walks. SDK admission resolves
+  non-simple walks independently with non-zero fill, not by nesting siblings.
+  For a retraced walk, repeated vertices close cycles. The importer removes
+  opposite bridge edges and collinear landings, accepting an owner only if
+  its openings validate and its directed boundary matches the walk. This
+  avoids quantizing wide, already integral coordinates in an overlay.
+  More general intersections still go through non-zero overlay. If the
+  overlay returns nothing, a closed grid walk is omitted only when all
+  directed edges cancel exactly; zero signed area alone is insufficient.
+- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
+  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. For a rectangle perforated by disjoint rectangular holes, a vertical
+  this. Overlay and offset operate on polygons with interiors. The
+  `boolean::projection` module converts results to single point lists for
+  the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
+  are bridged, with triangulation as a fallback. A bridge is traversed twice
+  and is not a physical edge. The grid path rounds before choosing bridges;
+  a non-integral hit on a sloped edge uses a visible vertex rather than
+  bending the edge. File and component walks check directed edge
+  multiplicities on the grid. Subdivisions, internal seams and retraced
+  bridges cancel, but an equal-area displacement is still an error. The exact path retains
+  fractional coordinates.
+  For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
@@ -792,9 +817,10 @@ them with `gdsii::writer::GdsWriter`:
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
   An edge crossing the line is split at one point both sides share, rounded
-  once to the database grid, so the pieces tile the original with no gap or
-  overlap and cover its area to within that rounding. A ring no cut makes
-  smaller is left whole, and the writer then reports it as too large. Paths
+  once to the database grid. The writer checks the directed edge multiplicity
+  of the pieces against the original. If rounding changed the boundary or a
+  piece is still too large, it tries a triangulation using existing vertices
+  and refuses an uncertified result. Paths
   are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
   several `XY` records) stays an opt-in of that crate; `to_gds` does not use
   it.

@@ -62,7 +62,7 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **69**,
+  units. The store records a single on-disk format version (currently **70**,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
   parameter tag, an artifact's external file inputs, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed
@@ -155,9 +155,12 @@ box) and stores each kind as parallel columns:
 - coordinates as an offsets column plus a flat `i32` run,
 - properties and text strings in length-prefixed side buffers addressed by
   offsets,
-- the exact points of off-grid boundaries as a sparse tail (boundary index,
-  point count, `f64` pairs), written only while they still round to `xy`,
-  the exact origins of explicitly exact `Sref`s as a sparse tail (sref index,
+- a positive contour count per boundary. The coordinate offsets address
+  contours (exterior first); flags, plex, layer, datatype and properties
+  still address boundaries. The sparse exact tail uses a flattened contour
+  index, point count and `f64` pairs. Duplicate indices, mismatched sample
+  counts and samples that do not round to the grid coordinates are errors,
+- the exact origins of explicitly exact `Sref`s as a sparse tail (sref index,
   `f64` pair), written only while they still round to `origin`,
   and each port's exact position as a presence byte plus an `f64` pair
   (issue #29), so all three are part of the content address.

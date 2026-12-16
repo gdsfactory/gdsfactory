@@ -18,10 +18,10 @@ use pyo3::IntoPyObjectExt;
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
 use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
-    definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
-    CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
-    DefinitionMeta, Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params,
-    PortDomain, Profile, ProfileOrigin, Reference, SourceLocation, Units,
+    definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellKey, CircuitFile,
+    CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind, DefinitionMeta,
+    Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params, PortDomain,
+    Profile, ProfileOrigin, Reference, SourceLocation, Units,
 };
 use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, SymbolLibrary};
 use gdsf_sdk::gdsf_types::{
@@ -139,20 +139,6 @@ fn um(dbu: impl Into<i64>) -> f64 {
 /// A database-unit length (unrounded) as microns for Python.
 fn um_f(dbu: f64) -> f64 {
     dbu * grid().db_in_user
-}
-
-/// The absolute area of a ring in database units, computed in `i128` so a
-/// large layout does not overflow.
-fn ring_area(ring: &[[i32; 2]]) -> i128 {
-    let count = ring.len();
-    let mut twice: i128 = 0;
-    for index in 0..count {
-        let next = (index + 1) % count;
-        let [x1, y1] = ring[index].map(i128::from);
-        let [x2, y2] = ring[next].map(i128::from);
-        twice += x1 * y2 - x2 * y1;
-    }
-    twice.abs() / 2
 }
 
 /// A flat database-unit coordinate run as `(x, y)` micron points.
@@ -731,13 +717,13 @@ impl Component {
     /// gdsfactory's. A `PATH` counts as its stroked width, not its centreline.
     #[pyo3(signature = (layer = None))]
     fn area(&self, py: Python<'_>, layer: Option<Layer>) -> f64 {
-        use gdsf_sdk::gdsf_types::boolean::{boundary_ring, union_rings, Ring};
+        use gdsf_sdk::boolean::{union_polygons, Contours};
 
         let flat = flatten_copy(py, &self.inner, true).unwrap_or_else(|_| self.inner.clone());
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
-        let mut by_layer: std::collections::BTreeMap<(i16, i16), Vec<Ring>> =
+        let mut by_layer: std::collections::BTreeMap<(i16, i16), Vec<Contours>> =
             std::collections::BTreeMap::new();
         for element in flat.elements() {
             match element {
@@ -751,7 +737,7 @@ impl Component {
                     by_layer
                         .entry((boundary.layer, boundary.datatype))
                         .or_default()
-                        .push(boundary_ring(boundary));
+                        .push(boundary.geometry.clone());
                 }
                 gdsf_sdk::gdsf_types::Element::Path(path) => {
                     if layer
@@ -762,7 +748,7 @@ impl Component {
                     }
                     let rings = by_layer.entry((path.layer, path.datatype)).or_default();
                     for boundary in path.stroked_boundaries() {
-                        rings.push(boundary_ring(&boundary));
+                        rings.push(boundary.geometry);
                     }
                 }
                 _ => {}
@@ -770,11 +756,11 @@ impl Component {
         }
         let mut total: i128 = 0;
         for rings in by_layer.values() {
-            for ring in union_rings(rings) {
-                total += ring_area(&ring);
+            for polygon in union_polygons(rings, false) {
+                total += polygon.twice_area();
             }
         }
-        total as f64 / grid().dbu_per_um().powi(2)
+        total as f64 * 0.5 / grid().dbu_per_um().powi(2)
     }
 
     /// This component's own paths on `layer`, each `(width, [(x, y), …])` with
@@ -894,14 +880,14 @@ impl Component {
         if single {
             let mut out = Vec::new();
             for pair in pairs {
-                out.extend(flat.polygons(pair).into_iter().map(scaled));
+                out.extend(flat.polygons(pair)?.into_iter().map(scaled));
             }
             return Ok(pyo3::types::PyList::new(py, out)?.into_any());
         }
         let dict = pyo3::types::PyDict::new(py);
         for (index, pair) in pairs.iter().enumerate() {
             let polygons: Vec<Vec<(f64, f64)>> =
-                flat.polygons(*pair).into_iter().map(scaled).collect();
+                flat.polygons(*pair)?.into_iter().map(scaled).collect();
             match by {
                 "tuple" => dict.set_item(*pair, polygons)?,
                 "name" => {
@@ -1323,7 +1309,7 @@ impl Component {
         if single {
             let mut out = Vec::new();
             for pair in requested.into_iter().flatten() {
-                out.extend(flat.polygons(pair));
+                out.extend(flat.polygons(pair)?);
             }
             return Ok(pyo3::types::PyList::new(py, out)?.into_any().unbind());
         }
@@ -1334,7 +1320,7 @@ impl Component {
                     continue;
                 }
             }
-            let polygons = flat.polygons(layer);
+            let polygons = flat.polygons(layer)?;
             if polygons.is_empty() {
                 continue;
             }
@@ -1351,34 +1337,88 @@ impl Component {
     /// list of `(x, y)` points in microns. A `PATH` counts as its stroked width,
     /// not its centreline; `paths()` still exposes the bare
     /// centreline. `flatten` first to include referenced cells.
-    fn polygons(&self, layer: (i16, i16)) -> Vec<Vec<(f64, f64)>> {
-        let mut polygons = Vec::new();
-        for element in self.inner.elements() {
-            match element {
-                gdsf_sdk::gdsf_types::Element::Boundary(boundary) => {
-                    if (boundary.layer, boundary.datatype) != layer {
-                        continue;
-                    }
-                    polygons.push(um_points(&boundary.xy));
-                }
-                gdsf_sdk::gdsf_types::Element::Path(path) => {
-                    if (path.layer, path.datatype) != layer {
-                        continue;
-                    }
-                    for boundary in path.stroked_boundaries() {
-                        polygons.push(um_points(&boundary.xy));
-                    }
-                }
-                _ => {}
-            }
+    fn polygons(&self, layer: (i16, i16)) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let mut out = Vec::new();
+        for g in gdsf_sdk::boolean::polygons_on(&self.inner, layer) {
+            let walks = gdsf_sdk::gdsf_types::boolean::walks(&g).map_err(PyValueError::new_err)?;
+            out.extend(walks.iter().map(|r| um_points(r.as_flattened())));
         }
-        polygons
+        Ok(out)
+    }
+
+    /// Copy already admitted material without projecting or revalidating a
+    /// snapped overlay as a new, strictly authored polygon.
+    fn _copy_polygons_from(
+        &mut self,
+        source: PyRef<Component>,
+        layer: Layer,
+        target: Layer,
+    ) -> PyResult<()> {
+        self.require_editable()?;
+        for g in gdsf_sdk::boolean::polygons_on(&source.inner, (layer.0, layer.1)) {
+            self.inner.add_contours((target.0, target.1), g);
+        }
+        Ok(())
+    }
+
+    fn _cap_triangles(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let mut out = Vec::new();
+        for g in gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1)) {
+            let triangles =
+                gdsf_sdk::gdsf_types::boolean::cap_triangles(&g).map_err(PyValueError::new_err)?;
+            out.extend(triangles.iter().map(|r| um_points(r.as_flattened())));
+        }
+        Ok(out)
+    }
+
+    #[pyo3(signature = (layer, *, exact=false))]
+    fn _polygon_contours(&self, layer: Layer, exact: bool) -> Vec<Vec<Vec<(f64, f64)>>> {
+        gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1))
+            .into_iter()
+            .flat_map(|g| {
+                if !exact {
+                    if let Some(parts) = gdsf_sdk::gdsf_types::boolean::snapped_parts(&g) {
+                        return parts;
+                    }
+                }
+                vec![g]
+            })
+            .map(|g| {
+                g.contours()
+                    .map(|r| {
+                        if exact {
+                            r.coordinates().map(|[x, y]| (um_f(x), um_f(y))).collect()
+                        } else {
+                            um_points(r.xy)
+                        }
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn _add_contours(&mut self, layer: Layer, rings: Vec<Vec<(f64, f64)>>) -> PyResult<()> {
+        self.require_editable()?;
+        let dbu = rings
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|p| {
+                        dbu_point("polygon contour", p)?;
+                        Ok(dbu_f(p))
+                    })
+                    .collect::<PyResult<Vec<_>>>()
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        let polygon = gdsf_sdk::boolean::Contours::checked(dbu).map_err(PyValueError::new_err)?;
+        self.inner.add_contours((layer.0, layer.1), polygon);
+        Ok(())
     }
 
     /// gdsfactory's `Component.shapes(layer)`: the boundaries on `layer`,
     /// each a `(layer, datatype)`-tagged polygon. gdsfactory10 re-models a shape as a
     /// polygon.
-    fn shapes(&self, layer: Layer) -> Vec<Vec<(f64, f64)>> {
+    fn shapes(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
         let Layer(l, d) = layer;
         self.polygons((l, d))
     }
@@ -1669,8 +1709,8 @@ impl Component {
         let mut min = (f64::INFINITY, f64::INFINITY);
         let mut max = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         for pair in wanted {
-            for polygon in self.polygons(pair) {
-                for (x, y) in polygon {
+            for polygon in gdsf_sdk::boolean::polygons_on(&self.inner, pair) {
+                for (x, y) in um_points(polygon.exterior().xy) {
                     min = (min.0.min(x), min.1.min(y));
                     max = (max.0.max(x), max.1.max(y));
                 }
@@ -7337,13 +7377,91 @@ fn write_gds(
     } else {
         None
     };
+    let (library, mut settings) = component_library(session, &components)?;
+    let cells = library.cells();
+    if with_metadata {
+        let mut unsupported = Vec::new();
+        for cell in cells {
+            for port in &cell.ports {
+                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
+                    unsupported.push(format!("{}:{}", cell.name, port.name));
+                }
+            }
+        }
+        if let Some(first) = unsupported.first() {
+            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
+            if strict_foreign {
+                return Err(PyValueError::new_err(message));
+            }
+            Python::attach(|py| {
+                py.import("warnings")?
+                    .call_method1("warn", (message,))
+                    .map(|_| ())
+            })?;
+        }
+    }
+    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
+    // a referenced realization, and the factory schema's parameter order. The
+    // schema is read first: `session.definition` flushes pending declarations,
+    // which must not overlap the store session below.
+    //
+    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    for cell in cells {
+        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if let Ok(Some(meta)) = session.definition(factory) {
+            param_order.insert(
+                cell.name.clone(),
+                meta.1.iter().map(|(name, _)| name.clone()).collect(),
+            );
+        }
+    }
+    let store = session.project.session().map_err(to_py)?;
+    for cell in cells {
+        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if !settings.contains_key(&cell.name) {
+            if let Ok(Some(artifact)) = store.artifact(key) {
+                settings.insert(cell.name.clone(), artifact.params);
+            }
+        }
+    }
+    let options = GdsWriteOptions {
+        settings,
+        param_order,
+        parameterized_names,
+        project,
+        max_name_length,
+        on_name_collision,
+        metadata: with_metadata,
+    };
+    let bytes = if is_oasis_path(path, format) {
+        to_oasis_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    } else {
+        to_gds_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    };
+    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
+    Ok(())
+}
+
+/// Resolve one hierarchy for both rendering and interchange. Only the
+/// writers should have to project its polygons into single walks.
+fn component_library(
+    session: &Session,
+    components: &[PyRef<Component>],
+) -> PyResult<(Library, std::collections::BTreeMap<String, Params>)> {
     // A component that places a reference off grid is written as it is
     // stored: flattened to the grid first, so its off-grid
     // references are rounded once, in its frame, from their exact points
     // (issue #29). Written as references, each would be rounded twice.
     let mut cells: Vec<Cell> = Vec::with_capacity(components.len());
     let mut imported = std::collections::HashSet::new();
-    for component in &components {
+    for component in components {
         let mut cell = if component.inner.has_off_grid_placements() {
             let building = session.building();
             let store = session.project.session().map_err(to_py)?;
@@ -7376,7 +7494,7 @@ fn write_gds(
     // component that places one resolves it.
     //
     let mut in_memory: std::collections::HashMap<String, Cell> = std::collections::HashMap::new();
-    for component in &components {
+    for component in components {
         for (child_name, cell) in component.inner.in_memory() {
             if let Some((_, params)) = component.inner.imported_params(child_name) {
                 settings.insert(child_name.clone(), params.clone());
@@ -7427,79 +7545,11 @@ fn write_gds(
         }
         index += 1;
     }
-    if with_metadata {
-        let mut unsupported = Vec::new();
-        for cell in &cells {
-            for port in &cell.ports {
-                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
-                    unsupported.push(format!("{}:{}", cell.name, port.name));
-                }
-            }
-        }
-        if let Some(first) = unsupported.first() {
-            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
-            if strict_foreign {
-                return Err(PyValueError::new_err(message));
-            }
-            Python::attach(|py| {
-                py.import("warnings")?
-                    .call_method1("warn", (message,))
-                    .map(|_| ())
-            })?;
-        }
-    }
-    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
-    // a referenced realization, and the factory schema's parameter order. The
-    // schema is read first: `session.definition` flushes pending declarations,
-    // which must not overlap the store session below.
-    //
-    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
-        std::collections::BTreeMap::new();
-    for cell in &cells {
-        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if let Ok(Some(meta)) = session.definition(factory) {
-            param_order.insert(
-                cell.name.clone(),
-                meta.1.iter().map(|(name, _)| name.clone()).collect(),
-            );
-        }
-    }
-    let store = session.project.session().map_err(to_py)?;
-    for cell in &cells {
-        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if !settings.contains_key(&cell.name) {
-            if let Ok(Some(artifact)) = store.artifact(key) {
-                settings.insert(cell.name.clone(), artifact.params);
-            }
-        }
-    }
-    for (index, cell) in cells.iter_mut().enumerate() {
-        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
-    }
-    let library = Library::from_cells("library".to_owned(), 600, [0; 12], grid(), cells)
+
+    let library = gdsf_sdk::gdsf_types::ingest::component_library(cells, grid())
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
-    let options = GdsWriteOptions {
-        settings,
-        param_order,
-        parameterized_names,
-        project,
-        max_name_length,
-        on_name_collision,
-        metadata: with_metadata,
-    };
-    let bytes = if is_oasis_path(path, format) {
-        to_oasis_with_options(&library, &options)
-            .map_err(|error| PyValueError::new_err(error.to_string()))?
-    } else {
-        to_gds_with_options(&library, &options)
-            .map_err(|error| PyValueError::new_err(error.to_string()))?
-    };
-    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    Ok(())
+
+    Ok((library, settings))
 }
 
 /// Streams a `.gds` layout to KLayout's Klive listener.
@@ -7537,7 +7587,28 @@ fn render_png<'py>(
     path: &str,
     options: &str,
 ) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
-    let mut scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    let scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    draw_scene(py, scene, options)
+}
+
+/// Draw native polygons without a GDS round trip.
+#[pyfunction]
+fn render_component<'py>(
+    py: Python<'py>,
+    session: &Session,
+    component: PyRef<Component>,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
+    let (library, _) = component_library(session, &[component])?;
+    let scene = gdsf_scene::flatten(&library, "layout".to_owned());
+    draw_scene(py, scene, options)
+}
+
+fn draw_scene<'py>(
+    py: Python<'py>,
+    mut scene: gdsf_scene::Scene,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
     let options: gdsf_render::Options = serde_json::from_str(options)
         .map_err(|error| PyValueError::new_err(format!("plot options: {error}")))?;
     options.apply(&mut scene).map_err(PyValueError::new_err)?;
@@ -7614,12 +7685,12 @@ fn region_rings(
     component: &Component,
     layer: (i16, i16),
     recursive: bool,
-) -> PyResult<Vec<Vec<[i32; 2]>>> {
+) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
     if !recursive {
-        return Ok(gdsf_sdk::boolean::rings_on(&component.inner, layer));
+        return Ok(gdsf_sdk::boolean::polygons_on(&component.inner, layer));
     }
     let flat = flatten_copy(py, &component.inner, true)?;
-    Ok(gdsf_sdk::boolean::rings_on(&flat, layer))
+    Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
 }
 
 /// Rebakes `component`'s own elements on `layer` with the region a buffer makes
@@ -7629,21 +7700,21 @@ fn region_rings(
 fn rebake_region(
     component: &mut Component,
     layer: (i16, i16),
-    rings: &[Vec<[i32; 2]>],
+    rings: &[gdsf_sdk::boolean::Contours],
     outward: f64,
     inward: f64,
     replace: bool,
 ) {
-    let mut buffered = gdsf_sdk::boolean::buffer(rings, outward);
+    let mut buffered = gdsf_sdk::boolean::buffer_polygons(rings, outward);
     if inward != 0.0 {
-        buffered = gdsf_sdk::boolean::buffer(&buffered, inward);
+        buffered = gdsf_sdk::boolean::buffer_polygons(&buffered, inward);
     }
     let inner = &mut component.inner;
     if replace {
         inner.remove_layers(&[layer]);
     }
     for ring in buffered {
-        inner.add_polygon(layer, &ring);
+        inner.add_contours(layer, ring);
     }
 }
 
@@ -7654,7 +7725,7 @@ fn fill_region(
     source: &gdsf_sdk::Component,
     fill_layers: &[gdsf_sdk::fill::FillLayer],
     exclude_layers: &[gdsf_sdk::fill::FillLayer],
-) -> Vec<gdsf_sdk::boolean::Ring> {
+) -> Vec<gdsf_sdk::boolean::Contours> {
     let fill = gdsf_sdk::fill::region(source, fill_layers);
     if fill.is_empty() {
         return Vec::new();
@@ -7663,7 +7734,7 @@ fn fill_region(
     if exclude.is_empty() {
         fill
     } else {
-        gdsf_sdk::boolean::combine(&fill, &exclude, gdsf_sdk::boolean::Op::Not)
+        gdsf_sdk::boolean::combine_polygons(&fill, &exclude, gdsf_sdk::boolean::Op::Not)
     }
 }
 
@@ -9257,6 +9328,8 @@ mod _gdsf {
     use super::read_top_cell;
     #[pymodule_export]
     use super::rect;
+    #[pymodule_export]
+    use super::render_component;
     #[pymodule_export]
     use super::render_png;
     #[pymodule_export]

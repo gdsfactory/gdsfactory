@@ -555,7 +555,13 @@ fn write_context(
 /// Writes one element followed by its properties.
 fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(), GdsWriteError> {
     let properties: &[Property] = match element {
-        Element::Boundary(b) if b.xy.len() / 2 > MAX_XY_POINTS_PER_RECORD => {
+        Element::Boundary(b) if b.geometry.hole_count() > 0 => {
+            for piece in crate::boolean::project_boundary(b)? {
+                write_element(writer, &piece)?;
+            }
+            return Ok(());
+        }
+        Element::Boundary(b) if b.geometry.exterior().points().len() > MAX_XY_POINTS_PER_RECORD => {
             return write_fractured(writer, b);
         }
         Element::Boundary(b) => {
@@ -564,7 +570,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: b.plex,
                 layer: b.layer,
                 datatype: b.datatype,
-                xy: coords(&b.xy),
+                xy: coords(b.geometry.exterior().xy),
             })))?;
             &b.props
         }
@@ -665,11 +671,20 @@ fn strans(value: Option<&Strans>) -> Result<Option<PStrans>, GdsWriteError> {
 /// Writes a boundary too large for one `XY` record as several that each fit
 /// ([`crate::fracture`]), each with the boundary's layer, flags and properties.
 fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), GdsWriteError> {
-    let mut ring: Vec<[i32; 2]> = b.xy.as_chunks::<2>().0.to_vec();
+    let mut ring: Vec<[i32; 2]> = b.geometry.exterior().points().to_vec();
     if ring.len() > 1 && ring.first() == ring.last() {
         ring.pop();
     }
-    for piece in fracture_for_gds(&ring) {
+    let mut pieces = fracture_for_gds(&ring);
+    // Rounding a cut through a sloped edge can alter the material. Never
+    // write a near miss: use existing vertices for a checked tessellation.
+    if pieces.iter().any(|r| r.len() >= MAX_XY_POINTS_PER_RECORD)
+        || !crate::boolean::certificate::preserves(&b.geometry, &pieces)
+    {
+        pieces = crate::boolean::cap_triangles(&b.geometry)
+            .map_err(|msg| std::io::Error::new(std::io::ErrorKind::InvalidData, msg))?;
+    }
+    for piece in pieces {
         let mut xy: Vec<i32> = piece.iter().flatten().copied().collect();
         xy.extend_from_slice(&piece[0]);
         writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {

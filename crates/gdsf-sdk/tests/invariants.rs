@@ -940,12 +940,11 @@ fn identical_content_is_recognised_whatever_the_element_order() {
     let key = build(&project, &child, &Params::new(), empty_cell());
     let boundary = |x: i32| {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![x, 0, x + 1, 0, x + 1, 1, x, 1, x, 0],
+            geometry: vec![x, 0, x + 1, 0, x + 1, 1, x, 1, x, 0].into(),
             props: vec![],
         })
     };

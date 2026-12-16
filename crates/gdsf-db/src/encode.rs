@@ -316,6 +316,9 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
         }
     }
 
+    if r.remaining() != 0 {
+        return Err(EncodeError::Truncated);
+    }
     Ok(Cell {
         id,
         name,
@@ -470,21 +473,25 @@ fn encode_boundaries(w: &mut Writer, items: &[&Boundary]) {
     for item in items {
         w.i16(item.datatype);
     }
-    write_coords(
-        w,
-        &items.iter().map(|b| b.xy.as_slice()).collect::<Vec<_>>(),
-    );
+    for b in items {
+        w.u32(u32::try_from(b.geometry.contours().len()).expect("contour count fits u32"));
+    }
+    let contours: Vec<_> = items.iter().flat_map(|b| b.geometry.contours()).collect();
+    write_coords(w, &contours.iter().map(|r| r.xy).collect::<Vec<_>>());
     write_props(
         w,
         &items.iter().map(|b| b.props.as_slice()).collect::<Vec<_>>(),
     );
-    // The exact points of the off-grid boundaries (issue #29), sparse: the
-    // boundary's index, its point count, then the points. Stale ones, which
-    // no longer round to `xy`, are dropped.
-    let exact: Vec<(usize, &[[f64; 2]])> = items
+    // Sparse tail by contour ordinal, not by owner. An exact interior must
+    // survive even when its exterior is entirely on grid.
+    let exact: Vec<_> = contours
         .iter()
         .enumerate()
-        .filter_map(|(index, b)| b.exact_points().map(|points| (index, points)))
+        .filter_map(|(i, r)| {
+            r.exact
+                .filter(|p| p.iter().flatten().any(|x| x.round() != *x))
+                .map(|p| (i, p))
+        })
         .collect();
     w.u32(u32::try_from(exact.len()).expect("count fits u32"));
     for (index, points) in exact {
@@ -786,6 +793,9 @@ fn read_coords(r: &mut Reader<'_>, count: usize) -> Result<Vec<Vec<i32>>, Encode
     for _ in 0..=count {
         offsets.push(r.u32()? as usize);
     }
+    if offsets[0] != 0 {
+        return Err(EncodeError::Truncated);
+    }
     let total = *offsets.last().unwrap();
     // Reject a bogus total before allocating for it; each coordinate is an i32.
     if total > r.remaining() / 4 {
@@ -861,6 +871,9 @@ fn read_strings(r: &mut Reader<'_>, count: usize) -> Result<Vec<String>, EncodeE
 
 fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), EncodeError> {
     let count = r.u32()? as usize;
+    if count > r.remaining() / 4 {
+        return Err(EncodeError::Truncated);
+    }
     let elflags = read_opt_u16(r, count)?;
     let plex = read_opt_i32(r, count)?;
     let mut layer = Vec::with_capacity(count);
@@ -871,28 +884,70 @@ fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), E
     for _ in 0..count {
         datatype.push(r.i16()?);
     }
-    let xy = read_coords(r, count)?;
+    let mut counts = Vec::with_capacity(count);
+    let mut total = 0usize;
+    for _ in 0..count {
+        let n = r.u32()? as usize;
+        if n == 0 {
+            return Err(EncodeError::Truncated);
+        }
+        total = total.checked_add(n).ok_or(EncodeError::Truncated)?;
+        counts.push(n);
+    }
+    if total > r.remaining() / 4 {
+        return Err(EncodeError::Truncated);
+    }
+    let xy = read_coords(r, total)?;
     let props = read_props(r, count)?;
-    let mut exact: Vec<Option<Vec<[f64; 2]>>> = vec![None; count];
-    for _ in 0..r.u32()? {
-        let index = r.u32()? as usize;
+    let mut exact = vec![None; total];
+    let n = r.u32()? as usize;
+    if n > total {
+        return Err(EncodeError::Truncated);
+    }
+    for _ in 0..n {
+        let i = r.u32()? as usize;
         let length = r.u32()? as usize;
+        if i >= total
+            || exact[i].is_some()
+            || length != xy[i].len() / 2
+            || length > r.remaining() / 16
+        {
+            return Err(EncodeError::Truncated);
+        }
         let mut points = Vec::with_capacity(length);
         for _ in 0..length {
             points.push([r.f64()?, r.f64()?]);
         }
-        *exact.get_mut(index).ok_or(EncodeError::Truncated)? = Some(points);
+        exact[i] = Some(points);
     }
-    for (index, exact) in exact.into_iter().enumerate() {
+    let mut start = 0;
+    for (index, n) in counts.into_iter().enumerate() {
+        let end = start + n;
+        for i in start..end {
+            let run = xy[i].as_chunks::<2>().0;
+            if n > 1 && (run.len() < 4 || run.first() != run.last())
+                || exact[i]
+                    .as_ref()
+                    .is_some_and(|p| p.first() != p.last() && p.len() >= 3)
+            {
+                return Err(EncodeError::Truncated);
+            }
+        }
+        let geometry =
+            gdsf_types::Contours::from_contours((start..end).map(|i| gdsf_types::Contour {
+                xy: &xy[i],
+                exact: exact[i].as_deref(),
+            }))
+            .ok_or(EncodeError::Truncated)?;
         out.push(Element::Boundary(Boundary {
-            exact,
+            geometry,
             elflags: elflags[index],
             plex: plex[index],
             layer: layer[index],
             datatype: datatype[index],
-            xy: xy[index].clone(),
             props: props[index].clone(),
         }));
+        start = end;
     }
     Ok(())
 }
@@ -1105,6 +1160,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reject_corrupt_contour_ownership_and_samples_before_publication() {
+        fn decode(count: u32, indices: &[u32], sample: f64, close: i32) -> Result<(), EncodeError> {
+            let mut w = Writer::default();
+            w.u32(1);
+            write_opt_u16(&mut w, &[None]);
+            write_opt_i32(&mut w, &[None]);
+            w.i16(1);
+            w.i16(0);
+            w.u32(count);
+            write_coords(
+                &mut w,
+                &[
+                    &[0, 0, 20, 0, 20, 20, 0, 20, 0, 0],
+                    &[2, 2, 2, 4, 4, 4, 4, 2, 2, close],
+                ],
+            );
+            write_props(&mut w, &[&[]]);
+            w.u32(indices.len() as u32);
+            for &index in indices {
+                w.u32(index);
+                w.u32(5);
+                for v in [sample, 2., 2., 4., 4., 4., 4., 2., sample, 2.] {
+                    w.f64(v)
+                }
+            }
+            let mut out = vec![];
+            let result = decode_boundaries(&mut Reader::new(&w.buf), &mut out);
+            if result.is_err() {
+                assert!(out.is_empty())
+            }
+            result
+        }
+        decode(2, &[1], 2.25, 2).unwrap();
+        for count in [0, u32::MAX] {
+            assert!(decode(count, &[1], 2.25, 2).is_err());
+        }
+        assert!(decode(2, &[1, 1], 2.25, 2).is_err());
+        assert!(decode(2, &[2], 2.25, 2).is_err());
+        assert!(decode(2, &[1], 2.75, 2).is_err());
+        assert!(decode(2, &[1], f64::NAN, 2).is_err());
+        assert!(decode(2, &[], 2.25, 3).is_err());
+    }
+
+    #[test]
     fn coords_reject_an_offset_past_the_coordinate_run() {
         // `read_coords(count)` reads `count + 1` offsets, then the total the
         // last offset names. Here the second offset points past the one i32.
@@ -1162,12 +1261,11 @@ mod tests {
             name: "c".to_owned(),
             timestamps: [0; 12],
             elements: vec![Element::Boundary(Boundary {
-                exact: None,
                 elflags: None,
                 plex: None,
                 layer: 1,
                 datatype: 0,
-                xy: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+                geometry: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0].into(),
                 props: vec![Property {
                     attr: 1,
                     value: "x".to_owned(),

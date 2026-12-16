@@ -30,9 +30,9 @@ REWRITES = [
     (
         "    def add_polygon(self, /, points: Incomplete, layer: tuple[int, int] | int | str | LayerValue) -> None: ...",
         "    @overload\n"
-        "    def add_polygon(self, /, points: npt.ArrayLike, layer: tuple[int, int] | int | str | LayerValue) -> None: ...\n"
+        "    def add_polygon(self, /, points: npt.ArrayLike, layer: tuple[int, int] | int | str | LayerValue, *, holes: Sequence[npt.ArrayLike] = ()) -> None: ...\n"
         "    @overload\n"
-        "    def add_polygon(self, layer: gt.LayerSpec | int, points: npt.ArrayLike, /) -> None: ...",
+        "    def add_polygon(self, layer: gt.LayerSpec | int, points: npt.ArrayLike, /, *, holes: Sequence[npt.ArrayLike] = ()) -> None: ...",
     ),
     (
         "    def add_rectangle(self, /, layer: tuple[int, int] | int | str | LayerValue, x0: float, y0: float, x1: float, y1: float) -> None: ...",
@@ -103,7 +103,8 @@ def component_methods(stub: str) -> str:
     return (
         "import pathlib\nimport trimesh\nfrom typing import Unpack, overload\n"
         "from . import kdb, typings as gt\n"
-        "from ._component import VirtualInstance, _PlotOptions\n" + "".join(lines)
+        "from ._component import PolygonContours, VirtualInstance, _PlotOptions\n"
+        + "".join(lines)
     )
 
 
