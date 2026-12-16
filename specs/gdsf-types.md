@@ -26,7 +26,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. Grid Boolean operations and unions round computed intersections
+  to nearest DBU, with exact halves going to the lower coordinate on
+  each axis. Moving both operands by whole database units must not change
+  the rounding direction. Physical unit conversion and `buffer` retain
+  their own rounding rules.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

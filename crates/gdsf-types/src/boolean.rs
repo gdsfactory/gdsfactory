@@ -68,7 +68,7 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
         Op::Xor => a.xor(&b),
         Op::Not => a.difference(&b),
     };
-    from_multi(result)
+    from_overlay(result)
 }
 
 /// The union of `rings`, as simple rings (holes triangulated away).
@@ -247,7 +247,7 @@ fn as_region(rings: &[Ring]) -> MultiPolygon<f64> {
 /// counts as inside.
 ///
 fn merge(rings: &[Ring]) -> Vec<Ring> {
-    from_multi(union_all(&to_multi(rings).0))
+    from_overlay(union_all(&to_multi(rings).0))
 }
 
 /// Unions `polygons` as a balanced pairwise fold, all under the non-zero fill
@@ -353,11 +353,20 @@ fn to_multi(rings: &[Ring]) -> MultiPolygon<f64> {
     MultiPolygon::new(polygons)
 }
 
-/// Every polygon as one or more simple rings: a polygon without holes is its
-/// exterior ring; a polygon with holes is triangulated, so the pieces have no
-/// holes and survive another difference. KLayout merges either back to the
-/// same region.
+/// Snap computed intersections to the nearest grid point, breaking ties
+/// toward the lower coordinate. Unlike rounding away from zero this commutes
+/// with integer translations even when a cut moves across an axis.
+fn from_overlay(multi: MultiPolygon<f64>) -> Vec<Ring> {
+    rings_with(multi, |v| (v - 0.5).ceil() as i32)
+}
+
 fn from_multi(multi: MultiPolygon<f64>) -> Vec<Ring> {
+    rings_with(multi, round)
+}
+
+fn rings_with(multi: MultiPolygon<f64>, snap: impl Fn(f64) -> i32) -> Vec<Ring> {
+    let ring_of =
+        |points: &[Coord<f64>]| -> Ring { points.iter().map(|p| [snap(p.x), snap(p.y)]).collect() };
     // A polygon without a hole is its exterior ring; one with holes is the
     // exterior with each hole bridged in, or its
     // triangulation when no bridge is found.
@@ -484,13 +493,6 @@ fn negative(ring: &Ring) -> Ring {
     let mut reversed = positive(ring);
     reversed.reverse();
     reversed
-}
-
-fn ring_of(points: &[Coord<f64>]) -> Ring {
-    points
-        .iter()
-        .map(|point| [round(point.x), round(point.y)])
-        .collect()
 }
 
 fn without_closing_point(mut ring: Vec<Coord<f64>>) -> Vec<Coord<f64>> {
@@ -734,6 +736,33 @@ mod tests {
                 sum.abs() / 2
             })
             .sum()
+    }
+
+    #[test]
+    fn half_grid_intersections_move_with_the_operands() {
+        // The diagonals intersect at (25.5, 25.5). Rounding away from
+        // zero changes both the corner and the area across the axes.
+        let a = vec![vec![[0, 0], [100, 0], [100, 100]]];
+        let b = vec![vec![[0, 51], [51, 0], [110, 0], [110, 110], [0, 110]]];
+        for (x, y) in [(-200, 0), (0, -200), (-200, -200), (1, 1)] {
+            let shift = |rings: &[Ring]| -> Vec<Ring> {
+                rings
+                    .iter()
+                    .map(|r| r.iter().map(|[u, v]| [u + x, v + y]).collect())
+                    .collect()
+            };
+            for op in [Op::And, Op::Or, Op::Not, Op::Xor] {
+                assert_eq!(
+                    combine(&shift(&a), &shift(&b), op),
+                    shift(&combine(&a, &b, op)),
+                    "{op:?} shifted by ({x}, {y})"
+                );
+            }
+            let mut both = a.clone();
+            both.extend_from_slice(&b);
+            assert_eq!(union_rings(&shift(&both)), shift(&union_rings(&both)));
+        }
+        assert!(combine(&a, &b, Op::And)[0].contains(&[25, 25]));
     }
 
     /// A point-sampled circle, for a rounded annulus.
