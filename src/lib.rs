@@ -6089,12 +6089,11 @@ impl Session {
         context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
         // Search the same process-specific call index as the failed lookup.
-        let mut current = (*self.project.current()).clone();
-        current.context = ContextId(context);
-        let session = self
-            .project
-            .session_with(std::sync::Arc::new(current))
-            .map_err(to_py)?;
+        let mut current = self.project.current();
+        if current.context != ContextId(context) {
+            std::sync::Arc::make_mut(&mut current).context = ContextId(context);
+        }
+        let session = self.project.session_with(current).map_err(to_py)?;
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
