@@ -165,6 +165,10 @@ sweep reports.
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit
   on the origin (`via_stack`/`via_stack_with_offset`, `_add_layer_ports`).
+- The first designated core supplies the body layer and port spacing of
+  `nxn`. A `route_sharp` width transition
+  with no explicit layer or profile uses the input port's layer.
+  Leading cladding bands do not take the core's place.
 - A rectangular band is built from its half-extents
   (`CrossSection("rect", [(layer, -w/2, w/2)])`), not by snapping `w` and
   halving it, so a taper port and the waveguide it joins round to the same

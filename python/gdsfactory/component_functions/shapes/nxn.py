@@ -56,8 +56,9 @@ def nxn(
         from gdsfactory.pdk import get_cross_section
 
         profile = get_cross_section(cross_section)
-        core_layer, low, high = profile.bands()[0]
-        layer, wg_width = core_layer, high - low
+        if profile.layer is None:
+            raise ValueError("nxn requires a cross-section with a core layer")
+        layer, wg_width = profile.layer, profile.width
     else:
         profile = gf.rect(get_layer(layer), wg_width)
     lay = get_layer(layer)
