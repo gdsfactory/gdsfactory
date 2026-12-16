@@ -26,10 +26,11 @@ from gdsfactory._migration import (
     MirrorTypeDivergence,
     mirrors,
 )
+from gdsfactory._routes import _default_radius
 
 from ._smart import _Box, _Router, route_smart
 from ._trans import _dbu, _trans_of, _um
-from .route_single import _bend_radius, _spine_between, _without_collinear, route_single
+from .route_single import _bend_radius, _spine_between, _without_collinear
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -516,7 +517,8 @@ def route_bundle(
         bend: function for the bend. Defaults to euler.
         straight: function for the straight. Defaults to straight.
         cross_section: CrossSection or function that returns a cross_section. Required unless both layer and route_width are given. Mutually exclusive with layer.
-        radius: bend radius. If None, defaults to cross_section.radius.
+        radius: bend radius in um. If None, use a pre-built bend's radius or
+            10 um raised to the cross-section's minimum if necessary.
         start_straight_length: minimum straight length in um after the start ports.
         end_straight_length: minimum straight length in um before the end ports.
         separation: bundle separation (center to center) in um.
@@ -608,14 +610,32 @@ def route_bundle(
     if isinstance(cross_section, str):
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
-        radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+        fixed = _bend_radius(bend)
+        if cross_section is None and fixed is None:
+            # All lanes share one floorplan; reserve enough room for each.
+            radius = max(
+                _default_radius(getattr(port, "cross_section", None))
+                for port, _ in pairs
+            )
+        else:
+            radius = _default_radius(cross_section, fixed)
+    planning_radius = radius
+    resolved, run = bend, straight
+    if config is None:
+        from .route_single import _default_cells, _planning_radius, _require_bend_radius
+
+        resolved, run = _default_cells(cross_section, radius, bend, straight)
+        _require_bend_radius(cross_section, radius, resolved)
+        planning_radius = max(
+            _planning_radius(port, resolved, radius) for port, _ in pairs
+        )
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
     routers = route_smart(
         _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
         _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
         widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
-        bend90_radius=_dbu(radius),
+        bend90_radius=_dbu(planning_radius),
         separation=_dbu(separation),
         starts=[_dbu(start_straight_length)] * len(pairs),
         ends=[_dbu(end_straight_length)] * len(pairs),
@@ -638,7 +658,7 @@ def route_bundle(
             ],
             given,
             separation,
-            radius,
+            planning_radius,
             sort_ports=sort_ports,
         )
         if given is not None and len(pairs) > 1
@@ -660,7 +680,7 @@ def route_bundle(
                 given,
                 _with_angle(endpoint1, _per_port(start_angles, len(pairs))[index]),
                 _with_angle(endpoint2, _per_port(end_angles, len(pairs))[index]),
-                radius,
+                planning_radius,
             )
             if given is not None
             else np.asarray(
@@ -668,35 +688,25 @@ def route_bundle(
             )
         )
         planned.append((endpoint1, endpoint2, spine))
+    bundle = [
+        _spine_between(endpoint1, endpoint2, _without_collinear(spine), cross_section)
+        for endpoint1, endpoint2, spine in planned
+    ]
     if config is None:
-        placements = []
-        for endpoint1, endpoint2, spine in planned:
-            before = len(list(component.insts))
-            route_single(
-                component,
-                endpoint1,
-                endpoint2,
-                bend=bend,
-                straight=straight,
-                cross_section=cross_section,
-                radius=radius,
-                waypoints=spine,
-                auto_taper=False,
-            )
-            placements.append(list(component.insts)[before:])
+        from gdsfactory._materializers import _place_run
+
+        from .route_single import _plan_builtin
+
+        assert run is not None and resolved is not None
+        # Validate every lane before committing the first placement.
+        plans = _plan_builtin(bundle, run, resolved, radius, cross_section)
+        placements = [
+            _place_run(component, one, pieces)
+            for one, pieces in zip(bundle, plans, strict=True)
+        ]
     else:
-        # A materializer takes a work-list: the whole bundle's
-        # port-ended spines go to it in one gf.route call, so a
-        # pass that reads across routes (a crossing) sees them all. Each
-        # route's instances are the cells on its own spine.
         from gdsfactory._routes import _on_spine
 
-        bundle = [
-            _spine_between(
-                endpoint1, endpoint2, _without_collinear(spine), cross_section
-            )
-            for endpoint1, endpoint2, spine in planned
-        ]
         before = len(list(component.insts))
         gf.route(component, bundle, config)
         placed = list(component.insts)[before:]

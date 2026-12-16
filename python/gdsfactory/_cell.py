@@ -9,7 +9,6 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
-import inspect
 import os
 import sys
 import warnings
@@ -30,7 +29,9 @@ from gdsfactory._gdsf import Component
 from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
     _canonical_arguments,
+    _check_sequence_units,
     _Default,
+    _factory_signature,
     _param,
     _param_specs,
     _refuse_stale_arguments,
@@ -39,6 +40,7 @@ from gdsfactory._resolve import _rehydrate
 from gdsfactory._session import (
     _build,
     _consume,
+    _Consumed,
     _frames,
     _observe,
     _observed,
@@ -304,7 +306,7 @@ def cell(
             tags=tags,
         )
     name = f"{func.__module__}.{basename or func.__qualname__}"
-    signature = inspect.signature(func)
+    signature = _factory_signature(func, name)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
     param_specs = _param_specs(signature)
@@ -363,23 +365,14 @@ def cell(
             # Serialized arguments are decoded at the realization boundary.
             if parameter_types.get(parameter) in ("map", "sequence", "any"):
                 continue
+            # Rehydration rebuilds plain sequences, erasing DBU tags before
+            # the parameter encoder can reject them.
+            if isinstance(value, (list, tuple, dict)):
+                _check_sequence_units(value, recursive=True)
             bound.arguments[parameter] = _rehydrate(value)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, name)
-        params = []
-        for parameter_name, value in bound.arguments.items():
-            if signature.parameters[parameter_name].kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                # A `*args`/`**kwargs` bag is **not a parameter**: it is not in
-                # the declared schema (`_param_specs` skips it), gdsfactory10 warns that
-                # it is unhonored, and recording it keyed the artifact by a bag
-                # the declared parameters do not mention — so the layout lookup
-                # that filters a call to the declared set
-                # missed an artifact the publish had just written *with* the bag.
-                continue
-            params.append((parameter_name, _param(value)))
+        params = [(key, _param(value)) for key, value in bound.arguments.items()]
         from gdsfactory._context import context_id, enter, leave
 
         # The build's context is entered once, by the outermost wrapper of a
@@ -409,7 +402,7 @@ def cell(
 
             built = False
 
-            def run(consumed: list[int]) -> tuple[Component, int]:
+            def run(consumed: _Consumed) -> tuple[Component, int]:
                 nonlocal built
                 built = True
                 # The **innermost** cell of the build is the caller:
@@ -428,6 +421,10 @@ def cell(
                     raise TypeError(
                         f"cell {name!r} must return a Component, got {type(component).__name__}"
                     )
+                # A wrapper may simply return another factory's result. Never
+                # rename or post-process the child's published realization.
+                if component.key:
+                    component = component.copy()
                 component.factory_name = name
                 # A plain `add_ref` placed off grid is baked to the grid when
                 # the cell returns (issue #29). A reference
@@ -478,26 +475,22 @@ def cell(
                 component.display_name = session.display_name(key)
                 return component, key
 
-            component, key = _build(session, lookup, run)
+            component, key = _build(session, lookup, run, name, code_hash)
         finally:
             leave(token)
-        # The backend names the result: the qualified factory, and the
-        # gdsfactory name the store computes from the artifact.
-        #
-        component.factory_name = name
-        component.display_name = session.display_name(key)
-        component.key = key
-        component.store_path = session.path
-        component.reference = {
-            "kind": "cell",
-            "definition": name,
-            "params": dict(params),
-        }
-        component.revision = code_hash
-        component._set_settings(params)
-        # Keep the decorator's projection on cached calls too.
-        if schematic is not None:
-            component.set_circuit_derived_from(schematic)
+        # Hits are already complete and read-only. Seal a new value only
+        # after installing its settings and provenance.
+        if built:
+            component.display_name = session.display_name(key)
+            component.store_path = session.path
+            component.reference = {
+                "kind": "cell",
+                "definition": name,
+                "params": dict(params),
+            }
+            component.revision = code_hash
+            component._set_settings(params)
+            component.key = key
         _consume(key)
         if _progress.enabled:
             _completed_cell(name, built)

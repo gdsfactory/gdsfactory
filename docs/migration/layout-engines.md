@@ -8,28 +8,43 @@ KLayout methods.
 
 ## Check units before translating a shape
 
-Component coordinates and widths are in **microns**. Integer layout data is
-in **database units** (DBU). A 500 DBU edge on a 1 nm grid is 0.5 µm, not
-500 µm. The conversion depends on the current grid; do not hard-code 1000.
+Pass the compatibility value **intact** to the drawing method. `Box`,
+`Polygon` and `Point` carry **database units** (DBU). Their `D` counterparts
+carry **microns**. A 500 DBU edge on a 1 nm grid is 0.5 µm, not 500 µm.
+The component uses the project grid; do not hard-code 1000.
 
 ```python
 import gdsfactory as gf
 
 c = gf.Component()
 layer = (17, 2)
-# Old code inserted an integer Box into a layer's Shapes collection.
-box_dbu = (0, 0, 2400, 500)
-x0, y0, x1, y1 = (c.kcl.to_um(v) for v in box_dbu)
-c.add_rectangle(layer, x0, y0, x1, y1)
+box = gf.kdb.Box(0, 0, 2400, 500)
+c.add_rectangle(layer, box)
 assert c.kcl.to_dbu(c.bbox().width()) == 2400
+
+points = [gf.kdb.Point(0, 0), gf.kdb.Point(2400, 0), gf.kdb.Point(0, 500)]
+c.add_polygon((18, 0), gf.kdb.Polygon(points))
+c.add_polygon((19, 0), points)
+assert c.area((18, 0)) == c.area((19, 0)) == c.area(layer) / 2
 ```
+
+On the default grid, `c.add_rectangle(layer, gf.kdb.DBox(0, 0, 2.4, 0.5))`
+draws the same rectangle. Don't use `*box` with an integer box: unpacking
+discards the unit information. Four separate coordinates, plain point pairs
+and NumPy arrays are always in microns, even when their numbers are integers.
+If you have raw DBU coordinates, wrap them in `Box` or `Polygon`, or convert
+them with `c.kcl.to_um` before drawing.
+
+In a `@gf.cell`, take ordinary numbers as parameters and construct the DBU
+values inside the factory. The store's sequence parameters don't retain DBU
+tags, so passing those values as stored sequences is rejected.
 
 | Old operation | What to use |
 | --- | --- |
 | `gf.kcl.dbu`, `c.kcl.dbu`, `gf.kcl.to_dbu(x)` | Still available. `dbu` is µm per DBU. Use `to_um` for the reverse direction. |
 | `gf.kdb.Box`, `DBox`, then `.width()` or `.center()` | The constructors give four coordinates, not a box object. For ordered corners use `x1 - x0` and `((x0 + x1) / 2, (y0 + y1) / 2)`. Convert DBU if needed. |
 | `gf.kdb.Point`, `DPoint` with `.x` or `.y`, `Vector` | Unpack a point as `x, y`. Use a pair `(dx, dy)` for a displacement. |
-| `gf.kdb.Polygon`, `DPolygon`, then `.area()` | These constructors return lists. Pass micron points (including a `DPolygon`) to `c.add_polygon(points, layer=layer)`. For the area of one polygon draw it on an empty component and call `c.area(layer=layer)`; otherwise this measures the layer union, in µm². |
+| `gf.kdb.Polygon`, `DPolygon`, then `.area()` | Pass the polygon directly to `c.add_polygon(layer, polygon)` or `c.add_polygon(polygon, layer=layer)`. For the area of one polygon draw it on an empty component and call `c.area(layer=layer)`; otherwise this measures the layer union, in µm². |
 | `c.shapes(layer).insert(...)` | Use `add_rectangle`, `add_polygon` or `add_path` on the component. A shape query is not a mutable collection. |
 | `gf.kdb.Text` | `c.add_label(text="in", position=(0, 0), layer=layer)` for a label, not etched lettering. |
 

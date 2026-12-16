@@ -19,7 +19,7 @@ use gdsii::parser::{
 use gdsii::writer::GdsWriter;
 use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD};
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::conventions::leaf;
 use crate::definition::{parse_cell_name, ParamValue, Params};
@@ -29,9 +29,15 @@ use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTING
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
 use crate::ports::{port_to_meta, PORTS_PREFIX};
 
-/// The GDS property attribute a `$$$CONTEXT_INFO$$$` entry is written with
-/// (the id gdsfactory/KLayout use).
-const META_ATTR: i16 = 4;
+/// Handling for distinct structures with the same requested export name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NameCollision {
+    /// Allocate a unique deterministic suffix.
+    #[default]
+    Suffix,
+    /// Refuse to serialize the layout.
+    Error,
+}
 
 /// Options controlling how a [`Library`] is written as GDSII.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,6 +59,11 @@ pub struct GdsWriteOptions {
     /// default. A cell with no settings keeps its name.
     ///
     pub parameterized_names: bool,
+    /// Restrict structure names to ASCII letters, digits and underscores,
+    /// shortening with a hash when necessary. At least 10 when specified.
+    pub max_name_length: Option<usize>,
+    /// Resolve conflicts after spelling, sanitizing and shortening.
+    pub on_name_collision: NameCollision,
     /// The project name prefixed to a parameterized name (`demo.straight_L10`),
     /// from `[project].name`. `None` (the default) writes no prefix.
     pub project: Option<String>,
@@ -68,6 +79,8 @@ impl Default for GdsWriteOptions {
             metadata: true,
             settings: BTreeMap::new(),
             parameterized_names: true,
+            max_name_length: None,
+            on_name_collision: NameCollision::Suffix,
             project: None,
             param_order: BTreeMap::new(),
         }
@@ -180,6 +193,11 @@ pub fn parameterized_name(
     order: &[String],
     project: Option<&str>,
 ) -> String {
+    if factory == crate::definition::BUILTIN_IMPORT_CELL {
+        if let Some(ParamValue::Str(name)) = params.get("name") {
+            return name.clone();
+        }
+    }
     let mut name = String::new();
     if let Some(project) = project.filter(|project| !project.is_empty()) {
         name.push_str(project);
@@ -213,12 +231,18 @@ pub(crate) struct Renamed {
 /// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
 /// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
 /// the bare name). References and settings keys follow the cells.
-pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) -> Renamed {
-    if !options.parameterized_names {
-        return Renamed {
+pub(crate) fn rename_for_export(
+    library: &Library,
+    options: &GdsWriteOptions,
+) -> Result<Renamed, String> {
+    if options.max_name_length.is_some_and(|limit| limit < 10) {
+        return Err("max_name_length must be at least 10".into());
+    }
+    if !options.parameterized_names && options.max_name_length.is_none() {
+        return Ok(Renamed {
             library: library.clone(),
             options: options.clone(),
-        };
+        });
     }
     // The base name of every cell: the parameterized one for a renameable cell,
     // else the cell's own name (so a kept cell can clash with a base).
@@ -226,6 +250,9 @@ pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) ->
     let mut all: BTreeMap<String, String> = BTreeMap::new();
     for cell in library.cells() {
         let base = parse_cell_name(&cell.name).and_then(|(factory, _)| {
+            if !options.parameterized_names {
+                return None;
+            }
             let params = options.settings.get(&cell.name)?;
             let order = options
                 .param_order
@@ -238,15 +265,14 @@ pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) ->
                 options.project.as_deref(),
             ))
         });
-        match base {
-            Some(base) => {
-                bases.insert(cell.name.clone(), base.clone());
-                all.insert(cell.name.clone(), base);
-            }
-            None => {
-                all.insert(cell.name.clone(), cell.name.clone());
-            }
+        let mut requested = base.as_deref().unwrap_or(&cell.name).to_owned();
+        if let Some(limit) = options.max_name_length {
+            requested = bounded_name(&requested, limit);
         }
+        if base.is_some() || requested != cell.name {
+            bases.insert(cell.name.clone(), requested.clone());
+        }
+        all.insert(cell.name.clone(), requested);
     }
     // How many cells (renamed or kept) land on each base.
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -258,13 +284,36 @@ pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) ->
         groups.entry(base.as_str()).or_default().push(old.as_str());
     }
     let mut rename: BTreeMap<String, String> = BTreeMap::new();
-    for (base, mut olds) in groups {
+    // Reserve *all* requested spellings before allocating any suffix.
+    // A real cell can already be named "track$0"; shortening two different
+    // prefixes to make room for suffixes can also produce the same name.
+    let mut reserved: BTreeSet<String> = all.values().cloned().collect();
+    for (base, olds) in groups {
         if counts.get(base).copied().unwrap_or(0) <= 1 {
             rename.insert(olds[0].to_owned(), base.to_owned());
         } else {
-            olds.sort_unstable();
-            for (index, old) in olds.into_iter().enumerate() {
-                rename.insert(old.to_owned(), format!("{base}${index}"));
+            if options.on_name_collision == NameCollision::Error {
+                return Err(format!("structure name collision for {base:?}"));
+            }
+            let mut index = 0_u64;
+            // Group members follow the sorted internal names in `bases`.
+            for old in olds {
+                loop {
+                    let candidate = if let Some(limit) = options.max_name_length {
+                        let suffix = format!("_{index}");
+                        let room = limit
+                            .checked_sub(suffix.len())
+                            .ok_or_else(|| format!("no available suffix for {base:?}"))?;
+                        format!("{}{suffix}", &base[..room.min(base.len())])
+                    } else {
+                        format!("{base}${index}")
+                    };
+                    index += 1;
+                    if reserved.insert(candidate.clone()) {
+                        rename.insert(old.to_owned(), candidate);
+                        break;
+                    }
+                }
             }
         }
     }
@@ -297,7 +346,27 @@ pub(crate) fn rename_for_export(library: &Library, options: &GdsWriteOptions) ->
         .into_iter()
         .map(|(name, params)| (rename.get(&name).cloned().unwrap_or(name), params))
         .collect();
-    Renamed { library, options }
+    Ok(Renamed { library, options })
+}
+
+fn bounded_name(name: &str, limit: usize) -> String {
+    let mut cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            'a'..='z' | 'A'..='Z' | '0'..='9' => c,
+            '-' => 'm',
+            _ => '_',
+        })
+        .collect();
+    if cleaned.is_empty() {
+        cleaned.push('_');
+    }
+    if cleaned.len() > limit {
+        let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
+        cleaned.truncate(limit - 9);
+        cleaned.push_str(&format!("_{hash:08x}"));
+    }
+    cleaned
 }
 
 /// Rebuilds a library from renamed cells, preserving the library's own fields.
@@ -346,7 +415,8 @@ pub fn to_gds_with_options(
     library: &Library,
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, GdsWriteError> {
-    let renamed = rename_for_export(library, options);
+    let renamed = rename_for_export(library, options)
+        .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidInput, message))?;
     let (library, options) = (&renamed.library, &renamed.options);
     let mut writer = GdsWriter::new(Vec::new());
     let timestamps = timestamps(&library.timestamps);
@@ -424,26 +494,32 @@ fn write_context(
             strans: None,
             xy: coords(&[0, 0]),
         })))?;
-        if !cell.info.is_empty() {
-            let value = MetaValue::from(&InfoValue::Map(cell.info.clone()));
+        // KLayout keys properties by PROPATTR on each reference. Reusing
+        // one attribute silently leaves only the last META entry visible.
+        let mut attributes = 0..=i16::MAX;
+        let mut write_meta = |key: &str, value: &MetaValue| {
+            let attr = attributes.next().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("too many metadata entries for GDS cell {:?}", cell.name),
+                )
+            })?;
             writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &serialize_property(INFO_KEY, &value),
-            }))?;
+                attr,
+                value: &serialize_property(key, value),
+            }))
+        };
+        if !cell.info.is_empty() {
+            write_meta(
+                INFO_KEY,
+                &MetaValue::from(&InfoValue::Map(cell.info.clone())),
+            )?;
         }
         for (index, port) in cell.ports.iter().enumerate() {
-            let value = serialize_property(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port));
-            writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &value,
-            }))?;
+            write_meta(&format!("{PORTS_PREFIX}{index}"), &port_to_meta(port))?;
         }
         if let Some(params) = options.settings.get(&cell.name) {
-            let value = serialize_property(SETTINGS_KEY, &MetaValue::from(params));
-            writer.write_event(&GdsEvent::Property(PProperty {
-                attr: META_ATTR,
-                value: &value,
-            }))?;
+            write_meta(SETTINGS_KEY, &MetaValue::from(params))?;
         }
     }
     writer.write_event(&GdsEvent::StructureEnd)?;
@@ -727,6 +803,23 @@ mod naming_tests {
         assert!(!names.contains(&"demo.straight_L10".to_owned()));
         // The cell without settings keeps its content-addressed name.
         assert!(names.contains(&"c.other$0000000000000003".to_owned()));
+    }
+
+    #[test]
+    fn a_suffix_never_shadows_an_existing_name() {
+        let mut options = options();
+        let mut cells = vec![cell(0, "demo.track$0")];
+        for (i, name) in ["a.track$0000000000000001", "b.track$0000000000000002"]
+            .iter()
+            .enumerate()
+        {
+            cells.push(cell(i as u32 + 1, name));
+            options.settings.insert((*name).to_owned(), Params::new());
+        }
+        assert_eq!(
+            written_names(&library(cells), &options),
+            ["demo.track$0", "demo.track$1", "demo.track$2"]
+        );
     }
 
     #[test]

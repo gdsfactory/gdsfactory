@@ -57,11 +57,53 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_kdb_geometry_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+c = gf.Component()
+c.add_rectangle((1, 0), gf.kdb.Box(0, 0, 500, 500))
+c.add_polygon((2, 0), gf.kdb.Polygon([(0, 0), (1000, 0), (0, 500)]))
+assert c.area((1, 0)) == c.area((2, 0)) == 1.0
+assert (1.0, 1.0) in c.polygons((1, 0))[0]
+assert (2.0, 0.0) in c.polygons((2, 0))[0]
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_declaration_sets_the_grid_before_any_store(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.0005)
     result = _run(tmp_path, "import gdsfactory as gf; print(gf.kcl.dbu)")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "0.0005"
+
+
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("dbu", [0.0005, 0.002])
+def test_layout_readers_never_reinterpret_a_different_grid(
+    tmp_path: pathlib.Path, suffix: str, dbu: float
+) -> None:
+    _declare(tmp_path, dbu)
+    path = tmp_path / f"tile.{suffix}"
+    own = _run(
+        tmp_path,
+        "import gdsfactory as gf; "
+        "c = gf.Component('tile'); c.add_rectangle((1, 0), 0, 0, 6, 2); "
+        f"c.write({path.name!r}); "
+        f"assert gf.Component.read({path.name!r}).xsize == 6; "
+        f"assert gf.read_gds({path.name!r})[0].ysize == 2",
+    )
+    assert own.returncode == 0, own.stderr
+    for read in (
+        lambda: gf.Component.read(path),
+        lambda: gf.Component.read(path, cellname="tile"),
+        lambda: gf.import_gds(str(path)),
+    ):
+        with pytest.raises(ValueError, match="database unit.*project"):
+            read()
+    assert gf.kcl.dbu == 0.001
 
 
 def test_store_records_the_declaration(tmp_path: pathlib.Path) -> None:

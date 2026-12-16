@@ -1,9 +1,15 @@
 self-hosted-runner:
   labels:
+    - blacksmith-4vcpu-ubuntu-2404
+    - blacksmith-4vcpu-ubuntu-2404;scheduling=flex
     - blacksmith-8vcpu-ubuntu-2404
+    - blacksmith-8vcpu-ubuntu-2404;scheduling=flex
     - blacksmith-8vcpu-ubuntu-2404-arm
+    - blacksmith-8vcpu-ubuntu-2404-arm;scheduling=flex
     - blacksmith-6vcpu-macos-15
+    - blacksmith-6vcpu-macos-15;scheduling=flex
     - blacksmith-8vcpu-windows-2025
+    - blacksmith-8vcpu-windows-2025;scheduling=flex
 paths:
   .github/workflows/test.yml:
     # actionlint 1.7.12 predates the GitHub coverage upload permission.

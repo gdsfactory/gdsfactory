@@ -454,6 +454,16 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   is not stored here: the binding views it from the artifact's canonical
   parameters.
 - **Reads:** `element_count()`, `dependency_keys()`, `units()`.
+- **Detaching:** `detached_copy()` clears the realization key, factory
+  reference and revision, retaining the displayed name and the source
+  artifact as a dependency. Placing an anonymous intermediate passes
+  its dependencies to the parent. Extracting layers and editing children
+  through copies likewise retain the inputs that supplied the geometry.
+  For a stored layout recording whose named instances match its placements,
+  detaching restores child references and links from the closed nets, so
+  edits are not hidden behind the stored circuit. Closed nets do not retain
+  pairwise route history: links track the positions at detachment. An
+  independent schematic with no such layout correspondence stays adopted.
 - **Storage:** `to_cell()` gives the stored `Cell`: elements in the order they
   were added, each placed reference written with its final transform (origin
   on the grid), the ports, and `bbox()`. `from_cell(cell)` gives a component
@@ -605,10 +615,51 @@ cell artifact whose cell is missing is no hit. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 
+`stage_with_inputs` also flattens the short factory name choices in
+`StageInputs.bindings` with those of consumed artifacts. When the host supplies
+`Current.factory_scope`, staged and stored candidates must still select every
+recorded target. `FactoryScope` combines live and stored declarations, trying a
+unique closest module, project and SDK match in order for a cell.
+Cells and profiles merge and deduplicate live and stored candidates by
+qualified name. An unscoped profile chooses a unique project candidate
+or the first sorted declaration. An explicit PDK prefix instead restricts
+the candidates to that package and its submodules: one match wins, multiple
+matches are ambiguous. No match leaves the name bare for preset fallback.
+Replay compares the sorted matches within that same prefix, including
+an empty list or a caught ambiguity, not declarations from unrelated PDKs. A changed choice
+or newly ambiguous cell is a miss. A caught failed cell selection is
+reusable only while it still fails with exactly the same candidate list.
+A dotted lookup also rechecks the presence of the exact declaration,
+independently of any subsequent leaf selection. A session without the host namespace checks
+revisions and file inputs but does not infer which Python modules are live.
+
 **Staging**:
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
 revision `meta` produced (`Output::Cell`, `CrossSection` or `Materializer`) and
 adds it to the `Build`, returning its id; a cell is renamed `<factory>$<id>`.
+### File-local structures
+
+The reader fingerprints and parses one buffer and verifies the physical
+grid before passing the library and fingerprint to
+`Component::from_imported_library`. The built-in
+`gdsf.builtin.import_cell(source, name)` identifies each structure by the
+BLAKE2b-64 fingerprint of that buffer and its original name. Its decoder
+revision is present even in a strict declared session, its context is zero
+and it consumes the structures it places. Both references and arrays use
+the resulting `factory$key` names, so combining two files never resolves
+a child by an unqualified name from a different file.
+
+Read views share the source hierarchy in memory. The editable root can
+be placed as the original artifact only while its cell value is unchanged;
+a post-processed root follows ordinary anonymous addressing. Reading does
+not publish. `stage_imports` stages all structures in the file, children
+first, with their consumer. The consumer tracks the path and fingerprint;
+the imported artifacts themselves have no path input, so identical files
+at different paths can share them. This is separate from bulk `Project::import_gds`, which
+writes plain cells to the project.
+
+### Staging a build
+
 A `Build` (`new`, `is_empty`, `staged`, `get(id)`, `without(ids)` — the build
 less some staged artifacts) is one top-level call's
 unpublished output, children first, as `Staged { id, artifact, cell }` rows; it
@@ -626,7 +677,21 @@ reference. A reference that
 resolves to no artifact (other than a built-in profile) adds its factory's
 current revision to the artifact's `extra` (sorted, deduplicated) instead.
 `inputs` is the revision itself plus `extra` plus every consumed artifact's
-inputs, sorted and deduplicated. `Transaction::publish` first checks, for each staged artifact in order, that
+inputs, sorted and deduplicated.
+
+`Session::stage_with_inputs` accepts `StageInputs { consumed, files, revisions, bindings }`.
+Revisions consumed without an artifact (e.g. when catching a factory error)
+also enter `extra`. `stage` supplies no direct file reads or extra revisions. Both flatten the file dependencies
+of all consumed artifacts, including hits already stored. A parent can
+therefore validate its inputs without re-entering its children. The resolver
+checks each file against its recorded content digest on staged and stored
+lookups, not by size or modification time. Changed, missing or unreadable
+files, non-regular files and failed reads invalidate that candidate. The
+requested path is re-opened (relative to the working directory for relative
+paths), so replacing a symlink does not pin its original target. The content
+that restores an earlier candidate can make it current again.
+
+`Transaction::publish` first checks, for each staged artifact in order, that
 everything it consumed and every cell it places is held in the transaction
 (earlier staged artifacts included), and that the artifacts its cell reaches
 through plain cells, derived again in the transaction, are all ones it

@@ -40,6 +40,9 @@ def _write_layout(
     format: str = "",
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
 ) -> None:
     """The canonical writer: `format` is `""` (from the path's extension),
     `"gds"` or `"oas"`."""
@@ -50,6 +53,9 @@ def _write_layout(
         parameterized_names,
         project_prefix,
         format,
+        max_name_length,
+        on_name_collision,
+        with_metadata,
     )
 
 
@@ -59,6 +65,9 @@ def write_gds(
     *,
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
 ) -> None:
     """Write components to a `.gds` file, resolving referenced cells from the store.
 
@@ -70,6 +79,13 @@ def write_gds(
     content-addressed `factory$hash`. `project_prefix`
     (default true) prefixes each such name with `[project].name` from
     `pyproject.toml`, dropped when there is none.
+
+    Set `max_name_length` (at least 10) to restrict structure names to ASCII
+    letters, digits and underscores, hashing overlong names. The default
+    leaves the alphabet and length unchanged. `on_name_collision` selects
+    deterministic suffixes ("suffix") or refusal ("error") before writing.
+    Set `with_metadata=False` to omit the reserved context structure and
+    the ports, info and settings it carries.
     """
     _warn_oasis_through_gds(path)
     _write_layout(
@@ -78,6 +94,9 @@ def write_gds(
         format="gds",
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        max_name_length=max_name_length,
+        on_name_collision=on_name_collision,
+        with_metadata=with_metadata,
     )
 
 
@@ -87,11 +106,14 @@ def write_oas(
     *,
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
 ) -> None:
     """Write components to an OASIS (`.oas`) file, resolving referenced cells
     from the store (a gdsfactory10 addition: gdsfactory9 has no OASIS-named writer).
 
-    `parameterized_names` and `project_prefix` are as `write_gds`.
+    Naming options are the same as for `write_gds`.
     """
     _write_layout(
         components,
@@ -99,4 +121,7 @@ def write_oas(
         format="oas",
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        max_name_length=max_name_length,
+        on_name_collision=on_name_collision,
+        with_metadata=with_metadata,
     )

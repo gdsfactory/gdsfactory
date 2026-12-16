@@ -8,19 +8,61 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, TypedDict, TypeGuard, Unpack
+from typing import TYPE_CHECKING, Never, TypedDict, TypeGuard, Unpack, cast
 
-from gdsfactory import _gdsf, _progress
-from gdsfactory._gdsf import Component, read_gds, read_top_cell
+from gdsfactory import _gdsf, _progress, kdb
+from gdsfactory._gdsf import Component, Port, read_gds, read_top_cell
 from gdsfactory._resolve import get_component
 from gdsfactory._show import plot, show
 from gdsfactory._write import _warn_oasis_through_gds, _write_layout
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
     import trimesh
 
     import gdsfactory.typings as gt
     from gdsfactory.technology import LayerStack, LayerViews
+
+
+def _port_info_error(*args: object, **kwargs: object) -> Never:
+    raise TypeError("Port.info is read-only; use Component.set_port_info(name, info)")
+
+
+# Preserve JSON serialization, list equality and the native dict/list input
+# contract. A mapping proxy alone would also leave nested writes silent.
+class _PortInfo(dict[str, object]):
+    __setitem__ = __delitem__ = __ior__ = _port_info_error
+    clear = pop = popitem = setdefault = update = _port_info_error
+
+    def __reduce__(self) -> tuple:
+        # Explicit copies are ordinary containers the caller can edit.
+        return dict, (dict(self),)
+
+
+class _PortList(list[object]):
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _port_info_error
+    append = clear = extend = insert = pop = remove = reverse = sort = _port_info_error
+
+    def __reduce__(self) -> tuple:
+        return list, (list(self),)
+
+
+def _freeze_info(value: object) -> object:
+    if isinstance(value, dict):
+        return _PortInfo((k, _freeze_info(v)) for k, v in value.items())
+    if isinstance(value, list):
+        return _PortList(_freeze_info(v) for v in value)
+    return value
+
+
+def _port_info(self: Port, getter: property = Port.info) -> object:
+    """Read-only metadata snapshot. Use Component.set_port_info to replace it."""
+    return _freeze_info(getter.__get__(self, Port))
+
+
+# The generated stub already exposes the read-only property.
+if not TYPE_CHECKING:
+    Port.info = property(_port_info)
 
 
 def _component_write(
@@ -30,10 +72,20 @@ def _component_write(
     format: str = "",
     parameterized_names: bool = True,
     project_prefix: bool = True,
+    max_name_length: int | None = None,
+    on_name_collision: str = "suffix",
+    with_metadata: bool = True,
 ) -> pathlib.Path:
     """gdsfactory10's canonical `Component.write(filename)`: write this component to
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
-    as gdsfactory/kfactory's autoformatting write does). Returns the path."""
+    as gdsfactory/kfactory's autoformatting write does). Returns the path.
+
+    Use `max_name_length=64` for bounded alphanumeric/underscore structure
+    names; `on_name_collision="error"` rejects collisions instead of adding
+    suffixes. For geometry-only delivery set `with_metadata=False` to omit
+    ports, settings and info, including the special GDS context structure.
+    These options affect the output file only.
+    """
     import pathlib
 
     path = pathlib.Path(filename)
@@ -43,6 +95,9 @@ def _component_write(
         format=format,
         parameterized_names=parameterized_names,
         project_prefix=project_prefix,
+        max_name_length=max_name_length,
+        on_name_collision=on_name_collision,
+        with_metadata=with_metadata,
     )
     return path
 
@@ -128,9 +183,63 @@ Component.read = classmethod(_component_read)
 # its method: spec normalization, the
 # `trimesh` scene and JSON cleaning.
 #
+_rust_add_rectangle = Component.add_rectangle
+_rust_add_polygon = Component.add_polygon
 _rust_add_port = Component.add_port
 _rust_fill = Component.fill
 _rust_to_dict = Component.to_dict
+
+
+def _component_add_rectangle(
+    self: Component,
+    layer: gt.LayerSpec | int,
+    x0: float | kdb.Box | kdb.DBox,
+    y0: float | None = None,
+    x1: float | None = None,
+    y1: float | None = None,
+) -> None:
+    """Draw a Box (DBU), a DBox (µm), or four scalar coordinates (µm)."""
+    if isinstance(x0, (kdb.Box, kdb.DBox)):
+        if y0 is not None or x1 is not None or y1 is not None:
+            raise TypeError("pass a box or four coordinates, not both")
+        if isinstance(x0, kdb.Box):
+            to_um = self.kcl.to_um
+            _rust_add_rectangle(self, layer, *(to_um(v) for v in x0))
+        else:
+            _rust_add_rectangle(self, layer, *x0)
+    elif y0 is not None and x1 is not None and y1 is not None:
+        _rust_add_rectangle(self, layer, x0, y0, x1, y1)
+    else:
+        raise TypeError("add_rectangle needs a Box, a DBox or four coordinates")
+
+
+def _dbu_points(points: Sequence[object]) -> TypeGuard[Sequence[kdb.Point]]:
+    if not isinstance(points, kdb.Polygon) and not any(
+        isinstance(p, kdb.Point) for p in points
+    ):
+        return False
+    if isinstance(points, kdb.DPolygon) or not all(
+        isinstance(p, kdb.Point) for p in points
+    ):
+        raise ValueError("cannot mix DBU and micron points in one polygon")
+    return True
+
+
+def _component_add_polygon(self: Component, points: object, layer: object) -> None:
+    """Draw (points, layer) or (layer, points). Only kdb integer geometry uses DBU."""
+    # Dispatch before NumPy erases the point types. An ordinary layer pair
+    # contains two integers, never pairs of coordinates.
+    if isinstance(points, (int, str, _gdsf.LayerValue)) or (
+        isinstance(points, tuple) and len(points) == 2 and isinstance(points[0], int)
+    ):
+        points, layer = layer, points
+
+    if isinstance(points, (list, tuple)) and _dbu_points(points):
+        to_um = self.kcl.to_um
+        points = [(to_um(x), to_um(y)) for x, y in points]
+    _rust_add_polygon(
+        self, cast("npt.ArrayLike", points), cast("gt.LayerSpec | int", layer)
+    )
 
 
 def _is_spec(value: object) -> TypeGuard[str | dict[str, object]]:
@@ -244,6 +353,10 @@ def _component_to_3d(self: Component) -> trimesh.Scene:
 
     return to_3d(self)
 
+
+if not TYPE_CHECKING:
+    Component.add_rectangle = _component_add_rectangle
+    Component.add_polygon = _component_add_polygon
 
 Component.add_port = _component_add_port
 Component.fill = _component_fill

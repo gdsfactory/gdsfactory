@@ -84,7 +84,7 @@ the device with a keep-out layer.
 ```gdsf
 import gdsfactory.add_pins as pins
 
-padded = gc.straight(length=5)
+padded = gc.straight(length=5).copy()  # Edit a copy, not the stored realization.
 pins.add_pins(padded)
 gf.add_padding(padded, default=2.0)
 print("after pins + padding:", padded.element_count(), "elements")
