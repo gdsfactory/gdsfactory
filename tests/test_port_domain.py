@@ -195,6 +195,31 @@ def test_a_port_carries_info() -> None:
     assert c.ports["o1"].info["mode"] == "tm0"
 
 
+def test_port_info_directs_edits_to_the_owner() -> None:
+    import copy
+    import json
+
+    c = _cell(gf.get_cross_section("strip"), info={"modes": [{"name": "te0"}]})
+    info = c.ports["o1"].info
+    assert json.loads(json.dumps(info))["modes"] == [{"name": "te0"}]
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["mode"] = "tm0"
+    with pytest.raises(TypeError, match="set_port_info"):
+        info.update(mode="tm0")
+    with pytest.raises(TypeError, match="set_port_info"):
+        del info["modes"]
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["modes"].append({})
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["modes"][0]["name"] = "tm0"
+
+    updated = copy.deepcopy(info)
+    updated["modes"][0]["name"] = "tm0"
+    c.set_port_info("o1", updated)
+    assert c.ports["o1"].info["modes"][0]["name"] == "tm0"
+    assert info["modes"][0]["name"] == "te0"
+
+
 def test_an_unknown_domain_is_refused() -> None:
     with pytest.raises(ValueError):
         gf.CrossSection("bad", [((1, 0), -0.25, 0.25)], domain="thermal")
