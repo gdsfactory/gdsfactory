@@ -9,7 +9,6 @@ compared with gdsfactory9's signature.
 from __future__ import annotations
 
 import functools
-import inspect
 import os
 import sys
 import warnings
@@ -31,6 +30,7 @@ from gdsfactory._migration import GdsfDivergenceWarning, MirrorAdded, mirrors
 from gdsfactory._params import (
     _canonical_arguments,
     _Default,
+    _factory_signature,
     _param,
     _param_specs,
     _refuse_stale_arguments,
@@ -304,7 +304,7 @@ def cell(
             tags=tags,
         )
     name = f"{func.__module__}.{basename or func.__qualname__}"
-    signature = inspect.signature(func)
+    signature = _factory_signature(func, name)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
     param_specs = _param_specs(signature)
@@ -366,20 +366,7 @@ def cell(
             bound.arguments[parameter] = _rehydrate(value)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, name)
-        params = []
-        for parameter_name, value in bound.arguments.items():
-            if signature.parameters[parameter_name].kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                # A `*args`/`**kwargs` bag is **not a parameter**: it is not in
-                # the declared schema (`_param_specs` skips it), gdsfactory10 warns that
-                # it is unhonored, and recording it keyed the artifact by a bag
-                # the declared parameters do not mention — so the layout lookup
-                # that filters a call to the declared set
-                # missed an artifact the publish had just written *with* the bag.
-                continue
-            params.append((parameter_name, _param(value)))
+        params = [(key, _param(value)) for key, value in bound.arguments.items()]
         from gdsfactory._context import context_id, enter, leave
 
         # The build's context is entered once, by the outermost wrapper of a
