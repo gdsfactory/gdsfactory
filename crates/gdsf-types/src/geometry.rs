@@ -54,20 +54,30 @@ pub fn polygons_overlap(a: &[i32], b: &[i32]) -> bool {
 /// True if `point` lies inside `polygon` (boundary counts as inside).
 #[must_use]
 pub fn point_in_polygon(point: [i32; 2], polygon: &[i32]) -> bool {
-    let poly = points(polygon);
+    let poly = polygon.as_chunks::<2>().0;
     if poly.len() < 3 {
         return false;
     }
     let p = [i64::from(point[0]), i64::from(point[1])];
-    // On-boundary counts as inside.
-    for i in 0..poly.len() {
-        let a = poly[i];
-        let b = poly[(i + 1) % poly.len()];
+    let first = poly[0];
+    let mut a = [i64::from(first[0]), i64::from(first[1])];
+    let mut inside = false;
+    for chunk in poly[1..].iter().chain(std::iter::once(&first)) {
+        let b = [i64::from(chunk[0]), i64::from(chunk[1])];
+        // On-boundary counts as inside.
         if orient(a, b, p) == 0 && on_segment(a, b, p) {
             return true;
         }
+        if (b[1] > p[1]) != (a[1] > p[1]) {
+            let x =
+                (a[0] - b[0]) as f64 * (p[1] - b[1]) as f64 / (a[1] - b[1]) as f64 + b[0] as f64;
+            if (p[0] as f64) < x {
+                inside = !inside;
+            }
+        }
+        a = b;
     }
-    point_in_polygon_i64(p, &poly)
+    inside
 }
 
 /// True if two ports coincide within `tolerance` database units.
