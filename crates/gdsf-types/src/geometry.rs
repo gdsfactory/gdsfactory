@@ -29,20 +29,32 @@ pub fn polygon_bbox(xy: &[i32]) -> Bbox {
 /// other. Degenerate runs (fewer than two points) never overlap.
 #[must_use]
 pub fn polygons_overlap(a: &[i32], b: &[i32]) -> bool {
+    if a.len() / 2 < 2 || b.len() / 2 < 2 {
+        return false;
+    }
+    let a_bbox = polygon_bbox(a);
+    let b_bbox = polygon_bbox(b);
+    if !bboxes_overlap(a_bbox, b_bbox) {
+        return false;
+    }
     let pa = points(a);
     let pb = points(b);
-    if pa.len() < 2 || pb.len() < 2 {
-        return false;
-    }
-    if !bboxes_overlap(polygon_bbox(a), polygon_bbox(b)) {
-        return false;
-    }
+    let min_x = i64::from(a_bbox.min[0].min(b_bbox.min[0]));
+    let max_x = i64::from(a_bbox.max[0].max(b_bbox.max[0]));
+    let min_y = i64::from(a_bbox.min[1].min(b_bbox.min[1]));
+    let max_y = i64::from(a_bbox.max[1].max(b_bbox.max[1]));
+    let limit = i64::from(i32::MAX);
+    // orient products can overflow i64 beyond an i32 span; keep those unpruned.
+    let prune = max_x - min_x <= limit && max_y - min_y <= limit;
     for i in 0..pa.len() {
         let a0 = pa[i];
         let a1 = pa[(i + 1) % pa.len()];
         for j in 0..pb.len() {
             let b0 = pb[j];
             let b1 = pb[(j + 1) % pb.len()];
+            if prune && !segment_bounds_overlap(a0, a1, b0, b1) {
+                continue;
+            }
             if segments_intersect(a0, a1, b0, b1) {
                 return true;
             }
@@ -96,6 +108,13 @@ fn on_segment(a: [i64; 2], b: [i64; 2], p: [i64; 2]) -> bool {
         && p[0] <= a[0].max(b[0])
         && p[1] >= a[1].min(b[1])
         && p[1] <= a[1].max(b[1])
+}
+
+fn segment_bounds_overlap(p1: [i64; 2], p2: [i64; 2], q1: [i64; 2], q2: [i64; 2]) -> bool {
+    p1[0].min(p2[0]) <= q1[0].max(q2[0])
+        && q1[0].min(q2[0]) <= p1[0].max(p2[0])
+        && p1[1].min(p2[1]) <= q1[1].max(q2[1])
+        && q1[1].min(q2[1]) <= p1[1].max(p2[1])
 }
 
 fn segments_intersect(p1: [i64; 2], p2: [i64; 2], p3: [i64; 2], p4: [i64; 2]) -> bool {
