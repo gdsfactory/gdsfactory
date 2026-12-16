@@ -151,7 +151,8 @@ params)`, `unknown_inputs(factory, params)` (the stored
   Layout composition walks every edge of each net's stored graph, including
   junction-to-junction edges. Net ports must share one resolved cross-section,
   except that a net whose materializer is the built-in `gdsf.builtin.polygons`
-  reconciles a same-medium **width-only** change at the narrowest core
+  rejects conflicting known effective port domains in both preview and composition,
+  and reconciles a same-medium **width-only** change at the narrowest core
   (`gdsf_types::unify_route_profile`). A **declared**
   materializer validates its own ends at realization,
   so a net whose ports differ is not refused: its profile is the strict match,

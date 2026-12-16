@@ -3200,6 +3200,9 @@ impl Session<'_> {
                 resolved.push(port.cross_section.value().clone());
                 ports.insert(terminal.clone(), port);
             }
+            if builtin {
+                materialization::check_sweep_domains(ports.values())?;
+            }
             let profile = if resolved.is_empty() {
                 None
             } else {

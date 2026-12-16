@@ -72,6 +72,22 @@ impl RouteMaterializationRequest {
     }
 }
 
+// A wildcard terminal does not bridge two different known domains.
+// Check effective domains, not the defaults on the frozen cross-sections.
+pub(super) fn check_sweep_domains<'a>(
+    ports: impl Iterator<Item = &'a Port>,
+) -> Result<(), SdkError> {
+    let mut known = ports
+        .map(|port| port.domain)
+        .filter(|domain| *domain != gdsf_types::PortDomain::Unspecified);
+    if let Some(first) = known.next() {
+        if known.any(|domain| domain != first) {
+            return Err(SdkError::Routing("incompatible route port domains".into()));
+        }
+    }
+    Ok(())
+}
+
 impl Session<'_> {
     /// Resolve only the routed net's prerequisites; a complete circuit build is unnecessary.
     pub fn route_materialization_request(
@@ -138,6 +154,9 @@ impl Session<'_> {
             })?;
             resolved.push(port.cross_section.value().clone());
             ports.insert(terminal.clone(), port);
+        }
+        if builtin {
+            check_sweep_domains(ports.values())?;
         }
         if resolved.is_empty() {
             return Err(SdkError::Routing("route has no profile".into()));

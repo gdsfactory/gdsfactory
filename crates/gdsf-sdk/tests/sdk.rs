@@ -1756,7 +1756,7 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
                 angle: 180.0,
                 cross_section: gdsf_types::Profile::rectangle(1, 0, 10),
                 mirror: false,
-                domain: Default::default(),
+                domain: gdsf_types::PortDomain::Optical,
                 info: Default::default(),
             },
             gdsf_types::Port {
@@ -1912,6 +1912,23 @@ fn compose_layout_routes_to_placed_interface_port_and_exposes_outward_angle() {
         .to_string()
         .contains("missing inherited profile"));
     let mut binding = gdsf_types::PortBinding::rectangle(1, 0, 10);
+    if let gdsf_types::PortBinding::Literal { domain, .. } = &mut binding {
+        *domain = gdsf_types::PortDomain::Electrical;
+    }
+    module.interface.ports[0].cross_section = binding.clone();
+    for error in [
+        session
+            .route_materialization_request(&module, "n_in")
+            .unwrap_err(),
+        session.compose_layout(&module, "top").unwrap_err(),
+    ] {
+        assert!(
+            error
+                .to_string()
+                .contains("incompatible route port domains"),
+            "{error}"
+        );
+    }
     if let gdsf_types::PortBinding::Literal { dbu_m, .. } = &mut binding {
         *dbu_m = 1e-8;
     }
