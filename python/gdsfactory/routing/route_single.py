@@ -393,10 +393,14 @@ def _spine_between(
     return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
 
 
-def _require_bend_ports(
-    port: gf.Port, bend: _Bend | None, radius: float | None = None
-) -> None:
-    """Raise as gdsfactory9 when the chosen bend has no port of the route's type.
+def _planning_radius(
+    port: gf.Port | SimpleNamespace,
+    bend: _Bend | None,
+    radius: float,
+    *,
+    check_footprint: bool = True,
+) -> float:
+    """Reserve at least the measured bend footprint and check the route domain.
 
     A route between optical ports cannot use an electrical bend (`wire_corner`),
     and gdsfactory9 rejects it before placing anything. Ports compare by domain: an unspecified port matches any. The sample bend is built
@@ -404,25 +408,28 @@ def _require_bend_ports(
     route places, not one at the factory's default radius.
     """
     required = getattr(port, "domain", None)
-    if required in (None, "unspecified"):
-        return
+    if not check_footprint and required in (None, "unspecified"):
+        return radius
     if isinstance(bend, tuple):
-        left, right = bend
-        _require_bend_ports(port, left, radius)
-        _require_bend_ports(port, right, radius)
-        return
+        return max(
+            _planning_radius(port, spec, radius, check_footprint=check_footprint)
+            for spec in bend
+        )
+    from gdsfactory._routes import _accepts_radius, _bend_footprint
+
     factory = _factory(bend, "bend_euler")
-    kwargs = (
-        {"radius": radius}
-        if radius is not None and callable(factory) and _takes_radius(factory)
-        else {}
-    )
+    shaped = callable(factory) and _accepts_radius(factory)
+    kwargs = {"radius": radius} if shaped else {}
     sample = gf.get_component(factory, **kwargs)
     count = sum(
         1 for candidate in sample.ports if candidate.domain in ("unspecified", required)
     )
-    if count == 0:
+    if required not in (None, "unspecified") and count == 0:
         raise ValueError(f"{count} {required!r} ports")
+    if not check_footprint:
+        return radius
+    _, _, tangent = _bend_footprint(sample, radius if shaped else None)
+    return max(radius, tangent)
 
 
 def _auto_taper_ends(
@@ -558,6 +565,7 @@ def route_single(
     if radius is None:
         radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
     resolved_bend = bend
+    builtin = config is None
     if config is None:
         import json
 
@@ -585,7 +593,9 @@ def route_single(
                 }
             },
         }
-    _require_bend_ports(port1, resolved_bend, radius)
+    planning_radius = _planning_radius(
+        port1, resolved_bend, radius, check_footprint=builtin
+    )
     if steps and waypoints is not None:
         raise ValueError("Provide only one of steps or waypoints")
     # Tapers go in only once the route is known to be placeable, so a
@@ -604,7 +614,7 @@ def route_single(
         spine = _without_collinear(waypoints)
     else:
         spine = route_manhattan(
-            port1, port2, radius, start_straight_length, end_straight_length
+            port1, port2, planning_radius, start_straight_length, end_straight_length
         )
     from .route_bundle import Route
 

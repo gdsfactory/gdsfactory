@@ -609,13 +609,20 @@ def route_bundle(
         cross_section = gf.get_cross_section(cross_section)
     if radius is None:
         radius = _bend_radius(bend) or getattr(cross_section, "radius", None) or 10.0
+    planning_radius = radius
+    if config is None:
+        from .route_single import _default_cells, _planning_radius, _require_bend_radius
+
+        resolved, _ = _default_cells(cross_section, radius, bend, straight)
+        _require_bend_radius(cross_section, radius, resolved)
+        planning_radius = _planning_radius(pairs[0][0], resolved, radius)
     waypoints = _steps_waypoints(steps, waypoints, pairs[0][0], pairs[0][1])
     _check_markers(show_waypoints, layer_marker)
     routers = route_smart(
         _angled([port1 for port1, _ in pairs], start_angles, "start_angles"),
         _angled([port2 for _, port2 in pairs], end_angles, "end_angles"),
         widths=[_dbu(getattr(port1, "width", 0.0)) for port1, _ in pairs],
-        bend90_radius=_dbu(radius),
+        bend90_radius=_dbu(planning_radius),
         separation=_dbu(separation),
         starts=[_dbu(start_straight_length)] * len(pairs),
         ends=[_dbu(end_straight_length)] * len(pairs),
@@ -638,7 +645,7 @@ def route_bundle(
             ],
             given,
             separation,
-            radius,
+            planning_radius,
             sort_ports=sort_ports,
         )
         if given is not None and len(pairs) > 1
@@ -660,7 +667,7 @@ def route_bundle(
                 given,
                 _with_angle(endpoint1, _per_port(start_angles, len(pairs))[index]),
                 _with_angle(endpoint2, _per_port(end_angles, len(pairs))[index]),
-                radius,
+                planning_radius,
             )
             if given is not None
             else np.asarray(
