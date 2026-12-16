@@ -771,6 +771,17 @@ them with `gdsii::writer::GdsWriter`:
   parameterized cells sharing a base — or sharing it with a cell that keeps its
   name — all get a zero-indexed `$i` and none keeps the bare name. Cells
   without settings, imported cells and `$$$CONTEXT_INFO$$$` keep their names.
+  Suffix allocation reserves every requested base first, so a literal
+  `track$0` cannot be shadowed by indexing two other `track` structures.
+  `on_name_collision=NameCollision::Error` instead rejects a collision
+  before serialization.
+- An optional `max_name_length` (at least 10) limits **layout structure**
+  names, including plain cells and raw identities. A minus becomes `m`,
+  other non-ASCII-alphanumeric characters become underscores. Overlong
+  names keep a prefix plus an underscore and eight hex digits of the
+  original name's FNV-1a hash. Collisions are resolved after this pass,
+  using `_i` within the limit in internal-name order. The KLayout metadata
+  structure has a fixed protocol name; `metadata=false` omits it.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
