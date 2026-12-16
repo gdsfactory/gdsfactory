@@ -503,17 +503,35 @@ def leave(token: _ContextToken | None) -> None:
         _BUILD.reset(token)
 
 
-def _declaring_directory(module_name: str) -> str | None:
-    """The directory of the module `module_name`, if it has a file or spec."""
-    module = sys.modules.get(module_name)
-    file = getattr(module, "__file__", None) if module is not None else None
-    if file:
-        return os.path.dirname(os.path.abspath(file))
-    import importlib.util
+def _static_directory(module_name: str) -> str | None:
+    """Locate an import without executing the packages along its path.
 
+    find_spec("pkg.child") imports pkg. A scanned import may be optional
+    or guarded by TYPE_CHECKING, so only ask the import system about the
+    top level, then search each package's directories for the next part.
+    """
+    import importlib.util
+    from importlib.machinery import PathFinder
+
+    top, *parts = module_name.split(".")
     try:
-        spec = importlib.util.find_spec(module_name)
-    except (ImportError, ModuleNotFoundError, ValueError):
+        spec = importlib.util.find_spec(top)
+        prefix = top
+        for part in parts:
+            if spec is None:
+                return None
+            package = sys.modules.get(prefix)
+            paths = getattr(package, "__path__", spec.submodule_search_locations)
+            if not paths:
+                return None
+            prefix = f"{prefix}.{part}"
+            if prefix in sys.modules:
+                spec = getattr(sys.modules[prefix], "__spec__", None)
+            else:
+                # Use the leaf in the given paths: a namespace package's
+                # dotted spec would itself require a loaded parent.
+                spec = PathFinder.find_spec(part, paths)
+    except (ImportError, ValueError):
         return None
     if spec is None:
         return None
@@ -524,6 +542,15 @@ def _declaring_directory(module_name: str) -> str | None:
     if spec.origin and os.path.isfile(spec.origin):
         return os.path.dirname(os.path.abspath(spec.origin))
     return None
+
+
+def _declaring_directory(module_name: str) -> str | None:
+    """The directory of the module `module_name`, if it has a file or spec."""
+    module = sys.modules.get(module_name)
+    file = getattr(module, "__file__", None) if module is not None else None
+    if file:
+        return os.path.dirname(os.path.abspath(file))
+    return _static_directory(module_name)
 
 
 def _ancestry_directories(directory: str, boundary: str) -> list[str]:
@@ -859,20 +886,7 @@ def _package_dir(root: str, package: str) -> str | None:
         file = getattr(module, "__file__", None)
         if file and os.path.isfile(file):
             return os.path.dirname(os.path.abspath(file))
-    import importlib.util
-
-    try:
-        spec = importlib.util.find_spec(package)
-    except (ImportError, ModuleNotFoundError, ValueError):
-        return None
-    if spec is not None:
-        if spec.submodule_search_locations:
-            for loc in spec.submodule_search_locations:
-                if os.path.isdir(loc):
-                    return os.path.abspath(loc)
-        if spec.origin and os.path.isfile(spec.origin):
-            return os.path.dirname(os.path.abspath(spec.origin))
-    return None
+    return _static_directory(package)
 
 
 def _layer_map_instances(module: types.ModuleType) -> list[_gdsf.LayerMap]:

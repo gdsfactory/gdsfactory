@@ -2326,7 +2326,11 @@ Implemented:
   tech-owning library its package statically imports (`package_imports`, which
   leaves out the package's own tech-owning subdirectories): exactly one wins;
   several pick the `pyproject.toml` default or fail with a `ValueError` naming
-  them; none builds in the `pyproject.toml` default, else `gdsfactory`. Nested
+  them; none builds in the `pyproject.toml` default, else `gdsfactory`.
+  Static discovery locates dotted imports by following package search
+  directories without importing their ancestors. In particular, an optional
+  sibling's imports need not be runnable to build the selected cell. This
+  is separate from loading the selected technology itself. Nested
   calls inherit both context and store so every store remains self-contained.
   CLI `realize` calls without `--library` or a `pyproject.toml` default fail
   strictly on an ambiguous target with `ValueError` listing the candidate

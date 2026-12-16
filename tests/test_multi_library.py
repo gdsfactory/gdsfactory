@@ -34,6 +34,69 @@ def _run_python(cwd: Path, script: str) -> str:
     return proc.stdout.strip()
 
 
+def test_static_context_discovery_does_not_execute_optional_packages(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, "pyproject.toml", '[project]\nname="suite"\nversion="0.0.1"')
+    _write(tmp_path, "suite/__init__.py", "")
+    _write(tmp_path, "suite/optional.py", "from reports.plugins import utility")
+    _write(
+        tmp_path,
+        "suite/layout.py",
+        """
+        import gdsfactory as gf
+
+        @gf.cell
+        def tile():
+            c = gf.Component()
+            c.add_rectangle((1, 0), 0, 0, 7, 2)
+            return c
+        """,
+    )
+    _write(tmp_path, "reports/__init__.py", 'raise RuntimeError("optional import")')
+    _write(tmp_path, "reports/plugins/__init__.py", "")
+    _run_python(
+        tmp_path,
+        """
+        import sys
+        import gdsfactory as gf
+
+        gf.open_store("store")
+        from suite.layout import tile
+
+        assert tile().dxsize == 7
+        assert "reports" not in sys.modules
+        """,
+    )
+
+
+def test_discover_nested_tech_without_importing_its_ancestors(tmp_path: Path) -> None:
+    _write(tmp_path, "vendorlib/__init__.py", 'raise RuntimeError("unexpected import")')
+    _write(tmp_path, "vendorlib/band/__init__.py", "")
+    _write(
+        tmp_path,
+        "vendorlib/band/tech.py",
+        """
+        from gdsfactory.technology.layer_map import LayerMap
+
+        class Layers(LayerMap):
+            WG = (31, 0)
+        """,
+    )
+    _run_python(
+        tmp_path,
+        """
+        import sys
+        from pathlib import Path
+        from gdsfactory import _context
+
+        assert _context._tech_library_of("vendorlib.band.tech.Layers") == "vendorlib.band"
+        assert _context._package_dir("missing", "vendorlib.band") == str(Path("vendorlib/band").resolve())
+        assert "vendorlib" not in sys.modules
+        """,
+    )
+
+
 def test_subpackage_libraries_route_to_separate_stores(tmp_path: Path) -> None:
     """Two tech-owning subpackages (`cspdk` shape) route to distinct stores under
     `<root>/.gdsf/stores/<lib>/` in the same Python process with isolated layers."""
