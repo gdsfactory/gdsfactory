@@ -79,6 +79,7 @@ def _bend_circular(
         points = geometry.arc(radius, angle, npoints or None)
     geometry.sweep(c, points, cross_section, 0, angle, port_type=port_type)
     c.info["length"] = geometry.path_length(points)
+    c.info["radius"] = float(radius)
     return c
 
 
