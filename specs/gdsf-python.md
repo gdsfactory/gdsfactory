@@ -513,6 +513,13 @@ converts microns to database units and back, and holds no geometry logic:
   wrapper from the call; a hand-built or imported cell's is empty. Writing
   raises `TypeError`. `write_gds` writes them into the
   `$$$CONTEXT_INFO$$$` structure as `kfactory:settings`.
+- `Component.write`, `gf.write_gds` and `gf.write_oas` accept
+  `max_name_length` (default `None`), `on_name_collision` (default
+  `"suffix"`, or `"error"`) and `with_metadata` (default `True`). For
+  example, `c.write("mask.gds", max_name_length=64, with_metadata=False)`
+  writes geometry without the reserved metadata structure and restricts
+  structure names to at most 64 ASCII letters, digits or underscores,
+  hashing overlong names. Names change only at export, not in the store.
 - File readers return editable roots named as in the file. `import_gds`
   selects a unique top from the same parse that established uniqueness,
   without reopening the path. An unchanged

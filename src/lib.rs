@@ -7227,7 +7227,7 @@ fn is_oasis_path(path: &str, format: &str) -> bool {
 /// GDSII and `"oas"` forces OASIS.
 ///
 #[pyfunction]
-#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = "",with_metadata=true,strict_foreign=false,with_provenance=true))]
+#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = "", max_name_length = None, on_name_collision = "suffix", with_metadata = true, strict_foreign = false, with_provenance = true))]
 fn write_gds(
     session: &Session,
     components: Vec<PyRef<Component>>,
@@ -7235,10 +7235,22 @@ fn write_gds(
     parameterized_names: bool,
     project_prefix: bool,
     format: &str,
+    max_name_length: Option<usize>,
+    on_name_collision: &str,
     with_metadata: bool,
     strict_foreign: bool,
     with_provenance: bool,
 ) -> PyResult<()> {
+    use gdsf_sdk::gdsf_types::export::NameCollision;
+    let on_name_collision = match on_name_collision {
+        "suffix" => NameCollision::Suffix,
+        "error" => NameCollision::Error,
+        _ => {
+            return Err(PyValueError::new_err(
+                "on_name_collision must be 'suffix' or 'error'",
+            ))
+        }
+    };
     let project = if parameterized_names && project_prefix {
         gdsf_project::project_name(&session.root)
     } else {
@@ -7394,30 +7406,21 @@ fn write_gds(
     }
     let library = Library::from_cells("library".to_owned(), 600, [0; 12], grid(), cells)
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
+    let options = GdsWriteOptions {
+        settings,
+        param_order,
+        parameterized_names,
+        project,
+        max_name_length,
+        on_name_collision,
+        metadata: with_metadata,
+    };
     let bytes = if is_oasis_path(path, format) {
-        to_oasis_with_options(
-            &library,
-            &GdsWriteOptions {
-                settings,
-                param_order,
-                parameterized_names,
-                project,
-                metadata: with_metadata,
-            },
-        )
-        .map_err(|error| PyValueError::new_err(error.to_string()))?
+        to_oasis_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
     } else {
-        to_gds_with_options(
-            &library,
-            &GdsWriteOptions {
-                settings,
-                param_order,
-                parameterized_names,
-                project,
-                metadata: with_metadata,
-            },
-        )
-        .map_err(|error| PyValueError::new_err(error.to_string()))?
+        to_gds_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
     };
     std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
     Ok(())

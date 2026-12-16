@@ -161,10 +161,22 @@ impl Collect<'_> {
                     let name = alias.name.to_string();
                     match route(&name) {
                         Some(new) => {
-                            let bound = alias.asname.as_ref().map_or_else(
-                                || name.split('.').next().unwrap_or(&name).to_owned(),
-                                |name| name.to_string(),
-                            );
+                            // Python binds the *package*, not the submodule,
+                            // for an unaliased dotted import. Rebinding the
+                            // package to the shim breaks e.g. klayout.db.Box.
+                            if alias.asname.is_none() && name.contains('.') {
+                                self.gap(
+                                    alias.start().to_usize(),
+                                    format!(
+                                        "cannot preserve the package binding of `import {name}`; use an explicit alias and update qualified uses first"
+                                    ),
+                                );
+                                return;
+                            }
+                            let bound = alias
+                                .asname
+                                .as_ref()
+                                .map_or_else(|| name.clone(), |name| name.to_string());
                             parts.push(format!("{new} as {bound}"));
                             changed = true;
                         }
@@ -245,11 +257,22 @@ impl Collect<'_> {
                                 .push(format!("from {new} import {}", from_names.join(", ")));
                         }
                         replacement.extend(sub_imports);
+                        // A split import must stay in the original suite.
+                        // After a colon or semicolon the suite is inline.
+                        let prefix = self.source[..from.start().to_usize()]
+                            .rsplit('\n')
+                            .next()
+                            .unwrap_or_default();
+                        let separator = if prefix.trim().is_empty() {
+                            format!("\n{prefix}")
+                        } else {
+                            "; ".to_owned()
+                        };
                         self.patch(
                             "route-engine-import",
                             from.start().to_usize(),
                             from.end().to_usize(),
-                            replacement.join("\n"),
+                            replacement.join(&separator),
                         );
                         return;
                     }

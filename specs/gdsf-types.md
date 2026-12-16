@@ -816,6 +816,17 @@ them with `gdsii::writer::GdsWriter`:
   `gdsf.builtin.import_cell(source, name)` uses the original structure name
   as its base, without a project prefix or source hash. Its collisions use
   the same export-only suffix rule.
+  Suffix allocation reserves every requested base first, so a literal
+  `track$0` cannot be shadowed by indexing two other `track` structures.
+  `on_name_collision=NameCollision::Error` instead rejects a collision
+  before serialization.
+- An optional `max_name_length` (at least 10) limits **layout structure**
+  names, including plain cells and raw identities. A minus becomes `m`,
+  other non-ASCII-alphanumeric characters become underscores. Overlong
+  names keep a prefix plus an underscore and eight hex digits of the
+  original name's FNV-1a hash. Collisions are resolved after this pass,
+  using `_i` within the limit in internal-name order. The KLayout metadata
+  structure has a fixed protocol name; `metadata=false` omits it.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
