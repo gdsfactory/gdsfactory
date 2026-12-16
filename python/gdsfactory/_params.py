@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import inspect
+import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING, overload
 
@@ -152,6 +153,64 @@ class _Default:
         return f"<default {name}{tail}>"
 
 
+def _callback_name(func: object) -> str:
+    """A callback is an input, not a zero-argument factory to probe."""
+    qualname = getattr(func, "__qualname__", "")
+    if (
+        not qualname
+        or inspect.ismethod(func)
+        or (
+            inspect.isbuiltin(func)
+            and not inspect.ismodule(func.__self__)
+            and func.__self__ is not None
+        )
+    ):
+        raise TypeError(
+            "a callback argument needs a stable name; use a module-level "
+            "function with functools.partial keyword arguments or declare a factory"
+        )
+    name = f"{getattr(func, '__module__', '')}.{qualname}"
+    if not inspect.isfunction(func) or not (
+        func.__closure__ or "<locals>" in qualname or "<lambda>" in qualname
+    ):
+        return name
+
+    # A module-level decorator can own bookkeeping in its closure (e.g.
+    # @mirrors warning sets). Only trust the name when it still points to
+    # this exact wrapper, not another closure with the same spelling.
+    module = sys.modules.get(func.__module__)
+    if module is not None and vars(module).get(qualname) is func:
+        return name
+
+    # A single qualified name can stand for different local functions,
+    # different default arguments, and different captured values.
+    from gdsfactory._fingerprints import (
+        _UNFINGERPRINTABLE,
+        _closure_text,
+        _code_text,
+        _digest,
+    )
+
+    try:
+        captured = tuple(cell.cell_contents for cell in func.__closure__ or ())
+    except ValueError:
+        raise TypeError(f"callback {name} captures an unassigned variable") from None
+    inputs = _closure_text(
+        (
+            func.__defaults__,
+            tuple(sorted((func.__kwdefaults__ or {}).items())),
+            captured,
+        )
+    )
+    if inputs is _UNFINGERPRINTABLE:
+        raise TypeError(
+            f"callback {name} has a capture or default that cannot be fingerprinted; "
+            "use a module-level function and bind keyword arguments instead"
+        )
+    digest = _digest(f"{_code_text(func.__code__)}:{inputs}".encode())
+    return f"{name}@{digest:016x}"
+
+
 @overload
 def _param(value: Component | CrossSection) -> dict[str, object]: ...
 
@@ -174,17 +233,18 @@ def _param(value: object) -> object:
         # keywords.
         func, keywords = value, dict(getattr(value, "keywords", None) or {})
         while isinstance(func, functools.partial):
+            if func.args:
+                raise TypeError(
+                    "partial factory and callback arguments must be bound by keyword"
+                )
             keywords = {**(func.keywords or {}), **keywords}
             func = func.func
-        if any(arg is not None for arg in getattr(value, "args", ())):
-            return value
         name = getattr(func, "cross_section_name", None) or getattr(
             func, "cell_name", None
         )
+        declared = name is not None
         if name is None:
-            name = (
-                f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
-            )
+            name = _callback_name(func)
         # The `@gdsfactory.xsection` decorator marks the factory; the module name is
         # not the tell (a project's cross-sections live in any module).
         kind = (
@@ -195,7 +255,9 @@ def _param(value: object) -> object:
         # A generated wrapper defaults a cell dependency to the implementation
         # function under `component_functions`, which carries no factory
         # reference; name (and build through) the umbrella wrapper it mirrors.
-        builder = func
+        # Only a declared factory can supply a realized reference. Never
+        # execute user callbacks just to find out what they return.
+        builder = func if declared else None
         if kind == "cell" and name.startswith("gdsfactory.component_functions."):
             name = (
                 "gdsfactory.components."

@@ -1206,6 +1206,19 @@ label-imported port on that layer pair and width. The reference's `width` is in
 because a reference is an identity that keys a content hash and that
 `builtin_profile` rebuilds from, not a coordinate.
 
+An undecorated callback argument is **not invoked** while forming a call key.
+Only a declared cell or profile factory (including the public factory
+corresponding to a library implementation) is probed for a built reference.
+Module-level functions (including decorators exported under the same name)
+use their qualified names and bound keywords. For a local function, lambda
+or non-exported closure, that name includes a digest of its code,
+defaults and captured values using the factory closure rules. A capture
+that cannot be fingerprinted, or a bound instance method with an unkeyed
+receiver, is refused. Bind partial arguments by keyword: positional bindings,
+including `None`, are rejected rather than omitted. A callback identifier
+distinguishes calls; it is not a recipe for reconstructing a Python closure
+from a circuit file.
+
 ### Resolving a factory by name (Python)
 
 `gf.get_component(component, *args, **kwargs)` returns a cell factory's
