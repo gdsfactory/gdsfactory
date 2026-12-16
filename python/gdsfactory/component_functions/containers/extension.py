@@ -187,13 +187,21 @@ def extend_ports(
         ext_ports = list(ext_component.ports)
         ext_port_name = port1 or ext_ports[0].name
         ext_far_name = port2 or ext_ports[-1].name
-        ext_width = ext_component[ext_port_name].width
+        entrance = ext_component[ext_port_name]
         target = port
-        if auto_taper and not allow_width_mismatch and port.width != ext_width:
-            taper = gf.components.taper(width1=port.width, width2=ext_width)
-            tref = c << taper
-            tref.connect("o1", port)
-            target = tref["o2"]
+        if auto_taper and not allow_width_mismatch and port.width != entrance.width:
+            from gdsfactory.routing.auto_taper import add_auto_tapers
+
+            # Use the actual entrance, including an explicit extension's
+            # profile. A default strip taper cannot join two metal wires.
+            profile = entrance.cross_section
+            if profile is None:
+                profile = gf.rect(entrance.layer, entrance.width)
+            (target,) = add_auto_tapers(c, [port], profile)
+            if target.width != entrance.width:
+                raise ValueError(
+                    f"no matching width transition from {name!r} to {ext_port_name!r}"
+                )
         ext = c << ext_component
         ext.connect(ext_port_name, target, allow_width_mismatch=True)
         c.add_port(name, port=ext[ext_far_name])

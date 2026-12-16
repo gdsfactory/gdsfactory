@@ -165,6 +165,10 @@ sweep reports.
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit
   on the origin (`via_stack`/`via_stack_with_offset`, `_add_layer_ports`).
+- For a width change, `extend_ports` with automatic tapering uses
+  `add_auto_tapers` on the selected extension entrance's profile, including
+  the process layer taper. Unless mismatches are explicitly allowed, a
+  transition which does not reach the entrance width is an error.
 - A rectangular band is built from its half-extents
   (`CrossSection("rect", [(layer, -w/2, w/2)])`), not by snapping `w` and
   halving it, so a taper port and the waveguide it joins round to the same
