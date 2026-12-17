@@ -389,7 +389,8 @@ def route_sharp(
     if cross_section:
         d = p.extrude(cross_section=get_cross_section(cross_section))
     elif width is None:
-        layer = layer or port1.cross_section.bands()[0][0]
+        if layer is None:
+            layer = port1.layer
         s1 = (layer, -(port1.width / 2), port1.width / 2)
         s2 = (layer, -(port2.width / 2), port2.width / 2)
         x1 = _cross_section(width=None, sections=(s1,))

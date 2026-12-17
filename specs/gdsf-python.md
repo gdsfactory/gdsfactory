@@ -166,6 +166,13 @@ sweep reports.
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit
   on the origin (`via_stack`/`via_stack_with_offset`, `_add_layer_ports`).
+- The first designated core supplies the body layer and port spacing of
+  `nxn`. A `route_sharp` width transition
+  with no explicit layer or profile uses the input port's layer.
+  Leading cladding bands do not take the core's place. The broadband
+  coupler and varying-width sweep shape the primary core and still draw
+  every other band. PN ring slab simplification skips designated cores,
+  not the first band.
 - For a width change, `extend_ports` with automatic tapering uses
   `add_auto_tapers` on the selected extension entrance's profile, including
   the process layer taper. Unless mismatches are explicitly allowed, a
@@ -726,6 +733,13 @@ of `((layer, datatype), min, max)` tuples — a layer pair and bounds in microns
 that every extrusion of the profile applies to a band it names no tolerance
 for; a band index out of range raises `ValueError`, and a zero tolerance is
 dropped.
+
+`core` returns the first designated band (the one supplying `layer` and
+`width`), `cores` all designated bands, and `auxiliary_bands` all remaining
+bands, including cladding. The two lists preserve profile order and select
+by index, not layer or tuple equality. Both use the same micron tuples as
+`bands()`, including on a port's frozen `cross_section`.
+
 `name` (settable), `bands()`, `core_bands`, `radius_min` (microns, on
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.

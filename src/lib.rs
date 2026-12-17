@@ -5054,18 +5054,48 @@ impl CrossSection {
         um(self.inner.radius_min)
     }
 
-    /// The indices into `bands` that carry the default port.
-    ///
+    /// Indices of `cores` in `bands()`, in band order.
     #[getter]
     fn core_bands(&self) -> Vec<usize> {
         self.inner.core_bands.clone()
     }
 
+    /// The first designated core as `((layer, datatype), min, max)` in microns.
+    #[getter]
+    fn core(&self) -> PyResult<BandUm> {
+        self.inner
+            .core()
+            .as_ref()
+            .map(band_um)
+            .ok_or_else(|| PyValueError::new_err("cross-section has no core band"))
+    }
+
+    /// All designated core bands in profile order, in the format of `bands()`.
+    #[getter]
+    fn cores(&self) -> Vec<BandUm> {
+        self.inner
+            .core_bands
+            .iter()
+            .map(|&i| band_um(&self.inner.bands[i]))
+            .collect()
+    }
+
+    /// All non-core bands in profile order, including cladding bands when present.
+    #[getter]
+    fn auxiliary_bands(&self) -> Vec<BandUm> {
+        self.inner
+            .bands
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.inner.core_bands.binary_search(i).is_err())
+            .map(|(_, band)| band_um(band))
+            .collect()
+    }
+
     /// gdsfactory's `CrossSection.layer`: the core band's `(layer, datatype)`.
     #[getter]
     fn layer(&self) -> Option<(i16, i16)> {
-        let index = self.core_bands().first().copied()?;
-        self.bands().get(index).map(|(layer, _, _)| *layer)
+        self.inner.core().map(|band| (band.layer, band.datatype))
     }
 
     /// The reference a port on this profile names, as its kind-tagged dict:
@@ -5078,7 +5108,7 @@ impl CrossSection {
     }
 
     /// The bands as `((layer, datatype), min, max)` tuples, in microns.
-    fn bands(&self) -> Vec<((i16, i16), f64, f64)> {
+    fn bands(&self) -> Vec<BandUm> {
         self.inner.bands.iter().map(band_um).collect()
     }
 
@@ -5107,7 +5137,9 @@ impl CrossSection {
 }
 
 /// A band as Python sees it: its layer pair and extents in microns.
-fn band_um(band: &Band) -> ((i16, i16), f64, f64) {
+type BandUm = ((i16, i16), f64, f64);
+
+fn band_um(band: &Band) -> BandUm {
     ((band.layer, band.datatype), um(band.min), um(band.max))
 }
 
