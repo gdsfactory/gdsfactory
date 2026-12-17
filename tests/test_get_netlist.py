@@ -404,6 +404,21 @@ def test_get_netlist_array_child_port_roundtrip(rotation: int) -> None:
     assert rebuilt.get_netlist(on_dangling_port="ignore")["ports"] == netlist["ports"]
 
 
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+@pytest.mark.parametrize("centered", [False, True])
+def test_pad_array_preserves_independent_nets(angle: int, centered: bool) -> None:
+    pads = gf.c.pad_array(
+        columns=3, rows=2, port_orientation=angle, centered_ports=centered
+    )
+    links = pads.get_netlist()["ports"]
+    assert set(links) == set(pads.ports.names())
+    assert len(set(links.values())) == 6
+    assert len(pads.get_circuit()["nets"]) == 6
+    for row in range(2):
+        for col in range(3):
+            assert f"<{col}.{row}>," in links[f"e{row + 1}{col + 1}"]
+
+
 @pytest.mark.parametrize("rotation", [0, 90])
 def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
     """Array instance names survive a netlist/YAML round trip."""

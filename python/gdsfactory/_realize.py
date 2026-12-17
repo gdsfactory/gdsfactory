@@ -37,6 +37,15 @@ def _accepted[T](function: Callable[..., object], params: dict[str, T]) -> dict[
     }
 
 
+def _prepare_project(root: str) -> None:
+    """Make source-only projects importable before selecting a technology."""
+    absolute = os.path.abspath(root)
+    for directory in (os.path.join(absolute, "src"), absolute):
+        if os.path.isdir(directory) and directory not in sys.path:
+            sys.path.insert(0, directory)
+    _refresh_project(absolute)
+
+
 def realize(
     root: str,
     store: str,
@@ -56,9 +65,7 @@ def realize(
     materializer's definition. This is the
     open SDK operation the command line's `realize` wraps.
     """
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    _refresh_project(root)
+    _prepare_project(root)
     module_name, attr = module_of(definition), leaf_of(definition)
     if not module_name:
         raise ValueError(f"definition {definition!r} has no module path")

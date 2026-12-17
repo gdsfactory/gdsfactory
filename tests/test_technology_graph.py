@@ -184,7 +184,13 @@ def test_transitive_warm_selection_and_explicit_rehosting(design: Path) -> None:
     )
 
 
-def test_realize_uses_selected_units_even_on_a_cold_store(design: Path) -> None:
+@pytest.mark.parametrize("src", [False, True])
+def test_realize_uses_selected_units_even_on_a_cold_store(
+    design: Path, src: bool
+) -> None:
+    if src:
+        (design / "src").mkdir()
+        (design / "chip").rename(design / "src" / "chip")
     run(
         design,
         """

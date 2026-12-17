@@ -1754,6 +1754,12 @@ An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the
 realized cell, so nothing caches a definition's port count. An array is one
 placement whose interface has one port per element, named by the element.
+The host realization entry point includes the project root and its existing
+`src/` directory on the import path before technology resolution. A source
+checkout does not need an editable install to select its local process.
+
+A pad array promotes the actual element port rather than translating the
+first pad's port: a translation changes position, not circuit identity.
 A port promoted off an **array reference** (`array()`, `pad_array`) is linked by
 its element (`o1_1_1`): `Port.moved` keeps the reference it came from, and
 `add_port(port=)` records the interface link under the origin port's own name,

@@ -126,22 +126,20 @@ def _pad_array(
         column_pitch=column_pitch,
         row_pitch=row_pitch,
     )
-    # Each promoted port comes from the **reference** — a `PortView` carries the
-    # instance it belongs to, which is what the netlist records — moved by the
-    # element's offset. The reference lists its child's ports once per element,
-    # element-major. Without `centered_ports` the source is the pad's edge port
-    # facing `port_orientation`; with it, the pad's centre port, as gdsfactory
-    # places its array ports.
-    names = list(one.ports.names())
-    child_ports = list(reference.ports)[: len(names)]
-    if centered_ports:
-        base = child_ports[names.index("pad")]
-    else:
-        edge = {0: "e3", 90: "e2", 180: "e1", 270: "e4"}[port_orientation % 360]
-        base = child_ports[names.index(edge)]
+    # Translating the first port would keep the first element's identity
+    # and electrically join all pads. Select the actual element instead.
+    source = (
+        "pad"
+        if centered_ports
+        else {0: "e3", 90: "e2", 180: "e1", 270: "e4"}[port_orientation % 360]
+    )
     for column in range(columns):
         for row in range(rows):
-            port = base.moved(column * column_pitch, row * row_pitch)
+            port = (
+                reference.ports[source]
+                if columns == rows == 1
+                else reference.ports[source, column, row]
+            )
             if centered_ports:
                 c.add_port(f"e{row + 1}{column + 1}", port=port, port_type="electrical")
             else:
