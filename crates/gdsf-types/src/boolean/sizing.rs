@@ -2,10 +2,10 @@
 //! Unlike a limit on the radial miter length, this produces two distinct
 //! endpoints (and a flat cut between them) once the limit is exceeded.
 
-use super::{material, operand, union_all, FillRule};
-use crate::Contours;
-use geo::orient::Direction;
-use geo::{BooleanOps, Coord, LineString, MultiPolygon, Orient, Polygon};
+use super::{grid, union_polygons, Ring};
+use crate::{Contour, Contours};
+use i_overlay::i_float::float::point::FloatPoint;
+type Coord = FloatPoint<f64>;
 
 /// Offset the merged region by a signed distance in database units.
 /// Modes 0 through 5 cap how far each edge extends beyond the vertex.
@@ -26,71 +26,55 @@ pub fn sized(polys: &[Contours], distance: f64, mode: u8) -> Result<Vec<Contours
     if !distance.is_finite() {
         return Err("offset distance must be finite");
     }
-    let empty = MultiPolygon::new(Vec::new());
-    let region = operand(polys, false).orient(Direction::Default);
+    let region = union_polygons(polys, false);
     if distance == 0. {
-        return Ok(material(region, false));
+        return Ok(region);
     }
+    let mut sources = Vec::new();
     let mut result = Vec::new();
-    for poly in &region {
-        let mut paths = Vec::new();
-        for ring in std::iter::once(poly.exterior()).chain(poly.interiors()) {
-            paths.push(Polygon::new(offset(ring, distance, limit)?, Vec::new()));
+    for polygon in &region {
+        let start = sources.len();
+        for ring in polygon.contours() {
+            sources.push(offset(ring, distance, limit)?);
         }
-        // An inward turn can invert part of the path. Remove negative
-        // windings per polygon so they cannot erase a neighboring island.
-        result.extend(MultiPolygon(paths).union_with_fill_rule(&empty, FillRule::Positive));
+        // Shrinking can invert part of a contour. Resolve positive winding
+        // per owner so a negative loop cannot erase a neighboring island.
+        result.extend(grid::positive(&sources[start..]));
     }
-    Ok(material(
-        if distance > 0. && result.len() > 1 {
-            union_all(&result)
-        } else {
-            MultiPolygon(result)
-        },
-        false,
-    ))
+    if distance > 0. && result.len() > 1 {
+        result = grid::union(&result);
+    }
+    Ok(grid::material(result, sources.iter().map(Vec::as_slice)))
 }
 
-fn offset(ring: &LineString, d: f64, limit: f64) -> Result<LineString, &'static str> {
-    // Merge intersections can be fractional. Size the grid contour,
-    // discarding edges that collapse to a single database point.
-    let mut points: Vec<_> = ring
-        .0
-        .iter()
-        .map(|p| Coord {
-            x: p.x.round(),
-            y: p.y.round(),
-        })
-        .collect();
-    points.dedup();
-    let ring = LineString::new(points);
-    if ring.0.len() < 4 {
-        return Ok(LineString::new(Vec::new()));
-    }
-    let unit = |delta: Coord| delta / delta.x.hypot(delta.y);
-    let normal = |v: Coord| Coord { x: v.y, y: -v.x };
-    let mut out = Vec::with_capacity(ring.0.len());
-    let mut push = |p: Coord| {
-        let snapped = Coord {
-            x: p.x.round(),
-            y: p.y.round(),
-        };
-        let valid = f64::from(i32::MIN)..=f64::from(i32::MAX);
-        if !valid.contains(&snapped.x) || !valid.contains(&snapped.y) {
-            return Err("sized polygon exceeds the coordinate range");
-        }
-        out.push(snapped);
-        Ok(())
+fn offset(ring: Contour<'_>, d: f64, limit: f64) -> Result<Ring, &'static str> {
+    let points = ring.points();
+    let unit = |a: [i32; 2], b: [i32; 2]| {
+        let delta = Coord::from(b.map(f64::from)) - Coord::from(a.map(f64::from));
+        delta * delta.x.hypot(delta.y).recip()
     };
-    let last = ring.lines().last().ok_or("empty sizing contour")?;
-    let mut incoming = unit(last.delta());
-    for edge in ring.lines() {
-        let p = edge.start;
-        let outgoing = unit(edge.delta());
-        let cross = incoming.x * outgoing.y - incoming.y * outgoing.x;
-        let dot = incoming.x * outgoing.x + incoming.y * outgoing.y;
-        let a = p + normal(incoming) * d;
-        let b = p + normal(outgoing) * d;
+    let normal = |v: Coord| Coord::new(v.y, -v.x);
+    let mut out = Vec::with_capacity(points.len());
+    let mut incoming = unit(points[points.len() - 2], points[0]);
+    for edge in points.windows(2) {
+        let p = Coord::from(edge[0].map(f64::from));
+        let mut push = |delta: Coord| {
+            // Round displacements in the vertex frame so a translation
+            // cannot change which way a half-unit corner is snapped.
+            let x = p.x + delta.x.round();
+            let y = p.y + delta.y.round();
+            let valid = f64::from(i32::MIN)..=f64::from(i32::MAX);
+            if !valid.contains(&x) || !valid.contains(&y) {
+                return Err("sized polygon exceeds the coordinate range");
+            }
+            out.push([x as i32, y as i32]);
+            Ok(())
+        };
+        let outgoing = unit(edge[0], edge[1]);
+        let cross = incoming.cross_product(outgoing);
+        let dot = incoming.dot_product(outgoing);
+        let a = normal(incoming) * d;
+        let b = normal(outgoing) * d;
         if cross * d > 0. {
             // The two shifted lines meet at |d| tan(turn/2) along
             // each tangent. Use the stable form near a reversal.
@@ -108,10 +92,10 @@ fn offset(ring: &LineString, d: f64, limit: f64) -> Result<LineString, &'static 
             // Let the overlay intersect the shifted segments. Connecting
             // through the old vertex also works when a short edge disappears.
             push(a)?;
-            push(p)?;
+            push(Coord::zero())?;
             push(b)?;
         }
         incoming = outgoing;
     }
-    Ok(LineString::new(out))
+    Ok(out)
 }

@@ -12,6 +12,9 @@ The choice limits how far each edge can extend in its own direction
 past the original vertex. It affects outward corners when growing and
 reentrant corners when shrinking.
 
+Sizing, closing and named repairs are related but not interchangeable.
+Check the final geometry against the applicable design rules.
+
 The blocks below run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
 Press **Run** to replay any block.
@@ -92,12 +95,8 @@ c.plot()
 closed.bbox()
 ```
 
-`fix_spacing(layer, min_space)` and `fix_width(layer, min_width)` are the two
-named repairs. `fix_width` uses a morphological **opening** — erode by
-half the width, then dilate by it. Eroding a thin arm and growing it
-back does not restore it. Compare how the two operations affect the
-extents of the test shape, and check the result against the applicable
-design rules:
+Use `fix_width` for narrow features and `fix_spacing` for narrow gaps.
+Compare how they affect the test shape, not just the bounding boxes.
 
 ```gdsf
 narrow = extreme_shape().copy()

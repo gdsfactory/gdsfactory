@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions._geometry import band_aperture
 from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = ["coupler90", "coupler90circular"]
@@ -181,7 +182,7 @@ def _add_band_ports(
         if high <= low:
             continue
         offset = (low + high) / 2
-        profile = gf.rect(layer, high - low)
+        profile = band_aperture(layer, low, high)
         component.add_port(
             first,
             start_port.x + math.sin(r0) * offset,
@@ -219,9 +220,9 @@ def _coupler90(
     wg = c << gf.get_cell(straight)(length=length_straight, cross_section=cross_section)
     bend.movey(gap + width)
     c.add_port("o1", port=wg["o1"])
+    c.add_port("o4", port=wg["o2"])
     c.add_port("o2", port=bend["o1"])
     c.add_port("o3", port=bend["o2"])
-    c.add_port("o4", port=wg["o2"])
     # A band beyond the bend profile's core surfaces as `e1`/`e2`, ….
     electrical = [port for port in bend.ports if port.name.startswith("e")]
     if electrical:

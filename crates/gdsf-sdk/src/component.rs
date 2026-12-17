@@ -1253,6 +1253,19 @@ impl Component {
             .retain(|element| element_layer(element).is_none_or(|layer| !layers.contains(&layer)));
     }
 
+    /// Replace only the shapes contributing to a polygon region, keeping
+    /// labels (even on the same layer) and child placements intact.
+    pub fn replace_region(&mut self, layer: (i16, i16), region: Vec<gdsf_types::Contours>) {
+        self.changed();
+        self.elements.retain(|element| {
+            !matches!(element, Element::Boundary(_) | Element::Path(_))
+                || element_layer(element) != Some(layer)
+        });
+        for geometry in region {
+            self.add_contours(layer, geometry);
+        }
+    }
+
     /// Move every element on a mapped layer to the layer it maps to.
     ///
     pub fn remap_layers(&mut self, mapping: &[LayerMapping]) {
