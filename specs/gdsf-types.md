@@ -919,8 +919,8 @@ them with `gdsii::writer::GdsWriter`:
 - When the library has at least 4096 elements, `to_gds_with_options` splits
   cells into chunks of at most 4096 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
-  writes `ENDSTR`, and the chunk bytes are concatenated in file order after
-  the serial header and context structure. Smaller libraries and one-thread
+  writes `ENDSTR`, and the chunk bytes are copied into one output buffer in
+  file order on the pool after the serial header and context structure. Smaller libraries and one-thread
   pools use the serial loop; both paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured

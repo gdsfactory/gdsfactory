@@ -479,18 +479,37 @@ pub fn to_gds_with_options(
         .par_iter()
         .map(|chunk| chunk.write(options.max_points))
         .collect();
-    let mut bytes = writer.into_inner();
-    let buffered: usize = results
-        .iter()
-        .map(|result| result.as_ref().map_or(0, Vec::len))
-        .sum();
-    bytes.reserve(buffered);
-    for result in results {
-        bytes.extend_from_slice(&result?);
+    // Collect in chunk order so the first error wins, as in the serial path.
+    let encoded: Vec<Vec<u8>> = results.into_iter().collect::<Result<_, _>>()?;
+    let header = writer.into_inner();
+    let mut trailer_writer = GdsWriter::new(Vec::new());
+    trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
+    let trailer = trailer_writer.into_inner();
+    let body_len: usize = encoded.iter().map(Vec::len).sum();
+    let total = header
+        .len()
+        .checked_add(body_len)
+        .and_then(|size| size.checked_add(trailer.len()))
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "GDS output size overflow")
+        })?;
+    let mut bytes = vec![0_u8; total];
+    let (header_slot, rest) = bytes.split_at_mut(header.len());
+    header_slot.copy_from_slice(&header);
+    let (body, trailer_slot) = rest.split_at_mut(body_len);
+    trailer_slot.copy_from_slice(&trailer);
+    let mut remaining = body;
+    let mut destination = Vec::with_capacity(encoded.len());
+    for chunk in &encoded {
+        let (slot, tail) = remaining.split_at_mut(chunk.len());
+        destination.push(slot);
+        remaining = tail;
     }
-    let mut trailer = GdsWriter::new(bytes);
-    trailer.write_event(&GdsEvent::LibraryEnd)?;
-    Ok(trailer.into_inner())
+    destination
+        .into_par_iter()
+        .zip(encoded.into_par_iter())
+        .for_each(|(slot, chunk)| slot.copy_from_slice(&chunk));
+    Ok(bytes)
 }
 
 // Below this many elements, thread-pool setup and per-chunk buffers cost more
