@@ -103,7 +103,7 @@ fn rectangle(shape: &IntShape<i64>) -> bool {
 
 // Split a large rectangle batch only once it is big enough for two halves
 // to beat one overlay's own setup cost.
-const RECT_PARALLEL_MIN_SHAPES: usize = 512;
+const RECT_PARALLEL_MIN_SHAPES: usize = 128;
 
 fn rectangle_union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     if shapes.len() >= RECT_PARALLEL_MIN_SHAPES {
