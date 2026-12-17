@@ -1963,7 +1963,11 @@ the geometric tangent length, which is why the radius looked like the quantity t
 plan with, while `wire_corner` consumes half its width and has no tangent to
 anything. `radius` is therefore a construction argument and nothing else: it is
 forwarded to a bend factory and enters no computation, so a fixed cell that takes
-none plans with its own ports whatever radius the caller passes. The cell that is
+none plans with its own ports whatever radius the caller passes. A built bend (a
+`Component`, not a factory) is placed as built: the materializer takes that cell
+itself, so a caller may hand in a bend built at a different radius than the
+route's without it being rebuilt. A factory is still built at the route's
+`radius`. The cell that is
 placed is the one that was measured, so the plan and the geometry agree by
 construction, a bend whose ports reach past the requested radius is not refused,
 and a cell may draw **beyond** its ports - the enclosure a joint needs - without

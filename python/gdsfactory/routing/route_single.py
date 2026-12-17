@@ -309,7 +309,9 @@ def _require_bend_radius(
         return
     from gdsfactory.cross_section.utils import validate_radius
 
-    validate_radius(profile, radius)
+    effective = _declared_radius(bend) if isinstance(bend, gf.Component) else radius
+    if effective is not None:
+        validate_radius(profile, effective)
 
 
 def _without_collinear(
@@ -484,7 +486,13 @@ def _plan_builtin(
     radius: float,
     cross_section: gt.CrossSectionSpec | None,
 ) -> list[_Placements]:
-    """Use the same encoded cell references as the serializable materializer."""
+    """Use the same encoded cell references as the serializable materializer.
+
+    A **built** bend travels as the cell itself (`fixed_bend`), so the
+    materializer places exactly the cell the planner measured instead of
+    rebuilding its reference at the route's `radius`. A factory keeps its
+    reference and is built at the route's `radius`.
+    """
     import json
 
     from gdsfactory._materializers import _plan_runs
@@ -499,6 +507,8 @@ def _plan_builtin(
         if cross_section is not None
         else None,
         radius=radius,
+        fixed_bend=left if isinstance(left, gf.Component) else None,
+        fixed_bend_right=right if isinstance(right, gf.Component) else None,
     )
 
 

@@ -168,6 +168,49 @@ def test_radius_is_forwarded_to_the_bend_factory_only() -> None:
     assert round(float(np.asarray(route.points)[1][0]), 3) == 10.0 + 27.0
 
 
+@pytest.mark.parametrize("bundle", [False, True])
+def test_a_built_bend_is_placed_as_built(bundle: bool) -> None:
+    """A built bend is a black box: the route's `radius` does not rebuild it.
+
+    `_corner_reserve` measures the cell the route places, and a built bend
+    carries its own radius. The materializer must place that same cell even when
+    the caller passes a different route `radius`; rebuilding the reference at
+    the route's radius would leave plan and geometry disagreeing.
+    """
+    c = gf.Component()
+    source = c << gf.c.straight(cross_section="strip")
+    target = c << gf.c.straight(cross_section="strip")
+    target.move((120, 80))
+    built = gf.c.bend_euler(radius=10)
+    if bundle:
+        (route,) = gf.routing.route_bundle(
+            c,
+            [source.ports[1]],
+            [target.ports[0]],
+            bend=built,
+            cross_section="strip",
+            radius=25.0,
+        )
+    else:
+        route = gf.routing.route_single(
+            c,
+            source.ports[1],
+            target.ports[0],
+            bend=built,
+            cross_section="strip",
+            radius=25.0,
+        )
+    bends = [inst for inst in route.instances if inst.cell.name == built.name]
+    assert bends
+    for bend in bends:
+        # The built cell is placed as built, not rebuilt at the requested 25.
+        assert bend.cell.settings["radius"] == 10.0
+    # The plan is the built cell's own 10 um leg, not the requested 25.
+    assert round(float(np.asarray(route.points)[1][0]), 3) == 10.0 + 10.0
+    for previous, following in zip(list(route.instances), list(route.instances)[1:]):
+        assert previous.ports[1].center == following.ports[0].center
+
+
 @gf.cell
 def flush_corner(radius: float = 10.0) -> gf.Component:
     """The same corner without any overhang: the joints are flush."""
