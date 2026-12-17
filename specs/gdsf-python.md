@@ -304,6 +304,11 @@ converts microns to database units and back, and holds no geometry logic:
   of positions becomes one array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
+- `fix_spacing` fills only opposing edge spans closer than the grid-rounded
+  minimum. It checks the snapped result and fails before mutation if the
+  minimum is invalid or the repair stalls. A local no-op leaves the source
+  elements intact. Recursive repair writes to the parent, not the children.
+  It is a geometric repair, not a foundry rule deck.
 - A layer is a 2-tuple, wherever the SDK takes one (these methods,
   a `CrossSection`'s bands, `rect`) or returns one (`bands()`). gdsfactory's
   **bare layer number** is accepted as `(number, 0)`, so a gdsfactory caller

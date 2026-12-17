@@ -108,6 +108,10 @@ wide.fix_spacing(layer=(64, 0), min_space=1.0)
 narrow.bbox(), wide.bbox()
 ```
 
+`fix_spacing` fills the facing edge spans strictly closer than the
+minimum, then checks the snapped result. It is not a general DRC check.
+A repair that cannot converge raises before writing the layer.
+
 ## Corner modes
 
 `gf.typings.CornerMode` is gdsfactory9's enum, an `IntEnum` whose members name

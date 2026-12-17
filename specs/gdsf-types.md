@@ -92,6 +92,15 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
   use the general bridge search.
+  `boolean::fix_spacing` merges its polygons into contours with real
+  interiors and indexes their edges with an R-tree. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result. Input without a violation
+  is returned unchanged.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

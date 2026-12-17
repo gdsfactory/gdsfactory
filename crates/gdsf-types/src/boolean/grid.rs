@@ -15,7 +15,7 @@ use i_overlay::{
 
 // i_overlay reserves a sign bit and a bit for coordinate differences.
 // 32 signed input bits + 30 fractional bits fit with a further bit to spare.
-const UNIT: i64 = 1 << 30;
+pub(super) const UNIT: i64 = 1 << 30;
 
 fn input(r: Contour<'_>, exterior: bool) -> IntContour<i64> {
     let mut points = r.points();

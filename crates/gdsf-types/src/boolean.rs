@@ -59,6 +59,9 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
 
 use std::collections::{BTreeMap, BTreeSet};
 
+mod spacing;
+pub use spacing::fix_spacing;
+
 use crate::{Boundary, Contours, Element};
 mod fractional;
 mod grid;
