@@ -1,14 +1,28 @@
 """waveguides.straight: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
+import inspect
 from typing import Annotated
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.component_functions.xsections import strip
 
 __all__ = ["straight", "straight_all_angle", "straight_array", "wire_straight"]
+
+
+def _at_width(spec: gf.cross_section.CrossSectionSpec, width: float) -> gf.CrossSection:
+    if width <= 0:
+        raise ValueError(f"width must be positive, got {width}")
+    name = spec.get("cross_section") if isinstance(spec, dict) else spec
+    if isinstance(name, str):
+        factory = gf.get_active_pdk().cross_section_factory(name)
+        if factory is not None and "width" in inspect.signature(factory).parameters:
+            # Pass width before realization: cladding can depend on it.
+            return gf.get_cross_section(spec, width=width)
+    # A callable with its defaults bound and the value of that call have
+    # the same parameter identity. Both describe fixed auxiliary bands.
+    return gf.cross_section.with_width(gf.get_cross_section(spec), width)
 
 
 def straight(
@@ -38,9 +52,7 @@ def straight(
         the cross-section's core width.
     """
     if width is not None:
-        from gdsfactory.cross_section import with_width
-
-        cross_section = with_width(gf.get_cross_section(cross_section), width)
+        cross_section = _at_width(cross_section, width)
     c = gf.Component("straight")
     if length == 0:
         c.add_port("o1", 0, 0, 180, cross_section, port_type=port_type)
@@ -80,9 +92,7 @@ def wire_straight(
         is the path's point count. A `width` overrides the cross-section's.
     """
     if width is not None:
-        from gdsfactory.cross_section import with_width
-
-        cross_section = with_width(gf.get_cross_section(cross_section), width)
+        cross_section = _at_width(cross_section, width)
     c = gf.Component("wire_straight")
     geometry.sweep(
         c,
@@ -169,9 +179,11 @@ def straight_all_angle(
         them once. `npoints` is the path's point count and `width` overrides
         the cross-section's.
     """
-    cross_section = gf.get_cross_section(cross_section)
-    if width:
-        cross_section = strip(width=width)
+    cross_section = (
+        _at_width(cross_section, width)
+        if width
+        else gf.get_cross_section(cross_section)
+    )
     c = gf.ComponentAllAngle("straight_all_angle")
     if length:
         geometry.sweep(

@@ -16,21 +16,22 @@ use pyo3::prelude::*;
 use pyo3::IntoPyObjectExt;
 
 use gdsf_sdk::gdsf_types::definition::content_key as model_content_key;
+use gdsf_sdk::gdsf_types::FileInput;
 use gdsf_sdk::gdsf_types::{
-    definition_id, ingest, parse_cell_name as parse_store_cell_name, Band, Cell, CellId, CellKey,
-    CircuitFile, CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind,
-    DefinitionMeta, Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params,
-    Reference, SourceLocation, Units,
-};
-use gdsf_sdk::gdsf_types::{
-    from_oasis, to_gds_with_options, to_oasis_with_options, Artifact, DefinitionId,
-    GdsWriteOptions, Payload, Revisions,
+    definition_id, parse_cell_name as parse_store_cell_name, Band, Cell, CellKey, CircuitFile,
+    CodeHash, ContextId, CrossSection as ModelCrossSection, DefinitionKind, DefinitionMeta,
+    Element, Info, InfoValue, Library, Materializer, ParamSpec, ParamValue, Params, PortDomain,
+    Profile, ProfileOrigin, Reference, SourceLocation, Units,
 };
 use gdsf_sdk::gdsf_types::{layout_symbol_mismatches, parse_svg, PortAnchor, SymbolLibrary};
+use gdsf_sdk::gdsf_types::{
+    to_gds_with_options, to_oasis_with_options, Artifact, DefinitionId, GdsWriteOptions, Payload,
+    Revisions,
+};
 use gdsf_sdk::{
     gdsf_picyml, gdsf_project, gdsf_render, gdsf_scan, gdsf_scene, gdsf_schematic_adapters,
 };
-use gdsf_sdk::{Build, Current, Hit, Output, Project};
+use gdsf_sdk::{Build, Current, Hit, Output, Project, StageInputs};
 
 /// The spec `declare` receives per parameter: name, type, whether it has a
 /// default at all, the default value, and numeric bounds. The `has_default`
@@ -140,26 +141,18 @@ fn um_f(dbu: f64) -> f64 {
     dbu * grid().db_in_user
 }
 
-/// The absolute area of a ring in database units, computed in `i128` so a
-/// large layout does not overflow.
-fn ring_area(ring: &[[i32; 2]]) -> i128 {
-    let count = ring.len();
-    let mut twice: i128 = 0;
-    for index in 0..count {
-        let next = (index + 1) % count;
-        let [x1, y1] = ring[index].map(i128::from);
-        let [x2, y2] = ring[next].map(i128::from);
-        twice += x1 * y2 - x2 * y1;
-    }
-    twice.abs() / 2
-}
-
 /// A flat database-unit coordinate run as `(x, y)` micron points.
 fn um_points(xy: &[i32]) -> Vec<(f64, f64)> {
+    let units = grid();
     xy.as_chunks::<2>()
         .0
         .iter()
-        .map(|point| (f64::from(point[0]) / 1000.0, f64::from(point[1]) / 1000.0))
+        .map(|point| {
+            (
+                units.dbu_to_um(point[0].into()),
+                units.dbu_to_um(point[1].into()),
+            )
+        })
         .collect()
 }
 
@@ -296,12 +289,26 @@ struct Component {
 }
 
 impl Component {
+    // Check the owner at the time of the write: an instance or an info
+    // view may have escaped while the component was still being built.
+    fn require_editable(&self) -> PyResult<()> {
+        if self.inner.key() != 0 {
+            return Err(PyValueError::new_err(
+                "a realized component is read-only; call copy() or dup() before editing",
+            ));
+        }
+        Ok(())
+    }
+
     fn to_cell(&self) -> Cell {
         self.inner.to_cell()
     }
 
     fn from_cell(cell: Cell) -> Self {
-        let mut inner = gdsf_sdk::Component::from_cell(cell);
+        Self::from_inner(gdsf_sdk::Component::from_cell(cell))
+    }
+
+    fn from_inner(mut inner: gdsf_sdk::Component) -> Self {
         inner.set_units(store_units());
         Component {
             inner,
@@ -409,8 +416,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_store_path(&mut self, path: Option<String>) {
+    fn set_store_path(&mut self, path: Option<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.store_path = path;
+        Ok(())
     }
 
     #[getter]
@@ -444,8 +453,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_routes(&mut self, routes: Py<pyo3::PyAny>) {
+    fn set_routes(&mut self, routes: Py<pyo3::PyAny>) -> PyResult<()> {
+        self.require_editable()?;
         self.routes = Some(std::sync::Arc::new(routes));
+        Ok(())
     }
 
     /// The qualified factory this component was realized from, or the raw name
@@ -460,15 +471,19 @@ impl Component {
     /// result). Not a user rename.
     ///
     #[setter]
-    fn set_factory_name(&mut self, name: String) {
+    fn set_factory_name(&mut self, name: String) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_name(name);
+        Ok(())
     }
 
     /// Sets the gdsfactory name.
     ///
     #[setter]
-    fn set_display_name(&mut self, display: Option<String>) {
+    fn set_display_name(&mut self, display: Option<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_display_name(display);
+        Ok(())
     }
 
     #[getter]
@@ -485,8 +500,16 @@ impl Component {
     }
 
     #[setter]
-    fn set_key(&mut self, key: u64) {
+    fn set_key(&mut self, key: u64) -> PyResult<()> {
+        self.require_editable()?;
+        // The Python-only route reports can hold mutable arrays and
+        // handles into the builder. They are not part of the artifact
+        // and are absent on a cache hit; don't retain them on a miss.
+        if key != 0 {
+            self.routes = None;
+        }
         self.inner.set_key(key);
+        Ok(())
     }
 
     /// The content-addressed cell name, `name$<key>`.
@@ -511,14 +534,18 @@ impl Component {
     }
 
     #[setter]
-    fn set_reference(&mut self, value: Option<ReferenceInput>) {
+    fn set_reference(&mut self, value: Option<ReferenceInput>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner
             .set_reference(value.map(ReferenceInput::into_reference));
+        Ok(())
     }
 
     /// Declares the circuit this cell realizes, for `@cell(schematic=…)`.
-    fn set_circuit_derived_from(&mut self, circuit: String) {
+    fn set_circuit_derived_from(&mut self, circuit: String) -> PyResult<()> {
+        self.require_editable()?;
         self.derived_from = Some(Reference::new(circuit, Params::new()));
+        Ok(())
     }
 
     /// The recorded circuit as a dict: the `CircuitFile` JSON form, derived
@@ -675,8 +702,10 @@ impl Component {
     }
 
     #[setter]
-    fn set_revision(&mut self, revision: u64) {
+    fn set_revision(&mut self, revision: u64) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_revision(revision);
+        Ok(())
     }
 
     fn element_count(&self) -> usize {
@@ -688,13 +717,13 @@ impl Component {
     /// gdsfactory's. A `PATH` counts as its stroked width, not its centreline.
     #[pyo3(signature = (layer = None))]
     fn area(&self, py: Python<'_>, layer: Option<Layer>) -> f64 {
-        use gdsf_sdk::gdsf_types::boolean::{boundary_ring, union_rings, Ring};
+        use gdsf_sdk::boolean::{union_polygons, Contours};
 
         let flat = flatten_copy(py, &self.inner, true).unwrap_or_else(|_| self.inner.clone());
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
-        let mut by_layer: std::collections::BTreeMap<(i16, i16), Vec<Ring>> =
+        let mut by_layer: std::collections::BTreeMap<(i16, i16), Vec<Contours>> =
             std::collections::BTreeMap::new();
         for element in flat.elements() {
             match element {
@@ -708,7 +737,7 @@ impl Component {
                     by_layer
                         .entry((boundary.layer, boundary.datatype))
                         .or_default()
-                        .push(boundary_ring(boundary));
+                        .push(boundary.geometry.clone());
                 }
                 gdsf_sdk::gdsf_types::Element::Path(path) => {
                     if layer
@@ -719,7 +748,7 @@ impl Component {
                     }
                     let rings = by_layer.entry((path.layer, path.datatype)).or_default();
                     for boundary in path.stroked_boundaries() {
-                        rings.push(boundary_ring(&boundary));
+                        rings.push(boundary.geometry);
                     }
                 }
                 _ => {}
@@ -727,11 +756,11 @@ impl Component {
         }
         let mut total: i128 = 0;
         for rings in by_layer.values() {
-            for ring in union_rings(rings) {
-                total += ring_area(&ring);
+            for polygon in union_polygons(rings, false) {
+                total += polygon.twice_area();
             }
         }
-        total as f64 / 1_000_000.0
+        total as f64 * 0.5 / grid().dbu_per_um().powi(2)
     }
 
     /// This component's own paths on `layer`, each `(width, [(x, y), …])` with
@@ -851,14 +880,14 @@ impl Component {
         if single {
             let mut out = Vec::new();
             for pair in pairs {
-                out.extend(flat.polygons(pair).into_iter().map(scaled));
+                out.extend(flat.polygons(pair)?.into_iter().map(scaled));
             }
             return Ok(pyo3::types::PyList::new(py, out)?.into_any());
         }
         let dict = pyo3::types::PyDict::new(py);
         for (index, pair) in pairs.iter().enumerate() {
             let polygons: Vec<Vec<(f64, f64)>> =
-                flat.polygons(*pair).into_iter().map(scaled).collect();
+                flat.polygons(*pair)?.into_iter().map(scaled).collect();
             match by {
                 "tuple" => dict.set_item(*pair, polygons)?,
                 "name" => {
@@ -899,8 +928,8 @@ impl Component {
     /// gdsfactory's `Component.copy`: an independent copy of the component.
     fn copy(&self) -> Component {
         Component {
-            inner: self.inner.clone(),
-            settings: self.settings.clone(),
+            inner: self.inner.detached_copy(),
+            settings: Params::new(),
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
@@ -920,15 +949,10 @@ impl Component {
 
     /// A detached, anonymous copy: the same geometry with no
     /// store identity, so its `.name` may be set. The route for naming a
-    /// realized component's copy; `copy`/`dup` keep the identity.
+    /// realized component's copy; equivalent to `copy` and `dup`.
     ///
     fn copy_anonymous(&self) -> Component {
-        let mut copy = self.copy();
-        let name = copy.inner.name().to_owned();
-        copy.inner.set_key(0);
-        copy.inner.set_display_name(None);
-        copy.inner.set_name(name);
-        copy
+        self.copy()
     }
 
     /// gdsfactory's `Component.called_cells`: the distinct child cells this
@@ -939,6 +963,7 @@ impl Component {
             .instances()
             .into_iter()
             .filter_map(|(_, id)| self.inner.instance_cell_name(id).ok())
+            .map(|name| self.inner.called_name(name))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -959,7 +984,7 @@ impl Component {
         let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         Ok(Component {
             inner: flat.extract(&wanted),
-            settings: self.settings.clone(),
+            settings: Params::new(),
             derived_from: self.derived_from.clone(),
             routes: None,
             store_path: self.store_path.clone(),
@@ -977,6 +1002,7 @@ impl Component {
         layers: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let wanted = resolve_layers(py, layers)?;
         self.inner.remove_layers(&wanted);
         if recursive {
@@ -998,6 +1024,7 @@ impl Component {
         layers_mapping: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let mapping = resolve_layer_mapping(py, layers_mapping)?;
         self.inner.remap_layers(&mapping);
         if recursive {
@@ -1018,6 +1045,7 @@ impl Component {
         layers_mapping: &Bound<'_, PyAny>,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let mapping = resolve_layer_mapping(py, layers_mapping)?;
         self.inner.copy_layers(&mapping);
         if recursive {
@@ -1044,6 +1072,7 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         warn_ignored_corner_mode(py, corner_mode)?;
         if flatten {
             self.inner = flatten_copy(py, &self.inner, true)?;
@@ -1070,6 +1099,7 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         warn_ignored_corner_mode(py, corner_mode)?;
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
@@ -1091,6 +1121,7 @@ impl Component {
         min_width: f64,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let key = resolve_layer(py, layer)?;
         if !min_width.is_finite() || min_width < 0.0 {
             return Err(PyValueError::new_err(
@@ -1102,8 +1133,8 @@ impl Component {
             return Ok(());
         }
         let rings = region_rings(py, self, key, recursive)?;
-        let repaired = gdsf_sdk::gdsf_types::boolean::fix_width(&rings, minimum);
-        self.inner.replace_region(key, &repaired);
+        let repaired = gdsf_sdk::boolean::fix_width_polygons(&rings, minimum);
+        self.inner.replace_region(key, repaired);
         Ok(())
     }
 
@@ -1120,6 +1151,7 @@ impl Component {
         min_space: f64,
         recursive: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let key = resolve_layer(py, layer)?;
         let half = Session::to_dbu(min_space) / 2.0;
         let rings = region_rings(py, self, key, recursive)?;
@@ -1141,6 +1173,7 @@ impl Component {
         top: f64,
         flatten: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let min = [Session::to_dbu(left) as i32, Session::to_dbu(bottom) as i32];
         let max = [Session::to_dbu(right) as i32, Session::to_dbu(top) as i32];
         gdsf_sdk::boolean::clip(&mut self.inner, min, max);
@@ -1195,6 +1228,7 @@ impl Component {
         tile_border: Option<(f64, f64)>,
         multi: bool,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let _ = (n_threads, tile_size, tile_border, multi);
         refuse_regions(fill_regions, "fill_regions")?;
         refuse_regions(exclude_regions, "exclude_regions")?;
@@ -1283,7 +1317,7 @@ impl Component {
         if single {
             let mut out = Vec::new();
             for pair in requested.into_iter().flatten() {
-                out.extend(flat.polygons(pair));
+                out.extend(flat.polygons(pair)?);
             }
             return Ok(pyo3::types::PyList::new(py, out)?.into_any().unbind());
         }
@@ -1294,7 +1328,7 @@ impl Component {
                     continue;
                 }
             }
-            let polygons = flat.polygons(layer);
+            let polygons = flat.polygons(layer)?;
             if polygons.is_empty() {
                 continue;
             }
@@ -1311,34 +1345,88 @@ impl Component {
     /// list of `(x, y)` points in microns. A `PATH` counts as its stroked width,
     /// not its centreline; `paths()` still exposes the bare
     /// centreline. `flatten` first to include referenced cells.
-    fn polygons(&self, layer: (i16, i16)) -> Vec<Vec<(f64, f64)>> {
-        let mut polygons = Vec::new();
-        for element in self.inner.elements() {
-            match element {
-                gdsf_sdk::gdsf_types::Element::Boundary(boundary) => {
-                    if (boundary.layer, boundary.datatype) != layer {
-                        continue;
-                    }
-                    polygons.push(um_points(&boundary.xy));
-                }
-                gdsf_sdk::gdsf_types::Element::Path(path) => {
-                    if (path.layer, path.datatype) != layer {
-                        continue;
-                    }
-                    for boundary in path.stroked_boundaries() {
-                        polygons.push(um_points(&boundary.xy));
-                    }
-                }
-                _ => {}
-            }
+    fn polygons(&self, layer: (i16, i16)) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let mut out = Vec::new();
+        for g in gdsf_sdk::boolean::polygons_on(&self.inner, layer) {
+            let walks = gdsf_sdk::gdsf_types::boolean::walks(&g).map_err(PyValueError::new_err)?;
+            out.extend(walks.iter().map(|r| um_points(r.as_flattened())));
         }
-        polygons
+        Ok(out)
+    }
+
+    /// Copy already admitted material without projecting or revalidating a
+    /// snapped overlay as a new, strictly authored polygon.
+    fn _copy_polygons_from(
+        &mut self,
+        source: PyRef<Component>,
+        layer: Layer,
+        target: Layer,
+    ) -> PyResult<()> {
+        self.require_editable()?;
+        for g in gdsf_sdk::boolean::polygons_on(&source.inner, (layer.0, layer.1)) {
+            self.inner.add_contours((target.0, target.1), g);
+        }
+        Ok(())
+    }
+
+    fn _cap_triangles(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let mut out = Vec::new();
+        for g in gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1)) {
+            let triangles =
+                gdsf_sdk::gdsf_types::boolean::cap_triangles(&g).map_err(PyValueError::new_err)?;
+            out.extend(triangles.iter().map(|r| um_points(r.as_flattened())));
+        }
+        Ok(out)
+    }
+
+    #[pyo3(signature = (layer, *, exact=false))]
+    fn _polygon_contours(&self, layer: Layer, exact: bool) -> Vec<Vec<Vec<(f64, f64)>>> {
+        gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1))
+            .into_iter()
+            .flat_map(|g| {
+                if !exact {
+                    if let Some(parts) = gdsf_sdk::gdsf_types::boolean::snapped_parts(&g) {
+                        return parts;
+                    }
+                }
+                vec![g]
+            })
+            .map(|g| {
+                g.contours()
+                    .map(|r| {
+                        if exact {
+                            r.coordinates().map(|[x, y]| (um_f(x), um_f(y))).collect()
+                        } else {
+                            um_points(r.xy)
+                        }
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn _add_contours(&mut self, layer: Layer, rings: Vec<Vec<(f64, f64)>>) -> PyResult<()> {
+        self.require_editable()?;
+        let dbu = rings
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|p| {
+                        dbu_point("polygon contour", p)?;
+                        Ok(dbu_f(p))
+                    })
+                    .collect::<PyResult<Vec<_>>>()
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        let polygon = gdsf_sdk::boolean::Contours::checked(dbu).map_err(PyValueError::new_err)?;
+        self.inner.add_contours((layer.0, layer.1), polygon);
+        Ok(())
     }
 
     /// gdsfactory's `Component.shapes(layer)`: the boundaries on `layer`,
     /// each a `(layer, datatype)`-tagged polygon. gdsfactory10 re-models a shape as a
     /// polygon.
-    fn shapes(&self, layer: Layer) -> Vec<Vec<(f64, f64)>> {
+    fn shapes(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
         let Layer(l, d) = layer;
         self.polygons((l, d))
     }
@@ -1358,6 +1446,7 @@ impl Component {
     ///
     #[pyo3(signature = (merge = false))]
     fn flatten(slf: Bound<'_, Self>, py: Python<'_>, merge: bool) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let session = slf.borrow().origin_session(py);
         let Some(session) = session else {
             // No store open: flatten from the component's remembered cells, so a
@@ -1401,6 +1490,7 @@ impl Component {
         reference: Py<Instance>,
         levels: i64,
     ) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         if levels < 0 {
             return Err(PyValueError::new_err("absorb: levels must not be negative"));
         }
@@ -1449,6 +1539,7 @@ impl Component {
     ///
     #[pyo3(signature = (keep_exact = false))]
     fn flatten_to_grid(slf: Bound<'_, Self>, py: Python<'_>, keep_exact: bool) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let session = slf.borrow().origin_session(py);
         let Some(session) = session else {
             return Err(PyRuntimeError::new_err(
@@ -1486,8 +1577,10 @@ impl Component {
 
     /// Sets the frozen `settings` view (called by the `@cell` wrapper once it
     /// knows the canonical call).
-    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) {
+    fn _set_settings(&mut self, params: Vec<(String, ParamInput)>) -> PyResult<()> {
+        self.require_editable()?;
         self.settings = params_from(params);
+        Ok(())
     }
 
     /// gdsfactory's `Component.to_dict(with_ports=False, *, exclude_none=True)`:
@@ -1540,8 +1633,10 @@ impl Component {
 
     /// gdsfactory's `copy_child_info`: copies `child`'s `info` into this
     /// component.
-    fn copy_child_info(&mut self, child: PyRef<Component>) {
+    fn copy_child_info(&mut self, child: PyRef<Component>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.copy_child_info(&child.inner);
+        Ok(())
     }
 
     /// A port by name: `component["o1"]` (gdsfactory's `Component.__getitem__`).
@@ -1622,8 +1717,8 @@ impl Component {
         let mut min = (f64::INFINITY, f64::INFINITY);
         let mut max = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         for pair in wanted {
-            for polygon in self.polygons(pair) {
-                for (x, y) in polygon {
+            for polygon in gdsf_sdk::boolean::polygons_on(&self.inner, pair) {
+                for (x, y) in um_points(polygon.exterior().xy) {
                     min = (min.0.min(x), min.1.min(y));
                     max = (max.0.max(x), max.1.max(y));
                 }
@@ -1751,13 +1846,17 @@ impl Component {
             .ports()
             .iter()
             .map(|port| {
-                ReferenceOutput::new(&port.cross_section, ParameterReferenceKind::CrossSection)
+                ReferenceOutput::new(
+                    &port.cross_section.descriptor(),
+                    ParameterReferenceKind::CrossSection,
+                )
             })
             .collect()
     }
 
     /// A rectangle between two corners, in microns.
     fn add_rectangle(&mut self, layer: Layer, x0: f64, y0: f64, x1: f64, y1: f64) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let from = dbu_point("rectangle corner", (x0, y0))?;
         let to = dbu_point("rectangle corner", (x1, y1))?;
@@ -1773,6 +1872,7 @@ impl Component {
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
         layer: Layer,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         // Off-grid points are kept exact too, so a parent that places this
         // component off grid rounds them once, in its frame (issue #29).
@@ -1800,6 +1900,7 @@ impl Component {
         width: f64,
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let width = dbu_of("path width", width)?;
         let points = dbu_points("path point", points)?;
@@ -1819,6 +1920,7 @@ impl Component {
         text: Option<String>,
         position: Option<(f64, f64)>,
     ) -> PyResult<()> {
+        self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let (x, y) = position.unwrap_or((x.unwrap_or(0.0), y.unwrap_or(0.0)));
         let origin = dbu_point("label position", (x, y))?;
@@ -1831,6 +1933,7 @@ impl Component {
     /// connection point.
     ///
     fn add_pin(&mut self, name: String, ports: Vec<String>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.add_pin(name, &ports).map_err(component_error)
     }
 
@@ -1843,6 +1946,7 @@ impl Component {
         ports: &Bound<'_, PyAny>,
         pin_type: Option<String>,
     ) -> PyResult<Pin> {
+        slf.borrow().require_editable()?;
         let mut names = Vec::new();
         let mut values = Vec::new();
         {
@@ -1904,6 +2008,7 @@ impl Component {
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PortView>> {
+        slf.borrow().require_editable()?;
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
         let copied = port.as_ref().map(|port| &port.inner);
@@ -1970,24 +2075,13 @@ impl Component {
             (None, None) => return Err(missing("orientation")),
         };
         let reference = match (cross_section.as_ref(), width, layer, copied) {
-            (Some(value), _, _, _) => cross_section_reference(slf.py(), value)?,
-            (None, Some(width), layer, copied) => {
-                let (l, d) = match layer {
-                    Some(Layer(l, d)) => (l, d),
-                    None => copied
-                        .and_then(|port| core_layer(&port.cross_section))
-                        .ok_or_else(|| missing("layer with width"))?,
-                };
-                Reference::builtin(l, d, dbu_of("width", width)?)
+            (Some(value), _, _, _) => physical_cross_section(slf.py(), value)?,
+            (None, width, layer, Some(port)) => edit_aperture(&port.cross_section, width, layer)?,
+            (None, Some(width), Some(Layer(l, d)), None) => {
+                physical_rectangle(l, d, dbu_of("width", width)?)?
             }
-            (None, None, Some(Layer(l, d)), copied) => {
-                let width = copied
-                    .and_then(|port| profile_width(&port.cross_section))
-                    .ok_or_else(|| missing("cross_section (or layer and width)"))?;
-                Reference::builtin(l, d, width)
-            }
-            (None, None, None, Some(port)) => port.cross_section.clone(),
-            (None, None, None, None) => return Err(missing("cross_section (or layer and width)")),
+            (None, Some(_), None, None) => return Err(missing("layer with width")),
+            (None, None, _, None) => return Err(missing("cross_section (or layer and width)")),
         };
         // The domain follows the cross-section, or the copied port when it
         // keeps the copied cross-section; `port_type`, then `domain`, override
@@ -2016,6 +2110,12 @@ impl Component {
                 Info::new(),
             ),
         };
+        let (domain, info) = port_attributes(
+            inherited,
+            info.unwrap_or(inherited_info),
+            port_type.clone(),
+            domain,
+        )?;
         let mut this = slf.borrow_mut();
         // An off-grid position stays exact, and makes the component off grid
         // (issue #29); an on-grid one snaps, as before.
@@ -2039,15 +2139,8 @@ impl Component {
                 )?;
             }
         }
-        this.inner.set_port_domain(&added_name, inherited);
-        this.inner
-            .set_port_info(&added_name, info.unwrap_or(inherited_info));
-        if let Some(value) = port_type.as_deref() {
-            this.inner.set_port_type(&added_name, value);
-        }
-        if let Some(domain) = domain {
-            this.inner.set_port_domain(&added_name, domain);
-        }
+        this.inner.set_port_domain(&added_name, domain);
+        this.inner.set_port_info(&added_name, info);
         // gdsfactory's `keep_mirror` keeps the copied port's bit; `mirror` is
         // gdsfactory10's explicit form.
         let wanted_mirror = match mirror {
@@ -2107,19 +2200,23 @@ impl Component {
 
     /// Set a port's `port_type` (`"optical"`, `"electrical"`, …), as gdsfactory's
     /// `Component.set_port_type`: through its domain and `info`.
-    fn set_port_type(&mut self, name: &str, port_type: &str) {
+    fn set_port_type(&mut self, name: &str, port_type: &str) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_type(name, port_type);
+        Ok(())
     }
 
     /// Set a port's physical domain (`"optical"`, `"electrical"` or
     /// `"unspecified"`).
     fn set_port_domain(&mut self, name: &str, domain: &str) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_domain(name, domain_from_py(domain)?);
         Ok(())
     }
 
     /// Replace a port's `info` metadata.
     fn set_port_info(&mut self, name: &str, info: &Bound<'_, PyAny>) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.set_port_info(name, port_info_from_py(info)?);
         Ok(())
     }
@@ -2160,6 +2257,7 @@ impl Component {
         prefix: &str,
         suffix: &str,
     ) -> PyResult<()> {
+        slf.borrow().require_editable()?;
         let mut copies = Vec::new();
         let mut origins = Vec::new();
         for port in ports.try_iter()? {
@@ -2203,6 +2301,7 @@ impl Component {
         name: &str,
         ports: &Bound<'_, PyAny>,
     ) -> PyResult<Vec<String>> {
+        slf.borrow().require_editable()?;
         let mut copies = Vec::new();
         let mut origins = Vec::new();
         for port in ports.try_iter()? {
@@ -2249,6 +2348,7 @@ impl Component {
         port1: &Bound<'_, PyAny>,
         port2: &Bound<'_, PyAny>,
     ) -> PyResult<bool> {
+        slf.borrow().require_editable()?;
         let component_ptr = slf.as_ptr() as usize;
         let resolve = |value: &Bound<'_, PyAny>| -> Option<gdsf_sdk::Remote> {
             let view = value.cast::<PortView>().ok()?;
@@ -2278,8 +2378,10 @@ impl Component {
     }
 
     /// gdsfactory's `component.ports.clear()`: removes every port.
-    fn clear_ports(&mut self) {
+    fn clear_ports(&mut self) -> PyResult<()> {
+        self.require_editable()?;
         self.inner.clear_ports();
+        Ok(())
     }
 
     /// Places `child` with its origin at `(x, y)` microns (the origin by
@@ -2304,6 +2406,7 @@ impl Component {
         row_pitch: f64,
         name: Option<String>,
     ) -> PyResult<Instance> {
+        slf.borrow().require_editable()?;
         // gdsfactory9's `add_ref(component, name)` puts the name second; gdsfactory10's
         // own positional form is `add_ref(component, x, y)`. A leading string
         // is the name.
@@ -2337,7 +2440,7 @@ impl Component {
         // consumer cannot rebuild it. Warn at
         // every placement, however deep in the hierarchy.
         //
-        if child.inner.key() == 0 {
+        if child.inner.key() == 0 && child.inner.import_identity().is_none() {
             views::divergence(
                 slf.py(),
                 &format!(
@@ -2407,6 +2510,7 @@ impl Component {
         reflection: bool,
         mag: f64,
     ) -> PyResult<Instance> {
+        slf.borrow().require_editable()?;
         let placement = gdsf_sdk::Placement {
             angle,
             mirror: reflection,
@@ -2535,6 +2639,41 @@ fn info_navigate_mut<'a>(info: &'a mut Info, path: &[PathSeg]) -> PyResult<&'a m
     Ok(current)
 }
 
+/// Resolve constructor arguments together. A later domain change invalidates
+/// an inherited type, but not a label supplied alongside the new domain.
+fn port_attributes(
+    inherited: PortDomain,
+    mut info: Info,
+    port_type: Option<String>,
+    domain: Option<PortDomain>,
+) -> PyResult<(PortDomain, Info)> {
+    use gdsf_sdk::gdsf_types::model::PORT_TYPE_INFO_KEY;
+
+    if let (Some(explicit), Some(canonical)) =
+        (domain, port_type.as_deref().and_then(PortDomain::parse))
+    {
+        if explicit != canonical {
+            return Err(PyValueError::new_err(
+                "port_type contradicts explicit domain",
+            ));
+        }
+    }
+    let domain = domain
+        .or_else(|| port_type.as_deref().and_then(PortDomain::from_port_type))
+        .unwrap_or(inherited);
+    match port_type {
+        Some(label) if PortDomain::parse(&label).is_none() => {
+            info.insert(PORT_TYPE_INFO_KEY.to_owned(), InfoValue::String(label));
+        }
+        None if domain == inherited => {}
+        // A domain name is shorthand for the domain, not a legacy label.
+        _ => {
+            info.remove(PORT_TYPE_INFO_KEY);
+        }
+    }
+    Ok((domain, info))
+}
+
 /// A domain name as a `PortDomain`.
 fn domain_from_py(value: &str) -> PyResult<gdsf_sdk::gdsf_types::PortDomain> {
     gdsf_sdk::gdsf_types::PortDomain::parse(value).ok_or_else(|| {
@@ -2599,10 +2738,8 @@ fn port_info_from_py(value: &Bound<'_, PyAny>) -> PyResult<Info> {
 
 /// The domain a cross-section reference declares: unspecified for a built-in
 /// or one this process cannot resolve.
-fn cross_section_domain(reference: &Reference) -> gdsf_sdk::gdsf_types::PortDomain {
-    resolve_profile(reference)
-        .map(|profile| profile.domain)
-        .unwrap_or_default()
+fn cross_section_domain(profile: &Profile) -> gdsf_sdk::gdsf_types::PortDomain {
+    profile.value().domain
 }
 
 /// An `InfoValue` as Python: null, bool, number, string, list or dict.
@@ -2767,6 +2904,7 @@ impl InfoView {
         let value = info_from_py(value)?;
         let seg = path_seg(key)?;
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let PathSeg::Key(key) = seg else {
                 return Err(PyTypeError::new_err("info: a map is indexed by a string"));
@@ -2801,6 +2939,7 @@ impl InfoView {
     fn __delitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<()> {
         let seg = path_seg(key)?;
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let PathSeg::Key(key) = seg else {
                 return Err(PyTypeError::new_err("info: a map is indexed by a string"));
@@ -2883,6 +3022,7 @@ impl InfoView {
             }
         }
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             let map = component.inner.info_mut();
             for (key, value) in pairs {
@@ -2907,6 +3047,7 @@ impl InfoView {
 
     fn clear(&self, py: Python<'_>) -> PyResult<()> {
         let mut component = self.parent.bind(py).try_borrow_mut()?;
+        component.require_editable()?;
         if self.path.is_empty() {
             component.inner.info_mut().clear();
             return Ok(());
@@ -3097,6 +3238,14 @@ enum PortOrigin {
     },
 }
 
+/// Keep the unsnapped point on a live view, just as on a builder port.
+fn off_grid_center(center: (f64, f64), position: [i32; 2]) -> Option<[f64; 2]> {
+    let exact = dbu_f(center);
+    ((exact[0] - f64::from(position[0])).abs() > 1e-9
+        || (exact[1] - f64::from(position[1])).abs() > 1e-9)
+        .then_some(exact)
+}
+
 #[pymethods]
 impl PortView {
     /// A detached `Port`, as gdsfactory9's `kfactory.DPort`: gdsfactory10's ports are
@@ -3107,48 +3256,39 @@ impl PortView {
     /// Its `domain` follows `cross_section` (or the copied `port`), unless
     /// `port_type` or `domain` set it; `info` is free-form metadata.
     ///
-    #[pyo3(signature = (name = None, *, center = (0.0, 0.0), width = None, orientation = 0.0, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
+    /// An omitted center or orientation inherits the source port's value,
+    /// defaulting to the origin and zero degrees without a source.
+    #[pyo3(signature = (name = None, *, center = None, width = None, orientation = None, layer = None, port_type = None, cross_section = None, port = None, domain = None, info = None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
-        center: (f64, f64),
+        center: Option<(f64, f64)>,
         width: Option<f64>,
-        orientation: f64,
+        orientation: Option<f64>,
         layer: Option<Layer>,
         port_type: Option<String>,
-        cross_section: Option<PyRef<CrossSection>>,
+        cross_section: Option<Bound<'_, PyAny>>,
         port: Option<PyRef<PortView>>,
         domain: Option<String>,
         info: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
-        let declared = cross_section
+        let cross_section = cross_section
             .as_ref()
-            .map(|cross_section| cross_section.inner.domain);
+            .map(|v| physical_cross_section(v.py(), v))
+            .transpose()?;
+        let declared = cross_section.as_ref().map(|xs| xs.value().domain);
         let copied = port.as_ref().map(|port| &port.inner);
         let name = name
             .or_else(|| copied.map(|port| port.name.clone()))
             .unwrap_or_default();
         let reference = if let Some(cross_section) = cross_section {
-            cross_section.port_reference_model()
-        } else if let Some(width) = width {
-            let (l, d) = match layer {
-                Some(Layer(l, d)) => (l, d),
-                None => copied
-                    .and_then(|port| core_layer(&port.cross_section))
-                    .ok_or_else(|| {
-                        PyTypeError::new_err("Port: give layer with width, or cross_section=")
-                    })?,
-            };
-            Reference::builtin(l, d, dbu_of("width", width)?)
-        } else if let Some(Layer(l, d)) = layer {
-            let width = copied
-                .and_then(|port| profile_width(&port.cross_section))
-                .unwrap_or(0);
-            Reference::builtin(l, d, width)
+            cross_section
         } else if let Some(port) = copied {
-            port.cross_section.clone()
+            edit_aperture(&port.cross_section, width, layer)?
+        } else if let (Some(width), Some(Layer(l, d))) = (width, layer) {
+            physical_rectangle(l, d, dbu_of("width", width)?)?
         } else {
             return Err(PyTypeError::new_err(
                 "Port: give cross_section, or layer and width",
@@ -3169,27 +3309,24 @@ impl PortView {
                 (cross_section_domain(&reference), info)
             }
         };
-        let position = dbu_point("port center", center)?;
-        let exact_dbu = dbu_f(center);
-        let exact = ((exact_dbu[0] - f64::from(position[0])).abs() > 1e-9
-            || (exact_dbu[1] - f64::from(position[1])).abs() > 1e-9)
-            .then_some(exact_dbu);
-        let mut inner = gdsf_sdk::Port {
+        let (position, exact) = if let Some(center) = center {
+            let position = dbu_point("port center", center)?;
+            (position, off_grid_center(center, position))
+        } else {
+            copied.map_or(([0, 0], None), |p| (p.position, p.exact))
+        };
+        let (domain, info) =
+            port_attributes(inherited, info.unwrap_or(inherited_info), port_type, domain)?;
+        let inner = gdsf_sdk::Port {
             name,
             position,
             exact,
-            angle: orientation,
+            angle: orientation.unwrap_or_else(|| copied.map_or(0.0, |p| p.angle)),
             cross_section: reference,
-            domain: inherited,
-            info: info.unwrap_or(inherited_info),
-            mirror: false,
+            domain,
+            info,
+            mirror: copied.is_some_and(|p| p.mirror),
         };
-        if let Some(port_type) = port_type.as_deref() {
-            inner.set_port_type(port_type);
-        }
-        if let Some(domain) = domain {
-            inner.set_domain(domain);
-        }
         Ok(PortView {
             inner,
             origin: None,
@@ -3259,30 +3396,22 @@ impl PortView {
         self.inner.angle
     }
 
-    /// The width of the port's core band, in microns (gdsfactory's
-    /// `port.width`). A port whose profile cannot be resolved is 0.
+    /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        let Some(profile) = resolve_profile(&self.inner.cross_section) else {
-            return 0.0;
-        };
-        let index = profile.core_bands.first().copied().unwrap_or(0);
-        profile
-            .bands
-            .get(index)
-            .map_or(0.0, |band| um_f(f64::from(band.max - band.min)))
+        um_f(f64::from(self.inner.cross_section.primary().width()))
     }
 
-    /// The profile it sits on, as the `CrossSection` gdsfactory returns.
+    /// A detached physical value: reading a port cannot execute its producer.
     #[getter]
-    fn cross_section(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let reference = ReferenceOutput::new(
-            &self.inner.cross_section,
-            ParameterReferenceKind::CrossSection,
-        )
-        .into_pyobject(py)?
-        .into_any();
-        Ok(current::rehydrate(py, &reference)?.unbind())
+    fn cross_section(&self) -> CrossSection {
+        CrossSection::frozen(self.inner.cross_section.clone())
+    }
+
+    /// Historical producer token. Inspect explicitly against a store; never execute it.
+    #[getter]
+    fn cross_section_origin(&self) -> Option<&str> {
+        self.inner.cross_section.origin().map(ProfileOrigin::token)
     }
 
     /// The profile's qualified `name(params)` summary, as `gdsf-types` writes
@@ -3348,8 +3477,9 @@ impl PortView {
         // its `base`: `array()` promotes a reference's ports once per element,
         // and `add_port(name, port=...)` records the link only because the copy
         // still knows the reference it came from.
-        port.inner.position = [dbu_of("dx", self.x() + dx)?, dbu_of("dy", self.y() + dy)?];
-        port.inner.exact = None;
+        let center = (self.x() + dx, self.y() + dy);
+        port.inner.position = [dbu_of("dx", center.0)?, dbu_of("dy", center.1)?];
+        port.inner.exact = off_grid_center(center, port.inner.position);
         Ok(port)
     }
 
@@ -3461,6 +3591,7 @@ impl Instances {
                 .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(name))?
         };
         let mut parent = self.parent.borrow_mut(py);
+        parent.require_editable()?;
         parent
             .inner
             .remove_instance(gdsf_sdk::InstanceId::from_index(index))
@@ -3700,11 +3831,9 @@ impl Ports {
                         .is_none_or(|wanted| port.domain.name() == wanted)
                     && name.as_ref().is_none_or(|wanted| &port.name == wanted)
                     && width.is_none_or(|wanted| {
-                        resolve_profile(&port.cross_section)
-                            .and_then(|profile| profile.core())
-                            .is_some_and(|band| {
-                                (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
-                            })
+                        port.cross_section.value().core().is_some_and(|band| {
+                            (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
+                        })
                     })
             })
             .cloned()
@@ -3780,6 +3909,7 @@ impl Instance {
         ) -> Result<T, gdsf_sdk::ComponentError>,
     ) -> PyResult<T> {
         let mut parent = self.parent.borrow_mut(py);
+        parent.require_editable()?;
         operation(&mut parent.inner, self.instance_id()).map_err(component_error)
     }
 
@@ -3816,6 +3946,13 @@ impl Instance {
     #[getter]
     fn cell(&self, py: Python<'_>) -> PyResult<Py<Component>> {
         let name = self.read(py, |parent, id| parent.instance_cell_name(id))?;
+        if let Some(imported) = self.read(py, |parent, _| Ok(parent.imported_child(&name)))? {
+            let mut component = Component::from_inner(imported);
+            if let Some(reference) = component.inner.reference() {
+                component.settings = reference.params.clone();
+            }
+            return Py::new(py, component);
+        }
         if let Some(loaded) = current::load_component(py, &name)? {
             return Py::new(py, loaded);
         }
@@ -4444,7 +4581,7 @@ impl Instance {
             allow_type_mismatch: allow_type_mismatch.unwrap_or(false),
         };
         slf.borrow().with_parent(py, |parent, id| {
-            parent.connect_instance(id, &port, &target, options, &resolve_profile)?;
+            parent.connect_instance(id, &port, &target, options)?;
             if let Some(remote) = remote {
                 parent.record_connect(id, &port, remote);
             }
@@ -4495,65 +4632,51 @@ fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
     [x / size, y / size]
 }
 
-/// Profiles by reference, registered as cross-sections get their reference,
-/// so `connect` can compare ports without a store read.
-static PROFILES: std::sync::Mutex<
-    std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CrossSection>,
-> = std::sync::Mutex::new(std::collections::BTreeMap::new());
-
-/// The `(layer, datatype)` a reference's core band sits on, for a constructed
-/// `Port`'s `layer`.
-///
-fn core_layer(reference: &Reference) -> Option<(i16, i16)> {
-    resolve_profile(reference)
-        .and_then(|profile| profile.core().map(|band| (band.layer, band.datatype)))
-}
-
-/// The width a reference's core band spans, in database units.
-fn profile_width(reference: &Reference) -> Option<i32> {
-    resolve_profile(reference).and_then(|profile| profile.core().map(|band| band.width()))
-}
-
-/// The profile a port's reference names, for `connect`'s checks: a built-in,
-/// a cross-section this process holds, or the open store's.
-fn resolve_profile(reference: &Reference) -> Option<gdsf_sdk::gdsf_types::CrossSection> {
-    if let Some(profile) = gdsf_sdk::gdsf_types::builtin_profile(reference) {
-        return Some(profile);
+/// A scalar override on a copied port edits its one designated core,
+/// not the auxiliary bands. Choose the same half-grid bias as a rect.
+fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> PyResult<Profile> {
+    if width.is_none() && layer.is_none() {
+        return Ok(source.clone());
     }
-    if let Some(profile) = PROFILES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&reference.summary())
-    {
-        return Some(profile.clone());
-    }
-    Python::attach(|py| {
-        let session = current::current_session(py)?;
-        let session = session.borrow(py);
-        // A cached cell can carry a named profile whose factory has not run
-        // in this process. Resolve it in the active build's process, including
-        // unpublished profiles, just as a factory lookup does. The project's
-        // default session has context zero and misses a PDK's stored profiles.
-        let context = current::context_id(py);
-        let mut current = (*session.project.current()).clone();
-        current.context = ContextId(context);
-        let store = session
-            .project
-            .session_with(std::sync::Arc::new(current))
-            .ok()?;
-        let building = session.building();
-        let hit = store
-            .lookup(
-                &building.build,
-                definition_id(&reference.definition),
-                &reference.params,
-            )
-            .ok()??;
-        match hit.artifact.payload {
-            Payload::CrossSection(profile) => Some(profile),
-            _ => None,
+    let mut xs = source.value().clone();
+    let [index] = xs.core_bands.as_slice() else {
+        return Err(PyValueError::new_err(
+            "multiple core bands: give an explicit cross_section",
+        ));
+    };
+    let core = &mut xs.bands[*index];
+    if let Some(width) = width {
+        let width = dbu_of("width", width)?;
+        if width < 0 {
+            return Err(PyValueError::new_err("negative port width"));
         }
-    })
+        let center = core.min + core.width() / 2;
+        let overflow = || PyValueError::new_err("port aperture exceeds the grid");
+        core.min = center.checked_sub(width / 2).ok_or_else(overflow)?;
+        core.max = core.min.checked_add(width).ok_or_else(overflow)?;
+    }
+    if let Some(Layer(l, d)) = layer {
+        core.layer = l;
+        core.datatype = d;
+    }
+    if &xs == source.value() {
+        return Ok(source.clone());
+    }
+    Profile::new(xs, source.label().to_owned(), None).map_err(PyValueError::new_err)
+}
+
+fn physical_rectangle(layer: i16, datatype: i16, width: i32) -> PyResult<Profile> {
+    if width < 0 {
+        return Err(PyValueError::new_err("negative port width"));
+    }
+    Ok(Profile::rectangle(layer, datatype, width))
+}
+fn core_layer(xs: &Profile) -> Option<(i16, i16)> {
+    let b = xs.primary();
+    Some((b.layer, b.datatype))
+}
+fn profile_width(xs: &Profile) -> Option<i32> {
+    Some(xs.primary().width())
 }
 
 /// The open store's units, or the project's declared grid (default 1 nm) when
@@ -4580,17 +4703,56 @@ fn store_units() -> Units {
 #[derive(Clone)]
 struct CrossSection {
     inner: ModelCrossSection,
+    // Distinguish realizations of one revision after a child changes.
+    artifact_key: u64,
+    frozen: Option<Profile>,
     reference: Option<Reference>,
     /// The fingerprint of the factory revision that made it; 0 when none did.
     revision: u64,
 }
 
 impl CrossSection {
+    fn frozen(profile: Profile) -> Self {
+        let mut inner = profile.value().clone();
+        inner.name = profile.label().into();
+        Self {
+            inner,
+            frozen: Some(profile),
+            artifact_key: 0,
+            revision: 0,
+            reference: None,
+        }
+    }
+
+    fn physical(&self) -> PyResult<Profile> {
+        if let Some(value) = &self.frozen {
+            return Ok(value.clone());
+        }
+        let label = self
+            .reference
+            .as_ref()
+            .filter(|r| !r.is_builtin())
+            .map_or_else(|| self.inner.name.clone(), |r| r.definition.clone());
+        let origin = self
+            .reference
+            .as_ref()
+            .and_then(|r| ProfileOrigin::new(&r.definition, CellKey(self.artifact_key)));
+        if self.artifact_key != 0 {
+            // A retained live result may be used only to construct a port, with
+            // no argument or instance for the stage walker to discover.
+            Python::attach(|py| current::consume_profile(py, self.artifact_key))?;
+        }
+        Profile::new(self.inner.clone(), label, origin).map_err(PyValueError::new_err)
+    }
+
     /// The reference a port on this profile names: the factory reference it
     /// carries, or a self-contained built-in reference (`gdsf.builtin.rect`
     /// for a plain rect, else `gdsf.builtin.cross_section` with the profile's
     /// full bands, core indices, bend radius, domain and name inlined).
     fn port_reference_model(&self) -> Reference {
+        if let Some(profile) = &self.frozen {
+            return profile.descriptor();
+        }
         self.reference
             .clone()
             .unwrap_or_else(|| Reference::from_profile(&self.inner))
@@ -4772,6 +4934,8 @@ impl CrossSection {
                 simplify,
             },
             revision: 0,
+            artifact_key: 0,
+            frozen: None,
             reference: None,
         })
     }
@@ -4794,6 +4958,39 @@ impl CrossSection {
             .collect()
     }
 
+    /// Detach from the recipe, keeping physical values and optional history.
+    fn freeze(&self) -> PyResult<Self> {
+        Ok(Self::frozen(self.physical()?))
+    }
+
+    /// The internal typed representation of a value in a parameter tree.
+    fn _literal_reference(&self) -> PyResult<ReferenceOutput> {
+        let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
+            dbu_m: grid().db_in_meters,
+            profile: self.physical()?,
+        };
+        Ok(ReferenceOutput::new(
+            &spec.reference(),
+            ParameterReferenceKind::CrossSection,
+        ))
+    }
+
+    /// A JSON-compatible literal on the current database grid.
+    fn to_literal(&self, py: Python<'_>) -> PyResult<Py<pyo3::types::PyDict>> {
+        let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
+            dbu_m: grid().db_in_meters,
+            profile: self.physical()?,
+        };
+        let param = gdsf_sdk::gdsf_types::CircuitParam(ParamValue::CrossSection(spec.reference()));
+        let json =
+            serde_json::to_string(&param).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(py
+            .import("json")?
+            .call_method1("loads", (json,))?
+            .cast_into::<pyo3::types::PyDict>()?
+            .unbind())
+    }
+
     /// The definition reference this profile was realized from, if any.
     #[getter]
     fn reference(&self) -> Option<ReferenceOutput> {
@@ -4802,16 +4999,18 @@ impl CrossSection {
             .map(|reference| ReferenceOutput::new(reference, ParameterReferenceKind::CrossSection))
     }
 
-    #[setter]
-    fn set_reference(&mut self, value: Option<ReferenceInput>) {
-        self.reference = value.map(ReferenceInput::into_reference);
-        // Known by reference from now on, for `connect`'s port checks.
-        if let Some(reference) = &self.reference {
-            PROFILES
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(reference.summary(), self.inner.clone());
-        }
+    /// Publish a distinct value: a wrapper may return its argument or
+    /// another factory's result, neither of which belongs to this call.
+    #[pyo3(signature=(name,value,revision,key=0))]
+    fn _published(&self, name: String, value: ReferenceInput, revision: u64, key: u64) -> Self {
+        let mut profile = self.clone();
+        profile.inner.name = name;
+        let reference = value.into_reference();
+        profile.frozen = None;
+        profile.artifact_key = key;
+        profile.reference = Some(reference);
+        profile.revision = revision;
+        profile
     }
 
     /// The fingerprint of the factory revision that made it, 0 when none did:
@@ -4822,19 +5021,13 @@ impl CrossSection {
         self.revision
     }
 
-    #[setter]
-    fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
+    #[getter]
+    fn _artifact_key(&self) -> u64 {
+        self.artifact_key
     }
-
     #[getter]
     fn name(&self) -> &str {
         &self.inner.name
-    }
-
-    #[setter]
-    fn set_name(&mut self, name: String) {
-        self.inner.name = name;
     }
 
     /// The minimum bend radius the profile supports, in microns.
@@ -4943,6 +5136,7 @@ fn extrude<'py>(
     profiles: Option<(Py<PyAny>, Py<PyAny>)>,
     port_types: Option<std::collections::BTreeMap<String, String>>,
 ) -> PyResult<()> {
+    component.require_editable()?;
     let path = dbu_points("extrusion point", points)?;
     let ports = ports
         .as_ref()
@@ -4988,7 +5182,7 @@ fn extrude<'py>(
     // walk needs.
     let exact = exact
         .map(|points| {
-            let dbu = f64::from(grid().um_to_dbu(1.0).unwrap_or(1000));
+            let dbu = 1.0 / grid().dbu_to_um(1);
             points
                 .as_array()
                 .rows()
@@ -5003,6 +5197,12 @@ fn extrude<'py>(
         .map(|map| {
             map.iter()
                 .map(|(band, (near, far))| {
+                    if *band >= cross_section.inner.bands.len()
+                        || near.len() != path.len() || far.len() != path.len() {
+                        return Err(PyValueError::new_err(format!(
+                            "band {band}: expected a valid band and one sample per edge per path point"
+                        )));
+                    }
                     let near: Vec<f64> = near
                         .iter()
                         .map(|value| dbu_of("band offset", *value).map(f64::from))
@@ -5017,28 +5217,33 @@ fn extrude<'py>(
         })
         .transpose()?
         .unwrap_or_default();
-    // A per-end profile goes through the same reference boundary every other
-    // profile does, so the port reads it back by naming it.
-    let profile_references = match &profiles {
+    let main = cross_section.physical()?;
+    let endpoints = match &profiles {
         Some((start, end)) => Some((
-            cross_section_reference(py, start.bind(py))?,
-            cross_section_reference(py, end.bind(py))?,
+            physical_cross_section(py, start.bind(py))?,
+            physical_cross_section(py, end.bind(py))?,
         )),
         None => None,
     };
-    component.inner.extrude(
-        &path,
-        &cross_section.inner,
-        &cross_section.port_reference_model(),
-        ports,
-        &extra,
-        &simplify,
-        &insets,
-        angles,
-        (!exact.is_empty()).then_some(exact.as_slice()),
-        &band_offsets,
-        profile_references.as_ref().map(|(start, end)| (start, end)),
-    );
+    component
+        .inner
+        .extrude(
+            &path,
+            &cross_section.inner,
+            ports,
+            &extra,
+            &simplify,
+            &insets,
+            angles,
+            (!exact.is_empty()).then_some(exact.as_slice()),
+            &band_offsets,
+            Some(
+                endpoints
+                    .as_ref()
+                    .map_or((&main, &main), |(start, end)| (start, end)),
+            ),
+        )
+        .map_err(component_error)?;
     if let Some(port_types) = port_types {
         for (name, port_type) in port_types {
             component.inner.set_port_type(&name, &port_type);
@@ -5091,21 +5296,24 @@ fn simplify<'py>(
 #[pyo3(signature = (layer, width))]
 fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
     let Layer(layer, datatype) = layer;
-    // Snap each half-extent, not the width: a named band of the same width
-    // rounds each edge, so `-width/2` on the snapped width would land a dbu
-    // away for an odd width (both are `-w/2 … w/2` in dbu).
-    let half = dbu_of("width", width / 2.0)?;
+    let width = dbu_of("width", width)?;
+    if width < 0 {
+        return Err(PyValueError::new_err("negative width"));
+    }
+    let half = width / 2;
     Ok(CrossSection {
         inner: ModelCrossSection {
             name: "rect".to_owned(),
-            bands: vec![Band::new(layer, datatype, -half, half)],
+            bands: vec![Band::new(layer, datatype, -half, width - half)],
             core_bands: vec![0],
             radius_min: 0,
             domain: gdsf_sdk::gdsf_types::PortDomain::Unspecified,
             simplify: Vec::new(),
         },
         revision: 0,
-        reference: Some(Reference::builtin(layer, datatype, half * 2)),
+        artifact_key: 0,
+        frozen: None,
+        reference: Some(Reference::builtin(layer, datatype, width)),
     })
 }
 
@@ -5296,17 +5504,25 @@ fn text_freetype(
 #[pyfunction]
 fn builtin_cross_section(reference: ReferenceInput) -> PyResult<CrossSection> {
     let reference = reference.into_reference();
+    if let Some(ParamValue::Float(dbu)) = reference.params.get("dbu_m") {
+        if *dbu != grid().db_in_meters {
+            return Err(PyValueError::new_err("incompatible profile grid"));
+        }
+    }
     let inner = gdsf_sdk::gdsf_types::builtin_profile(&reference).ok_or_else(|| {
         PyValueError::new_err(format!(
             "{} is not a built-in cross-section reference",
             reference.summary()
         ))
     })?;
-    Ok(CrossSection {
-        inner,
-        revision: 0,
-        reference: Some(reference),
-    })
+    let origin = match reference.params.get("origin") {
+        Some(ParamValue::Str(s)) => ProfileOrigin::try_from(s.clone()).ok(),
+        _ => None,
+    };
+    let label = inner.name.clone();
+    Ok(CrossSection::frozen(
+        Profile::new(inner, label, origin).map_err(PyValueError::new_err)?,
+    ))
 }
 
 /// Rounds a micron length to the database-unit grid, exactly as every other
@@ -5364,7 +5580,10 @@ fn declared_current() -> Current {
 ///
 #[derive(Default)]
 struct Building {
-    depth: usize,
+    // One frame per nested factory, per thread. Reads are registered
+    // before parsing, so even a caught import failure is an input.
+    files: Vec<Vec<FileInput>>,
+    bindings: Vec<Vec<gdsf_sdk::gdsf_types::NameBinding>>,
     build: Build,
     /// The store's shared build lock, held by the outermost call until it
     /// has published, so a cleanup cannot remove what the build consumed.
@@ -5446,8 +5665,29 @@ impl Session {
         };
         let key = component.inner.key();
         if key != 0 {
-            let session = self.project.session().map_err(to_py)?;
-            if let Some(artifact) = session.artifact(CellKey(key)).map_err(to_py)? {
+            let staged = self
+                .building()
+                .build
+                .get(CellKey(key))
+                .map(|s| s.artifact.clone());
+            let artifact = match staged {
+                Some(artifact) => Some(artifact),
+                None => self
+                    .project
+                    .session()
+                    .map_err(to_py)?
+                    .artifact(CellKey(key))
+                    .map_err(to_py)?,
+            };
+            if let Some(artifact) = artifact {
+                if component.inner.factory_name()
+                    == gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL
+                {
+                    component.inner.set_reference(Some(Reference::new(
+                        gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL,
+                        artifact.params.clone(),
+                    )));
+                }
                 component.settings = artifact.params;
             }
         }
@@ -5677,9 +5917,16 @@ impl Session {
         // resolves: a flavor's cells never see another's.
         //
         own.context = ContextId(context);
+        own.factory_scope = Some(current::factory_scope()?);
         self.project
             .session_with(std::sync::Arc::new(own))
             .map_err(to_py)
+    }
+
+    fn record_binding(&self, binding: gdsf_sdk::gdsf_types::NameBinding) {
+        if let Some(frame) = self.building().bindings.last_mut() {
+            frame.push(binding);
+        }
     }
 
     fn lookup_hit(
@@ -5705,26 +5952,48 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         output: Output,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         in_memory: std::collections::HashMap<String, Cell>,
         context: u64,
     ) -> PyResult<u64> {
         let meta = Self::declared_meta(name, code_hash)?;
-        let consumed: Vec<CellKey> = consumed.into_iter().map(CellKey).collect();
+        let mut keys = Vec::with_capacity(consumed.len());
+        let mut revisions = Vec::new();
+        for input in consumed {
+            match input {
+                Consumed::Artifact(key) => keys.push(CellKey(key)),
+                Consumed::Revision((factory, hash)) => {
+                    revisions.push((definition_id(&factory), CodeHash(hash)))
+                }
+            }
+        }
         let session = self.session_for(name, code_hash, context)?;
         let mut building = self.building();
+        let state = &mut *building;
+        let files = state.files.last().map_or(&[][..], Vec::as_slice);
+        let bindings = state.bindings.last().map_or(&[][..], Vec::as_slice);
         let id = session
-            .stage(
-                &mut building.build,
+            .stage_with_inputs(
+                &mut state.build,
                 &meta,
                 &params_from(params),
                 output,
-                &consumed,
+                StageInputs {
+                    consumed: &keys,
+                    revisions: &revisions,
+                    files,
+                    bindings,
+                },
                 &in_memory,
             )
             .map_err(to_py)?;
         drop(session);
-        if building.depth == 0 {
+        // A successful artifact carries its own bindings. Only propagate
+        // uncommitted choices to a caller that catches a failure.
+        if let Some(bindings) = building.bindings.last_mut() {
+            bindings.clear();
+        }
+        if building.files.is_empty() {
             let build = std::mem::take(&mut building.build);
             drop(building);
             self.publish(&build)?;
@@ -6062,7 +6331,7 @@ impl Session {
     /// build now, in one transaction, if there is anything: for a process that
     /// declares but builds nothing, at exit or before switching store.
     fn flush(&self) -> PyResult<()> {
-        if self.building().depth > 0 {
+        if !self.building().files.is_empty() {
             return Ok(());
         }
         // Every idle thread's leftovers (declaration-time builds), not only
@@ -6073,7 +6342,7 @@ impl Session {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .values_mut()
-            .filter(|building| building.depth == 0)
+            .filter(|building| building.files.is_empty())
             .map(|building| (std::mem::take(&mut building.build), building.lock.take()))
             .unzip();
         // The pending registrations go with the first build, in one
@@ -6089,12 +6358,19 @@ impl Session {
     /// The input revisions of a call's stored candidates this process neither
     /// declared nor observed, as `(factory name, fingerprint, source file)`;
     /// the source is root-relative, or `None` if none was recorded.
+    #[pyo3(signature = (name, params, context = 0))]
     fn unknown_inputs(
         &self,
         name: &str,
         params: Vec<(String, ParamInput)>,
+        context: u64,
     ) -> PyResult<Vec<(String, u64, Option<String>)>> {
-        let session = self.project.session().map_err(to_py)?;
+        // Search the same process-specific call index as the failed lookup.
+        let mut current = self.project.current();
+        if current.context != ContextId(context) {
+            std::sync::Arc::make_mut(&mut current).context = ContextId(context);
+        }
+        let session = self.project.session_with(current).map_err(to_py)?;
         Ok(session
             .unknown_inputs(definition_id(name), &params_from(params))
             .map_err(to_py)?
@@ -6123,13 +6399,15 @@ impl Session {
     /// [`Session::exit`] publishes everything staged under it. `publish` is
     /// `False` for a declaration's own build, which publishes nothing and so
     /// need not check the leftovers.
-    #[pyo3(signature = (publish = true))]
-    fn enter(&self, publish: bool) -> PyResult<()> {
+    /// Callback sources are discovered while encoding the arguments, before
+    /// this frame exists. Seed it with the exact digests used for that call.
+    #[pyo3(signature = (publish = true, sources = None))]
+    fn enter(&self, publish: bool, sources: Option<Vec<(String, u64)>>) -> PyResult<()> {
         let mut building = self.building();
-        if building.depth == 0 && building.lock.is_none() {
+        if building.files.is_empty() && building.lock.is_none() {
             building.lock = Some(self.project.build_lock().map_err(to_py)?);
         }
-        if building.depth == 0 && publish && !building.build.is_empty() {
+        if building.files.is_empty() && publish && !building.build.is_empty() {
             // What is staged now is a declaration's leftovers, riding along
             // with this build. Under the lock no cleanup can intervene, so
             // drop the ones a cleanup already made stale before the body can
@@ -6150,7 +6428,17 @@ impl Session {
                 }
             }
         }
-        building.depth += 1;
+        building.files.push(
+            sources
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(path, digest)| FileInput {
+                    path,
+                    digest: Some(digest),
+                })
+                .collect(),
+        );
+        building.bindings.push(Vec::new());
         Ok(())
     }
 
@@ -6162,8 +6450,19 @@ impl Session {
     #[pyo3(signature = (publish = true))]
     fn exit(&self, publish: bool) -> PyResult<()> {
         let mut building = self.building();
-        building.depth = building.depth.saturating_sub(1);
-        if building.depth > 0 {
+        if let Some(unpublished) = building.bindings.pop() {
+            // A caller may catch a failed build and return a fallback.
+            if let Some(parent) = building.bindings.last_mut() {
+                parent.extend(unpublished);
+            }
+        }
+        let files = building.files.pop().unwrap_or_default();
+        if let Some(parent) = building.files.last_mut() {
+            // A caller can catch a failed child read and use a fallback.
+            // In that case there is no child artifact to propagate it.
+            if publish {
+                parent.extend(files);
+            }
             return Ok(());
         }
         if !publish {
@@ -6183,6 +6482,68 @@ impl Session {
     /// Whether the calling thread holds the store's build lock (for tests).
     fn holds_build_lock(&self) -> bool {
         self.building().lock.is_some()
+    }
+
+    /// Inspect a port's exact producer without invoking a provider. Absence
+    /// is normal for imported layouts and after cache collection.
+    fn profile_origin(&self, py: Python<'_>, port: &PortView) -> PyResult<Option<Py<PyAny>>> {
+        let binding = &port.inner.cross_section;
+        let Some(origin) = binding.origin() else {
+            return Ok(None);
+        };
+        let (name, id) = origin.parts();
+        let session = self.project.session().map_err(to_py)?;
+        let building = self.building();
+        let artifact = if let Some(staged) = building.build.get(id) {
+            staged.artifact.clone()
+        } else if let Some(saved) = session.artifact(id).map_err(to_py)? {
+            saved
+        } else {
+            return Ok(None);
+        };
+        let matches = if let Payload::CrossSection(value) = &artifact.payload {
+            Profile::new(value.clone(), String::new(), None)
+                .is_ok_and(|p| p.value() == binding.value())
+        } else {
+            false
+        };
+        if !matches
+            || artifact.id() != id
+            || artifact.factory != definition_id(name)
+            || session.units().is_ok_and(|u| u != grid())
+        {
+            return Err(PyValueError::new_err(
+                "profile origin does not match the stored artifact",
+            ));
+        }
+        let result = pyo3::types::PyDict::new(py);
+        result.set_item(
+            "call",
+            ReferenceOutput::new(
+                &Reference::new(name, artifact.params),
+                ParameterReferenceKind::CrossSection,
+            ),
+        )?;
+        result.set_item("revision", artifact.revision.0)?;
+        result.set_item("context", artifact.context.0)?;
+        Ok(Some(result.into_any().unbind()))
+    }
+
+    /// Check an actual argument's inputs, not the artifact that its nominal
+    /// reference happens to resolve to now. No flush or body execution.
+    fn _argument_is_stale(&self, key: u64) -> PyResult<bool> {
+        let session = self.project.session().map_err(to_py)?;
+        let building = self.building();
+        let id = CellKey(key);
+        if let Some(staged) = building.build.get(id) {
+            return Ok(!session.is_current(&staged.artifact).map_err(to_py)?);
+        }
+        // An object from a different store has no local provenance to
+        // inspect. Its nominal revision is still checked by the wrapper.
+        let Some(artifact) = session.artifact(id).map_err(to_py)? else {
+            return Ok(false);
+        };
+        Ok(!session.is_current(&artifact).map_err(to_py)?)
     }
 
     /// The current cell for a factory call, if the build or the store holds
@@ -6206,6 +6567,11 @@ impl Session {
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
         component.inner.set_key(id.0);
+        component.settings = hit.artifact.params;
+        component
+            .inner
+            .set_reference(Some(Reference::new(name, component.settings.clone())));
+        component.inner.set_revision(code_hash);
         // A hit shows the same gdsfactory name a fresh stage would.
         //
         if let Ok(Some(display)) = self.display_name(id.0) {
@@ -6249,6 +6615,8 @@ impl Session {
                 Payload::CrossSection(profile) => Some((
                     CrossSection {
                         inner: profile,
+                        artifact_key: hit.id.0,
+                        frozen: None,
                         revision: 0,
                         reference: None,
                     },
@@ -6294,12 +6662,20 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         component: &Component,
-        mut consumed: Vec<u64>,
+        mut consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         // Every child the component ever referenced, so a flattened cell still
         // consumes what it baked in.
-        consumed.extend_from_slice(component.inner.dependency_keys());
+        component.inner.stage_imports(&mut self.building().build);
+        consumed.extend(
+            component
+                .inner
+                .dependency_keys()
+                .iter()
+                .copied()
+                .map(Consumed::Artifact),
+        );
         let derived_from = component.derived_from.clone();
         // The bare children this component holds: `stage` publishes them with
         // the build, and its resolution sees them.
@@ -6328,7 +6704,9 @@ impl Session {
         // The bare children this component placed are published with the
         // build, in its one write.
         for (child_name, cell) in component.in_memory() {
-            self.queue_cell(child_name.clone(), cell.clone());
+            if component.imported_params(child_name).is_none() {
+                self.queue_cell(child_name.clone(), cell.clone());
+            }
         }
         // The stored circuit carries the `derived_from` the cell declared, so a
         // store read reproduces it.
@@ -6355,18 +6733,21 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         cross_section: &CrossSection,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
-        self.stage_output(
+        let mut profile = cross_section.inner.clone();
+        profile.name = name.to_owned();
+        let key = self.stage_output(
             name,
             code_hash,
             params,
-            Output::CrossSection(cross_section.inner.clone()),
+            Output::CrossSection(profile),
             consumed,
             std::collections::HashMap::new(),
             context,
-        )
+        )?;
+        Ok(key)
     }
 
     /// Stages a config a materializer factory produced at `params`; returns its
@@ -6378,7 +6759,7 @@ impl Session {
         code_hash: u64,
         params: Vec<(String, ParamInput)>,
         config: &Bound<'_, PyAny>,
-        consumed: Vec<u64>,
+        consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
         let config = config_from_py(config)?;
@@ -6474,6 +6855,12 @@ impl Session {
             component
                 .inner
                 .resolve_instances(|child| self.load_cell(child));
+            // A detached copy matches recorded circuit terminals to these
+            // placed names, including unnamed instances with settings.
+            component.inner.resolve_display_names(|child| {
+                parse_store_cell_name(child)
+                    .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
+            });
             // The gdsfactory name of a realization: the store
             // has the parameters and the schema, so a cold read recomputes it.
             //
@@ -6529,6 +6916,12 @@ impl Session {
             return Ok(None);
         };
         let artifact = &staged.artifact;
+        if artifact.factory == definition_id(gdsf_sdk::gdsf_types::definition::BUILTIN_IMPORT_CELL)
+        {
+            if let Some(ParamValue::Str(name)) = artifact.params.get("name") {
+                return Ok(Some(name.clone()));
+            }
+        }
         // The **declared** schema, not a store read: a session opened here would
         // be a second reader while the build's own transaction is open (LMDB
         // refuses the slot), and the process already holds the declaration.
@@ -6655,7 +7048,23 @@ impl Session {
             routes.insert(net, gdsf_sdk::RouteMaterialization::Placed(placed));
         }
         let file = load_circuit(root, name)?;
-        let module = file.to_module(name);
+        // Resolve authored recipes before opening the read session. This consumes
+        // the exact live result in an enclosing build, including on a cache hit.
+        // Preserve the authored binding in the recorded circuit below.
+        use gdsf_sdk::gdsf_types::{CrossSectionSpec, PortBinding};
+        let mut module = file.to_module(name);
+        for terminal in &mut module.interface.ports {
+            if let PortBinding::Explicit(CrossSectionSpec::Factory(r)) = &terminal.cross_section {
+                let reference = ReferenceOutput::new(r, ParameterReferenceKind::CrossSection)
+                    .into_pyobject(py)?;
+                let xs = current::resolve_cross_section(py, reference.cast()?)?
+                    .extract::<CrossSection>()?;
+                terminal.cross_section = PortBinding::Explicit(CrossSectionSpec::Literal {
+                    dbu_m: grid().db_in_meters,
+                    profile: xs.physical()?,
+                });
+            }
+        }
         // A circuit is a parameter-less pcell: composing it
         // is a build that resolves in the enclosing build's context when there
         // is one, else in the project the circuit file belongs to. The caller
@@ -6699,7 +7108,7 @@ impl Session {
                 instance.definition.clone(),
             );
         }
-        component.inner.adopt_circuit(module.clone(), names);
+        component.inner.adopt_circuit(file.to_module(name), names);
         // The circuit's interface ports come with the composed cell: the SDK
         // places each where the instance port it promotes landed.
         Ok(component)
@@ -6859,82 +7268,87 @@ impl Session {
 /// Reads a `.gds` or `.oas` byte stream into a [`Library`], dispatching on the
 /// OASIS magic bytes.
 ///
-fn read_library(bytes: &[u8]) -> PyResult<Library> {
-    if bytes.starts_with(gdsf_sdk::gdsf_types::oasis::MAGIC) {
-        from_oasis(bytes).map_err(|error| PyValueError::new_err(error.to_string()))
+fn read_library(bytes: &[u8], metadata: bool) -> PyResult<Library> {
+    let library = if bytes.starts_with(gdsf_sdk::gdsf_types::oasis::MAGIC) {
+        gdsf_sdk::gdsf_types::oasis::from_oasis_with_metadata(bytes, metadata)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
     } else {
-        ingest(bytes).map_err(|error| PyValueError::new_err(error.to_string()))
-    }
-}
-
-/// Reads a `.gds` file into components (one per structure).
-#[pyfunction]
-fn read_gds(path: &str) -> PyResult<Vec<Component>> {
-    let bytes = std::fs::read(path).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    let library = read_library(&bytes)?;
-    let by_name: std::collections::BTreeMap<String, Cell> = library
-        .cells()
-        .iter()
-        .map(|cell| (cell.name.clone(), cell.clone()))
-        .collect();
-    Ok(library
-        .cells()
-        .iter()
-        .map(|cell| {
-            let mut component = Component::from_cell(cell.clone());
-            component
-                .inner
-                .resolve_instances(|name| by_name.get(name).cloned());
-            // The file's other cells are in hand: remember them, so the read
-            // component can flatten its own hierarchy without a store.
-            for (name, sibling) in &by_name {
-                if name != &cell.name {
-                    component
-                        .inner
-                        .remember_in_memory(name.clone(), sibling.clone());
-                }
-            }
-            component
-        })
-        .collect())
-}
-
-/// The top cell of a GDS file, as a `Component`: the cell no other cell
-/// references (the one with the most elements when several qualify), with the
-/// file's other cells remembered so it can flatten without a store.
-///
-#[pyfunction]
-fn read_top_cell(path: &str) -> PyResult<Component> {
-    let bytes = std::fs::read(path).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    let library = read_library(&bytes)?;
-    let by_name: std::collections::BTreeMap<String, Cell> = library
-        .cells()
-        .iter()
-        .map(|cell| (cell.name.clone(), cell.clone()))
-        .collect();
-    let referenced: std::collections::HashSet<String> =
-        by_name.values().flat_map(referenced_names).collect();
-    let top = by_name
-        .values()
-        .filter(|cell| !referenced.contains(&cell.name))
-        .max_by_key(|cell| cell.elements.len())
-        .or_else(|| by_name.values().next_back());
-    let Some(top) = top else {
-        return Err(PyValueError::new_err(format!("{path} holds no cells")));
+        gdsf_sdk::gdsf_types::ingest::ingest_with_metadata(bytes, metadata)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
     };
-    let mut component = Component::from_cell(top.clone());
-    component
-        .inner
-        .resolve_instances(|name| by_name.get(name).cloned());
-    for (name, sibling) in &by_name {
-        if name != &top.name {
-            component
-                .inner
-                .remember_in_memory(name.clone(), sibling.clone());
+    if library.discarded_origins != 0 {
+        Python::attach(|py| {
+            py.import("warnings")?
+                .call_method1(
+                    "warn",
+                    (format!(
+                        "discarded {} invalid port origin token(s)",
+                        library.discarded_origins
+                    ),),
+                )
+                .map(|_| ())
+        })?;
+    }
+    // Components have no private grid. Reinterpreting the file's integers
+    // on another one scales every shape, placement, path width and port.
+    // Compare the physical unit only: GDS user units are a display choice.
+    // OASIS stores the reciprocal and normalizes to 15 significant digits.
+    let file = library.units.db_in_meters;
+    let project = grid().db_in_meters;
+    if !file.is_finite() || file <= 0.0 || (file - project).abs() > 32.0 * f64::EPSILON * project {
+        return Err(PyValueError::new_err(format!(
+            "layout database unit ({} µm) differs from the project grid ({} µm); \
+             use a project with matching [tool.gdsfactory.units] dbu or rescale the file before import",
+            file * 1e6, project * 1e6
+        )));
+    }
+    Ok(library)
+}
+
+/// Fingerprint the same buffer we parse, not a second read that could
+/// already see a different version of the file.
+fn layout_components(
+    py: Python<'_>,
+    path: &str,
+    top_only: bool,
+    metadata: bool,
+) -> PyResult<Vec<Component>> {
+    let source = std::fs::read(path).map(|bytes| {
+        let digest = gdsf_sdk::gdsf_scan::fingerprint::digest(&bytes);
+        (bytes, digest)
+    });
+    // Record failed reads too: a factory can catch the error and use a fallback.
+    if let Some(session) = current::current_session(py) {
+        if let Some(frame) = session.borrow(py).building().files.last_mut() {
+            frame.push(FileInput {
+                path: path.to_owned(),
+                digest: source.as_ref().ok().map(|(_, digest)| *digest),
+            });
         }
     }
-    Ok(component)
+    let (bytes, digest) = source.map_err(|error| PyIOError::new_err(error.to_string()))?;
+    let library = read_library(&bytes, metadata)?;
+    let cells = gdsf_sdk::Component::from_imported_library(&library, digest, top_only, metadata)
+        .map_err(|error| PyValueError::new_err(error.to_string()))?;
+    Ok(cells.into_iter().map(Component::from_inner).collect())
 }
+
+/// Reads a layout into editable components (one per structure).
+#[pyfunction]
+#[pyo3(signature=(path,metadata=true))]
+fn read_gds(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Vec<Component>> {
+    layout_components(py, path, false, metadata)
+}
+
+/// The top with the most elements, breaking ties by structure name.
+#[pyfunction]
+#[pyo3(signature=(path,metadata=true))]
+fn read_top_cell(py: Python<'_>, path: &str, metadata: bool) -> PyResult<Component> {
+    layout_components(py, path, true, metadata)?
+        .pop()
+        .ok_or_else(|| PyValueError::new_err(format!("{path} holds no cells")))
+}
+
 /// Whether `write_gds` should serialize `path` as OASIS: an explicit `format`
 /// wins, else the path's extension decides.
 fn is_oasis_path(path: &str, format: &str) -> bool {
@@ -6954,7 +7368,7 @@ fn is_oasis_path(path: &str, format: &str) -> bool {
 /// GDSII and `"oas"` forces OASIS.
 ///
 #[pyfunction]
-#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = ""))]
+#[pyo3(signature = (session, components, path, parameterized_names = true, project_prefix = true, format = "", max_name_length = None, on_name_collision = "suffix", with_metadata = true, strict_foreign = false))]
 fn write_gds(
     session: &Session,
     components: Vec<PyRef<Component>>,
@@ -6962,28 +7376,132 @@ fn write_gds(
     parameterized_names: bool,
     project_prefix: bool,
     format: &str,
+    max_name_length: Option<usize>,
+    on_name_collision: &str,
+    with_metadata: bool,
+    strict_foreign: bool,
 ) -> PyResult<()> {
+    use gdsf_sdk::gdsf_types::export::NameCollision;
+    let on_name_collision = match on_name_collision {
+        "suffix" => NameCollision::Suffix,
+        "error" => NameCollision::Error,
+        _ => {
+            return Err(PyValueError::new_err(
+                "on_name_collision must be 'suffix' or 'error'",
+            ))
+        }
+    };
     let project = if parameterized_names && project_prefix {
         gdsf_project::project_name(&session.root)
     } else {
         None
     };
+    let (library, mut settings) = component_library(session, &components)?;
+    let cells = library.cells();
+    if with_metadata {
+        let mut unsupported = Vec::new();
+        for cell in cells {
+            for port in &cell.ports {
+                if !gdsf_sdk::gdsf_types::ports::projectable(port) {
+                    unsupported.push(format!("{}:{}", cell.name, port.name));
+                }
+            }
+        }
+        if let Some(first) = unsupported.first() {
+            let message=format!("{} port(s), including {first}, require native profile metadata; no lossless foreign rectangle",unsupported.len());
+            if strict_foreign {
+                return Err(PyValueError::new_err(message));
+            }
+            Python::attach(|py| {
+                py.import("warnings")?
+                    .call_method1("warn", (message,))
+                    .map(|_| ())
+            })?;
+        }
+    }
+    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
+    // a referenced realization, and the factory schema's parameter order. The
+    // schema is read first: `session.definition` flushes pending declarations,
+    // which must not overlap the store session below.
+    //
+    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    for cell in cells {
+        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if let Ok(Some(meta)) = session.definition(factory) {
+            param_order.insert(
+                cell.name.clone(),
+                meta.1.iter().map(|(name, _)| name.clone()).collect(),
+            );
+        }
+    }
+    let store = session.project.session().map_err(to_py)?;
+    for cell in cells {
+        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
+            continue;
+        };
+        if !settings.contains_key(&cell.name) {
+            if let Ok(Some(artifact)) = store.artifact(key) {
+                settings.insert(cell.name.clone(), artifact.params);
+            }
+        }
+    }
+    let options = GdsWriteOptions {
+        settings,
+        param_order,
+        parameterized_names,
+        project,
+        max_name_length,
+        on_name_collision,
+        metadata: with_metadata,
+        ..GdsWriteOptions::default()
+    };
+    let bytes = if is_oasis_path(path, format) {
+        to_oasis_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    } else {
+        to_gds_with_options(&library, &options)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?
+    };
+    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
+    Ok(())
+}
+
+/// Resolve one hierarchy for both rendering and interchange. Only the
+/// writers should have to project its polygons into single walks.
+fn component_library(
+    session: &Session,
+    components: &[PyRef<Component>],
+) -> PyResult<(Library, std::collections::BTreeMap<String, Params>)> {
     // A component that places a reference off grid is written as it is
     // stored: flattened to the grid first, so its off-grid
     // references are rounded once, in its frame, from their exact points
     // (issue #29). Written as references, each would be rounded twice.
     let mut cells: Vec<Cell> = Vec::with_capacity(components.len());
-    for component in &components {
-        if component.inner.has_off_grid_placements() {
+    let mut imported = std::collections::HashSet::new();
+    for component in components {
+        let mut cell = if component.inner.has_off_grid_placements() {
             let building = session.building();
             let store = session.project.session().map_err(to_py)?;
             let flat = store
                 .flatten_to_grid(&building.build, &component.inner, false)
                 .map_err(to_py)?;
-            cells.push(flat.to_cell());
+            flat.to_cell()
         } else {
-            cells.push(component.to_cell());
+            component.to_cell()
+        };
+        // A whole-file rewrite can pass both a parent and its child as
+        // roots. Give the child the same identity its parent references
+        // before walking the hierarchy, or it would be emitted twice.
+        if let Some((internal, _)) = component.inner.import_identity() {
+            if !imported.insert(internal) {
+                continue;
+            }
+            cell.name = internal.to_owned();
         }
+        cells.push(cell);
     }
     let mut settings: std::collections::BTreeMap<String, Params> = components
         .iter()
@@ -6996,8 +7514,11 @@ fn write_gds(
     // component that places one resolves it.
     //
     let mut in_memory: std::collections::HashMap<String, Cell> = std::collections::HashMap::new();
-    for component in &components {
+    for component in components {
         for (child_name, cell) in component.inner.in_memory() {
+            if let Some((_, params)) = component.inner.imported_params(child_name) {
+                settings.insert(child_name.clone(), params.clone());
+            }
             in_memory
                 .entry(child_name.clone())
                 .or_insert_with(|| cell.clone());
@@ -7044,67 +7565,11 @@ fn write_gds(
         }
         index += 1;
     }
-    // The settings and signature order a parameterized name needs: a passed component's own settings, else the store artifact's for
-    // a referenced realization, and the factory schema's parameter order. The
-    // schema is read first: `session.definition` flushes pending declarations,
-    // which must not overlap the store session below.
-    //
-    let mut param_order: std::collections::BTreeMap<String, Vec<String>> =
-        std::collections::BTreeMap::new();
-    for cell in &cells {
-        let Some((factory, _key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if let Ok(Some(meta)) = session.definition(factory) {
-            param_order.insert(
-                cell.name.clone(),
-                meta.1.iter().map(|(name, _)| name.clone()).collect(),
-            );
-        }
-    }
-    let store = session.project.session().map_err(to_py)?;
-    for cell in &cells {
-        let Some((_factory, key)) = parse_store_cell_name(&cell.name) else {
-            continue;
-        };
-        if !settings.contains_key(&cell.name) {
-            if let Ok(Some(artifact)) = store.artifact(key) {
-                settings.insert(cell.name.clone(), artifact.params);
-            }
-        }
-    }
-    for (index, cell) in cells.iter_mut().enumerate() {
-        cell.id = CellId::new(u32::try_from(index).expect("cell count fits u32"));
-    }
-    let library = Library::from_cells("library".to_owned(), 600, [0; 12], grid(), cells)
+
+    let library = gdsf_sdk::gdsf_types::ingest::component_library(cells, grid())
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
-    let bytes = if is_oasis_path(path, format) {
-        to_oasis_with_options(
-            &library,
-            &GdsWriteOptions {
-                settings,
-                param_order,
-                parameterized_names,
-                project,
-                ..GdsWriteOptions::default()
-            },
-        )
-        .map_err(|error| PyValueError::new_err(error.to_string()))?
-    } else {
-        to_gds_with_options(
-            &library,
-            &GdsWriteOptions {
-                settings,
-                param_order,
-                parameterized_names,
-                project,
-                ..GdsWriteOptions::default()
-            },
-        )
-        .map_err(|error| PyValueError::new_err(error.to_string()))?
-    };
-    std::fs::write(path, bytes).map_err(|error| PyIOError::new_err(error.to_string()))?;
-    Ok(())
+
+    Ok((library, settings))
 }
 
 /// Streams a `.gds` layout to KLayout's Klive listener.
@@ -7142,7 +7607,28 @@ fn render_png<'py>(
     path: &str,
     options: &str,
 ) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
-    let mut scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    let scene = gdsf_scene::load(path).map_err(PyValueError::new_err)?;
+    draw_scene(py, scene, options)
+}
+
+/// Draw native polygons without a GDS round trip.
+#[pyfunction]
+fn render_component<'py>(
+    py: Python<'py>,
+    session: &Session,
+    component: PyRef<Component>,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
+    let (library, _) = component_library(session, &[component])?;
+    let scene = gdsf_scene::flatten(&library, "layout".to_owned());
+    draw_scene(py, scene, options)
+}
+
+fn draw_scene<'py>(
+    py: Python<'py>,
+    mut scene: gdsf_scene::Scene,
+    options: &str,
+) -> PyResult<pyo3::Bound<'py, pyo3::types::PyBytes>> {
     let options: gdsf_render::Options = serde_json::from_str(options)
         .map_err(|error| PyValueError::new_err(format!("plot options: {error}")))?;
     options.apply(&mut scene).map_err(PyValueError::new_err)?;
@@ -7176,6 +7662,13 @@ fn referenced_names(cell: &Cell) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// A completed result or the revision of a body whose error was caught.
+#[derive(FromPyObject)]
+enum Consumed {
+    Artifact(u64),
+    Revision((String, u64)),
 }
 
 /// A parameter value accepted from Python.
@@ -7212,12 +7705,12 @@ fn region_rings(
     component: &Component,
     layer: (i16, i16),
     recursive: bool,
-) -> PyResult<Vec<Vec<[i32; 2]>>> {
+) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
     if !recursive {
-        return Ok(gdsf_sdk::boolean::rings_on(&component.inner, layer));
+        return Ok(gdsf_sdk::boolean::polygons_on(&component.inner, layer));
     }
     let flat = flatten_copy(py, &component.inner, true)?;
-    Ok(gdsf_sdk::boolean::rings_on(&flat, layer))
+    Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
 }
 
 /// Rebakes `component`'s own elements on `layer` with the region a buffer makes
@@ -7227,21 +7720,21 @@ fn region_rings(
 fn rebake_region(
     component: &mut Component,
     layer: (i16, i16),
-    rings: &[Vec<[i32; 2]>],
+    rings: &[gdsf_sdk::boolean::Contours],
     outward: f64,
     inward: f64,
     replace: bool,
 ) {
-    let mut buffered = gdsf_sdk::boolean::buffer(rings, outward);
+    let mut buffered = gdsf_sdk::boolean::buffer_polygons(rings, outward);
     if inward != 0.0 {
-        buffered = gdsf_sdk::boolean::buffer(&buffered, inward);
+        buffered = gdsf_sdk::boolean::buffer_polygons(&buffered, inward);
     }
     let inner = &mut component.inner;
     if replace {
         inner.remove_layers(&[layer]);
     }
     for ring in buffered {
-        inner.add_polygon(layer, &ring);
+        inner.add_contours(layer, ring);
     }
 }
 
@@ -7252,7 +7745,7 @@ fn fill_region(
     source: &gdsf_sdk::Component,
     fill_layers: &[gdsf_sdk::fill::FillLayer],
     exclude_layers: &[gdsf_sdk::fill::FillLayer],
-) -> Vec<gdsf_sdk::boolean::Ring> {
+) -> Vec<gdsf_sdk::boolean::Contours> {
     let fill = gdsf_sdk::fill::region(source, fill_layers);
     if fill.is_empty() {
         return Vec::new();
@@ -7261,7 +7754,7 @@ fn fill_region(
     if exclude.is_empty() {
         fill
     } else {
-        gdsf_sdk::boolean::combine(&fill, &exclude, gdsf_sdk::boolean::Op::Not)
+        gdsf_sdk::boolean::combine_polygons(&fill, &exclude, gdsf_sdk::boolean::Op::Not)
     }
 }
 
@@ -7466,18 +7959,17 @@ fn flatten_copy_in(
     Ok(copy)
 }
 
-/// A profile's port reference: a `CrossSection`, a factory (called), or a
+/// Freeze an authoring input: a `CrossSection`, a factory (called), or a
 /// stored kind-tagged reference (rehydrated). A name or gdsfactory's dict spec is
-/// normalized to a `CrossSection` by `gdsfactory.get_cross_section` before it
-/// reaches the extension.
+/// normalized by the registered Python resolver, never by importing the package.
 ///
-fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Reference> {
+fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Profile> {
     if let Ok(cross_section) = value.extract::<PyRef<CrossSection>>() {
-        return Ok(cross_section.port_reference_model());
+        return cross_section.physical();
     }
     if value.is_callable() {
         // A partially applied factory, or a plain factory: call it.
-        return cross_section_reference(py, &value.call0()?);
+        return physical_cross_section(py, &value.call0()?);
     }
     if let Ok(mapping) = value.cast::<pyo3::types::PyDict>() {
         // Only a kind-tagged reference is rehydrated: a spec without `kind`
@@ -7487,9 +7979,16 @@ fn cross_section_reference(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult
         if mapping.contains("kind")? {
             let resolved = current::rehydrate(py, value)?;
             if resolved.cast::<pyo3::types::PyDict>().is_err() {
-                return cross_section_reference(py, &resolved);
+                return physical_cross_section(py, &resolved);
             }
         }
+    }
+    if value.is_instance_of::<pyo3::types::PyString>()
+        || value
+            .cast::<pyo3::types::PyDict>()
+            .is_ok_and(|d| !d.contains("kind").unwrap_or(true))
+    {
+        return current::resolve_profile_spec(py, value)?.physical();
     }
     let shown = value
         .repr()
@@ -8729,8 +9228,6 @@ mod _gdsf {
     }
 
     #[pymodule_export]
-    use super::current::cell_module;
-    #[pymodule_export]
     use super::current::current_session;
     #[pymodule_export]
     use super::current::factory;
@@ -8747,6 +9244,8 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::register_factory;
     #[pymodule_export]
+    use super::current::register_model_name;
+    #[pymodule_export]
     use super::current::rehydrate;
     #[pymodule_export]
     use super::current::resolve_cell_name;
@@ -8755,7 +9254,11 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::resolve_cross_section_name;
     #[pymodule_export]
-    use super::current::set_cell_module;
+    use super::current::resolve_materializer_name;
+    #[pymodule_export]
+    use super::current::resolve_model_name;
+    #[pymodule_export]
+    use super::current::set_cell_resolver;
     #[pymodule_export]
     use super::current::set_context_provider;
     #[pymodule_export]
@@ -8764,6 +9267,10 @@ mod _gdsf {
     use super::current::set_generic_layers;
     #[pymodule_export]
     use super::current::set_legacy_cross_section;
+    #[pymodule_export]
+    use super::current::set_profile_consumer;
+    #[pymodule_export]
+    use super::current::set_profile_resolver;
     #[pymodule_export]
     use super::views::kcl;
     #[pymodule_export]
@@ -8845,6 +9352,8 @@ mod _gdsf {
     use super::read_top_cell;
     #[pymodule_export]
     use super::rect;
+    #[pymodule_export]
+    use super::render_component;
     #[pymodule_export]
     use super::render_png;
     #[pymodule_export]

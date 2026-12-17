@@ -54,6 +54,43 @@ fn round_trip(cell: &Cell) -> Cell {
     decode_cell(cell.id, &bytes).expect("decode")
 }
 
+#[test]
+fn contour_ownership_and_exact_interiors_round_trip() {
+    let mut cell = Cell {
+        id: gdsf_types::CellId::new(0),
+        name: "perforated".into(),
+        timestamps: [0; 12],
+        elements: vec![],
+        ports: Vec::new(),
+        info: Default::default(),
+        bbox: gdsf_types::Bbox::EMPTY,
+    };
+    let square = |x: f64, r: f64| vec![[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]];
+    for contours in [
+        vec![square(0., 10.), square(-4., 2.25), square(4., 1.)],
+        vec![square(4., 0.5)],
+    ] {
+        cell.elements.push(Element::Boundary(Boundary {
+            elflags: Some(3),
+            plex: Some(42),
+            layer: 1,
+            datatype: 2,
+            geometry: gdsf_types::Contours::checked(contours).unwrap(),
+            props: vec![Property {
+                attr: 7,
+                value: "preserved".into(),
+            }],
+        }));
+    }
+    assert_eq!(round_trip(&cell), cell);
+    let mut bytes = encode_cell(&cell);
+    for length in 0..bytes.len() {
+        assert!(decode_cell(cell.id, &bytes[..length]).is_err());
+    }
+    bytes.push(0);
+    assert!(decode_cell(cell.id, &bytes).is_err());
+}
+
 fn gds_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/gdsfactory-test-data/gds")
 }
@@ -105,12 +142,11 @@ fn round_trips_every_element_kind_and_optional_field() {
         timestamps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         elements: vec![
             Element::Boundary(Boundary {
-                exact: None,
                 elflags: Some(0x8000),
                 plex: Some(42),
                 layer: 3,
                 datatype: 7,
-                xy: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+                geometry: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0].into(),
                 props: vec![Property {
                     attr: 1,
                     value: "metal".to_owned(),
@@ -192,11 +228,10 @@ fn round_trips_every_element_kind_and_optional_field() {
             position: [10, 20],
             exact: None,
             angle: 180.0,
-            cross_section: gdsf_types::Reference::new("components.strip", {
-                let mut params = gdsf_types::Params::new();
-                params.set("width", gdsf_types::ParamValue::Int(500));
-                params
-            }),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 500).bind(
+                "components.strip".into(),
+                gdsf_types::ProfileOrigin::new("components.strip", gdsf_types::CellKey(3)),
+            ),
             mirror: false,
             domain: Default::default(),
             info: Default::default(),
@@ -259,7 +294,8 @@ fn one_port_cell(domain: gdsf_types::PortDomain, info: gdsf_types::Info) -> Cell
             position: [0, 0],
             exact: None,
             angle: 0.0,
-            cross_section: gdsf_types::Reference::new("components.cpw", gdsf_types::Params::new()),
+            cross_section: gdsf_types::Profile::rectangle(2, 0, 900)
+                .bind("components.cpw".into(), None),
             mirror: false,
             domain,
             info,
@@ -288,10 +324,26 @@ fn the_domain_is_addressed_and_the_info_is_not() {
     let electrical = one_port_cell(PortDomain::Electrical, Info::new());
     assert_ne!(address(&optical), address(&electrical));
     let mut info = Info::new();
-    info.insert("port_type".to_owned(), InfoValue::String("pad".to_owned()));
+    info.insert("test_note".to_owned(), InfoValue::String("pad".to_owned()));
     let annotated = one_port_cell(PortDomain::Optical, info);
     assert_eq!(address(&optical), address(&annotated));
     assert_ne!(encode_cell(&optical), encode_cell(&annotated));
+    let mut typed = optical.clone();
+    typed.ports[0].set_port_type("special");
+    assert_eq!(address(&typed), address(&optical));
+    assert_ne!(encode_cell(&typed), encode_cell(&optical));
+    let mut reflected = optical.clone();
+    reflected.ports[0].mirror = true;
+    assert_ne!(address(&reflected), address(&optical));
+    let mut historical = optical.clone();
+    let p = &mut historical.ports[0];
+    p.cross_section = p.cross_section.bind(
+        p.cross_section.label().into(),
+        gdsf_types::ProfileOrigin::new("tracks.line", gdsf_types::CellKey(123)),
+    );
+    assert_eq!(address(&historical), address(&optical));
+    assert_ne!(encode_cell(&historical), encode_cell(&optical));
+    assert_eq!(normalize(&historical), round_trip(&historical));
 }
 
 #[test]

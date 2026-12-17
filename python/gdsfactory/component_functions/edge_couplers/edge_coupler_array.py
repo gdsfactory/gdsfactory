@@ -4,8 +4,6 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory import routing
 from gdsfactory.component_functions._geometry import add_clockwise
-from gdsfactory.component_functions.bends.bend_euler import bend_euler
-from gdsfactory.component_functions.waveguides.straight import straight
 
 __all__ = [
     "edge_coupler_array",
@@ -114,6 +112,8 @@ def edge_coupler_array_with_loopback(
     text_rotation: float = 0.0,
     *,
     edge_coupler_array: gt.ComponentSpecOrComponent,
+    bend_euler: gt.ComponentFactory,
+    straight: gt.ComponentFactory,
 ) -> gf.Component:
     """Fiber array edge coupler.
 
