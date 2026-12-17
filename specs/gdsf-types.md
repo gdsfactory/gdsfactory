@@ -873,6 +873,9 @@ them with `gdsii::writer::GdsWriter`:
   along a vertical or horizontal line through a vertex (the median or a
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
+  On rings without adjacent duplicates, strict vertex counts rule out cuts
+  that cannot improve the best split. A lone vertex on a side does not count
+  because clipping can discard that side.
   An edge crossing the line is split at one point both sides share, rounded
   once to the database grid. The writer checks the directed edge multiplicity
   of the pieces against the original. If rounding changed the boundary or a

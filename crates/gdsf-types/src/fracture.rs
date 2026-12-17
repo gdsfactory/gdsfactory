@@ -66,6 +66,9 @@ fn fracture_into(ring: Vec<Point>, limit: usize, depth: u32, out: &mut Vec<Vec<P
 /// median vertex coordinate or a quartile. `None` when no cut makes both sides
 /// smaller than the ring.
 fn best_cut(ring: &[Point]) -> Option<Sides> {
+    // finish_clip removes adjacent duplicates, including across the closing edge.
+    // Only use input vertex counts as lower bounds when those counts survive.
+    let can_prune = ring.first() != ring.last() && ring.windows(2).all(|pair| pair[0] != pair[1]);
     let mut best: Option<(usize, Sides)> = None;
     for axis in 0..2 {
         let mut coords: Vec<i32> = ring.iter().map(|point| point[axis]).collect();
@@ -77,6 +80,13 @@ fn best_cut(ring: &[Point]) -> Option<Sides> {
         for at in [coords.len() / 2, coords.len() / 4, 3 * coords.len() / 4] {
             // A cut strictly inside the extent, so each side loses vertices.
             let cut = coords[at.clamp(1, coords.len() - 2)];
+            if can_prune
+                && best
+                    .as_ref()
+                    .is_some_and(|(size, _)| cut_lower_bound(ring, axis, cut) >= *size)
+            {
+                continue;
+            }
             let (low, high) = clip_both(ring, axis, cut);
             let size = low
                 .as_ref()
@@ -88,6 +98,23 @@ fn best_cut(ring: &[Point]) -> Option<Sides> {
         }
     }
     best.map(|(_, sides)| sides)
+}
+
+/// On a ring without adjacent duplicates, strict vertices survive clipping:
+/// any new neighbours introduced by the cut lie on the line. Two strict
+/// vertices plus a point on the cut suffice for a ring; a lone vertex can
+/// disappear when both crossings round to the same point.
+fn cut_lower_bound(ring: &[Point], axis: usize, cut: i32) -> usize {
+    let mut below = 0usize;
+    let mut above = 0usize;
+    for point in ring {
+        below += usize::from(point[axis] < cut);
+        above += usize::from(point[axis] > cut);
+    }
+    match below.max(above) {
+        0 | 1 => 0,
+        count => count,
+    }
 }
 
 /// Clips `ring` along `point[axis] == cut`, returning the closed rings on the
@@ -189,6 +216,21 @@ mod tests {
         }
         let total: i128 = pieces.iter().map(|piece| area2(piece)).sum();
         assert_eq!(total, area2(&ring), "axis-aligned cuts are exact");
+    }
+
+    #[test]
+    fn duplicate_vertices_must_not_rule_out_a_better_cut() {
+        // The x cut leaves five points. Five input vertices above y=2
+        // collapse to a four-point ring, so the y cut actually wins.
+        let ring = [[3, 3], [0, 2], [3, 1], [2, 3], [3, 3], [3, 3], [3, 3]];
+        assert_eq!(best_cut(&ring), Some(clip_both(&ring, 1, 2)));
+    }
+
+    #[test]
+    fn a_lone_vertex_on_each_side_can_clip_away() {
+        let ring = [[0, 0], [1, 0], [2, 0], [1, 0]];
+        assert_eq!(clip_both(&ring, 0, 1), (None, None));
+        assert_eq!(cut_lower_bound(&ring, 0, 1), 0);
     }
 
     #[test]
