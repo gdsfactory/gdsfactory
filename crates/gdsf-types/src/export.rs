@@ -518,7 +518,7 @@ const PARALLEL_MIN_ELEMENTS: usize = 4096;
 
 // A chunk is a self-contained run of elements and properties; boundaries fall
 // between elements so each chunk can be encoded with a fresh writer.
-const ELEMENTS_PER_CHUNK: usize = 4096;
+const ELEMENTS_PER_CHUNK: usize = 8192;
 
 struct ElementChunk<'a> {
     cell: &'a Cell,
