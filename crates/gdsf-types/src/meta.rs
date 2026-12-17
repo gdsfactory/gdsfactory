@@ -263,7 +263,13 @@ fn write_quoted(out: &mut String, text: &str) -> std::fmt::Result {
             b'\r' => out.push_str("\\r"),
             b'\t' => out.push_str("\\t"),
             b' '..=b'~' => out.push(char::from(byte)),
-            _ => write!(out, "\\{byte:03o}")?,
+            _ => {
+                // Three octal digits covering the byte, leading zeros included.
+                out.push('\\');
+                out.push(char::from(b'0' + (byte >> 6)));
+                out.push(char::from(b'0' + ((byte >> 3) & 7)));
+                out.push(char::from(b'0' + (byte & 7)));
+            }
         }
     }
     out.push('\'');
