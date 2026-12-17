@@ -28,10 +28,22 @@ outside the matched construct is touched.
   kf`, `import klayout.db as kdb` → `import gdsfactory.kdb as kdb`, and the
   `from kfactory import X` / `from klayout.db import X` forms. A bare
   `import kfactory` keeps its binding (`import gdsfactory.kf as kfactory`).
+  A dotted import without an alias (`import klayout.db`, for example)
+  binds the package, not the imported submodule. The tool leaves that
+  entire import statement untouched and reports the need for an explicit
+  alias and updated uses. Splitting `from kfactory import Pin, kdb` keeps
+  both bindings in the same indented or inline suite.
   `from gdsfactoryplus.core.shared import X` → `from gdsfactoryplus import X`:
   the legacy extension package's import root moved in
   Only the modules the SDK ships a stub for route; `kfactory.decorators`,
   a relative engine import, or any other `klayout.*` are **gaps**.
+  Wildcard engine imports are left for an explicit choice of names.
+  A direct import from `klayout.db` or `kfactory.kdb` routes only if every
+  member is a supported value constructor (`Box`, `Point`, `Polygon`,
+  `Trans` and their `D` variants). Otherwise the statement stays intact
+  and each unsupported member is reported at its own line. Direct imports
+  already pointing at `gdsfactory.kdb` get the same check. This is not
+  an analysis of attribute uses after a module import.
 - **Flag transform units at the call.** Nonempty `Trans` and `DTrans`
   calls reached through top-level absolute imports of `klayout.db`,
   `kfactory.kdb` or `gdsfactory.kdb` (including aliases) get a

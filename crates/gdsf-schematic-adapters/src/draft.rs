@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use gdsf_types::ParamValue;
 use gdsf_types::{
     builtin_materializer_reference, CircuitFile, CircuitInstance, CircuitInstanceSchematic,
-    LayoutFacet, ModuleNet, NetGraph, Params, Placement, PortPlacement, PortSpec, Reference,
-    RelativePlacement, SchematicFacet, Strans, Terminal, CIRCUIT_MARKER,
+    LayoutFacet, ModuleNet, NetGraph, Placement, PortPlacement, PortSpec, RelativePlacement,
+    SchematicFacet, Strans, Terminal, CIRCUIT_MARKER,
 };
 
 use crate::{Anchor, Conversion, Report, Resolver};
@@ -25,9 +25,6 @@ pub(crate) const UNITS: f64 = 1000.0;
 
 /// A component that could not be resolved to a project definition keeps a
 /// built-in cross-section on its exposed ports.
-const DEFAULT_LAYER: i16 = 1;
-const DEFAULT_DATATYPE: i16 = 0;
-const DEFAULT_WIDTH: i32 = 500;
 
 /// The intermediate a lowering produces.
 #[derive(Clone, Debug)]
@@ -309,17 +306,30 @@ impl Draft {
 
         let mut interface = Vec::new();
         for port in &self.ports {
-            let cross_section = port
-                .cross_section
-                .clone()
-                .or_else(|| inherit_cross_section(port, &instance_by_name, resolver));
-            interface.push(PortSpec {
-                name: port.name.clone(),
-                cross_section: cross_section
-                    .map(|definition| Reference::new(definition, Params::new()))
+            let cross_section = match &port.cross_section {
+                None => match &port.terminal {
+                    Some(DraftTerminal::Instance { instance, port }) => {
+                        gdsf_types::PortBinding::InheritFrom {
+                            instance: instance.clone(),
+                            port: port.clone(),
+                        }
+                    }
+                    _ => gdsf_types::PortBinding::Inherit,
+                },
+                Some(name) => resolver
+                    .and_then(|r| r.profile(name))
+                    .map(gdsf_types::PortBinding::literal)
                     .unwrap_or_else(|| {
-                        Reference::builtin(DEFAULT_LAYER, DEFAULT_DATATYPE, DEFAULT_WIDTH)
+                        report
+                            .invalid_parameters
+                            .insert(format!("{}.cross_section: {name}", port.name));
+                        gdsf_types::PortBinding::Inherit
                     }),
+            };
+            interface.push(PortSpec {
+                attributes: Default::default(),
+                name: port.name.clone(),
+                cross_section,
                 placement: (port.position.is_some() || port.angle.is_some()).then_some({
                     PortPlacement {
                         position: port.position.map(|at| at.map(|value| value.round() as i32)),
@@ -361,6 +371,7 @@ impl Draft {
             }
         }
         let circuit = CircuitFile {
+            schema_version: 1,
             symbol: None,
             gdsf: CIRCUIT_MARKER.to_owned(),
             interface: interface.into_iter().map(Into::into).collect(),
@@ -392,29 +403,6 @@ fn kept(terminal: &DraftTerminal, skipped: &BTreeSet<&str>) -> bool {
         DraftTerminal::Instance { instance, .. } => !skipped.contains(instance.as_str()),
         DraftTerminal::Interface(_) => true,
     }
-}
-
-/// The source port's cross-section, inherited by an exposing interface port.
-fn inherit_cross_section(
-    port: &DraftPort,
-    by_name: &BTreeMap<&str, &DraftInstance>,
-    resolver: Option<&dyn Resolver>,
-) -> Option<String> {
-    let Some(DraftTerminal::Instance {
-        instance,
-        port: port_name,
-    }) = &port.terminal
-    else {
-        return None;
-    };
-    let resolver = resolver?;
-    let draft_instance = by_name.get(instance.as_str())?;
-    let anchors = resolver.anchors(&draft_instance.definition, &draft_instance.params)?;
-    let anchor = anchors.iter().find(|anchor| &anchor.port == port_name)?;
-    anchor
-        .cross_section
-        .as_ref()
-        .map(|reference| reference.definition.clone())
 }
 
 /// Derives the schematic and layout placements.

@@ -9,15 +9,18 @@
 //! the way gdsfactory does.
 
 use gdsf_types::{
-    cell_name, definition_id, extrude, interface_from_ports, parse_cell_name, Aref, Bbox, Boundary,
-    Cell, CellId, CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info,
-    Instance, LayoutFacet, Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec,
-    Property, Realization, Reference, Sref, Terminal, Text, Units,
+    cell_name, definition_id, extrude, parse_cell_name, Aref, Bbox, Boundary, Cell, CellId,
+    CellKey, CircuitFile, CrossSection, DefinitionId, Element, GdsBox, Info, Instance, LayoutFacet,
+    Module, ModuleBody, ModuleNet, Node, Params, Path, Pin, Port, PortSpec, Property, Realization,
+    Reference, Sref, Terminal, Text, Units,
 };
 
 use crate::placement::{is_on_grid, kfactory_mirror, on_grid, Placement};
 use crate::SdkError;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+pub(crate) mod import;
 
 /// A `(from, to)` layer pair mapping used by the layer remap operations.
 pub type LayerMapping = ((i16, i16), (i16, i16));
@@ -73,7 +76,9 @@ pub struct Component {
     /// `flatten`/`write`/publish resolve a child that is not a stored or staged
     /// cell (a component built in memory, not returned by a `@cell`).
     /// Transient: never stored, never serialized.
-    in_memory: HashMap<String, Cell>,
+    in_memory: Arc<HashMap<String, Cell>>,
+    imports: Vec<Arc<import::ImportedLayout>>,
+    origin: Option<Arc<(String, Cell)>>,
     /// The store grid this component's database units are on: the 1 nm grid by default, the store's recorded units when the
     /// component was read from one. `circuit` converts the component's
     /// database-unit array pitches to microns with it.
@@ -303,6 +308,9 @@ impl CircuitReport {
 /// Why a reference operation failed.
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ComponentError {
+    /// A setback would leave no usable path, or cannot be applied to the band.
+    #[error("invalid extrusion inset: use a constant band and leave a nonempty path on the grid")]
+    InvalidInset,
     /// No reference has that handle.
     #[error("no reference {0} in this component")]
     NoInstance(usize),
@@ -331,16 +339,6 @@ pub enum ComponentError {
         detail: String,
         /// The option that allows it.
         flag: &'static str,
-    },
-    /// A profile could not be resolved, so the ports cannot be compared.
-    #[error("cannot connect {port:?} to {other:?}: the profile {profile} is unknown; allow mismatches to connect anyway")]
-    UnknownProfile {
-        /// This reference's port.
-        port: String,
-        /// The port it connects to.
-        other: String,
-        /// The profile that did not resolve.
-        profile: String,
     },
     /// A port is already a member of another pin.
     #[error("port {port:?} is already on pin {pin:?}; a port belongs to at most one pin")]
@@ -400,7 +398,9 @@ impl Component {
             connects: Vec::new(),
             cleared: Vec::new(),
             adopted: None,
-            in_memory: HashMap::new(),
+            in_memory: Arc::default(),
+            imports: Vec::new(),
+            origin: None,
             units: Units::default(),
         };
         component.reconstruct_placed();
@@ -530,7 +530,9 @@ impl Component {
     /// the read component can flatten its hierarchy without the store.
     ///
     pub fn remember_in_memory(&mut self, name: String, cell: Cell) {
-        self.in_memory.entry(name).or_insert(cell);
+        Arc::make_mut(&mut self.in_memory)
+            .entry(name)
+            .or_insert(cell);
     }
 
     /// The cell this component is stored as, named `name$<key>`, with its
@@ -820,7 +822,7 @@ impl Component {
             });
         }
         let nets = self.close_nets(&mut report);
-        let mut interface = interface_from_ports(&self.ports);
+        let mut interface = gdsf_types::interface_on_grid(&self.ports, self.units);
         interface.pins = self.pins.clone();
         let mut module = Module {
             name: name.into(),
@@ -1061,7 +1063,14 @@ impl Component {
     pub fn port_specs(&self) -> Vec<PortSpec> {
         self.ports
             .iter()
-            .map(|port| PortSpec::new(port.name.clone(), port.cross_section.clone()))
+            .map(|port| {
+                let mut spec = PortSpec::new(
+                    port.name.clone(),
+                    gdsf_types::PortBinding::on_grid(port, self.units),
+                );
+                spec.attributes = gdsf_types::TerminalAttributes::of(port);
+                spec
+            })
             .collect()
     }
 
@@ -1077,7 +1086,9 @@ impl Component {
         let mut bbox = Bbox::EMPTY;
         for element in &self.elements {
             match element {
-                Element::Boundary(boundary) => include_xy(&mut bbox, &boundary.xy),
+                Element::Boundary(boundary) => {
+                    include_xy(&mut bbox, boundary.geometry.exterior().xy)
+                }
                 Element::Path(path) => bbox = bbox.union(path.stroked_bbox()),
                 Element::Node(node) => include_xy(&mut bbox, &node.xy),
                 Element::Box(boxed) => include_xy(&mut bbox, &boxed.xy),
@@ -1102,7 +1113,7 @@ impl Component {
         let mut points = Vec::new();
         for element in &self.elements {
             match element {
-                Element::Boundary(boundary) => points.extend(boundary.xy.as_chunks::<2>().0),
+                Element::Boundary(boundary) => points.extend(boundary.geometry.exterior().points()),
                 Element::Node(node) => points.extend(node.xy.as_chunks::<2>().0),
                 Element::Box(boxed) => points.extend(boxed.xy.as_chunks::<2>().0),
                 Element::Path(path) => points.extend(bbox_corners(path.stroked_bbox())),
@@ -1129,12 +1140,11 @@ impl Component {
         let ([x0, y0], [x1, y1]) = (from, to);
         self.changed();
         self.elements.push(Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype,
-            xy: vec![x0, y0, x1, y0, x1, y1, x0, y1, x0, y0],
+            geometry: vec![x0, y0, x1, y0, x1, y1, x0, y1, x0, y0].into(),
             props: Vec::new(),
         }));
     }
@@ -1144,11 +1154,88 @@ impl Component {
         &self.elements
     }
 
+    /// An editable value derived from this component. The original artifact
+    /// remains an input, not the identity or callable reference of the copy.
+    #[must_use]
+    pub fn detached_copy(&self) -> Self {
+        let mut copy = self.clone();
+        if self.key != 0 {
+            copy.dependencies.push(self.key);
+        }
+        copy.name = self.name().to_owned();
+        copy.key = 0;
+        copy.display = None;
+        copy.reference = None;
+        copy.revision = 0;
+        copy.resume_recording();
+        copy
+    }
+
+    /// A hit normally projects its frozen circuit. When copying a layout
+    /// recording, restore the child references and terminal links so new
+    /// edits (including renames) are visible to the circuit too. A separately
+    /// authored schematic need not correspond to the placed instances: do
+    /// not reinterpret it as a layout recording.
+    fn resume_recording(&mut self) {
+        let Some(recorded) = &self.adopted else {
+            return;
+        };
+        let module = &recorded.module;
+        let ids: HashMap<_, _> = self.instances().into_iter().collect();
+        if ids.len() != module.body.instances.len()
+            || ids.len() != self.placed.len()
+            || recorded.derived_from.is_some()
+        {
+            return;
+        }
+        let mut references = Vec::new();
+        for instance in &module.body.instances {
+            let (Some(&id), Some(factory)) = (
+                ids.get(&instance.name),
+                recorded.names.get(&instance.definition),
+            ) else {
+                return;
+            };
+            references.push((id, Reference::new(factory.clone(), instance.params.clone())));
+        }
+        let mut links = Vec::new();
+        for net in &module.body.nets {
+            let mut first: Option<Remote> = None;
+            for terminal in &net.terminals {
+                let remote = match terminal {
+                    Terminal::Interface(name) => Remote::Interface(name.clone()),
+                    Terminal::Port { instance, port } => {
+                        let Some(&id) = ids.get(instance) else {
+                            return;
+                        };
+                        Remote::Instance(id, port.clone())
+                    }
+                    _ => return,
+                };
+                if let Some(start) = &first {
+                    links.push((start.clone(), remote));
+                } else {
+                    first = Some(remote);
+                }
+            }
+        }
+        self.adopted = None;
+        for (id, reference) in references {
+            self.placed[id.0].child.reference = Some(reference);
+        }
+        // Closed nets do not distinguish routes from abutments. Preserve
+        // recorded connectivity without assuming the two ends coincide.
+        for (first, other) in links {
+            self.record_route_connect(first, other);
+        }
+    }
+
     /// A copy with only the elements on `layers`.
     ///
     #[must_use]
     pub fn extract(&self, layers: &[(i16, i16)]) -> Component {
-        let mut component = self.clone();
+        let mut component = self.detached_copy();
+        component.changed();
         component
             .elements
             .retain(|element| element_layer(element).is_some_and(|layer| layers.contains(&layer)));
@@ -1250,7 +1337,7 @@ impl Component {
                     } else {
                         crate::content_addressed_name(&cell)
                     };
-                    self.in_memory.insert(name.clone(), cell);
+                    Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
                     memo.insert(sname, name.clone());
                     name
                 }
@@ -1266,10 +1353,8 @@ impl Component {
             }
         }
         self.placed = placed;
-        // Every reference now names a copy, which has no store identity, so a
-        // key it used to depend on is no longer a dependency.
-        //
-        self.dependencies.clear();
+        // Like flattening, editing through copies still consumes the
+        // original realizations whose geometry is baked into the result.
         self.changed();
         Ok(())
     }
@@ -1291,9 +1376,22 @@ impl Component {
                 if points.len() >= 3 {
                     exact.push(points[0]);
                 }
-                boundary.exact = Some(exact);
+                boundary.geometry.set_exact(Some(exact));
             }
         }
+    }
+
+    /// Add one resolved polygon, retaining its interior contours.
+    pub fn add_contours(&mut self, (layer, datatype): (i16, i16), geometry: gdsf_types::Contours) {
+        self.changed();
+        self.elements.push(Element::Boundary(Boundary {
+            geometry,
+            elflags: None,
+            plex: None,
+            layer,
+            datatype,
+            props: Vec::new(),
+        }));
     }
 
     /// A polygon through `points`, closed when it has at least three.
@@ -1304,12 +1402,11 @@ impl Component {
         }
         self.changed();
         self.elements.push(Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         }));
     }
@@ -1356,7 +1453,7 @@ impl Component {
         name: impl Into<String>,
         position: [i32; 2],
         angle: f64,
-        cross_section: Reference,
+        cross_section: gdsf_types::Profile,
     ) {
         self.changed();
         let name = name.into();
@@ -1366,8 +1463,8 @@ impl Component {
             position,
             exact: None,
             angle,
+            domain: cross_section.value().domain,
             cross_section,
-            domain: Default::default(),
             info: Default::default(),
             mirror: false,
         });
@@ -1421,7 +1518,7 @@ impl Component {
         name: impl Into<String>,
         position: [f64; 2],
         angle: f64,
-        cross_section: Reference,
+        cross_section: gdsf_types::Profile,
     ) {
         self.changed();
         let snapped = [on_grid(position[0]), on_grid(position[1])];
@@ -1433,8 +1530,8 @@ impl Component {
             position: snapped,
             exact: (!on_grid).then_some(position),
             angle,
+            domain: cross_section.value().domain,
             cross_section,
-            domain: Default::default(),
             info: Default::default(),
             mirror: false,
         });
@@ -1495,11 +1592,45 @@ impl Component {
         if self.is_off_grid() {
             return;
         }
-        for element in &mut self.elements {
+        let mut replacements = Vec::new();
+        for (index, element) in self.elements.iter_mut().enumerate() {
             if let Element::Boundary(boundary) = element {
-                boundary.exact = None;
+                if let Some(parts) = gdsf_types::boolean::snapped_parts(&boundary.geometry) {
+                    replacements.push((index, parts));
+                }
+                boundary.geometry.set_exact(None);
             }
         }
+        if replacements.is_empty() {
+            return;
+        }
+        // A split or collapse shifts the element indices of later instances.
+        // Rebuild once and remap their handles without reordering owners.
+        let mut indices = Vec::with_capacity(self.elements.len());
+        let mut pending = replacements.into_iter().peekable();
+        let mut result = Vec::with_capacity(self.elements.len());
+        for (index, element) in std::mem::take(&mut self.elements).into_iter().enumerate() {
+            indices.push(result.len());
+            if let Some((_, parts)) = pending.next_if(|(i, _)| *i == index) {
+                let Element::Boundary(original) = element else {
+                    unreachable!()
+                };
+                result.extend(parts.into_iter().map(|geometry| {
+                    Element::Boundary(gdsf_types::Boundary {
+                        geometry,
+                        props: original.props.clone(),
+                        ..original
+                    })
+                }));
+            } else {
+                result.push(element);
+            }
+        }
+        for instance in self.placed.iter_mut().filter(|p| !p.removed) {
+            instance.element = indices[instance.element];
+        }
+        self.elements = result;
+        self.changed();
     }
 
     /// gdsfactory's `add_ports(ports, prefix, suffix)`: a copy of each port,
@@ -1668,13 +1799,15 @@ impl Component {
     }
 
     /// Sweeps `cross_section` along `path`, adding its geometry and its core
-    /// ports, each naming `port_reference` as its profile.
+    /// ports, carrying their actual end profiles.
+    ///
+    /// # Errors
+    /// An invalid inset rejects the entire sweep before any geometry is added.
     #[allow(clippy::too_many_arguments)]
     pub fn extrude(
         &mut self,
         path: &[[i32; 2]],
         cross_section: &CrossSection,
-        port_reference: &Reference,
         ports: Option<(&str, &str)>,
         extra_ports: &[(usize, &str, &str)],
         simplify: &[(usize, f64)],
@@ -1682,8 +1815,8 @@ impl Component {
         angles: Option<(f64, f64)>,
         exact: Option<&[[f64; 2]]>,
         band_offsets: &[(usize, Vec<f64>, Vec<f64>)],
-        profiles: Option<(&Reference, &Reference)>,
-    ) {
+        profiles: Option<(&gdsf_types::Profile, &gdsf_types::Profile)>,
+    ) -> Result<(), ComponentError> {
         let result = extrude(
             path,
             cross_section,
@@ -1696,22 +1829,13 @@ impl Component {
             band_offsets,
             profiles,
         );
-        let core_ports = result.core_ports;
+        if result.elements.is_empty() && insets.iter().any(|&(_, a, b)| a != 0.0 || b != 0.0) {
+            return Err(ComponentError::InvalidInset);
+        }
         self.changed();
         self.elements.extend(result.elements);
-        for (index, mut port) in result.ports.into_iter().enumerate() {
-            // Only the core group's port names the profile; an extra band's
-            // keeps its built-in rect.
-            //
-            // The core group's port names the profile — unless
-            // the extrusion swept its own, which a width/offset function makes
-            // per-end: then that is the profile the port was built at.
-            //
-            if index < core_ports && profiles.is_none() {
-                port.cross_section = port_reference.clone();
-            }
-            self.ports.push(port);
-        }
+        self.ports.extend(result.ports);
+        Ok(())
     }
 
     /// Places `child` with its origin at `origin`, turned `angle` degrees
@@ -1806,12 +1930,31 @@ impl Component {
         // a keyed child keeps its ordinary name and dependency.
         // The child's own bare children travel with it, so this component can
         // flatten or project through them.
-        for (child_name, child_cell) in &child.in_memory {
-            self.in_memory
-                .entry(child_name.clone())
-                .or_insert_with(|| child_cell.clone());
+        for source in &child.imports {
+            if !self.imports.iter().any(|s| Arc::ptr_eq(s, source)) {
+                self.imports.push(source.clone());
+            }
         }
-        let sname = if child.key == 0 {
+        if self.in_memory.is_empty() {
+            self.in_memory = child.in_memory.clone();
+        } else if !child.in_memory.is_empty() && !Arc::ptr_eq(&self.in_memory, &child.in_memory) {
+            let memory = Arc::make_mut(&mut self.in_memory);
+            for (child_name, child_cell) in child.in_memory.iter() {
+                memory
+                    .entry(child_name.clone())
+                    .or_insert_with(|| child_cell.clone());
+            }
+        }
+        let imported = child.import_identity();
+        let sname = if let Some((name, _)) = &imported {
+            if let Some((_, key)) = parse_cell_name(name) {
+                self.dependencies.push(key.0);
+            }
+            name.to_string()
+        } else if child.key == 0 {
+            // No artifact for the intermediate copy: pass its dependencies
+            // through to the parent that will actually be staged.
+            self.dependencies.extend_from_slice(child.dependency_keys());
             let cell = child.to_cell();
             // A child that is already its own content address keeps it: a second
             // addressing would append the hash again, and a round trip carries
@@ -1821,7 +1964,7 @@ impl Component {
             } else {
                 crate::content_addressed_name(&cell)
             };
-            self.in_memory.insert(name.clone(), cell);
+            Arc::make_mut(&mut self.in_memory).insert(name.clone(), cell);
             name
         } else {
             self.dependencies.push(child.key);
@@ -1855,12 +1998,17 @@ impl Component {
             name: None,
             child: Child {
                 cell_name: sname,
-                display_name: child.display_name().map(str::to_owned),
+                display_name: imported
+                    .as_ref()
+                    .map(|_| child.factory_name().to_owned())
+                    .or_else(|| child.display_name().map(str::to_owned)),
                 ports: child.ports.clone(),
                 bbox: child.bbox(),
                 hull: child.hull(),
                 labels: element_labels(&child.elements),
-                reference: child.reference().cloned(),
+                reference: imported
+                    .map(|(_, reference)| reference)
+                    .or_else(|| child.reference().cloned()),
             },
             placement,
             array,
@@ -1940,6 +2088,7 @@ impl Component {
             .ok_or(ComponentError::NoInstance(id.0))?;
         let mut out = Component::new(self.name.clone());
         out.in_memory = self.in_memory.clone();
+        out.imports.clone_from(&self.imports);
         out.dependencies = self.dependencies.clone();
         out.elements.push(element);
         out.placed.push(Placed {
@@ -2247,27 +2396,25 @@ impl Component {
     /// translation, magnification) and keeps its reflection, XORed with
     /// `options.mirror`. The
     /// ports' profiles are compared (core width, core layer, domain) unless
-    /// the matching `allow_*` is set; `profiles` resolves a profile
-    /// reference, and identical references are not resolved at all.
+    /// the matching `allow_*` is set.
     ///
     /// # Errors
     ///
     /// [`ComponentError::NoInstance`], [`ComponentError::NoPort`],
-    /// [`ComponentError::Mismatch`] or [`ComponentError::UnknownProfile`].
+    /// or [`ComponentError::Mismatch`].
     pub fn connect_instance(
         &mut self,
         id: InstanceId,
         port: &str,
         other: &Port,
         options: ConnectOptions,
-        profiles: &dyn Fn(&Reference) -> Option<CrossSection>,
     ) -> Result<(), ComponentError> {
         let placed = self.placed(id)?;
         // An array element's port (`o2_1_3`) is the child port shifted by the
         // element's pitch offset, so the whole array moves until that
         // element's port meets `other` (kfactory's `ports[name, ia, ib]`).
         let own = placed_child_port(placed, port)?;
-        check_profiles(&own, other, options, profiles)?;
+        check_profiles(&own, other, options)?;
         let reflected = options.mirror ^ placed.placement.mirror;
         // KLayout's M90 (reflect about x, then turn 180°) or R180.
         let connection = Placement {
@@ -2276,11 +2423,9 @@ impl Component {
             mag: 1.0,
             origin: [0.0, 0.0],
         };
-        // kfactory #1101's transform: the **destination** port's mirror is kept
-        // and the **moving** port's is dropped, so a moved asymmetric port
-        // lands the way gdsfactory lands it.
-        //
-        let destination = Placement::of_port(other);
+        // The destination's asymmetric aperture sets the handedness;
+        // the moving port's mirror does not constrain the join.
+        let destination = Placement::connection_target(other);
         let mut from = Placement::of_port(&own);
         from.mirror = false;
         let placement = destination.compose(&connection).compose(&from.inverse());
@@ -2585,30 +2730,8 @@ fn child_port<'a>(child: &'a Child, name: &str) -> Result<&'a Port, ComponentErr
 /// gdsfactory's port check before a connection: the two cross-sections must be
 /// equal, unless the caller allows the mismatch.
 ///
-fn check_profiles(
-    own: &Port,
-    other: &Port,
-    options: ConnectOptions,
-    profiles: &dyn Fn(&Reference) -> Option<CrossSection>,
-) -> Result<(), ComponentError> {
-    if own.cross_section == other.cross_section
-        || (options.allow_width_mismatch
-            && options.allow_layer_mismatch
-            && options.allow_type_mismatch)
-    {
-        return Ok(());
-    }
-    let resolve = |port: &Port| {
-        profiles(&port.cross_section).ok_or_else(|| ComponentError::UnknownProfile {
-            port: own.name.clone(),
-            other: other.name.clone(),
-            profile: port.cross_section.summary(),
-        })
-    };
-    let (mine, theirs) = (resolve(own)?, resolve(other)?);
-    if mine == theirs {
-        return Ok(());
-    }
+fn check_profiles(own: &Port, other: &Port, options: ConnectOptions) -> Result<(), ComponentError> {
+    let (mine, theirs) = (own.cross_section.value(), other.cross_section.value());
     let mismatch = |what, detail: String, flag| ComponentError::Mismatch {
         port: own.name.clone(),
         other: other.name.clone(),
@@ -2616,13 +2739,23 @@ fn check_profiles(
         detail,
         flag,
     };
+    if !options.allow_type_mismatch && !own.domain.compatible(other.domain) {
+        return Err(mismatch(
+            "domains",
+            format!("{} and {}", own.domain.name(), other.domain.name()),
+            "allow_type_mismatch",
+        ));
+    }
     // A connection aligns the ports' cores, so compare the core group's bands; the extra bands may differ (a heater over a waveguide).
     // The rule lives in one place.
     //
     let widths =
         |core: &[(i16, i16, i32)]| core.iter().map(|&(_, _, width)| width).collect::<Vec<_>>();
-    let layers =
-        |core: &[(i16, i16, i32)]| core.iter().map(|&(layer, _, _)| layer).collect::<Vec<_>>();
+    let layers = |core: &[(i16, i16, i32)]| {
+        core.iter()
+            .map(|&(layer, datatype, _)| (layer, datatype))
+            .collect::<Vec<_>>()
+    };
     let (a, b) = (mine.core_band_keys(), theirs.core_band_keys());
     if !options.allow_width_mismatch && widths(&a) != widths(&b) {
         return Err(mismatch(
@@ -2690,7 +2823,7 @@ fn cell_hull(cell: &Cell) -> Vec<[i32; 2]> {
     let mut points = Vec::new();
     for element in &cell.elements {
         match element {
-            Element::Boundary(boundary) => points.extend(boundary.xy.as_chunks::<2>().0),
+            Element::Boundary(boundary) => points.extend(boundary.geometry.exterior().points()),
             Element::Node(node) => points.extend(node.xy.as_chunks::<2>().0),
             Element::Box(boxed) => points.extend(boxed.xy.as_chunks::<2>().0),
             Element::Path(path) => points.extend(bbox_corners(path.stroked_bbox())),
@@ -3110,24 +3243,8 @@ fn transform_element(element: &Element, placement: &Placement) -> Element {
 /// placement rounds from them too.
 ///
 fn transform_boundary(boundary: &Boundary, placement: &Placement) -> Boundary {
-    let placed: Vec<[f64; 2]> = match boundary.exact_points() {
-        Some(points) => points.iter().map(|point| placement.apply(*point)).collect(),
-        None => boundary
-            .xy
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|[x, y]| placement.apply([f64::from(*x), f64::from(*y)]))
-            .collect(),
-    };
-    let xy = placed
-        .iter()
-        .flat_map(|[x, y]| [on_grid(*x), on_grid(*y)])
-        .collect();
-    let off_grid = !placed.iter().flatten().all(|value| is_on_grid(*value));
     Boundary {
-        xy,
-        exact: off_grid.then_some(placed),
+        geometry: boundary.geometry.transform(|p| placement.apply(p)),
         ..boundary.clone()
     }
 }
@@ -3202,8 +3319,8 @@ mod tests {
     use super::*;
     use gdsf_types::InfoValue;
 
-    fn profile() -> Reference {
-        Reference::builtin(1, 0, 500)
+    fn profile() -> gdsf_types::Profile {
+        gdsf_types::Profile::rectangle(1, 0, 500)
     }
 
     /// An array reference's port is named by its **element**
@@ -3247,7 +3364,10 @@ mod tests {
         let Element::Boundary(boundary) = &cell.elements[0] else {
             panic!("a boundary");
         };
-        assert_eq!(boundary.xy, vec![0, 0, 10, 0, 10, 5, 0, 5, 0, 0]);
+        assert_eq!(
+            boundary.geometry.exterior().xy,
+            vec![0, 0, 10, 0, 10, 5, 0, 5, 0, 0]
+        );
         assert_eq!((boundary.layer, boundary.datatype), (1, 0));
     }
 
@@ -3258,7 +3378,7 @@ mod tests {
         c.add_polygon((1, 0), &[[0, 0], [4, 0]]);
         let cell = c.to_cell();
         let xy = |index: usize| match &cell.elements[index] {
-            Element::Boundary(boundary) => boundary.xy.clone(),
+            Element::Boundary(boundary) => boundary.geometry.exterior().xy.to_vec(),
             _ => panic!("a boundary"),
         };
         assert_eq!(xy(0), vec![0, 0, 4, 0, 0, 3, 0, 0]);
@@ -3271,7 +3391,10 @@ mod tests {
         c.add_port("o1", [-5, 0], 180.0, profile());
         assert_eq!(c.ports()[0].position, [-5, 0]);
         assert_eq!(c.port_specs()[0].name, "o1");
-        assert_eq!(c.port_specs()[0].cross_section, profile());
+        assert_eq!(
+            c.port_specs()[0].cross_section,
+            gdsf_types::PortBinding::literal(profile())
+        );
         assert_eq!(c.port("o1").map(|port| port.angle), Some(180.0));
     }
 
@@ -3458,10 +3581,6 @@ mod tests {
         c
     }
 
-    fn none(_: &Reference) -> Option<CrossSection> {
-        None
-    }
-
     /// A reference as `(angle, mirror, origin, bbox, [(port, x, y, angle)])`.
     type State = (f64, bool, [i32; 2], [i32; 4], Vec<(String, i32, i32, f64)>);
 
@@ -3608,8 +3727,7 @@ mod tests {
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         c.rotate_instance(b, 45.0, None).unwrap();
         c.mirror_y_instance(b, 0.0).unwrap();
-        c.connect_instance(b, "o1", &target, options, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, options).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3623,8 +3741,7 @@ mod tests {
 
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         c.move_instance(b, [3000.0, 3000.0], None).unwrap();
-        c.connect_instance(b, "o1", &target, options, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, options).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3641,8 +3758,7 @@ mod tests {
             mirror: true,
             ..options
         };
-        c.connect_instance(b, "o1", &target, mirrored, &none)
-            .unwrap();
+        c.connect_instance(b, "o1", &target, mirrored).unwrap();
         assert_eq!(
             state(&c, b),
             (
@@ -3662,7 +3778,7 @@ mod tests {
         c.rotate_instance(a, 30.0, None).unwrap();
         let target = c.instance_port(a, "o2").unwrap();
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
-        c.connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
+        c.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
         assert_eq!(
             state(&c, b),
@@ -3691,7 +3807,7 @@ mod tests {
 
         let b = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         let target = c.instance_port(b, "o2").unwrap();
-        c.connect_instance(a, "o1_2_3", &target, ConnectOptions::default(), &none)
+        c.connect_instance(a, "o1_2_3", &target, ConnectOptions::default())
             .unwrap();
         let moved = c.instance_port(a, "o1_2_3").unwrap();
         assert_eq!(moved.exact_position(), target.exact_position());
@@ -3716,7 +3832,7 @@ mod tests {
         // The placed port is exact, and `connect` keeps the unrounded origin.
         let target = c.instance_port(a, "o2").unwrap();
         assert_eq!(target.exact_position(), [1000.4, 0.0]);
-        c.connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
+        c.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
         assert_eq!(c.instance_placement(b).unwrap().origin, [1000.4, 0.0]);
         assert!(c.is_off_grid());
@@ -3758,7 +3874,14 @@ mod tests {
         let Some(Element::Boundary(boundary)) = cell.elements.first() else {
             panic!("no boundary");
         };
-        let mut xs: Vec<i32> = boundary.xy.iter().step_by(2).copied().collect();
+        let mut xs: Vec<i32> = boundary
+            .geometry
+            .exterior()
+            .xy
+            .iter()
+            .step_by(2)
+            .copied()
+            .collect();
         xs.sort_unstable();
         xs.dedup();
         xs
@@ -3778,10 +3901,7 @@ mod tests {
         let Some(Element::Boundary(boundary)) = stored.elements.first() else {
             panic!("no boundary");
         };
-        assert!(
-            boundary.exact_points().is_some(),
-            "the exact points are stored"
-        );
+        assert!(boundary.geometry.has_exact(), "the exact points are stored");
         let mut c = Component::new("off_grid");
         c.add_ref_placed(&tile, Placement::translation([0.4, 0.0]));
         c.flatten_to_grid(false, &mut |_target| Ok(stored.clone()))
@@ -3796,7 +3916,7 @@ mod tests {
             panic!("no boundary");
         };
         assert_eq!(
-            baked.exact_points().map(<[_]>::len),
+            baked.geometry.exterior().exact.map(<[_]>::len),
             Some(5),
             "the baked boundary keeps its exact points for the next parent"
         );
@@ -3810,7 +3930,7 @@ mod tests {
         let Some(Element::Boundary(boundary)) = cell.elements.first() else {
             panic!("no boundary");
         };
-        assert_eq!(boundary.exact, None);
+        assert_eq!(boundary.geometry.exterior().exact, None);
     }
 
     #[test]
@@ -3827,12 +3947,12 @@ mod tests {
         let Some(Element::Boundary(boundary)) = stored.elements.first_mut() else {
             panic!("no boundary");
         };
-        for x in boundary.xy.iter_mut().step_by(2) {
+        for x in boundary.geometry.exterior_mut().iter_mut().step_by(2) {
             if *x == 1000 {
                 *x = 2000;
             }
         }
-        assert_eq!(boundary.exact_points(), None);
+        assert_eq!(boundary.geometry.exterior().exact, None);
         let mut c = Component::new("off_grid");
         c.add_ref_placed(&tile, Placement::translation([0.4, 0.0]));
         c.flatten_to_grid(false, &mut |_target| Ok(stored.clone()))
@@ -3968,7 +4088,7 @@ mod tests {
             "rotated T-junction stays one welded boundary"
         );
         assert!(
-            boundaries[0].exact_points().is_some(),
+            boundaries[0].geometry.has_exact(),
             "baked rotated boundary keeps exact points for the next parent"
         );
     }
@@ -3976,14 +4096,19 @@ mod tests {
     #[test]
     fn connect_checks_the_profiles_unless_allowed() {
         let mut wide = Component::new("wide");
-        wide.add_port("o1", [0, 0], 180.0, Reference::builtin(1, 0, 900));
+        wide.add_port(
+            "o1",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 900),
+        );
         let mut c = Component::new("top");
         let a = c.add_ref(&child(), [0, 0], 0.0, false, 1.0);
         let target = c.instance_port(a, "o2").unwrap();
         let b = c.add_ref(&wide, [0, 0], 0.0, false, 1.0);
-        let builtin = |reference: &Reference| gdsf_types::builtin_profile(reference);
+
         let error = c
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &builtin)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "widths", .. }),
@@ -3993,18 +4118,14 @@ mod tests {
             allow_width_mismatch: true,
             ..ConnectOptions::default()
         };
-        c.connect_instance(b, "o1", &target, allowed, &builtin)
-            .unwrap();
-        // A profile that does not resolve cannot be compared.
-        let error = c
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &none)
-            .unwrap_err();
-        assert!(
-            matches!(error, ComponentError::UnknownProfile { .. }),
-            "{error}"
-        );
+        c.connect_instance(b, "o1", &target, allowed).unwrap();
+        // A failed lookup can no longer conceal an actual mismatch.
         assert!(matches!(
-            c.connect_instance(b, "nope", &target, allowed, &builtin),
+            c.connect_instance(b, "o1", &target, ConnectOptions::default()),
+            Err(ComponentError::Mismatch { .. })
+        ));
+        assert!(matches!(
+            c.connect_instance(b, "nope", &target, allowed),
             Err(ComponentError::NoPort { .. })
         ));
     }
@@ -4021,19 +4142,19 @@ mod tests {
             CrossSection::new(name, vec![gdsf_types::Band::new(1, 0, -250, 250), second])
                 .with_core_bands([0, 1])
         };
-        let matching = Reference::new("pdk.matching", Params::new());
-        let same = Reference::new("pdk.same", Params::new());
-        let wider = Reference::new("pdk.wider", Params::new());
-        let relaid = Reference::new("pdk.relaid", Params::new());
-        let profiles = |reference: &Reference| match reference.definition.as_str() {
-            "pdk.matching" | "pdk.same" => {
-                Some(two_band("pair", gdsf_types::Band::new(2, 0, -100, 100)))
-            }
-            "pdk.wider" => Some(two_band("pair", gdsf_types::Band::new(2, 0, -150, 150))),
-            "pdk.relaid" => Some(two_band("pair", gdsf_types::Band::new(3, 0, -100, 100))),
-            _ => None,
+        let bind = |name: &str, layer, half: i32| {
+            gdsf_types::Profile::new(
+                two_band("pair", gdsf_types::Band::new(layer, 0, -half, half)),
+                name.to_owned(),
+                None,
+            )
+            .unwrap()
         };
-        let candidate = |reference: Reference| {
+        let matching = bind("pdk.matching", 2, 100);
+        let same = bind("pdk.same", 2, 100);
+        let wider = bind("pdk.wider", 2, 150);
+        let relaid = bind("pdk.relaid", 3, 100);
+        let candidate = |reference: gdsf_types::Profile| {
             let mut c = Component::new("candidate");
             c.set_key(3);
             c.add_port("o1", [0, 0], 180.0, reference);
@@ -4050,13 +4171,13 @@ mod tests {
 
         // A different reference to an equal two-band core joins.
         let b = top.add_ref(&candidate(same), [0, 0], 0.0, false, 1.0);
-        top.connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+        top.connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap();
 
         // The second core band's width differs: it is compared.
         let b = top.add_ref(&candidate(wider), [0, 0], 0.0, false, 1.0);
         let error = top
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "widths", .. }),
@@ -4066,13 +4187,12 @@ mod tests {
             allow_width_mismatch: true,
             ..ConnectOptions::default()
         };
-        top.connect_instance(b, "o1", &target, allow_width, &profiles)
-            .unwrap();
+        top.connect_instance(b, "o1", &target, allow_width).unwrap();
 
         // And its layer differs: that is compared too.
         let b = top.add_ref(&candidate(relaid), [0, 0], 0.0, false, 1.0);
         let error = top
-            .connect_instance(b, "o1", &target, ConnectOptions::default(), &profiles)
+            .connect_instance(b, "o1", &target, ConnectOptions::default())
             .unwrap_err();
         assert!(
             matches!(error, ComponentError::Mismatch { what: "layers", .. }),
@@ -4162,7 +4282,10 @@ mod tests {
             })
             .collect();
         assert_eq!(boundaries.len(), 2);
-        assert_eq!(boundaries[1].xy, vec![5, 7, 15, 7, 15, 27, 5, 27, 5, 7]);
+        assert_eq!(
+            boundaries[1].geometry.exterior().xy,
+            vec![5, 7, 15, 7, 15, 27, 5, 27, 5, 7]
+        );
         // The child is still an input, even though it is no longer placed.
         assert_eq!(parent.dependency_keys().len(), 1);
         assert_eq!(parent.element_count(), 2);
@@ -4248,7 +4371,7 @@ mod tests {
         let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         let (circuit, report) = top.circuit("top");
@@ -4379,7 +4502,7 @@ mod tests {
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         top.set_instance_name(b, Some("b")).unwrap();
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         top.clear_ports();
@@ -4396,7 +4519,7 @@ mod tests {
         let b = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         top.set_instance_name(b, Some("b")).unwrap();
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         top.move_instance(a, [5000.0, 0.0], None).unwrap();
@@ -4458,7 +4581,7 @@ mod tests {
         let a = top.add_ref(&leaf("demo.straight"), [0, 0], 0.0, false, 1.0);
         let b = top.add_ref(&leaf("demo.straight"), [10000, 0], 0.0, false, 1.0);
         let target = top.instance_port(b, "o1").unwrap();
-        top.connect_instance(a, "o2", &target, ConnectOptions::default(), &none)
+        top.connect_instance(a, "o2", &target, ConnectOptions::default())
             .unwrap();
         top.record_connect(a, "o2", Remote::Instance(b, "o1".to_owned()));
         let realization = top.realization();
@@ -4487,8 +4610,13 @@ mod tests {
     #[test]
     fn add_pin_records_it_on_the_interface() {
         let mut component = Component::new("demo.pinned");
-        component.add_port("o1", [0, 0], 0.0, Reference::builtin(1, 0, 500));
-        component.add_port("o2", [0, 0], 180.0, Reference::builtin(1, 0, 500));
+        component.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+        component.add_port(
+            "o2",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
         component
             .add_pin("p", &["o1".to_owned(), "o2".to_owned()])
             .unwrap();
@@ -4505,8 +4633,13 @@ mod tests {
     #[test]
     fn a_port_belongs_to_at_most_one_pin() {
         let mut component = Component::new("demo.pinned");
-        component.add_port("o1", [0, 0], 0.0, Reference::builtin(1, 0, 500));
-        component.add_port("o2", [0, 0], 180.0, Reference::builtin(1, 0, 500));
+        component.add_port("o1", [0, 0], 0.0, gdsf_types::Profile::rectangle(1, 0, 500));
+        component.add_port(
+            "o2",
+            [0, 0],
+            180.0,
+            gdsf_types::Profile::rectangle(1, 0, 500),
+        );
         component.add_pin("p", &["o1".to_owned()]).unwrap();
         // `o1` is already on `p`, so a second pin that names it is refused.
         let error = component.add_pin("q", &["o1".to_owned()]).unwrap_err();
@@ -4552,7 +4685,7 @@ mod units_tests {
                 position: [0, index * 1000],
                 exact: None,
                 angle: 0.0,
-                cross_section: Reference::builtin(1, 0, 500),
+                cross_section: gdsf_types::Profile::rectangle(1, 0, 500),
                 domain: Default::default(),
                 info: Default::default(),
                 mirror: false,
@@ -4583,7 +4716,7 @@ mod units_tests {
                 format!("o{index}"),
                 [0, 0],
                 0.0,
-                Reference::builtin(1, 0, 500),
+                gdsf_types::Profile::rectangle(1, 0, 500),
             );
         }
         let members: Vec<String> = (1..=4).map(|index| format!("o{index}")).collect();

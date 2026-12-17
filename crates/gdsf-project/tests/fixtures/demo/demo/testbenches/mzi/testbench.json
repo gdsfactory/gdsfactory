@@ -3,6 +3,7 @@
   "name": "wl sweep",
   "dut": "DUT",
   "circuit": {
+    "schema_version": 1,
     "schematic": {
       "networks": {
         "o1": {
@@ -85,21 +86,7 @@
     "interface": [
       {
         "name": "o1",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "demo.xsections.strip",
-          "params": {
-            "layer": {
-              "Str": "WG"
-            },
-            "radius_min": {
-              "Float": 10.0
-            },
-            "width": {
-              "Float": 0.5
-            }
-          }
-        },
+        "cross_section": {"kind": "inherit"},
         "schematic": {
           "placement": {
             "position": [
@@ -114,21 +101,7 @@
       },
       {
         "name": "o3",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "demo.xsections.strip",
-          "params": {
-            "layer": {
-              "Str": "WG"
-            },
-            "radius_min": {
-              "Float": 10.0
-            },
-            "width": {
-              "Float": 0.5
-            }
-          }
-        },
+        "cross_section": {"kind": "inherit"},
         "schematic": {
           "placement": {
             "position": [
@@ -143,21 +116,7 @@
       },
       {
         "name": "o4",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "demo.xsections.strip",
-          "params": {
-            "layer": {
-              "Str": "WG"
-            },
-            "radius_min": {
-              "Float": 10.0
-            },
-            "width": {
-              "Float": 0.5
-            }
-          }
-        },
+        "cross_section": {"kind": "inherit"},
         "schematic": {
           "placement": {
             "position": [
