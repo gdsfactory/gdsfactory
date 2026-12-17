@@ -169,7 +169,10 @@ sweep reports.
 - The first designated core supplies the body layer and port spacing of
   `nxn`. A `route_sharp` width transition
   with no explicit layer or profile uses the input port's layer.
-  Leading cladding bands do not take the core's place.
+  Leading cladding bands do not take the core's place. The broadband
+  coupler and varying-width sweep shape the primary core and still draw
+  every other band. PN ring slab simplification skips designated cores,
+  not the first band.
 - For a width change, `extend_ports` with automatic tapering uses
   `add_auto_tapers` on the selected extension entrance's profile, including
   the process layer taper. Unless mismatches are explicitly allowed, a
@@ -223,6 +226,13 @@ converts microns to database units and back, and holds no geometry logic:
   micron points raises before drawing. The adapter converts DBU on the
   project grid before unpacking or array coercion loses the unit tags.
   Polygon coordinates and area are read back on that same grid.
+  `add_path`, `Path` construction and append use the same typed point rule;
+  path widths are still microns. For individual points (port centers, label
+  positions, instance moves, centers, pivots and mirror lines, and path
+  moves), `kdb.Point` converts to microns on that grid. The Rust `UmPoint`
+  extractor calls the point's `_gdsf_point_um` before tuple extraction,
+  without importing the Python package. Plain pairs, including integer
+  pairs, are microns.
   DBU geometry is a builder input, not a stored sequence parameter:
   construct it inside the factory. The sequence encoder refuses DBU
   values rather than aliasing an identical tuple of micron coordinates.
@@ -708,6 +718,13 @@ of `((layer, datatype), min, max)` tuples — a layer pair and bounds in microns
 that every extrusion of the profile applies to a band it names no tolerance
 for; a band index out of range raises `ValueError`, and a zero tolerance is
 dropped.
+
+`core` returns the first designated band (the one supplying `layer` and
+`width`), `cores` all designated bands, and `auxiliary_bands` all remaining
+bands, including cladding. The two lists preserve profile order and select
+by index, not layer or tuple equality. Both use the same micron tuples as
+`bands()`, including on a port's frozen `cross_section`.
+
 `name` (settable), `bands()`, `core_bands`, `radius_min` (microns, on
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.
@@ -2503,9 +2520,20 @@ namespace stubs `gf.kf` and `gf.kdb` raise a `MigrationError` for every name
 except the **simple klayout value types** `gf.kdb` provides as a compatibility
 tier:
 `Box`/`DBox`, `Trans`/`DTrans`, `Point`/`DPoint` and `Polygon`/`DPolygon`
-return lightweight values (unit-tagged tuple or list subclasses for geometry;
-`Trans`/`DTrans` are the extension `Trans`), while the engine types (`Region`,
-`Layout`, `Path`, …) still raise. The refused kfactory class stubs keep
+return lightweight values, while the engine types (`Region`, `Layout`, `Path`,
+…) still raise. Geometry is tuple- or list-compatible; boxes order their
+corners. `Trans` and `DTrans` are distinct from native `Instance.dtrans`.
+Their `angle` counts counterclockwise quarter turns modulo four, `rot`
+includes the mirror bit, and `disp` stores integer DBU or floating-point
+microns respectively. Two positional numbers select translation for
+`Trans` unless the second is a boolean. For `DTrans` two integers select
+rotation and reflection, and doubles select translation. Explicit `x=` and
+`y=` always translate. Applying a simple transform to a matching point
+or to `Path` mirrors about x, rotates, then translates. Path tangents
+follow the same linear transform. Native placement angles remain degrees
+and native displacements remain microns.
+
+The refused kfactory class stubs keep
 gdsfactory's identities: `gf.Pin`, `gf.DPin`, `gf.kf.DPin` and
 `gdsfactory.typings.Pin` are one object (kfactory's `DPin`), and `gf.kf.Pin`
 (kfactory's integer `Pin`) is a separate one;

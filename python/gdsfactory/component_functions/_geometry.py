@@ -428,8 +428,7 @@ def sweep_varying(
         cos_mid.append(math.cos(middle))
         sin_mid.append(math.sin(middle))
         sin_half.append(math.sin((math.pi + before - after) / 2))
-    bands = cross_section.bands()
-    layer, low, high = bands[0]
+    layer, low, high = cross_section.core
     centre = (low + high) / 2
     right = _offset(
         points,
@@ -450,7 +449,11 @@ def sweep_varying(
         end_angle,
     )
     component.add_polygon(right + left[::-1], layer)
-    for band_layer, band_low, band_high in bands[1:]:
+    # Only the primary varies. Other cores, like auxiliary bands, stay fixed.
+    primary = cross_section.core_bands[0]
+    for index, (band_layer, band_low, band_high) in enumerate(cross_section.bands()):
+        if index == primary:
+            continue
         if band_high <= band_low:
             continue
         right = _offset(

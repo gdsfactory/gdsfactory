@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar
 import numpy as np
 import numpy.typing as npt
 
-from gdsfactory import _gdsf
+from gdsfactory import _gdsf, kdb
 from gdsfactory._gdsf import extrude as _extrude
+from gdsfactory._kcl import kcl
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
@@ -97,7 +98,7 @@ class Path:
             points = points.points
         if points is None:
             points = [(0.0, 0.0)]
-        points = np.asarray(points, dtype=np.float64)
+        points = np.asarray(kdb._points_um(points), dtype=np.float64)
         if points.ndim != 2 or points.shape[1] != 2:
             raise ValueError("a path is a sequence of (x, y) points")
         self.points = points
@@ -128,7 +129,7 @@ class Path:
             start_angle, end_angle = points.start_angle, points.end_angle
             pts = points.points
         else:
-            pts = np.asarray(points, dtype=np.float64)
+            pts = np.asarray(kdb._points_um(points), dtype=np.float64)
             start_angle = end_angle = 0.0
             if len(pts) > 1:
                 start_angle = math.degrees(math.atan2(*(pts[1] - pts[0])[::-1]))
@@ -192,8 +193,8 @@ class Path:
         if destination is None:
             destination = origin
             origin = (0, 0)
-        delta = np.asarray(destination, dtype=np.float64) - np.asarray(
-            origin, dtype=np.float64
+        delta = np.asarray(kdb._point_um(destination), dtype=np.float64) - np.asarray(
+            kdb._point_um(origin), dtype=np.float64
         )
         self.points = self.points + delta
         return self
@@ -234,6 +235,11 @@ class Path:
         points = np.asarray(self.points, dtype=np.float64)
         mag = float(getattr(trans, "mag", 1.0))
         angle = float(trans.angle)
+        # Simple KLayout transforms expose a rotation code. Complex transforms
+        # and native instance.dtrans already store degrees.
+        simple = hasattr(trans, "rot") and not hasattr(trans, "mag")
+        if simple:
+            angle *= 90
         mirror = (
             bool(trans.is_mirror())
             if hasattr(trans, "is_mirror") and callable(trans.is_mirror)
@@ -242,12 +248,16 @@ class Path:
         disp = trans.disp if hasattr(trans, "disp") else trans
         x, y = float(disp.x), float(disp.y)
         if isinstance(disp.x, int):
-            x, y = x / 1000.0, y / 1000.0
+            x, y = kcl.to_um(x), kcl.to_um(y)
         points = points * mag
         if mirror:
             points[:, 1] = -points[:, 1]
-        rad = math.radians(angle)
-        cos, sin = math.cos(rad), math.sin(rad)
+        if simple:
+            # No trigonometric residue on a cardinal transform.
+            cos, sin = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(trans.angle) % 4]
+        else:
+            rad = math.radians(angle)
+            cos, sin = math.cos(rad), math.sin(rad)
         points = np.column_stack(
             (
                 points[:, 0] * cos - points[:, 1] * sin,
@@ -256,8 +266,8 @@ class Path:
         )
         self.points = points + (x, y)
         if mirror:
-            self.start_angle = 180 - (self.start_angle + angle)
-            self.end_angle = 180 - (self.end_angle + angle)
+            self.start_angle = angle - self.start_angle
+            self.end_angle = angle - self.end_angle
         else:
             self.start_angle = self.start_angle + angle
             self.end_angle = self.end_angle + angle
@@ -1289,10 +1299,10 @@ def reflect_points(
         ```
     """
     original_shape = np.shape(points)
-    points = np.atleast_2d(points)
+    points = np.atleast_2d(kdb._points_um(points))
     return_single_point = len(original_shape) == 1
-    p1_array = np.asarray(p1)
-    p2_array = np.asarray(p2)
+    p1_array = np.asarray(kdb._point_um(p1))
+    p2_array = np.asarray(kdb._point_um(p2))
     line_vec = p2_array - p1_array
     line_vec_norm = np.linalg.norm(line_vec) ** 2
     proj = np.sum(line_vec * (points - p1_array), axis=-1, keepdims=True)
@@ -1306,7 +1316,7 @@ def _compute_segments(
     """`(points, normals, ds, theta, dtheta)` for a waypoint path."""
     import warnings
 
-    points = np.asarray(points, dtype=float)
+    points = np.asarray(kdb._points_um(points), dtype=float)
     normals = np.diff(points, axis=0)
     if np.any(np.linalg.norm(normals, axis=1) < 1e-6):
         warnings.warn(
