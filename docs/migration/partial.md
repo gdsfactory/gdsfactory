@@ -1,12 +1,37 @@
 # Partial ports
 
 A **semi-ported** name is implemented and works, but not every gdsfactory9
-argument is accepted under its own name. There are two kinds:
+argument is accepted under its own name. Examples include:
 
 - **Unimplemented arguments** — the argument is a gap in the port (gdsfactory10 does
   not do it yet); gdsfactory10 drops it.
 - **Renamed arguments** — the concept moved, so the gdsfactory9 argument is
   replaced by a gdsfactory10 one (`@mirrors(..., alternative=…)`).
+
+## Exposing additional ports on an extension
+
+In gdsfactory10, `gf.c.extend_ports` moves the selected device endpoints.
+Use `port_names` to choose them. Omit gdsfactory9's `extension_port_names`:
+any non-`None` value, including `[]`, raises `gf.MigrationError`. Silently
+ignoring a requested contact would leave it off the component's interface.
+
+If an extension has a side contact, place it yourself. For example, given
+a device with a `beam` port and an extension with `start`, `end` and `probe`:
+
+```python
+import gdsfactory as gf
+
+c = gf.Component()
+device = c << my_device()
+lead = c << my_extension()
+lead.connect("start", device["beam"])
+c.add_port("beam", port=lead["end"], keep_mirror=True)
+c.add_port("sense", port=lead["probe"], keep_mirror=True)
+```
+
+Using ports on the connected reference keeps the contact's position and
+orientation. Choose a distinct output name for each contact if you place
+the extension more than once.
 
 ## Passing a dropped argument warns
 
@@ -71,13 +96,15 @@ The callable exists and works; these gdsfactory9 arguments are not implemented b
 
 ### Removed arguments
 
-The callable exists and works; these gdsfactory9 arguments are refused by gdsfactory10 and are reported by `GdsfDivergenceWarning` when passed.
+These gdsfactory9 arguments are no longer supported. The keyword filter reports them with `GdsfDivergenceWarning`. A cell may instead raise `MigrationError` when ignoring an argument would change the layout.
 
 | name | removed |
 | --- | --- |
 | `gdsfactory._cell.cell` | `add_port_layers` (gdsfactory10 has no netlist layer mapping; draw port markers with `add_pins` / `create_pin`), `cache` (the store is the cache), `debug_names` (gdsfactory10 names a cell <module>.<leaf>, not by its parameters), `drop_params` (gdsfactory10 keys an artifact by every declared parameter; dropping one would collapse distinct calls onto one artifact), `info` (set `component.info` in the cell body; gdsfactory10 keeps one place for a cell's info), `layout_cache` (the store is the cache), `lvs_equivalent_ports` (gdsfactory10 has no factory registry (kfactory's `kcl.factories`) to record it on), `overwrite_existing` (the store is the cache), `schematic_function` (gdsfactory10's schematic is a circuit file (`schematic=`), not a function), `set_name` (the store names a cell from its artifact; an unnamed cell has no gdsfactory10 meaning), `set_settings` (the store records every call's parameters as the component's settings), `snap_ports` (gdsfactory10 keeps exact port centres; snapping happens when GDS is written), `with_module_name` (gdsfactory10 already qualifies a cell name with its module) |
 | `gdsfactory.add_pins.add_electrical_pins` | `pin_type` (gdsfactory10's stored pin record is (name, ports) and no gdsfactory10 consumer reads a DC/RF tag; persisting it would add a store field for nothing to read) |
 | `gdsfactory.cell` | `add_port_layers` (gdsfactory10 has no netlist layer mapping; draw port markers with `add_pins` / `create_pin`), `cache` (the store is the cache), `debug_names` (gdsfactory10 names a cell <module>.<leaf>, not by its parameters), `drop_params` (gdsfactory10 keys an artifact by every declared parameter; dropping one would collapse distinct calls onto one artifact), `info` (set `component.info` in the cell body; gdsfactory10 keeps one place for a cell's info), `layout_cache` (the store is the cache), `lvs_equivalent_ports` (gdsfactory10 has no factory registry (kfactory's `kcl.factories`) to record it on), `overwrite_existing` (the store is the cache), `schematic_function` (gdsfactory10's schematic is a circuit file (`schematic=`), not a function), `set_name` (the store names a cell from its artifact; an unnamed cell has no gdsfactory10 meaning), `set_settings` (the store records every call's parameters as the component's settings), `snap_ports` (gdsfactory10 keeps exact port centres; snapping happens when GDS is written), `with_module_name` (gdsfactory10 already qualifies a cell name with its module) |
+| `gdsfactory.component_functions.containers.extension.extend_ports` | `extension_port_names` (Connect a custom extension and expose its contacts with add_port.) |
+| `gdsfactory.components.containers.extension.extend_ports` | `extension_port_names` (Connect a custom extension and expose its contacts with add_port.) |
 | `gdsfactory.cross_section.cross_section` | `radius` (radius is a materializer property), `main_section_name` (a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by) |
 | `gdsfactory.cross_section.heater.rib_heater_doped` | `main_section_name` (a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by) |
 | `gdsfactory.cross_section.heater.rib_heater_doped_via_stack` | `main_section_name` (a gdsfactory10 profile is a band stack whose band 0 is the core: no section has a name to look it up by) |

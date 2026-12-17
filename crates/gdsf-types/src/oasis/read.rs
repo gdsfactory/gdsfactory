@@ -60,6 +60,11 @@ fn invalid<T>(message: impl Into<String>) -> Result<T> {
 /// 32-bit coordinates, or if the cells do not form a valid library
 /// (duplicate names, undefined or cyclic references).
 pub fn from_oasis(bytes: &[u8]) -> Result<Library> {
+    from_oasis_with_metadata(bytes, true)
+}
+
+/// Geometry-only reads explicitly discard all context entries.
+pub fn from_oasis_with_metadata(bytes: &[u8], metadata: bool) -> Result<Library> {
     let Some(rest) = bytes.strip_prefix(MAGIC.as_slice()) else {
         return invalid("missing %SEMI-OASIS magic");
     };
@@ -69,7 +74,7 @@ pub fn from_oasis(bytes: &[u8]) -> Result<Library> {
     if !state.ended {
         return invalid("missing END record");
     }
-    state.finish()
+    state.finish(metadata)
 }
 
 struct Cursor<'a> {
@@ -1208,22 +1213,41 @@ impl State {
         Ok(out)
     }
 
-    fn finish(self) -> Result<Library> {
+    fn finish(self, read_metadata: bool) -> Result<Library> {
         // Layout-level `KLAYOUT_CONTEXT` has no place in the model, which
         // carries metadata per cell (as GDS ingest does); only gdsfactory's
         // cross-section and layer-enclosure entries are read from it, to name a
         // foreign port's profile.
-        let file_lines = self.context(&self.file_properties)?;
+        let units = Units {
+            db_in_user: decimal_unit(1.0 / self.unit),
+            db_in_meters: decimal_unit(1e-6 / self.unit),
+        };
+        let file_lines = if read_metadata {
+            self.context(&self.file_properties)?
+        } else {
+            Vec::new()
+        };
         let profiles = foreign_profiles(file_lines.iter().map(String::as_str));
+        let mut discarded = 0;
         let mut metadata: HashMap<String, (Info, Vec<Port>)> = HashMap::new();
         let mut cells = Vec::with_capacity(self.cells.len());
         for cell in &self.cells {
             let name = Self::name(&self.cell_names, &cell.name, "cell name")?.to_owned();
-            let lines = self.context(&cell.properties)?;
+            let lines = if read_metadata {
+                self.context(&cell.properties)?
+            } else {
+                Vec::new()
+            };
             if !lines.is_empty() {
                 metadata.insert(
                     name.clone(),
-                    metadata_from_lines(lines.iter().map(String::as_str), &profiles),
+                    metadata_from_lines(
+                        lines.iter().map(String::as_str),
+                        &profiles,
+                        units,
+                        &name,
+                        &mut discarded,
+                    )?,
                 );
             }
             let mut elements = Vec::new();
@@ -1232,21 +1256,19 @@ impl State {
             }
             cells.push((name, [0i16; 12], elements));
         }
-        let unit = self.unit;
         let header = LibraryHeader {
             version: 600,
             name: "LIB".into(),
             timestamps: [0; 12],
-            units: Units {
-                db_in_user: decimal_unit(1.0 / unit),
-                db_in_meters: decimal_unit(1e-6 / unit),
-            },
+            units,
             reflibs: None,
             fonts: None,
             attrtable: None,
             generations: None,
         };
-        Ok(assemble(header, metadata, cells)?)
+        let mut library = assemble(header, metadata, cells)?;
+        library.discarded_origins = discarded;
+        Ok(library)
     }
 
     fn convert(&self, element: &RawElement, out: &mut Vec<Element>) -> Result<()> {
@@ -1330,12 +1352,11 @@ impl State {
                         ring.push(first);
                     }
                     Element::Boundary(Boundary {
-                        exact: None,
                         elflags: None,
                         plex: None,
                         layer: number(*layer)?,
                         datatype: number(*datatype)?,
-                        xy: shift(&ring)?,
+                        geometry: shift(&ring)?.into(),
                         props: props.clone(),
                     })
                 }

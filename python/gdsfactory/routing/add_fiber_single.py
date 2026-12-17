@@ -42,6 +42,8 @@ def _fiber_single_first(
 ) -> gf.Component:
     """The first pass of `add_fiber_single`: the component turned a quarter and
     one grating row, routed to `port_names`."""
+    from ._routed_row import add_fiber_single_first
+
     c1 = gf.Component("add_fiber_single_first")
     ref = c1 << component
     ref.rotate(90.0)
@@ -57,7 +59,7 @@ def _fiber_single_first(
         select_ports=select_ports,
         **kwargs,
     )
-    return c1
+    return add_fiber_single_first(c1)
 
 
 @mirrors(

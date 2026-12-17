@@ -81,17 +81,27 @@ __all__ = [
 _GDSF_DIR = os.path.dirname(os.path.abspath(__file__))
 
 #: The context the build runs in, entered once by the outermost cell wrapper
-#:: `(project root, declaring module)`. The declaring module
-#: names the build's **process** - the flavor of a multi-flavor PDK
-#: project - which the project root alone cannot. `None` means no build has
-#: entered one yet.
-_BUILD: contextvars.ContextVar[tuple[str, str | None] | None] = contextvars.ContextVar(
+#: (project root, declaring module, library). All three are selected once:
+#: loading a child module cannot move the build into that module's namespace.
+_Build = tuple[str, str | None, str]
+_BUILD: contextvars.ContextVar[_Build | None] = contextvars.ContextVar(
     "gdsf_build_context", default=None
 )
 
 
+def _factory_origin() -> str:
+    """The same scope for first lookup and transitive cache validation.
+
+    A tech-inheriting design uses its selected library. Without a project
+    technology the generic store may serve several distinct project modules;
+    use the outermost module, not the SDK helper currently executing.
+    """
+    library = current_library()
+    return library if library != "gdsfactory" else current_module() or ""
+
+
 _ContextToken = tuple[
-    contextvars.Token[tuple[str, str | None] | None],
+    contextvars.Token[_Build | None],
     tuple[_gdsf.Session | None, str | None, str | None, str | None] | None,
 ]
 _T = typing.TypeVar("_T")
@@ -212,21 +222,6 @@ def _frame_context() -> tuple[str, str] | None:
     return None
 
 
-def _entered_module_project() -> str | None:
-    """The project of the module a cell currently being built was defined in.
-
-    A fallback for when no frame names a project (a frozen/exec'd caller): the
-    module gdsfactory10 itself records as the calling cell's.
-
-    """
-    from gdsfactory import _gdsf
-
-    module = _gdsf.cell_module()
-    if not module:
-        return None
-    return project_root_of_module(module.split(".")[0])
-
-
 def current_project() -> str:
     """The project the current build resolves names in."""
     entered = _BUILD.get()
@@ -235,7 +230,7 @@ def current_project() -> str:
     frame = _frame_context()
     if frame is not None:
         return frame[0]
-    return _entered_module_project() or gdsf_project()
+    return gdsf_project()
 
 
 def current_module() -> str | None:
@@ -422,7 +417,7 @@ def current_library() -> str:
 
     entered = _BUILD.get()
     if entered is not None:
-        return _store_library_for_module(entered[1])
+        return entered[2]
     if _session._ACTIVE_LIBRARY:
         return _session._ACTIVE_LIBRARY
     module = current_module()
@@ -437,13 +432,17 @@ def enter(module_name: str | None = None) -> _ContextToken | None:
     from gdsfactory import _session
 
     root = project_root_of_module(module_name) if module_name else current_project()
-    build_token = _BUILD.set((root, module_name))
+    library_id = _store_library_for_module(module_name)
+    build_token = _BUILD.set((root, module_name, library_id))
     store_token = None
-    if module_name:
-        library_id = _store_library_for_module(module_name)
-        ws_root = _active_workspace_project_root()
-        if ws_root:
-            store_token = _session._activate_library_store(library_id, ws_root)
+    try:
+        if module_name:
+            ws_root = _active_workspace_project_root()
+            if ws_root:
+                store_token = _session._activate_library_store(library_id, ws_root)
+    except BaseException:
+        _BUILD.reset(build_token)
+        raise
     return (build_token, store_token)
 
 
@@ -465,7 +464,7 @@ def enter_library(library: str, *, switch_store: bool = True) -> _ContextToken:
     root = (
         project_root_of_module(library) if library != "gdsfactory" else gdsf_project()
     )
-    build_token = _BUILD.set((root, library))
+    build_token = _BUILD.set((root, library, library))
     store_token = None
     if switch_store:
         ws_root = _active_workspace_project_root()
@@ -1210,7 +1209,7 @@ def _register_provider() -> None:
     """
     from gdsfactory import _gdsf
 
-    _gdsf.set_context_provider(context_id)
+    _gdsf.set_context_provider(context_id, _factory_origin)
 
 
 _register_provider()

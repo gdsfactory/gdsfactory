@@ -163,8 +163,8 @@ def _run() -> None:
     # A port's inline profile is an identity, so its band extents stay in
     # database units: 0.5 µm is -250..250 nm.
     assert _port_specs(first) == [
-        ("o1", "gdsf.builtin.cross_section(bands=((1, 0, -250, 250)), name=box)"),
-        ("o2", "gdsf.builtin.cross_section(bands=((1, 0, -250, 250)), name=box)"),
+        ("o1", "box"),
+        ("o2", "box"),
     ]
     assert demo_straight(length=3.0).key != first.key
 
@@ -462,7 +462,7 @@ def test_compose_circuit_builds_in_the_placing_projects_context(
     (package / "runner.py").write_text(
         "import json, os, gdsfactory\n"
         "def compose(root):\n"
-        "    circuit = {'gdsf': 'circuit', 'instances': [{'name': 'p1',"
+        "    circuit = {'gdsf': 'circuit', 'schema_version': 1, 'instances': [{'name': 'p1',"
         " 'definition': 'layered.cells.pair', 'params': {'length': 10.0}}], 'nets': []}\n"
         "    open(os.path.join(root, 'probe.json'), 'w').write(json.dumps(circuit))\n"
         "    from gdsfactory._context import compose_context\n"
@@ -588,7 +588,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
         "gdsfactory.open_store(sys.argv[3])\n"
         "import libpkg.cells\n"
         "from hostpkg.cells import chip\n"
-        "component = chip()\n"
+        "component = chip().copy()\n"
         "component.flatten()\n"
         "print(sorted(component.layers()))\n"
     )
@@ -811,7 +811,7 @@ def test_a_composed_circuit_keeps_its_instance_ports(tmp_path: pathlib.Path) -> 
         "gdsfactory.open_store(sys.argv[2])\n"
         "gdsfactory.realize(root, sys.argv[2], 'layered.cells.wire', {'length': 10.0})\n"
         "placement = lambda x: {'origin': [x, 0], 'strans': None}\n"
-        "circuit = {'gdsf': 'circuit', 'interface': [],"
+        "circuit = {'gdsf': 'circuit', 'schema_version': 1, 'interface': [],"
         " 'instances': [{'name': 'a', 'definition': 'layered.cells.wire',"
         " 'params': {'length': 10.0}, 'layout': placement(0)}, {'name': 'b',"
         " 'definition': 'layered.cells.wire', 'params': {'length': 10.0},"
@@ -1370,7 +1370,7 @@ def test_a_materializer_declared_before_its_cross_section_still_resolves_it(
         "import order_pkg\n"
         "from order_pkg.cells import straight\n"
         "c = straight(cross_section='strip', length=10.0)\n"
-        "print('RESULT', c.ports[0].cross_section.port_reference()['definition'])\n"
+        "print('RESULT', c.ports[0].cross_section_origin.split('$')[0])\n"
     )
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True
@@ -1512,10 +1512,14 @@ def test_info_and_settings() -> None:
         "polarization": "te",
         "simulation_settings": {"grid": 20, "wavelengths": [1.5, 1.55]},
     }
-    component.info["simulation_settings"]["grid"] = 30
-    assert component.info["simulation_settings"]["grid"] == 30
-    component.info.update({"extra": [1, 2, 3]})
-    assert component.info["extra"] == [1, 2, 3]
+    with pytest.raises(ValueError, match="copy"):
+        component.info["simulation_settings"]["grid"] = 30
+    editable = component.copy()
+    editable.info["simulation_settings"]["grid"] = 30
+    assert editable.info["simulation_settings"]["grid"] == 30
+    editable.info.update({"extra": [1, 2, 3]})
+    assert editable.info["extra"] == [1, 2, 3]
+    assert component.info["simulation_settings"]["grid"] == 20
 
     # A store hit carries the `info` that was stored: the in-memory mutation
     # above is not published, so a later consumer sees the build's value.
@@ -1771,8 +1775,8 @@ def test_cross_section() -> None:
     # One polygon per band, and a core port at each end.
     assert component.element_count() == 2
     assert _port_specs(component) == [
-        ("o1", "demo.demo_strip(width=0.5)"),
-        ("o2", "demo.demo_strip(width=0.5)"),
+        ("o1", "demo.demo_strip"),
+        ("o2", "demo.demo_strip"),
     ]
 
 
@@ -1803,8 +1807,8 @@ def test_extrude_extra_ports() -> None:
     # The core group's ports name the profile; each extra band's names a
     # built-in rect, offset to the band's own centre and facing along the path.
     assert _port_specs(component) == [
-        ("o1", "demo.doped(width=0.5)"),
-        ("o2", "demo.doped(width=0.5)"),
+        ("o1", "demo.doped"),
+        ("o2", "demo.doped"),
         ("e1_top", "gdsf.builtin.rect(datatype=0, layer=2, width=1000)"),
         ("e2_top", "gdsf.builtin.rect(datatype=0, layer=2, width=1000)"),
         ("e1_bot", "gdsf.builtin.rect(datatype=0, layer=2, width=1000)"),
@@ -1849,22 +1853,25 @@ def test_reference_parameter() -> None:
     assert stored is not None
     assert dict(stored[1]) == {"length": "float", "xs": "cross_section"}
     assert _port_specs(default) == [
-        ("o1", "refs.demo_strip(width=0.5)"),
-        ("o2", "refs.demo_strip(width=0.5)"),
+        ("o1", "refs.demo_strip"),
+        ("o2", "refs.demo_strip"),
     ]
-    # `extrude` sets the cross-section reference on the ports it emits.
-    assert default.port_cross_sections() == [
-        {
+    # Physical descriptors are standalone. Inspect the origin separately.
+    for port, descriptor in zip(
+        default.ports, default.port_cross_sections(), strict=True
+    ):
+        assert descriptor == {
             "kind": "cross_section",
-            "definition": "refs.demo_strip",
-            "params": {"width": 0.5},
-        },
-        {
-            "kind": "cross_section",
-            "definition": "refs.demo_strip",
-            "params": {"width": 0.5},
-        },
-    ]
+            "definition": "gdsf.builtin.cross_section",
+            "params": {
+                "bands": ((1, 0, -250, 250),),
+                "name": "refs.demo_strip",
+                "origin": port.cross_section_origin,
+            },
+        }
+        record = gf._store().profile_origin(port)
+        assert record is not None
+        assert record["call"] == refs_xs(width=0.5).reference
     # A boundary-form reference dict (what `realize` passes as JSON) is
     # rehydrated into the object before the body runs.
     from_dict = waveguide(
@@ -1880,7 +1887,8 @@ def test_reference_parameter() -> None:
     # A different bound profile is a different parameter, so a different cell.
     narrower = waveguide(length=1.0, xs=refs_xs(width=0.3))
     assert narrower.key != default.key
-    assert narrower.ports[0].cross_section_name == "refs.demo_strip(width=0.3)"
+    assert narrower.ports[0].cross_section_name == "refs.demo_strip"
+    assert narrower.ports[0].width == pytest.approx(0.3)
 
 
 def test_cross_section_change_moves_the_dependent_key() -> None:
@@ -2011,7 +2019,7 @@ def test_a_layer_is_a_pair() -> None:
     component = gf.Component("pair_test")
     component.add_port("o1", 0, 0, 180, anonymous)
     assert _port_specs(component) == [
-        ("o1", "gdsf.builtin.cross_section(bands=((3, 7, -100, 100)), name=anon)"),
+        ("o1", "anon"),
     ]
     assert component.ports["o1"].cross_section == anonymous
 
@@ -2089,8 +2097,8 @@ def test_materialize_polygons() -> None:
 
     assert component.element_count() == 1
     assert _port_specs(component) == [
-        ("o1", "route.demo_strip(width=0.5)"),
-        ("o2", "route.demo_strip(width=0.5)"),
+        ("o1", "route.demo_strip"),
+        ("o2", "route.demo_strip"),
     ]
 
 

@@ -1,5 +1,6 @@
 info:
   length: 31.415
+  radius: 10
 name: bend_circular180_R10_A180_N0_CSstrip
 settings:
   angle: 180

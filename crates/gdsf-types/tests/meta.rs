@@ -9,12 +9,11 @@ use gdsf_types::{
 
 fn boundary() -> Element {
     Element::Boundary(Boundary {
-        exact: None,
         elflags: None,
         plex: None,
         layer: 1,
         datatype: 0,
-        xy: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0],
+        geometry: vec![0, 0, 1, 0, 1, 1, 0, 1, 0, 0].into(),
         props: Vec::new(),
     })
 }
@@ -208,6 +207,69 @@ fn property_values(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
+fn context_properties_have_distinct_attributes_on_one_reference() {
+    use gdsii::parser::{GdsEvent, GdsParser};
+
+    let mut child = cell(0, "child", vec![boundary()]);
+    child.info.insert("length".into(), InfoValue::Float(2.0));
+    let fixture = include_bytes!("fixtures/gdsfactory9_two_ports.gds");
+    let imported = ingest(fixture).unwrap();
+    child.ports = imported
+        .cells()
+        .iter()
+        .find(|c| c.name == "two_ports")
+        .unwrap()
+        .ports
+        .clone();
+    let mut sibling = child.clone();
+    sibling.name = "sibling".to_owned();
+    sibling.id = CellId::new(1);
+    let library = Library::from_cells(
+        "lib".to_owned(),
+        0,
+        [0; 12],
+        Units::default(),
+        vec![child, sibling],
+    )
+    .unwrap();
+    let options = GdsWriteOptions {
+        settings: std::collections::BTreeMap::from([("child".to_owned(), Params::new())]),
+        ..GdsWriteOptions::default()
+    };
+    let bytes = to_gds_with_options(&library, &options).unwrap();
+
+    // Readers key properties by attribute. Our own ingest iterates all
+    // records, so a native round trip alone would miss an overwrite.
+    // Attributes are local to one element, not the whole context. Layout
+    // declarations may also be present on a separate boundary.
+    let mut attributes = std::collections::BTreeMap::new();
+    let mut reference = None;
+    for event in GdsParser::new(&bytes) {
+        match event.unwrap() {
+            GdsEvent::Element(gdsii::parser::Element::Sref(s)) => {
+                assert!(attributes
+                    .insert(s.sname, std::collections::BTreeSet::new())
+                    .is_none());
+                reference = attributes.get_mut(s.sname);
+            }
+            GdsEvent::Property(property) => {
+                if let Some(seen) = reference.as_mut() {
+                    assert!(
+                        seen.insert(property.attr),
+                        "duplicate attribute {}",
+                        property.attr
+                    );
+                }
+            }
+            _ => reference = None,
+        }
+    }
+    assert_eq!(attributes.len(), 2);
+    assert_eq!(attributes["child"].len(), 4);
+    assert_eq!(attributes["sibling"].len(), 3);
+}
+
+#[test]
 fn to_gds_writes_cell_settings() {
     let mut params = Params::new();
     params.set("width", ParamValue::Float(2.0));
@@ -240,6 +302,40 @@ fn to_gds_writes_cell_settings() {
 }
 
 #[test]
+fn both_stream_formats_keep_port_properties() {
+    use gdsf_types::{from_oasis, to_oasis, PortDomain};
+
+    let mut child = cell(0, "sensor", vec![boundary()]);
+    let port = Port {
+        name: "probe".to_owned(),
+        position: [1000, 2000],
+        exact: None,
+        angle: 45.0,
+        cross_section: gdsf_types::Profile::rectangle(3, 1, 800),
+        domain: PortDomain::Electrical,
+        info: [
+            ("port_type".into(), "sense".into()),
+            ("gdsf:angle".into(), "note".into()),
+            (
+                "probe's label".into(),
+                InfoValue::List(vec![InfoValue::Float(1.25), "μm".into(), true.into()]),
+            ),
+        ]
+        .into(),
+        mirror: true,
+    };
+    child.ports.push(port.clone());
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![child]).unwrap();
+    for read in [
+        ingest(&to_gds(&library).unwrap()).unwrap(),
+        from_oasis(&to_oasis(&library).unwrap()).unwrap(),
+    ] {
+        assert_eq!(read.cells()[0].ports, std::slice::from_ref(&port));
+    }
+}
+
+#[test]
 fn to_gds_writes_ports() {
     let mut child = cell(0, "child", vec![boundary()]);
     child.ports = vec![Port {
@@ -247,7 +343,7 @@ fn to_gds_writes_ports() {
         position: [0, 100],
         exact: None,
         angle: 180.0,
-        cross_section: Reference::builtin(1, 5, 500),
+        cross_section: gdsf_types::Profile::rectangle(1, 5, 500),
         domain: Default::default(),
         info: Default::default(),
         mirror: false,
@@ -265,7 +361,183 @@ fn to_gds_writes_ports() {
     assert_eq!(child.ports[0].name, "o1");
     assert_eq!(child.ports[0].position, [0, 100]);
     assert_eq!(child.ports[0].angle, 180.0);
-    assert_eq!(child.ports[0].cross_section, Reference::builtin(1, 5, 500));
+    assert_eq!(
+        child.ports[0].cross_section,
+        gdsf_types::Profile::rectangle(1, 5, 500)
+    );
+}
+
+#[test]
+fn complex_transforms_use_microns_and_preserve_fractional_angles() {
+    let units = Units {
+        db_in_meters: 2e-9,
+        db_in_user: 0.002,
+    };
+    let mut tile = cell(0, "rotated", vec![boundary()]);
+    tile.ports.push(Port {
+        name: "tip".to_owned(),
+        position: [2000, -125],
+        exact: None,
+        angle: 90.25,
+        cross_section: gdsf_types::Profile::rectangle(1, 5, 500),
+        domain: Default::default(),
+        info: Default::default(),
+        mirror: false,
+    });
+    let library = Library::from_cells("lib".to_owned(), 0, [0; 12], units, vec![tile]).unwrap();
+    let gds = to_gds(&library).unwrap();
+    let oas = gdsf_types::to_oasis(&library).unwrap();
+    for bytes in [&gds, &oas] {
+        assert!(String::from_utf8_lossy(bytes).contains("[dcplxtrans:r90.25 *1 4,-0.25]"));
+    }
+    for read in [ingest(&gds).unwrap(), gdsf_types::from_oasis(&oas).unwrap()] {
+        let port = &read.cells()[0].ports[0];
+        assert_eq!(port.position, [2000, -125]);
+        assert_eq!(port.angle, 90.25);
+    }
+}
+
+#[test]
+fn reflected_ports_use_the_mirror_axis_not_the_rotation_angle() {
+    for (key, transform, angle) in [
+        ("trans", "[trans:m0 4000,-250]", 0.0),
+        ("trans", "[trans:m45 4000,-250]", 90.0),
+        ("trans", "[trans:m135 4000,-250]", 270.0),
+        ("dcplx_trans", "[dcplxtrans:m38.125 *1 4,-0.25]", 76.25),
+    ] {
+        let line =
+            format!("META('p')={{'name'=>'in','cross_section'=>'strip','{key}'=>{transform}}}");
+        let value = parse_property(&line).unwrap().1;
+        let mut profiles = gdsf_types::ForeignProfiles::default();
+        for entry in [
+            "META('kfactory:layer_enclosure:e')={'main_layer'=>[layer:1/0]}",
+            "META('kfactory:cross_section:strip')={'layer_enclosure'=>'e','width'=>#500}",
+        ] {
+            let (k, v) = parse_property(entry).unwrap();
+            profiles.add(&k, &v);
+        }
+        let port = gdsf_types::port_from_meta_in(&value, &profiles).unwrap();
+        assert_eq!(port.position, [4000, -250]);
+        assert_eq!(port.angle, angle);
+        assert!(port.mirror);
+        let encoded = gdsf_types::port_to_meta(&port);
+        assert!(gdsf_types::serialize_property("p", &encoded).contains(transform));
+    }
+}
+
+#[test]
+fn foreign_complex_transforms_do_not_require_native_metadata() {
+    let value =
+        parse_property("META('p')={'name'=>'in','cross_section'=>'strip','dcplx_trans'=>[dcplxtrans:r30.25 *1 4,-0.25]}")
+            .unwrap()
+            .1;
+    let mut profiles = gdsf_types::ForeignProfiles::default();
+    for entry in [
+        "META('kfactory:layer_enclosure:e')={'main_layer'=>[layer:1/0]}",
+        "META('kfactory:cross_section:strip')={'layer_enclosure'=>'e','width'=>#500}",
+    ] {
+        let (k, v) = parse_property(entry).unwrap();
+        profiles.add(&k, &v);
+    }
+    let port = gdsf_types::port_from_meta_in(&value, &profiles).unwrap();
+    assert_eq!(port.position, [4000, -250]);
+    assert_eq!(port.angle, 30.25);
+}
+
+#[test]
+fn declare_only_representable_inline_profiles() {
+    use gdsf_types::{Band, CrossSection};
+    let mut tile = cell(0, "tile", vec![boundary()]);
+    for (i, bands) in [
+        vec![Band::new(7, 3, -250, 250)],
+        vec![Band::new(7, 3, -400, 400)],
+        vec![Band::new(7, 3, -200, 300)],
+        vec![Band::new(7, 3, -300, 300), Band::new(8, 0, -600, 600)],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let xs = CrossSection::new("line", bands);
+        tile.ports.push(Port {
+            name: format!("p{i}"),
+            position: [0, 0],
+            exact: None,
+            angle: 0.0,
+            cross_section: gdsf_types::Profile::new(xs.clone(), xs.name.clone(), None).unwrap(),
+            domain: Default::default(),
+            info: Default::default(),
+            mirror: false,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![tile]).unwrap();
+    for bytes in [
+        to_gds(&library).unwrap(),
+        gdsf_types::to_oasis(&library).unwrap(),
+    ] {
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(text.matches("kfactory:cross_section:").count(), 2);
+        for width in [500, 800] {
+            let key = format!("gdsf_L7_D3_W{width}");
+            assert!(text.contains(&format!("kfactory:cross_section:{key}")));
+            assert_eq!(
+                text.matches(&format!("'cross_section'=>'{key}'")).count(),
+                1
+            );
+        }
+    }
+}
+
+#[test]
+fn exported_port_profile_names_have_layout_declarations() {
+    let mut tile = cell(0, "tile", vec![boundary()]);
+    for (name, width) in [("a", 500), ("b", 700), ("c", 500)] {
+        tile.ports.push(Port {
+            name: name.to_owned(),
+            position: [0, 0],
+            exact: None,
+            angle: 0.0,
+            cross_section: gdsf_types::Profile::rectangle(1, 5, width),
+            domain: Default::default(),
+            info: Default::default(),
+            mirror: false,
+        });
+    }
+    let library =
+        Library::from_cells("lib".to_owned(), 0, [0; 12], Units::default(), vec![tile]).unwrap();
+
+    check_profile_declarations(&to_gds(&library).unwrap());
+    check_profile_declarations(&gdsf_types::to_oasis(&library).unwrap());
+
+    let options = GdsWriteOptions {
+        metadata: false,
+        ..Default::default()
+    };
+    for bytes in [
+        to_gds_with_options(&library, &options).unwrap(),
+        gdsf_types::to_oasis_with_options(&library, &options).unwrap(),
+    ] {
+        assert!(!String::from_utf8_lossy(&bytes).contains("kfactory:"));
+    }
+}
+
+fn check_profile_declarations(bytes: &[u8]) {
+    let text = String::from_utf8_lossy(bytes);
+    assert_eq!(text.matches("kfactory:layer_enclosure:").count(), 1);
+    assert!(text.contains("'main_layer'=>[layer:1/5]"));
+    assert_eq!(text.matches("kfactory:cross_section:").count(), 2);
+    for (width, uses) in [(500, 2), (700, 1)] {
+        let profile = format!("gdsf_L1_D5_W{width}");
+        assert!(text.contains(&format!("kfactory:cross_section:{profile}")));
+        assert!(text.contains(&format!(
+            "'layer_enclosure'=>'gdsf_L1_D5','width'=>#{width}"
+        )));
+        assert_eq!(
+            text.matches(&format!("'cross_section'=>'{profile}'"))
+                .count(),
+            uses
+        );
+    }
 }
 
 /// A GDS written by gdsfactory 9.51 (`fixtures/gdsfactory9_two_ports.gds`):
@@ -290,6 +562,6 @@ fn a_gdsfactory_port_reads_its_layer_and_width() {
             .cross_section
             .clone()
     };
-    assert_eq!(profile("o1"), Reference::builtin(2, 0, 500));
-    assert_eq!(profile("e1"), Reference::builtin(49, 0, 2000));
+    assert_eq!(profile("o1"), gdsf_types::Profile::rectangle(2, 0, 500));
+    assert_eq!(profile("e1"), gdsf_types::Profile::rectangle(49, 0, 2000));
 }
