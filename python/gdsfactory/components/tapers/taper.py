@@ -27,7 +27,7 @@ def taper(
     port_types: tuple[str, str] = ("optical", "optical"),
     with_bbox: bool = True,
 ) -> gf.Component:
-    """Linear taper, which tapers only the main cross section section.
+    """Linear taper with a physical cross-section at each end.
 
     Args:
         length: taper length.
@@ -43,8 +43,8 @@ def taper(
 
     Notes:
         A linear taper from `width1` to `width2` (0 means `width1`), on the core
-        layer of `cross_section` (or `layer`). The profile's other bands follow the
-        core, keeping their distance from its edges. As gdsfactory9's, a given
+        layer of `cross_section` (or `layer`). Bands spanning the spine grow or
+        shrink with the core; side bands stay fixed. As gdsfactory9's, a given
         `width2` is snapped to the 2x grid (`snap_to_grid2x`) and a given `port`
         supplies `width1`. `with_bbox` is accepted but has no effect: gdsfactory10's
         profiles carry no bounding-box sections, so there is nothing to draw (and
@@ -121,7 +121,7 @@ def taper_strip_to_ridge(
         cross_section=cross_section,
         use_slab_port=use_slab_port,
         slab_port_layer=slab_port_layer,
-        taper="taper",
+        taper=gf.c.taper,
     )
 
 
@@ -226,7 +226,7 @@ def taper_terminator(
         width1=width1,
         width2=width2,
         cross_section=cross_section,
-        taper="taper",
+        taper=gf.c.taper,
     )
 
 
@@ -295,7 +295,7 @@ def taper_electrical(
         width1=width1,
         width2=width2,
         cross_section=cross_section,
-        taper="taper",
+        taper=gf.c.taper,
     )
 
 

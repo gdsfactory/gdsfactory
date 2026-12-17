@@ -571,13 +571,8 @@ def extrude(
             simplify = {
                 index: float(simplify) for index in range(len(cross_section.bands()))
             }
-    # A `width_function`/`offset_function` makes the profile vary along the path:
-    # every point gets its own band edges, and each end port reports the profile
-    # that end was swept at (gdsfactory's `path.extrude`). The end profile is
-    # an inline value: rebuilding it as a generic factory call would silently
-    # move its core to band zero and drop its radius and simplification rules.
+    # The native sweep derives the port faces from the same edge samples.
     band_offsets = None
-    profiles = None
     if width_function or offset_function:
         import numpy as np
 
@@ -619,22 +614,6 @@ def extrude(
             # Keep constant bands eligible for their own inset spine.
             if index in sampled
         }
-        profiles = []
-        for start in (True, False):
-            at = tuple(
-                (layer, float(near[0 if start else -1]), float(far[0 if start else -1]))
-                for (layer, _, _), (_, near, far) in zip(sections, edges)
-            )
-            profile = _gdsf.CrossSection(
-                cross_section.name,
-                list(at),
-                cross_section.core_bands,
-                cross_section.radius_min,
-                domain=cross_section.domain,
-                simplify=list(cross_section.simplify) or None,
-            )
-            profiles.append(profile)
-        profiles = (profiles[0], profiles[1])
     _extrude(
         component,
         cross_section,
@@ -648,7 +627,6 @@ def extrude(
         # tangent enough to matter.
         exact=p.points if insets else None,
         band_offsets=band_offsets,
-        profiles=profiles,
         port_types=port_types or None,
     )
     return component

@@ -186,7 +186,22 @@ sweep reports.
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
 - `compass` snaps its `size` and `taper` a given `width2` to the 2x grid
   (`snap_to_grid2x`), as gdsfactory's do, so a half-dbu size or width lands on
-  an even edge.
+  an even edge. Taper layer and width selection uses the first designated
+  core, including automatic width transitions. The linear taper draws
+  from both port profiles in band order. The primary and other bands
+  spanning the spine resize by the same number of project grid steps;
+  side bands stay fixed. Positive offsets are right of the spine, and
+  an asymmetric input is mirrored, just as for a straight. A layer
+  override changes only the primary. Both faces retain core indices,
+  radius, domain and simplification; only an unchanged profile keeps
+  its factory origin. The electrical wrapper and other built-in taper
+  dependencies use the SDK callable.
+- A transition label selects a factory, not a physical profile. Both
+  automatic helpers pass the target stack to the resolved SDK width
+  taper, whether named or supplied directly, and check its far profile
+  before placement (including a width rounded by the 2x grid).
+  `auto_taper_to_cross_section` calls custom transitions with just the
+  widths, including a project factory named `taper`.
 - `rectangle(port_type=…)` stamps the compass ports' type (a string profile
   reaches `compass`, not a post-hoc set), adds the ports only when `port_type`
   is truthy, and creates the `pad` pin only for an electrical rectangle, as
@@ -728,7 +743,10 @@ Path width and offset functions are sampled by fractional distance along
 the input polyline. The low-level `band_offsets` maps a band to two edge
 sequences in microns; an invalid index or a length other than the input
 point count raises `ValueError` before drawing. Consecutive points that
-snap together do not turn a varying band into a constant one.
+snap together do not turn a varying band into a constant one. The
+native sweep derives each port profile from those same end samples for
+both direct calls and Path functions; Python does not synthesize a second
+description of the faces.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`

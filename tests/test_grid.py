@@ -57,6 +57,23 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_taper_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+xs = gf.CrossSection("stack", [((70,2),-2,2), ((42,0),-.5,.5)], [1], domain="optical")
+c = gf.c.taper(width1=0.502, width2=0.506, cross_section=xs)
+assert c["o1"].width == 0.502
+assert c["o2"].width == 0.508
+for p in c.ports:
+    for layer, lo, hi in p.cross_section.bands():
+        assert {y for x,y in c.polygons(layer)[0] if x == p.x} == {-lo, -hi}
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_kdb_geometry_uses_project_grid(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.002)
     result = _run(
