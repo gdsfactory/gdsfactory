@@ -689,8 +689,14 @@ their core-band extents at the **narrowest** core; otherwise it is `None`.
 
 The free [`extrude`]`(path, cross_section, ports, extra_ports, simplify)` sweeps a profile
 along a polyline of database-unit points: one boundary polygon per band (a
-mitered offset of the path between `min` and `max`, on the band's own `(layer,
-datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
+mitered offset on the band's own `(layer, datatype)`). The sweep, not the
+stored band, requires an integer centre and an even span. For an odd span,
+the lower edge moves down one DBU: the midpoint tie goes to the lower grid
+line, the width tie up. Thus a requested [-250, 251] sweeps as [-251, 251].
+This keeps both edges and the centre on grid for an axis-aligned spine.
+Sampled edges stay fractional until the sweep rounds their centre and
+half-width as a pair. The polygon and both core and auxiliary port faces
+use those realized edges. `ports` names the core group's port at each end (`(start, end)`, or
 `None` to omit); each `extra_ports` entry `(band, start, end)` adds a port on
 that band at each end, offset to the band's centre and naming the built-in rect
 of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifies

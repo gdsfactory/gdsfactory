@@ -57,6 +57,21 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_extrusion_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+xs = gf.cross_section.strip(width=0.502)
+assert xs.width == 0.502
+s = gf.c.straight(cross_section=xs)
+assert s["o1"].width == 0.504
+assert {y for _, y in s.polygons((1, 0))[0]} == {-0.252, 0.252}
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_taper_uses_project_grid(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.002)
     result = _run(

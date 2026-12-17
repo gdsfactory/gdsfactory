@@ -394,6 +394,26 @@ pub fn builtin_profile(reference: &Reference) -> Option<CrossSection> {
     None
 }
 
+// A stored odd span puts the spare DBU on the positive edge. Centre its
+// sweep on the lower neighbouring grid line, so [-250, 251] becomes
+// [-251, 251]. Work on copies: a physical input is not a drawing buffer.
+fn sweep_band(mut band: Band) -> Band {
+    if band.width() % 2 != 0 {
+        band.min = band.min.saturating_sub(1);
+    }
+    band
+}
+
+// Sampled edges can still be fractional DBU. Snap the centre and half
+// width, never the two edges separately. Allow for the round trip from
+// microns when the sum or difference is exactly an odd number of DBU.
+fn sweep_sample(low: f64, high: f64) -> (f64, f64) {
+    let error = f64::EPSILON * (low.abs() + high.abs());
+    let centre = ((low + high) / 2.0 - 0.5 - error).ceil();
+    let half = ((high - low).abs() / 2.0 + error).round();
+    (centre - half, centre + half)
+}
+
 /// Sweeps `cross_section` along `path` (a polyline of database-unit points),
 /// one boundary polygon per band.
 ///
@@ -474,14 +494,18 @@ pub fn extrude(
         if band.width() <= 0 {
             continue;
         }
+        let band = sweep_band(*band);
         let (points, _, _) = path_for(index);
         // A width/offset function gives every point its own edges; without one
         // the band's constant offsets are what sweep.
         let (far_at, near_at) = match band_offsets.iter().find(|(at, _, _)| *at == index) {
-            Some((_, near, far)) => (
-                retained.iter().map(|&i| far[i]).collect(),
-                retained.iter().map(|&i| near[i]).collect(),
-            ),
+            Some((_, near, far)) => retained
+                .iter()
+                .map(|&i| {
+                    let (low, high) = sweep_sample(near[i], far[i]);
+                    (high, low)
+                })
+                .unzip(),
             _ => (
                 vec![f64::from(band.max); points.len()],
                 vec![f64::from(band.min); points.len()],
@@ -527,7 +551,7 @@ pub fn extrude(
         let (spine, a, b) = path_for(cross_section.core_bands[0]);
         let (start_at, start_angle) = band_end(spine, false, 0.0, a);
         let (end_at, end_angle) = band_end(spine, true, 0.0, b);
-        let (mut start_reference, mut end_reference) = if let Some((a, b)) = profiles {
+        let (first, last) = if let Some((a, b)) = profiles {
             (a.clone(), b.clone())
         } else {
             let Ok(profile) =
@@ -539,33 +563,31 @@ pub fn extrude(
         };
         // The same retained samples drive the polygons and the port apertures.
         // A changed face is a derived value, not another call to the factory.
-        if !band_offsets.is_empty() {
-            let face = |base: &crate::Profile, sample: usize| {
-                let mut value = base.value().clone();
-                for (index, near, far) in band_offsets {
-                    let band = value.bands.get_mut(*index)?;
-                    *band = Band::new(
-                        band.layer,
-                        band.datatype,
-                        near[sample].round() as i32,
-                        far[sample].round() as i32,
-                    );
-                }
-                if &value == base.value() {
-                    Some(base.clone())
-                } else {
-                    crate::Profile::new(value, base.label().to_owned(), None).ok()
-                }
-            };
-            let (Some(start), Some(end)) = (
-                face(&start_reference, retained[0]),
-                face(&end_reference, retained[retained.len() - 1]),
-            ) else {
-                return Extrusion::default();
-            };
-            start_reference = start;
-            end_reference = end;
-        }
+        let face = |base: &crate::Profile, sample: usize| {
+            if band_offsets.is_empty() && base.value().bands.iter().all(|b| sweep_band(*b) == *b) {
+                return Some(base.clone());
+            }
+            let mut value = base.value().clone();
+            for band in &mut value.bands {
+                *band = sweep_band(*band);
+            }
+            for (index, near, far) in band_offsets {
+                let band = value.bands.get_mut(*index)?;
+                let (low, high) = sweep_sample(near[sample], far[sample]);
+                *band = Band::new(band.layer, band.datatype, low as i32, high as i32);
+            }
+            if &value == base.value() {
+                Some(base.clone())
+            } else {
+                crate::Profile::new(value, base.label().to_owned(), None).ok()
+            }
+        };
+        let (Some(start_reference), Some(end_reference)) = (
+            face(&first, 0),
+            face(&last, retained.last().copied().unwrap_or(0)),
+        ) else {
+            return Extrusion::default();
+        };
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
@@ -593,6 +615,7 @@ pub fn extrude(
         let Some(band) = cross_section.bands.get(index) else {
             continue;
         };
+        let band = sweep_band(*band);
         let offsets = band_offsets.iter().find(|(i, _, _)| *i == index);
         let face = |end: bool| {
             let (low, high) = if let Some((_, near, far)) = offsets {
@@ -601,7 +624,7 @@ pub fn extrude(
                 } else {
                     retained[0]
                 };
-                (near[i], far[i])
+                sweep_sample(near[i], far[i])
             } else {
                 (f64::from(band.min), f64::from(band.max))
             };
@@ -895,6 +918,38 @@ mod tests {
         assert_eq!(extended[0], [-1., 0.]);
         assert_eq!(extended[1], [10., 0.]);
         assert_eq!(rounded(extended[2]), [21, 11]);
+    }
+
+    #[test]
+    fn odd_widths_snap_on_the_spine_only_at_extrusion() {
+        let requested = Band::new(1, 0, -250, 251);
+        let xs = CrossSection::new("strip", vec![requested]);
+        let path = [[0, 0], [100, 0]];
+        let samples = [(0, vec![-250.5; 2], vec![250.5; 2])];
+        for offsets in [&[][..], &samples[..]] {
+            let result = extrude(
+                &path,
+                &xs,
+                Some(("a", "b")),
+                &[],
+                &[],
+                &[],
+                None,
+                None,
+                offsets,
+                None,
+            );
+            assert_eq!(
+                band_polygon(&result),
+                &[0, -251, 100, -251, 100, 251, 0, 251, 0, -251]
+            );
+            assert_eq!(result.ports.len(), 2);
+            for port in result.ports {
+                assert_eq!(port.cross_section.primary(), Band::new(1, 0, -251, 251));
+                assert!(!port.mirror);
+            }
+        }
+        assert_eq!(xs.core(), Some(requested));
     }
 
     #[test]

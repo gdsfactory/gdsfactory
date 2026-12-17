@@ -3425,7 +3425,7 @@ impl PortView {
     /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        um_f(f64::from(self.inner.cross_section.primary().width()))
+        um(self.inner.cross_section.primary().width())
     }
 
     /// A detached physical value: reading a port cannot execute its producer.
@@ -5253,15 +5253,18 @@ fn extrude<'py>(
                             "band {band}: expected a valid band and one sample per edge per path point"
                         )));
                     }
-                    let near: Vec<f64> = near
-                        .iter()
-                        .map(|value| dbu_of("band offset", *value).map(f64::from))
-                        .collect::<PyResult<Vec<f64>>>()?;
-                    let far: Vec<f64> = far
-                        .iter()
-                        .map(|value| dbu_of("band offset", *value).map(f64::from))
-                        .collect::<PyResult<Vec<f64>>>()?;
-                    Ok((*band, near, far))
+                    // Retain fractional DBU until the sweep sees both edges.
+                    let scale = grid().dbu_per_um();
+                    let samples = |values: &[f64]| {
+                        values
+                            .iter()
+                            .map(|&value| {
+                                dbu_of("band offset", value)?;
+                                Ok(value * scale)
+                            })
+                            .collect::<PyResult<Vec<_>>>()
+                    };
+                    Ok((*band, samples(near)?, samples(far)?))
                 })
                 .collect::<PyResult<Vec<(usize, Vec<f64>, Vec<f64>)>>>()
         })

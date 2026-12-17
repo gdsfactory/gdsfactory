@@ -18,7 +18,11 @@ from hypothesis import strategies as st
 def test_waveguide_setting(width: float) -> None:
     with temporary_kcl("width_snapping") as kcl:
         x = gf.cross_section.cross_section(width=width, kcl=kcl)
-        assert x.width == kcl.to_um(kcl.to_dbu(width / 2) - kcl.to_dbu(-width / 2))
+        span = int(kcl.to_dbu(width))
+        assert x.width == kcl.to_um(span)
+        c = gf.Component()
+        gf.extrude(c, x, [(0, 0), (10, 0)])
+        assert c["o1"].width == kcl.to_um(span + span % 2)
 
 
 def test_settings_different() -> None:

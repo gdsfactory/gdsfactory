@@ -753,6 +753,16 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
+Width-based constructors such as `strip` store the span in project DBU,
+putting an odd spare DBU on the positive side, as `rect` does. Explicit
+band tuples retain their edges. `gf.extrude`, ordinary `Path.extrude` and
+nonzero straights realize even widths about integer local centres. On a
+1 nm grid a 501 nm strip stays 501 nm in the input but draws 502 nm from
+−251 to +251 nm. Its output ports report 502 nm; another sweep of that
+profile does not widen it again. An inferred `route_sharp` also draws a
+centred strip. This does not rewrite imported ports, explicit transition
+faces or independently drawn polygons.
+
 Path width and offset functions are sampled by fractional distance along
 the input polyline. The low-level `band_offsets` maps a band to two edge
 sequences in microns; an invalid index or a length other than the input

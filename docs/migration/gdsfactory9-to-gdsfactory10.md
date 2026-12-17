@@ -190,6 +190,16 @@ cores anywhere: with `[cladding, left, right]`, use `core_bands=(1, 2)`.
 The indices change, but `xs.core`, `xs.cores` and `xs.auxiliary_bands` return
 the same bands.
 
+### Requested and drawn widths
+
+A cross-section can store an odd number of database units (DBU). When
+sweeping a profile, `gf.extrude`, `Path.extrude` and `gf.c.straight`
+round an odd width up by one DBU so both edges and the band centre can
+lie on the grid. On a 1 nm grid, `gf.cross_section.strip(width=0.501)`
+stores 501 nm but draws 502 nm. Use the resulting port’s
+`cross_section` for the next segment if you want the realized dimensions.
+There’s no need to round the input yourself.
+
 ## Netlists and schematics
 
 - **Nets are recorded, not inferred.** `get_netlist` lists a net only for a
