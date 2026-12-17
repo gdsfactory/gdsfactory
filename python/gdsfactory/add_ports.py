@@ -187,11 +187,11 @@ def _edges(
 def _layer_order(layers: Sequence[gt.LayerSpec]) -> list[gt.LayerSpec]:
     """`layers` in the active PDK's layer order, then the rest by number,
     standing in for gdsfactory9's layer indices."""
-    from gdsfactory.pdk import get_active_pdk, get_layer_tuple
+    from gdsfactory.pdk import get_layer_tuple, get_technology
 
     rank = {}
     try:
-        for position, layer in enumerate(get_active_pdk()._layer_map()):
+        for position, layer in enumerate(get_technology()._layer_map()):
             rank.setdefault(get_layer_tuple(layer), position)
     except Exception:  # a PDK without an iterable layer map
         rank = {}

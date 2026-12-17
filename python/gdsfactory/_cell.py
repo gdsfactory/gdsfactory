@@ -493,7 +493,12 @@ def cell(
     # registry) only defers the declaration to the first call: the store
     # must know a cell to build it.
     if register_factory:
-        _ensure_declared(_store())
+        if (session := _gdsf.current_session()) is not None:
+            _ensure_declared(session)
+        else:
+            _gdsf.Session._register_declaration(
+                name, "cell", code_hash, param_specs, source_decl, symbol, list(tags)
+            )
     return wrapper
 
 

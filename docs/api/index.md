@@ -2,7 +2,7 @@
 
 *Generated from `@mirrors` docstrings by `scripts/gen_api_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**275 mirrored callables** across 32 modules — **257 / 275** with runnable browser examples.
+**274 mirrored callables** across 32 modules — **256 / 274** with runnable browser examples.
 
 ## Core & Components
 
@@ -40,7 +40,7 @@
 
 | Module | Callables | With examples |
 | --- | ---: | ---: |
-| [pdk](pdk.md) | 2 | 2 |
+| [pdk](pdk.md) | 1 | 1 |
 | [technology](technology.md) | 5 | 5 |
 | [get_factories](get_factories.md) | 3 | 3 |
 | [get_netlist](get_netlist.md) | 5 | 5 |

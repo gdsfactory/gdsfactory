@@ -9,7 +9,6 @@ import pytest
 )
 def test_add_port_preserves_info() -> None:
     """Component.add_port(port=...) must keep the source port's info (#4554)."""
-    gf.gpdk.PDK.activate()
 
     child = gf.Component()
     child.add_polygon([(0, 0), (1, 0), (1, 1), (0, 1)], layer=(1, 0))

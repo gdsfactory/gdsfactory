@@ -1,5 +1,3 @@
-from collections.abc import Iterator
-
 import gdsfactory as gf
 import pytest
 from gdsfactory.gpdk import LAYER
@@ -21,44 +19,15 @@ def test_get_layer() -> None:
     assert gf.get_layer("WG") == LAYER.WG
 
 
-def _make_pdk() -> gf.Pdk:
-    return gf.Pdk(
-        name="test",
-        layers=LAYER,
-        cross_sections={"strip": gf.cross_section.strip},
-    )
-
-
-def test_pdk_copy() -> None:
-    """Regression test for #4485: copy.copy(pdk) must not raise AttributeError."""
+def test_technology_copy() -> None:
+    """A shallow copy retains immutable data but not factory registries."""
     import copy
 
-    pdk = _make_pdk()
-    pdk_copy = copy.copy(pdk)
-    assert pdk_copy.name == pdk.name
-    assert pdk_copy.cross_sections == pdk.cross_sections
-
-
-@pytest.fixture
-def restore_kcl_state() -> Iterator[None]:
-    from gdsfactory.gpdk import PDK
-
-    original_dbu = gf.kcl.dbu
-    gf.clear_cache()
-    try:
-        yield
-    finally:
-        gf.clear_cache()
-        gf.kcl.dbu = original_dbu
-        PDK.activate(force=True)
-
-
-def _registered_layers() -> set[tuple[int, int]]:
-    layout = gf.kcl.layout
-    return {
-        (layout.get_info(i).layer, layout.get_info(i).datatype)
-        for i in layout.layer_indexes()
-    }
+    technology = gf.Technology(name="test", layers=LAYER)
+    snapshot = copy.copy(technology)
+    assert snapshot.name == technology.name
+    assert snapshot.layers == technology.layers
+    assert not hasattr(snapshot, "cross_sections")
 
 
 def test_get_cross_section_named_profile_rescales_like_factory() -> None:

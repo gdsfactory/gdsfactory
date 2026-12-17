@@ -105,9 +105,9 @@ importing Python is the one thing Rust cannot do:
 - **`import`** — `importlib.import_module(package)`; on failure the check is
   false, `import_error` is the one-line `type: message`, and `import_traceback`
   is the full Python traceback, so the failing file and line is in the report.
-- **`tech`** — `_gdsf.declaration_module(root, <package dir>, "LayerMap")`, then
-  the map it names: `{ module, name, layers, own }`, `own` false for the SDK's
-  `gdsfactory.gpdk`.
+- **`tech`** — resolve the package’s `TECH` through the build resolver.
+  Report `{ module, name, layers, own }` from its declaration and layer map.
+  Only an owner in the package counts as its own technology.
 - **`realize`** — `gdsfactory.realize(root, store, definition, {})`, its cell
   name. `realize_definition` is the definition it built (the one `--realize`
   named, else the package's first pcell), whether it passed or failed; on

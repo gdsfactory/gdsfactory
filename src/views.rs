@@ -32,32 +32,35 @@ pub(crate) fn divergence(py: Python<'_>, message: &str, stacklevel: i32) -> PyRe
 /// gdsfactory's `kcl`: the project's grid, read-only, and
 /// kfactory's `metadata_for`. One object, so `gf.kcl is c.kcl`.
 #[pyclass(module = "gdsfactory", name = "KCLayout", frozen)]
-pub(crate) struct Kcl;
+pub(crate) struct Kcl(Option<super::Units>);
+
+pub(crate) fn bound_kcl(py: Python<'_>, units: super::Units) -> PyResult<Py<Kcl>> {
+    Py::new(py, Kcl(Some(units)))
+}
 
 static KCL: PyOnceLock<Py<Kcl>> = PyOnceLock::new();
 
 /// The one `kcl` object.
 #[pyfunction]
 pub(crate) fn kcl(py: Python<'_>) -> PyResult<Py<Kcl>> {
-    KCL.get_or_try_init(py, || Py::new(py, Kcl))
+    KCL.get_or_try_init(py, || Py::new(py, Kcl(None)))
         .map(|kcl| kcl.clone_ref(py))
 }
 
 #[pymethods]
 impl Kcl {
-    /// The grid in microns per database unit: `[tool.gdsfactory.units] dbu`,
-    /// or the open store's recorded units.
+    /// Micrometres per database unit of this component, or the build for gf.kcl.
     #[getter]
     fn dbu(&self) -> f64 {
-        grid().db_in_user
+        self.0.unwrap_or_else(grid).db_in_user
     }
 
     fn to_dbu(&self, value: f64) -> f64 {
-        value * grid().dbu_per_um()
+        value * self.0.unwrap_or_else(grid).dbu_per_um()
     }
 
     fn to_um(&self, value: f64) -> f64 {
-        value / grid().dbu_per_um()
+        value / self.0.unwrap_or_else(grid).dbu_per_um()
     }
 
     /// kfactory's `kcl.metadata_for(name)`: the decorator
@@ -81,7 +84,7 @@ impl Kcl {
         if name == "dbu" {
             return Err(MigrationError::new_err(
                 "gdsfactory.kcl.dbu is read-only in gdsfactory10; declare the grid as \
-                 [tool.gdsfactory.units] dbu in pyproject.toml",
+                 dbu on gf.Technology",
             ));
         }
         Err(PyAttributeError::new_err(format!(

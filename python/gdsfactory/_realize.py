@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from gdsfactory._fingerprints import _refresh_project
 from gdsfactory._gdsf import CrossSection, leaf_of, module_of
 from gdsfactory._materializer import ConfiguredMaterializer
-from gdsfactory._session import _flush, _store, build, open_store
+from gdsfactory._session import _build_scope, _flush, _store, open_store
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,18 +59,12 @@ def realize(
     if root not in sys.path:
         sys.path.insert(0, root)
     _refresh_project(root)
-    open_store(store)
     module_name, attr = module_of(definition), leaf_of(definition)
     if not module_name:
         raise ValueError(f"definition {definition!r} has no module path")
-    # When no explicit `--library` is supplied, strictly validate that the
-    # target's context is unambiguous.
-    resolved_library = library
-    if resolved_library is None:
-        from gdsfactory import _gdsf
-
-        resolved_library = _gdsf.project_resolve_context(root, definition)
-    with build(library=resolved_library, _switch_store=False):
+    # Resolve from the target before opening (or resetting) the destination.
+    # A packaged dependency may be outside the host's project catalog.
+    with _build_scope(module_name, library=library, destination=store):
         module = importlib.import_module(module_name)
         function = getattr(module, attr, None)
         if function is None:

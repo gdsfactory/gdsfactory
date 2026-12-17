@@ -350,6 +350,8 @@ def test_copy_layers() -> None:
     assert c3.area((1, 0)) == 100, f"{c3.area((1, 0))}"
     assert c3.area((3, 0)) == 100, f"{c3.area((3, 0))}"
     component_ref_cell = gf.Component(base=ref2.cell.base)
+    # Reading this child must still reach its grandchild, not just local shapes.
+    assert component_ref_cell.area((5, 0)) == 100
     assert component_ref_cell.area((1, 0)) == 100, f"{component_ref_cell.area((1, 0))}"
     # gdsfactory10 copies onto the child rather than editing it globally: this child already carried (3, 0) from the non-recursive copy
     # above, so the recursive one adds a second, exactly coincident square —

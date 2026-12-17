@@ -146,8 +146,8 @@ from .kf import DPin as Pin  # gdsfactory's `gf.Pin` is `gf.DPin`, one object
 from .pack import pack
 from .path import Path
 from .pdk import (
-    Pdk,
-    get_active_pdk,
+    Technology,
+    get_technology,
     get_cell,
     get_constant,
     get_cross_section,
@@ -220,7 +220,6 @@ from ._session import (
     _default_store_path as _default_store_path,
     _flush as _flush,
     _frames as _frames,
-    _install_declared_dbu as _install_declared_dbu,
     _observe as _observe,
     _observed as _observed,
     _project_root as _project_root,
@@ -417,7 +416,7 @@ __all__ = [
     "LayerDiff",
     "LayerEnum",
     "Path",
-    "Pdk",
+    "Technology",
     "Pin",
     "ProtoPin",
     "Schematic",
@@ -439,7 +438,7 @@ __all__ = [
     "report",
     "export",
     "functions",
-    "get_active_pdk",
+    "get_technology",
     "get_cell",
     "get_cells",
     "get_constant",
@@ -482,6 +481,8 @@ from . import snap as snap
 # gdsfactory9's `gf.PATH` is its fixed paths; gdsfactory10 has none, so reaching it
 # raises `MigrationError` rather than handing back a stub. `gf.CONF` is the exception — a permissive compatibility namespace
 # imported above ([gdsfactory.config]).
+removed("gdsfactory", "Pdk", "declare TECH = gf.Technology(layers=...) instead")
+removed("gdsfactory", "get_active_pdk", "use gf.get_technology() inside a build")
 removed(
     "gdsfactory",
     "PATH",

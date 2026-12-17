@@ -671,9 +671,9 @@ def plot(
         options["layer_views"] = _json_document(layer_views)
     if layer_stack is None:
         try:
-            from gdsfactory.pdk import get_active_pdk
+            from gdsfactory.pdk import get_technology
 
-            layer_stack = getattr(get_active_pdk(), "layer_stack", None)
+            layer_stack = getattr(get_technology(), "layer_stack", None)
         except Exception:
             layer_stack = None
     if layer_stack is not None:

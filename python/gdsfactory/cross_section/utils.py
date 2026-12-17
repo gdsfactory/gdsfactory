@@ -84,6 +84,16 @@ class _RegisteredCrossSections(Mapping):
         except ValueError as error:
             raise KeyError(str(error)) from error
         factory = _gdsf.factory(qualified, "xsection")
+        if factory is None and "." not in key:
+            # A public preset can be a re-export under a different name.
+            # Admit only registered factories, not arbitrary module attributes.
+            from gdsfactory.cross_section import presets
+
+            exported = vars(presets).get(key)
+            if callable(exported):
+                factory = _gdsf.factory(
+                    f"{exported.__module__}.{exported.__name__}", "xsection"
+                )
         if factory is None:
             raise KeyError(key)
         return factory

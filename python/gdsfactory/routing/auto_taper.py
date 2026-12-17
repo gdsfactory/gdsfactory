@@ -145,7 +145,7 @@ def _auto_taper_cells(
     cross_section: CrossSectionSpec,
     layer_transitions: LayerTransitions | None = None,
 ) -> list[tuple[Port, Component | None]]:
-    from gdsfactory.pdk import get_active_pdk, get_cross_section
+    from gdsfactory.pdk import get_cross_section, get_technology
 
     cross_section = get_cross_section(cross_section)
     layer = cross_section.layer
@@ -153,7 +153,7 @@ def _auto_taper_cells(
     if layer_transitions is None:
         # The active PDK registers its width tapers per routing layer
         # (`{"WG": taper, "M3": taper_electrical}` for the generic PDK).
-        layer_transitions = dict(get_active_pdk().layer_transitions or {})
+        layer_transitions = dict(get_technology().layer_transitions or {})
     else:
         layer_transitions = dict(layer_transitions)
     result = []

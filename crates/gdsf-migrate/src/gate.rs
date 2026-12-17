@@ -128,7 +128,7 @@ pub fn interpreter(root: &Path) -> std::path::PathBuf {
 /// The gate, as one snippet. It answers the same three questions the migration
 /// skill defines, so the tool, the agent and a person grade the same things.
 const SNIPPET: &str = r#"
-import importlib, json, pathlib, sys, traceback
+import importlib, json, sys, traceback
 root, package, store, definition = sys.argv[1:5]
 out = {"import": False}
 try:
@@ -138,21 +138,15 @@ except BaseException as error:
     out["import_error"] = f"{type(error).__name__}: {error}"
     out["import_traceback"] = traceback.format_exc()
 try:
-    from gdsfactory import _gdsf
-    from gdsfactory.technology.layer_map import LayerMap
-    directory = str(pathlib.Path(root) / package)
-    module_name = _gdsf.declaration_module(root, directory, "LayerMap")
-    if module_name:
-        module = importlib.import_module(module_name)
-        maps = [v for v in vars(module).values() if isinstance(v, LayerMap) and getattr(v, "name", "")]
-        if maps:
-            layer_map = maps[0]
-            out["tech"] = {
-                "module": module_name,
-                "name": layer_map.name,
-                "layers": len(layer_map),
-                "own": not module_name.startswith("gdsfactory"),
-            }
+    from gdsfactory._context import _resolve
+    selected = _resolve(package, required=True)
+    layer_map = selected.tech.layers
+    out["tech"] = {
+        "module": selected.declaration,
+        "name": layer_map.name,
+        "layers": len(layer_map),
+        "own": selected.owner == package or selected.owner.startswith(package + "."),
+    }
 except BaseException as error:
     out["tech_error"] = f"{type(error).__name__}: {error}"
 if definition:

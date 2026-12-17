@@ -970,9 +970,16 @@ impl Project {
     ///
     /// Returns [`SdkError::Db`] if a snapshot cannot be started.
     pub fn session(&self) -> Result<Session<'_>, SdkError> {
+        let inner = self.store.read()?;
+        let mut current = self.current();
+        if current.context == ContextId(0) {
+            if let Some(id) = inner.selected_context()? {
+                std::sync::Arc::make_mut(&mut current).context = ContextId(id);
+            }
+        }
         Ok(Session {
-            inner: self.store.read()?,
-            current: self.current(),
+            inner,
+            current,
             build: std::sync::Arc::new(Build::new()),
         })
     }

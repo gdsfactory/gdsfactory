@@ -37,6 +37,7 @@ def _project(tmp_path: pathlib.Path, *flavors: str) -> pathlib.Path:
         (flavor_dir / "layers.py").write_text(
             "from gdsfactory.technology.layer_map import LayerMap\n"
             f"LAYER = LayerMap('{flavor}', WG=(1, 0))\n"
+            "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
         )
     return root
 
@@ -51,16 +52,10 @@ def _register(module_name: str, file: str | pathlib.Path) -> types.ModuleType:
 
 def _clear() -> None:
     """Forget every context cache, so a fresh temp project is seen."""
-    for function in (
-        _context._declaration_module,
-        _context._flavor_structure,
-        _context._flavor_module,
-        _context._flavor_declaration,
-        _context._layers_of_flavor,
-        _context._pdk_of_flavor,
-        _context._declared_contexts,
-    ):
-        function.cache_clear()
+    _context._declared_contexts.cache_clear()
+    for name in list(sys.modules):
+        if name == "pkg" or name.startswith("pkg."):
+            del sys.modules[name]
 
 
 def test_a_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) -> None:
@@ -71,7 +66,9 @@ def test_a_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) -> None:
     _register("pkg.si220.cells.mzi", cells / "mzi.py")
     _clear()
 
-    assert _context._flavor_module("pkg.si220.cells.mzi") == "pkg.si220.layers"
+    assert _context._gdsf.resolve_technology(
+        "pkg.si220.cells.mzi", lambda top: str(root)
+    ) == ("pkg.si220", "pkg.si220.layers")
 
 
 def test_the_other_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) -> None:
@@ -84,7 +81,9 @@ def test_the_other_flavor_resolves_in_its_own_package(tmp_path: pathlib.Path) ->
 
     # The project-wide shallowest map is `pkg.si220.layers` (same depth, broken
     # by module name); the ancestry rule answers `si500` for an `si500` cell.
-    assert _context._flavor_module("pkg.si500.cells.mzi") == "pkg.si500.layers"
+    assert _context._gdsf.resolve_technology(
+        "pkg.si500.cells.mzi", lambda top: str(root)
+    ) == ("pkg.si500", "pkg.si500.layers")
 
 
 def test_a_project_with_one_map_at_the_root_still_resolves(
@@ -93,16 +92,20 @@ def test_a_project_with_one_map_at_the_root_still_resolves(
     root = _project(tmp_path)
     (root / "pkg" / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\nLAYER = LayerMap('pkg', WG=(1, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
     )
     _register("pkg.deep.mzi", root / "pkg" / "deep.py")
     _clear()
 
-    assert _context._flavor_module("pkg.deep.mzi") == "pkg.layers"
+    assert _context._gdsf.resolve_technology("pkg.deep.mzi", lambda top: str(root)) == (
+        "pkg",
+        "pkg.layers",
+    )
 
 
 def test_gdsf_itself_has_no_flavor(tmp_path: pathlib.Path) -> None:
     _clear()
-    assert _context._flavor_module("gdsfactory.components.straight") is None
+    assert _context._resolve("gdsfactory.components.straight").owner == "gdsfactory"
 
 
 def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path: pathlib.Path) -> None:
@@ -119,8 +122,12 @@ def test_a_class_form_layer_map_is_found_by_the_scan(tmp_path: pathlib.Path) -> 
     )
     _clear()
 
-    assert (
-        _context._declaration_module(str(root), str(package), "LayerMap") == "pkg.tech"
+    assert _context._gdsf.resolve_technology("pkg", lambda top: str(root)) is None
+    with (package / "tech.py").open("a") as f:
+        f.write("TECH = Technology(layers=LAYER)\n")
+    assert _context._gdsf.resolve_technology("pkg", lambda top: str(root)) == (
+        "pkg",
+        "pkg.tech",
     )
 
 
@@ -146,7 +153,7 @@ def test_the_process_encoding_is_data_only() -> None:
     encoded = json.dumps(_context._process_data(value), sort_keys=True)
     assert '"a"' in encoded and "0.22" in encoded
     with pytest.raises(TypeError):
-        json.dumps(_context._process_data({"fn": _context._flavor_module}))
+        json.dumps(_context._process_data({"fn": _context._resolve}))
 
 
 def test_two_flavors_of_one_library_call_do_not_collide(
@@ -170,6 +177,7 @@ def test_two_flavors_of_one_library_call_do_not_collide(
         (directory / "layers.py").write_text(
             "from gdsfactory.technology.layer_map import LayerMap\n"
             f"LAYER = LayerMap('{name}', WG={layer!r})\n"
+            "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
         )
         (directory / "cells.py").write_text(
             "import gdsfactory\n\n"
@@ -217,6 +225,7 @@ def _shared_flavor_project(tmp_path: pathlib.Path) -> None:
         (directory / "layers.py").write_text(
             "from gdsfactory.technology.layer_map import LayerMap\n"
             f"LAYER = LayerMap('{flavor}', WG={layer!r})\n"
+            "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
         )
         (directory / "cells.py").write_text(
             "import gdsfactory\n"
@@ -337,6 +346,7 @@ def test_a_library_cells_own_call_does_not_leak_into_a_project(
     (tmp_path / "leakproject" / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\n"
         "LAYER = LayerMap('leakproject', WG=(17, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
     )
     (tmp_path / "leakproject" / "cells.py").write_text(
         "import gdsfactory\n\n"
@@ -378,6 +388,7 @@ def test_a_build_stores_its_process_and_context(
     (directory / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\n"
         "LAYER = LayerMap('a', WG=(1, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
     )
     (directory / "cells.py").write_text(
         "import gdsfactory\n\n"
@@ -397,7 +408,7 @@ def test_a_build_stores_its_process_and_context(
     contexts = gf._store().contexts()
     assert len(contexts) == 1
     id, name, entries = contexts[0]
-    assert name == "pkg"
+    assert name == "pkg.a"
     kinds = dict(entries)
     assert "layer_map" in kinds
     stored = gf._store().process("layer_map", kinds["layer_map"])
@@ -433,6 +444,8 @@ def test_a_flavors_own_stack_and_views_are_stored(
         "LAYER_STACK = LayerStack(layers={'core': LayerLevel("
         "name='core', layer=(1, 0), thickness=0.22, zmin=0.15)})\n"
         "LAYER_VIEWS = LayerViews()\n"
+        "from .layers import LAYER\nfrom gdsfactory import Technology\n"
+        "TECH = Technology(layers=LAYER,layer_stack=LAYER_STACK,layer_views=LAYER_VIEWS)\n"
     )
     (directory / "cells.py").write_text(
         "import gdsfactory\n\n"
@@ -536,12 +549,12 @@ def test_a_map_is_found_through_a_hyphenated_name(
     (tmp_path / "my_pdk" / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\n"
         "LAYER = LayerMap('my_pdk', MYWG=(7, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     _clear()
     _context._package_of.cache_clear()
-    _context._layers_of.cache_clear()
-    layers = _context._layers_of(str(tmp_path))
+    layers = _context._resolve(_context._package_of(str(tmp_path))).tech._layer_map()
     assert layers["MYWG"] == (7, 0)
 
 
@@ -564,6 +577,7 @@ def test_cached_ports_resolve_profiles_in_the_build_context(
     (package / "layers.py").write_text(
         "from gdsfactory.technology.layer_map import LayerMap\n"
         "LAYER = LayerMap('cachedprofiles', WG=(17, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
     )
     (package / "cells.py").write_text(
         textwrap.dedent("""\

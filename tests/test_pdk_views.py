@@ -1,9 +1,4 @@
-"""`Pdk.cells`/`Pdk.cross_sections` are views over the store.
-
-A view is **correct by construction**: it asks the store on every access, so a
-declaration made after the Pdk was built is visible without anything being
-refreshed, and a Pdk bound to a prefix sees that prefix's declarations and no
-other project's.
+"""Factory discovery is owned by the store, not the process.
 
 Every test declares through a **fresh** module (a unique name per call): Python
 caches an imported module, so declaring twice under one name would declare once.
@@ -14,12 +9,13 @@ from __future__ import annotations
 
 import importlib
 import itertools
+import os
 import pathlib
 import sys
 import tempfile
 
 import gdsfactory as gf
-from gdsfactory.pdk import Pdk
+import pytest
 
 #: One module name per `declare`, so each call really declares.
 _counter = itertools.count()
@@ -78,100 +74,88 @@ def qualified(module: str, leaf: str) -> str:
     return f"{module}.cells.{leaf}"
 
 
-def test_a_view_is_the_stores_declarations() -> None:
-    """The view is the store's list of that kind, under that prefix."""
+def declarations(prefix: str = "", kind: str = "cell") -> set[str]:
+    return {
+        name
+        for name, k in gf.definitions()
+        if k == kind and (not prefix or name.startswith(prefix + "."))
+    }
+
+
+def test_the_stores_declarations() -> None:
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     module = declare(tmp)
-    pdk = Pdk(name=module, prefix=module)
-    assert set(pdk.cells) == {qualified(module, "probe")}
-    assert set(pdk.cross_sections) == {
+    assert declarations(module) == {qualified(module, "probe")}
+    assert declarations(module, "xsection") == {
         qualified(module, "probe_profile"),
         qualified(module, "probe_outer"),
     }
-    assert len(pdk.cells) == 1 and module in repr(pdk)
 
 
-def test_a_view_is_current_without_being_refreshed() -> None:
-    """A declaration made *after* the Pdk was built is visible at once.
-
-    This is the point of a view over a snapshot: nothing has to notice, and
-    nothing can be left behind. It holds because the store's own listing carries
-    the declarations this process has staged and not yet written.
-    """
+def test_a_declaration_is_current_without_being_refreshed() -> None:
     tmp = tempfile.mkdtemp()
     store_in(tmp)
-    empty = Pdk(name="nothing.is.declared.here", prefix="nothing")
-    assert set(empty.cells) == set()
-    module = f"probe_pkg_{next(_counter)}"  # the Pdk is built before it exists
-    pdk = Pdk(name=module, prefix=module)
-    assert set(pdk.cells) == set()
+    module = f"probe_pkg_{next(_counter)}"
+    assert not declarations(module)
     package = pathlib.Path(tmp) / module
     package.mkdir()
     (package / "__init__.py").write_text("")
     (package / "cells.py").write_text(SOURCE)
-    if tmp not in sys.path:
-        sys.path.insert(0, tmp)
+    sys.path.insert(0, tmp)
     importlib.import_module(f"{module}.cells")
-    assert set(pdk.cells) == {qualified(module, "probe")}
+    assert declarations(module) == {qualified(module, "probe")}
 
 
 def test_a_leaf_resolves_and_a_qualified_name_resolves_alike() -> None:
-    """gdsfactory9's code writes leaves; a store name is qualified."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     module = declare(tmp)
-    pdk = Pdk(name=module, prefix=module)
-    by_leaf = pdk.cells["probe"]
-    by_name = pdk.cells[qualified(module, "probe")]
-    assert by_leaf is by_name
-    assert by_leaf is pdk.cells.get("probe")
-    assert "probe" in pdk.cells and qualified(module, "probe") in pdk.cells
-    assert by_leaf() is not None  # a factory, and the store is open
-    assert pdk.cross_sections["probe_profile"] is not None
+    folder = pathlib.Path(tmp) / module
+    # Simulate writing the declaration within a directory timestamp tick.
+    before = folder.stat()
+    (folder / "tech.py").write_text(
+        "from gdsfactory.gpdk import TECH as BASE\nTECH = BASE.copy()"
+    )
+    os.utime(folder, ns=(before.st_atime_ns, before.st_mtime_ns))
+    with gf.build(library=module):
+        by_leaf = gf.get_cell("probe")
+        assert by_leaf is gf.get_cell(qualified(module, "probe"))
+        assert by_leaf() is not None
+        assert gf.pdk.cross_section_factory("probe_profile") is not None
 
 
-def test_a_prefix_binds_a_view_to_its_own_declarations() -> None:
-    """Two projects in one process: no registry, and no bleed."""
+def test_projects_see_their_own_declarations() -> None:
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     first, second = declare(tmp), declare(tmp)
-    assert set(Pdk(name=first, prefix=first).cells) == {qualified(first, "probe")}
-    assert set(Pdk(name=second, prefix=second).cells) == {qualified(second, "probe")}
-    # A Pdk with no prefix sees the open project's declarations, which is what the
-    # generic one is: the store is the project.
-    assert {qualified(first, "probe"), qualified(second, "probe")} <= set(Pdk().cells)
+    assert declarations(first) == {qualified(first, "probe")}
+    assert declarations(second) == {qualified(second, "probe")}
+    assert {qualified(first, "probe"), qualified(second, "probe")} <= declarations()
 
 
-def test_an_unknown_name_raises_a_key_error() -> None:
-    """A miss is a `KeyError`, as a mapping's is."""
+def test_an_unknown_name_raises() -> None:
     tmp = tempfile.mkdtemp()
     store_in(tmp)
-    module = declare(tmp)
-    pdk = Pdk(name=module, prefix=module)
-    try:
-        pdk.cells["not_a_cell"]
-    except KeyError:
-        pass
-    else:  # pragma: no cover - the failure path
-        raise AssertionError("a missing name should raise KeyError")
+    declare(tmp)
+    with pytest.raises(ValueError, match="not_a_cell"):
+        gf.get_cell("not_a_cell")
 
 
-def test_a_pdk_resolves_a_recorded_cross_section_reference() -> None:
+def test_resolve_a_recorded_cross_section_reference() -> None:
     """A cell setting or port records a profile as gdsfactory10's own reference; the
     same spec resolves back to the profile."""
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     module = declare(tmp)
-    pdk = Pdk(name=module, prefix=module)
     reference = {
         "kind": "cross_section",
         "definition": qualified(module, "probe_profile"),
         "params": {"width": 0.7},
     }
-    assert pdk.get_cross_section(reference).width == 0.7
+    assert gf.get_cross_section(reference).width == 0.7
 
-    builtin = pdk.get_cross_section(
+    builtin = gf.get_cross_section(
         {
             "kind": "cross_section",
             "definition": "gdsf.builtin.rect",
@@ -187,8 +171,7 @@ def test_a_recorded_reference_rehydrates_a_nested_profile() -> None:
     tmp = tempfile.mkdtemp()
     store_in(tmp)
     module = declare(tmp)
-    pdk = Pdk(name=module, prefix=module)
-    outer = pdk.get_cross_section(
+    outer = gf.get_cross_section(
         {
             "kind": "cross_section",
             "definition": qualified(module, "probe_outer"),

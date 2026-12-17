@@ -513,6 +513,17 @@ impl Component {
         &self.in_memory
     }
 
+    /// A bare child shares the parent's hierarchy: it may itself place
+    /// cells that exist only in this in-memory snapshot.
+    #[must_use]
+    pub fn remembered_child(&self, name: &str) -> Option<Self> {
+        let mut child = Self::from_cell(self.in_memory.get(name)?.clone());
+        child.units = self.units;
+        child.in_memory = self.in_memory.clone();
+        child.imports.clone_from(&self.imports);
+        Some(child)
+    }
+
     /// The store grid this component's database units are on.
     ///
     #[must_use]
@@ -2109,6 +2120,7 @@ impl Component {
             .cloned()
             .ok_or(ComponentError::NoInstance(id.0))?;
         let mut out = Component::new(self.name.clone());
+        out.units = self.units;
         out.in_memory = self.in_memory.clone();
         out.imports.clone_from(&self.imports);
         out.dependencies = self.dependencies.clone();

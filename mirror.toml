@@ -15,11 +15,11 @@
 
 [counts]
 total = 1628
-fully_ported = 1358
+fully_ported = 1353
 semi_ported = 155
 pending = 0
 review = 12
-removed_with_alternative = 16
+removed_with_alternative = 21
 removed = 87
 
 [names."gdsfactory.AsymmetricCrossSection"]
@@ -99,8 +99,8 @@ note = "A polyline, gdsfactory10's stand-in for gdsfactory9's ``Path``."
 
 [names."gdsfactory.Pdk"]
 kind = "class"
-status = "fully-ported"
-note = "A process design kit: layers, cross-sections, a layer stack and settings."
+status = "removed-with-alternative"
+note = "Use gf.Technology with a module-level TECH binding."
 
 [names."gdsfactory.Pin"]
 kind = "class"
@@ -5745,8 +5745,8 @@ note = "gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself"
 
 [names."gdsfactory.get_active_pdk"]
 kind = "function"
-status = "fully-ported"
-note = "The current build's PDK, as gdsfactory-shaped code expects it."
+status = "removed-with-alternative"
+note = "Use gf.get_technology() inside the build."
 
 [names."gdsfactory.get_cell"]
 kind = "function"
@@ -5989,8 +5989,8 @@ status = "fully-ported"
 
 [names."gdsfactory.gpdk.get_generic_pdk"]
 kind = "function"
-status = "fully-ported"
-note = "The generic PDK: the demo project's layers and settings, built once."
+status = "removed-with-alternative"
+note = "Use gf.gpdk.TECH."
 
 [names."gdsfactory.gpdk.get_klayout_pyxs.get_klayout_pyxs"]
 kind = "function"
@@ -6500,8 +6500,8 @@ note = "The generic PDK's constants, as gdsfactory9's ``GenericConstants``."
 
 [names."gdsfactory.pdk.Pdk"]
 kind = "class"
-status = "fully-ported"
-note = "A process design kit: layers, cross-sections, a layer stack and settings."
+status = "removed-with-alternative"
+note = "Use gf.Technology with a module-level TECH binding."
 
 [names."gdsfactory.pdk.component_settings"]
 kind = "value"
@@ -6525,8 +6525,8 @@ note = "Settings from a uPDK-style function docstring, as gdsfactory9's."
 
 [names."gdsfactory.pdk.get_active_pdk"]
 kind = "function"
-status = "fully-ported"
-note = "The current build's PDK, as gdsfactory-shaped code expects it."
+status = "removed-with-alternative"
+note = "Use gf.get_technology() inside the build."
 
 [names."gdsfactory.pdk.get_cell"]
 kind = "function"

@@ -74,10 +74,9 @@ def get_layer_stack_faba(
     "gdsfactory10 re-models `LayerView` construction, which does not take `color`"
 )
 def test_preview_layerset() -> None:
-    from gdsfactory.gpdk import get_generic_pdk
+    from gdsfactory.gpdk import TECH
 
-    PDK = get_generic_pdk()
-    LAYER_VIEWS = PDK.get_layer_views()
+    LAYER_VIEWS = TECH.layer_views
     assert LAYER_VIEWS is not None and hasattr(LAYER_VIEWS, "preview_layerset")
     assert callable(LAYER_VIEWS.preview_layerset)
     c = LAYER_VIEWS.preview_layerset()

@@ -76,6 +76,7 @@ def test_reopen_does_not_rerun_the_parent(
         (module / "layers.py").write_text(
             "from gdsfactory.technology.layer_map import LayerMap\n"
             "LAYER = LayerMap('demo', WG=(19, 0))\n"
+            "from gdsfactory import Technology\nTECH = Technology(layers=LAYER)\n"
         )
     (module / "tracks.py").write_text(
         textwrap.dedent("""\

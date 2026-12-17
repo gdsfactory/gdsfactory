@@ -9,20 +9,20 @@ from typing import TYPE_CHECKING
 import gdsfactory.typings as gt
 
 if TYPE_CHECKING:
-    from gdsfactory.pdk import Pdk
+    from gdsfactory.pdk import Technology
 
 
 def viewer_connectivity(
     connectivity: bool | Mapping[str, object] | Sequence[object] | None,
 ) -> dict[str, object]:
-    from .pdk import get_active_pdk
+    from .pdk import get_technology
 
     pdk = None
 
-    def active_pdk() -> Pdk:
+    def active_pdk() -> Technology:
         nonlocal pdk
         if pdk is None:
-            pdk = get_active_pdk()
+            pdk = get_technology()
         return pdk
 
     def layer_pair(layer: "gt.LayerSpec") -> tuple[int, int]:

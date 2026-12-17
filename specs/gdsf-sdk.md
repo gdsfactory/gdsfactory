@@ -1,5 +1,7 @@
 # `gdsf-sdk` crate
 
+A session with no explicit context uses the store’s selected process for native lookups. Explicit builds supply their own context; the selected pointer is not a mutable input to an ongoing build.
+
 Path: `crates/gdsf-sdk`. A library crate.
 
 The user-facing SDK: an ergonomic, session-style API over the store so callers
@@ -275,8 +277,10 @@ units.
   pitches, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
+  `remembered_child(name)` shares the parent's in-memory hierarchy and
+  grid so the child can still resolve its own descendants.
   `reference_component(id)` returns a **new** component holding only that
-  reference (its element, placement and the component's remembered children),
+  reference (its element, placement, parent grid and remembered children),
   which is what `Instance.to_component` flattens. `remove_instance(id)`, and
   `absorb`, **tombstone** the reference: its `Placed` slot stays (marked
   `removed`) so every later `Instance` handle keeps its index, and

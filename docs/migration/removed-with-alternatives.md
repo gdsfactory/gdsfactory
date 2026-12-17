@@ -49,4 +49,24 @@ The common case — placing a child and reading its ports — is
 | `gdsfactory.typings.Pin` | class |
 | `gdsfactory.typings.Pins` | class |
 
+### Use gf.Technology with a module-level TECH binding.
+
+| name | kind |
+| --- | --- |
+| `gdsfactory.Pdk` | class |
+| `gdsfactory.pdk.Pdk` | class |
+
+### Use gf.get_technology() inside the build.
+
+| name | kind |
+| --- | --- |
+| `gdsfactory.get_active_pdk` | function |
+| `gdsfactory.pdk.get_active_pdk` | function |
+
+### Use gf.gpdk.TECH.
+
+| name | kind |
+| --- | --- |
+| `gdsfactory.gpdk.get_generic_pdk` | function |
+
 <!-- gen:alternatives:end -->

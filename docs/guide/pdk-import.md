@@ -5,10 +5,10 @@ A foundry that does not ship a gdsfactory9 PDK usually ships what it has: a
 layer stack. gdsfactory10 can read that artwork directly and wrap it as a PDK, so you
 keep using the foundry's own cells next to gdsfactory10's generic ones.
 
-gdsfactory10 has no PDK registry to install into (see [PDKs](pdk.md)): a `Pdk` is an
+gdsfactory10 has no PDK registry to install into (see [PDKs](pdk.md)): a `Technology` is an
 ordinary value you build and query. Importing a PDK is therefore a recipe —
 read the foundry's cells with `gf.read.import_gds` or `gf.read.import_oas`,
-name their layers, and register the cells on a `Pdk`.
+name their layers, and wrap the cells in factories.
 
 What survives the import depends on who wrote the file. A gdsfactory-style file
 carries ports and settings in its metadata, and gdsfactory10 reads them back. Artwork
@@ -107,8 +107,8 @@ oas_imported.name, oas_imported.ports
 ## Wrap imported cells as factories
 
 An imported cell is a fixed piece of geometry. Wrap it in a `@gf.cell`
-factory so it has a stable name, participates in caching, and can be registered
-under a name on the PDK:
+factory so it has a stable name, participates in caching, and can be discovered
+in the kit:
 
 ```gdsf
 @gf.cell
@@ -116,43 +116,23 @@ def fab_waveguide_imported():
     return gf.read.import_gds("pdk.gds", cellname=fab_waveguide().name)
 ```
 
-## Register the cells on a PDK
+## Use the wrappers with a technology
 
-A `Pdk` bundles the layer map with the cells. Register the wrappers under the
-names the process uses, and the PDK resolves both layers and cells:
-
-```gdsf
-from gdsfactory.pdk import Pdk
-
-fab_pdk = Pdk(
-    name="fab1",
-    layers=FAB,
-    cells={"fab_waveguide": fab_waveguide_imported},
-)
-fab_pdk.get_layer("PAD"), fab_pdk.get_component(fab_waveguide_imported).name
-```
-
-In a real package the wrappers are module-level functions, so
-`get_component("fab_waveguide")` resolves the registered name. Here the wrapper
-is a notebook local, so the PDK's `cells` mapping is the by-name path:
+Pass the imported factory directly. In a package, declare the technology in
+`tech.py` and keep these functions in an ordinary module.
 
 ```gdsf
-fab_pdk.cells["fab_waveguide"]().name
-```
-
-The PDK's cells are ordinary components, so they compose with gdsfactory10's own:
-
-```gdsf
-chip = gf.Component("chip")
-first = chip << fab_pdk.get_component(fab_waveguide_imported)
-second = chip << fab_pdk.cells["fab_waveguide"]()
-second.movey(2)
-chip
+with gf.build(tech=gf.gpdk.TECH):
+    chip = gf.Component()
+    first = chip << gf.get_component(fab_waveguide_imported)
+    second = chip << fab_waveguide_imported()
+    second.dmovey(20)
+chip.layers
 ```
 
 ## Next
 
-- [PDKs](pdk.md) — the generic PDK, its layer map, and building a `Pdk` value.
+- [PDKs](pdk.md) — the generic PDK, its layer map, and building a `Technology` value.
 - [The layer stack](layer-stack.md) — thickness, z-position and material per
   layer, for device-level simulation.
 - [Saving and loading](yaml-components.md) — the metadata a gdsfactory-style

@@ -12,51 +12,7 @@ from gdsfactory.typings import LayerSpec
 
 __all__ = ["LAYERS", "get_layer", "layer_name"]
 
-LAYERS = {
-    "WG": (1, 0),
-    "SLAB150": (2, 0),
-    "SLAB90": (3, 0),
-    "DEEP_ETCH": (3, 6),
-    "WGN": (34, 0),
-    "NPP": (24, 0),
-    "PPP": (25, 0),
-    "VIAC": (40, 0),
-    "M1": (41, 0),
-    "VIA2": (43, 0),
-    "VIA1": (44, 0),
-    "VIA3": (48, 0),
-    "M2": (45, 0),
-    "HEATER": (47, 0),
-    "M3": (49, 0),
-    "MTOP": (49, 0),
-    "M3_ABSTRACT": (49, 1),
-    "SHALLOW_ETCH": (2, 6),
-    "DEEPTRENCH": (4, 0),
-    "GE": (5, 0),
-    "UNDERCUT": (6, 0),
-    "N": (20, 0),
-    "P": (21, 0),
-    "NP": (22, 0),
-    "PP": (23, 0),
-    "GEN": (26, 0),
-    "GEP": (27, 0),
-    "WGN_CLAD": (36, 0),
-    "PADOPEN": (46, 0),
-    "FLOORPLAN": (64, 0),
-    "TEXT": (66, 0),
-    "PADDING": (67, 0),
-    "DEVREC": (68, 0),
-    "NO_TILE_SI": (71, 0),
-    "DICING": (100, 0),
-    "MONITOR": (101, 0),
-    "WGCLAD": (111, 0),
-    "WAFER": (999, 0),
-    "PORT": (1, 10),
-    "WG_PIN": (1, 10),
-    "M4": (53, 0),
-    "TE": (203, 0),
-    "TM": (204, 0),
-}
+from gdsfactory.gpdk._layers import LAYERS
 
 
 def get_layer(name: LayerSpec) -> tuple[int, int]:

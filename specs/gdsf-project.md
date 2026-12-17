@@ -328,16 +328,14 @@ Implemented:
   that contain their own `pyproject.toml`. `in_sources(root, path)` checks all
   source directories.
 - **Tech-partitioned local libraries (`libraries::discover_local_libraries`).**
-  Within each package tree, every subpackage declaring a `LayerMap`
-  (`Analysis::has_layer_map`) becomes its own `LibraryKind::TechOwning` library
-  (e.g. `cspdk.si220.cband`, `cspdk.si500`, `ph18da`, `ph18dab`, `ph18dac`).
-  Packages declaring definitions or circuits without a `LayerMap` become
-  `LibraryKind::TechInheriting` design libraries (e.g. `mycspdk`, `myph18da`).
-  A project with **no top-level package** walks the whole tree, but skips the
-  dev directories (`tests`, `scripts`, `examples`, …): a `LayerMap` in a
-  `tests/` fixture is the fixture's, not the project's tech, and treating it as
-  one makes such a project tech-owning, so its components build in a store the
-  dependency libraries' cells do not live in.
+  A package's module-level Python `TECH` declares its process. A binding in
+  `tech.py` wins over other files in the same directory; otherwise all immediate
+  modules (including `__init__.py`) participate. A bare layer map or an empty
+  `tech.py` has no ownership meaning. Nested declarations partition the tree
+  without being promoted into the parent, even when there is only one child.
+  The scan retains factories and imports independently of which file wins.
+  A re-export creates a boundary but points at the originating declaration
+  and its store. Development directories are excluded from loose-root discovery.
 - **Used `.venv` dependency libraries (`libraries::discover_venv_libraries`).**
   Candidates come **only** from the external top-level packages the project's
   scanned modules import (plus `gdsfactory`/`gdsf` itself) — a distribution
@@ -345,7 +343,7 @@ Implemented:
   dependency-group entries, is not scanned unless something imports it.
   A candidate is deep-scanned only when it belongs to the gdsfactory10 ecosystem
   (`is_gdsf_ecosystem`: it is `gdsfactory`/`gdsf`/`kfactory`, declares a
-  `Requires-Dist` on one of them, or is an editable/path install), so the
+  direct or transitive `Requires-Dist` on one of them, or is an editable/path install), so the
   scientific packages a project imports (`numpy`, `jax`, …) are never walked;
   follows transitive dependencies only out of packages that qualify as gdsfactory10
   libraries; marks `site-packages` installs as `LibrarySource::Venv`
@@ -361,11 +359,14 @@ Implemented:
   `Project::resolve_context`) deterministically resolves any target name to
   `ContextResolution::Resolved { library }` or
   `ContextResolution::Ambiguous { candidates, reason }` using only static
-  ownership, tech-inheriting package imports, and an optional `pyproject.toml`
-  default (`default_library_hint`: `[tool.gdsfactory].default_library`, else
-  the fallback a host registered once per process with
-  `set_library_hint_fallback`) — never open tabs, MRU state, or circuit
-  file contents.
+  ownership and reachable imports. The same graph accepts in-memory module
+  facts and on-demand source paths (`technology::resolve_source`). It walks from
+  the requested module, stops at the nearest enclosing boundary on each path,
+  canonicalizes re-exports and deduplicates owners. Import cycles terminate.
+  Broken exports, export cycles and distinct declarations fail with evidence;
+  where nothing contributes a technology the result is generic. Browsing
+  defaults and package-wide store summaries never break ties or override
+  an individual target. No project TOML field or host callback selects a process.
 - **Workspace persistence (`workspace::WorkspaceProjects`).** Stores pinned and
   recent unrelated projects (`path`, `name`, `pinned`) in
   `~/.gdsfactory/projects.json` (overridable via `GDSF_PROJECTS_FILE`).

@@ -303,7 +303,47 @@ class _WriteResult(TypedDict):
     added_imports: list[str]
 
 
-def write(path: str | pathlib.Path, name: str, value: object) -> _WriteResult:
+def technology_binding(path: str | pathlib.Path, field: str) -> str | None:
+    """Return the local assignment supplying a field of the selected TECH.
+
+    This is an editing query, not discovery. Computed technology values and
+    re-exports need not have an independently writable field.
+    """
+    file = pathlib.Path(path)
+    if not file.is_file():
+        return None
+    for node in reversed(ast.parse(file.read_text()).body):
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        else:
+            continue
+        if not any(isinstance(t, ast.Name) and t.id == "TECH" for t in targets):
+            continue
+        if isinstance(node.value, ast.Call):
+            for arg in node.value.keywords:
+                if arg.arg == field and isinstance(arg.value, ast.Name):
+                    return arg.value.id if assigns(file, arg.value.id) else None
+            func = node.value.func
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr == "copy"
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "TECH"
+            ):
+                continue
+        break
+    return None
+
+
+def write(
+    path: str | pathlib.Path,
+    name: str,
+    value: object,
+    *,
+    technology_field: str | None = None,
+) -> _WriteResult:
     """Bind `name` to `value` in the module at `path`, and report what changed.
 
     The binding's own statement is rewritten when the module has one — only its
@@ -395,17 +435,34 @@ def write(path: str | pathlib.Path, name: str, value: object) -> _WriteResult:
         replacement = f"{name} = {expression}" if whole else expression
         text = raw[:start].decode() + replacement + raw[end:].decode()
         if added:
-            at = _after_imports(tree, starts, source)[0]
-            if at:
-                at = len(at.encode())
-                spliced = text.encode()
-                text = (
-                    spliced[:at].decode().rstrip("\n")
-                    + "\n"
-                    + "".join(line + "\n" for line in added)
-                    + spliced[at:].decode()
-                )
+            # A later import (often the base TECH) may follow the edited
+            # assignment. Insert before use, at an unchanged line boundary;
+            # offsets after the replacement no longer refer to the same bytes.
+            at = starts[node.lineno - 1]
+            spliced = text.encode()
+            text = (
+                spliced[:at].decode()
+                + "".join(line + "\n" for line in added)
+                + spliced[at:].decode()
+            )
 
+    if (
+        technology_field is not None
+        and technology_binding(file, technology_field) != name
+    ):
+        # A new field must be consumed, not just placed beside the process.
+        # Keep arbitrary construction code intact and derive a new value.
+        if not technology_field.isidentifier() or not name.isidentifier():
+            raise ValueError("invalid technology field or binding")
+        if name in bound:
+            raise ValueError(f"{name} already has a different use in {file}")
+        if "TECH" not in bound:
+            text += "\nfrom gdsfactory.gpdk.tech import TECH as _BASE_TECH\n"
+            base = "_BASE_TECH"
+        else:
+            base = "TECH"
+        text += f"\nTECH = {base}.copy({technology_field}={name})\n"
+    ast.parse(text)
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(text)
     return {

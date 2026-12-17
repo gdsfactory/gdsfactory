@@ -245,7 +245,12 @@ def materializer(
     wrapper._gdsf_spec = getattr(sys.modules.get(func.__module__), "__spec__", None)
     wrapper._gdsf_code = code_state
     _gdsf.register_factory("materializer", qualified, wrapper)
-    _ensure_declared(_store())
+    if (session := _gdsf.current_session()) is not None:
+        _ensure_declared(session)
+    else:
+        _gdsf.Session._register_declaration(
+            qualified, "materializer", code_hash, param_specs, source_decl
+        )
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.
     _require_defaults(bind_signature, "materializer", qualified)

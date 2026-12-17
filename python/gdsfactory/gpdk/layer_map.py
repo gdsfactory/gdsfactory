@@ -8,7 +8,6 @@ it is the demo project's layer map for now.
 
 from __future__ import annotations
 
-from gdsfactory import _gdsf
 from gdsfactory.technology.layer_map import Layer, LayerMap
 
 __all__ = ["LAYER", "Layer"]
@@ -65,7 +64,3 @@ LAYER = LayerMap(
     SOURCE=(110, 0),
     MONITOR=(101, 0),
 )
-
-# The map context zero resolves layer names in, held by the extension.
-#
-_gdsf.set_generic_layers(LAYER)

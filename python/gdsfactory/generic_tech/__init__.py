@@ -10,20 +10,18 @@ from gdsfactory.gpdk import (
     LAYER,
     LAYER_CONNECTIVITY,
     LAYER_STACK,
-    PDK,
     PORT_LAYER_TO_TYPE,
     PORT_MARKER_LAYER_TO_TYPE,
     PORT_TYPE_TO_MARKER_LAYER,
-    get_generic_pdk,
+    TECH,
 )
 
 __all__ = [
     "LAYER",
     "LAYER_CONNECTIVITY",
     "LAYER_STACK",
-    "PDK",
     "PORT_LAYER_TO_TYPE",
     "PORT_MARKER_LAYER_TO_TYPE",
     "PORT_TYPE_TO_MARKER_LAYER",
-    "get_generic_pdk",
+    "TECH",
 ]
