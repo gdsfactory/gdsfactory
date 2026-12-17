@@ -932,8 +932,8 @@ them with `gdsii::writer::GdsWriter`:
   original name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
-- When the library has at least 4096 elements, `to_gds_with_options` splits
-  cells into chunks of at most 4096 elements and encodes the chunks on Rayon's
+- When the library has at least 8192 elements, `to_gds_with_options` splits
+  cells into chunks of at most 8192 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
   writes `ENDSTR`, and the chunk bytes are copied into one output buffer in
   file order on the pool after the serial header and context structure. Smaller libraries and one-thread
