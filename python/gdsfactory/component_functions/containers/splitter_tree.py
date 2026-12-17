@@ -60,8 +60,8 @@ def splitter_tree(
         optical = (
             port
             for port in coupler.ports
-            if not port.cross_section_name.startswith("gdsf.builtin.")
-            or f"layer={waveguide_layer}," in port.cross_section_name
+            if port.domain == "optical"
+            or (port.domain == "unspecified" and port.layer[0] == waveguide_layer)
         )
         return sorted(
             (port for port in optical if round(port.angle) % 360 == orientation),

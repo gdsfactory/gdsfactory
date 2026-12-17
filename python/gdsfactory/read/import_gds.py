@@ -124,10 +124,16 @@ def import_gds(
                 "GDS file has multiple top cells. Use cellname to select a specific one, or use gf.read.import_gds_multiple_top_cells instead.\n"
                 + f"Top cells: {[cell.cell_name() for cell in tops]}"
             )
-    try:
-        component = gf.Component.read(gdspath, cellname)
-    except OSError as error:
-        raise RuntimeError(str(error)) from error
+        if not tops:
+            raise ValueError(f"{gdspath} holds no cells")
+        # Select from the same parse that established uniqueness. Reopening
+        # the path here could return a different layout entirely.
+        component = tops[0]
+    else:
+        try:
+            component = gf.Component.read(gdspath, cellname)
+        except OSError as error:
+            raise RuntimeError(str(error)) from error
     for pp in post_process or []:
         pp(component)
     return component

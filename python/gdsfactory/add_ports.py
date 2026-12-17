@@ -875,8 +875,8 @@ def add_ports_from_siepic_pins(
     """Add a port at each SiEPIC pin path's center, as gdsfactory9's.
 
     Re-modeled: the pin paths come from the Rust `Component.paths()`, and the
-    orientation is the path's direction in degrees (gdsfactory10 ports carry no
-    `port_type`).
+    orientation is the path's direction in degrees. The requested port
+    type determines the port's domain.
 
     Args:
         component: component.
@@ -900,33 +900,51 @@ def add_ports_from_siepic_pins(
         [p.name for p in c.ports]
         ```
     """
-    from gdsfactory.cross_section.utils import cross_section as _cross_section
     from gdsfactory.pdk import get_layer_tuple
 
     pin = get_layer_tuple(pin_layer)
-    layer = get_layer_tuple(port_layer or pin_layer)
+    layer = get_layer_tuple(pin_layer if port_layer is None else port_layer)
     prefix = "o" if port_type == "optical" else "e"
+    existing = {p.name: p for p in component.ports}
+    dbu = float(component.kcl.dbu)
     for i, (width, points) in enumerate(component.paths(pin)):
         if len(points) < 2:
             continue
         p1, p2 = points[0], points[-1]
         vx, vy = p2[0] - p1[0], p2[1] - p1[1]
-        if vx < 0:
-            orientation = 180.0
-        elif vx > 0:
-            orientation = 0.0
-        elif vy > 0:
-            orientation = 90.0
-        else:
-            orientation = 270.0
+        if vx == vy == 0:
+            raise ValueError(
+                "a pin path needs distinct endpoints to define its orientation"
+            )
+        orientation = float(np.degrees(np.arctan2(vy, vx))) % 360
+        name = f"{prefix}{i + 1}"
         center = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
-        profile = _cross_section(width=width, layer=layer)
+        if name in existing:
+            # Metadata may already describe this pin. Do not create a
+            # duplicate or discard the richer profile in favor of a marker.
+            port = existing[name]
+            direction = np.radians(port.orientation)
+            ux, uy = np.cos(direction), np.sin(direction)
+            if (
+                round(port.x / dbu) == round(center[0] / dbu)
+                and round(port.y / dbu) == round(center[1] / dbu)
+                and round(port.width / dbu) == round(width / dbu)
+                and (port_layer is None or port.layer == layer)
+                and port.port_type == port_type
+                and vx * ux + vy * uy > 0
+                # Each endpoint is independently rounded by at most half
+                # a grid step on each axis.
+                and abs(vx * uy - vy * ux) <= dbu * (abs(uy) + abs(ux))
+            ):
+                continue
+            raise ValueError(f"pin path conflicts with existing port {name!r}")
         component.add_port(
-            f"{prefix}{i + 1}",
-            x=center[0],
-            y=center[1],
+            name,
+            center=center,
             angle=orientation,
-            cross_section=profile,
+            width=width,
+            layer=layer,
+            port_type=port_type,
         )
     return component
 

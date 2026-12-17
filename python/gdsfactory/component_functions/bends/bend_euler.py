@@ -30,6 +30,7 @@ def _bend_euler(
     # passed, and the body reads the profile. Without this a string spec reached
     # `cross_section.bands()` and raised (the internal deferred-decisions log entry 22).
     cross_section = gf.get_cross_section(cross_section)
+    radius = geometry.require_bend_radius(radius)
     c = gf.Component("bend_euler") if component is None else component
     if angular_step is not None:
         points = gf.path.euler(
@@ -57,6 +58,7 @@ def _bend_euler(
         }
     geometry.sweep(c, points, cross_section, 0, angle, extra_ports=extra)
     c.info["length"] = geometry.path_length(points)
+    c.info["radius"] = float(radius)
     return c
 
 
@@ -78,7 +80,7 @@ def bend_euler_s(
     """Sbend made of 2 euler bends.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: If False: `radius` is the minimum radius of curvature.
         npoints: Number of points used per 360 degrees.
@@ -110,6 +112,7 @@ def bend_euler_s(
     cross_section = resolve_profile(
         cross_section, layer=layer, width=width, default="strip"
     )
+    radius = geometry.require_bend_radius(radius)
     c = gf.Component("bend_euler_s")
     bend = gf.get_cell(bend_euler)(
         radius=radius,
@@ -142,7 +145,7 @@ def bend_euler180(
     """`bend_euler` turned half round.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: if True the size of the bend will be adjusted to match an arc bend with the specified radius. If False: `radius` is the minimum radius of curvature.
@@ -183,7 +186,7 @@ def bend_euler_all_angle(
     """Regular degree euler bend.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: If False: `radius` is the minimum radius of curvature
@@ -203,6 +206,7 @@ def bend_euler_all_angle(
     cross_section = resolve_profile(
         cross_section, layer=layer, width=width, default="strip"
     )
+    radius = geometry.require_bend_radius(radius)
     if not allow_min_radius_violation:
         validate_radius(cross_section, radius)
     c = _bend_euler(
@@ -235,7 +239,7 @@ def bend_euler(
     """Regular degree euler bend.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: total angle of the curve.
         p: Proportion of the curve that is an Euler curve.
         with_arc_floorplan: if True the size of the bend will be adjusted to match an arc bend with the specified radius. If False: `radius` is the minimum radius of curvature.
@@ -255,6 +259,7 @@ def bend_euler(
     cross_section = resolve_profile(
         cross_section, layer=layer, width=width, default="strip"
     )
+    radius = geometry.require_bend_radius(radius)
     if not allow_min_radius_violation:
         validate_radius(cross_section, radius)
     return _bend_euler(

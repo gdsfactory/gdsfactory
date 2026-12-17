@@ -189,9 +189,12 @@ around them.
 
 ## What is gone
 
+For examples covering units, regions, transforms and layer access, see
+[Moving off KLayout and kfactory objects](layout-engines.md).
+
 | Area | gdsfactory9 | Use instead |
 | --- | --- | --- |
-| KLayout | `Region`, `kdb`, `KLayoutTechnology`, KLayout DRC/LVS runners, KLayout installers | Region operations on `Component` (`gf.boolean`, `offset`, `over_under`). Run DRC/LVS in KLayout itself. |
+| KLayout | `Region`, engine-backed `kdb` objects, `KLayoutTechnology`, KLayout DRC/LVS runners, KLayout installers | Region operations on `Component` (`gf.boolean`, `offset`, `over_under`). Run DRC/LVS in KLayout itself. |
 | kfactory types | `Pin`/`DPin`/`Pins`, `Symmetric`/`AsymmetricCrossSection`, `LayerEnum`, `Constants`, `Schematic`, `kcell_to_component` | `Port`, `CrossSection`, the layer map, `Pdk`, `get_circuit()`; `import_gds` returns gdsfactory10 components |
 | CLI and tooling | `gdsfactory.cli` (`gf watch`, `gf show`, …), the file watcher, the git diff driver | The separate `gdsf` command line and app, which watch the project themselves |
 | Global state | `CONF` (as a real config), `PATH`, `Config`, temp/home/log paths, plugins | Project, store and `Pdk` (see [Globals](#globals-config-and-paths)) |

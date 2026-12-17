@@ -9,7 +9,7 @@ fn meta() -> DefinitionMeta {
         FACTORY,
         DefinitionKind::Composite,
         vec![ParamSpec::required("request", ParamType::Str)],
-        CodeHash(1),
+        CodeHash(2),
     )
 }
 
@@ -18,13 +18,14 @@ fn meta() -> DefinitionMeta {
 pub struct RouteMaterializationRequest {
     pub spines: Vec<Vec<[i32; 2]>>,
     pub profile: CrossSection,
-    pub profile_reference: Reference,
     /// Each edge's end cross-sections, `[from, to]`: an endpoint port's own
-    /// cross-section, or [`profile_reference`](Self::profile_reference) at a
+    /// cross-section, or the reconciled sweep at a
     /// junction. A declared materializer sees these, so it can transition
     /// between cross-sections.
     ///
-    pub ends: Vec<[Reference; 2]>,
+    pub ends: Vec<[gdsf_types::Profile; 2]>,
+    /// Physical terminal frames in edge order; junctions have no terminal.
+    pub frames: Vec<[Option<EndpointFrame>; 2]>,
     pub config: Materializer,
     pub units: Units,
     pub consumed: Vec<CellKey>,
@@ -36,12 +37,20 @@ pub struct RouteMaterializationRequest {
     pub is_builtin: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct EndpointFrame {
+    pub position: [i32; 2],
+    pub exact: Option<[f64; 2]>,
+    pub angle: f64,
+    pub mirror: bool,
+    pub domain: gdsf_types::PortDomain,
+}
 impl RouteMaterializationRequest {
     fn params(&self) -> Params {
         let mut params = Params::new();
         params.set("request", ParamValue::Str(serde_json::json!({
-            "version": meta().code_hash, "spines": self.spines, "profile": self.profile, "profile_reference": self.profile_reference,
-            "ends": self.ends,
+            "version": meta().code_hash, "spines": self.spines, "profile": self.profile,
+            "ends": self.ends,"frames":self.frames,
             "config": self.config, "units": [self.units.db_in_user, self.units.db_in_meters],
             "is_builtin": self.is_builtin,
             "consumed": self.consumed, "context": self.context,
@@ -60,6 +69,22 @@ impl RouteMaterializationRequest {
     pub fn polygons(&self) -> bool {
         self.is_builtin
     }
+}
+
+// A wildcard terminal does not bridge two different known domains.
+// Check effective domains, not the defaults on the frozen cross-sections.
+pub(super) fn check_sweep_domains<'a>(
+    ports: impl Iterator<Item = &'a Port>,
+) -> Result<(), SdkError> {
+    let mut known = ports
+        .map(|port| port.domain)
+        .filter(|domain| *domain != gdsf_types::PortDomain::Unspecified);
+    if let Some(first) = known.next() {
+        if known.any(|domain| domain != first) {
+            return Err(SdkError::Routing("incompatible route port domains".into()));
+        }
+    }
+    Ok(())
 }
 
 impl Session<'_> {
@@ -123,22 +148,34 @@ impl Session<'_> {
             if ports.contains_key(terminal) {
                 continue;
             }
+            if let Terminal::Interface(name) = terminal {
+                if let Some(gdsf_types::PortBinding::Explicit(
+                    gdsf_types::CrossSectionSpec::Factory(r),
+                )) = module
+                    .interface
+                    .ports
+                    .iter()
+                    .find(|p| &p.name == name)
+                    .map(|p| &p.cross_section)
+                {
+                    consume(r)?;
+                }
+            }
             let port = self.module_port(module, terminal)?.ok_or_else(|| {
                 SdkError::Routing(format!("route endpoint {terminal:?} is not realized"))
             })?;
-            let profile = self
-                .resolve_cross_section(&port.cross_section)?
-                .ok_or_else(|| SdkError::Routing("cross-section is not realized".into()))?;
-            consume(&port.cross_section)?;
-            resolved.push((profile, port.cross_section.clone()));
+            resolved.push(port.cross_section.value().clone());
             ports.insert(terminal.clone(), port);
+        }
+        if builtin {
+            check_sweep_domains(ports.values())?;
         }
         if resolved.is_empty() {
             return Err(SdkError::Routing("route has no profile".into()));
         }
         // The built-in sweeps one profile, so its ends must unify. A declared
         // materializer validates its own ends at realization; its profile is only the junction/fallback cross-section.
-        let (profile, profile_reference) = match unify_route_profile(&resolved, builtin) {
+        let profile = match unify_route_profile(&resolved, builtin) {
             Some(unified) => unified,
             None if !builtin => {
                 unify_route_profile(&resolved, true).unwrap_or_else(|| resolved[0].clone())
@@ -149,19 +186,32 @@ impl Session<'_> {
                 ))
             }
         };
-        let end = |endpoint: &gdsf_types::routing_graph::Endpoint| -> Reference {
+        let junction = gdsf_types::Profile::new(profile.clone(), String::new(), None)
+            .map_err(|e| SdkError::Routing(e.into()))?;
+        let end = |endpoint: &gdsf_types::routing_graph::Endpoint| -> gdsf_types::Profile {
             endpoint
                 .port()
                 .and_then(|terminal| ports.get(terminal))
-                .map_or_else(
-                    || profile_reference.clone(),
-                    |port| port.cross_section.clone(),
-                )
+                .map_or_else(|| junction.clone(), |port| port.cross_section.clone())
         };
         let ends = graph
             .edges
             .iter()
             .map(|edge| [end(&edge.from), end(&edge.to)])
+            .collect();
+        let frame = |e: &gdsf_types::routing_graph::Endpoint| {
+            e.port().and_then(|t| ports.get(t)).map(|p| EndpointFrame {
+                position: p.position,
+                exact: p.exact,
+                angle: p.angle,
+                mirror: p.mirror,
+                domain: p.domain,
+            })
+        };
+        let frames = graph
+            .edges
+            .iter()
+            .map(|edge| [frame(&edge.from), frame(&edge.to)])
             .collect();
         // Endpoint revisions invalidate the result even if their ports happen to stay put.
         for terminal in ports.keys() {
@@ -199,8 +249,8 @@ impl Session<'_> {
             },
             context: self.current.context,
             profile,
-            profile_reference,
             ends,
+            frames,
             consumed: consumed.into_iter().collect(),
             is_builtin: builtin || materializer.is_builtin(),
         })

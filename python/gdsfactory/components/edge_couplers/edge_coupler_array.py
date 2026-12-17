@@ -125,4 +125,6 @@ def edge_coupler_array_with_loopback(
         text_offset=text_offset,
         text_rotation=text_rotation,
         edge_coupler_array="edge_coupler_array",
+        bend_euler=gf.c.bend_euler,
+        straight=gf.c.straight,
     )

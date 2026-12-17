@@ -2,13 +2,18 @@
 //! Unlike a limit on the radial miter length, this produces two distinct
 //! endpoints (and a flat cut between them) once the limit is exceeded.
 
-use super::{from_multi, to_multi, FillRule, Ring};
+use super::{material, operand, union_all, FillRule};
+use crate::Contours;
 use geo::orient::Direction;
 use geo::{BooleanOps, Coord, LineString, MultiPolygon, Orient, Polygon};
 
 /// Offset the merged region by a signed distance in database units.
 /// Modes 0 through 5 cap how far each edge extends beyond the vertex.
-pub fn sized(rings: &[Ring], distance: f64, mode: u8) -> Result<Vec<Ring>, &'static str> {
+///
+/// The operand is merged like the other polygon operations, so each
+/// polygon keeps its real interiors and every hole is sized as a contour
+/// of its own owner.
+pub fn sized(polys: &[Contours], distance: f64, mode: u8) -> Result<Vec<Contours>, &'static str> {
     let limit = match mode {
         0 => 0.,
         1 => std::f64::consts::SQRT_2 - 1.,
@@ -22,11 +27,9 @@ pub fn sized(rings: &[Ring], distance: f64, mode: u8) -> Result<Vec<Ring>, &'sta
         return Err("offset distance must be finite");
     }
     let empty = MultiPolygon::new(Vec::new());
-    let region = to_multi(rings)
-        .union_with_fill_rule(&empty, FillRule::NonZero)
-        .orient(Direction::Default);
+    let region = operand(polys, false).orient(Direction::Default);
     if distance == 0. {
-        return Ok(from_multi(region));
+        return Ok(material(region, false));
     }
     let mut result = Vec::new();
     for poly in &region {
@@ -38,11 +41,14 @@ pub fn sized(rings: &[Ring], distance: f64, mode: u8) -> Result<Vec<Ring>, &'sta
         // windings per polygon so they cannot erase a neighboring island.
         result.extend(MultiPolygon(paths).union_with_fill_rule(&empty, FillRule::Positive));
     }
-    Ok(from_multi(if distance > 0. && result.len() > 1 {
-        super::union_all(&result)
-    } else {
-        MultiPolygon(result)
-    }))
+    Ok(material(
+        if distance > 0. && result.len() > 1 {
+            union_all(&result)
+        } else {
+            MultiPolygon(result)
+        },
+        false,
+    ))
 }
 
 fn offset(ring: &LineString, d: f64, limit: f64) -> Result<LineString, &'static str> {
