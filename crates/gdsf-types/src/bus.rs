@@ -518,15 +518,27 @@ pub fn next_tap_slice(
     }
     let (low, high, msb_first) = net_bus_bounds(bus_name, bus_width);
     let span = u32::try_from(tap_width - 1).map_err(|e| e.to_string())?;
-    let used: HashSet<u32> = nets
-        .iter()
-        .flat_map(|net| &net.terminals)
-        .filter_map(|terminal| match terminal {
-            Terminal::Tap { bus, slice } if bus == bus_name => Some(slice.indices()),
-            _ => None,
-        })
-        .flatten()
-        .collect();
+    // Bound the mask allocation for wide buses.
+    let mut dense = (bus_width <= 65_536).then(|| vec![false; bus_width]);
+    let mut sparse = HashSet::new();
+    for terminal in nets.iter().flat_map(|net| &net.terminals) {
+        let Terminal::Tap { bus, slice } = terminal else {
+            continue;
+        };
+        if bus != bus_name {
+            continue;
+        }
+        if let Some(used) = &mut dense {
+            // Clip absolute wire indices before subtracting the bus origin.
+            let first = slice.low().max(low);
+            let last = slice.high().min(high);
+            if first <= last {
+                used[(first - low) as usize..=(last - low) as usize].fill(true);
+            }
+        } else {
+            sparse.extend(slice.indices());
+        }
+    }
     let make = |start: u32| {
         if msb_first {
             BusSlice::range(start + span, start)
@@ -534,7 +546,13 @@ pub fn next_tap_slice(
             BusSlice::range(start, start + span)
         }
     };
-    let is_free = |start: u32| (start..=start + span).all(|idx| !used.contains(&idx));
+    let is_free = |start: u32| match &dense {
+        Some(used) => {
+            let offset = (start - low) as usize;
+            !used[offset..offset + tap_width].iter().any(|&used| used)
+        }
+        None => (start..=start + span).all(|idx| !sparse.contains(&idx)),
+    };
     let max_start = high - span;
     // First pass: aligned chunks from low upward (e.g. 3:0, 7:4, 11:8, 15:12).
     let step = u32::try_from(tap_width).unwrap_or(u32::MAX);
