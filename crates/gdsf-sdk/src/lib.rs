@@ -226,15 +226,17 @@ pub enum RouteMaterialization {
 pub struct Current {
     /// When supplied, replay short factory names against this host's namespace.
     pub factory_scope: Option<FactoryScope>,
-    /// The fingerprints the caller knows, by factory.
-    pub revisions: Revisions,
+    /// The fingerprints the caller knows, by factory. Shared behind `Arc` so a
+    /// per-call session clone copies handles; mutation copies on write.
+    pub revisions: std::sync::Arc<Revisions>,
     /// Whether a factory missing from `revisions` resolves to its latest
     /// registered revision, rather than to none.
     pub fallback_to_latest: bool,
     /// Declarations the caller holds, consulted before the store's revision
     /// rows: a declaration not yet written (it rides along with the next
-    /// publish) still canonicalizes its calls.
-    pub schemas: BTreeMap<DefinitionId, DefinitionMeta>,
+    /// publish) still canonicalizes its calls. Shared behind `Arc` like
+    /// `revisions`.
+    pub schemas: std::sync::Arc<BTreeMap<DefinitionId, DefinitionMeta>>,
     /// The process the caller resolves names in: the implicit
     /// argument every call it makes carries. `ContextId(0)` means none.
     pub context: ContextId,
@@ -244,9 +246,9 @@ impl Default for Current {
     fn default() -> Self {
         Current {
             factory_scope: None,
-            revisions: Revisions::new(),
+            revisions: std::sync::Arc::new(Revisions::new()),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -264,9 +266,9 @@ impl Current {
         );
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: false,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -276,9 +278,9 @@ impl Current {
     pub fn over_latest(revisions: Revisions) -> Self {
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
