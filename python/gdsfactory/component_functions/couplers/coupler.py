@@ -40,8 +40,8 @@ def coupler_straight(
     top.movey(width + gap)
     c.add_port("o1", port=bot["o1"])
     c.add_port("o2", port=top["o1"])
-    c.add_port("o3", port=top["o2"])
     c.add_port("o4", port=bot["o2"])
+    c.add_port("o3", port=top["o2"])
     return c
 
 

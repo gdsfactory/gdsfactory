@@ -1,7 +1,10 @@
 //! Whole-island filters. Neither clipping nor a positive-area test can
 //! distinguish disjoint islands from a contact at just one corner.
 
-use geo::{BoundingRect, Intersects, MultiPolygon, Polygon, Relate};
+use i_overlay::{
+    core::relate::IntRelate,
+    i_shape::int::shape::{IntShape, IntShapes},
+};
 use rstar::{
     primitives::{GeomWithData, Rectangle},
     RTree, AABB,
@@ -18,35 +21,35 @@ pub enum Relation {
     Inside,
 }
 
-type Index = RTree<GeomWithData<Rectangle<[f64; 2]>, usize>>;
-
-fn index(polygons: &[Polygon]) -> Index {
+// Use the working coordinates, not rounded DBU previews. A product of
+// two full-range extents needs more than 64 bits in the spatial index.
+type Index = RTree<GeomWithData<Rectangle<[i128; 2]>, usize>>;
+fn envelope(p: &IntShape<i64>) -> AABB<[i128; 2]> {
+    use rstar::Envelope;
+    let mut bounds = AABB::new_empty();
+    for v in &p[0] {
+        bounds.merge(&AABB::from_point([i128::from(v.x), i128::from(v.y)]));
+    }
+    bounds
+}
+fn index(polygons: &[IntShape<i64>]) -> Index {
     Index::bulk_load(
         polygons
             .iter()
             .enumerate()
-            .filter_map(|(i, p)| {
-                let rect = p.bounding_rect()?;
-                Some(GeomWithData::new(
-                    Rectangle::from_corners(rect.min().into(), rect.max().into()),
-                    i,
-                ))
-            })
+            .map(|(i, p)| GeomWithData::new(Rectangle::from_aabb(envelope(p)), i))
             .collect(),
     )
 }
 
-/// Both operands arrive normalized (`as_region` / `operand`), even a single
-/// ring: a bridge must already be an interior contour, not a zero-width strip
-/// that could make a false contact.
+/// Both operands arrive normalized. A bridged walk already has real
+/// interiors; the serialization slit cannot create a false contact.
 pub(super) fn select(
-    a: MultiPolygon<f64>,
-    b: MultiPolygon<f64>,
+    subjects: IntShapes<i64>,
+    mask: IntShapes<i64>,
     relation: Relation,
     invert: bool,
-) -> MultiPolygon<f64> {
-    let subjects = a.0;
-    let mask = b.0;
+) -> IntShapes<i64> {
     let masks = index(&mask);
     let neighbors = index(&subjects);
     let mut seen = vec![false; subjects.len()];
@@ -66,10 +69,7 @@ pub(super) fn select(
         while next < island.len() {
             let p = &subjects[island[next]];
             next += 1;
-            let Some(rect) = p.bounding_rect() else {
-                continue;
-            };
-            let bounds = AABB::from_corners(rect.min().into(), rect.max().into());
+            let bounds = envelope(p);
             for item in neighbors.locate_in_envelope_intersecting(bounds) {
                 let i = item.data;
                 if !seen[i] && p.intersects(&subjects[i]) {
@@ -83,11 +83,8 @@ pub(super) fn select(
                 let q = &mask[item.data];
                 match relation {
                     Relation::Interacting => p.intersects(q),
-                    Relation::Overlapping => {
-                        let matrix = p.relate(q);
-                        matrix.is_intersects() && !matrix.is_touches()
-                    }
-                    Relation::Inside => p.relate(q).is_coveredby(),
+                    Relation::Overlapping => p.interiors_intersect(q),
+                    Relation::Inside => p.within(q),
                 }
             });
             if relation == Relation::Inside {
@@ -101,13 +98,11 @@ pub(super) fn select(
         }
     }
     // Keep the overlay order independent of the spatial index traversal.
-    MultiPolygon::new(
-        subjects
-            .into_iter()
-            .zip(selected)
-            .filter_map(|(p, keep)| keep.then_some(p))
-            .collect(),
-    )
+    subjects
+        .into_iter()
+        .zip(selected)
+        .filter_map(|(p, keep)| keep.then_some(p))
+        .collect()
 }
 
 #[cfg(test)]

@@ -5,55 +5,51 @@
 mod rectangles;
 
 use super::{positive, positive_exact, round, Ring};
-use geo::{LineString, MultiPolygon};
+use crate::{Contour, Contours};
 
 type Walk<T> = Vec<[T; 2]>;
 
-/// Round the overlay result before choosing bridges on the database grid.
-pub(super) fn grid(multi: MultiPolygon<f64>) -> Vec<Ring> {
-    checked_grid(multi).expect("cannot represent polygon as grid walks")
+pub(super) fn grid(region: &[Contours]) -> Vec<Ring> {
+    checked_grid(region).expect("cannot represent polygon as grid walks")
 }
 
-pub(super) fn checked_grid(multi: MultiPolygon<f64>) -> Result<Vec<Ring>, &'static str> {
-    project(multi, round, link_holes)
+pub(super) fn checked_grid(region: &[Contours]) -> Result<Vec<Ring>, &'static str> {
+    project(region, |r| r.points().to_vec(), round, link_holes)
 }
 
-/// Project in the current frame without snapping (a parent may still move it).
-pub(super) fn exact(multi: MultiPolygon<f64>) -> Vec<Walk<f64>> {
-    project(multi, std::convert::identity, |shell, holes| {
-        link_holes_exact(shell, holes)
-    })
+pub(super) fn exact(region: &[Contours]) -> Vec<Walk<f64>> {
+    project(
+        region,
+        |r| r.coordinates().collect(),
+        std::convert::identity,
+        |shell, holes| link_holes_exact(shell, holes),
+    )
     .expect("cannot represent polygon as exact walks")
 }
 
-fn project<T: Copy + Into<f64>>(
-    multi: MultiPolygon<f64>,
+fn project<T: Copy + Into<f64> + PartialEq>(
+    region: &[Contours],
+    points: impl Fn(Contour<'_>) -> Walk<T>,
     convert: impl Fn(f64) -> T,
     link: impl Fn(&Walk<T>, &[Walk<T>]) -> Option<Walk<T>>,
 ) -> Result<Vec<Walk<T>>, &'static str> {
-    let open = |LineString(mut coords): LineString<f64>| {
+    let open = |ring: Contour<'_>| {
+        let mut coords = points(ring);
         if coords.len() > 1 && coords.first() == coords.last() {
             coords.pop();
         }
         coords
-            .into_iter()
-            .map(|p| [convert(p.x), convert(p.y)])
-            .collect::<Walk<T>>()
     };
-    let mut walks = Vec::with_capacity(multi.0.len());
-    for polygon in multi {
-        let (shell, holes) = polygon.into_inner();
-        let exterior = open(shell);
+    let mut walks = Vec::with_capacity(region.len());
+    for polygon in region {
+        let exterior = open(polygon.exterior());
+        let holes = polygon.holes();
         // Preserve the start point and winding of an ordinary polygon.
-        if holes.is_empty() {
+        if holes.len() == 0 {
             walks.push(exterior);
             continue;
         }
-        let holes: Vec<_> = holes
-            .into_iter()
-            .map(open)
-            .filter(|h| h.len() >= 3)
-            .collect();
+        let holes: Vec<_> = holes.map(open).filter(|h| h.len() >= 3).collect();
         #[cfg(feature = "projection-trace")]
         super::PROJECTIONS.with(|count| count.set(count.get() + 1));
         if let Some(linked) = link(&exterior, &holes) {
@@ -304,7 +300,7 @@ fn link_holes_exact(exterior: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Option<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use geo::Polygon;
+    use crate::boolean::{combine, Op};
 
     #[test]
     fn a_sloped_edge_is_not_rounded_to_create_a_bridge() {
@@ -312,33 +308,20 @@ mod tests {
         let hole = vec![[30, 17], [60, 17], [60, 60], [30, 60]];
         let ring = link_holes(&shell, std::slice::from_ref(&hole)).unwrap();
         assert!(ring.iter().all(|p| shell.contains(p) || hole.contains(p)));
-        use geo::BooleanOps;
-        let expected =
-            super::super::as_region(&[shell]).difference(&super::super::as_region(&[hole]));
-        assert!(super::super::as_region(&[ring]).xor(&expected).0.is_empty());
+        let expected = combine(&[shell], &[hole], Op::Not);
+        assert!(combine(&[ring], &expected, Op::Xor).is_empty());
     }
 
     #[test]
     fn a_refused_bridge_decomposes_the_frame_but_not_the_opening() {
-        let frame = Polygon::new(
-            LineString::from(vec![(0., 0.), (10., 0.), (10., 10.), (0., 10.)]),
-            vec![LineString::from(vec![
-                (2., 2.),
-                (2., 8.),
-                (8., 8.),
-                (8., 2.),
-            ])],
-        );
-        let source = MultiPolygon::new(vec![frame]);
-        // Force the fallback without depending on a particular bridge heuristic.
-        let triangles = project(source.clone(), round, |_, _| None).unwrap();
+        let source = [Contours::from_grid([
+            [[0, 0], [10, 0], [10, 10], [0, 10]],
+            [[2, 2], [2, 8], [8, 8], [8, 2]],
+        ])];
+        let triangles = project(&source, |r| r.points().to_vec(), round, |_, _| None).unwrap();
         assert_eq!(triangles.len(), 8);
-        assert!(triangles.iter().all(|ring| ring.len() == 3));
-        use geo::BooleanOps;
-        assert!(super::super::as_region(&triangles)
-            .xor(&source)
-            .0
-            .is_empty());
+        assert!(triangles.iter().all(|r| r.len() == 3));
+        assert!(combine(&triangles, &grid(&source), Op::Xor).is_empty());
     }
 
     #[test]
@@ -346,19 +329,17 @@ mod tests {
         // The island inside the void is an independent, clockwise polygon.
         // Keep its first vertex and winding, not just the filled area.
         let contour = |points: &[(i32, i32)]| {
-            LineString::from(
-                points
-                    .iter()
-                    .map(|&(x, y)| (f64::from(x) + 0.25, f64::from(y) - 0.125))
-                    .collect::<Vec<_>>(),
-            )
+            points
+                .iter()
+                .map(|&(x, y)| [f64::from(x) + 0.25, f64::from(y) - 0.125])
+                .collect()
         };
-        let frame = Polygon::new(
+        let frame = Contours::from_float(vec![
             contour(&[(0, 0), (10, 0), (10, 10), (0, 10)]),
-            vec![contour(&[(2, 2), (8, 2), (8, 8), (2, 8)])],
-        );
-        let island = Polygon::new(contour(&[(6, 6), (6, 4), (4, 4), (4, 6)]), vec![]);
-        let input = MultiPolygon::new(vec![frame, island]);
+            contour(&[(2, 2), (8, 2), (8, 8), (2, 8)]),
+        ]);
+        let island = Contours::from_float(vec![contour(&[(6, 6), (6, 4), (4, 4), (4, 6)])]);
+        let input = [frame, island];
         let expected = vec![
             vec![
                 [0, 2],
@@ -375,7 +356,7 @@ mod tests {
             ],
             vec![[6, 6], [6, 4], [4, 4], [4, 6]],
         ];
-        assert_eq!(grid(input.clone()), expected);
+        assert_eq!(grid(&input), expected);
         let expected_exact: Vec<Vec<_>> = expected
             .iter()
             .map(|ring| {
@@ -384,6 +365,6 @@ mod tests {
                     .collect()
             })
             .collect();
-        assert_eq!(exact(input), expected_exact);
+        assert_eq!(exact(&input), expected_exact);
     }
 }

@@ -126,6 +126,39 @@ fn dbu_of(what: &str, um: f64) -> PyResult<i32> {
         .map_err(|error| PyValueError::new_err(format!("{what}: {error}")))
 }
 
+/// Extract an SDK coordinate pair before PyO3 erases a DBU Point's type.
+/// Plain tuples (including integer ones) already mean microns. Only tuple
+/// subclasses can opt into conversion, without importing the Python SDK.
+#[derive(Clone, Copy)]
+struct UmPoint(f64, f64);
+
+impl UmPoint {
+    fn dbu(self) -> [f64; 2] {
+        dbu_f((self.0, self.1))
+    }
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for UmPoint {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = <(f64, f64) as FromPyObject>::INPUT_TYPE;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::PyTuple;
+
+        let (x, y) = if !value.is_exact_instance_of::<PyTuple>()
+            && value.is_instance_of::<PyTuple>()
+            && value.get_type().hasattr("_gdsf_point_um")?
+        {
+            value.call_method0("_gdsf_point_um")?.extract()?
+        } else {
+            value.extract()?
+        };
+        Ok(Self(x, y))
+    }
+}
+
 /// A micron point from Python as database units.
 fn dbu_point(what: &str, (x, y): (f64, f64)) -> PyResult<[i32; 2]> {
     Ok([dbu_of(what, x)?, dbu_of(what, y)?])
@@ -1057,10 +1090,9 @@ impl Component {
 
     /// gdsfactory's `Component.offset`: grow (`distance` > 0, microns) or
     /// shrink (`distance` < 0) the regions on `layer`, rebaking the layer to
-    /// one region set. The joins are `geo`'s default
-    /// **rounded** ones, so the polygon set differs from gdsfactory's KLayout
-    /// region by slivers; gdsfactory's `corner_mode` is not honored and warns
-    /// when a caller asks for one.
+    /// one region set. The joins are **limited miters**. Acute corners can
+    /// differ from gdsfactory9 by slivers. A non-default `corner_mode` warns
+    /// and still uses the same join.
     ///
     #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = false))]
     fn offset(
@@ -1910,11 +1942,11 @@ impl Component {
         x: Option<f64>,
         y: Option<f64>,
         text: Option<String>,
-        position: Option<(f64, f64)>,
+        position: Option<UmPoint>,
     ) -> PyResult<()> {
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
-        let (x, y) = position.unwrap_or((x.unwrap_or(0.0), y.unwrap_or(0.0)));
+        let UmPoint(x, y) = position.unwrap_or(UmPoint(x.unwrap_or(0.0), y.unwrap_or(0.0)));
         let origin = dbu_point("label position", (x, y))?;
         self.inner
             .add_label((layer, datatype), origin, &text.unwrap_or_default());
@@ -2008,8 +2040,8 @@ impl Component {
         let (x, y) = match center {
             Some(center) => {
                 // A `(x, y)` pair or any object with `.x`/`.y` (a `DPoint`).
-                let (cx, cy): (f64, f64) = match center.extract::<(f64, f64)>() {
-                    Ok(pair) => pair,
+                let (cx, cy): (f64, f64) = match center.extract::<UmPoint>() {
+                    Ok(UmPoint(x, y)) => (x, y),
                     Err(_) => (
                         center.getattr("x")?.extract()?,
                         center.getattr("y")?.extract()?,
@@ -2070,7 +2102,7 @@ impl Component {
             (Some(value), _, _, _) => physical_cross_section(slf.py(), value)?,
             (None, width, layer, Some(port)) => edit_aperture(&port.cross_section, width, layer)?,
             (None, Some(width), Some(Layer(l, d)), None) => {
-                physical_rectangle(l, d, dbu_of("width", width)?)?
+                physical_rectangle(l, d, width_dbu(width)?)?
             }
             (None, Some(_), None, None) => return Err(missing("layer with width")),
             (None, None, _, None) => return Err(missing("cross_section (or layer and width)")),
@@ -3254,7 +3286,7 @@ impl PortView {
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
-        center: Option<(f64, f64)>,
+        center: Option<UmPoint>,
         width: Option<f64>,
         orientation: Option<f64>,
         layer: Option<Layer>,
@@ -3280,7 +3312,7 @@ impl PortView {
         } else if let Some(port) = copied {
             edit_aperture(&port.cross_section, width, layer)?
         } else if let (Some(width), Some(Layer(l, d))) = (width, layer) {
-            physical_rectangle(l, d, dbu_of("width", width)?)?
+            physical_rectangle(l, d, width_dbu(width)?)?
         } else {
             return Err(PyTypeError::new_err(
                 "Port: give cross_section, or layer and width",
@@ -3301,7 +3333,8 @@ impl PortView {
                 (cross_section_domain(&reference), info)
             }
         };
-        let (position, exact) = if let Some(center) = center {
+        let (position, exact) = if let Some(UmPoint(x, y)) = center {
+            let center = (x, y);
             let position = dbu_point("port center", center)?;
             (position, off_grid_center(center, position))
         } else {
@@ -3391,7 +3424,7 @@ impl PortView {
     /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        um_f(f64::from(self.inner.cross_section.primary().width()))
+        um(self.inner.cross_section.primary().width())
     }
 
     /// A detached physical value: reading a port cannot execute its producer.
@@ -4156,7 +4189,7 @@ impl Instance {
     }
 
     #[setter]
-    fn set_center(&self, py: Python<'_>, value: (f64, f64)) -> PyResult<()> {
+    fn set_center(&self, py: Python<'_>, value: UmPoint) -> PyResult<()> {
         self.set_x(py, value.0)?;
         self.set_y(py, value.1)
     }
@@ -4237,7 +4270,7 @@ impl Instance {
         destination: Option<f64>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| destination - origin);
-        Instance::r#move(slf, (offset, 0.0), None)
+        Instance::r#move(slf, UmPoint(offset, 0.0), None)
     }
 
     /// gdsfactory's `movey(origin, destination=None)`: along y.
@@ -4248,18 +4281,18 @@ impl Instance {
         destination: Option<f64>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| destination - origin);
-        Instance::r#move(slf, (0.0, offset), None)
+        Instance::r#move(slf, UmPoint(0.0, offset), None)
     }
 
     /// gdsfactory's `dmove(origin, destination=None)`: move by the vector.
     #[pyo3(signature = (origin, destination = None))]
     fn dmove<'py>(
         slf: Bound<'py, Self>,
-        origin: (f64, f64),
-        destination: Option<(f64, f64)>,
+        origin: UmPoint,
+        destination: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| {
-            (destination.0 - origin.0, destination.1 - origin.1)
+            UmPoint(destination.0 - origin.0, destination.1 - origin.1)
         });
         Instance::r#move(slf, offset, None)
     }
@@ -4394,11 +4427,11 @@ impl Instance {
     #[pyo3(signature = (origin, destination = None))]
     fn r#move<'py>(
         slf: Bound<'py, Self>,
-        origin: (f64, f64),
-        destination: Option<(f64, f64)>,
+        origin: UmPoint,
+        destination: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.move_instance(id, dbu_f(origin), destination.map(dbu_f))
+            parent.move_instance(id, origin.dbu(), destination.map(UmPoint::dbu))
         })?;
         Ok(slf)
     }
@@ -4409,10 +4442,10 @@ impl Instance {
     fn rotate<'py>(
         slf: Bound<'py, Self>,
         angle: f64,
-        center: Option<(f64, f64)>,
+        center: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.rotate_instance(id, angle, center.map(dbu_f))
+            parent.rotate_instance(id, angle, center.map(UmPoint::dbu))
         })?;
         Ok(slf)
     }
@@ -4420,14 +4453,10 @@ impl Instance {
     /// gdsfactory's `mirror(p1=(0, 1), p2=(0, 0))`: across the line through
     /// `p1` and `p2`, with kfactory's displacement from the reference's
     /// bounds when it is away from the line.
-    #[pyo3(signature = (p1 = (0.0, 1.0), p2 = (0.0, 0.0)))]
-    fn mirror<'py>(
-        slf: Bound<'py, Self>,
-        p1: (f64, f64),
-        p2: (f64, f64),
-    ) -> PyResult<Bound<'py, Self>> {
+    #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
+    fn mirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, dbu_f(p1), dbu_f(p2))
+            parent.mirror_instance(id, p1.dbu(), p2.dbu())
         })?;
         Ok(slf)
     }
@@ -4435,14 +4464,10 @@ impl Instance {
     /// gdsfactory's `dmirror(p1=(0, 1), p2=(0, 0))`: the same line mirror as
     /// [`Instance::mirror`] — kfactory spells the line mirror both ways, and
     /// `dmirror()` is the one a netlist round-trip test calls.
-    #[pyo3(signature = (p1 = (0.0, 1.0), p2 = (0.0, 0.0)))]
-    fn dmirror<'py>(
-        slf: Bound<'py, Self>,
-        p1: (f64, f64),
-        p2: (f64, f64),
-    ) -> PyResult<Bound<'py, Self>> {
+    #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
+    fn dmirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, dbu_f(p1), dbu_f(p2))
+            parent.mirror_instance(id, p1.dbu(), p2.dbu())
         })?;
         Ok(slf)
     }
@@ -4624,8 +4649,33 @@ fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
     [x / size, y / size]
 }
 
+/// Snap a requested width to the nearest even span. An odd grid line
+/// separates two possible widths: compare the ORIGINAL input with that
+/// line in microns, not the rounded DBU count. This handles both 500.6 nm
+/// (down) and binary half-step ties such as 1.001 um (up).
+fn width_dbu(width: f64) -> PyResult<i32> {
+    let nearest = dbu_of("width", width)?;
+    if width < 0.0 {
+        return Err(PyValueError::new_err("negative width"));
+    }
+    if nearest % 2 == 0 {
+        return Ok(nearest);
+    }
+    if width < um(nearest) {
+        return Ok(nearest - 1);
+    }
+    nearest
+        .checked_add(1)
+        .ok_or_else(|| PyValueError::new_err("width exceeds the grid"))
+}
+
+#[pyfunction]
+fn _snap_width(width: f64) -> PyResult<f64> {
+    Ok(um(width_dbu(width)?))
+}
+
 /// A scalar override on a copied port edits its one designated core,
-/// not the auxiliary bands. Choose the same half-grid bias as a rect.
+/// not the auxiliary bands.
 fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> PyResult<Profile> {
     if width.is_none() && layer.is_none() {
         return Ok(source.clone());
@@ -4638,10 +4688,7 @@ fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> 
     };
     let core = &mut xs.bands[*index];
     if let Some(width) = width {
-        let width = dbu_of("width", width)?;
-        if width < 0 {
-            return Err(PyValueError::new_err("negative port width"));
-        }
+        let width = width_dbu(width)?;
         let center = core.min + core.width() / 2;
         let overflow = || PyValueError::new_err("port aperture exceeds the grid");
         core.min = center.checked_sub(width / 2).ok_or_else(overflow)?;
@@ -5028,18 +5075,48 @@ impl CrossSection {
         um(self.inner.radius_min)
     }
 
-    /// The indices into `bands` that carry the default port.
-    ///
+    /// Indices of `cores` in `bands()`, in band order.
     #[getter]
     fn core_bands(&self) -> Vec<usize> {
         self.inner.core_bands.clone()
     }
 
+    /// The first designated core as `((layer, datatype), min, max)` in microns.
+    #[getter]
+    fn core(&self) -> PyResult<BandUm> {
+        self.inner
+            .core()
+            .as_ref()
+            .map(band_um)
+            .ok_or_else(|| PyValueError::new_err("cross-section has no core band"))
+    }
+
+    /// All designated core bands in profile order, in the format of `bands()`.
+    #[getter]
+    fn cores(&self) -> Vec<BandUm> {
+        self.inner
+            .core_bands
+            .iter()
+            .map(|&i| band_um(&self.inner.bands[i]))
+            .collect()
+    }
+
+    /// All non-core bands in profile order, including cladding bands when present.
+    #[getter]
+    fn auxiliary_bands(&self) -> Vec<BandUm> {
+        self.inner
+            .bands
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.inner.core_bands.binary_search(i).is_err())
+            .map(|(_, band)| band_um(band))
+            .collect()
+    }
+
     /// gdsfactory's `CrossSection.layer`: the core band's `(layer, datatype)`.
     #[getter]
     fn layer(&self) -> Option<(i16, i16)> {
-        let index = self.core_bands().first().copied()?;
-        self.bands().get(index).map(|(layer, _, _)| *layer)
+        self.inner.core().map(|band| (band.layer, band.datatype))
     }
 
     /// The reference a port on this profile names, as its kind-tagged dict:
@@ -5052,7 +5129,7 @@ impl CrossSection {
     }
 
     /// The bands as `((layer, datatype), min, max)` tuples, in microns.
-    fn bands(&self) -> Vec<((i16, i16), f64, f64)> {
+    fn bands(&self) -> Vec<BandUm> {
         self.inner.bands.iter().map(band_um).collect()
     }
 
@@ -5081,7 +5158,9 @@ impl CrossSection {
 }
 
 /// A band as Python sees it: its layer pair and extents in microns.
-fn band_um(band: &Band) -> ((i16, i16), f64, f64) {
+type BandUm = ((i16, i16), f64, f64);
+
+fn band_um(band: &Band) -> BandUm {
     ((band.layer, band.datatype), um(band.min), um(band.max))
 }
 
@@ -5277,10 +5356,9 @@ fn simplify<'py>(
 }
 
 /// The built-in one-band cross-section: a `width`-wide waveguide on the layer
-/// pair `(layer, datatype)`.
+/// pair `(layer, datatype)`, snapped to an even span in database units.
 ///
-/// It names the reserved `gdsf.builtin.rect` profile, so a port using it is the
-/// same cross-section as a label-imported port on that layer and width. The
+/// It names the reserved `gdsf.builtin.rect` profile. The
 /// band is `((layer, datatype), -width/2, width/2)`. `width` is in microns; the
 /// reference names it in database units, since a reference is an identity, not
 /// a coordinate.
@@ -5288,10 +5366,7 @@ fn simplify<'py>(
 #[pyo3(signature = (layer, width))]
 fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
     let Layer(layer, datatype) = layer;
-    let width = dbu_of("width", width)?;
-    if width < 0 {
-        return Err(PyValueError::new_err("negative width"));
-    }
+    let width = width_dbu(width)?;
     let half = width / 2;
     Ok(CrossSection {
         inner: ModelCrossSection {
@@ -7895,24 +7970,19 @@ fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
     }
 }
 
-/// Resolve a layer name or `(layer, datatype)` pair, through the PDK for a
-/// name.
-/// Warns that `corner_mode` is not honored: gdsfactory10 buffers with `geo`'s rounded
-/// joins, so a caller asking for another corner silently got
-/// the round one unless it is told.
-///
+/// Only the default limited miter is implemented.
 fn warn_ignored_corner_mode(py: Python<'_>, corner_mode: u8) -> PyResult<()> {
     if corner_mode == 2 {
         return Ok(());
     }
     let message = format!(
-        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with geo's rounded \
-         joins, the round corner"
+        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with limited miter joins"
     );
     py.import("warnings")?.call_method1("warn", (message,))?;
     Ok(())
 }
 
+/// Resolve a layer name through the PDK, or take a literal (layer, datatype).
 fn resolve_layer(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<(i16, i16)> {
     if let Ok(pair) = value.extract::<(i16, i16)>() {
         return Ok(pair);
@@ -9295,6 +9365,8 @@ mod _gdsf {
 
     #[pymodule_export]
     use super::_endpoint_spine;
+    #[pymodule_export]
+    use super::_snap_width;
     #[pymodule_export]
     use super::boolean;
     #[pymodule_export]

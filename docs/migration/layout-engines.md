@@ -43,7 +43,7 @@ tags, so passing those values as stored sequences is rejected.
 | --- | --- |
 | `gf.kcl.dbu`, `c.kcl.dbu`, `gf.kcl.to_dbu(x)` | Still available. `dbu` is µm per DBU. Use `to_um` for the reverse direction. |
 | `gf.kdb.Box`, `DBox`, then `.width()` or `.center()` | The constructors give four coordinates, not a box object. For ordered corners use `x1 - x0` and `((x0 + x1) / 2, (y0 + y1) / 2)`. Convert DBU if needed. |
-| `gf.kdb.Point`, `DPoint` with `.x` or `.y`, `Vector` | Unpack a point as `x, y`. Use a pair `(dx, dy)` for a displacement. |
+| `gf.kdb.Point`, `DPoint` with `.x` or `.y`, `Vector` | Points expose `.x` and `.y`. Pass the intact point for port centers, labels and moves. An unpacked pair means microns. |
 | `gf.kdb.Polygon`, `DPolygon`, then `.area()` | Pass the polygon directly to `c.add_polygon(layer, polygon)` or `c.add_polygon(polygon, layer=layer)`. For the area of one polygon draw it on an empty component and call `c.area(layer=layer)`; otherwise this measures the layer union, in µm². |
 | `c.shapes(layer).insert(...)` | Use `add_rectangle`, `add_polygon` or `add_path` on the component. A shape query is not a mutable collection. |
 | `gf.kdb.Text` | `c.add_label(text="in", position=(0, 0), layer=layer)` for a label, not etched lettering. |
@@ -70,11 +70,24 @@ assert frame.area(layer=layer) == 20
 
 ## Place cells and inspect ports
 
-A transform's units are part of its meaning. For example, in a KLayout
-integer `Trans`, rotation code 1 is a quarter-turn. The compatibility
-`gf.kdb.Trans` and `DTrans` return an SDK transform whose angle is in
-**degrees**. They do not translate that code or convert the displacement
-from DBU. Express the placement directly:
+Both `gf.kdb.Trans` and `gf.kdb.DTrans` count quarter turns: 0, 1, 2 and 3
+mean 0°, 90°, 180° and 270°. A mirror reflects across the x-axis before
+rotation. Translation comes last, in **DBU** for `Trans` and **microns** for
+`DTrans`. Use named coordinates when translating: `DTrans(2, 1)` rotates
+and mirrors, while `DTrans(x=2, y=1)` translates by (2, 1) µm.
+
+```python
+import gdsfactory as gf
+
+t = gf.kdb.Trans(1, False, 500, 0)
+assert t.angle == 1 and t.disp.x == 500
+assert t * gf.kdb.Point(100, 0) == (500, 100)
+p = gf.Path([(0, 0), (1, 0)]).transform(t)
+assert p.end_angle == 90
+```
+
+Native `add_ref` and `ref.dtrans` use degrees and microns. To place a
+reference with the same rotation and displacement:
 
 ```python
 import gdsfactory as gf

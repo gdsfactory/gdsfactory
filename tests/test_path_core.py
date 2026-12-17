@@ -758,7 +758,8 @@ def test_path_extrude_transition() -> None:
 def test_path_transform_drans() -> None:
     x = 1.111111111
     path = Path([(0, 0), (x, 0), (x, x)])
-    trans = gf.kdb.DTrans(1, 1)
+    # Two integers select (rotation, mirror); doubles select (x, y).
+    trans = gf.kdb.DTrans(1.0, 1.0)
     path.transform(trans)
     np.testing.assert_array_almost_equal(
         path.points, np.array([(1, 1), (x + 1, 1), (x + 1, x + 1)])
