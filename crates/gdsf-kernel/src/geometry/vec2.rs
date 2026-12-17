@@ -22,38 +22,32 @@ impl Vec2 {
     pub const ZERO: Self = Self::new(0, 0);
 
     /// Creates a vector from its components.
-    #[must_use]
     pub const fn new(x: Scalar, y: Scalar) -> Self {
         Self { x, y }
     }
 
     /// Creates a vector from `[x, y]`.
-    #[must_use]
     pub const fn from_array([x, y]: [Scalar; 2]) -> Self {
         Self { x, y }
     }
 
     /// Returns `[x, y]`.
-    #[must_use]
     pub const fn to_array(self) -> [Scalar; 2] {
         [self.x, self.y]
     }
 
     /// The dot product, accumulated in `i128` so it cannot overflow for
     /// coordinates inside the kernel's contract.
-    #[must_use]
     pub fn dot(self, other: Self) -> i128 {
         i128::from(self.x) * i128::from(other.x) + i128::from(self.y) * i128::from(other.y)
     }
 
     /// The z component of the 3-D cross product, accumulated in `i128`.
-    #[must_use]
     pub fn cross(self, other: Self) -> i128 {
         i128::from(self.x) * i128::from(other.y) - i128::from(self.y) * i128::from(other.x)
     }
 
     /// The Euclidean length as an `f64`.
-    #[must_use]
     pub fn length(self) -> f64 {
         (self.x as f64).hypot(self.y as f64)
     }

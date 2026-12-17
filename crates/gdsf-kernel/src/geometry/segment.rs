@@ -26,7 +26,6 @@ pub enum SegmentRelation {
 /// The result is exact for coordinates inside the kernel's contract. Degenerate
 /// segments (a zero-length edge) are treated as points and are classified as
 /// [`SegmentRelation::Touch`] when that point lies on the other segment.
-#[must_use]
 pub fn segments_relation(a: Edge, b: Edge) -> SegmentRelation {
     if a.start == a.end {
         return if point_on_segment(a.start, b) {

@@ -19,7 +19,6 @@ pub enum PointLocation {
 /// The outer contour and all holes are considered: a point inside a hole is
 /// [`PointLocation::Outside`], and a point on a hole boundary is
 /// [`PointLocation::Boundary`]. Boundary wins over inside or outside.
-#[must_use]
 pub fn point_in_polygon(polygon: &Polygon, point: Vec2) -> PointLocation {
     match point_in_ring(&polygon.outer.0, point) {
         PointLocation::Inside => {}
@@ -36,7 +35,6 @@ pub fn point_in_polygon(polygon: &Polygon, point: Vec2) -> PointLocation {
 }
 
 /// Whether `point` is inside the polygon or on its boundary.
-#[must_use]
 pub fn contains(polygon: &Polygon, point: Vec2) -> bool {
     point_in_polygon(polygon, point) != PointLocation::Outside
 }

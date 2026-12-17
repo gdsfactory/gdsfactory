@@ -1,6 +1,6 @@
 //! Polygon boundary contours.
 
-use super::{Box, Edge, Orientation, Vec2};
+use super::{Bbox, Edge, Orientation, Vec2};
 
 /// The ordered vertex cycle of one boundary.
 ///
@@ -13,37 +13,31 @@ pub struct Contour(pub Vec<Vec2>);
 
 impl Contour {
     /// Wraps the given vertex cycle.
-    #[must_use]
     pub fn new(points: Vec<Vec2>) -> Self {
         Self(points)
     }
 
     /// Builds a contour from an iterator of vertices.
-    #[must_use]
     pub fn from_points(points: impl IntoIterator<Item = Vec2>) -> Self {
         Self(points.into_iter().collect())
     }
 
     /// The vertices, in boundary order.
-    #[must_use]
     pub fn points(&self) -> &[Vec2] {
         &self.0
     }
 
     /// Mutable access to the vertices.
-    #[must_use]
     pub fn points_mut(&mut self) -> &mut Vec<Vec2> {
         &mut self.0
     }
 
     /// The number of stored vertices.
-    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Whether the contour stores no vertices.
-    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -65,7 +59,6 @@ impl Contour {
     /// negative. The sum is accumulated with wrapping `i128` arithmetic: for
     /// a valid simple contour the final value always fits, although a partial
     /// sum can wrap.
-    #[must_use]
     pub fn signed_area2(&self) -> i128 {
         let count = self.0.len();
         if count < 3 {
@@ -82,25 +75,21 @@ impl Contour {
     }
 
     /// The unsigned area as an `f64`.
-    #[must_use]
     pub fn area(&self) -> f64 {
         (self.signed_area2().unsigned_abs() as f64) / 2.0
     }
 
     /// The Euclidean boundary length as an `f64`.
-    #[must_use]
     pub fn perimeter(&self) -> f64 {
         self.edges().map(Edge::length).sum()
     }
 
     /// The smallest box containing every vertex; empty for an empty contour.
-    #[must_use]
-    pub fn bounding_box(&self) -> Box {
-        Box::from_points(self.0.iter().copied())
+    pub fn bounding_box(&self) -> Bbox {
+        Bbox::from_points(self.0.iter().copied())
     }
 
     /// The winding direction of the contour.
-    #[must_use]
     pub fn orientation(&self) -> Orientation {
         let area2 = self.signed_area2();
         if area2 > 0 {

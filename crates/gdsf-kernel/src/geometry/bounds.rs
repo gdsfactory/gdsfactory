@@ -4,19 +4,19 @@ use super::{Scalar, Vec2};
 
 /// An inclusive, axis-aligned bounding box.
 ///
-/// The type is named `Box` to match the geometry vocabulary; inside this crate
-/// the standard library's `Box` is unused. An empty box is represented by
-/// [`Box::EMPTY`] (its minimum lies above its maximum) and has zero width and
+/// The name avoids shadowing the standard library's `Box` and matches the
+/// workspace's existing bounding-box name. An empty box is represented by
+/// [`Bbox::EMPTY`] (its minimum lies above its maximum) and has zero width and
 /// height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Box {
+pub struct Bbox {
     /// Lower corner, inclusive on both axes.
     pub min: Vec2,
     /// Upper corner, inclusive on both axes.
     pub max: Vec2,
 }
 
-impl Box {
+impl Bbox {
     /// The box containing no points.
     pub const EMPTY: Self = Self {
         min: Vec2::new(Scalar::MAX, Scalar::MAX),
@@ -24,13 +24,11 @@ impl Box {
     };
 
     /// Returns `true` if the box contains no points.
-    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.min.x > self.max.x || self.min.y > self.max.y
     }
 
     /// Builds the smallest box containing every point.
-    #[must_use]
     pub fn from_points(points: impl IntoIterator<Item = Vec2>) -> Self {
         let mut bounds = Self::EMPTY;
         for point in points {
@@ -56,7 +54,6 @@ impl Box {
     }
 
     /// The smallest box containing both boxes.
-    #[must_use]
     pub fn union(self, other: Self) -> Self {
         if self.is_empty() {
             return other;
@@ -71,7 +68,6 @@ impl Box {
     }
 
     /// Whether `point` lies inside or on the boundary of the box.
-    #[must_use]
     pub const fn contains(&self, point: Vec2) -> bool {
         point.x >= self.min.x
             && point.x <= self.max.x
@@ -80,7 +76,6 @@ impl Box {
     }
 
     /// Whether the two boxes share at least one point.
-    #[must_use]
     pub const fn overlaps(&self, other: &Self) -> bool {
         self.min.x <= other.max.x
             && other.min.x <= self.max.x
@@ -89,7 +84,6 @@ impl Box {
     }
 
     /// Width along x, or zero for an empty box.
-    #[must_use]
     pub const fn width(&self) -> Scalar {
         if self.is_empty() {
             0
@@ -99,7 +93,6 @@ impl Box {
     }
 
     /// Height along y, or zero for an empty box.
-    #[must_use]
     pub const fn height(&self) -> Scalar {
         if self.is_empty() {
             0
@@ -109,13 +102,13 @@ impl Box {
     }
 }
 
-impl Default for Box {
+impl Default for Bbox {
     fn default() -> Self {
         Self::EMPTY
     }
 }
 
-impl FromIterator<Vec2> for Box {
+impl FromIterator<Vec2> for Bbox {
     fn from_iter<T: IntoIterator<Item = Vec2>>(iter: T) -> Self {
         Self::from_points(iter)
     }

@@ -20,7 +20,7 @@ mod segment;
 mod validate;
 mod vec2;
 
-pub use bounds::Box;
+pub use bounds::Bbox;
 pub use contour::Contour;
 pub use edge::Edge;
 pub use location::{contains, point_in_polygon, PointLocation};

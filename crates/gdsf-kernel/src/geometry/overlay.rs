@@ -46,7 +46,6 @@ pub enum OverlayRule {
 /// The conversion is lossless: vertices, order, orientation and holes are kept
 /// as stored, and no validation or normalization is performed. The first
 /// contour is the outer ring and the rest are holes, as i_overlay expects.
-#[must_use]
 pub fn to_int_shape(polygon: &Polygon) -> IntShape<Scalar> {
     let mut shape = Vec::with_capacity(polygon.holes.len() + 1);
     shape.push(to_int_contour(&polygon.outer));
@@ -57,7 +56,6 @@ pub fn to_int_shape(polygon: &Polygon) -> IntShape<Scalar> {
 /// Converts an i_overlay shape back to a polygon without validation.
 ///
 /// The first contour becomes the outer ring and the rest become holes.
-#[must_use]
 pub fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
     let mut contours = shape.into_iter().map(|contour| {
         Contour(
@@ -81,7 +79,6 @@ pub fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
 /// # Panics
 ///
 /// Panics if any input polygon fails [`validate`].
-#[must_use]
 pub fn overlay(
     subject: &[Polygon],
     clip: &[Polygon],
@@ -100,7 +97,6 @@ pub fn overlay(
 /// # Panics
 ///
 /// Panics if any input polygon fails [`validate`].
-#[must_use]
 pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Union, fill_rule)
 }
@@ -110,7 +106,6 @@ pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<
 /// # Panics
 ///
 /// Panics if any input polygon fails [`validate`].
-#[must_use]
 pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Intersection, fill_rule)
 }
@@ -120,7 +115,6 @@ pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) 
 /// # Panics
 ///
 /// Panics if any input polygon fails [`validate`].
-#[must_use]
 pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Difference, fill_rule)
 }
@@ -130,7 +124,6 @@ pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) ->
 /// # Panics
 ///
 /// Panics if any input polygon fails [`validate`].
-#[must_use]
 pub fn xor(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Xor, fill_rule)
 }

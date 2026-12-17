@@ -10,7 +10,6 @@ impl Contour {
     /// and rotates the ring so it starts at its lexicographically smallest
     /// vertex (smallest `x`, then `y`). It returns `None` when fewer than three
     /// vertices remain or the signed area is zero.
-    #[must_use]
     pub fn normalized(&self) -> Option<Self> {
         normalized_points(&self.0, false).map(Self)
     }
@@ -21,7 +20,6 @@ impl Polygon {
     /// contour, clockwise holes, each in [`Contour::normalized`] vertex form.
     ///
     /// Returns `None` when any contour collapses to zero area.
-    #[must_use]
     pub fn normalized(&self) -> Option<Self> {
         let outer = self.outer.normalized()?;
         let holes = self

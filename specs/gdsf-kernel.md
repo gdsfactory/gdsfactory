@@ -31,7 +31,7 @@ operations expect contract-compatible coordinates.
   `from_array`, `to_array`, `dot`, `cross` (both `i128`), and `length` (`f64`),
   plus `Add`, `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar;
   2]`/tuple conversions.
-- `Box { min, max }` is an inclusive axis-aligned box. `Box::EMPTY` is a box
+- `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
   with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
   `overlaps`, `width`, `height` cover construction and queries. Its `Default`
   is `EMPTY`.

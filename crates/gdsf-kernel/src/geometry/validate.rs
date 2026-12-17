@@ -154,7 +154,6 @@ pub fn validate(polygon: &Polygon) -> Result<(), ValidationError> {
 }
 
 /// Whether the polygon passes [`validate`].
-#[must_use]
 pub fn is_valid(polygon: &Polygon) -> bool {
     validate(polygon).is_ok()
 }

@@ -16,13 +16,11 @@ pub enum Orientation {
 
 impl Orientation {
     /// Whether the three points are on one line.
-    #[must_use]
     pub const fn is_collinear(self) -> bool {
         matches!(self, Self::Collinear)
     }
 
     /// The opposite turn, keeping [`Orientation::Collinear`] unchanged.
-    #[must_use]
     pub const fn reversed(self) -> Self {
         match self {
             Self::Clockwise => Self::CounterClockwise,
@@ -48,7 +46,6 @@ impl Orientation {
 /// assert_eq!(orient2d(a, c, b), Orientation::Clockwise);
 /// assert_eq!(orient2d(a, b, Vec2::new(2, 0)), Orientation::Collinear);
 /// ```
-#[must_use]
 pub fn orient2d(a: Vec2, b: Vec2, c: Vec2) -> Orientation {
     let abx = wide(b.x) - wide(a.x);
     let aby = wide(b.y) - wide(a.y);
@@ -65,13 +62,11 @@ pub fn orient2d(a: Vec2, b: Vec2, c: Vec2) -> Orientation {
 }
 
 /// Whether the ordered triple `a -> b -> c` is collinear.
-#[must_use]
 pub fn is_collinear(a: Vec2, b: Vec2, c: Vec2) -> bool {
     orient2d(a, b, c).is_collinear()
 }
 
 /// Whether `point` lies on the closed segment `edge`.
-#[must_use]
 pub fn point_on_segment(point: Vec2, edge: Edge) -> bool {
     orient2d(edge.start, edge.end, point).is_collinear() && edge.bounding_box().contains(point)
 }

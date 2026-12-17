@@ -3,7 +3,7 @@
 use gdsf_kernel::geometry::overlay::{from_int_shape, to_int_shape};
 use gdsf_kernel::geometry::{
     contains, difference, intersection, is_collinear, is_valid, orient2d, overlay,
-    point_in_polygon, point_on_segment, segments_relation, union, validate, xor, Box, Contour,
+    point_in_polygon, point_on_segment, segments_relation, union, validate, xor, Bbox, Contour,
     Edge, FillRule, Orientation, OverlayRule, PointLocation, Polygon, Scalar, SegmentRelation,
     ValidationError, Vec2, COORD_MAX, COORD_MIN,
 };
@@ -50,12 +50,12 @@ fn vec2_arithmetic_and_box_basics() {
     assert_eq!(Vec2::from((1, 2)), a);
     assert_eq!(<[Scalar; 2]>::from(a), [1, 2]);
 
-    assert!(Box::EMPTY.is_empty());
-    assert_eq!(Box::default(), Box::EMPTY);
-    assert_eq!(Box::EMPTY.width(), 0);
-    assert_eq!(Box::EMPTY.height(), 0);
+    assert!(Bbox::EMPTY.is_empty());
+    assert_eq!(Bbox::default(), Bbox::EMPTY);
+    assert_eq!(Bbox::EMPTY.width(), 0);
+    assert_eq!(Bbox::EMPTY.height(), 0);
 
-    let bounds = Box::from_points([v(1, -1), v(4, 2), v(-3, 5)]);
+    let bounds = Bbox::from_points([v(1, -1), v(4, 2), v(-3, 5)]);
     assert_eq!(bounds.min, v(-3, -1));
     assert_eq!(bounds.max, v(4, 5));
     assert_eq!(bounds.width(), 7);
@@ -63,17 +63,17 @@ fn vec2_arithmetic_and_box_basics() {
     assert!(bounds.contains(v(1, 2)));
     assert!(bounds.contains(v(4, 5)));
     assert!(!bounds.contains(v(5, 5)));
-    assert!(bounds.overlaps(&Box::from_points([v(0, 0), v(1, 1)])));
-    assert!(!bounds.overlaps(&Box::from_points([v(10, 10), v(11, 11)])));
+    assert!(bounds.overlaps(&Bbox::from_points([v(0, 0), v(1, 1)])));
+    assert!(!bounds.overlaps(&Bbox::from_points([v(10, 10), v(11, 11)])));
 
-    let union = bounds.union(Box::from_points([v(0, 0), v(10, 10)]));
+    let union = bounds.union(Bbox::from_points([v(0, 0), v(10, 10)]));
     assert_eq!(union.min, v(-3, -1));
     assert_eq!(union.max, v(10, 10));
-    let collected: Box = [v(0, 0), v(-1, 3)].into_iter().collect();
+    let collected: Bbox = [v(0, 0), v(-1, 3)].into_iter().collect();
     assert_eq!(collected.min, v(-1, 0));
     assert_eq!(collected.max, v(0, 3));
 
-    let mut grown = Box::EMPTY;
+    let mut grown = Bbox::EMPTY;
     grown.include(v(2, 2));
     assert_eq!(grown.min, v(2, 2));
     assert_eq!(grown.max, v(2, 2));
@@ -313,7 +313,7 @@ fn measures_are_hole_aware_and_exact() {
     assert_close(square.perimeter(), 14.0);
     assert_eq!(
         square.bounding_box(),
-        Box {
+        Bbox {
             min: v(0, 0),
             max: v(4, 3)
         }
@@ -332,7 +332,7 @@ fn measures_are_hole_aware_and_exact() {
     assert_close(with_hole.perimeter(), 48.0);
     assert_eq!(
         with_hole.bounding_box(),
-        Box {
+        Bbox {
             min: v(0, 0),
             max: v(10, 10)
         }

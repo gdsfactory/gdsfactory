@@ -1,6 +1,6 @@
 //! Polygons as one outer contour with zero or more holes.
 
-use super::{Box, Contour};
+use super::{Bbox, Contour};
 
 /// A polygon: an outer boundary and any number of hole boundaries.
 ///
@@ -16,7 +16,6 @@ pub struct Polygon {
 
 impl Polygon {
     /// Builds a polygon from its outer contour and holes.
-    #[must_use]
     pub fn new(outer: Contour, holes: Vec<Contour>) -> Self {
         Self { outer, holes }
     }
@@ -31,7 +30,6 @@ impl Polygon {
     /// The sign follows the outer contour: a counter-clockwise outer contour
     /// gives a positive result. Hole magnitudes are subtracted regardless of
     /// the stored hole direction.
-    #[must_use]
     pub fn signed_area2(&self) -> i128 {
         let outer = self.outer.signed_area2();
         let holes: i128 = self
@@ -47,20 +45,17 @@ impl Polygon {
     }
 
     /// The unsigned area as an `f64`.
-    #[must_use]
     pub fn area(&self) -> f64 {
         (self.signed_area2().unsigned_abs() as f64) / 2.0
     }
 
     /// The Euclidean boundary length of the outer contour and all holes.
-    #[must_use]
     pub fn perimeter(&self) -> f64 {
         self.contours().map(Contour::perimeter).sum()
     }
 
     /// The smallest box containing every vertex of the polygon and its holes.
-    #[must_use]
-    pub fn bounding_box(&self) -> Box {
+    pub fn bounding_box(&self) -> Bbox {
         self.contours()
             .flat_map(|contour| contour.iter().copied())
             .collect()
