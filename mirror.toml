@@ -2807,7 +2807,7 @@ note = "Grating coupler with parametrization based on Lumerical FDTD simulation.
 [names."gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te"]
 kind = "function"
 status = "fully-ported"
-note = "`grating_coupler_elliptical` for TE (its defaults)."
+note = "`grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias)."
 
 [names."gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_tm"]
 kind = "function"
@@ -4002,7 +4002,7 @@ note = "A HEATER-M2 stack, a VIA1 grid between."
 [names."gdsfactory.components.vias.via_stack.via_stack_heater_m3"]
 kind = "function"
 status = "fully-ported"
-note = "`via_stack_heater_mtop`."
+note = "`via_stack_heater_mtop` (gdsfactory9's alias)."
 
 [names."gdsfactory.components.vias.via_stack.via_stack_heater_mtop"]
 kind = "function"
@@ -4017,7 +4017,7 @@ note = "A 4x4 `via_stack_heater_mtop`."
 [names."gdsfactory.components.vias.via_stack.via_stack_m1_m3"]
 kind = "function"
 status = "fully-ported"
-note = "`via_stack` (M1, M2, MTOP)."
+note = "`via_stack_m1_mtop` (gdsfactory9's alias)."
 
 [names."gdsfactory.components.vias.via_stack.via_stack_m1_mtop"]
 kind = "function"
