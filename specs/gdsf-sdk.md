@@ -496,8 +496,21 @@ boundaries from `a`'s, per layer, using `gdsf-types::boolean`; `union(component,
 unions every boundary per layer into merged regions, and `Component::merge`
 does the same in place. `difference`'s `layer1`/`layer2`
 select the operands' layers (`None` = all of `a`'s layers, or `b`'s same
-layer) and its `layer` is the result's layer (`None` = the operand's own);
-`union`'s `layer` selects a single pair to merge, copying the others, and
+layer) and its `layer` is the result's layer (`None` = the operand's own).
+`combine_components` evaluates an explicit left layer exactly once, even
+when empty, against the specified right layer or the matching one. With
+only a right selector, it applies that operand once to each left layer;
+if there are none, union and XOR retain the right layer. With no selectors,
+union and XOR include the layers present only on the right.
+
+`select_components` reads the same per-layer contours and pairs each source
+layer with the specified mask layer or its own counterpart. Only source
+islands can be selected. An absent mask matches nothing, so inversion
+keeps that entire source layer. The output layer can be remapped after
+selection. This operation delegates to `gdsf_types::select::select_polygons`,
+not to a Boolean operator.
+
+The `layer` argument to `union` selects a single pair to merge, copying the others, and
 `None` merges every layer. A merge touches only a layer with two or more
 boundaries, so a lone boundary keeps its exact bytes and place. Every boolean
 **operation** reads an operand as a region: an operand with more than one
@@ -529,6 +542,10 @@ material with miter joins, shrinking holes as exteriors grow. The legacy
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+
+`Component::replace_region` replaces only a layer's boundaries and paths
+with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
+this leaves text on the same layer intact, as well as all references.
 
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Contours>` builds a region from

@@ -10,6 +10,9 @@
 //! `gdsf-sdk::boolean`, which re-exports this module.
 //!
 
+mod sizing;
+pub use sizing::sized;
+
 pub(crate) mod certificate;
 mod projection;
 
@@ -56,9 +59,12 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
 
 use std::collections::{BTreeMap, BTreeSet};
 
+mod spacing;
+pub use spacing::fix_spacing;
+
 use crate::{Boundary, Contours, Element};
 mod fractional;
-mod grid;
+pub(crate) mod grid;
 
 /// A `(layer, datatype)` pair.
 pub type Layer = (i16, i16);
@@ -115,6 +121,39 @@ pub fn buffer(rings: &[Ring], distance: f64) -> Vec<Ring> {
 
 fn buffer_region(paths: Vec<Vec<[f64; 2]>>, distance: f64) -> Vec<Contours> {
     grid::rounded(fractional::offset(&paths, distance), |p| p.map(round))
+}
+
+/// Open a merged region at an inclusive minimum width in grid units, keeping
+/// each island's holes. For grid-aligned regions keep the erosion off grid:
+/// rounding a half-unit twice translates the shape even if no material should
+/// be removed.
+#[must_use]
+pub fn fix_width_polygons(polys: &[Contours], minimum: f64) -> Vec<Contours> {
+    let region = grid::union(&grid::operand(polys));
+    if minimum <= 0.0 {
+        return grid::material(region, polys.iter().flat_map(grid::runs));
+    }
+    // A W-pixel square spans W-1 between its outer pixel centers.
+    // Eroding by that radius leaves one row of centers in a W-wide
+    // strip, but none at W-1. Keep half-DBU edges through both passes.
+    let (orthogonal, slopes): (Vec<_>, Vec<_>) = region.into_iter().partition(|shape| {
+        shape.iter().all(|ring| {
+            ring.iter()
+                .zip(ring.iter().cycle().skip(1))
+                .all(|(a, b)| a.x == b.x || a.y == b.y)
+        })
+    });
+    let mut opened = grid::material(
+        grid::open_square(orthogonal, minimum),
+        polys.iter().flat_map(grid::runs),
+    );
+    if !slopes.is_empty() {
+        // Retain the established two snapped passes for sloped outlines.
+        let half = minimum / 2.0;
+        let eroded = buffer_region(grid::outline_input(slopes), -half);
+        opened.extend(buffer_polygons(&eroded, half));
+    }
+    opened
 }
 
 /// Unions the `Boundary` elements of `elements` per layer, in place. Only a layer with two or more boundaries is touched, and its merged
@@ -881,5 +920,23 @@ mod tests {
             .map(|point| point[0])
             .fold(f64::NEG_INFINITY, f64::max);
         assert!((max_x - 2000.4).abs() < 1e-6, "max_x={max_x}");
+    }
+
+    #[test]
+    fn fix_width_keeps_holes_and_the_inclusive_minimum() {
+        let square =
+            |x0: f64, y0: f64, x1: f64, y1: f64| vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        // A 6x6 frame, 1 unit wide, around a 4x4 hole, plus a 0.999-unit sliver
+        // (in thousandths so the minimum is 1000 grid units).
+        let frame = Contours::checked(vec![
+            square(0., 0., 6000., 6000.),
+            square(1000., 1000., 5000., 5000.),
+        ])
+        .unwrap();
+        let sliver = Contours::checked(vec![square(6000., 0., 8000., 999.)]).unwrap();
+        let opened = fix_width_polygons(&[frame, sliver], 1000.0);
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].hole_count(), 1);
+        assert_eq!(opened[0].twice_area(), 2 * 20_000_000);
     }
 }

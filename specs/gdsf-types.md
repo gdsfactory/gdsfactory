@@ -36,8 +36,14 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
-- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
-  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
+- `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
+  `fix_width_polygons` retain ownership. For each merged orthogonal island,
+  `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
+  outer pixel centers). Two fixed-point overlays subtract, then add the
+  bands swept by that square along the respective boundaries. Coincident
+  edges cancel exactly regardless of the layout span. Islands with sloped
+  edges keep two snapped buffer passes at half the requested width. Holes
+  stay holes in both cases. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
@@ -73,11 +79,35 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   multiplicities on the grid. Subdivisions, internal seams and retraced
   bridges cancel, but an equal-area displacement is still an error. The exact path retains
   fractional coordinates.
+  `boolean::sized` is a separate grid sizing operation over polygons with
+  interiors. It merges its operand like the other polygon operations, clips
+  extended tangents at a multiple of the absolute distance (modes 0–5: 0,
+  √2−1, 1, √2+1, 10, 100), snaps to database units and resolves
+  self-crossings by positive winding within each polygon before combining
+  results, so a hole is sized as a contour of its own owner. Otherwise an
+  inverted miter could cut an unrelated island. The existing `buffer` uses
+  a limited miter and is independent of these modes.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
   use the general bridge search.
+  `boolean::fix_spacing` merges its polygons into contours with real
+  interiors and indexes their edges with an R-tree. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result. Input without a violation
+  is returned unchanged.
+- `select` — `select_polygons` normalizes source and mask independently on
+  the working grid. R-trees narrow the candidates for spatial predicates;
+  bounding boxes alone do not determine contact. Point-connected source
+  pieces form one island. `Relation::Interacting` and `Overlapping` require
+  any part to touch or share area, respectively; `Inside` requires every
+  part to be covered. Inversion applies once to the island. Only the
+  source supplies output contours, holes and final rounding evidence.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

@@ -277,18 +277,22 @@ converts microns to database units and back, and holds no geometry logic:
   per distinct child — and only this component's references move, so a cell
   another component also places is untouched where gdsfactory's edit is global.
   `extract` flattens first (its `recursive` is inherent).
+- `fix_width` uses an inclusive snapped minimum on orthogonal islands.
+  An exactly legal track survives, even at odd widths. Sloped islands
+  keep two snapped half-width passes. Negative and nonfinite inputs fail
+  before mutation, zero is a no-op, and labels are retained.
 - `offset(layer, distance, flatten=False, corner_mode=2)` and
   `over_under(layer, distance=0.001, remove_old_layer=True, corner_mode=2)` —
   gdsfactory's **region** ops: a
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
-  morphological closing (grow, then shrink) that welds a sub-`2·distance` gap
-  and drops a sub-`distance` feature. The joins are limited miters (60° cutoff);
-  gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
-  a corner other than the default, and the polygon set differs from
+  morphological closing (grow, then shrink) that can weld gaps up to twice
+  the distance. Both honor grid corner modes 0 through 5, from bevel to
+  long miter; default 2 keeps right angles square and clips acute tips.
+  Both preserve labels. Intersections and grid snapping may differ from
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
-  `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
-  outline operation — a morphological opening and closing — and `trim(left, bottom,
+  `fix_spacing(layer, min_space)` repair narrow features and gaps.
+  The minimum is a length in microns. `trim(left, bottom,
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
@@ -300,6 +304,11 @@ converts microns to database units and back, and holds no geometry logic:
   of positions becomes one array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
+- `fix_spacing` fills only opposing edge spans closer than the grid-rounded
+  minimum. It checks the snapped result and fails before mutation if the
+  minimum is invalid or the repair stalls. A local no-op leaves the source
+  elements intact. Recursive repair writes to the parent, not the children.
+  It is a geometric repair, not a foundry rule deck.
 - A layer is a 2-tuple, wherever the SDK takes one (these methods,
   a `CrossSection`'s bands, `rect`) or returns one (`bands()`). gdsfactory's
   **bare layer number** is accepted as `(number, 0)`, so a gdsfactory caller
@@ -600,9 +609,8 @@ converts microns to database units and back, and holds no geometry logic:
 ### Booleans (Python)
 
 `gf.boolean(a, b, operation="not", layer=None, layer1=None, layer2=None)`
-differences two operands' own boundaries on the given layers, over
-`gdsf-sdk`'s boolean module. Only `operation="not"` is
-accepted (another is a `ValueError`); a layer is a `(layer, datatype)` pair;
+combines two operands using `not`, `and`, `or` or `xor` over `gdsf-sdk`.
+A layer is a `(layer, datatype)` pair.
 `layer1`/`layer2` select the operands' layers and `layer` the result's. An
 operand is a `Component` or an `Instance` — an instance resolves through
 `Instance.to_component(levels=0)` to its transformed flat geometry, as
@@ -612,10 +620,33 @@ and the store, or its remembered cells), so a component with children no
 longer silently contributes nothing; a reference that cannot be resolved is an
 **error**, not a silent drop.
 
+`gdsfactory.boolean.get_ref_shapes(ref, layer_index)` reads the placed
+geometry, including every array member and nested placement, without
+changing the parent. Each polygon is a float64 array of points in microns.
+Importing this helper leaves the package-level `gf.boolean` callable.
+
 `gf.merge(component, layer=None)` unions a component's own boundaries into
 merged regions per layer; `layer` merges one pair and
 copies the rest, `None` merges every layer. It returns a new flat component of
 boundaries, like `boolean`.
+
+`layer1` selects a left layer and `layer2` its right counterpart (the
+same layer by default); this pair contributes once even when the layer
+numbers differ. Without `layer1` the operation runs per left layer,
+including unmatched right layers for unfiltered union and XOR.
+`layer` remaps the result; otherwise a pair uses its left layer.
+
+### Whole-island selection (Python)
+
+`gf.select(a, b, relation="overlapping", layer=None, layer1=None,
+layer2=None, invert=False)` returns a flat `Component` of whole merged
+islands from `a`. It reads placed geometry and pairs layers like `gf.boolean`
+but never clips an island to the mask or outputs a mask-only layer.
+`overlapping` requires shared area, `interacting` includes edge and point
+contact, and `inside` requires full coverage, including equality. Corner
+contacts join source pieces into one island. `invert=True` reverses the
+decision for the whole island. Unknown relations (including `not_` prefixes)
+raise `ValueError`; selection names are not Boolean operations.
 
 ### Path (Python)
 
@@ -697,6 +728,11 @@ cell places a pixel per `True` module (the demo's `qrcode` does).
 `layer="WG"`; the demo's `text_freetype` cell resolves the name.
 
 ### Flatten (`Component.flatten`)
+
+`trim` clips local geometry on every layer. Text is kept exactly when
+its origin is in the closed box. With `flatten=True` the hierarchy is
+baked first, so clipping uses placed coordinates without modifying
+children. Otherwise placements survive.
 
 `component.flatten(merge=False)` bakes every referenced child's geometry into
 the component and drops the references, recursively. With `merge` the
