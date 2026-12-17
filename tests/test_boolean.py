@@ -75,6 +75,33 @@ def test_boolean_array(c1: gf.Component, c2: gf.Component) -> None:
     assert d.area((1, 0)) == 500 * 500 - 90_000
 
 
+@pytest.mark.parametrize("instance", [True, False])
+def test_get_ref_shapes_reads_the_placed_array(instance: bool) -> None:
+    import numpy as np
+    from gdsfactory.boolean import get_ref_shapes
+
+    c = gf.Component()
+    ref = c.add_ref(
+        gf.c.straight(length=10),
+        columns=2,
+        rows=2,
+        column_pitch=30,
+        row_pitch=20,
+    )
+    ref.move((5, 8))
+    assert callable(gf.boolean)
+    shapes = get_ref_shapes(ref if instance else c, 1)
+    assert len(shapes) == 4
+    assert all(isinstance(p, np.ndarray) and p.dtype == np.float64 for p in shapes)
+    assert sorted(tuple(p.min(axis=0)) for p in shapes) == [
+        (5, 7.75),
+        (5, 27.75),
+        (35, 7.75),
+        (35, 27.75),
+    ]
+    assert len(c.insts) == 1
+
+
 def test_invalid_operation() -> None:
     a = gf.Component()
     a.add_rectangle((1, 0), 0, 0, 500, 500)
