@@ -10,7 +10,7 @@
 def extract_args_from_docstring(docstring: str) -> dict[str, object]
 ```
 
-*Source: [`python/gdsfactory/pdk.py:137`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L137)*
+*Source: [`python/gdsfactory/pdk.py:146`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L146)*
 
 Settings from a uPDK-style function docstring, as gdsfactory9's.
 

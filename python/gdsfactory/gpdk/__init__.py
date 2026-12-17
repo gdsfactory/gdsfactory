@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from gdsfactory.gpdk.tech import TECH
 __all__ = ["LAYER", "LAYER_STACK", "LAYER_VIEWS", "TECH"]
 
+removed("gdsfactory.gpdk", "get_generic_pdk", "use gf.gpdk.TECH")
 removed(
     "gdsfactory.gpdk",
     "PATH",

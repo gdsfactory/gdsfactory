@@ -481,6 +481,8 @@ from . import snap as snap
 # gdsfactory9's `gf.PATH` is its fixed paths; gdsfactory10 has none, so reaching it
 # raises `MigrationError` rather than handing back a stub. `gf.CONF` is the exception — a permissive compatibility namespace
 # imported above ([gdsfactory.config]).
+removed("gdsfactory", "Pdk", "declare TECH = gf.Technology(layers=...) instead")
+removed("gdsfactory", "get_active_pdk", "use gf.get_technology() inside a build")
 removed(
     "gdsfactory",
     "PATH",

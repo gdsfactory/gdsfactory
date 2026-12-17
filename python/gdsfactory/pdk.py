@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, TypeGuard
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
+from gdsfactory._removed import module_getattr, removed
 
 if TYPE_CHECKING:
     import gdsfactory as gf
@@ -41,6 +42,14 @@ __all__ = [
     "get_routing_strategies",
     "nm",
 ]
+
+removed("gdsfactory.pdk", "Pdk", "declare TECH = gf.Technology(layers=...) instead")
+removed("gdsfactory.pdk", "get_active_pdk", "use gf.get_technology() inside a build")
+
+
+def __getattr__(name: str) -> object:
+    return module_getattr(__name__, name)
+
 
 component_settings = ["function", "component", "settings"]
 """gdsfactory's component-name settings keys."""

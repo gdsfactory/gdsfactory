@@ -1565,7 +1565,9 @@ A kit supplies Python factories and immutable process data. A module-level
 `TECH` binds a `gf.Technology`; a layer map is just one input. The value
 snapshots its layer map, optional stack and views, material data, constants,
 connectivity and policy. It has no registry or activation method. `copy`
-creates a distinct value and no store is needed to inspect it.
+creates a distinct value and no store is needed to inspect it. The removed
+`Pdk`, `get_active_pdk` and `get_generic_pdk` imports raise `MigrationError`
+with the replacement; none is a compatibility alias.
 
 #### The build's context
 

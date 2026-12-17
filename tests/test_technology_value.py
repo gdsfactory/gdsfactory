@@ -33,8 +33,16 @@ def test_technology_is_an_independent_value() -> None:
         "get_cross_section",
     ):
         assert not hasattr(base, attr)
-    assert not hasattr(gf, "Pdk")
-    assert not hasattr(gf, "get_active_pdk")
+    for module, name in (
+        (gf, "Pdk"),
+        (gf, "get_active_pdk"),
+        (gf.pdk, "Pdk"),
+        (gf.pdk, "get_active_pdk"),
+        (gf.gpdk, "get_generic_pdk"),
+    ):
+        assert name not in vars(module)
+        with pytest.raises(gf.MigrationError, match="Technology|TECH|get_technology"):
+            getattr(module, name)
 
 
 @pytest.mark.parametrize("dbu", [0, -1, True, math.inf, math.nan])
