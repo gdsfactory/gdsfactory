@@ -161,7 +161,13 @@ sweep reports.
   but adds them straight by straight, because `route_fiber_array` pairs its
   fanned-out fibers with the routed component's ports in exactly that order —
   re-adding clockwise renumbers `grating_coupler_tree`'s grating ports away
-  from gdsfactory's.
+  from gdsfactory's. `nxn` exposes west, east, north and south in
+  construction order and `mmi` exposes the supplied input and output
+  positions in order, independently of their clockwise names. The MZI
+  and its lattice promote child ports in insertion order, including
+  heater contacts. Crossings start on the east arm, `coupler_straight`
+  exposes the lower output first, `coupler90` exposes the straight before
+  the bend, and `ring_single` exposes its east bus terminal first.
 - An electrical port on a layered stack spans the plate perpendicular to its
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit

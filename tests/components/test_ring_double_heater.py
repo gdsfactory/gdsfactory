@@ -83,4 +83,8 @@ def test_coupler90_non_core_band_ports_match_default_euler(
 
 def test_coupler90circular_surfaces_band_ports() -> None:
     c = gf.components.coupler90circular(cross_section_bend="strip_heater_metal")
-    assert [p.name for p in c.ports] == ["o1", "o2", "o3", "o4", "e1", "e2"]
+    # Straight, bend, then the heater ends at the two bend terminals.
+    assert [p.name for p in c.ports] == ["o1", "o4", "o2", "o3", "e1", "e2"]
+    for contact, terminal in (("e1", "o2"), ("e2", "o3")):
+        assert c[contact].center == c[terminal].center
+        assert c[contact].orientation == c[terminal].orientation

@@ -84,6 +84,10 @@ def nxn(
     profile = profile if cross_section is not None else gf.rect(lay, wg_width)
     # The port-type prefix, as gdsfactory's `auto_rename_ports`.
     prefix = {"electrical": "e", "placement": "p"}.get(port_type, "o")
-    for index, (x, y, angle) in enumerate(clockwise(ports)):
-        c.add_port(f"{prefix}{index + 1}", x, y, angle, profile, port_type=port_type)
+    # Rank clockwise but insert in side construction order. Use indices:
+    # coincident ports must not collapse to a single coordinate key.
+    ranked = clockwise([(*port, i) for i, port in enumerate(ports)])
+    names = {i: f"{prefix}{number}" for number, (*_, i) in enumerate(ranked, 1)}
+    for index, (x, y, angle) in enumerate(ports):
+        c.add_port(names[index], x, y, angle, profile, port_type=port_type)
     return c
