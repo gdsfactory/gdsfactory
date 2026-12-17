@@ -13,6 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
+- `rayon` (non-wasm builds: parallel boolean layer merges and union folds; wasm stays serial).
 
 ## Modules
 
@@ -58,6 +59,10 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   coalesced and disagree, the working vertex keeps the lower tie. This
   is not exact rational overlay. Grid operations omit snapped outlines
   with fewer than three vertices; a collapsed shell never promotes a hole.
+  On non-wasm builds `merge_elements` unions layer groups on Rayon once they
+  hold at least 128 shapes, and the balanced `fold` joins its two halves once
+  the slice has at least 64 shapes. Operand and output order are unchanged;
+  smaller inputs and wasm stay serial.
   Authored coordinates, fractional unions before placement and miter
   offsets retain their own rounding. Unrounded
   unions and outlines use the floating interface with an i64 working grid.

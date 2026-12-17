@@ -30,3 +30,7 @@ include_dir = "0.7"
 
 usvg = "0.46"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Wasm has no worker threads, so merges stay serial there.
+rayon = "1"

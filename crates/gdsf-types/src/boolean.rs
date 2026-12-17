@@ -181,35 +181,45 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
             by_layer.entry(key).or_default().push(index);
         }
     }
+    let groups: Vec<(Layer, &[usize])> = by_layer
+        .iter()
+        .filter(|(_, indices)| indices.len() >= 2)
+        .map(|(&key, indices)| (key, indices.as_slice()))
+        .collect();
+    if groups.is_empty() {
+        return;
+    }
+    let total = groups
+        .iter()
+        .map(|(_, indices)| indices.len())
+        .sum::<usize>();
+    let merged: Vec<Vec<Boundary>> = if groups.len() >= 2 && total >= MERGE_PARALLEL_MIN_SHAPES {
+        #[cfg(not(target_family = "wasm"))]
+        {
+            use rayon::prelude::*;
+            groups
+                .par_iter()
+                .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+                .collect()
+        }
+        #[cfg(target_family = "wasm")]
+        {
+            groups
+                .iter()
+                .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+                .collect()
+        }
+    } else {
+        groups
+            .iter()
+            .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+            .collect()
+    };
     let mut replacements: BTreeMap<usize, Vec<Boundary>> = BTreeMap::new();
     let mut removed: BTreeSet<usize> = BTreeSet::new();
-    for (key, indices) in &by_layer {
-        if indices.len() < 2 {
-            continue;
-        }
-        let inputs = indices.iter().map(|&i| match &elements[i] {
-            Element::Boundary(b) => &b.geometry,
-            _ => unreachable!("indexed boundary"),
-        });
-        let merged = union_polygons(inputs, keep_exact);
-        replacements.insert(
-            indices[0],
-            merged
-                .into_iter()
-                .map(|geometry| Boundary {
-                    layer: key.0,
-                    datatype: key.1,
-                    geometry,
-                    elflags: None,
-                    plex: None,
-                    props: Vec::new(),
-                })
-                .collect(),
-        );
+    for (&(_, indices), boundaries) in groups.iter().zip(merged) {
+        replacements.insert(indices[0], boundaries);
         removed.extend(&indices[1..]);
-    }
-    if replacements.is_empty() {
-        return;
     }
     let mut result: Vec<Element> = Vec::with_capacity(elements.len());
     for (index, element) in std::mem::take(elements).into_iter().enumerate() {
@@ -224,15 +234,53 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
     *elements = result;
 }
 
+fn merged_group(
+    elements: &[Element],
+    key: Layer,
+    indices: &[usize],
+    keep_exact: bool,
+) -> Vec<Boundary> {
+    let inputs = indices.iter().map(|&i| match &elements[i] {
+        Element::Boundary(b) => &b.geometry,
+        _ => unreachable!("indexed boundary"),
+    });
+    union_polygons(inputs, keep_exact)
+        .into_iter()
+        .map(|geometry| Boundary {
+            layer: key.0,
+            datatype: key.1,
+            geometry,
+            elflags: None,
+            plex: None,
+            props: Vec::new(),
+        })
+        .collect()
+}
+
+// Above this size a fold branch is worth a rayon task; smaller merges stay serial.
+const FOLD_PARALLEL_MIN_SHAPES: usize = 64;
+// Parallelize layers only once the whole merge is worth the scheduling.
+const MERGE_PARALLEL_MIN_SHAPES: usize = 128;
+
 /// A single overlay of thousands of overlapping, self-intersecting GDS
 /// walks can explode in memory. Normalize pairs in a balanced tree instead.
 /// Even a lone input must go through non-zero fill to resolve crossings.
-fn fold<T>(shapes: &[T], union: fn(&[T], &[T]) -> Vec<T>) -> Vec<T> {
+fn fold<T: Send + Sync>(shapes: &[T], union: fn(&[T], &[T]) -> Vec<T>) -> Vec<T> {
     match shapes.len() {
         0 => Vec::new(),
         // Keep the two winding counters separate. Independent opposite
         // lobes of self-crossing walks must not cancel one another.
         1 | 2 => union(&shapes[..1], &shapes[1..]),
+        // At this threshold both halves hold at least two shapes, so neither
+        // takes the single-slice path above.
+        n if n >= FOLD_PARALLEL_MIN_SHAPES => {
+            let (a, b) = shapes.split_at(n / 2);
+            #[cfg(not(target_family = "wasm"))]
+            let (left, right) = rayon::join(|| fold(a, union), || fold(b, union));
+            #[cfg(target_family = "wasm")]
+            let (left, right) = (fold(a, union), fold(b, union));
+            union(&left, &right)
+        }
         n => {
             let (a, b) = shapes.split_at(n / 2);
             let left;
