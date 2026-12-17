@@ -33,10 +33,12 @@ import re
 import subprocess
 import sys
 import tomllib
+from typing import get_args
 
 import gdsfactory as gf
 import gdsfactory._removed
 import gdsfactory._stub
+from gdsfactory._migration import MirrorCategory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The gdsfactory9 oracle locator lives in `upstream/`.
@@ -445,6 +447,19 @@ def classify(
                 for key, reason in declaration["type_divergence"].items()
             }
         return entry
+    # Cell wrappers and implementations do not use @mirrors' keyword
+    # filter. A removed parameter can instead reject the call in the body.
+    if inspect.isfunction(obj) and module.startswith(
+        ("gdsfactory.components.", "gdsfactory.component_functions.")
+    ):
+        refused = {
+            param.name: marker.detail
+            for param in inspect.signature(obj).parameters.values()
+            for marker in get_args(param.annotation)[1:]
+            if isinstance(marker, MirrorCategory) and marker.category == "removed"
+        }
+        if refused:
+            return {"kind": "function", "status": "semi-ported", "removed": refused}
     doc = (getattr(obj, "__doc__", None) or "").strip().splitlines()
     entry = {"kind": kind_of(obj, record), "status": "fully-ported"}
     if doc:

@@ -1,7 +1,6 @@
 //! Whole-island filters. Neither clipping nor a positive-area test can
 //! distinguish disjoint islands from a contact at just one corner.
 
-use super::{from_multi, to_multi, union_all, Ring};
 use geo::{BoundingRect, Intersects, MultiPolygon, Polygon, Relate};
 use rstar::{
     primitives::{GeomWithData, Rectangle},
@@ -37,11 +36,17 @@ fn index(polygons: &[Polygon]) -> Index {
     )
 }
 
-pub(super) fn select(a: &[Ring], b: &[Ring], relation: Relation, invert: bool) -> Vec<Ring> {
-    // Normalize even a single ring: a bridge must become an interior
-    // contour, not a zero-width strip that could make a false contact.
-    let subjects = union_all(&to_multi(a).0).0;
-    let mask = union_all(&to_multi(b).0).0;
+/// Both operands arrive normalized (`as_region` / `operand`), even a single
+/// ring: a bridge must already be an interior contour, not a zero-width strip
+/// that could make a false contact.
+pub(super) fn select(
+    a: MultiPolygon<f64>,
+    b: MultiPolygon<f64>,
+    relation: Relation,
+    invert: bool,
+) -> MultiPolygon<f64> {
+    let subjects = a.0;
+    let mask = b.0;
     let masks = index(&mask);
     let neighbors = index(&subjects);
     let mut seen = vec![false; subjects.len()];
@@ -96,24 +101,29 @@ pub(super) fn select(a: &[Ring], b: &[Ring], relation: Relation, invert: bool) -
         }
     }
     // Keep the overlay order independent of the spatial index traversal.
-    from_multi(MultiPolygon::new(
+    MultiPolygon::new(
         subjects
             .into_iter()
             .zip(selected)
             .filter_map(|(p, keep)| keep.then_some(p))
             .collect(),
-    ))
+    )
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::{combine, Op};
     use super::*;
 
     #[test]
     fn crossing_strips_overlap_without_a_vertex_inside() {
         let a = vec![[0, 4], [10, 4], [10, 6], [0, 6]];
         let b = vec![[4, 0], [6, 0], [6, 10], [4, 10]];
-        let picked = select(&[a], &[b], Relation::Overlapping, false);
+        let op = Op::Select {
+            relation: Relation::Overlapping,
+            invert: false,
+        };
+        let picked = combine(&[a], &[b], op);
         assert_eq!(picked.len(), 1);
         assert!(picked[0].contains(&[10, 6]));
     }

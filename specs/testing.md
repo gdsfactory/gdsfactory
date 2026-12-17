@@ -10,9 +10,21 @@ Every crate's tests live in the crate: unit tests beside the code
 push to `main`, and manual dispatch. It is also reusable: the release workflow
 calls it on the exact commit for tag and manual validation runs. On Blacksmith runners it tests the locked Rust workspace and the rebuilt
 Python 3.12 SDK on Linux, Apple Silicon macOS and Windows. Linux also runs the
-Python 3.14 suite. Both matrices initialise the reference-data submodule and
-use the mbx Cargo shim when OIDC is available; neither requires repository
-secrets. Pre-commit runs separately on GitHub.
+Python 3.14 suite. Pull requests and merge-queue groups run only the Linux
+legs with Python 3.12: the macOS and Windows legs on every PR push were most
+of the CI bill. Pushes to `main` (where a newer push cancels the older run),
+manual dispatches on any branch, and the release's call run the full matrix.
+Both matrices initialise the reference-data submodule and use the mbx Cargo
+shim backed by the Actions cache (served from Blacksmith's colocated cache on
+Blacksmith runners); neither requires repository secrets or AWS OIDC.
+Post-merge pushes to `main` run on Blacksmith flex scheduling
+(`;scheduling=flex`), while pull requests, merge groups, manual dispatches and
+release calls run on standard runners. Pre-commit runs separately. Every job
+in these workflows runs on Blacksmith, including the required `correctness`
+gate, `pre-commit`, the docs archive and deploy jobs, and the release control
+jobs. The only GitHub-hosted leg is the `x86_64-apple-darwin` wheel smoke
+test, which needs `macos-15-intel`; Blacksmith's macOS runners are Apple
+Silicon only.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
 Pre-commit checks file integrity, merge conflicts, private keys, Python debug
@@ -46,8 +58,9 @@ page as a Python module so factories can resolve by qualified name.
 
 Each SDK job saves JUnit even on test failure. On PRs and pushes to main,
 the Linux 3.12 pytest-cov and separate cargo-llvm-cov Cobertura reports go
-to GitHub Code Coverage and Codecov; Codecov also receives JUnit results.
-The reporting job alone requests code-quality write access. Coverage has
+to Codecov, which also receives JUnit results.
+The reporting job alone
+requests the OIDC write access Codecov's keyless upload uses. Coverage has
 no minimum threshold and neither the instrumented Rust job nor external
 uploads gate correctness. The ported/parity suites and benchmarks are separate.
 

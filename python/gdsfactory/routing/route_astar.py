@@ -227,7 +227,6 @@ def _obstacle_boxes(
     c: _gdsf.Component, avoid_layers: Sequence[LayerSpec] | None = None
 ) -> list[tuple[float, float, float, float]]:
     """Axis-aligned obstacle bounding boxes `(x0, y0, x1, y1)` in `c`."""
-    from gdsfactory.functions import get_polygons
     from gdsfactory.pdk import get_layer_tuple
 
     boxes: list[tuple[float, float, float, float]] = []
@@ -237,10 +236,11 @@ def _obstacle_boxes(
             boxes.append((float(x0), float(y0), float(x1), float(y1)))
     else:
         layers = [get_layer_tuple(layer) for layer in avoid_layers]
-        polygons = get_polygons(c, by="tuple", layers=layers)
-        for layer_polygons in polygons.values():
-            for polygon in layer_polygons:
-                points = np.asarray(polygon, dtype=float)
+        flat = c.copy_anonymous()
+        flat.flatten()
+        for layer in layers:
+            for polygon in flat.polygon_contours(layer):
+                points = np.asarray(polygon.exterior, dtype=float)
                 boxes.append(
                     (
                         float(points[:, 0].min()),
