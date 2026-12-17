@@ -21,7 +21,10 @@ def resistance_meander_row(
         end.
     """
     return cf.resistance_meander_row(
-        length_row=length_row, width=width, res_layer=res_layer, rectangle="rectangle"
+        length_row=length_row,
+        width=width,
+        res_layer=res_layer,
+        rectangle=gf.c.rectangle,
     )
 
 
@@ -49,7 +52,7 @@ def resistance_meander_net(
         length_row=length_row,
         width=width,
         res_layer=res_layer,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         resistance_meander_row="resistance_meander_row",
     )
 
@@ -82,6 +85,6 @@ def resistance_meander(
         width=width,
         res_layer=res_layer,
         pad_layer=pad_layer,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         resistance_meander_net="resistance_meander_net",
     )

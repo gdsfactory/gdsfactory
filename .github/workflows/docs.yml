@@ -32,7 +32,7 @@ env:
 
 jobs:
   bench:
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-8vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-8vcpu-ubuntu-2404' }}
     permissions:
       contents: read
       id-token: write
@@ -54,13 +54,8 @@ jobs:
             bench/uv.lock
 
       - uses: ./.github/actions/setup-mbx-cache
-        id: cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          scope: bench
 
       - uses: taiki-e/install-action@just
 
@@ -70,8 +65,16 @@ jobs:
       - name: Run the full benchmark
         run: just bench
 
+      - name: Assume S3 write role for benchmark publishing
+        id: bench-aws
+        if: vars.BENCH_S3_PREFIX != '' && vars.MBX_S3_WRITE_ROLE_ARN != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          aws-region: ${{ vars.MBX_S3_REGION }}
+
       - name: Publish the record to S3
-        if: vars.BENCH_S3_PREFIX != '' && steps.cache.outputs.can_publish == 'true' && github.ref == 'refs/heads/main'
+        if: steps.bench-aws.outcome == 'success'
         run: |
           set -euo pipefail
           revision=$(git rev-parse --short HEAD)
@@ -87,7 +90,7 @@ jobs:
           retention-days: 1
 
   archive-v9:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -171,7 +174,7 @@ jobs:
 
   build:
     needs: [bench, archive-v9]
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-8vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-8vcpu-ubuntu-2404' }}
     permissions:
       contents: read
       id-token: write
@@ -196,11 +199,7 @@ jobs:
 
       - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          scope: docs
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -246,9 +245,6 @@ jobs:
           echo "parity seed: 0" > target/parity.log
           just parity 1000 --hypothesis-seed=0 2>&1 | tee -a target/parity.log
 
-      # `setup-mbx-cache` assumes the writer role on `main`, which can PutObject
-      # but not GetObject on the benchmark prefix. All cargo builds
-      # have already finished, so switch to the read role to sync history.
       - name: Assume S3 read role for benchmark history
         if: vars.BENCH_S3_PREFIX != '' && vars.MBX_S3_READ_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@v6
@@ -294,7 +290,7 @@ jobs:
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     concurrency:
       group: production-pages
       cancel-in-progress: false

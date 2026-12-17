@@ -2,7 +2,7 @@
 
 use gdsf_types::{
     definition_id, CodeHash, ContextId, DefinitionError, DefinitionKind, DefinitionMeta,
-    ModuleBuilder, ParamSpec, ParamType, ParamValue, Params, PortSpec, Reference, Terminal,
+    ModuleBuilder, ParamSpec, ParamType, ParamValue, Params, PortSpec, Terminal,
 };
 
 fn ways_params(ways: i64) -> Params {
@@ -60,7 +60,10 @@ fn an_unset_parameter_is_a_value() {
 #[test]
 fn schematic_module_records_instances_and_nets() {
     let module = ModuleBuilder::new("top")
-        .port(PortSpec::new("o1", Reference::builtin(1, 0, 500)))
+        .port(PortSpec::new(
+            "o1",
+            gdsf_types::PortBinding::rectangle(1, 0, 500),
+        ))
         .place("m1", definition_id("splitter"), ways_params(2))
         .connect(
             "n1",

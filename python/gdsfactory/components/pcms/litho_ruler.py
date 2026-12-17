@@ -39,5 +39,5 @@ def litho_ruler(
         scale=scale,
         num_marks=num_marks,
         layer=layer,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
