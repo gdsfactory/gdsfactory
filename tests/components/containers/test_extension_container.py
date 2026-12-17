@@ -115,10 +115,24 @@ def test_extend_ports_with_custom_port_names() -> None:
     assert len(extended_c.ports) > 0
 
 
-def test_extend_ports_with_port_names_to_extend() -> None:
-    c0 = gf.c.straight(width=5)
-    with pytest.raises(ValueError):
-        extend_ports(component=c0, port_names=["o1"], extension_port_names=["o2"])
+@pytest.mark.parametrize("names", [None, ["o1"]])
+@pytest.mark.parametrize("extras", [[], ["probe"]])
+def test_extension_port_names_requires_explicit_composition(
+    names: list[str] | None, extras: list[str]
+) -> None:
+    with pytest.raises(
+        gf.MigrationError, match=r"extension_port_names.*connect.*add_port"
+    ):
+        extend_ports(port_names=names, extension_port_names=extras)
+
+
+def test_extension_port_names_none_keeps_normal_extension() -> None:
+    device = gf.c.straight(length=10)
+    result = extend_ports(
+        component=device, port_names=["o2"], extension_port_names=None
+    )
+    assert result["o1"].center == (0, 0)
+    assert result["o2"].center == (15, 0)
 
 
 def test_extend_ports_with_centered() -> None:

@@ -309,7 +309,11 @@ converts microns to database units and back, and holds no geometry logic:
   or cross-section supplies its own far port. `port_type=None` selects all
   ports when no names are specified. Explicit names select ports, not an
   output order: each source terminal appears once in source order even
-  when selected out of sequence or more than once.
+  when selected out of sequence or more than once. Unlike gdsfactory9,
+  `extend_ports` does not promote additional extension terminals. Any
+  non-`None` `extension_port_names`, even an empty list, raises
+  `gf.MigrationError`. Place the extension with `connect` and expose contacts
+  with `add_port` so the parent controls their names and order.
 - `add_pin(name, ports)` — declares a pin: a named group of the component's own
   port names that are one connection point.
   It is a name over existing ports, with no geometry; it is recorded in the
@@ -2547,7 +2551,9 @@ also exports frozen `typing.Annotated` markers (`MirrorCategory`, `MirrorAdded`,
 `MirrorPending`, `MirrorRemoved`, `MirrorAlternative`, `MirrorReview`,
 `MirrorTypeDivergence`) so mirrored signatures carry each parameter's category
 inline alongside Google-style docstrings. The keys are the
-mirror ledger's words.
+mirror ledger's words. The ledger reads inline `MirrorRemoved` arguments
+on component wrappers and implementations that reject them directly rather
+than using the `@mirrors` keyword filter.
 
 ## Not implemented
 
