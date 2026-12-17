@@ -66,6 +66,54 @@ pub(crate) fn simple(points: &[Point]) -> bool {
     true
 }
 
+fn orient(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> i128 {
+    let abx = i128::from(b[0]) - i128::from(a[0]);
+    let aby = i128::from(b[1]) - i128::from(a[1]);
+    let acx = i128::from(c[0]) - i128::from(a[0]);
+    let acy = i128::from(c[1]) - i128::from(a[1]);
+    abx * acy - aby * acx
+}
+
+fn crosses_grid([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
+    let straddles = |x: i128, y: i128| x == 0 || y == 0 || (x < 0) != (y < 0);
+    straddles(orient(a, b, c), orient(a, b, d)) && straddles(orient(c, d, a), orient(c, d, b))
+}
+
+fn overlap_grid([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
+    let (ax0, ax1) = (a[0].min(b[0]), a[0].max(b[0]));
+    let (ay0, ay1) = (a[1].min(b[1]), a[1].max(b[1]));
+    let (cx0, cx1) = (c[0].min(d[0]), c[0].max(d[0]));
+    let (cy0, cy1) = (c[1].min(d[1]), c[1].max(d[1]));
+    ax0 <= cx1 && cx0 <= ax1 && ay0 <= cy1 && cy0 <= ay1
+}
+
+/// Integer mirror of `simple` for small imported rings. i32 coordinates are
+/// exact in f64, so i128 orientations match robust's signs.
+pub(crate) fn simple_grid(points: &[[i32; 2]]) -> bool {
+    if points.len() < 4 || points.first() != points.last() {
+        return false;
+    }
+    let n = points.len() - 1;
+    for i in 0..n {
+        let a = points[i];
+        let b = points[i + 1];
+        let c = points[(i + 2) % n];
+        if a == b || (orient(a, b, c) == 0 && !((a < b && b < c) || (c < b && b < a))) {
+            return false;
+        }
+        let conflict = |j: usize| {
+            j + 1 != i
+                && !(i == n - 1 && j == 0)
+                && overlap_grid([a, b], [points[j], points[j + 1]])
+                && crosses_grid([a, b], [points[j], points[j + 1]])
+        };
+        if (0..i).any(conflict) {
+            return false;
+        }
+    }
+    true
+}
+
 // Only used after excluding boundary contact. Half-open y intervals count
 // a ray through a vertex once, without computing a rounded intersection.
 fn inside(ring: &[Point], p: Point) -> bool {

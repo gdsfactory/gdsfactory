@@ -18,6 +18,7 @@ use gdsii::parser::{
 };
 use gdsii::writer::GdsWriter;
 use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
+use rayon::prelude::*;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -463,12 +464,124 @@ pub fn to_gds_with_options(
     if options.metadata {
         write_context(&mut writer, library, options)?;
     }
-    let mut scratch = Vec::new();
-    for cell in library.cells() {
-        write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+    let cells = library.cells();
+    let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+    if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
+        let mut scratch = Vec::new();
+        for cell in cells {
+            write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+        }
+        writer.write_event(&GdsEvent::LibraryEnd)?;
+        return Ok(writer.into_inner());
     }
-    writer.write_event(&GdsEvent::LibraryEnd)?;
-    Ok(writer.into_inner())
+    let chunks = element_chunks(cells);
+    let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
+        .par_iter()
+        .map(|chunk| chunk.write(options.max_points))
+        .collect();
+    // Collect in chunk order so the first error wins, as in the serial path.
+    let encoded: Vec<Vec<u8>> = results.into_iter().collect::<Result<_, _>>()?;
+    let header = writer.into_inner();
+    let mut trailer_writer = GdsWriter::new(Vec::new());
+    trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
+    let trailer = trailer_writer.into_inner();
+    let body_len: usize = encoded.iter().map(Vec::len).sum();
+    let total = header
+        .len()
+        .checked_add(body_len)
+        .and_then(|size| size.checked_add(trailer.len()))
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "GDS output size overflow")
+        })?;
+    let mut bytes = vec![0_u8; total];
+    let (header_slot, rest) = bytes.split_at_mut(header.len());
+    header_slot.copy_from_slice(&header);
+    let (body, trailer_slot) = rest.split_at_mut(body_len);
+    trailer_slot.copy_from_slice(&trailer);
+    let mut remaining = body;
+    let mut destination = Vec::with_capacity(encoded.len());
+    for chunk in &encoded {
+        let (slot, tail) = remaining.split_at_mut(chunk.len());
+        destination.push(slot);
+        remaining = tail;
+    }
+    destination
+        .into_par_iter()
+        .zip(encoded.into_par_iter())
+        .for_each(|(slot, chunk)| slot.copy_from_slice(&chunk));
+    Ok(bytes)
+}
+
+// Below this many elements, thread-pool setup and per-chunk buffers cost more
+// than serial encoding.
+const PARALLEL_MIN_ELEMENTS: usize = 4096;
+
+// A chunk is a self-contained run of elements and properties; boundaries fall
+// between elements so each chunk can be encoded with a fresh writer.
+const ELEMENTS_PER_CHUNK: usize = 4096;
+
+struct ElementChunk<'a> {
+    cell: &'a Cell,
+    elements: &'a [Element],
+    first: bool,
+    last: bool,
+}
+
+impl ElementChunk<'_> {
+    fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
+        // 48 bytes covers a typical element record and its properties.
+        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 48 + 64));
+        if self.first {
+            let timestamps = timestamps(&self.cell.timestamps);
+            writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                timestamps: &timestamps,
+                name: &self.cell.name,
+            }))?;
+        }
+        let mut scratch = Vec::new();
+        for element in self.elements {
+            write_element(&mut writer, element, &mut scratch, max_points)?;
+        }
+        writer.write_event(&GdsEvent::StructureEnd)?;
+        let mut bytes = writer.into_inner();
+        if !self.last {
+            // StructureEnd flushes the pending ENDEL, then writes the 4-byte
+            // ENDSTR. Drop the ENDSTR so the next chunk continues the structure.
+            bytes.truncate(bytes.len() - 4);
+        }
+        Ok(bytes)
+    }
+}
+
+fn element_chunks(cells: &[Cell]) -> Vec<ElementChunk<'_>> {
+    let mut chunks = Vec::new();
+    for cell in cells {
+        if cell.elements.is_empty() {
+            chunks.push(ElementChunk {
+                cell,
+                elements: &[],
+                first: true,
+                last: true,
+            });
+            continue;
+        }
+        let mut first = true;
+        let mut rest = cell.elements.as_slice();
+        while !rest.is_empty() {
+            let take = rest.len().min(ELEMENTS_PER_CHUNK);
+            let (elements, tail) = rest.split_at(take);
+            let last = tail.is_empty();
+            chunks.push(ElementChunk {
+                cell,
+                elements,
+                first,
+                last,
+            });
+            first = false;
+            rest = tail;
+        }
+    }
+    chunks
 }
 
 /// Writes one structure (cell) and its elements.

@@ -57,7 +57,7 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
     Ok(triangles)
 }
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 mod spacing;
 pub use spacing::fix_spacing;
@@ -181,42 +181,54 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
             by_layer.entry(key).or_default().push(index);
         }
     }
-    let mut replacements: BTreeMap<usize, Vec<Boundary>> = BTreeMap::new();
-    let mut removed: BTreeSet<usize> = BTreeSet::new();
-    for (key, indices) in &by_layer {
-        if indices.len() < 2 {
-            continue;
-        }
-        let inputs = indices.iter().map(|&i| match &elements[i] {
-            Element::Boundary(b) => &b.geometry,
-            _ => unreachable!("indexed boundary"),
-        });
-        let merged = union_polygons(inputs, keep_exact);
-        replacements.insert(
-            indices[0],
-            merged
-                .into_iter()
-                .map(|geometry| Boundary {
-                    layer: key.0,
-                    datatype: key.1,
-                    geometry,
-                    elflags: None,
-                    plex: None,
-                    props: Vec::new(),
-                })
-                .collect(),
-        );
-        removed.extend(&indices[1..]);
-    }
-    if replacements.is_empty() {
+    let groups: Vec<(Layer, &[usize])> = by_layer
+        .iter()
+        .filter(|(_, indices)| indices.len() >= 2)
+        .map(|(&key, indices)| (key, indices.as_slice()))
+        .collect();
+    if groups.is_empty() {
         return;
+    }
+    let total = groups
+        .iter()
+        .map(|(_, indices)| indices.len())
+        .sum::<usize>();
+    let merged: Vec<Vec<Boundary>> = if groups.len() >= 2 && total >= MERGE_PARALLEL_MIN_SHAPES {
+        #[cfg(not(target_family = "wasm"))]
+        {
+            use rayon::prelude::*;
+            groups
+                .par_iter()
+                .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+                .collect()
+        }
+        #[cfg(target_family = "wasm")]
+        {
+            groups
+                .iter()
+                .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+                .collect()
+        }
+    } else {
+        groups
+            .iter()
+            .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
+            .collect()
+    };
+    let mut replacements: Vec<Option<Vec<Boundary>>> = vec![None; elements.len()];
+    let mut removed = vec![false; elements.len()];
+    for (&(_, indices), boundaries) in groups.iter().zip(merged) {
+        replacements[indices[0]] = Some(boundaries);
+        for &index in &indices[1..] {
+            removed[index] = true;
+        }
     }
     let mut result: Vec<Element> = Vec::with_capacity(elements.len());
     for (index, element) in std::mem::take(elements).into_iter().enumerate() {
-        if removed.contains(&index) {
+        if removed[index] {
             continue;
         }
-        match replacements.remove(&index) {
+        match replacements[index].take() {
             Some(boundaries) => result.extend(boundaries.into_iter().map(Element::Boundary)),
             None => result.push(element),
         }
@@ -224,15 +236,53 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
     *elements = result;
 }
 
+fn merged_group(
+    elements: &[Element],
+    key: Layer,
+    indices: &[usize],
+    keep_exact: bool,
+) -> Vec<Boundary> {
+    let inputs = indices.iter().map(|&i| match &elements[i] {
+        Element::Boundary(b) => &b.geometry,
+        _ => unreachable!("indexed boundary"),
+    });
+    union_polygons(inputs, keep_exact)
+        .into_iter()
+        .map(|geometry| Boundary {
+            layer: key.0,
+            datatype: key.1,
+            geometry,
+            elflags: None,
+            plex: None,
+            props: Vec::new(),
+        })
+        .collect()
+}
+
+// Above this size a fold branch is worth a rayon task; smaller merges stay serial.
+const FOLD_PARALLEL_MIN_SHAPES: usize = 64;
+// Parallelize layers only once the whole merge is worth the scheduling.
+const MERGE_PARALLEL_MIN_SHAPES: usize = 128;
+
 /// A single overlay of thousands of overlapping, self-intersecting GDS
 /// walks can explode in memory. Normalize pairs in a balanced tree instead.
 /// Even a lone input must go through non-zero fill to resolve crossings.
-fn fold<T>(shapes: &[T], union: fn(&[T], &[T]) -> Vec<T>) -> Vec<T> {
+fn fold<T: Send + Sync>(shapes: &[T], union: fn(&[T], &[T]) -> Vec<T>) -> Vec<T> {
     match shapes.len() {
         0 => Vec::new(),
         // Keep the two winding counters separate. Independent opposite
         // lobes of self-crossing walks must not cancel one another.
         1 | 2 => union(&shapes[..1], &shapes[1..]),
+        // At this threshold both halves hold at least two shapes, so neither
+        // takes the single-slice path above.
+        n if n >= FOLD_PARALLEL_MIN_SHAPES => {
+            let (a, b) = shapes.split_at(n / 2);
+            #[cfg(not(target_family = "wasm"))]
+            let (left, right) = rayon::join(|| fold(a, union), || fold(b, union));
+            #[cfg(target_family = "wasm")]
+            let (left, right) = (fold(a, union), fold(b, union));
+            union(&left, &right)
+        }
         n => {
             let (a, b) = shapes.split_at(n / 2);
             let left;
@@ -288,12 +338,12 @@ pub fn buffer_polygons(polys: &[Contours], distance: f64) -> Vec<Contours> {
 /// quadratic. Query only edges whose boxes intersect, stopping at the first
 /// contact. Retraced bridges and repeated vertices need resolution too.
 fn simple_walk(g: &Contours) -> bool {
-    let points: Vec<_> = g
-        .exterior()
-        .points()
-        .iter()
-        .map(|p| p.map(f64::from))
-        .collect();
+    let exterior = g.exterior();
+    let points = exterior.points();
+    if points.len() <= 17 {
+        return crate::contours::validate::simple_grid(points);
+    }
+    let points: Vec<_> = points.iter().map(|p| p.map(f64::from)).collect();
     crate::contours::validate::simple(&points)
 }
 
@@ -375,45 +425,86 @@ fn unbridge(g: &Contours) -> Option<Contours> {
     certificate::preserves(&result, &[points.to_vec()]).then_some(result)
 }
 
+enum ImportResolution {
+    Keep,
+    Skip,
+    Pieces(Vec<Contours>),
+}
+
+fn resolve_boundary(b: &Boundary) -> Result<ImportResolution, ()> {
+    if b.geometry.hole_count() != 0 || simple_walk(&b.geometry) {
+        return Ok(ImportResolution::Keep);
+    }
+    let pieces = match unbridge(&b.geometry) {
+        Some(owner) => vec![owner],
+        None => union_polygons([&b.geometry], false),
+    };
+    if pieces.is_empty() {
+        // A thin XOR sliver can snap to an out-and-back walk.
+        // Ignore it only if every directed edge cancels exactly:
+        // zero signed area alone also describes a bow tie.
+        let walk = b.geometry.exterior();
+        let points = walk.points();
+        if points.len() >= 4
+            && points.first() == points.last()
+            && !b.geometry.has_exact()
+            && certificate::preserves(&b.geometry, &[])
+        {
+            return Ok(ImportResolution::Skip);
+        }
+        return Err(());
+    }
+    Ok(ImportResolution::Pieces(pieces))
+}
+
+fn resolve_element(element: &Element) -> Result<ImportResolution, ()> {
+    match element {
+        Element::Boundary(b) => resolve_boundary(b),
+        _ => Ok(ImportResolution::Keep),
+    }
+}
+
+// Small cells stay on the serial path so the fan-out does not cost more than
+// checking their boundaries one by one.
+const PARALLEL_IMPORT_THRESHOLD: usize = 2048;
+
 /// Resolve each non-simple file walk independently, never grouping unrelated
 /// elements by layer or winding. Untouched low-level libraries keep their walks.
 pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
-    let mut out = Vec::with_capacity(cell.elements.len());
-    for (index, element) in cell.elements.iter().enumerate() {
-        if let Element::Boundary(b) = element {
-            if b.geometry.hole_count() == 0 && !simple_walk(&b.geometry) {
-                let pieces = match unbridge(&b.geometry) {
-                    Some(owner) => vec![owner],
-                    None => union_polygons([&b.geometry], false),
+    use rayon::prelude::*;
+
+    let resolutions: Vec<_> = if cell.elements.len() > PARALLEL_IMPORT_THRESHOLD {
+        cell.elements.par_iter().map(resolve_element).collect()
+    } else {
+        cell.elements.iter().map(resolve_element).collect()
+    };
+    if let Some(index) = resolutions
+        .iter()
+        .position(|resolution| resolution.is_err())
+    {
+        return Err(format!(
+            "cell {:?}, element {index}: empty or invalid boundary",
+            cell.name
+        ));
+    }
+    let elements = std::mem::take(&mut cell.elements);
+    let mut out = Vec::with_capacity(elements.len());
+    for (element, resolution) in elements.into_iter().zip(resolutions) {
+        match resolution.expect("errors handled above") {
+            ImportResolution::Keep => out.push(element),
+            ImportResolution::Skip => {}
+            ImportResolution::Pieces(pieces) => {
+                let Element::Boundary(b) = element else {
+                    unreachable!("only boundaries produce pieces")
                 };
-                if pieces.is_empty() {
-                    // A thin XOR sliver can snap to an out-and-back walk.
-                    // Ignore it only if every directed edge cancels exactly:
-                    // zero signed area alone also describes a bow tie.
-                    let walk = b.geometry.exterior();
-                    let points = walk.points();
-                    if points.len() >= 4
-                        && points.first() == points.last()
-                        && !b.geometry.has_exact()
-                        && certificate::preserves(&b.geometry, &[])
-                    {
-                        continue;
-                    }
-                    return Err(format!(
-                        "cell {:?}, element {index}: empty or invalid boundary",
-                        cell.name
-                    ));
-                }
                 out.extend(pieces.into_iter().map(|geometry| {
                     Element::Boundary(Boundary {
                         geometry,
                         ..b.clone()
                     })
                 }));
-                continue;
             }
         }
-        out.push(element.clone());
     }
     cell.elements = out;
     Ok(())
