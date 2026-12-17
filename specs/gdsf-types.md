@@ -37,12 +37,15 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
-  Above 2048 elements `boolean::resolve_import` evaluates elements on a
-  Rayon indexed parallel map and reassembles them in element order. The first
-  error in element order is returned and the cell is left unchanged; smaller
-  cells use the serial loop.
-  Imported walks with at most 16 edges use an exact integer orientation check;
-  larger rings use the robust float orientation and an R-tree.
+  Above 2048 elements `boolean::resolve_import` evaluates elements in Rayon
+  indexed chunks and keeps only resolutions that change an element; an
+  untouched cell returns without rebuilding. The first error in element
+  order is returned and the cell is left unchanged; smaller cells use the
+  serial loop.
+  Imported walks with at most 16 edges use an exact integer orientation
+  check, with i64 when both coordinate spans are at most 10^9 DBU and i128
+  otherwise. Axis-aligned four-edge rectangles short-circuit the pairwise
+  edge tests. Larger rings use the robust float orientation and an R-tree.
 - `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
   `fix_width_polygons` retain ownership. For each merged orthogonal island,
   `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between

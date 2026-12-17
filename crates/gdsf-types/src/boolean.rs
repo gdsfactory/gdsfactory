@@ -467,31 +467,74 @@ fn resolve_element(element: &Element) -> Result<ImportResolution, ()> {
 // Small cells stay on the serial path so the fan-out does not cost more than
 // checking their boundaries one by one.
 const PARALLEL_IMPORT_THRESHOLD: usize = 2048;
+const IMPORT_CHUNK: usize = 1024;
 
 /// Resolve each non-simple file walk independently, never grouping unrelated
 /// elements by layer or winding. Untouched low-level libraries keep their walks.
 pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
     use rayon::prelude::*;
 
-    let resolutions: Vec<_> = if cell.elements.len() > PARALLEL_IMPORT_THRESHOLD {
-        cell.elements.par_iter().map(resolve_element).collect()
-    } else {
-        cell.elements.iter().map(resolve_element).collect()
-    };
-    if let Some(index) = resolutions
-        .iter()
-        .position(|resolution| resolution.is_err())
+    let changes: Vec<(usize, ImportResolution)> = if cell.elements.len() > PARALLEL_IMPORT_THRESHOLD
     {
-        return Err(format!(
-            "cell {:?}, element {index}: empty or invalid boundary",
-            cell.name
-        ));
+        let chunks: Vec<_> = cell
+            .elements
+            .par_chunks(IMPORT_CHUNK)
+            .enumerate()
+            .map(|(chunk_index, chunk)| {
+                let base = chunk_index * IMPORT_CHUNK;
+                let mut changes = Vec::new();
+                for (offset, element) in chunk.iter().enumerate() {
+                    match resolve_element(element) {
+                        Ok(ImportResolution::Keep) => {}
+                        Ok(resolution) => changes.push((base + offset, resolution)),
+                        Err(()) => return Err(base + offset),
+                    }
+                }
+                Ok(changes)
+            })
+            .collect();
+        if let Some(index) = chunks
+            .iter()
+            .find_map(|chunk| chunk.as_ref().err().copied())
+        {
+            return Err(format!(
+                "cell {:?}, element {index}: empty or invalid boundary",
+                cell.name
+            ));
+        }
+        chunks
+            .into_iter()
+            .flat_map(|chunk| chunk.expect("errors handled above"))
+            .collect()
+    } else {
+        let mut changes = Vec::new();
+        for (index, element) in cell.elements.iter().enumerate() {
+            match resolve_element(element) {
+                Ok(ImportResolution::Keep) => {}
+                Ok(resolution) => changes.push((index, resolution)),
+                Err(()) => {
+                    return Err(format!(
+                        "cell {:?}, element {index}: empty or invalid boundary",
+                        cell.name
+                    ));
+                }
+            }
+        }
+        changes
+    };
+    if changes.is_empty() {
+        return Ok(());
     }
+    let mut changes = changes.into_iter().peekable();
     let elements = std::mem::take(&mut cell.elements);
     let mut out = Vec::with_capacity(elements.len());
-    for (element, resolution) in elements.into_iter().zip(resolutions) {
-        match resolution.expect("errors handled above") {
-            ImportResolution::Keep => out.push(element),
+    for (index, element) in elements.into_iter().enumerate() {
+        let Some((_, resolution)) = changes.next_if(|(changed, _)| *changed == index) else {
+            out.push(element);
+            continue;
+        };
+        match resolution {
+            ImportResolution::Keep => unreachable!("untouched elements are omitted"),
             ImportResolution::Skip => {}
             ImportResolution::Pieces(pieces) => {
                 let Element::Boundary(b) = element else {

@@ -66,16 +66,24 @@ pub(crate) fn simple(points: &[Point]) -> bool {
     true
 }
 
-fn orient(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> i128 {
-    let abx = i128::from(b[0]) - i128::from(a[0]);
-    let aby = i128::from(b[1]) - i128::from(a[1]);
-    let acx = i128::from(c[0]) - i128::from(a[0]);
-    let acy = i128::from(c[1]) - i128::from(a[1]);
+trait GridCoord:
+    Copy + Ord + From<i32> + std::ops::Sub<Output = Self> + std::ops::Mul<Output = Self>
+{
+}
+impl GridCoord for i64 {}
+impl GridCoord for i128 {}
+
+fn orient<T: GridCoord>(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> T {
+    let abx = T::from(b[0]) - T::from(a[0]);
+    let aby = T::from(b[1]) - T::from(a[1]);
+    let acx = T::from(c[0]) - T::from(a[0]);
+    let acy = T::from(c[1]) - T::from(a[1]);
     abx * acy - aby * acx
 }
 
-fn crosses_grid([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
-    let straddles = |x: i128, y: i128| x == 0 || y == 0 || (x < 0) != (y < 0);
+fn crosses_grid<T: GridCoord>([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
+    let zero = T::from(0);
+    let straddles = |x: T, y: T| x == zero || y == zero || (x < zero) != (y < zero);
     straddles(orient(a, b, c), orient(a, b, d)) && straddles(orient(c, d, a), orient(c, d, b))
 }
 
@@ -87,31 +95,111 @@ fn overlap_grid([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
     ax0 <= cx1 && cx0 <= ax1 && ay0 <= cy1 && cy0 <= ay1
 }
 
+fn rectangle_grid(points: &[[i32; 2]]) -> Option<bool> {
+    let mut min = points[0];
+    let mut max = points[0];
+    for &p in &points[1..4] {
+        min[0] = min[0].min(p[0]);
+        min[1] = min[1].min(p[1]);
+        max[0] = max[0].max(p[0]);
+        max[1] = max[1].max(p[1]);
+    }
+    let mut corners = 0_u8;
+    for (i, &p) in points[..4].iter().enumerate() {
+        let x = match p[0] {
+            x if x == min[0] => 0,
+            x if x == max[0] => 1,
+            _ => return None,
+        };
+        let y = match p[1] {
+            y if y == min[1] => 0,
+            y if y == max[1] => 1,
+            _ => return None,
+        };
+        let next = points[(i + 1) % 4];
+        if (p[0] == next[0]) == (p[1] == next[1]) {
+            return Some(false);
+        }
+        let bit = 1_u8 << (x * 2 + y);
+        if corners & bit != 0 {
+            return Some(false);
+        }
+        corners |= bit;
+    }
+    Some(corners == 0b1111)
+}
+
+fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
+    let n = points.len() - 1;
+    let mut boxes = [(0_i32, 0_i32, 0_i32, 0_i32); 16];
+    for i in 0..n {
+        let a = points[i];
+        let b = points[i + 1];
+        let c = points[(i + 2) % n];
+        if a == b || (orient::<T>(a, b, c) == T::from(0) && !((a < b && b < c) || (c < b && b < a)))
+        {
+            return false;
+        }
+        if n > boxes.len() {
+            let conflict = |j: usize| {
+                j + 1 != i
+                    && !(i == n - 1 && j == 0)
+                    && overlap_grid([a, b], [points[j], points[j + 1]])
+                    && crosses_grid::<T>([a, b], [points[j], points[j + 1]])
+            };
+            if (0..i).any(conflict) {
+                return false;
+            }
+            continue;
+        }
+        let bounds = (
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[0].max(b[0]),
+            a[1].max(b[1]),
+        );
+        let end = i.saturating_sub(1);
+        let start = usize::from(i == n - 1 && end > 0);
+        for j in start..end {
+            let (x0, y0, x1, y1) = boxes[j];
+            if bounds.0 <= x1
+                && x0 <= bounds.2
+                && bounds.1 <= y1
+                && y0 <= bounds.3
+                && crosses_grid::<T>([a, b], [points[j], points[j + 1]])
+            {
+                return false;
+            }
+        }
+        boxes[i] = bounds;
+    }
+    true
+}
+
 /// Integer mirror of `simple` for small imported rings. i32 coordinates are
 /// exact in f64, so i128 orientations match robust's signs.
 pub(crate) fn simple_grid(points: &[[i32; 2]]) -> bool {
     if points.len() < 4 || points.first() != points.last() {
         return false;
     }
-    let n = points.len() - 1;
-    for i in 0..n {
-        let a = points[i];
-        let b = points[i + 1];
-        let c = points[(i + 2) % n];
-        if a == b || (orient(a, b, c) == 0 && !((a < b && b < c) || (c < b && b < a))) {
-            return false;
-        }
-        let conflict = |j: usize| {
-            j + 1 != i
-                && !(i == n - 1 && j == 0)
-                && overlap_grid([a, b], [points[j], points[j + 1]])
-                && crosses_grid([a, b], [points[j], points[j + 1]])
-        };
-        if (0..i).any(conflict) {
-            return false;
+    if points.len() - 1 == 4 {
+        if let Some(rectangle) = rectangle_grid(points) {
+            return rectangle;
         }
     }
-    true
+    let mut min = points[0];
+    let mut max = points[0];
+    for &p in points {
+        min[0] = min[0].min(p[0]);
+        min[1] = min[1].min(p[1]);
+        max[0] = max[0].max(p[0]);
+        max[1] = max[1].max(p[1]);
+    }
+    if max[0].abs_diff(min[0]) <= 1_000_000_000 && max[1].abs_diff(min[1]) <= 1_000_000_000 {
+        simple_grid_impl::<i64>(points)
+    } else {
+        simple_grid_impl::<i128>(points)
+    }
 }
 
 // Only used after excluding boundary contact. Half-open y intervals count
