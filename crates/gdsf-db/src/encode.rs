@@ -9,8 +9,8 @@
 //! kinds is not preserved, but order within a kind is.
 
 use gdsf_types::{
-    Aref, Boundary, Cell, CellId, Element, GdsBox, Info, Node, Path, Port, Property, Reference,
-    Sref, Strans, Text,
+    Aref, Boundary, Cell, CellId, Element, GdsBox, Info, Node, Path, Port, Profile, ProfileOrigin,
+    Property, Sref, Strans, Text,
 };
 
 const MAGIC: &[u8; 4] = b"GDSF";
@@ -80,14 +80,26 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
     }
 
     w.u32(u32::try_from(cell.ports.len()).expect("port count fits u32"));
+    // Emit each definition at its first use. Only that next index can
+    // introduce a value, so forward references and unused entries are impossible.
+    let mut values = std::collections::HashMap::new();
+    let mut origins = std::collections::HashMap::new();
     for port in &cell.ports {
         w.string(&port.name);
         w.i32(port.position[0]);
         w.i32(port.position[1]);
         w.f64(port.angle);
-        let bytes = postcard::to_allocvec(&port.cross_section).expect("reference encodes");
-        w.u32(u32::try_from(bytes.len()).expect("reference fits u32"));
-        w.bytes(&bytes);
+        let xs = &port.cross_section;
+        let next = values.len();
+        let index = *values.entry(xs.value()).or_insert(next);
+        w.index(index);
+        if index == next {
+            let bytes = xs.encode();
+            w.index(bytes.len());
+            w.bytes(&bytes);
+        }
+        w.string(xs.label());
+        w.u8(u8::from(port.mirror));
         w.u8(port.domain.tag());
         // The exact position of an off-grid port (issue #29):
         // part of the content address, since a parent places by it.
@@ -103,11 +115,18 @@ pub fn encode_cell_with(cell: &Cell, port_extras: bool) -> Vec<u8> {
             let info = postcard::to_allocvec(&port.info).expect("port info encodes");
             w.u32(u32::try_from(info.len()).expect("port info fits u32"));
             w.bytes(&info);
-            // The mirror is stored with the port but, like `info`, is not
-            // part of the content address: it is derived
-            // from the profile that made the port.
-            //
-            w.u8(u8::from(port.mirror));
+            if let Some(origin) = xs.origin() {
+                let next = origins.len() + 1;
+                let index = *origins.entry(origin).or_insert(next);
+                w.index(index);
+                if index == next {
+                    let (name, id) = origin.parts();
+                    w.string(name);
+                    w.bytes(&id.0.to_le_bytes());
+                }
+            } else {
+                w.index(0);
+            }
         }
     }
 
@@ -213,15 +232,32 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
     };
 
     let port_count = r.u32()? as usize;
+    if port_count > r.remaining() / 24 {
+        return Err(EncodeError::Truncated);
+    }
     let mut ports = Vec::with_capacity(port_count);
+    let mut values = Vec::new();
+    let mut origins = vec![None];
+    let mut seen = std::collections::HashSet::new();
+    let mut seen_origins = std::collections::HashSet::new();
     for _ in 0..port_count {
         let name = r.string()?;
         let position = [r.i32()?, r.i32()?];
         let angle = r.f64()?;
-        let length = r.u32()? as usize;
-        let bytes = r.bytes(length)?;
-        let cross_section = postcard::from_bytes::<Reference>(bytes)
-            .map_err(|error| EncodeError::Definition(error.to_string()))?;
+        let index = r.index()?;
+        if index == values.len() {
+            let length = r.index()?;
+            let bytes = r.bytes(length)?;
+            if !seen.insert(bytes) {
+                return Err(EncodeError::Definition("duplicate profile".into()));
+            }
+            values.push(Profile::decode(bytes).map_err(|e| EncodeError::Definition(e.into()))?);
+        }
+        let value = values
+            .get(index)
+            .ok_or_else(|| EncodeError::Definition("bad profile index".into()))?;
+        let label = r.string()?;
+        let mirror = r.u8()? != 0;
         let tag = r.u8()?;
         let domain = gdsf_types::PortDomain::from_tag(tag)
             .ok_or_else(|| EncodeError::Info(format!("unknown port domain tag {tag}")))?;
@@ -233,7 +269,21 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
         let info_length = r.u32()? as usize;
         let port_info = postcard::from_bytes::<Info>(r.bytes(info_length)?)
             .map_err(|error| EncodeError::Info(error.to_string()))?;
-        let mirror = r.u8()? != 0;
+        let origin_index = r.index()?;
+        if origin_index == origins.len() {
+            let name = r.string()?;
+            let key = gdsf_types::CellKey(u64::from_le_bytes(r.take(8)?.try_into().unwrap()));
+            let origin = ProfileOrigin::new(&name, key)
+                .ok_or_else(|| EncodeError::Definition("bad origin".into()))?;
+            if !seen_origins.insert(origin.clone()) {
+                return Err(EncodeError::Definition("duplicate origin".into()));
+            }
+            origins.push(Some(origin));
+        }
+        let origin = origins
+            .get(origin_index)
+            .ok_or_else(|| EncodeError::Definition("bad origin index".into()))?;
+        let cross_section = value.bind(label, origin.clone());
         ports.push(Port {
             name,
             position,
@@ -266,6 +316,9 @@ pub fn decode_cell(id: CellId, bytes: &[u8]) -> Result<Cell, EncodeError> {
         }
     }
 
+    if r.remaining() != 0 {
+        return Err(EncodeError::Truncated);
+    }
     Ok(Cell {
         id,
         name,
@@ -294,6 +347,10 @@ struct Writer {
 }
 
 impl Writer {
+    fn index(&mut self, value: usize) {
+        let mut buf = [0; 5];
+        self.bytes(postcard::to_slice(&(value as u32), &mut buf).expect("bounded index"));
+    }
     fn u8(&mut self, value: u8) {
         self.buf.push(value);
     }
@@ -416,21 +473,25 @@ fn encode_boundaries(w: &mut Writer, items: &[&Boundary]) {
     for item in items {
         w.i16(item.datatype);
     }
-    write_coords(
-        w,
-        &items.iter().map(|b| b.xy.as_slice()).collect::<Vec<_>>(),
-    );
+    for b in items {
+        w.u32(u32::try_from(b.geometry.contours().len()).expect("contour count fits u32"));
+    }
+    let contours: Vec<_> = items.iter().flat_map(|b| b.geometry.contours()).collect();
+    write_coords(w, &contours.iter().map(|r| r.xy).collect::<Vec<_>>());
     write_props(
         w,
         &items.iter().map(|b| b.props.as_slice()).collect::<Vec<_>>(),
     );
-    // The exact points of the off-grid boundaries (issue #29), sparse: the
-    // boundary's index, its point count, then the points. Stale ones, which
-    // no longer round to `xy`, are dropped.
-    let exact: Vec<(usize, &[[f64; 2]])> = items
+    // Sparse tail by contour ordinal, not by owner. An exact interior must
+    // survive even when its exterior is entirely on grid.
+    let exact: Vec<_> = contours
         .iter()
         .enumerate()
-        .filter_map(|(index, b)| b.exact_points().map(|points| (index, points)))
+        .filter_map(|(i, r)| {
+            r.exact
+                .filter(|p| p.iter().flatten().any(|x| x.round() != *x))
+                .map(|p| (i, p))
+        })
         .collect();
     w.u32(u32::try_from(exact.len()).expect("count fits u32"));
     for (index, points) in exact {
@@ -634,6 +695,17 @@ impl<'a> Reader<'a> {
         self.bytes.len().saturating_sub(self.position)
     }
 
+    fn index(&mut self) -> Result<usize, EncodeError> {
+        let (value, rest) = postcard::take_from_bytes::<u32>(&self.bytes[self.position..])
+            .map_err(|_| EncodeError::Truncated)?;
+        let consumed = self.bytes.len() - rest.len() - self.position;
+        let shortest = ((32 - value.leading_zeros()).max(1)).div_ceil(7);
+        if consumed != shortest as usize {
+            return Err(EncodeError::Definition("noncanonical table index".into()));
+        }
+        self.position = self.bytes.len() - rest.len();
+        Ok(value as usize)
+    }
     fn u8(&mut self) -> Result<u8, EncodeError> {
         Ok(self.take(1)?[0])
     }
@@ -721,6 +793,9 @@ fn read_coords(r: &mut Reader<'_>, count: usize) -> Result<Vec<Vec<i32>>, Encode
     for _ in 0..=count {
         offsets.push(r.u32()? as usize);
     }
+    if offsets[0] != 0 {
+        return Err(EncodeError::Truncated);
+    }
     let total = *offsets.last().unwrap();
     // Reject a bogus total before allocating for it; each coordinate is an i32.
     if total > r.remaining() / 4 {
@@ -796,6 +871,9 @@ fn read_strings(r: &mut Reader<'_>, count: usize) -> Result<Vec<String>, EncodeE
 
 fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), EncodeError> {
     let count = r.u32()? as usize;
+    if count > r.remaining() / 4 {
+        return Err(EncodeError::Truncated);
+    }
     let elflags = read_opt_u16(r, count)?;
     let plex = read_opt_i32(r, count)?;
     let mut layer = Vec::with_capacity(count);
@@ -806,28 +884,70 @@ fn decode_boundaries(r: &mut Reader<'_>, out: &mut Vec<Element>) -> Result<(), E
     for _ in 0..count {
         datatype.push(r.i16()?);
     }
-    let xy = read_coords(r, count)?;
+    let mut counts = Vec::with_capacity(count);
+    let mut total = 0usize;
+    for _ in 0..count {
+        let n = r.u32()? as usize;
+        if n == 0 {
+            return Err(EncodeError::Truncated);
+        }
+        total = total.checked_add(n).ok_or(EncodeError::Truncated)?;
+        counts.push(n);
+    }
+    if total > r.remaining() / 4 {
+        return Err(EncodeError::Truncated);
+    }
+    let xy = read_coords(r, total)?;
     let props = read_props(r, count)?;
-    let mut exact: Vec<Option<Vec<[f64; 2]>>> = vec![None; count];
-    for _ in 0..r.u32()? {
-        let index = r.u32()? as usize;
+    let mut exact = vec![None; total];
+    let n = r.u32()? as usize;
+    if n > total {
+        return Err(EncodeError::Truncated);
+    }
+    for _ in 0..n {
+        let i = r.u32()? as usize;
         let length = r.u32()? as usize;
+        if i >= total
+            || exact[i].is_some()
+            || length != xy[i].len() / 2
+            || length > r.remaining() / 16
+        {
+            return Err(EncodeError::Truncated);
+        }
         let mut points = Vec::with_capacity(length);
         for _ in 0..length {
             points.push([r.f64()?, r.f64()?]);
         }
-        *exact.get_mut(index).ok_or(EncodeError::Truncated)? = Some(points);
+        exact[i] = Some(points);
     }
-    for (index, exact) in exact.into_iter().enumerate() {
+    let mut start = 0;
+    for (index, n) in counts.into_iter().enumerate() {
+        let end = start + n;
+        for i in start..end {
+            let run = xy[i].as_chunks::<2>().0;
+            if n > 1 && (run.len() < 4 || run.first() != run.last())
+                || exact[i]
+                    .as_ref()
+                    .is_some_and(|p| p.first() != p.last() && p.len() >= 3)
+            {
+                return Err(EncodeError::Truncated);
+            }
+        }
+        let geometry =
+            gdsf_types::Contours::from_contours((start..end).map(|i| gdsf_types::Contour {
+                xy: &xy[i],
+                exact: exact[i].as_deref(),
+            }))
+            .ok_or(EncodeError::Truncated)?;
         out.push(Element::Boundary(Boundary {
-            exact,
+            geometry,
             elflags: elflags[index],
             plex: plex[index],
             layer: layer[index],
             datatype: datatype[index],
-            xy: xy[index].clone(),
             props: props[index].clone(),
         }));
+        start = end;
     }
     Ok(())
 }
@@ -1040,6 +1160,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reject_corrupt_contour_ownership_and_samples_before_publication() {
+        fn decode(count: u32, indices: &[u32], sample: f64, close: i32) -> Result<(), EncodeError> {
+            let mut w = Writer::default();
+            w.u32(1);
+            write_opt_u16(&mut w, &[None]);
+            write_opt_i32(&mut w, &[None]);
+            w.i16(1);
+            w.i16(0);
+            w.u32(count);
+            write_coords(
+                &mut w,
+                &[
+                    &[0, 0, 20, 0, 20, 20, 0, 20, 0, 0],
+                    &[2, 2, 2, 4, 4, 4, 4, 2, 2, close],
+                ],
+            );
+            write_props(&mut w, &[&[]]);
+            w.u32(indices.len() as u32);
+            for &index in indices {
+                w.u32(index);
+                w.u32(5);
+                for v in [sample, 2., 2., 4., 4., 4., 4., 2., sample, 2.] {
+                    w.f64(v)
+                }
+            }
+            let mut out = vec![];
+            let result = decode_boundaries(&mut Reader::new(&w.buf), &mut out);
+            if result.is_err() {
+                assert!(out.is_empty())
+            }
+            result
+        }
+        decode(2, &[1], 2.25, 2).unwrap();
+        for count in [0, u32::MAX] {
+            assert!(decode(count, &[1], 2.25, 2).is_err());
+        }
+        assert!(decode(2, &[1, 1], 2.25, 2).is_err());
+        assert!(decode(2, &[2], 2.25, 2).is_err());
+        assert!(decode(2, &[1], 2.75, 2).is_err());
+        assert!(decode(2, &[1], f64::NAN, 2).is_err());
+        assert!(decode(2, &[], 2.25, 3).is_err());
+    }
+
+    #[test]
     fn coords_reject_an_offset_past_the_coordinate_run() {
         // `read_coords(count)` reads `count + 1` offsets, then the total the
         // last offset names. Here the second offset points past the one i32.
@@ -1097,12 +1261,11 @@ mod tests {
             name: "c".to_owned(),
             timestamps: [0; 12],
             elements: vec![Element::Boundary(Boundary {
-                exact: None,
                 elflags: None,
                 plex: None,
                 layer: 1,
                 datatype: 0,
-                xy: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+                geometry: vec![0, 0, 10, 0, 10, 10, 0, 10, 0, 0].into(),
                 props: vec![Property {
                     attr: 1,
                     value: "x".to_owned(),

@@ -221,11 +221,11 @@ def test_removed_arguments_warn_and_are_dropped(argument: dict[str, object]) -> 
     assert dict(c.settings) == {"a": 3}
 
 
-def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(
+def test_off_grid_port_stays_exact_in_native_gds_metadata(
     tmp_path: pathlib.Path,
 ) -> None:
     # `snap_ports` is removed: the stored port keeps its exact centre, and the
-    # GDS writer puts it on the database grid.
+    # GDS writer preserves it alongside the snapped foreign transform.
     gf.open_store(str(tmp_path / "store.gdsf"))
 
     @gf.cell
@@ -240,4 +240,4 @@ def test_off_grid_port_stays_exact_and_snaps_when_gds_is_written(
     component = off_grid_port()
     assert component.ports["o1"].center == (0.0004, 0.5)
     gdspath = component.write_gds(tmp_path / "off_grid_port.gds")
-    assert gf.import_gds(gdspath).ports["o1"].center == (0.0, 0.5)
+    assert gf.import_gds(gdspath).ports["o1"].center == (0.0004, 0.5)

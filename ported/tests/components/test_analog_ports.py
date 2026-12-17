@@ -31,4 +31,6 @@ def test_spiral_inductor_preserves_port_cross_section_defaults() -> None:
     )
 
     assert component.ports["e1"].cross_section == port.cross_section
-    assert port.cross_section.radius == pytest.approx(3.246)
+    # This legacy-only attribute is not part of the physical profile API.
+    profile: object = port.cross_section
+    assert getattr(profile, "radius") == pytest.approx(3.246)

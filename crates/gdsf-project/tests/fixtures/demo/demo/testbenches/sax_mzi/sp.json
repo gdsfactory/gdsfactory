@@ -3,6 +3,7 @@
   "name": "101 wavelength SP",
   "dut": "DUT",
   "circuit": {
+    "schema_version": 1,
     "nets": [
       {
         "name": "o1",
@@ -64,51 +65,19 @@
     "interface": [
       {
         "name": "o1",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        }
+        "cross_section": {"kind": "inherit"}
       },
       {
         "name": "o2",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        }
+        "cross_section": {"kind": "inherit"}
       },
       {
         "name": "o3",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        }
+        "cross_section": {"kind": "inherit"}
       },
       {
         "name": "o4",
-        "cross_section": {
-          "kind": "cross_section",
-          "definition": "gdsf.builtin.rect",
-          "params": {
-            "datatype": 0,
-            "layer": 1,
-            "width": 500
-          }
-        }
+        "cross_section": {"kind": "inherit"}
       }
     ],
     "instances": [

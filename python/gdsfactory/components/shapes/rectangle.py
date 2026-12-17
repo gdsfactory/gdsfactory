@@ -46,7 +46,7 @@ def rectangle(
         centered=centered,
         port_type=port_type,
         port_orientations=port_orientations,
-        compass="compass",
+        compass=gf.c.compass,
     )
 
 
@@ -64,7 +64,7 @@ def marker_te(
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
     return cf.marker_te(
-        size=size, layer=layer, centered=centered, rectangle="rectangle"
+        size=size, layer=layer, centered=centered, rectangle=gf.c.rectangle
     )
 
 
@@ -82,7 +82,7 @@ def marker_tm(
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
     return cf.marker_tm(
-        size=size, layer=layer, centered=centered, rectangle="rectangle"
+        size=size, layer=layer, centered=centered, rectangle=gf.c.rectangle
     )
 
 
@@ -101,7 +101,7 @@ def grating_coupler_dual_pol_unit_cell(
         centered: True sets center to (0, 0), False sets south-west to (0, 0).
     """
     return cf.grating_coupler_dual_pol_unit_cell(
-        size=size, layer=layer, centered=centered, rectangle="rectangle"
+        size=size, layer=layer, centered=centered, rectangle=gf.c.rectangle
     )
 
 
@@ -145,5 +145,5 @@ def rectangles(
         offsets=offsets,
         layers=layers,
         centered=centered,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
