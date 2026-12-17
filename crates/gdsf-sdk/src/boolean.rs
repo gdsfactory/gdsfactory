@@ -1,4 +1,4 @@
-//! Polygon booleans over the `geo` crate.
+//! Component booleans over the native gdsf-types contour operations.
 //!
 //! The **component API**: `difference`, `union`, `combine_components`, `clip`,
 //! `buffer_layers` and `rings_on`, over `gdsf-sdk`'s [`Component`]. The ring
