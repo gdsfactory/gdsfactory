@@ -529,8 +529,8 @@ struct ElementChunk<'a> {
 
 impl ElementChunk<'_> {
     fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
-        // 48 bytes covers a typical element record and its properties.
-        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 48 + 64));
+        // 64 bytes covers a five-point boundary record and its properties.
+        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 64 + 64));
         if self.first {
             let timestamps = timestamps(&self.cell.timestamps);
             writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
