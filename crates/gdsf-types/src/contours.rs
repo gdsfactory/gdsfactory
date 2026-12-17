@@ -2,6 +2,8 @@
 //! Keep the DBU runs contiguous, including the closing point of each contour.
 //! An ordinary box has no hole table and no allocation for exact samples.
 
+pub(crate) mod validate;
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct Contours {
     xy: Vec<i32>,
@@ -52,60 +54,9 @@ impl From<Vec<i32>> for Contours {
 impl Contours {
     /// Construct one authored polygon in unrounded DBU. Validate all rings
     /// before exposing a geometry, so an invalid hole cannot leave a solid.
-    pub fn checked(rings: Vec<Vec<[f64; 2]>>) -> Result<Self, String> {
-        use geo::{
-            orient::Direction, Area, BoundingRect, Contains, Intersects, Orient, Validation,
-        };
-        use rstar::{primitives::GeomWithData, RTree, AABB};
-        let mut polygons = Vec::new();
-        for (index, points) in rings.into_iter().enumerate() {
-            if points.len() < 3
-                || points.iter().flatten().any(|x| {
-                    !x.is_finite()
-                        || x.round() < f64::from(i32::MIN)
-                        || x.round() > f64::from(i32::MAX)
-                })
-            {
-                return Err(format!(
-                    "invalid polygon contour {index}: need three finite vertices in range"
-                ));
-            }
-            let shape = geo::Polygon::new(geo::LineString::from(points), vec![]);
-            if shape.unsigned_area() == 0. || !shape.is_valid() {
-                return Err(format!(
-                    "invalid polygon contour {index}: degenerate or self-intersecting"
-                ));
-            }
-            polygons.push(shape);
-        }
-        let mut polygons = polygons.into_iter();
-        let shell = polygons.next().ok_or("missing polygon exterior")?;
-        let mut holes: Vec<geo::Polygon<f64>> = Vec::new();
-        // A plate can have tens of thousands of disjoint openings. Only
-        // compare polygons with intersecting (including touching) envelopes.
-        let mut index = RTree::<GeomWithData<rstar::primitives::Rectangle<[f64; 2]>, usize>>::new();
-        for (i, hole) in polygons.enumerate() {
-            let bounds = hole.bounding_rect().expect("validated ring");
-            let envelope = AABB::from_corners(
-                [bounds.min().x, bounds.min().y],
-                [bounds.max().x, bounds.max().y],
-            );
-            let candidate = GeomWithData::new(rstar::primitives::Rectangle::from_aabb(envelope), i);
-            let overlaps = index
-                .locate_in_envelope_intersecting(envelope)
-                .any(|other| holes[other.data].intersects(&hole));
-            index.insert(candidate);
-            if !shell.contains(&hole) || shell.exterior().intersects(hole.exterior()) || overlaps {
-                return Err(format!("invalid polygon contour {}: holes must lie strictly inside the exterior and be disjoint",i+1));
-            }
-            holes.push(hole);
-        }
-        let shape = geo::Polygon::new(
-            shell.into_inner().0,
-            holes.into_iter().map(|h| h.into_inner().0).collect(),
-        )
-        .orient(Direction::Default);
-        Ok(Self::from_overlay(shape, true))
+    pub fn checked(mut rings: Vec<Vec<[f64; 2]>>) -> Result<Self, String> {
+        validate::check(&mut rings)?;
+        Ok(Self::from_float(rings))
     }
 
     pub fn hole_count(&self) -> usize {
@@ -187,28 +138,45 @@ impl Contours {
         self.exact = exact.filter(|v| Self::matches(&self.xy, v));
     }
 
-    pub(crate) fn from_overlay(p: geo::Polygon<f64>, keep_exact: bool) -> Self {
-        let (outer, holes) = p.into_inner();
+    /// Build a trusted overlay result. Backends omit the closing point,
+    /// whereas native contours store it once.
+    pub(crate) fn from_grid(
+        rings: impl IntoIterator<Item = impl IntoIterator<Item = [i32; 2]>>,
+    ) -> Self {
         let mut result = Self::from(Vec::new());
-        result.holes.reserve(holes.len());
-        let mut precise = Vec::new();
-        for (i, run) in std::iter::once(outer).chain(holes).enumerate() {
-            if i > 0 {
-                result.holes.push(result.xy.len())
+        for ring in rings {
+            let start = result.xy.len();
+            result.xy.extend(ring.into_iter().flatten());
+            if result.xy.len() == start {
+                continue;
             }
-            for p in run.0 {
-                result.xy.extend([p.x.round() as i32, p.y.round() as i32]);
-                if keep_exact {
-                    precise.push([p.x, p.y]);
-                }
+            if start != 0 {
+                result.holes.push(start);
+            }
+            if result.xy[start..start + 2] != result.xy[result.xy.len() - 2..] {
+                result.xy.extend_from_within(start..start + 2);
             }
         }
+        result
+    }
+
+    pub(crate) fn from_float(rings: Vec<Vec<[f64; 2]>>) -> Self {
+        let mut precise = Vec::new();
+        let mut result = Self::from_grid(rings.into_iter().map(|mut ring| {
+            // Two distinct exact vertices can share a DBU. Close before
+            // rounding so the sparse exact array stays aligned with xy.
+            if ring.first() != ring.last() {
+                ring.push(ring[0]);
+            }
+            precise.extend_from_slice(&ring);
+            ring.into_iter().map(|p| p.map(|x| x.round() as i32))
+        }));
         if precise
             .iter()
             .flatten()
             .any(|x| (x.round() - x).abs() >= 1e-6)
         {
-            result.exact = Some(precise)
+            result.exact = Some(precise);
         }
         result
     }
