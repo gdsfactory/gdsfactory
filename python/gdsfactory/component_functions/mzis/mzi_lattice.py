@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions._geometry import add_clockwise
+from gdsfactory.component_functions._geometry import add_clockwise, add_numbered_ports
 
 __all__ = ["mzi_lattice", "mzi_lattice_mmi"]
 
@@ -93,12 +93,7 @@ def mzi_lattice(
         sprevious = s
     ports = [p for p in sfirst.ports if abs(p.orientation - 180.0) < 1e-6]
     ports += [p for p in sprevious.ports if abs(p.orientation) < 1e-6]
-    west = sorted(
-        (p for p in ports if abs(p.orientation - 180.0) < 1e-6), key=lambda p: p.y
-    )
-    east = sorted((p for p in ports if abs(p.orientation) < 1e-6), key=lambda p: -p.y)
-    for index, port in enumerate(west + east):
-        c.add_port(f"o{index + 1}", port=port)
+    add_numbered_ports(c, ports)
     return c
 
 

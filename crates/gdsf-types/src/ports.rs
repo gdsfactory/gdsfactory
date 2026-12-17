@@ -1,31 +1,12 @@
-//! Encoding a port in KLayout's `$$$CONTEXT_INFO$$$` metadata.
-//!
-//! GDSII has no notion of a port, and gdsfactory carries ports as
-//! `kfactory:ports:<n>` entries in the context structure — one per port, a map
-//! with the port's `name`, its `trans` (position and rotation) and its
-//! `cross_section`. gdsfactory10 writes the same keys, so a gdsfactory reader sees its
-//! ports. The `cross_section` text is the leaf a PDK registry looks up
-//! (`demo.xsections.strip` is written `strip`); the full reference stays under
-//! the entry's `info` as `gdsf:reference`, so a gdsfactory10 port round-trips exactly,
-//! and the exact angle is `gdsf:angle`. A port with a domain or a stored
-//! legacy type writes gdsfactory's `port_type` (its [`Port::port_type`]), and
-//! one read back is applied with [`Port::set_port_type`].
-//!
-//! A port read from a foreign file carries no `gdsf:reference`. gdsfactory
-//! names its profile instead: the entry's `cross_section` is the key of a
-//! layout-level `kfactory:cross_section:<name>` entry (its `width` in database
-//! units and its `layer_enclosure`), whose `kfactory:layer_enclosure:<name>`
-//! entry names the `main_layer`. Such a port names the built-in profile of
-//! that layer and width ([`ForeignProfiles`]); one
-//! whose entries are missing names the built-in profile on the default layer.
-//!
+//! Port metadata. XS1 is self-contained. The public rectangle declaration is
+//! only a projection for readers that do not understand the native stack.
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::definition::{ParamValue, Params, Reference};
 use crate::meta::MetaValue;
-use crate::model::Port;
+use crate::model::{Port, Units, PORT_TYPE_INFO_KEY};
 use crate::symbol_placement::PortDomain;
+use crate::{Profile, ProfileOrigin};
 
 /// The key prefix of a port entry, `kfactory:ports:<n>`.
 pub const PORTS_PREFIX: &str = "kfactory:ports:";
@@ -40,26 +21,81 @@ pub const CROSS_SECTION_PREFIX: &str = "kfactory:cross_section:";
 /// cross-section is drawn on.
 pub const LAYER_ENCLOSURE_PREFIX: &str = "kfactory:layer_enclosure:";
 
-const REFERENCE_KEY: &str = "gdsf:reference";
+const XS: &str = "gdsf:xs";
+const LABEL: &str = "gdsf:xs_name";
+const ORIGIN: &str = "gdsf:origin";
+const EXACT: &str = "gdsf:exact";
 const ANGLE_KEY: &str = "gdsf:angle";
+const DOMAIN_KEY: &str = "gdsf:domain";
+const USER_KEY: &str = "gdsf:info";
 
 /// A port as its metadata entry ([`PORTS_PREFIX`]-suffixed key aside).
 #[must_use]
 pub fn port_to_meta(port: &Port) -> MetaValue {
+    port_to_meta_with_units(port, Units::default())
+}
+
+pub(crate) fn port_to_meta_with_units(port: &Port, units: Units) -> MetaValue {
+    // Expose ordinary metadata to other readers, but isolate keys in our
+    // namespace so even a user field called "gdsf:angle" survives.
     let mut info = BTreeMap::new();
-    info.insert(
-        REFERENCE_KEY.to_owned(),
-        reference_to_meta(&port.cross_section),
-    );
-    info.insert(ANGLE_KEY.to_owned(), MetaValue::Float(port.angle));
-    let angle = port.angle.round() as i64;
-    // A non-orthogonal angle is a `dcplx_trans`, which KLayout reads as a
-    // complex transform; a plain `trans` is an integer quarter turn.
-    let (trans_key, trans) = if angle % 90 == 0 {
+    let mut reserved = BTreeMap::new();
+    let port_type = port.port_type();
+    for (key, value) in &port.info {
+        // set_port_type restores custom labels in info on read.
+        if key == PORT_TYPE_INFO_KEY && PortDomain::parse(&port_type).is_none() {
+            continue;
+        }
+        let map = if key.starts_with("gdsf:") {
+            &mut reserved
+        } else {
+            &mut info
+        };
+        map.insert(key.clone(), MetaValue::from(value));
+    }
+    if !reserved.is_empty() {
+        info.insert(USER_KEY.to_owned(), MetaValue::Map(reserved));
+    }
+    if PortDomain::from_port_type(&port_type) != Some(port.domain) {
+        info.insert(
+            DOMAIN_KEY.to_owned(),
+            MetaValue::Text(port.domain.name().to_owned()),
+        );
+    }
+    let profile = &port.cross_section;
+    info.insert(XS.into(), MetaValue::Text(profile.wire()));
+    if !profile.label().is_empty() {
+        info.insert(LABEL.into(), MetaValue::Text(profile.label().into()));
+    }
+    if let Some(origin) = profile.origin() {
+        info.insert(ORIGIN.into(), MetaValue::Text(origin.token().into()));
+    }
+    if let Some(point) = port.exact {
+        info.insert(
+            EXACT.into(),
+            MetaValue::List(point.into_iter().map(MetaValue::Float).collect()),
+        );
+    }
+    // A plain Trans uses integer database units; DCplxTrans carries
+    // microns. Rounding the angle before choosing the variant would
+    // misclassify e.g. 90.25 degrees as a quarter turn.
+    // KLayout names a reflection by its axis. Reflecting across an
+    // axis at θ maps the positive x direction to a heading of 2θ.
+    let angle = if port.mirror {
+        port.angle / 2.0
+    } else {
+        port.angle
+    };
+    // Halving a heading can lose a bit if the mirror axis is subnormal.
+    if port.mirror && angle * 2.0 != port.angle {
+        info.insert(ANGLE_KEY.into(), MetaValue::Float(port.angle));
+    }
+    let (trans_key, trans) = if port.angle % 90.0 == 0.0 && (angle as i64) as f64 == angle {
         (
             "trans",
             MetaValue::Transform {
-                angle,
+                mirror: port.mirror,
+                angle: angle as i64,
                 x: i64::from(port.position[0]),
                 y: i64::from(port.position[1]),
             },
@@ -68,23 +104,31 @@ pub fn port_to_meta(port: &Port) -> MetaValue {
         (
             "dcplx_trans",
             MetaValue::DcplxTransform {
+                mirror: port.mirror,
                 angle,
                 mag: 1.0,
-                x: f64::from(port.position[0]),
-                y: f64::from(port.position[1]),
+                x: units.dbu_to_um(i64::from(port.position[0])),
+                y: units.dbu_to_um(i64::from(port.position[1])),
             },
         )
     };
     let mut entry = BTreeMap::from([
         (
             "cross_section".to_owned(),
-            MetaValue::Text(kfactory_cross_section_name(&port.cross_section.definition)),
+            MetaValue::Text(Rectangle::of(port).map_or_else(
+                || {
+                    format!(
+                        "gdsf_xs_{:016x}",
+                        crate::definition::fnv1a(&profile.encode())
+                    )
+                },
+                Rectangle::name,
+            )),
         ),
         ("info".to_owned(), MetaValue::Map(info)),
         ("name".to_owned(), MetaValue::Text(port.name.clone())),
         (trans_key.to_owned(), trans),
     ]);
-    let port_type = port.port_type();
     if port_type != PortDomain::Unspecified.name() {
         entry.insert("port_type".to_owned(), MetaValue::Text(port_type));
     }
@@ -99,6 +143,7 @@ pub fn port_to_meta(port: &Port) -> MetaValue {
 pub struct ForeignProfiles {
     /// Cross-section name to its layer enclosure's name and its width.
     cross_sections: HashMap<String, (String, i32)>,
+    ambiguous: std::collections::HashSet<String>,
     /// Layer enclosure name to its main layer and datatype.
     enclosures: HashMap<String, (i16, i16)>,
 }
@@ -108,6 +153,17 @@ impl ForeignProfiles {
     /// cross-section or layer-enclosure entry; one that names no width or no
     /// main layer is skipped.
     pub fn add(&mut self, key: &str, value: &MetaValue) -> bool {
+        // Reject repeated declarations, including malformed duplicates:
+        // choosing the last declaration makes geometry depend on file order.
+        if key
+            .strip_prefix(CROSS_SECTION_PREFIX)
+            .is_some_and(|n| self.cross_sections.contains_key(n))
+            || key
+                .strip_prefix(LAYER_ENCLOSURE_PREFIX)
+                .is_some_and(|n| self.enclosures.contains_key(n))
+        {
+            self.ambiguous.insert(key.to_owned());
+        }
         let MetaValue::Map(entry) = value else {
             return key.starts_with(CROSS_SECTION_PREFIX)
                 || key.starts_with(LAYER_ENCLOSURE_PREFIX);
@@ -140,176 +196,321 @@ impl ForeignProfiles {
     /// The built-in profile a cross-section name resolves to: its main layer
     /// and width. `None` when either entry is missing.
     #[must_use]
-    pub fn profile(&self, cross_section: &str) -> Option<Reference> {
+    pub fn profile(&self, cross_section: &str) -> Option<Profile> {
         let (enclosure, width) = self.cross_sections.get(cross_section)?;
+        if self
+            .ambiguous
+            .contains(&format!("{CROSS_SECTION_PREFIX}{cross_section}"))
+            || self
+                .ambiguous
+                .contains(&format!("{LAYER_ENCLOSURE_PREFIX}{enclosure}"))
+        {
+            return None;
+        }
         let (layer, datatype) = self.enclosures.get(enclosure)?;
-        Some(Reference::builtin(*layer, *datatype, *width))
+        (*width > 0).then(|| Profile::rectangle(*layer, *datatype, *width))
     }
 }
 
-/// The port an entry names, with no layout-level profiles to resolve a
-/// foreign `cross_section` against. `None` when the entry has no name.
+/// Decode a self-contained port without layout-level profile declarations.
 #[must_use]
 pub fn port_from_meta(value: &MetaValue) -> Option<Port> {
     port_from_meta_in(value, &ForeignProfiles::default())
 }
 
-/// The port an entry names. A foreign entry's `cross_section` resolves
-/// through `profiles` to a built-in layer + width profile. `None` when the
-/// entry has no name.
+/// Decode a port, resolving a foreign `cross_section` through `profiles`.
+/// An invalid name, transform or profile yields `None`.
 #[must_use]
 pub fn port_from_meta_in(value: &MetaValue, profiles: &ForeignProfiles) -> Option<Port> {
+    port_from_meta_with_units(value, profiles, Units::default())
+}
+
+pub(crate) fn has_origin(value: &MetaValue) -> bool {
+    let MetaValue::Map(entry) = value else {
+        return false;
+    };
+    matches!(entry.get("info"), Some(MetaValue::Map(info)) if info.contains_key(XS) && info.contains_key(ORIGIN))
+}
+
+/// KLayout names the mirror axis. The port points at twice that angle.
+fn read_transform(
+    entry: &BTreeMap<String, MetaValue>,
+    units: Units,
+) -> Option<(f64, bool, [i32; 2])> {
+    let (axis, mirror, position) = match (entry.get("trans"), entry.get("dcplx_trans")) {
+        (
+            Some(MetaValue::Transform {
+                angle,
+                mirror,
+                x,
+                y,
+            }),
+            None | Some(MetaValue::Nil),
+        ) => (
+            *angle as f64,
+            *mirror,
+            [i32::try_from(*x).ok()?, i32::try_from(*y).ok()?],
+        ),
+        (
+            None | Some(MetaValue::Nil),
+            Some(MetaValue::DcplxTransform {
+                angle,
+                mirror,
+                x,
+                y,
+                ..
+            }),
+        ) => (
+            *angle,
+            *mirror,
+            [units.um_to_dbu(*x).ok()?, units.um_to_dbu(*y).ok()?],
+        ),
+        _ => return None,
+    };
+    Some((if mirror { 2.0 * axis } else { axis }, mirror, position))
+}
+
+// A pre-XS1 reference used its factory's leaf name and a rounded transform.
+// A separately declared rectangle may also carry a qualified reference, so
+// the reference by itself does not establish which convention wrote the file.
+fn rounded_reference(
+    entry: &BTreeMap<String, MetaValue>,
+    info: &BTreeMap<String, MetaValue>,
+) -> bool {
+    let (Some(MetaValue::Text(name)), Some(MetaValue::Map(reference))) =
+        (entry.get("cross_section"), info.get("gdsf:reference"))
+    else {
+        return false;
+    };
+    matches!(reference.get("definition"), Some(MetaValue::Text(factory)) if factory.rsplit('.').next() == Some(name.as_str()))
+        && matches!(reference.get("params"), Some(MetaValue::Map(_)))
+        && matches!(info.get(ANGLE_KEY), Some(MetaValue::Float(_)))
+}
+
+pub(crate) fn port_from_meta_with_units(
+    value: &MetaValue,
+    profiles: &ForeignProfiles,
+    units: Units,
+) -> Option<Port> {
     let MetaValue::Map(entry) = value else {
         return None;
     };
     let MetaValue::Text(name) = entry.get("name")? else {
         return None;
     };
-    let mut angle = 0.0;
-    let mut position = [0, 0];
-    if let Some(MetaValue::Transform { angle: turn, x, y }) = entry.get("trans") {
-        angle = *turn as f64;
-        position = [i32::try_from(*x).ok()?, i32::try_from(*y).ok()?];
-    } else if let Some(MetaValue::DcplxTransform {
-        angle: turn, x, y, ..
-    }) = entry.get("dcplx_trans")
-    {
-        angle = *turn as f64;
-        position = [
-            i32::try_from(x.round() as i64).ok()?,
-            i32::try_from(y.round() as i64).ok()?,
-        ];
-    }
+    let (mut angle, mut mirror, position) = read_transform(entry, units)?;
 
-    // gdsfactory10's own entries restore the exact profile and angle; a foreign entry
-    // names the built-in profile of the layer and width its `cross_section`
-    // entry names, or the default layer when that entry is missing.
-    let mut reference = None;
+    let mut exact = None;
+    let mut native = None;
+    let mut rounded = false;
     if let Some(MetaValue::Map(info)) = entry.get("info") {
-        reference = info.get(REFERENCE_KEY).and_then(reference_from_meta);
-        if let Some(MetaValue::Float(exact)) = info.get(ANGLE_KEY) {
-            angle = *exact;
+        if let Some(field) = info.get(XS) {
+            let MetaValue::Text(text) = field else {
+                return None;
+            };
+            let profile = Profile::from_wire(text).ok()?;
+            let label = match info.get(LABEL) {
+                Some(MetaValue::Text(label)) => label.clone(),
+                _ => String::new(),
+            };
+            let origin = match info.get(ORIGIN) {
+                Some(MetaValue::Text(token)) => ProfileOrigin::try_from(token.clone()).ok(),
+                _ => None,
+            };
+            native = Some(profile.bind(label, origin));
+            if let Some(MetaValue::List(coords)) = info.get(EXACT) {
+                let [MetaValue::Float(x), MetaValue::Float(y)] = coords.as_slice() else {
+                    return None;
+                };
+                if !x.is_finite()
+                    || !y.is_finite()
+                    || x.round() != f64::from(position[0])
+                    || y.round() != f64::from(position[1])
+                {
+                    return None;
+                }
+                exact = Some([*x, *y]);
+            }
+        } else if rounded_reference(entry, info) {
+            // These writers used DBU displacements even in DCplxTrans. An
+            // external layer declaration cannot resolve that unit ambiguity.
+            if !matches!(entry.get("trans"), Some(MetaValue::Transform { .. })) {
+                return None;
+            }
+            rounded = true;
+        }
+        if let Some(MetaValue::Float(saved)) = info.get(ANGLE_KEY) {
+            // Only restore precision that the transform cannot carry. A stale
+            // angle must never rotate a port after a standard transform edit.
+            if rounded && saved.round() == angle {
+                angle = *saved;
+                if let Some(MetaValue::Bool(reflected)) = info.get("gdsf:mirror") {
+                    mirror = *reflected;
+                }
+            } else if native.is_some() && mirror && saved / 2.0 * 2.0 == angle {
+                angle = *saved;
+            }
         }
     }
-    let cross_section = reference
-        .or_else(|| match entry.get("cross_section") {
-            Some(MetaValue::Text(name)) => profiles.profile(name),
-            _ => None,
-        })
-        .unwrap_or_else(|| Reference::builtin(1, 0, 0));
+    if !angle.is_finite() {
+        return None;
+    }
+    let native_info = native.is_some() || rounded;
+    let cross_section = native.or_else(|| match entry.get("cross_section") {
+        Some(MetaValue::Text(name)) => profiles.profile(name),
+        _ => None,
+    })?;
     let mut port = Port {
         name: name.clone(),
         position,
-        exact: None,
+        exact,
         angle,
         cross_section,
         domain: PortDomain::Unspecified,
         info: crate::info::Info::new(),
-        mirror: false,
+        mirror,
     };
     if let Some(MetaValue::Text(port_type)) = entry.get("port_type") {
         port.set_port_type(port_type);
     }
+    let Some(MetaValue::Map(info)) = entry.get("info") else {
+        return Some(port);
+    };
+    // Foreign tools can use gdsf:* as ordinary user keys.
+    for (key, value) in info {
+        if native_info {
+            match key.as_str() {
+                XS | LABEL | ORIGIN | EXACT | DOMAIN_KEY | USER_KEY | ANGLE_KEY | "gdsf:mirror"
+                | "gdsf:reference" => continue,
+                // Older writers also copied the custom port type to info.
+                PORT_TYPE_INFO_KEY
+                    if matches!(entry.get(PORT_TYPE_INFO_KEY), Some(MetaValue::Text(_)))
+                        && matches!(value, MetaValue::Text(label) if PortDomain::parse(label).is_none()) =>
+                {
+                    continue
+                }
+                _ => {}
+            }
+        }
+        if let Some(value) = value.to_info() {
+            port.info.insert(key.clone(), value);
+        }
+    }
+    if !native_info {
+        return Some(port);
+    }
+    if let Some(MetaValue::Text(domain)) = info.get(DOMAIN_KEY) {
+        port.domain = PortDomain::parse(domain).unwrap_or(port.domain);
+    }
+    if let Some(MetaValue::Map(user)) = info.get(USER_KEY) {
+        for (key, value) in user {
+            if !key.starts_with("gdsf:") {
+                continue;
+            }
+            let Some(value) = value.to_info() else {
+                continue;
+            };
+            if port.info.insert(key.clone(), value).is_some() {
+                return None;
+            }
+        }
+    }
     Some(port)
 }
 
-/// The name a PDK's cross-section registry is keyed by: the leaf of a
-/// qualified factory (`demo.xsections.strip` → `strip`).
-fn kfactory_cross_section_name(definition: &str) -> String {
-    definition
-        .rsplit_once('.')
-        .map_or(definition, |(_, leaf)| leaf)
-        .to_owned()
+/// Foreign readers resolve a profile by its layout-level name. "rect"
+/// alone conflates every layer and width, and does not name a factory in
+/// their registry. Only publish a symmetric profile we can describe exactly.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Rectangle {
+    layer: i16,
+    datatype: i16,
+    width: i32,
 }
 
-/// A reference as `{'definition'=>…,'params'=>{…}}`.
-fn reference_to_meta(reference: &Reference) -> MetaValue {
-    let params = reference
-        .params
+/// The foreign projection must not advertise a different physical aperture.
+pub fn projectable(port: &Port) -> bool {
+    Rectangle::of(port).is_some()
+}
+
+impl Rectangle {
+    fn of(port: &Port) -> Option<Self> {
+        Self::from_profile(port.cross_section.value())
+    }
+
+    /// The foreign declaration describes a physical aperture. Preserve
+    /// the complete native value (name, radius, domain, etc.) separately.
+    fn from_profile(profile: &crate::CrossSection) -> Option<Self> {
+        let [band] = profile.bands.as_slice() else {
+            return None;
+        };
+        if profile.core_bands != [0] || band.max <= 0 || band.min != -band.max {
+            return None;
+        }
+        Some(Self {
+            layer: band.layer,
+            datatype: band.datatype,
+            width: band.max.checked_mul(2)?,
+        })
+    }
+
+    fn enclosure(self) -> String {
+        format!("gdsf_L{}_D{}", self.layer, self.datatype)
+    }
+
+    fn name(self) -> String {
+        format!("{}_W{}", self.enclosure(), self.width)
+    }
+}
+
+/// The layout context shared by GDS and OASIS. Emit each enclosure once,
+/// before its cross sections, independent of cell and port traversal order.
+pub(crate) fn profile_lines(library: &crate::model::Library) -> Vec<String> {
+    use crate::meta::serialize_property;
+    let profiles: std::collections::BTreeSet<_> = library
+        .cells()
         .iter()
-        .map(|(key, value)| (key.to_owned(), param_to_meta(value)))
+        .flat_map(|cell| cell.ports.iter())
+        .filter_map(Rectangle::of)
         .collect();
-    MetaValue::Map(BTreeMap::from([
-        (
-            "definition".to_owned(),
-            MetaValue::Text(reference.definition.clone()),
-        ),
-        ("params".to_owned(), MetaValue::Map(params)),
-    ]))
-}
-
-fn reference_from_meta(value: &MetaValue) -> Option<Reference> {
-    let MetaValue::Map(map) = value else {
-        return None;
-    };
-    let MetaValue::Text(definition) = map.get("definition")? else {
-        return None;
-    };
-    let mut params = Params::new();
-    if let Some(MetaValue::Map(entries)) = map.get("params") {
-        for (key, value) in entries {
-            params.set(key.clone(), param_from_meta(value)?);
+    let mut lines = Vec::new();
+    let mut previous = None;
+    for profile in profiles {
+        let Rectangle {
+            layer,
+            datatype,
+            width,
+        } = profile;
+        let enclosure = profile.enclosure();
+        if previous != Some((layer, datatype)) {
+            let info = MetaValue::Map(BTreeMap::from([
+                (
+                    "main_layer".to_owned(),
+                    MetaValue::Layer {
+                        name: String::new(),
+                        layer,
+                        datatype,
+                    },
+                ),
+                ("name".to_owned(), MetaValue::Text(enclosure.clone())),
+                ("sections".to_owned(), MetaValue::List(Vec::new())),
+            ]));
+            lines.push(serialize_property(
+                &format!("{LAYER_ENCLOSURE_PREFIX}{enclosure}"),
+                &info,
+            ));
+            previous = Some((layer, datatype));
         }
+        let info = MetaValue::Map(BTreeMap::from([
+            ("layer_enclosure".to_owned(), MetaValue::Text(enclosure)),
+            ("width".to_owned(), MetaValue::Int(i64::from(width))),
+        ]));
+        lines.push(serialize_property(
+            &format!("{CROSS_SECTION_PREFIX}{}", profile.name()),
+            &info,
+        ));
     }
-    Some(Reference::new(definition.clone(), params))
-}
-
-fn param_to_meta(value: &ParamValue) -> MetaValue {
-    match value {
-        ParamValue::None => MetaValue::Nil,
-        ParamValue::Int(value) => MetaValue::Int(*value),
-        ParamValue::Float(value) => MetaValue::Float(*value),
-        ParamValue::Str(value) => MetaValue::Text(value.clone()),
-        ParamValue::Bool(value) => MetaValue::Bool(*value),
-        ParamValue::CrossSection(reference) => tagged_reference(reference, "cross_section"),
-        ParamValue::Cell(reference) => tagged_reference(reference, "cell"),
-        ParamValue::Sequence(items) => MetaValue::List(items.iter().map(param_to_meta).collect()),
-        ParamValue::Map(map) => MetaValue::Map(
-            map.iter()
-                .map(|(key, value)| (key.clone(), param_to_meta(value)))
-                .collect(),
-        ),
-    }
-}
-
-/// A reference with its parameter kind, so a `Cell` parameter round-trips as
-/// one rather than coming back a `CrossSection` (both serialize to the same
-/// `{definition, params}` map otherwise).
-fn tagged_reference(reference: &Reference, kind: &str) -> MetaValue {
-    let MetaValue::Map(mut map) = reference_to_meta(reference) else {
-        unreachable!("a reference serializes to a map")
-    };
-    map.insert("kind".to_owned(), MetaValue::Text(kind.to_owned()));
-    MetaValue::Map(map)
-}
-
-fn param_from_meta(value: &MetaValue) -> Option<ParamValue> {
-    Some(match value {
-        MetaValue::Nil => ParamValue::None,
-        MetaValue::Int(value) | MetaValue::Index(value) => ParamValue::Int(*value),
-        MetaValue::Float(value) => ParamValue::Float(*value),
-        MetaValue::Text(value) => ParamValue::Str(value.clone()),
-        MetaValue::Bool(value) => ParamValue::Bool(*value),
-        MetaValue::List(items) => {
-            ParamValue::Sequence(items.iter().map(param_from_meta).collect::<Option<_>>()?)
-        }
-        // A reference is kind-tagged; an untagged map is a mapping parameter.
-        MetaValue::Map(map) => match map.get("kind") {
-            Some(MetaValue::Text(kind)) if kind == "cell" => {
-                ParamValue::Cell(reference_from_meta(value)?)
-            }
-            Some(MetaValue::Text(_)) => ParamValue::CrossSection(reference_from_meta(value)?),
-            _ => ParamValue::Map(
-                map.iter()
-                    .map(|(key, item)| Some((key.clone(), param_from_meta(item)?)))
-                    .collect::<Option<_>>()?,
-            ),
-        },
-        MetaValue::Transform { .. }
-        | MetaValue::DcplxTransform { .. }
-        | MetaValue::Layer { .. }
-        | MetaValue::Raw(_) => return None,
-    })
+    lines
 }
 
 #[cfg(test)]
@@ -322,7 +523,7 @@ mod tests {
             position: [0, 100],
             exact: None,
             angle: 180.0,
-            cross_section: Reference::builtin(1, 5, 500),
+            cross_section: Profile::rectangle(1, 5, 500),
             domain: PortDomain::Unspecified,
             info: crate::info::Info::new(),
             mirror: false,
@@ -330,18 +531,23 @@ mod tests {
     }
 
     #[test]
-    fn a_qualified_cross_section_is_written_as_its_leaf() {
+    fn provenance_is_a_token_not_an_executable_recipe() {
         let mut port = builtin_port();
-        port.cross_section = Reference::new("demo.xsections.strip", Params::new());
-        let MetaValue::Map(entry) = port_to_meta(&port) else {
-            panic!("a map");
-        };
-        assert_eq!(
-            entry.get("cross_section"),
-            Some(&MetaValue::Text("strip".to_owned()))
+        port.cross_section = port.cross_section.bind(
+            "demo.strip".into(),
+            ProfileOrigin::new("demo.strip", crate::CellKey(123)),
         );
-        let read = port_from_meta(&MetaValue::Map(entry)).expect("a port");
-        assert_eq!(read.cross_section.definition, "demo.xsections.strip");
+        let mut meta = port_to_meta(&port);
+        assert_eq!(port_from_meta(&meta), Some(port));
+        let MetaValue::Map(entry) = &mut meta else {
+            panic!()
+        };
+        let Some(MetaValue::Map(info)) = entry.get_mut("info") else {
+            panic!()
+        };
+        assert!(!info.contains_key("gdsf:reference"));
+        info.insert(XS.into(), MetaValue::Text("2:broken".into()));
+        assert!(port_from_meta(&meta).is_none());
     }
 
     #[test]
@@ -353,43 +559,13 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_with_nested_params_round_trips() {
-        let mut params = Params::new();
-        params.set("layer", ParamValue::Int(1));
-        params.set("width", ParamValue::Float(0.5));
-        params.set("name", ParamValue::Str("strip".to_owned()));
-        params.set("on", ParamValue::Bool(true));
-        params.set("shape", ParamValue::Sequence(vec![ParamValue::Int(1)]));
-        params.set(
-            "nested",
-            ParamValue::CrossSection(Reference::builtin(2, 0, 100)),
-        );
-        let reference = Reference::new("demo.strip", params);
-        let meta = reference_to_meta(&reference);
-        assert_eq!(reference_from_meta(&meta), Some(reference));
-    }
-
-    #[test]
-    fn a_cell_parameter_round_trips_as_a_cell() {
-        let cell = ParamValue::Cell(Reference::builtin(2, 0, 100));
-        let cross = ParamValue::CrossSection(Reference::builtin(3, 0, 200));
-        assert_eq!(param_from_meta(&param_to_meta(&cell)), Some(cell));
-        assert_eq!(param_from_meta(&param_to_meta(&cross)), Some(cross));
-    }
-
-    #[test]
-    fn a_foreign_entry_without_gdsf_extras_still_reads() {
+    fn a_name_without_a_declaration_is_not_geometry() {
         let value = crate::meta::parse_value(
             "{'cross_section'=>'strip','info'=>{'cross_section'=>'strip'},\
              'name'=>'o2','port_type'=>'optical','trans'=>[trans:r0 5000,0]}",
         )
         .unwrap();
-        let port = port_from_meta(&value).expect("a foreign port");
-        assert_eq!(port.name, "o2");
-        assert_eq!(port.position, [5000, 0]);
-        assert_eq!(port.angle, 0.0);
-        assert!(port.cross_section.is_builtin());
-        assert_eq!(port.domain, PortDomain::Optical);
+        assert!(port_from_meta(&value).is_none());
     }
 
     fn foreign_profiles(lines: &[&str]) -> ForeignProfiles {
@@ -421,13 +597,174 @@ mod tests {
             .unwrap()
         };
         let port = port_from_meta_in(&entry("bf9155fe_500"), &profiles).expect("a port");
-        assert_eq!(port.cross_section, Reference::builtin(2, 0, 500));
+        assert_eq!(port.cross_section, Profile::rectangle(2, 0, 500));
         assert_eq!(port.domain, PortDomain::Optical);
         let unnamed = port_from_meta_in(&entry("ab83b89f_2000"), &profiles).expect("a port");
-        assert_eq!(unnamed.cross_section, Reference::builtin(77, 3, 2000));
+        assert_eq!(unnamed.cross_section, Profile::rectangle(77, 3, 2000));
         // A cross-section with no entry falls back to the default layer.
-        let missing = port_from_meta_in(&entry("unknown_500"), &profiles).expect("a port");
-        assert_eq!(missing.cross_section, Reference::builtin(1, 0, 0));
+        assert!(port_from_meta_in(&entry("unknown_500"), &profiles).is_none());
+    }
+
+    #[test]
+    fn stale_native_pose_cannot_override_an_edited_transform() {
+        for (transform, angle, mirror) in [
+            ("'trans'=>[trans:r180 4000,-250]", 180.0, false),
+            ("'trans'=>[trans:m135 4000,-250]", 270.0, true),
+            (
+                "'dcplx_trans'=>[dcplxtrans:r123.75 *1 4,-0.25]",
+                123.75,
+                false,
+            ),
+            (
+                "'dcplx_trans'=>[dcplxtrans:m45.125 *1 4,-0.25]",
+                90.25,
+                true,
+            ),
+        ] {
+            let value = crate::meta::parse_value(&format!(
+                "{{'name'=>'p',{transform},'info'=>{{'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA',\
+                 'gdsf:angle'=>##76.25,'gdsf:mirror'=>true}}}}"
+            ))
+            .unwrap();
+            let port = port_from_meta(&value).unwrap();
+            assert_eq!((port.angle, port.mirror), (angle, mirror));
+            assert_eq!(port.position, [4000, -250]);
+        }
+    }
+
+    #[test]
+    fn a_foreign_users_info_cannot_turn_or_reclassify_a_port() {
+        let profiles = foreign_profiles(&[
+            "META('kfactory:layer_enclosure:e')={'main_layer'=>[layer:1/0]}",
+            "META('kfactory:cross_section:strip')={'layer_enclosure'=>'e','width'=>#740}",
+        ]);
+        let value = crate::meta::parse_value(
+            "{'name'=>'p','cross_section'=>'strip','port_type'=>'optical',\
+             'dcplx_trans'=>[dcplxtrans:m38.125 *1 4,-0.25],\
+             'info'=>{'gdsf:angle'=>##13.25,'gdsf:mirror'=>false,\
+             'gdsf:domain'=>'electrical','gdsf:origin'=>'note','gdsf:info'=>'user'}}",
+        )
+        .unwrap();
+        let port = port_from_meta_in(&value, &profiles).unwrap();
+        assert_eq!((port.angle, port.mirror), (76.25, true));
+        assert_eq!(port.domain, PortDomain::Optical);
+        assert_eq!(port.info["gdsf:info"], "user".into());
+        assert_eq!(
+            port.info["gdsf:angle"],
+            crate::info::InfoValue::Float(13.25)
+        );
+        assert_eq!(port.info["gdsf:mirror"], false.into());
+        assert_eq!(port.info["gdsf:domain"], "electrical".into());
+        assert!(!has_origin(&value));
+        assert_eq!(port_from_meta(&port_to_meta(&port)), Some(port));
+    }
+
+    #[test]
+    fn a_domain_is_written_only_when_the_type_does_not_communicate_it() {
+        let mut port = builtin_port();
+        port.set_port_type("vertical_te");
+        let text = crate::meta::serialize_value(&port_to_meta(&port));
+        assert!(!text.contains("gdsf:domain"));
+        assert_eq!(text.matches("'port_type'").count(), 1);
+        port.set_port_type("test");
+        let encoded = port_to_meta(&port);
+        assert!(crate::meta::serialize_value(&encoded).contains("'gdsf:domain'=>'optical'"));
+        assert_eq!(port_from_meta(&encoded), Some(port));
+    }
+
+    #[test]
+    fn editing_a_custom_type_keeps_the_independent_domain() {
+        let value = crate::meta::parse_value(
+            "{'name'=>'p','trans'=>[trans:r0 0,0],'port_type'=>'monitor',\
+             'info'=>{'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA','gdsf:domain'=>'optical',\
+             'port_type'=>'test'}}",
+        )
+        .unwrap();
+        let port = port_from_meta(&value).unwrap();
+        assert_eq!(port.domain, PortDomain::Optical);
+        assert_eq!(port.port_type(), "monitor");
+        assert_eq!(port.info[PORT_TYPE_INFO_KEY], "monitor".into());
+    }
+
+    #[test]
+    fn escaped_user_fields_cannot_overwrite_sibling_metadata() {
+        let entry = |extra: &str| {
+            crate::meta::parse_value(&format!(
+                "{{'name'=>'p','trans'=>[trans:r0 0,0],'info'=>{{\
+                 'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA','label'=>'original',{extra}\
+                 'gdsf:info'=>{{'label'=>'other','gdsf:note'=>'saved',\
+                 'gdsf:unsupported'=>[trans:r0 0,0]}}}}}}"
+            ))
+            .unwrap()
+        };
+        let port = port_from_meta(&entry("")).unwrap();
+        assert_eq!(port.info["label"], "original".into());
+        assert_eq!(port.info["gdsf:note"], "saved".into());
+        assert!(!port.info.contains_key("gdsf:unsupported"));
+        assert!(port_from_meta(&entry("'gdsf:note'=>'ambiguous',")).is_none());
+    }
+
+    #[test]
+    fn transforms_keep_headings_outside_the_integer_and_half_angle_ranges() {
+        let mut port = builtin_port();
+        port.mirror = true;
+        for angle in [90.0 * 2_f64.powi(60), f64::from_bits(1)] {
+            port.angle = angle;
+            let meta = port_to_meta(&port);
+            let read = crate::meta::parse_value(&crate::meta::serialize_value(&meta)).unwrap();
+            assert_eq!(port_from_meta(&read).unwrap(), port);
+        }
+    }
+
+    #[test]
+    fn a_rounded_reference_needs_an_independent_profile_and_unambiguous_units() {
+        let profiles = foreign_profiles(&[
+            "META('kfactory:layer_enclosure:e')={'main_layer'=>[layer:1/0]}",
+            "META('kfactory:cross_section:rect')={'layer_enclosure'=>'e','width'=>#740}",
+            "META('kfactory:cross_section:gdsf_L1_D0_W740')={'layer_enclosure'=>'e','width'=>#740}",
+        ]);
+        let entry = |name: &str, transform: &str| {
+            crate::meta::parse_value(&format!(
+                "{{'name'=>'p','cross_section'=>'{name}',{transform},'info'=>{{\
+                 'gdsf:reference'=>{{'definition'=>'gdsf.builtin.rect','params'=>{{}}}},\
+                 'gdsf:angle'=>##90.25,'gdsf:mirror'=>true}}}}"
+            ))
+            .unwrap()
+        };
+        let old = entry("rect", "'trans'=>[trans:r90 4000,-250]");
+        assert!(port_from_meta(&old).is_none());
+        let p = port_from_meta_in(&old, &profiles).unwrap();
+        assert_eq!((p.angle, p.mirror, p.position), (90.25, true, [4000, -250]));
+        let ambiguous = entry("rect", "'dcplx_trans'=>[dcplxtrans:r76 *1 4000,-250]");
+        assert!(port_from_meta_in(&ambiguous, &profiles).is_none());
+        let declared = entry(
+            "gdsf_L1_D0_W740",
+            "'dcplx_trans'=>[dcplxtrans:m38.125 *1 4,-0.25]",
+        );
+        let p = port_from_meta_in(&declared, &profiles).unwrap();
+        assert_eq!((p.angle, p.mirror, p.position), (76.25, true, [4000, -250]));
+    }
+
+    #[test]
+    fn a_port_has_one_usable_transform() {
+        let MetaValue::Map(mut entry) = port_to_meta(&builtin_port()) else {
+            panic!()
+        };
+        entry.insert("dcplx_trans".into(), MetaValue::Nil);
+        assert_eq!(
+            port_from_meta(&MetaValue::Map(entry.clone())),
+            Some(builtin_port())
+        );
+        entry.insert(
+            "dcplx_trans".into(),
+            crate::meta::parse_value("[dcplxtrans:r17 *1 12,5]").unwrap(),
+        );
+        assert!(port_from_meta(&MetaValue::Map(entry.clone())).is_none());
+        entry.remove("dcplx_trans");
+        entry.insert("trans".into(), MetaValue::Text("not a transform".into()));
+        assert!(port_from_meta(&MetaValue::Map(entry.clone())).is_none());
+        entry.remove("trans");
+        assert!(port_from_meta(&MetaValue::Map(entry)).is_none());
     }
 
     #[test]
@@ -441,6 +778,17 @@ mod tests {
         let read = port_from_meta(&port_to_meta(&port)).expect("a port");
         assert_eq!(read, port);
         assert_eq!(read.port_type(), "vertical_te");
+    }
+
+    #[test]
+    fn foreign_port_info_keeps_supported_entries() {
+        let value = crate::meta::parse_value(
+            "{'name'=>'a','trans'=>[trans:r0 0,0],'info'=>{'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA','mode'=>'TM','origin'=>[trans:r0 15,20]}}",
+        )
+        .unwrap();
+        let port = port_from_meta(&value).unwrap();
+        assert_eq!(port.info["mode"], "TM".into());
+        assert!(!port.info.contains_key("origin"));
     }
 
     #[test]
@@ -461,7 +809,7 @@ mod tests {
         };
         assert!(matches!(
             entry.get("dcplx_trans"),
-            Some(MetaValue::DcplxTransform { angle: 300, .. })
+            Some(MetaValue::DcplxTransform { angle: 300.0, .. })
         ));
         assert!(!entry.contains_key("trans"), "not an integer Trans");
         let read = port_from_meta(&MetaValue::Map(entry)).expect("a port");

@@ -28,10 +28,22 @@ outside the matched construct is touched.
   kf`, `import klayout.db as kdb` → `import gdsfactory.kdb as kdb`, and the
   `from kfactory import X` / `from klayout.db import X` forms. A bare
   `import kfactory` keeps its binding (`import gdsfactory.kf as kfactory`).
+  A dotted import without an alias (`import klayout.db`, for example)
+  binds the package, not the imported submodule. The tool leaves that
+  entire import statement untouched and reports the need for an explicit
+  alias and updated uses. Splitting `from kfactory import Pin, kdb` keeps
+  both bindings in the same indented or inline suite.
   `from gdsfactoryplus.core.shared import X` → `from gdsfactoryplus import X`:
   the legacy extension package's import root moved in
   Only the modules the SDK ships a stub for route; `kfactory.decorators`,
   a relative engine import, or any other `klayout.*` are **gaps**.
+  Wildcard engine imports are left for an explicit choice of names.
+  A direct import from `klayout.db` or `kfactory.kdb` routes only if every
+  member is a supported value constructor (`Box`, `Point`, `Polygon`,
+  `Trans` and their `D` variants). Otherwise the statement stays intact
+  and each unsupported member is reported at its own line. Direct imports
+  already pointing at `gdsfactory.kdb` get the same check. This is not
+  an analysis of attribute uses after a module import.
 - **Keep the model stack out of the root import.** In the package's
   `__init__.py`, a `from <package> import <module>` whose submodule source
   references `metadata_for` (it registers model/provider metadata at import)
@@ -49,7 +61,9 @@ outside the matched construct is touched.
   _name`). A private name with no local home is left for stage 1.
 - **Drop the `Pdk` model fields.** A `Pdk(...)` / `IntelPdk(...)` call loses its
   `models=` and `model_cards=` keyword arguments — gdsfactory10's `Pdk` rejects the
-  keywords, and the model stage owns the values.
+  keywords, and the model stage owns the values. Overlapping deletions
+  (a shared comma or a nested call inside a removed value) form one
+  original-source span in the dry run and the applied rewrite.
 - **A `LayerViews(path)` is left alone.** The constructor reads the file itself,
   detecting YAML, JSON or KLayout `.lyp` ([gdsf-python](gdsf-python.md)), so
   gdsfactory 9 source needs no `from_yaml`/`from_lyp` rewrite.

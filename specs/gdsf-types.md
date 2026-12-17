@@ -22,11 +22,92 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `point_in_polygon`, `port_touch`.
 - `stroke` — `Path::stroked_boundaries` / `Path::stroked_bbox`: the boundary
   region a `PATH` covers, by its width and pathtype.
-- `boolean` — the polygon-boolean **ring core**: `Layer`, `Ring`, `Op`,
+- `contours` — each `Boundary.geometry` owns an exterior and zero or more
+  direct interiors in contiguous DBU coordinates with hole offsets. An island
+  is a separate boundary. Borrowed contours expose closed grid coordinates
+  and optional exact samples. Authored openings must be simple, strictly
+  contained and disjoint; an envelope index narrows the intersection tests.
+  Low-level file libraries retain their original walks. SDK admission resolves
+  non-simple walks independently with non-zero fill, not by nesting siblings.
+  For a retraced walk, repeated vertices close cycles. The importer removes
+  opposite bridge edges and collinear landings, accepting an owner only if
+  its openings validate and its directed boundary matches the walk. This
+  avoids quantizing wide, already integral coordinates in an overlay.
+  More general intersections still go through non-zero overlay. If the
+  overlay returns nothing, a closed grid walk is omitted only when all
+  directed edges cancel exactly; zero signed area alone is insufficient.
+- `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
+  `fix_width_polygons` retain ownership. For each merged orthogonal island,
+  `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
+  outer pixel centers). Two fixed-point overlays subtract, then add the
+  bands swept by that square along the respective boundaries. Coincident
+  edges cancel exactly regardless of the layout span. Islands with sloped
+  edges keep two snapped buffer passes at half the requested width. Holes
+  stay holes in both cases. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this.
+  this. Both grid interfaces feed integer paths
+  directly to i_overlay. Each i32 DBU has 30 fractional working bits in
+  i64, independent of layer extent. The balanced non-zero union fold and
+  final overlay share that scale; grid winding uses i128. Computed cuts
+  round once to the nearest DBU, exact halves toward the lower coordinate
+  on either axis, including below zero. At a working-grid half, a lazy
+  edge index lets us check the original segments with i128 determinants
+  to distinguish a near miss from a tie. If distinct intersections have
+  coalesced and disagree, the working vertex keeps the lower tie. This
+  is not exact rational overlay. Grid operations omit snapped outlines
+  with fewer than three vertices; a collapsed shell never promotes a hole.
+  Authored coordinates, fractional unions before placement and miter
+  offsets retain their own rounding. Unrounded
+  unions and outlines use the floating interface with an i64 working grid.
+  Authored contours are checked before snapping, not normalized by union:
+  adaptive orientation detects crossings and backtracking, and holes
+  must be strictly inside the shell and mutually disjoint. Spatial indexes
+  bound the candidate searches for long rings and perforated plates.
+  `combine` normalizes each operand with the same non-zero fill as
+  `union_rings`. A single input on either side is normalized in the final
+  overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
+  a hole traced in the opposite direction remains empty.
+  Overlay and offset operate on polygons with interiors. The
+  `boolean::projection` module converts results to single point lists for
+  the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
+  are bridged, with triangulation as a fallback. A bridge is traversed twice
+  and is not a physical edge. The grid path rounds before choosing bridges;
+  a non-integral hit on a sloped edge uses a visible vertex rather than
+  bending the edge. File and component walks check directed edge
+  multiplicities on the grid. Subdivisions, internal seams and retraced
+  bridges cancel, but an equal-area displacement is still an error. The exact path retains
+  fractional coordinates.
+  `boolean::sized` is a separate grid sizing operation over polygons with
+  interiors. It merges its operand like the other polygon operations, clips
+  extended tangents at a multiple of the absolute distance (modes 0–5: 0,
+  √2−1, 1, √2+1, 10, 100), snaps to database units and resolves
+  self-crossings by positive winding within each polygon before combining
+  results, so a hole is sized as a contour of its own owner. Otherwise an
+  inverted miter could cut an unrelated island. The existing `buffer` uses
+  a limited miter and is independent of these modes.
+  For a rectangle perforated by disjoint rectangular holes, a vertical
+  sweep finds each hole's nearest bridge to the left and an explicit stack
+  emits the same bridged contour in O(h log h) time for h holes. This applies
+  to both grid and exact coordinates. Other contours and ambiguous contacts
+  use the general bridge search.
+  `boolean::fix_spacing` merges its polygons into contours with real
+  interiors and indexes their edges with an R-tree. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result. Input without a violation
+  is returned unchanged.
+- `select` — `select_polygons` normalizes source and mask independently on
+  the working grid. R-trees narrow the candidates for spatial predicates;
+  bounding boxes alone do not determine contact. Point-connected source
+  pieces form one island. `Relation::Interacting` and `Overlapping` require
+  any part to touch or share area, respectively; `Inside` requires every
+  part to be covered. Inversion applies once to the island. Only the
+  source supplies output contours, holes and final rounding evidence.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
@@ -109,18 +190,21 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   up to floating-point noise), `um_to_dbu(um)` — snapping to the nearest unit,
   ties away from zero, and refusing a length that is not finite or does not fit
   in `i32` with a `UnitError` (`NotFinite` / `OutOfRange`) — and `dbu_to_um(dbu)`,
-  its inverse on the grid. Nothing in this crate stores a float coordinate.
+  its inverse on the grid. Exact positions may accompany the snapped coordinates.
 - `Strans` holds reflection/abs flags plus magnification and angle.
 - `Port` models a realized terminal. A `Port` carries its geometry (position,
-  angle) and the **cross-section reference** it sits on; it has no
+  angle and mirror) and its immutable **physical profile**; it has no
   width/layer/direction and no connectivity field of its own. Its `domain` ([`PortDomain`]: `Optical`, `Electrical` or
   `Unspecified`) defaults from the cross-section's and may be overridden per
   port, and its `info` map holds port metadata, gdsfactory's non-domain
   `port_type` under `info["port_type"]`.
   `PortDomain::compatible` treats `Unspecified` as compatible with either.
-  Its `exact` field holds an unrounded position while the port is built off
-  grid; it is
-  transient and not encoded, so a stored cell's `position` is the truth.
+  Its optional `exact` position in DBU survives storage and native files.
+  A `Profile` shares a validated transverse value (ordered signed bands,
+  increasing designated core indices, radius, default domain and per-band
+  tolerances). The first designated core supplies width and layer. Neither
+  the semantic label nor optional origin changes those numbers. Mirroring
+  changes the frame, not the bands.
   `ingest` populates ports from a cell's `kfactory:ports:<n>` metadata entries
   (see *Ports and connectivity*).
 
@@ -151,22 +235,58 @@ Unmodelled fields are kept in `LayerView::extra`.
 
 GDSII has no port concept, so a port is carried in KLayout's
 [`$$$CONTEXT_INFO$$$`](#context-metadata) structure as a `kfactory:ports:<n>`
-entry — the convention gdsfactory uses. An entry is a map with the port's
-`name`, its `trans` (position and rotation), its `cross_section` and
-`port_type` (the port's `port_type`, written unless it is `unspecified`, and
-read back into the domain and `info`). The
-`cross_section` text is the leaf a PDK looks up
-(`demo.xsections.strip` is written `strip`). gdsfactory10 adds its own under the
-entry's `info`: the full cross-section reference (`gdsf:reference`) so a gdsfactory10
-port round-trips exactly, and the exact angle (`gdsf:angle`). Connectivity is not carried here: gdsfactory10 records it as
+entry — the convention gdsfactory uses. An entry has a `name`, one transform,
+a `cross_section`, and a `port_type` unless the type is `unspecified`.
+`trans` uses integer database units for quarter turns. `dcplx_trans` uses
+microns and supports fractional angles. For a reflection, the angle in
+the file names the mirror axis, half the port heading. Missing, malformed
+or competing transforms make an invalid port. A nil alternative is allowed.
+
+The standard transform determines the heading and reflection even if an
+older XS1 entry still carries `gdsf:angle` and `gdsf:mirror`. An external
+editor can change the transform without knowing about those fields.
+Only a heading that loses precision when halved needs `gdsf:angle`, and
+it must still agree with the stored axis. An off-grid center additionally
+uses `gdsf:exact` in DBU and must round to the transform's position.
+
+The foreign `cross_section` text identifies a file-local projection. Centered
+even-width single bands have rectangle declarations. Other apertures have
+a native-only identifier rather than a misleading rectangle.
+The authoritative `info["gdsf:xs"]` is `1:` and unpadded base64url of XS1:
+postcard (domain byte, ordered (i16 layer, i16 datatype, i32 low, i32 high)
+bands, u32 core indices, u64 radius, (u32 index, u64 tolerance) entries).
+Domain tags are 0 unspecified, 1 optical, 2 electrical. Counts are bounded
+before allocation (1024 bands; 32 KiB payload). Decoding requires canonical
+bytes and full consumption. A corrupt native field never falls back to a
+foreign declaration. The optional semantic label (`gdsf:xs_name`) and
+origin (`gdsf:origin`, qualified name plus `$` and 16 lowercase hex digits)
+are not recipes. A layout declaration can recover a rectangle but cannot
+recover minimum radius, auxiliary bands or origin from a name or settings.
+The reader restores custom labels in `info` from the top-level `port_type`.
+The writer includes `gdsf:domain` when the type does not imply the port's
+physical domain, e.g. an optical port of type `test`. GDS and OASIS carry
+JSON-like user metadata in the same map. Native writers nest user keys
+beginning with `gdsf:` under `gdsf:info` to avoid collisions. In foreign
+entries those names alone carry no pose or domain semantics. The reader
+keeps supported fields even if another field contains a transform or
+other unsupported value.
+Context strings escape quotes, backslashes and control characters; non-ASCII
+UTF-8 bytes use KLayout's octal escapes. Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
 `ingest` reads the entry back. A foreign entry with none of gdsfactory10's keys still
 imports: gdsfactory writes its `cross_section` as the key of a layout-level
 `kfactory:cross_section:<name>` entry (a map with the `width` in database
 units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
-entry's `main_layer` is the layer. The port names the built-in profile of that
-layer and width; when either entry is missing it
-names the built-in profile on the default layer (1/0, width 0).
+entry's `main_layer` is the layer. The layer and width define the value. Missing declarations
+are an error, not a zero-width default. Explicit geometry-only ingestion
+discards all context.
+
+Pre-XS1 files that used a factory leaf name, a qualified reference with
+parameters and a separate angle still require an independent declaration.
+For those entries an integer transform can recover the original heading
+and reflection when the rounded heading matches. A complex displacement
+in that representation is ambiguous between DBU and microns and is
+rejected. Reading a file never executes a referenced factory.
 [`ForeignProfiles`] collects those entries from the layout-level context lines
 (the GDS context structure's non-`SREF` elements, an OASIS file's
 `KLAYOUT_CONTEXT`). `port_to_meta` / `port_from_meta` (`port_from_meta_in`,
@@ -205,16 +325,14 @@ Rust-first and in memory.
   flags. `DefinitionMeta`, its schema and the contract are serde-serializable so
   the store can persist them (see [`gdsf-db`](gdsf-db.md)).
 - The **contract** is `params -> Interface`: logical `PortSpec`s (a name, a
-  **cross-section reference**, and an optional `placement`) with no coordinates.
-  It may depend on parameters (an N-way splitter declares N outputs). A port
-  **has** a cross-section — a project factory, or the built-in layer + width
-  profile for a foreign port — and never a scalar width/layer/direction/domain. The
-  built-in is `Reference::builtin(layer, datatype, width)` (the reserved
-  definition `gdsf.builtin.rect`, with the layer pair as the flat parameters
-  `layer` and `datatype`); it is the only built-in
-  cross-section; `builtin_profile` rebuilds its one-band profile;
-  `interface_from_ports` copies a realized `Port`'s reference through. The
-  interface also carries **pins**: named groups of its port names,
+  `PortBinding`, terminal attributes and an optional placement). Explicit
+  bindings use the same `CrossSectionSpec` as nested circuit parameters:
+  `kind: cross_section` (definition and parameters) or `kind: literal`
+  (owning dbu_m, ordered bands, core_bands, radius_min, domain, simplify,
+  optional label and origin). Only a terminal can instead inherit
+  from a connected instance. Optional terminal domain and mirror override
+  defaults independently; info carries legacy classifications. A physical port never inherits lazily.
+  The interface also carries **pins**: named groups of its port names,
   a declaration that those ports are one connection point. A pin has no
   geometry and no cross-section of its own; it is a name over existing ports.
 - The **realization** is `params -> Realization`: drawn `Element`s, realized
@@ -222,9 +340,7 @@ Rust-first and in memory.
   The realized interface must match the contract.
 - A `Provider` supplies definitions and executes contracts and realizations.
   Rust providers run in process; `code_hash` is a build identity.
-  `Provider::cross_section(&Reference) -> Option<CrossSection>` resolves a
-  port's profile so a consumer can compare ports by **core bands** instead of
-  by name; the default is `None`.
+  Physical comparisons use the realized core bands without a provider.
 - `Params` is canonical (defaults applied, sorted by name) so keys are stable;
   `Params::resolve` validates against the schema, coercing numbers so one value
   has one spelling: an `Int` for a `Float` parameter becomes a `Float`, and an
@@ -315,10 +431,22 @@ declarations produce. A
   resolves against.
 - `Payload` — `Cell` (the geometry is the store's `<factory>$<id>` cell),
   `CrossSection(CrossSection)` or `Materializer(Materializer)`.
-- `Artifact { factory, revision, context, params, consumed, inputs, extra, payload, circuit }` —
+- `Artifact { factory, revision, context, params, consumed, inputs, files, extra, bindings, payload, circuit }` —
   a factory's immutable result. `context` is the `ContextId` it was built in, the
-  process the call took implicitly. `extra` is the revisions it depends on through
-  a reference that resolved to no artifact (sorted; also part of `inputs`).
+  process the call took implicitly. `extra` holds revisions used without
+  a result artifact, including unresolved references and failed factory
+  calls (sorted; also part of `inputs`).
+  `bindings` is the sorted, deduplicated set of short name resolutions
+  made here or by consumed artifacts. Each short `NameBinding` hashes the factory
+  kind (including an optional model engine), requested name and result:
+  empty for absence, one qualified winner or sorted tied candidates.
+  A scoped profile binding hashes the PDK package prefix, requested name
+  and sorted matching declarations (empty for preset fallback, one for
+  success, several for ambiguity).
+  A dotted lookup hashes the full name and whether it resolved.
+  Both `id()` and `provenance()` include these keys as well as the extra
+  revision keys. A selection can affect the result without the factory
+  ever being called.
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
   rebuild and ignored by `id()`, so a store
   read projects it without re-running the factory; `None` for a non-cell payload
@@ -326,8 +454,12 @@ declarations produce. A
   `id()` is `content_key(factory, revision, context, params, consumed)` (the order of
   `consumed` does not move it), with each `extra` revision appended to the
   consumed keys as `content_key(factory, fingerprint, ContextId(0), &Params::new(), &[])`, so
-  two results differing only there do not share an id; `call_key()` is the
-  call it answers; `valid_for(&revisions)` holds when every recorded input is
+  two results differing only there do not share an id. Each direct or
+  transitive `FileInput` in the sorted, deduplicated `files` also contributes
+  a dependency key over the path and optional BLAKE2b-64 content digest.
+  `provenance().cell_key()` includes the same dependencies. `call_key()` is
+  the call it answers; `valid_for(&revisions)` holds only without name bindings or external
+  files (a revision map cannot validate them) and when every recorded revision is
   the fingerprint `revisions` names (a factory it does not name makes it
   invalid); `provenance()` is it as a `Provenance`.
 - `CheckRecord { checked, kind, input_hash, status, tool_version, report, tags,
@@ -416,7 +548,17 @@ by `"gdsf": "circuit"`. Each `CircuitInstance` owns its name, qualified
 `definition`, typed `params`, array, virtual flag, absolute `layout` placement,
 `relative` physical-placement instructions, layout text offsets, and optional
 `schematic` presentation (placement, pinning, headline and text offsets).
-Each `CircuitPort` owns its name, cross-section reference, optional explicit
+Native circuit documents require `"schema_version": 1`, including the
+circuit inside a testbench. This first explicit document version is independent
+of the cache format. Missing and unknown versions are rejected before
+repair: review old bindings before adding the header, replacing implicit
+inheritance placeholders with explicit inheritance rather than guessing
+intent from a width.
+An inherited binding may name a source (`instance`, `port`) on its own net.
+This preserves the terminal explicitly exposed by a netlist even if other
+members of the same net have different apertures. Without a source,
+inheritance requires agreement.
+Each `CircuitPort` owns its name, factory, literal or inherited binding, optional explicit
 layout placement (`LayoutPortPlacement { position, angle }`;
 `None` keeps it as a promoted alias), layout label offset and optional schematic
 placement and label offset. Instance and interface-port presentation therefore
@@ -593,7 +735,7 @@ A [`CrossSection`] is a pure transverse profile:
 an ordered list of [`Band`]s — a layer pair `(layer, datatype)` and `min`/`max`
 signed database-unit bounds
 — a `core_bands` group (sorted indices into the list, default `(0,)`) naming the
-bands whose default port references the profile, and the minimum bend
+bands whose default port carries the profile, and the minimum bend
 `radius_min` the profile supports, the `domain` ([`PortDomain`], default `Unspecified`) its ports
 default to, and `simplify`, per-band simplification tolerances
 `(band, tolerance)` in database units (gdsfactory's `cladding_simplify` and
@@ -623,9 +765,18 @@ datatype)`). `ports` names the core group's port at each end (`(start, end)`, or
 that band at each end, offset to the band's centre and naming the built-in rect
 of its layer pair and width; each `simplify` entry `(band, tolerance)` simplifies
 that band's offset polylines (Douglas-Peucker, database units) before rounding, and a band the caller names no tolerance for takes the
-profile's own `simplify`. The caller replaces
-the core group's reference with the profile's; an extra band's keeps its rect.
-Insets and width/offset functions are not part of the profile and are deferred.
+profile's own `simplify`. The core group carries the physical profile at each
+end, not a longitudinal recipe. Band insets move the polygon face and its
+terminal together.
+Samples belong to the input path, not its deduplicated grid vertices.
+Each pair of sampled edges has one value per original point. Runs that
+snap together keep the first sample, except at the final face which
+retains the last. Core ports carry all bands with their retained end
+samples substituted, even for a direct sampled sweep. Unchanged values
+keep their origin; a changed face is a derived profile with no factory
+claim. Auxiliary ports use their own endpoint samples for
+both centre and width. A missing band or a sample count mismatch yields
+an empty extrusion instead of substituting a constant width.
 
 A cross-section is *declared by a factory*: the factory is a schema-only
 definition of kind `DefinitionKind::CrossSection` (its `params` are the
@@ -698,11 +849,11 @@ carries over.
    contains every transformed point: a GDSII placement rotates by a multiple of
    90 degrees, so a child's box maps to a box and the result is exact (only a
    malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. An `Aref` contributes its
-   four corner placements rather than every grid cell, so ingestion does not
-   scale with array size. `compute_bboxes` is public, so a caller that builds a
-   cell outside this path — the SDK's composed circuit — computes its box the
-   same way instead of leaving it empty.
+   extremes are rounded outward. For an `Aref`, the four child box corners are
+   transformed once and translated by the per-axis extremes of the row and
+   column offsets before rounding, independent of array size. `compute_bboxes`
+   is public, so a caller that builds a cell outside this path — the SDK's
+   composed circuit — computes its box the same way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
@@ -733,17 +884,24 @@ them with `gdsii::writer::GdsWriter`:
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
   is not representable is a `GdsWriteError::Float`.
-- A boundary with more points than one `XY` record holds
-  (`gdsii::MAX_XY_POINTS_PER_RECORD`, 8190 with the closing point) is
+- A boundary with more points than `GdsWriteOptions::max_points` (by default
+  `gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
+  32756-byte record, under the `0x7FFF` a reader that treats the length as a
+  signed 16-bit value takes; configurable from 4 up to the format limit
+  `gdsii::MAX_XY_POINTS_PER_RECORD`, 8190) is
   **fractured**: written as several boundaries that each fit, each with the
   original's layer, datatype, flags and properties. `fracture` cuts the ring
   along a vertical or horizontal line through a vertex (the median or a
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
+  On rings without adjacent duplicates, strict vertex counts rule out cuts
+  that cannot improve the best split. A lone vertex on a side does not count
+  because clipping can discard that side.
   An edge crossing the line is split at one point both sides share, rounded
-  once to the database grid, so the pieces tile the original with no gap or
-  overlap and cover its area to within that rounding. A ring no cut makes
-  smaller is left whole, and the writer then reports it as too large. Paths
+  once to the database grid. The writer checks the directed edge multiplicity
+  of the pieces against the original. If rounding changed the boundary or a
+  piece is still too large, it tries a triangulation using existing vertices
+  and refuses an uncertified result. Paths
   are not fractured. The `gdsii` writer's `with_multi_xy` (one boundary over
   several `XY` records) stays an opt-in of that crate; `to_gds` does not use
   it.
@@ -757,7 +915,10 @@ them with `gdsii::writer::GdsWriter`:
   `META('kfactory:info')=…` entry, its `META('kfactory:ports:<n>')=…` entries,
   and — for a cell named in `GdsWriteOptions::settings` — a
   `META('kfactory:settings')=…` entry, so a GDS round-trip carries the metadata
-  and gdsfactory/KLayout can read it. `settings` are empty by default: the store
+  and gdsfactory/KLayout can read it. Each entry on that reference gets a
+  distinct property attribute, numbered from zero: KLayout keeps only the
+  last value for a repeated attribute. More than 32,768 entries on a single
+  cell is an export error. `settings` are empty by default: the store
   keeps none, so the caller that has them (the Python `write_gds`, from the
   component's frozen `settings`) supplies them. `metadata:
   false` writes a geometry-only file.
@@ -770,13 +931,30 @@ them with `gdsii::writer::GdsWriter`:
   — rewriting the `SREF`/`AREF` names and the `settings` keys with it. Two
   parameterized cells sharing a base — or sharing it with a cell that keeps its
   name — all get a zero-indexed `$i` and none keeps the bare name. Cells
-  without settings, imported cells and `$$$CONTEXT_INFO$$$` keep their names.
+  without settings and `$$$CONTEXT_INFO$$$` keep their names. The built-in
+  `gdsf.builtin.import_cell(source, name)` uses the original structure name
+  as its base, without a project prefix or source hash. Its collisions use
+  the same export-only suffix rule.
+  Suffix allocation reserves every requested base first, so a literal
+  `track$0` cannot be shadowed by indexing two other `track` structures.
+  `on_name_collision=NameCollision::Error` instead rejects a collision
+  before serialization.
+- An optional `max_name_length` (at least 10) limits **layout structure**
+  names, including plain cells and raw identities. A minus becomes `m`,
+  other non-ASCII-alphanumeric characters become underscores. Overlong
+  names keep a prefix plus an underscore and eight hex digits of the
+  original name's FNV-1a hash. Collisions are resolved after this pass,
+  using `_i` within the limit in internal-name order. The KLayout metadata
+  structure has a fixed protocol name; `metadata=false` omits it.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
 are equal for a handful of test files and that the first record is a
-`HEADER`, and that a 20 000-point disk writes as pieces of at most 8190 points
-covering its area.
+`HEADER`, and that a 20 000-point disk writes as pieces of at most 4094 points
+covering its area. `export.rs`'s `record_tests` asserts that no record of a
+6304-vertex boundary or 900-hole plate exceeds `0x7FFF`, and that
+`GdsWriteOptions::max_points` controls fracturing and rejects out-of-range
+values.
 
 ## OASIS
 

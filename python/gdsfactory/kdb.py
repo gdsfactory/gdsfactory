@@ -6,17 +6,18 @@ gdsfactory10 is Rust-native and does not depend on klayout, so most of
 ``DPoint`` and ``Polygon``/``DPolygon`` carry no engine, gdsfactory10 already models
 the transform, and a gdsfactory9 PDK constructs them constantly.
 
-They are a compatibility tier, not mirror re-exports, and they return the plain
-values gdsfactory10's APIs take — a tuple or a list of points, not a klayout object with
-methods. The engine types (``Region``, ``Layout``, ``Path``, …) stay refused.
+These are lightweight values, not live klayout objects. Keep them intact:
+integer coordinates are database units, D-prefixed coordinates are microns.
+Both simple transforms count quarter turns, not degrees. The engine types (``Region``, ``Layout``, ``Path``, …) stay refused.
 
 """
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Iterable, Sequence
+from typing import Any, Self, TypeGuard
 
-from gdsfactory import _gdsf
+from gdsfactory._kcl import kcl
 from gdsfactory._removed import MigrationError
 
 __all__ = [
@@ -31,61 +32,225 @@ __all__ = [
 ]
 
 
-def Point(x: float, y: float) -> tuple[int, int]:
-    """klayout's integer point, as the ``(x, y)`` pair gdsfactory10 takes."""
-    return (int(x), int(y))
+class Point(tuple[int, int]):
+    """Integer (x, y) in database units."""
+
+    __slots__ = ()
+
+    def __new__(cls, x: float, y: float) -> Self:
+        return super().__new__(cls, (int(x), int(y)))
+
+    @property
+    def x(self) -> int:
+        return self[0]
+
+    @property
+    def y(self) -> int:
+        return self[1]
+
+    def _gdsf_point_um(self) -> tuple[float, float]:
+        """Shared by PyO3 point arguments and Python geometry adapters."""
+        return kcl.to_um(self.x), kcl.to_um(self.y)
+
+    def __getnewargs__(self) -> tuple[int, int]:
+        return tuple(self)
 
 
-def DPoint(x: float, y: float) -> tuple[float, float]:
-    """klayout's double point, as the ``(x, y)`` pair gdsfactory10 takes."""
-    return (float(x), float(y))
+class DPoint(tuple[float, float]):
+    """(x, y) in microns."""
+
+    __slots__ = ()
+
+    def __new__(cls, x: float, y: float) -> Self:
+        return super().__new__(cls, (float(x), float(y)))
+
+    @property
+    def x(self) -> float:
+        return self[0]
+
+    @property
+    def y(self) -> float:
+        return self[1]
+
+    def __getnewargs__(self) -> tuple[float, float]:
+        return tuple(self)
 
 
-def Box(x0: float, y0: float, x1: float, y1: float) -> tuple[int, int, int, int]:
-    """klayout's integer box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
-    return (int(x0), int(y0), int(x1), int(y1))
+class Box(tuple[int, int, int, int]):
+    """Integer (x0, y0, x1, y1) in database units."""
+
+    __slots__ = ()
+
+    def __new__(cls, x0: float, y0: float, x1: float, y1: float) -> Self:
+        left, right = sorted((int(x0), int(x1)))
+        bottom, top = sorted((int(y0), int(y1)))
+        return super().__new__(cls, (left, bottom, right, top))
+
+    def __getnewargs__(self) -> tuple[int, int, int, int]:
+        return tuple(self)
 
 
-def DBox(
-    x0: float, y0: float, x1: float, y1: float
-) -> tuple[float, float, float, float]:
-    """klayout's double box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
-    return (float(x0), float(y0), float(x1), float(y1))
+class DBox(tuple[float, float, float, float]):
+    """(x0, y0, x1, y1) in microns."""
+
+    __slots__ = ()
+
+    def __new__(cls, x0: float, y0: float, x1: float, y1: float) -> Self:
+        left, right = sorted((float(x0), float(x1)))
+        bottom, top = sorted((float(y0), float(y1)))
+        return super().__new__(cls, (left, bottom, right, top))
+
+    def __getnewargs__(self) -> tuple[float, float, float, float]:
+        return tuple(self)
 
 
-def Polygon(points: Any) -> list[tuple[int, int]]:
-    """klayout's integer polygon, as the list of points gdsfactory10 takes."""
-    return [(int(x), int(y)) for x, y in points]
+class Polygon(list[Point]):
+    """Polygon with integer vertices in database units."""
+
+    def __init__(self, points: Iterable[Iterable[float]]) -> None:
+        super().__init__(Point(x, y) for x, y in points)
 
 
-def DPolygon(points: Any) -> list[tuple[float, float]]:
-    """klayout's double polygon, as the list of points gdsfactory10 takes."""
-    return [(float(x), float(y)) for x, y in points]
+class DPolygon(list[DPoint]):
+    """Polygon with vertices in microns."""
+
+    def __init__(self, points: Iterable[Iterable[float]]) -> None:
+        super().__init__(DPoint(x, y) for x, y in points)
 
 
-def _transform(args: tuple[Any, ...]) -> _gdsf.Trans:
-    """klayout's ``Trans``/``DTrans`` overloads → the gdsfactory10 ``Trans``."""
-    if len(args) == 0:
-        return _gdsf.Trans(0.0, 0.0, 0.0, False)
-    if len(args) == 2:
-        x, y = args
-        return _gdsf.Trans(float(x), float(y), 0.0, False)
-    if len(args) == 4:
-        angle, mirror, x, y = args
-        return _gdsf.Trans(float(x), float(y), float(angle), bool(mirror))
-    raise TypeError(
-        "Trans/DTrans takes (), (x, y) or (angle, mirror, x, y)",
-    )
+def _point_um(point: tuple[float, float]) -> tuple[float, float]:
+    if isinstance(point, Point):
+        return point._gdsf_point_um()
+    return point
 
 
-def Trans(*args: Any) -> _gdsf.Trans:
-    """klayout's integer transform, as the gdsfactory10 ``Trans``."""
-    return _transform(args)
+def _dbu_points(points: Sequence[object]) -> TypeGuard[Sequence[Point]]:
+    if not isinstance(points, Polygon) and not any(
+        isinstance(p, Point) for p in points
+    ):
+        return False
+    if isinstance(points, DPolygon) or not all(isinstance(p, Point) for p in points):
+        raise ValueError("cannot mix DBU and micron points in one contour")
+    return True
 
 
-def DTrans(*args: Any) -> _gdsf.Trans:
-    """klayout's double transform, as the gdsfactory10 ``Trans``."""
-    return _transform(args)
+def _points_um(points: Any) -> Any:
+    # Do this before NumPy erases the types. Numeric arrays are already µm.
+    if isinstance(points, Point):
+        return points._gdsf_point_um()
+    if isinstance(points, (list, tuple)) and _dbu_points(points):
+        return [_point_um(p) for p in points]
+    return points
+
+
+class _Orientation:
+    """A fresh transform on each access so mutating one cannot change R90."""
+
+    def __init__(self, angle: int, mirror: bool = False) -> None:
+        self.angle = angle
+        self.mirror = mirror
+
+    def __get__(self, obj: object, owner: type[_SimpleTransform]) -> _SimpleTransform:
+        return owner(self.angle, self.mirror)
+
+
+class _SimpleTransform:
+    """Simple KLayout transforms retain their units until applied."""
+
+    R0, R90, R180, R270 = (_Orientation(i) for i in range(4))
+    M0, M45, M90, M135 = (_Orientation(i, True) for i in range(4))
+    _point: type[Point] | type[DPoint]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if args and isinstance(args[0], _SimpleTransform):
+            other, *offset = args
+            if type(other) is not type(self):
+                raise TypeError("cannot mix Trans and DTrans")
+            self._set(other.angle, other.mirror, *offset, **kwargs)
+            self.disp = (self.disp.x + other.disp.x, self.disp.y + other.disp.y)
+        elif len(args) == 1 and isinstance(args[0], self._point):
+            self._set(0, False, *args[0], **kwargs)
+        elif len(args) == 2 and not kwargs and not self._rotation_pair(*args):
+            self._set(0, False, *args)
+        else:
+            self._set(*args, **kwargs)
+
+    def _set(
+        self, rot: int = 0, mirrx: bool = False, x: float = 0, y: float = 0
+    ) -> None:
+        self.angle = rot
+        self.mirror = bool(mirrx)
+        self.disp = (x, y)
+
+    def _rotation_pair(self, first: object, second: object) -> bool:
+        raise NotImplementedError
+
+    @property
+    def angle(self) -> int:
+        return self._angle
+
+    @angle.setter
+    def angle(self, value: int) -> None:
+        self._angle = int(value) % 4
+
+    @property
+    def rot(self) -> int:
+        return self.angle + (4 if self.mirror else 0)
+
+    @rot.setter
+    def rot(self, value: int) -> None:
+        self.angle = value
+        self.mirror = bool(value & 4)
+
+    @property
+    def disp(self) -> Point | DPoint:
+        return self._disp
+
+    @disp.setter
+    def disp(self, value: tuple[float, float]) -> None:
+        if isinstance(value, (Point, DPoint)) and not isinstance(value, self._point):
+            raise TypeError("displacement and transform must use the same units")
+        self._disp = self._point(*value)
+
+    def is_mirror(self) -> bool:
+        return self.mirror
+
+    def trans(self, point: Point | DPoint) -> Point | DPoint:
+        """Apply reflection, quarter turns, then translation in the same units."""
+        if not isinstance(point, self._point):
+            raise TypeError("point and transform must use the same units")
+        x, y = point
+        if self.mirror:
+            y = -y
+        for _ in range(self.angle):
+            x, y = -y, x
+        return self._point(x + self.disp.x, y + self.disp.y)
+
+    __mul__ = trans
+
+
+class Trans(_SimpleTransform):
+    """Quarter turns, optional reflection, and displacement in DBU."""
+
+    _point = Point
+
+    def _rotation_pair(self, first: object, second: object) -> bool:
+        # Trans(1, True) rotates and reflects, but Trans(1, 1) translates.
+        return isinstance(second, bool)
+
+
+class DTrans(_SimpleTransform):
+    """Quarter turns, optional reflection, and displacement in microns."""
+
+    _point = DPoint
+
+    def _rotation_pair(self, first: object, second: object) -> bool:
+        # KLayout selects (rot, mirrx) for two ints, (x, y) for doubles.
+        return (
+            isinstance(first, int)
+            and isinstance(second, int)
+            and (not isinstance(first, bool) or isinstance(second, bool))
+        )
 
 
 def __getattr__(name: str) -> Any:

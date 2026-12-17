@@ -26,6 +26,7 @@
 //!
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use crate::definition::{ParamValue, Params};
 use crate::info::InfoValue;
@@ -66,7 +67,9 @@ pub enum MetaValue {
     Map(BTreeMap<String, MetaValue>),
     /// `[trans:r<angle> <x>,<y>]`: an integer transform, a quarter turn.
     Transform {
-        /// The rotation, in degrees (a multiple of 90).
+        /// A reflection (`m`) rather than a rotation (`r`).
+        mirror: bool,
+        /// Rotation in degrees, or the mirror axis (half the turn).
         angle: i64,
         /// The x displacement, in database units.
         x: i64,
@@ -78,8 +81,10 @@ pub enum MetaValue {
     /// as an integer `Trans` (quarter turns only), so anything else is written
     /// here, as gdsfactory does.
     DcplxTransform {
-        /// The rotation, in degrees.
-        angle: i64,
+        /// A reflection (`m`) rather than a rotation (`r`).
+        mirror: bool,
+        /// Rotation or mirror axis in degrees, including fractional angles.
+        angle: f64,
         /// The magnification.
         mag: f64,
         /// The x displacement.
@@ -238,7 +243,37 @@ pub fn parse_property(text: &str) -> Result<(String, MetaValue), MetaError> {
 /// [`parse_property`].
 #[must_use]
 pub fn serialize_property(key: &str, value: &MetaValue) -> String {
-    format!("{PREFIX}'{key}')={}", serialize_value(value))
+    let mut out = String::new();
+    out.push_str(PREFIX);
+    write_quoted(&mut out, key).unwrap();
+    out.push_str(")=");
+    write_value(&mut out, value).unwrap();
+    out
+}
+
+/// KLayout context properties are ASCII. Quote UTF-8 bytewise, including
+/// nested map keys, so a user's apostrophe cannot terminate a port entry.
+fn write_quoted(out: &mut String, text: &str) -> std::fmt::Result {
+    out.push('\'');
+    for byte in text.bytes() {
+        match byte {
+            b'\'' => out.push_str("\\'"),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            b' '..=b'~' => out.push(char::from(byte)),
+            _ => {
+                // Three octal digits covering the byte, leading zeros included.
+                out.push('\\');
+                out.push(char::from(b'0' + (byte >> 6)));
+                out.push(char::from(b'0' + ((byte >> 3) & 7)));
+                out.push(char::from(b'0' + (byte & 7)));
+            }
+        }
+    }
+    out.push('\'');
+    Ok(())
 }
 
 /// Parses a value alone (no `META(…)` wrapper).
@@ -254,41 +289,74 @@ pub fn parse_value(text: &str) -> Result<MetaValue, MetaError> {
 /// Writes a value in the grammar.
 #[must_use]
 pub fn serialize_value(value: &MetaValue) -> String {
+    let mut out = String::new();
+    write_value(&mut out, value).unwrap();
+    out
+}
+
+fn write_value(out: &mut String, value: &MetaValue) -> std::fmt::Result {
     match value {
-        MetaValue::Nil => "nil".to_owned(),
-        MetaValue::Bool(true) => "true".to_owned(),
-        MetaValue::Bool(false) => "false".to_owned(),
-        MetaValue::Int(number) => format!("#{number}"),
-        MetaValue::Index(number) => format!("#l{number}"),
-        MetaValue::Float(number) => format!("##{number}"),
-        MetaValue::Text(text) => format!("'{text}'"),
+        MetaValue::Nil => out.push_str("nil"),
+        MetaValue::Bool(true) => out.push_str("true"),
+        MetaValue::Bool(false) => out.push_str("false"),
+        MetaValue::Int(number) => write!(out, "#{number}")?,
+        MetaValue::Index(number) => write!(out, "#l{number}")?,
+        MetaValue::Float(number) => write!(out, "##{number}")?,
+        MetaValue::Text(text) => write_quoted(out, text)?,
         MetaValue::List(items) => {
-            let items: Vec<String> = items.iter().map(serialize_value).collect();
-            format!("({})", items.join(","))
+            out.push('(');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_value(out, item)?;
+            }
+            out.push(')');
         }
         MetaValue::Map(entries) => {
-            let entries: Vec<String> = entries
-                .iter()
-                .map(|(key, value)| format!("'{key}'=>{}", serialize_value(value)))
-                .collect();
-            format!("{{{}}}", entries.join(","))
+            out.push('{');
+            for (index, (key, value)) in entries.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_quoted(out, key)?;
+                out.push_str("=>");
+                write_value(out, value)?;
+            }
+            out.push('}');
         }
-        MetaValue::Transform { angle, x, y } => format!("[trans:r{angle} {x},{y}]"),
-        MetaValue::DcplxTransform { angle, mag, x, y } => {
-            format!("[dcplxtrans:r{angle} *{mag} {x},{y}]")
+        MetaValue::Transform {
+            mirror,
+            angle,
+            x,
+            y,
+        } => {
+            let kind = if *mirror { 'm' } else { 'r' };
+            write!(out, "[trans:{kind}{angle} {x},{y}]")?;
+        }
+        MetaValue::DcplxTransform {
+            mirror,
+            angle,
+            mag,
+            x,
+            y,
+        } => {
+            let kind = if *mirror { 'm' } else { 'r' };
+            write!(out, "[dcplxtrans:{kind}{angle} *{mag} {x},{y}]")?;
         }
         MetaValue::Layer {
             name,
             layer,
             datatype,
-        } if name.is_empty() => format!("[layer:{layer}/{datatype}]"),
+        } if name.is_empty() => write!(out, "[layer:{layer}/{datatype}]")?,
         MetaValue::Layer {
             name,
             layer,
             datatype,
-        } => format!("[layer:{name} ({layer}/{datatype})]"),
-        MetaValue::Raw(text) => text.clone(),
+        } => write!(out, "[layer:{name} ({layer}/{datatype})]")?,
+        MetaValue::Raw(text) => out.push_str(text),
     }
+    Ok(())
 }
 
 struct Parser<'a> {
@@ -346,22 +414,43 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A `'…'` string. KLayout does not escape a single quote inside one.
+    /// Decode escaped delimiters and octal UTF-8 bytes before validating text.
     fn parse_text(&mut self) -> Result<String, MetaError> {
         if !self.consume("'") {
-            return Err(self.error("expected a `'`"));
+            return Err(self.error("expected a quote"));
         }
-        let start = self.position;
-        while self.peek().is_some_and(|byte| byte != b'\'') {
+        let mut text = Vec::new();
+        while let Some(byte) = self.peek() {
             self.position += 1;
+            match byte {
+                b'\'' => {
+                    return String::from_utf8(text).map_err(|_| self.error("a string is not UTF-8"))
+                }
+                b'\\' => {
+                    let escape = self.peek().ok_or_else(|| self.error("unfinished escape"))?;
+                    self.position += 1;
+                    text.push(match escape {
+                        b'n' => b'\n',
+                        b'r' => b'\r',
+                        b't' => b'\t',
+                        b'0'..=b'7' => {
+                            let mut value = u16::from(escape - b'0');
+                            for _ in 0..2 {
+                                let Some(digit @ b'0'..=b'7') = self.peek() else {
+                                    break;
+                                };
+                                self.position += 1;
+                                value = value * 8 + u16::from(digit - b'0');
+                            }
+                            u8::try_from(value).map_err(|_| self.error("invalid octal byte"))?
+                        }
+                        other => other,
+                    });
+                }
+                other => text.push(other),
+            }
         }
-        if !self.consume("'") {
-            return Err(self.error("unterminated string"));
-        }
-        let text = std::str::from_utf8(&self.bytes[start..self.position - 1])
-            .map_err(|_| self.error("a string is not UTF-8"))?
-            .to_owned();
-        Ok(text)
+        Err(self.error("unterminated string"))
     }
 
     /// `#<int>`, `#l<int>` (an index) or `##<float>`.
@@ -446,12 +535,13 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// `r<angle> [*<mag>]` of a transform, returning `(angle, mag)`.
-    fn parse_transform_angle(&mut self) -> Result<(i64, f64), MetaError> {
-        if !self.consume("r") {
-            return Err(self.error("expected `r` in a transform"));
+    /// The angle after `m` specifies a mirror axis, not a rotation.
+    fn parse_transform_angle<T: std::str::FromStr>(&mut self) -> Result<(bool, T, f64), MetaError> {
+        let mirror = self.consume("m");
+        if !mirror && !self.consume("r") {
+            return Err(self.error("expected `r` or `m` in a transform"));
         }
-        let angle: i64 = self
+        let angle: T = self
             .take_number()
             .parse()
             .map_err(|_| self.error("a malformed transform angle"))?;
@@ -462,7 +552,7 @@ impl<'a> Parser<'a> {
             1.0
         };
         self.skip_whitespace();
-        Ok((angle, mag))
+        Ok((mirror, angle, mag))
     }
 
     /// A float, for a transform coordinate.
@@ -478,7 +568,7 @@ impl<'a> Parser<'a> {
         let start = self.position;
         self.consume("[");
         if self.consume("dcplxtrans:") {
-            let (angle, mag) = self.parse_transform_angle()?;
+            let (mirror, angle, mag) = self.parse_transform_angle()?;
             let x = self.parse_float("transform x")?;
             if !self.consume(",") {
                 return Err(self.error("expected `,` in a transform"));
@@ -487,10 +577,16 @@ impl<'a> Parser<'a> {
             if !self.consume("]") {
                 return Err(self.error("expected `]`"));
             }
-            return Ok(MetaValue::DcplxTransform { angle, mag, x, y });
+            return Ok(MetaValue::DcplxTransform {
+                mirror,
+                angle,
+                mag,
+                x,
+                y,
+            });
         }
         if self.consume("trans:") {
-            let (angle, _) = self.parse_transform_angle()?;
+            let (mirror, angle, _) = self.parse_transform_angle()?;
             let x: i64 = self
                 .take_number()
                 .parse()
@@ -505,7 +601,12 @@ impl<'a> Parser<'a> {
             if !self.consume("]") {
                 return Err(self.error("expected `]`"));
             }
-            return Ok(MetaValue::Transform { angle, x, y });
+            return Ok(MetaValue::Transform {
+                mirror,
+                angle,
+                x,
+                y,
+            });
         }
         if self.consume("layer:") {
             // A named layer is `<name> (<l>/<d>)`; an unnamed one is a bare
@@ -610,6 +711,16 @@ mod tests {
     }
 
     #[test]
+    fn escaped_context_strings_round_trip() {
+        let text = r"{'chip\'s'=>'a\\b\t\r\n\316\261'}";
+        let MetaValue::Map(map) = round_trip(text) else {
+            panic!("expected map");
+        };
+        assert_eq!(map["chip's"], MetaValue::Text("a\\b\t\r\nα".into()));
+        assert!(parse_value(r"'\777'").is_err());
+    }
+
+    #[test]
     fn a_map_round_trips() {
         let text = "{'cross_section'=>'strip','length'=>#5,'npoints'=>#2,'width'=>nil}";
         let MetaValue::Map(entries) = round_trip(text) else {
@@ -632,6 +743,7 @@ mod tests {
         assert_eq!(
             round_trip("[trans:r0 5000,0]"),
             MetaValue::Transform {
+                mirror: false,
                 angle: 0,
                 x: 5000,
                 y: 0
@@ -642,7 +754,8 @@ mod tests {
         assert_eq!(
             round_trip("[dcplxtrans:r210 *1 -7.5,-4.33]"),
             MetaValue::DcplxTransform {
-                angle: 210,
+                mirror: false,
+                angle: 210.0,
                 mag: 1.0,
                 x: -7.5,
                 y: -4.33

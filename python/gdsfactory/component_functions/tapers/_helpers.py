@@ -22,9 +22,11 @@ def _resolve(cross_section: gf.cross_section.CrossSectionSpec) -> gf.CrossSectio
 def core(
     cross_section: gf.cross_section.CrossSectionSpec,
 ) -> tuple[tuple[int, int], float]:
-    """A profile's core: its first band's layer and width."""
-    layer, low, high = _resolve(cross_section).bands()[0]
-    return layer, high - low
+    """The first designated core's layer and width, not an auxiliary band."""
+    xs = _resolve(cross_section)
+    if xs.layer is None:
+        raise ValueError("the cross-section has no core band")
+    return xs.layer, xs.width
 
 
 def profile(
@@ -35,17 +37,15 @@ def profile(
     """The profile a port of `width` sits on: `cross_section` when that is its
     core width (and layer), else the built-in profile of `width`.
 
-    The band is built from the width's half-extents, exactly as a named
-    `cross_section` band of the same width is, so a taper port
-    and the waveguide it joins round to the same width and `connect` accepts the
-    join; `gdsfactory.rect` snaps the width first and can land a dbu away.
-
+    Preserve a matching physical profile. Otherwise the new width follows
+    the same rule as a scalar port or rectangle.
     """
     cross_section = _resolve(cross_section)
     core_layer, core_width = core(cross_section)
     layer = layer or core_layer
     if layer == core_layer and abs(width - core_width) < 1e-9:
         return cross_section
+    width = gf._gdsf._snap_width(width)
     if layer == core_layer and len(cross_section.bands()) == 1:
         return gf.CrossSection(
             cross_section.name,

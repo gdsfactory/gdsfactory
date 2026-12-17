@@ -17,8 +17,12 @@ pub mod boolean;
 pub mod bus;
 pub mod check;
 pub mod circuit;
+mod contours;
+pub use contours::{Contour, Contours};
 pub mod conventions;
 pub mod cross_section;
+mod profile;
+pub use profile::{CrossSectionSpec, PortBinding, Profile, ProfileOrigin, TerminalAttributes};
 pub mod definition;
 pub mod error;
 pub mod export;
@@ -37,6 +41,7 @@ pub mod routing_graph;
 pub use junction::Cardinal;
 pub mod schematic;
 pub mod schematic_layout;
+pub mod select;
 mod setting;
 pub mod simplify;
 pub mod stroke;
@@ -47,7 +52,8 @@ pub mod tech;
 pub mod transform;
 
 pub use artifact::{
-    call_key, flatten_inputs, Artifact, FactoryRecord, Payload, RecordedCircuit, Revisions,
+    call_key, flatten_inputs, Artifact, FactoryKind, FactoryRecord, FileInput, NameBinding,
+    Payload, RecordedCircuit, Revisions,
 };
 pub use bbox::Bbox;
 pub use bus::{
@@ -65,11 +71,12 @@ pub use cross_section::{
     Extrusion,
 };
 pub use definition::{
-    cell_name, definition_id, interface_from_ports, parse_cell_name, parse_reference,
-    parse_reference_with, parse_scalar, CellKey, CodeHash, ContextId, DefinitionError,
-    DefinitionId, DefinitionKind, DefinitionMeta, Interface, LayoutPortPlacement, ParamSpec,
-    ParamType, ParamValue, Params, Pin, PortPlacement, PortSpec, Provenance, Provider, Realization,
-    Reference, Side, SourceLocation, BUILTIN_CROSS_SECTION, BUILTIN_INLINE_CROSS_SECTION,
+    cell_name, definition_id, interface_from_ports, interface_on_grid, parse_cell_name,
+    parse_reference, parse_reference_with, parse_scalar, CellKey, CodeHash, ContextId,
+    DefinitionError, DefinitionId, DefinitionKind, DefinitionMeta, Interface, LayoutPortPlacement,
+    ParamSpec, ParamType, ParamValue, Params, Pin, PortPlacement, PortSpec, Provenance, Provider,
+    Realization, Reference, Side, SourceLocation, BUILTIN_CROSS_SECTION,
+    BUILTIN_INLINE_CROSS_SECTION,
 };
 pub use error::IngestError;
 pub use export::{to_gds, to_gds_with_options, GdsWriteError, GdsWriteOptions};

@@ -182,6 +182,14 @@ def test_dmirror() -> None:
     np.testing.assert_allclose(path.points, expected_points, atol=1e-4)
 
 
+def test_right_euler_exit_tangent() -> None:
+    path = gf.path.euler(radius=10, angle=-90, use_eff=True)
+    assert path.end_angle == 270
+    assert path.extrude("strip").ports[1].angle == 270
+    path.append(gf.path.straight(length=7))
+    np.testing.assert_allclose(path.points[-1], (10, -17))
+
+
 def test_path_append_list() -> None:
     p = gf.Path()
 
@@ -750,7 +758,8 @@ def test_path_extrude_transition() -> None:
 def test_path_transform_drans() -> None:
     x = 1.111111111
     path = Path([(0, 0), (x, 0), (x, x)])
-    trans = gf.kdb.DTrans(1, 1)
+    # Two integers select (rotation, mirror); doubles select (x, y).
+    trans = gf.kdb.DTrans(1.0, 1.0)
     path.transform(trans)
     np.testing.assert_array_almost_equal(
         path.points, np.array([(1, 1), (x + 1, 1), (x + 1, x + 1)])

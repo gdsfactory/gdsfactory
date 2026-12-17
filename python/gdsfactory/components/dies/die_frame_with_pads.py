@@ -27,7 +27,7 @@ def die_frame(
         A die's floorplan: a rectangle centred on the origin, no ports.
     """
     return cf.die_frame(
-        size=size, layer_floorplan=layer_floorplan, rectangle="rectangle"
+        size=size, layer_floorplan=layer_floorplan, rectangle=gf.c.rectangle
     )
 
 
@@ -46,7 +46,7 @@ def die_frame_rf(
         An RF die's floorplan: a rectangle centred on the origin, no ports.
     """
     return cf.die_frame_rf(
-        size=size, layer_floorplan=layer_floorplan, rectangle="rectangle"
+        size=size, layer_floorplan=layer_floorplan, rectangle=gf.c.rectangle
     )
 
 

@@ -153,6 +153,57 @@ gdsfactory10 a `Pdk` is a **value** the project holds. Its `cells` and
 Importing foundry GDS and wrapping it as cells: [Importing a PDK](../guide/pdk-import.md).
 The PDK model in full: [PDKs](../guide/pdk.md).
 
+## Cross-sections: read bands by role
+
+In gdsfactory9, the first section traditionally defined the core. In
+gdsfactory10, one or more bands can form the core. Pass their zero-based
+indices as `core_bands` (default: `(0,)`). The first designated band in
+**profile order** is the primary core. It supplies `xs.layer` and `xs.width`;
+the width is not the combined span of all cores.
+
+Instead of reading `xs.sections[0]` or `xs.bands()[0]`, use `xs.core`.
+For example, a slot waveguide has two core rails and a cladding band:
+
+```gdsf
+import gdsfactory as gf
+
+# Each band is ((layer, datatype), lower edge, upper edge) in microns.
+left = ((1, 0), -0.25, -0.05)
+right = ((1, 0), 0.05, 0.25)
+cladding = ((72, 1), -2.0, 2.0)
+xs = gf.CrossSection(
+    "slot", [left, right, cladding], core_bands=(0, 1), domain="optical"
+)
+
+print(xs.core_bands)       # [0, 1] (indices)
+print(xs.core)             # left
+print(xs.cores)            # [left, right]
+print(xs.auxiliary_bands)  # [cladding]
+```
+
+The same properties work on `port.cross_section`. Auxiliary bands include
+all non-core bands, not just cladding: a heater can be auxiliary too.
+
+**For backward compatibility, list the core bands first, primary core first.**
+Some tools still assume the first section is the core. gdsfactory10 allows
+cores anywhere: with `[cladding, left, right]`, use `core_bands=(1, 2)`.
+The indices change, but `xs.core`, `xs.cores` and `xs.auxiliary_bands` return
+the same bands.
+
+### Request a width or specify the edges
+
+Use `gf.cross_section.strip(width=...)`, `gf.rect` or a scalar port width
+for a centred strip. The width snaps directly to the nearest **two project
+DBU** (ties up), so both edges and the centre fit the grid. On a 1 nm
+grid, 500.6 nm becomes 500 nm and 501 nm becomes 502 nm. Don’t round
+to whole DBU first.
+
+If you know the edges, give them directly. For example,
+`gf.CrossSection("measured", [((1, 0), -0.250, 0.251)])` keeps its
+501 nm span. Extrusion doesn't resize it. Pass `port.cross_section` to
+reuse a physical aperture, especially after import. Passing `port.width`
+instead requests a new centred width and loses any other bands.
+
 ## Netlists and schematics
 
 - **Nets are recorded, not inferred.** `get_netlist` lists a net only for a
@@ -178,9 +229,9 @@ around them.
   every reference given an explicit `name=`. gdsfactory9 labels only
   `from_yaml` instances. Leave `name=` unset if a cell must match gdsfactory9
   byte for byte. [Details](divergences/instance-labels.md)
-- **Region offsets** (`offset`, `over_under`, `fix_width`) use a miter join.
-  Orthogonal geometry is identical; a corner sharper than 60° can differ by a
-  small area. A non-default `corner_mode` warns. [Details](divergences/region-joins.md)
+- **Region offsets** (`offset`, `over_under`) honor all six corner modes.
+  Intersections and grid rounding can still differ. `fix_width` uses a
+  separate limited miter. [Details](divergences/region-joins.md)
 - **`gf.show`** streams GDS to KLayout, not OASIS. Pass `file_format="oas"` for
   the old behaviour. [Details](divergences/show-format.md)
 - **Individual cells** may differ by database-unit rounding slivers, labels or a
@@ -189,9 +240,12 @@ around them.
 
 ## What is gone
 
+For examples covering units, regions, transforms and layer access, see
+[Moving off KLayout and kfactory objects](layout-engines.md).
+
 | Area | gdsfactory9 | Use instead |
 | --- | --- | --- |
-| KLayout | `Region`, `kdb`, `KLayoutTechnology`, KLayout DRC/LVS runners, KLayout installers | Region operations on `Component` (`gf.boolean`, `offset`, `over_under`). Run DRC/LVS in KLayout itself. |
+| KLayout | `Region`, engine-backed `kdb` objects, `KLayoutTechnology`, KLayout DRC/LVS runners, KLayout installers | Region operations on `Component` (`gf.boolean`, `offset`, `over_under`). Run DRC/LVS in KLayout itself. |
 | kfactory types | `Pin`/`DPin`/`Pins`, `Symmetric`/`AsymmetricCrossSection`, `LayerEnum`, `Constants`, `Schematic`, `kcell_to_component` | `Port`, `CrossSection`, the layer map, `Pdk`, `get_circuit()`; `import_gds` returns gdsfactory10 components |
 | CLI and tooling | `gdsfactory.cli` (`gf watch`, `gf show`, …), the file watcher, the git diff driver | The separate `gdsf` command line and app, which watch the project themselves |
 | Global state | `CONF` (as a real config), `PATH`, `Config`, temp/home/log paths, plugins | Project, store and `Pdk` (see [Globals](#globals-config-and-paths)) |

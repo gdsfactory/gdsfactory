@@ -275,7 +275,6 @@ def add_pads_bot(
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
     )
-    component_new << component
     component_new.copy_child_info(component)
     return component_new
 
@@ -406,6 +405,8 @@ def add_pads_top(
     """
     from gdsfactory import Component
 
+    from ._routed_row import add_pads_first
+
     c = Component()
     bottom = add_pads_bot(
         component=component,
@@ -445,7 +446,7 @@ def add_pads_top(
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
     )
-    reference = c << bottom
+    reference = c << add_pads_first(bottom)
     reference.mirror_y()
     c.add_ports(reference.ports)
     c.copy_child_info(bottom)

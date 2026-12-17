@@ -1,6 +1,8 @@
 //! Fracturing a polygon too large for one GDS `XY` record.
 //!
-//! A GDS `XY` record holds at most [`MAX_XY_POINTS_PER_RECORD`] points, and
+//! A GDS `XY` record holds at most [`PORTABLE_XY_POINTS_PER_RECORD`] points
+//! that every reader takes (see that constant: the format allows more, a
+//! signed-16-bit reader does not), and
 //! GDSII has no standard way to carry one boundary across several records. A
 //! boundary with more points is therefore written as several boundaries that
 //! each fit (gdsfactory10#1070): the
@@ -15,10 +17,13 @@
 //! winding number: the covered area is the original's, within the half a
 //! database unit a rounded crossing can move an edge.
 
-use gdsii::MAX_XY_POINTS_PER_RECORD;
+use gdsii::PORTABLE_XY_POINTS_PER_RECORD;
 
 /// A point in database units.
 type Point = [i32; 2];
+
+/// The clipped rings on the two sides of a cut, the `low` side first.
+type Sides = (Option<Vec<Point>>, Option<Vec<Point>>);
 
 /// How deep the cuts may nest before a ring is given up on (left whole, so the
 /// writer reports it as too large). Each cut roughly halves a ring, so a ring
@@ -36,10 +41,11 @@ pub fn fracture(ring: &[Point], max_points: usize) -> Vec<Vec<Point>> {
     out
 }
 
-/// [`fracture`] at the GDS record limit, [`MAX_XY_POINTS_PER_RECORD`].
+/// [`fracture`] at the portable record limit,
+/// [`PORTABLE_XY_POINTS_PER_RECORD`].
 #[must_use]
 pub fn fracture_for_gds(ring: &[Point]) -> Vec<Vec<Point>> {
-    fracture(ring, MAX_XY_POINTS_PER_RECORD)
+    fracture(ring, PORTABLE_XY_POINTS_PER_RECORD)
 }
 
 fn fracture_into(ring: Vec<Point>, limit: usize, depth: u32, out: &mut Vec<Vec<Point>>) {
@@ -59,9 +65,11 @@ fn fracture_into(ring: Vec<Point>, limit: usize, depth: u32, out: &mut Vec<Vec<P
 /// The cut that leaves the smaller larger side: along either axis, at the
 /// median vertex coordinate or a quartile. `None` when no cut makes both sides
 /// smaller than the ring.
-#[allow(clippy::type_complexity)]
-fn best_cut(ring: &[Point]) -> Option<(Option<Vec<Point>>, Option<Vec<Point>>)> {
-    let mut best: Option<(usize, (Option<Vec<Point>>, Option<Vec<Point>>))> = None;
+fn best_cut(ring: &[Point]) -> Option<Sides> {
+    // finish_clip removes adjacent duplicates, including across the closing edge.
+    // Only use input vertex counts as lower bounds when those counts survive.
+    let can_prune = ring.first() != ring.last() && ring.windows(2).all(|pair| pair[0] != pair[1]);
+    let mut best: Option<(usize, Sides)> = None;
     for axis in 0..2 {
         let mut coords: Vec<i32> = ring.iter().map(|point| point[axis]).collect();
         coords.sort_unstable();
@@ -72,8 +80,14 @@ fn best_cut(ring: &[Point]) -> Option<(Option<Vec<Point>>, Option<Vec<Point>>)> 
         for at in [coords.len() / 2, coords.len() / 4, 3 * coords.len() / 4] {
             // A cut strictly inside the extent, so each side loses vertices.
             let cut = coords[at.clamp(1, coords.len() - 2)];
-            let low = clip(ring, axis, cut, Side::Low);
-            let high = clip(ring, axis, cut, Side::High);
+            if can_prune
+                && best
+                    .as_ref()
+                    .is_some_and(|(size, _)| cut_lower_bound(ring, axis, cut) >= *size)
+            {
+                continue;
+            }
+            let (low, high) = clip_both(ring, axis, cut);
             let size = low
                 .as_ref()
                 .map_or(0, Vec::len)
@@ -86,33 +100,51 @@ fn best_cut(ring: &[Point]) -> Option<(Option<Vec<Point>>, Option<Vec<Point>>)> 
     best.map(|(_, sides)| sides)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Side {
-    /// `coordinate <= cut`.
-    Low,
-    /// `coordinate >= cut`.
-    High,
+/// On a ring without adjacent duplicates, strict vertices survive clipping:
+/// any new neighbours introduced by the cut lie on the line. Two strict
+/// vertices plus a point on the cut suffice for a ring; a lone vertex can
+/// disappear when both crossings round to the same point.
+fn cut_lower_bound(ring: &[Point], axis: usize, cut: i32) -> usize {
+    let mut below = 0usize;
+    let mut above = 0usize;
+    for point in ring {
+        below += usize::from(point[axis] < cut);
+        above += usize::from(point[axis] > cut);
+    }
+    match below.max(above) {
+        0 | 1 => 0,
+        count => count,
+    }
 }
 
-/// The part of `ring` on `side` of the line `point[axis] == cut`, closed along
-/// the line; `None` when nothing of it has area there.
-fn clip(ring: &[Point], axis: usize, cut: i32, side: Side) -> Option<Vec<Point>> {
-    let inside = |point: &Point| match side {
-        Side::Low => point[axis] <= cut,
-        Side::High => point[axis] >= cut,
-    };
-    let mut out: Vec<Point> = Vec::with_capacity(ring.len() / 2 + 8);
-    for (index, start) in ring.iter().enumerate() {
-        let end = &ring[(index + 1) % ring.len()];
-        if inside(start) {
-            out.push(*start);
+/// Clips `ring` along `point[axis] == cut`, returning the closed rings on the
+/// `<= cut` and `>= cut` sides. A side on the line or with fewer than three
+/// points is `None`.
+fn clip_both(ring: &[Point], axis: usize, cut: i32) -> Sides {
+    let capacity = ring.len() / 2 + 8;
+    let mut low = Vec::with_capacity(capacity);
+    let mut high = Vec::with_capacity(capacity);
+    let ends = ring.iter().skip(1).chain(ring.first());
+    for (start, end) in ring.iter().zip(ends) {
+        let start_coord = start[axis];
+        if start_coord <= cut {
+            low.push(*start);
+        }
+        if start_coord >= cut {
+            high.push(*start);
         }
         let crosses =
-            (start[axis] < cut && end[axis] > cut) || (start[axis] > cut && end[axis] < cut);
+            (start_coord < cut && end[axis] > cut) || (start_coord > cut && end[axis] < cut);
         if crosses {
-            out.push(crossing(*start, *end, axis, cut));
+            let point = crossing(*start, *end, axis, cut);
+            low.push(point);
+            high.push(point);
         }
     }
+    (finish_clip(low, axis, cut), finish_clip(high, axis, cut))
+}
+
+fn finish_clip(mut out: Vec<Point>, axis: usize, cut: i32) -> Option<Vec<Point>> {
     // Drop repeated points (a vertex on the line next to a crossing, say).
     out.dedup();
     while out.len() > 1 && out.first() == out.last() {
@@ -184,6 +216,21 @@ mod tests {
         }
         let total: i128 = pieces.iter().map(|piece| area2(piece)).sum();
         assert_eq!(total, area2(&ring), "axis-aligned cuts are exact");
+    }
+
+    #[test]
+    fn duplicate_vertices_must_not_rule_out_a_better_cut() {
+        // The x cut leaves five points. Five input vertices above y=2
+        // collapse to a four-point ring, so the y cut actually wins.
+        let ring = [[3, 3], [0, 2], [3, 1], [2, 3], [3, 3], [3, 3], [3, 3]];
+        assert_eq!(best_cut(&ring), Some(clip_both(&ring, 1, 2)));
+    }
+
+    #[test]
+    fn a_lone_vertex_on_each_side_can_clip_away() {
+        let ring = [[0, 0], [1, 0], [2, 0], [1, 0]];
+        assert_eq!(clip_both(&ring, 0, 1), (None, None));
+        assert_eq!(cut_lower_bound(&ring, 0, 1), 0);
     }
 
     #[test]

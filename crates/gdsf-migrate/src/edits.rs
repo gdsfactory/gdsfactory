@@ -62,6 +62,35 @@ fn is_engine(module: &str) -> bool {
     matches!(module.split('.').next(), Some("kfactory" | "klayout"))
 }
 
+/// A from-import resolves members immediately, even if the names
+/// are only used in postponed annotations.
+fn member_gap(module: &str, name: &str) -> Option<String> {
+    if name == "*" && (is_engine(module) || module == "gdsfactory.kdb") {
+        return Some(format!(
+            "replace `from {module} import *` with explicit names; the compatibility module exports different members"
+        ));
+    }
+    // Include previously routed imports: kdb exposes value constructors,
+    // not an engine. Keep this list aligned with gdsfactory.kdb.__all__.
+    const VALUES: &[&str] = &[
+        "Box", "DBox", "Point", "DPoint", "Polygon", "DPolygon", "Trans", "DTrans",
+    ];
+    if !(route(module) == Some("gdsfactory.kdb") || module == "gdsfactory.kdb")
+        || VALUES.contains(&name)
+    {
+        return None;
+    }
+    let hint = match name {
+        "Region" => "use gf.boolean or component polygon queries for region operations",
+        "LayerInfo" => "use a (layer, datatype) pair or gf.get_layer_info",
+        "Layout" => "use gf.Component for construction or an external tool for database access",
+        _ => "port its uses before routing this import",
+    };
+    Some(format!(
+        "`{module}.{name}` is not a supported `gdsfactory.kdb` value; {hint}"
+    ))
+}
+
 /// Collects the patches and gaps of one file's source.
 struct Collect<'a> {
     source: &'a str,
@@ -161,10 +190,22 @@ impl Collect<'_> {
                     let name = alias.name.to_string();
                     match route(&name) {
                         Some(new) => {
-                            let bound = alias.asname.as_ref().map_or_else(
-                                || name.split('.').next().unwrap_or(&name).to_owned(),
-                                |name| name.to_string(),
-                            );
+                            // Python binds the *package*, not the submodule,
+                            // for an unaliased dotted import. Rebinding the
+                            // package to the shim breaks e.g. klayout.db.Box.
+                            if alias.asname.is_none() && name.contains('.') {
+                                self.gap(
+                                    alias.start().to_usize(),
+                                    format!(
+                                        "cannot preserve the package binding of `import {name}`; use an explicit alias and update qualified uses first"
+                                    ),
+                                );
+                                return;
+                            }
+                            let bound = alias
+                                .asname
+                                .as_ref()
+                                .map_or_else(|| name.clone(), |name| name.to_string());
                             parts.push(format!("{new} as {bound}"));
                             changed = true;
                         }
@@ -200,6 +241,18 @@ impl Collect<'_> {
                 // A routed module patches; an unrouted engine module is a gap;
                 // anything else is left alone.
                 let routed = route(&module);
+                if from.level == 0 {
+                    let mut refused = false;
+                    for alias in &from.names {
+                        if let Some(reason) = member_gap(&module, alias.name.as_str()) {
+                            self.gap(alias.start().to_usize(), reason);
+                            refused = true;
+                        }
+                    }
+                    if refused {
+                        return;
+                    }
+                }
                 if routed.is_none() && !is_engine(&module) {
                     return;
                 }
@@ -245,11 +298,22 @@ impl Collect<'_> {
                                 .push(format!("from {new} import {}", from_names.join(", ")));
                         }
                         replacement.extend(sub_imports);
+                        // A split import must stay in the original suite.
+                        // After a colon or semicolon the suite is inline.
+                        let prefix = self.source[..from.start().to_usize()]
+                            .rsplit('\n')
+                            .next()
+                            .unwrap_or_default();
+                        let separator = if prefix.trim().is_empty() {
+                            format!("\n{prefix}")
+                        } else {
+                            "; ".to_owned()
+                        };
                         self.patch(
                             "route-engine-import",
                             from.start().to_usize(),
                             from.end().to_usize(),
-                            replacement.join("\n"),
+                            replacement.join(&separator),
                         );
                         return;
                     }
@@ -290,6 +354,22 @@ pub fn analyze(file: &str, source: &str) -> (Vec<Patch>, Vec<Gap>) {
     }
     // Applying spans back to front keeps the earlier offsets valid.
     collect.patches.sort_by_key(|patch| patch.start);
+    // Adjacent final keywords can both claim their separating comma.
+    // A removed value can also contain another Pdk call. Applying either
+    // overlap twice deletes bytes *after* the intended span, so coalesce
+    // deletions in original coordinates before reporting or applying them.
+    collect.patches.dedup_by(|next, previous| {
+        if next.start < previous.end
+            && next.step == previous.step
+            && next.replacement.is_empty()
+            && previous.replacement.is_empty()
+        {
+            previous.end = previous.end.max(next.end);
+            true
+        } else {
+            false
+        }
+    });
     let gaps = collect
         .gaps
         .into_iter()

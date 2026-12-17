@@ -6,7 +6,9 @@ Headless rasterization of a `gdsf_scene::Scene` to PNG — the engine behind
 `gf.plot`.
 Pure Rust with no GPUI dependency, so it builds for `wasm32-unknown-emscripten`
 and is linked into the Python extension. It draws the flat layout only; the
-extruded 3D view is not part of this crate.
+extruded 3D view is not part of this crate. A compound path paints an
+exterior and its openings together. Strokes follow each contour separately;
+no artificial bridge is outlined or included in the stipple.
 
 ## API
 

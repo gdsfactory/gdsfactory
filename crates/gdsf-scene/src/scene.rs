@@ -234,6 +234,8 @@ pub struct Shape {
     pub kind: ShapeKind,
     /// World vertices (a polygon, a polyline, a box's corners, or one anchor).
     pub points: Vec<[f64; 2]>,
+    /// Interior contours of a filled shape in the same frame as its exterior.
+    pub holes: Vec<Vec<[f64; 2]>>,
     /// World bounds `[min_x, min_y, max_x, max_y]`, for viewport culling.
     pub bounds: [f64; 4],
     /// Hierarchy depth: `0` for the root cell's own geometry.
@@ -300,11 +302,16 @@ const MAX_DEPTH: usize = 64;
 pub fn load(path: &str) -> Result<Scene, String> {
     let bytes = std::fs::read(path)
         .map_err(|error| format!("reading {path}: {error} (is the test data checked out?)"))?;
-    let library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
+    let mut library = if bytes.starts_with(gdsf_types::oasis::MAGIC) {
         gdsf_types::from_oasis(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     } else {
         gdsf_types::ingest(&bytes).map_err(|error| format!("ingesting {path}: {error}"))?
     };
+    // A file walk can contain a retraced bridge. Resolve it before any
+    // outline, hit test or stipple sees the artificial edge.
+    for cell in library.cells_mut() {
+        gdsf_types::boolean::resolve_import(cell)?;
+    }
     let mut scene = flatten(&library, path.to_owned());
     scene.source = Some(path.to_owned());
     Ok(scene)
@@ -895,27 +902,8 @@ fn collect(
             -transform.m[0][0] * sin + transform.m[0][1] * cos,
             -transform.m[1][0] * sin + transform.m[1][1] * cos,
         ];
-        // Read the recorded aperture directly: rebuilding an integer band
-        // around zero would truncate an odd database-unit width. For an inline
-        // multi-band profile, fall back to its core extent.
-        let profile = gdsf_types::cross_section::builtin_profile(&port.cross_section);
-        let width = port
-            .cross_section
-            .is_builtin()
-            .then(|| {
-                port.cross_section
-                    .params
-                    .get("width")
-                    .and_then(|value| value.as_int())
-                    .or_else(|| {
-                        profile
-                            .as_ref()
-                            .and_then(|p| p.core_extent())
-                            .map(|(lo, hi)| i64::from(hi.saturating_sub(lo)))
-                    })
-            })
-            .flatten()
-            .map(|width| width as f64 * transverse[0].hypot(transverse[1]));
+        let core = port.cross_section.primary();
+        let width = Some(f64::from(core.width()) * transverse[0].hypot(transverse[1]));
         ports.push(ScenePort {
             name: port.name.clone(),
             position: transform.apply(port.position),
@@ -924,11 +912,7 @@ fn collect(
                 .to_degrees()
                 .rem_euclid(360.0),
             width,
-            layer: profile.and_then(|profile| {
-                profile
-                    .core()
-                    .map(|core| LayerKey::new(core.layer, core.datatype))
-            }),
+            layer: Some(LayerKey::new(core.layer, core.datatype)),
             top_level: depth == 0,
             dangling: false,
             instance,
@@ -1003,7 +987,8 @@ fn collect(
 fn collect_element(element: &Element, transform: &Transform, depth: usize, out: &mut Vec<Shape>) {
     match element {
         Element::Boundary(boundary) => {
-            let points = transform_xy(transform, &boundary.xy);
+            let points = transform_xy(transform, boundary.geometry.exterior().xy);
+            let index = out.len();
             push(
                 out,
                 boundary.layer_key(),
@@ -1011,6 +996,14 @@ fn collect_element(element: &Element, transform: &Transform, depth: usize, out: 
                 points,
                 depth,
             );
+            if let Some(shape) = out.get_mut(index) {
+                shape.holes = boundary
+                    .geometry
+                    .contours()
+                    .skip(1)
+                    .map(|r| transform_xy(transform, r.xy))
+                    .collect();
+            }
         }
         Element::Path(path) => {
             let points = transform_xy(transform, &path.xy);
@@ -1362,6 +1355,7 @@ fn push(
         include(&mut bounds, *point);
     }
     out.push(Shape {
+        holes: Vec::new(),
         layer,
         kind,
         points,
@@ -1386,32 +1380,68 @@ fn port_tolerance(library: &Library) -> f64 {
 /// never dangling** — it is the design's external interface, unconnected inside
 /// by design — so only instance ports can be.
 fn mark_dangling(ports: &mut [ScenePort], tol: f64) {
-    // Past this many ports the O(n^2) sweep is skipped, leaving none dangling
-    // rather than reporting false ones.
+    // Past this many ports the sweep is skipped, leaving none dangling rather
+    // than reporting false ones.
     const CAP: usize = 5000;
+    const SWEEP_MIN: usize = 128;
     let count = ports.len();
     if count > CAP {
         return;
     }
+    if ports.iter().all(|port| port.top_level) {
+        ports.iter_mut().for_each(|port| port.dangling = false);
+        return;
+    }
     let mut connected = vec![false; count];
-    for i in 0..count {
-        for j in (i + 1)..count {
-            if ports[i].instance == ports[j].instance {
-                continue;
-            }
-            if !within(ports[i].position, ports[j].position, tol) {
-                continue;
-            }
-            if !opposite(ports[i].angle, ports[j].angle) {
-                continue;
-            }
+    let finite = tol.is_finite()
+        && tol >= 0.0
+        && ports
+            .iter()
+            .all(|port| port.position[0].is_finite() && port.position[1].is_finite());
+    let mut axis = 0;
+    let mut sweep = false;
+    if count >= SWEEP_MIN && finite {
+        let mut bounds = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        ports
+            .iter()
+            .for_each(|port| include(&mut bounds, port.position));
+        axis = usize::from(bounds[3] - bounds[1] > bounds[2] - bounds[0]);
+        sweep = bounds[axis + 2] - bounds[axis] > tol;
+    }
+    let mut mark = |i: usize, j: usize| {
+        if pair_connected(&ports[i], &ports[j], tol) {
             connected[i] = true;
             connected[j] = true;
+        }
+    };
+    if sweep {
+        let mut order: Vec<usize> = (0..count).collect();
+        let coord = |i: usize| ports[i].position[axis];
+        order.sort_unstable_by(|&a, &b| coord(a).total_cmp(&coord(b)));
+        for p in 0..count {
+            let base = coord(order[p]);
+            for &other in &order[p + 1..] {
+                if coord(other) - base > tol {
+                    break;
+                }
+                // Keep index order: opposite()'s subtraction can round at the 1-degree edge.
+                mark(order[p].min(other), order[p].max(other));
+            }
+        }
+    } else {
+        for i in 0..count {
+            for j in (i + 1)..count {
+                mark(i, j);
+            }
         }
     }
     for (port, connected) in ports.iter_mut().zip(connected) {
         port.dangling = !connected && !port.top_level;
     }
+}
+
+fn pair_connected(a: &ScenePort, b: &ScenePort, tol: f64) -> bool {
+    a.instance != b.instance && within(a.position, b.position, tol) && opposite(a.angle, b.angle)
 }
 
 /// Whether two points are within `tol` on both axes.
@@ -1470,12 +1500,11 @@ mod tests {
 
     fn boundary(layer: i16, xy: Vec<i32>) -> Element {
         Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer,
             datatype: 0,
-            xy,
+            geometry: xy.into(),
             props: Vec::new(),
         })
     }
@@ -1826,14 +1855,14 @@ mod tests {
 
     #[test]
     fn placed_port_direction_follows_rotation_and_reflection() {
-        use gdsf_types::{Port, Reference, Strans};
+        use gdsf_types::{Port, Strans};
         let mut child = cell(0, "child", vec![]);
         child.ports.push(Port {
             name: "o1".into(),
             position: [10, 20],
             exact: None,
             angle: 90.0,
-            cross_section: Reference::builtin(1, 0, 501),
+            cross_section: gdsf_types::Profile::rectangle(1, 0, 501),
             domain: Default::default(),
             info: Default::default(),
             mirror: false,
@@ -1899,5 +1928,46 @@ mod tests {
         mark_dangling(&mut ports, 1.0);
         assert!(!ports[0].dangling, "top-level is never dangling");
         assert!(ports[1].dangling, "its lone instance partner is dangling");
+    }
+
+    #[test]
+    fn swept_dangling_matches_pairwise_on_256_ports() {
+        let deltas = [
+            180.0,
+            179.0,
+            181.0,
+            181.0 + 1e-12,
+            179.0 - 1e-12,
+            181.0 - 1e-12,
+        ];
+        let mut ports = Vec::new();
+        for k in 0..128 {
+            let (position, angle) = match k % 4 {
+                0 => ([3.0, k as f64 * 0.5], 0.0),
+                1 => ([7.0, 7.0], 90.0),
+                2 => ([k as f64 * 0.01, 4.0], k as f64 * 3.0),
+                _ => ([9.0, k as f64 * 0.25], 37.0),
+            };
+            let mut a = scene_port(position, angle, k as u32);
+            let b = scene_port(position, angle + deltas[k % deltas.len()], k as u32 + 1000);
+            a.top_level = k % 17 == 0;
+            ports.extend(if k % 2 == 0 { [a, b] } else { [b, a] });
+        }
+        let expected: Vec<bool> = (0..256)
+            .map(|i| {
+                !ports[i].top_level
+                    && !(0..256).any(|j| {
+                        let (a, b) = (i.min(j), i.max(j));
+                        ports[a].instance != ports[b].instance
+                            && within(ports[a].position, ports[b].position, 0.5)
+                            && opposite(ports[a].angle, ports[b].angle)
+                    })
+            })
+            .collect();
+        mark_dangling(&mut ports, 0.5);
+        assert_eq!(
+            ports.iter().map(|p| p.dangling).collect::<Vec<_>>(),
+            expected
+        );
     }
 }

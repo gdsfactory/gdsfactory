@@ -308,7 +308,7 @@ def via_stack(
 def via_stack_m1_m3(
     size: tuple[float, float] = (11.0, 11.0), *, compass: gt.ComponentSpecOrComponent
 ) -> gf.Component:
-    """`via_stack` (M1, M2, MTOP).
+    """`via_stack_m1_mtop` (gdsfactory9's alias).
 
     Args:
         size: size in x and y.
@@ -403,7 +403,7 @@ def via_stack_heater_mtop(
 def via_stack_heater_m3(
     size: tuple[float, float] = (11.0, 11.0), *, compass: gt.ComponentSpecOrComponent
 ) -> gf.Component:
-    """`via_stack_heater_mtop`.
+    """`via_stack_heater_mtop` (gdsfactory9's alias).
 
     Args:
         size: size in x and y.
