@@ -357,6 +357,23 @@ fn file_inputs_invalidate_both_staged_and_stored_ancestors() {
             )
             .unwrap();
         assert_eq!(staged.get(key).unwrap().artifact.files, [input]);
+        // A measurement can read a file without placing its imported cell.
+        // Even with identical bytes, the consumer and its parent need the
+        // decoder revision that interpreted the interface.
+        let decoder = definition_id(gdsf_types::definition::BUILTIN_IMPORT_CELL);
+        for id in [id, key] {
+            let mut old = staged.get(id).unwrap().artifact.clone();
+            assert!(session.is_current(&old).unwrap());
+            let (_, revision) = old
+                .inputs
+                .iter_mut()
+                .find(|(factory, _)| *factory == decoder)
+                .unwrap();
+            *revision = CodeHash(revision.0.wrapping_sub(1));
+            assert!(!session.is_current(&old).unwrap());
+            old.inputs.retain(|(factory, _)| *factory != decoder);
+            assert!(!session.is_current(&old).unwrap());
+        }
         let lookup = || {
             session
                 .lookup(&staged, parent.id, &width(2))
