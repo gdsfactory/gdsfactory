@@ -374,8 +374,8 @@ impl Component {
         }
     }
 
-    fn origin_session(&self, py: Python<'_>) -> Option<Py<Session>> {
-        current::session_for_path(py, self.store_path.as_deref())
+    fn origin_session(&self, py: Python<'_>) -> PyResult<Option<Py<Session>>> {
+        current::session_for_path(py, self.store_path.as_deref(), self.inner.units())
     }
 
     /// The recorded circuit's JSON, with the `derived_from` override applied.
@@ -417,7 +417,7 @@ impl Component {
         py: Python<'_>,
         apply: &mut dyn FnMut(&mut gdsf_sdk::Component),
     ) -> PyResult<()> {
-        let session = self.origin_session(py);
+        let session = self.origin_session(py)?;
         let Some(session) = session else {
             // No store open: recurse from the component's remembered cells, so a
             // component read from a GDS does it on its own.
@@ -471,7 +471,12 @@ impl Component {
         Ok(Self {
             inner,
             technology: Some(std::sync::Arc::new(technology)),
-            store_path: current::current_store_path(),
+            // A standalone component may deliberately use a different
+            // grid from the open project. It has no store in that case.
+            store_path: current::current_session(py).and_then(|s| {
+                let session = s.borrow(py);
+                (session.units.db_in_user == dbu).then(|| session.path.clone())
+            }),
             ..Self::default()
         })
     }
@@ -793,8 +798,7 @@ impl Component {
         let layer = layer.map(|l| l.resolve(self)).transpose()?;
         use gdsf_sdk::boolean::{union_polygons, Contours};
 
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())
-            .unwrap_or_else(|_| self.inner.clone());
+        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
@@ -1346,8 +1350,7 @@ impl Component {
 
         // The region source is a flattened copy: the placed children's layers
         // count, and no referenced cell is touched.
-        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())
-            .unwrap_or_else(|_| self.inner.clone());
+        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         let region = fill_region(&flat, &fill_sources, &exclude_sources);
 
         // A component, or a factory called with no arguments; a name or a dict
@@ -1593,7 +1596,7 @@ impl Component {
     #[pyo3(signature = (merge = false))]
     fn flatten(slf: Bound<'_, Self>, py: Python<'_>, merge: bool) -> PyResult<()> {
         slf.borrow().require_editable()?;
-        let session = slf.borrow().origin_session(py);
+        let session = slf.borrow().origin_session(py)?;
         let Some(session) = session else {
             // No store open: flatten from the component's remembered cells, so a
             // component read from a GDS flattens on its own.
@@ -1649,7 +1652,7 @@ impl Component {
             }
             instance.instance_id()
         };
-        let session = slf.borrow().origin_session(py);
+        let session = slf.borrow().origin_session(py)?;
         let Some(session) = session else {
             // No store open: absorb from the component's remembered cells.
             let mut inner = slf.borrow().inner.clone();
@@ -1686,7 +1689,7 @@ impl Component {
     #[pyo3(signature = (keep_exact = false))]
     fn flatten_to_grid(slf: Bound<'_, Self>, py: Python<'_>, keep_exact: bool) -> PyResult<()> {
         slf.borrow().require_editable()?;
-        let session = slf.borrow().origin_session(py);
+        let session = slf.borrow().origin_session(py)?;
         let Some(session) = session else {
             return Err(PyRuntimeError::new_err(
                 "open a store before flattening a component to the grid",
@@ -4171,16 +4174,14 @@ impl Instance {
             return Py::new(py, component);
         }
         let parent = self.parent.borrow(py);
-        if let Some(session) = parent.origin_session(py) {
+        if let Some(session) = parent.origin_session(py)? {
             if let Some(mut loaded) = session.borrow(py).load_with_settings(&name)? {
                 loaded.technology = parent.technology.clone();
                 return Py::new(py, loaded);
             }
         }
-        // A bare (in-memory) child lives on the parent.
-        let memory = self.read(py, |parent, _| Ok(parent.in_memory().get(&name).cloned()))?;
-        if let Some(cell) = memory {
-            return Py::new(py, parent.on_process(gdsf_sdk::Component::from_cell(cell)));
+        if let Some(child) = parent.inner.remembered_child(&name) {
+            return Py::new(py, parent.on_process(child));
         }
         let factory = name.split(['$', '@']).next().unwrap_or(&name);
         let component = current::build_named_cell(py, factory)?;
@@ -4241,7 +4242,7 @@ impl Instance {
                 parent.store_path.clone(),
             )
         };
-        let session = current::session_for_path(py, parent_store.as_deref());
+        let session = current::session_for_path(py, parent_store.as_deref(), holder.units())?;
         let flat = match session {
             None => {
                 let memory = holder.in_memory().clone();
@@ -5789,7 +5790,7 @@ fn boolean_flatten(
     component: &gdsf_sdk::Component,
     store_path: Option<&str>,
 ) -> PyResult<gdsf_sdk::Component> {
-    let session = current::session_for_path(py, store_path);
+    let session = current::session_for_path(py, store_path, component.units())?;
     if let Some(session) = session {
         let session = session.bind(py).borrow();
         let building = session.building();
@@ -6044,6 +6045,31 @@ struct PendingContext {
 }
 
 impl Session {
+    // A historical read must not regenerate a cache, register the current
+    // interpreter's definitions or replace its active project.
+    fn reader(path: &str) -> PyResult<Self> {
+        let project = Project::open(path).map_err(to_py)?;
+        let units = project.session().map_err(to_py)?.units().map_err(to_py)?;
+        Ok(Self::from_project(path, project, units))
+    }
+
+    fn from_project(path: &str, project: Project, units: Units) -> Self {
+        Self {
+            project,
+            root: std::path::Path::new(path)
+                .parent()
+                .map_or_else(std::path::PathBuf::new, std::path::Path::to_path_buf),
+            building: std::sync::Mutex::new(std::collections::HashMap::new()),
+            pending: std::sync::Mutex::new(Vec::new()),
+            pending_cells: std::sync::Mutex::new(Vec::new()),
+            pending_contexts: std::sync::Mutex::new(Vec::new()),
+            technologies: Default::default(),
+            display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
+            units,
+            path: path.to_owned(),
+        }
+    }
+
     /// A stored cell by name, with the settings its artifact recorded: the
     /// parameters the factory was called with. A cell
     /// with no artifact has no settings.
@@ -6473,20 +6499,7 @@ impl Session {
         let metas: Vec<DefinitionMeta> = declared().values().cloned().collect();
         project.register(&metas).map_err(to_py)?;
         project.set_current(declared_current());
-        Ok(Session {
-            project,
-            root: std::path::Path::new(path)
-                .parent()
-                .map_or_else(std::path::PathBuf::new, std::path::Path::to_path_buf),
-            building: std::sync::Mutex::new(std::collections::HashMap::new()),
-            pending: std::sync::Mutex::new(Vec::new()),
-            pending_cells: std::sync::Mutex::new(Vec::new()),
-            pending_contexts: std::sync::Mutex::new(Vec::new()),
-            technologies: Default::default(),
-            display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
-            units,
-            path: path.to_owned(),
-        })
+        Ok(Self::from_project(path, project, units))
     }
 
     #[getter]
@@ -7937,7 +7950,11 @@ fn component_library(
     for component in components {
         same_grid(units, component.inner.units())?;
     }
-    let owner = components.first().and_then(|c| c.origin_session(c.py()));
+    let owner = components
+        .first()
+        .map(|c| c.origin_session(c.py()))
+        .transpose()?
+        .flatten();
     let bound = owner.as_ref().map(|s| s.borrow(components[0].py()));
     let session = bound.as_deref().unwrap_or(session);
     // A component that places a reference off grid is written as it is
@@ -8372,7 +8389,7 @@ fn flatten_copy_in(
     merge: bool,
     store_path: Option<&str>,
 ) -> PyResult<gdsf_sdk::Component> {
-    let session = current::session_for_path(py, store_path);
+    let session = current::session_for_path(py, store_path, inner.units())?;
     if let Some(session) = session {
         let session = session.bind(py).borrow();
         let building = session.building();

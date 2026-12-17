@@ -2669,7 +2669,10 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   publish into one store so references remain self-contained.
 - **Component origin store:** `Component.store_path` records the store that
   created the component so `flatten`, `boolean`, and `gdsfactory.show` resolve child
-  references in the originating store; `gdsfactory.show` sends `{library, realization}`
+  references in the originating store. After an explicit store switch, a
+  hierarchy read reopens the recorded store for that operation only, checks
+  its grid and leaves the active destination and factory registrations alone.
+  `gdsfactory.show` sends `{library, realization}`
   over the show channel.
 
 Factory dictionary parameters declare `ParamType::Map`, independently of ordered

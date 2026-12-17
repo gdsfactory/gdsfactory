@@ -322,24 +322,36 @@ pub(crate) fn current_store_path() -> Option<String> {
     Python::attach(|py| current_session(py).map(|session| session.borrow(py).path.clone()))
 }
 
-/// Returns the pooled session for `path` when known, else the current session: lets a `Component` created in library store B flatten,
-/// boolean, or show its child references even after the process moves on to
-/// library store A.
-pub(crate) fn session_for_path(py: Python<'_>, path: Option<&str>) -> Option<Py<Session>> {
-    if let Some(path) = path {
-        if let Some(pool) = lock(&SESSIONS).as_ref() {
-            if let Some(session) = pool.get(path) {
-                return Some(session.clone_ref(py));
-            }
-            if let Ok(canon) = std::fs::canonicalize(path) {
-                let canon_str = canon.to_string_lossy();
-                if let Some(session) = pool.get(canon_str.as_ref()) {
-                    return Some(session.clone_ref(py));
-                }
-            }
+/// A detached hierarchy must not resolve its references against unrelated
+/// cells in the active store. Explicit open_store releases pooled handles;
+/// if needed, borrow the old store again only for the duration of the read.
+pub(crate) fn session_for_path(
+    py: Python<'_>,
+    path: Option<&str>,
+    units: gdsf_sdk::gdsf_types::Units,
+) -> PyResult<Option<Py<Session>>> {
+    let Some(path) = path else {
+        return Ok(
+            current_session(py).filter(|s| s.borrow(py).units.db_in_user == units.db_in_user)
+        );
+    };
+    let session = lock(&SESSIONS).as_ref().and_then(|pool| {
+        pool.get(path)
+            .or_else(|| {
+                let canonical = std::fs::canonicalize(path).ok()?;
+                pool.get(canonical.to_string_lossy().as_ref())
+            })
+            .map(|s| s.clone_ref(py))
+    });
+    let session = match session {
+        Some(session) => session,
+        None if std::path::Path::new(path).join("data.mdb").is_file() => {
+            Py::new(py, Session::reader(path)?)?
         }
-    }
-    current_session(py)
+        None => return Ok(None),
+    };
+    super::same_grid(units, session.borrow(py).units)?;
+    Ok(Some(session))
 }
 
 /// The project root the current session was opened for, if any.

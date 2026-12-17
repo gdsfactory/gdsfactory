@@ -277,8 +277,10 @@ units.
   pitches, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
+  `remembered_child(name)` shares the parent's in-memory hierarchy and
+  grid so the child can still resolve its own descendants.
   `reference_component(id)` returns a **new** component holding only that
-  reference (its element, placement and the component's remembered children),
+  reference (its element, placement, parent grid and remembered children),
   which is what `Instance.to_component` flattens. `remove_instance(id)`, and
   `absorb`, **tombstone** the reference: its `Placed` slot stays (marked
   `removed`) so every later `Instance` handle keeps its index, and

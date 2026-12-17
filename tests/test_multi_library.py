@@ -387,11 +387,22 @@ def test_open_store_releases_previous_session(tmp_path: Path) -> None:
         from gdsfactory._gdsf import Session
 
         gf.open_store({str(store_a)!r})
+        original = gf.c.mzi()
+        area = original.area("WG")
+        assert area > 0
         gf.open_store({str(store_b)!r})
         # If `a.gdsf` were still held open in the pool, opening a fresh Session
         # on the same path would fail with AlreadyOpen.
         s = Session({str(store_a)!r})
         del s
+        # Reading an escaped hierarchy must neither use B's cells nor
+        # redirect subsequent authoring back to A.
+        assert original.area("WG") == area
+        copy = original.copy()
+        copy.flatten()
+        assert copy.area("WG") == area
+        assert gf.store_path() == {str(store_b)!r}
+        assert gf.c.straight().store_path == {str(store_b)!r}
         print("ok")
         """,
     )

@@ -72,6 +72,18 @@ def test_technology_invalid_units(dbu: float) -> None:
         gf.Technology(layers=LayerMap("blue", WG=(31, 0)), dbu=dbu)
 
 
+def test_placed_component_keeps_the_parent_grid() -> None:
+    blue = gf.gpdk.TECH.copy(dbu=0.0005)
+    with gf.build(tech=blue):
+        parent = gf.Component()
+        instance = parent << gf.c.straight(length=2.0005)
+    placed = instance.to_component()
+    assert placed.tech is blue
+    assert placed.kcl.dbu == 0.0005
+    assert placed.dxmax == 2.0005
+    assert placed.area("WG") == pytest.approx(1.00025)
+
+
 def test_export_keeps_receiver_units(tmp_path: Path) -> None:
     blue = gf.gpdk.TECH.copy(dbu=0.0005)
     with gf.build(tech=blue):
