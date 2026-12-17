@@ -60,8 +60,7 @@ def straight_heater_meander_doped(
         return 0.002 * math.floor(value / 0.002 + 0.5)
 
     rows = len(straight_widths)
-    layer = cross_section.bands()[0][0]
-    width = cross_section.bands()[0][2] - cross_section.bands()[0][1]
+    layer, width = cross_section.layer, cross_section.width
     c = gf.Component("straight_heater_meander_doped")
 
     # gdsfactory gets the straight length from the dummy loopback's route length

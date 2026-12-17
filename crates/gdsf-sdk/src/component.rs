@@ -1255,14 +1255,14 @@ impl Component {
 
     /// Replace only the shapes contributing to a polygon region, keeping
     /// labels (even on the same layer) and child placements intact.
-    pub fn replace_region(&mut self, layer: (i16, i16), polygons: &[gdsf_types::Contours]) {
+    pub fn replace_region(&mut self, layer: (i16, i16), region: Vec<gdsf_types::Contours>) {
         self.changed();
         self.elements.retain(|element| {
             !matches!(element, Element::Boundary(_) | Element::Path(_))
                 || element_layer(element) != Some(layer)
         });
-        for polygon in polygons {
-            self.add_contours(layer, polygon.clone());
+        for geometry in region {
+            self.add_contours(layer, geometry);
         }
     }
 

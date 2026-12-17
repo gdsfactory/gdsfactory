@@ -62,8 +62,11 @@ def coupler_broadband(
     left.y = y_coupler
     bend_lb = (c << bend_component).connect("o1", left["o1"])
     bend_lt = (c << bend_component).connect("o1", left["o2"], mirror=True)
+    primary = cross_section.core_bands[0]
     for lay, w in [(layer, None)] + [
-        (band[0], (band[2] - band[1]) / 2) for band in cross_section.bands()[1:]
+        (band_layer, (high - low) / 2)
+        for index, (band_layer, low, high) in enumerate(cross_section.bands())
+        if index != primary
     ]:
         if w is None:
             top = [

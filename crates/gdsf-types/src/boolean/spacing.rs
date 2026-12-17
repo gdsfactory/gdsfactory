@@ -2,11 +2,32 @@
 //! rounds or cuts the ends of acute slots and can erase legal tips. Instead
 //! fill the span of each facing pair that is actually too close.
 
-use super::{material, operand, union_all};
+use super::{grid, union_polygons, Op};
 use crate::Contours;
-use geo::orient::Direction;
-use geo::{BooleanOps, ConvexHull, Coord, Line, MultiPoint, MultiPolygon, Orient, Point, Polygon};
-use rstar::{primitives::GeomWithData, RTree, AABB};
+use i_overlay::{
+    i_float::{float::point::FloatPoint, int::point::IntPoint},
+    i_shape::int::shape::IntShape,
+};
+use rstar::{
+    primitives::{GeomWithData, Rectangle},
+    RTree, AABB,
+};
+
+type Coord = FloatPoint<f64>;
+
+#[derive(Clone, Copy)]
+struct Line {
+    start: Coord,
+    end: Coord,
+}
+impl Line {
+    fn new(start: Coord, end: Coord) -> Self {
+        Self { start, end }
+    }
+    fn delta(self) -> Coord {
+        self.end - self.start
+    }
+}
 
 /// Fill opposing boundary spans less than `minimum` database units apart.
 /// Check again on the output grid: a patch can introduce a new nearby edge.
@@ -22,7 +43,7 @@ pub fn fix_spacing(polys: &[Contours], minimum: f64) -> Result<Vec<Contours>, &'
     for pass in 0..=MAX_PATCHES {
         // Merge into polygons with real interiors before looking for
         // edges. Material is on the left of every oriented contour.
-        let region = operand(&result, false).orient(Direction::Default);
+        let region = union_polygons(&result, false);
         let patches = gaps(&region, minimum);
         if patches.is_empty() {
             return Ok(result);
@@ -31,7 +52,10 @@ pub fn fix_spacing(polys: &[Contours], minimum: f64) -> Result<Vec<Contours>, &'
             break;
         }
         // Snap to the database grid before the next check.
-        let next = material(region.union(&union_all(&patches)), false);
+        let next = grid::material(
+            grid::overlay(grid::operand(&region), patches, Op::Or),
+            region.iter().flat_map(grid::runs),
+        );
         if next == result {
             break;
         }
@@ -40,33 +64,38 @@ pub fn fix_spacing(polys: &[Contours], minimum: f64) -> Result<Vec<Contours>, &'
     Err("fix_spacing could not resolve all facing gaps on the database grid")
 }
 
-fn gaps(region: &MultiPolygon, minimum: f64) -> Vec<Polygon> {
+fn gaps(region: &[Contours], minimum: f64) -> Vec<IntShape<i64>> {
     let edges: Vec<_> = region
         .iter()
-        .flat_map(|p| std::iter::once(p.exterior()).chain(p.interiors()))
-        .flat_map(|ring| ring.lines())
-        .filter(|e| e.start != e.end)
+        .flat_map(Contours::real_edges)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| Line::new(a.map(f64::from).into(), b.map(f64::from).into()))
         .collect();
     let index = RTree::bulk_load(
         edges
             .iter()
             .enumerate()
-            .map(|(i, e)| GeomWithData::new(*e, i))
+            .map(|(i, e)| {
+                GeomWithData::new(
+                    Rectangle::from_corners(<[f64; 2]>::from(e.start), e.end.into()),
+                    i,
+                )
+            })
             .collect(),
     );
     let mut patches = Vec::new();
-    for (i, a) in edges.into_iter().enumerate() {
-        let lo = Point::new(
+    for (i, &a) in edges.iter().enumerate() {
+        let lo = [
             a.start.x.min(a.end.x) - minimum,
             a.start.y.min(a.end.y) - minimum,
-        );
-        let hi = Point::new(
+        ];
+        let hi = [
             a.start.x.max(a.end.x) + minimum,
             a.start.y.max(a.end.y) + minimum,
-        );
+        ];
         for nearby in index.locate_in_envelope_intersecting(AABB::from_corners(lo, hi)) {
-            let b = *nearby.geom();
-            if nearby.data <= i || dot(a.delta(), b.delta()) >= 0.0 {
+            let b = edges[nearby.data];
+            if nearby.data <= i || dot(a.delta(), b.delta()) >= 0. {
                 continue;
             }
             let (Some(a), Some(b)) = (outside(a, b), outside(b, a)) else {
@@ -75,7 +104,7 @@ fn gaps(region: &MultiPolygon, minimum: f64) -> Vec<Polygon> {
             // With parallel sides the common projection can be filled
             // squarely. A diagonal end cap here would create an acute
             // notch against a nearby step and propagate down a legal slot.
-            if a.dx() * b.dy() == a.dy() * b.dx() {
+            if a.delta().cross_product(b.delta()) == 0. {
                 let left = project(b.end, a);
                 let right = project(b.start, a);
                 if left < right {
@@ -87,8 +116,8 @@ fn gaps(region: &MultiPolygon, minimum: f64) -> Vec<Polygon> {
                     // rounded projections. At exact spacing a projection
                     // error could otherwise fill the entire legal slot.
                     let v = b.start - a.start;
-                    let area = (a.dx() * v.y - a.dy() * v.x).abs();
-                    if area < minimum * a.dx().hypot(a.dy()) {
+                    let area = a.delta().cross_product(v).abs();
+                    if area < minimum * a.delta().length() {
                         patches.push(patch(p, q, r, s));
                     }
                     continue;
@@ -102,7 +131,7 @@ fn gaps(region: &MultiPolygon, minimum: f64) -> Vec<Polygon> {
     patches
 }
 
-fn patch(p: Coord, q: Coord, r: Coord, s: Coord) -> Polygon {
+fn patch(p: Coord, q: Coord, r: Coord, s: Coord) -> IntShape<i64> {
     // Overlap the material below each contact by a fraction of a dbu.
     // Coincident sloping segments otherwise round independently in the
     // overlay and leave a narrow sliver after snapping the new vertices.
@@ -110,7 +139,34 @@ fn patch(p: Coord, q: Coord, r: Coord, s: Coord) -> Polygon {
         let d = v - u;
         (u + v) * 0.5 + Coord { x: -d.y, y: d.x } * (0.25 / d.x.hypot(d.y).max(1.0))
     };
-    MultiPoint::from(vec![p, q, r, s, overlap(p, q), overlap(r, s)]).convex_hull()
+    // Monotone chain on six fixed-point vertices. Keep the sub-grid
+    // overlap through the union rather than rounding each patch first.
+    let scaled = |v: f64| {
+        (v.clamp(f64::from(i32::MIN), f64::from(i32::MAX)) * grid::UNIT as f64).round() as i64
+    };
+    let mut pts =
+        [p, q, r, s, overlap(p, q), overlap(r, s)].map(|v| IntPoint::new(scaled(v.x), scaled(v.y)));
+    pts.sort_unstable_by_key(|v| (v.x, v.y));
+    let mut hull: Vec<IntPoint<i64>> = Vec::with_capacity(7);
+    for _ in 0..2 {
+        let start = hull.len();
+        for v in pts {
+            while hull.len() >= start + 2 {
+                let a = hull[hull.len() - 2];
+                let b = hull[hull.len() - 1];
+                if i128::from(b.x - a.x) * i128::from(v.y - a.y)
+                    > i128::from(b.y - a.y) * i128::from(v.x - a.x)
+                {
+                    break;
+                }
+                hull.pop();
+            }
+            hull.push(v);
+        }
+        hull.pop();
+        pts.reverse();
+    }
+    vec![hull]
 }
 
 fn dot(a: Coord, b: Coord) -> f64 {
@@ -121,8 +177,8 @@ fn dot(a: Coord, b: Coord) -> f64 {
 /// This excludes a narrow *solid*, even when its sides are antiparallel.
 fn outside(a: Line, b: Line) -> Option<Line> {
     let normal = Coord {
-        x: b.dy(),
-        y: -b.dx(),
+        x: b.delta().y,
+        y: -b.delta().x,
     };
     let start = dot(a.start - b.start, normal);
     let end = dot(a.end - b.start, normal);

@@ -41,8 +41,27 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. `combine` normalizes each ring operand with the same non-zero fill
-  as `union_rings`, even for a single walk. A twice-wound interior is solid;
+  this. Both grid interfaces feed integer paths
+  directly to i_overlay. Each i32 DBU has 30 fractional working bits in
+  i64, independent of layer extent. The balanced non-zero union fold and
+  final overlay share that scale; grid winding uses i128. Computed cuts
+  round once to the nearest DBU, exact halves toward the lower coordinate
+  on either axis, including below zero. At a working-grid half, a lazy
+  edge index lets us check the original segments with i128 determinants
+  to distinguish a near miss from a tie. If distinct intersections have
+  coalesced and disagree, the working vertex keeps the lower tie. This
+  is not exact rational overlay. Grid operations omit snapped outlines
+  with fewer than three vertices; a collapsed shell never promotes a hole.
+  Authored coordinates, fractional unions before placement and miter
+  offsets retain their own rounding. Unrounded
+  unions and outlines use the floating interface with an i64 working grid.
+  Authored contours are checked before snapping, not normalized by union:
+  adaptive orientation detects crossings and backtracking, and holes
+  must be strictly inside the shell and mutually disjoint. Spatial indexes
+  bound the candidate searches for long rings and perforated plates.
+  `combine` normalizes each operand with the same non-zero fill as
+  `union_rings`. A single input on either side is normalized in the final
+  overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.
   Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
@@ -710,7 +729,10 @@ terminal together.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
-retains the last. Auxiliary ports use their own endpoint samples for
+retains the last. Core ports carry all bands with their retained end
+samples substituted, even for a direct sampled sweep. Unchanged values
+keep their origin; a changed face is a derived profile with no factory
+claim. Auxiliary ports use their own endpoint samples for
 both centre and width. A missing band or a sample count mismatch yields
 an empty extrusion instead of substituting a constant width.
 

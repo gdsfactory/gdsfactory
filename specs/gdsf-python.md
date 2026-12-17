@@ -161,11 +161,24 @@ sweep reports.
   but adds them straight by straight, because `route_fiber_array` pairs its
   fanned-out fibers with the routed component's ports in exactly that order —
   re-adding clockwise renumbers `grating_coupler_tree`'s grating ports away
-  from gdsfactory's.
+  from gdsfactory's. `nxn` exposes west, east, north and south in
+  construction order and `mmi` exposes the supplied input and output
+  positions in order, independently of their clockwise names. The MZI
+  and its lattice promote child ports in insertion order, including
+  heater contacts. Crossings start on the east arm, `coupler_straight`
+  exposes the lower output first, `coupler90` exposes the straight before
+  the bend, and `ring_single` exposes its east bus terminal first.
 - An electrical port on a layered stack spans the plate perpendicular to its
   side (`size[1]` for an east or west port, `size[0]` for north or south) and is
   centred on its own layer's plate, so an offset stack's ports do not all sit
   on the origin (`via_stack`/`via_stack_with_offset`, `_add_layer_ports`).
+- The first designated core supplies the body layer and port spacing of
+  `nxn`. A `route_sharp` width transition
+  with no explicit layer or profile uses the input port's layer.
+  Leading cladding bands do not take the core's place. The broadband
+  coupler and varying-width sweep shape the primary core and still draw
+  every other band. PN ring slab simplification skips designated cores,
+  not the first band.
 - For a width change, `extend_ports` with automatic tapering uses
   `add_auto_tapers` on the selected extension entrance's profile, including
   the process layer taper. Unless mismatches are explicitly allowed, a
@@ -184,9 +197,24 @@ sweep reports.
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
-- `compass` snaps its `size` and `taper` a given `width2` to the 2x grid
-  (`snap_to_grid2x`), as gdsfactory's do, so a half-dbu size or width lands on
-  an even edge.
+- `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
+  both scalar widths to that grid, but a recorded input width is already
+  physical. Taper layer and width selection uses the first designated
+  core, including automatic width transitions. The linear taper draws
+  from both port profiles in band order. The primary and other bands
+  spanning the spine resize by the same number of project grid steps;
+  side bands stay fixed. Positive offsets are right of the spine, and
+  an asymmetric input is mirrored, just as for a straight. A layer
+  override changes only the primary. Both faces retain core indices,
+  radius, domain and simplification; only an unchanged profile keeps
+  its factory origin. The electrical wrapper and other built-in taper
+  dependencies use the SDK callable.
+- A transition label selects a factory, not a physical profile. Both
+  automatic helpers pass the target stack to the resolved SDK width
+  taper, whether named or supplied directly, and check the source width
+  and far profile before placement (including widths rounded by the 2x grid).
+  `auto_taper_to_cross_section` calls custom transitions with just the
+  widths, including a project factory named `taper`.
 - `rectangle(port_type=…)` stamps the compass ports' type (a string profile
   reaches `compass`, not a post-hoc set), adds the ports only when `port_type`
   is truthy, and creates the `pad` pin only for an electrical rectangle, as
@@ -219,6 +247,13 @@ converts microns to database units and back, and holds no geometry logic:
   micron points raises before drawing. The adapter converts DBU on the
   project grid before unpacking or array coercion loses the unit tags.
   Polygon coordinates and area are read back on that same grid.
+  `add_path`, `Path` construction and append use the same typed point rule;
+  path widths are still microns. For individual points (port centers, label
+  positions, instance moves, centers, pivots and mirror lines, and path
+  moves), `kdb.Point` converts to microns on that grid. The Rust `UmPoint`
+  extractor calls the point's `_gdsf_point_um` before tuple extraction,
+  without importing the Python package. Plain pairs, including integer
+  pairs, are microns.
   DBU geometry is a builder input, not a stored sequence parameter:
   construct it inside the factory. The sequence encoder refuses DBU
   values rather than aliasing an identical tuple of micron coordinates.
@@ -248,19 +283,13 @@ converts microns to database units and back, and holds no geometry logic:
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
   morphological closing (grow, then shrink) that welds a sub-`2·distance` gap
-  and drops a sub-`distance` feature. The joins use `geo`'s limited miter;
+  and drops a sub-`distance` feature. The joins are limited miters (60° cutoff);
   gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
   a corner other than the default, and the polygon set differs from
-  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` uses
-  a morphological opening. `fix_spacing(layer, min_space)` instead fills
-  gaps between opposing edges strictly closer than the grid-rounded
-  minimum. It leaves legal geometry untouched on a local no-op, preserves
-  labels and raises `ValueError` before editing on a non-finite or negative
-  minimum or if the grid repair fails to converge. With `recursive=True`
-  the merged result is written to the parent without changing the children.
-  The check is for facing edges in the native region, not a foundry rule
-  deck; snapped intersections on sloping edges can differ by grid slivers.
-  `trim(left, bottom, right, top, flatten=False)` clips **every** layer to the box.
+  gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
+  `fix_spacing(layer, min_space)` repair narrow features and gaps.
+  The minimum is a length in microns. `trim(left, bottom,
+  right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
   excludes: the
@@ -271,6 +300,11 @@ converts microns to database units and back, and holds no geometry logic:
   of positions becomes one array reference. `fill_regions`/`exclude_regions`
   (a KLayout `Region`) are refused when non-empty, and
   `n_threads`/`tile_size`/`tile_border`/`multi` are accepted and not honored.
+- `fix_spacing` fills only opposing edge spans closer than the grid-rounded
+  minimum. It checks the snapped result and fails before mutation if the
+  minimum is invalid or the repair stalls. A local no-op leaves the source
+  elements intact. Recursive repair writes to the parent, not the children.
+  It is a geometric repair, not a foundry rule deck.
 - A layer is a 2-tuple, wherever the SDK takes one (these methods,
   a `CrossSection`'s bands, `rect`) or returns one (`bands()`). gdsfactory's
   **bare layer number** is accepted as `(number, 0)`, so a gdsfactory caller
@@ -710,6 +744,13 @@ of `((layer, datatype), min, max)` tuples — a layer pair and bounds in microns
 that every extrusion of the profile applies to a band it names no tolerance
 for; a band index out of range raises `ValueError`, and a zero tolerance is
 dropped.
+
+`core` returns the first designated band (the one supplying `layer` and
+`width`), `cores` all designated bands, and `auxiliary_bands` all remaining
+bands, including cladding. The two lists preserve profile order and select
+by index, not layer or tuple equality. Both use the same micron tuples as
+`bands()`, including on a port's frozen `cross_section`.
+
 `name` (settable), `bands()`, `core_bands`, `radius_min` (microns, on
 the grid), `simplify`, and `port_reference()` — the kind-tagged reference a port on the
 profile names: its factory reference, or the built-in from its main core band.
@@ -723,11 +764,25 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
+
+Scalar widths (`rect`, `strip`, port construction, width overrides and
+width-function samples) snap directly to the nearest even number of
+project DBU, ties up. Offsets snap to whole DBU. On a 1 nm grid 500.6 nm
+becomes 500 nm and 501 nm becomes 502 nm. A width override about a
+half-grid midpoint uses the lower grid line. An inferred `route_sharp`
+requests centred widths. Explicit band bounds and edge samples instead
+snap each edge to one DBU; imported profiles and copied ports keep their
+actual apertures. Extrusion does not resize them. Thus a manual component
+such as `nxn` and a straight built from its port agree even for odd spans.
+
 Path width and offset functions are sampled by fractional distance along
 the input polyline. The low-level `band_offsets` maps a band to two edge
 sequences in microns; an invalid index or a length other than the input
 point count raises `ValueError` before drawing. Consecutive points that
-snap together do not turn a varying band into a constant one.
+snap together do not turn a varying band into a constant one. The
+native sweep derives each port profile from those same end samples for
+both direct calls and Path functions; Python does not synthesize a second
+description of the faces.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`
@@ -2151,6 +2206,28 @@ dropped whole; otherwise the halo is cut out of them. Without `flatten`, the
 shapes of child cells are kept. `get_polygons` drops `smooth` with a
 `GdsfDivergenceWarning`: there is no smoothing primitive.
 
+Path and component transitions pair all cores in profile order. Only
+auxiliary bands pair by layer and occurrence. Unmatched bands are skipped;
+a spare core never consumes a same-layer auxiliary. Default path port
+names count input cores first, then auxiliaries, reserving the numbers
+of skipped bands. Explicit port maps and section pairs use the original
+band indices. `taper_cross_section` preserves all cores and remaps their
+indices when excluding layers. The doped meander measures loopbacks
+using the profile's scalar layer and width.
+
+A component transition keeps its endpoint profiles on the path spine.
+A path transition instead places a port on each selected strip. For
+a core whose sampled span matches the endpoint, its whole profile moves
+into the port frame. All bands translate together, and the selected core
+trades places with the first designated core (including simplification
+tolerances) so scalar layer and width name that strip. The port origin
+for an odd multiband core uses the lower middle grid line: translating
+by half a DBU would move the other edges off grid. An isolated strip
+keeps its measured midpoint. Auxiliary ports and changed sampled spans
+report just the measured strip. Both APIs mirror an asymmetric input
+according to the profile at that port, so a straight connected by its
+start continues the bands on the same side.
+
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
 `register_cross_section`, which gdsfactory 9.51 does not read either.
@@ -2505,9 +2582,20 @@ namespace stubs `gf.kf` and `gf.kdb` raise a `MigrationError` for every name
 except the **simple klayout value types** `gf.kdb` provides as a compatibility
 tier:
 `Box`/`DBox`, `Trans`/`DTrans`, `Point`/`DPoint` and `Polygon`/`DPolygon`
-return lightweight values (unit-tagged tuple or list subclasses for geometry;
-`Trans`/`DTrans` are the extension `Trans`), while the engine types (`Region`,
-`Layout`, `Path`, …) still raise. The refused kfactory class stubs keep
+return lightweight values, while the engine types (`Region`, `Layout`, `Path`,
+…) still raise. Geometry is tuple- or list-compatible; boxes order their
+corners. `Trans` and `DTrans` are distinct from native `Instance.dtrans`.
+Their `angle` counts counterclockwise quarter turns modulo four, `rot`
+includes the mirror bit, and `disp` stores integer DBU or floating-point
+microns respectively. Two positional numbers select translation for
+`Trans` unless the second is a boolean. For `DTrans` two integers select
+rotation and reflection, and doubles select translation. Explicit `x=` and
+`y=` always translate. Applying a simple transform to a matching point
+or to `Path` mirrors about x, rotates, then translates. Path tangents
+follow the same linear transform. Native placement angles remain degrees
+and native displacements remain microns.
+
+The refused kfactory class stubs keep
 gdsfactory's identities: `gf.Pin`, `gf.DPin`, `gf.kf.DPin` and
 `gdsfactory.typings.Pin` are one object (kfactory's `DPin`), and `gf.kf.Pin`
 (kfactory's integer `Pin`) is a separate one;

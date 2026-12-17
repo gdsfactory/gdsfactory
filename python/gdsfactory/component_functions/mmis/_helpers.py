@@ -37,13 +37,17 @@ def _mmi(
         width2=width_taper,
         cross_section=cross_section,
     )
-    west = [(c << tip).move((-length_taper, y)) for y in sorted(ins)]
-    east = [
-        (c << tip).rotate(180).move((length_mmi + length_taper, y))
-        for y in sorted(outs, reverse=True)
+    # Keep clockwise taper placement and names, but expose the ports in
+    # the supplied position order, even when those heights are unsorted.
+    west = sorted(range(len(ins)), key=ins.__getitem__)
+    east = sorted(range(len(outs)), key=outs.__getitem__, reverse=True)
+    tips = [(c << tip).move((-length_taper, ins[i])) for i in west]
+    tips += [
+        (c << tip).rotate(180).move((length_mmi + length_taper, outs[i])) for i in east
     ]
-    for index, ref in enumerate(west + east):
-        c.add_port(f"o{index + 1}", port=ref["o1"])
+    positions = west + [len(ins) + i for i in east]
+    for index in sorted(range(len(tips)), key=positions.__getitem__):
+        c.add_port(f"o{index + 1}", port=tips[index]["o1"])
     # gdsfactory flattens here, so the netlist records no instances.
     c.flatten()
     return c
