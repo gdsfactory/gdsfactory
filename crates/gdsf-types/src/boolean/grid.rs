@@ -15,7 +15,7 @@ use i_overlay::{
 
 // i_overlay reserves a sign bit and a bit for coordinate differences.
 // 32 signed input bits + 30 fractional bits fit with a further bit to spare.
-const UNIT: i64 = 1 << 30;
+pub(super) const UNIT: i64 = 1 << 30;
 
 fn input(r: Contour<'_>, exterior: bool) -> IntContour<i64> {
     let mut points = r.points();
@@ -32,13 +32,70 @@ fn input(r: Contour<'_>, exterior: bool) -> IntContour<i64> {
     path
 }
 
+/// Resolve the signed contours of one offset owner. Preserve the path
+/// direction: an inverted inset must disappear, not become a new island.
+pub(super) fn positive(paths: &[Ring]) -> IntShapes<i64> {
+    let mut overlay = Overlay::new_custom(
+        paths.iter().map(Vec::len).sum(),
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
+    for path in paths {
+        overlay.add_path_iter(
+            path.iter()
+                .map(|&[x, y]| IntPoint::new(i64::from(x) * UNIT, i64::from(y) * UNIT)),
+            i_overlay::core::overlay::ShapeType::Subject,
+        );
+    }
+    overlay.overlay(OverlayRule::Subject, FillRule::Positive)
+}
+
 fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShapes<i64> {
     Overlay::from_subj_and_clip_custom(a, b, IntOverlayOptions::ogc(), Default::default())
         .overlay(rule, FillRule::NonZero)
 }
 
-pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+pub(crate) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
+}
+
+/// Sweep a square along each boundary, including the edges of holes.
+/// Subtract the swept bands to erode, then add the new bands to dilate.
+/// All boxes have the same winding, so one NonZero clip per pass suffices.
+/// No floating conversion: opposite sides that meet must cancel exactly
+/// even when a distant shape changes the bounds of the layout.
+pub(super) fn open_square(shapes: IntShapes<i64>, minimum: f64) -> IntShapes<i64> {
+    if minimum <= 1.0 || shapes.is_empty() {
+        return shapes;
+    }
+    // Clip bands to the DBU domain. Erosion cannot add material, and
+    // dilation of its result stays within the original region.
+    let lo = i64::from(i32::MIN) * UNIT;
+    let hi = i64::from(i32::MAX) * UNIT;
+    let radius = ((minimum - 1.) * (UNIT / 2) as f64).round() as i64;
+    if radius >= hi - lo {
+        return Vec::new();
+    }
+    let sweep = |region: &IntShapes<i64>, rule| {
+        let mut bands = Vec::new();
+        for ring in region.iter().flatten() {
+            for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                let left = (a.x.min(b.x) - radius).max(lo);
+                let right = (a.x.max(b.x) + radius).min(hi);
+                let bottom = (a.y.min(b.y) - radius).max(lo);
+                let top = (a.y.max(b.y) + radius).min(hi);
+                bands.push(vec![vec![
+                    IntPoint::new(left, bottom),
+                    IntPoint::new(right, bottom),
+                    IntPoint::new(right, top),
+                    IntPoint::new(left, top),
+                ]]);
+            }
+        }
+        apply(region, &bands, rule)
+    };
+    let core = sweep(&shapes, OverlayRule::Difference);
+    sweep(&core, OverlayRule::Union)
 }
 
 pub(super) fn rings(rings: &[Ring]) -> IntShapes<i64> {
@@ -70,7 +127,7 @@ pub(super) fn snapped_parts(g: &Contours) -> Vec<Contours> {
     material(snapped(g), runs(g))
 }
 
-pub(super) fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>) -> IntShapes<i64> {
+pub(crate) fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>) -> IntShapes<i64> {
     let mut shapes = Vec::new();
     for g in polys {
         if g.exterior().xy.len() < 6 {
@@ -96,11 +153,6 @@ pub(super) fn overlay(a: IntShapes<i64>, b: IntShapes<i64>, op: Op) -> IntShapes
         Op::Not => OverlayRule::Difference,
         Op::Xor => OverlayRule::Xor,
         Op::Or => OverlayRule::Union,
-        // Unlike a clip, selection needs both complete, normalized
-        // regions before testing contact and connected components.
-        Op::Select { relation, invert } => {
-            return super::select::select(union(&a), union(&b), relation, invert)
-        }
     };
     // The final overlay has a separate non-zero winding counter for each
     // side. A lone walk is normalized there, even if it crosses itself.
@@ -121,11 +173,11 @@ fn snap(v: i64) -> i32 {
     i32::try_from((v + UNIT / 2 - 1).div_euclid(UNIT)).expect("intersection outside input range")
 }
 
-pub(super) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
+pub(crate) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
     g.contours().map(|r| r.xy.as_chunks::<2>().0)
 }
 
-pub(super) fn material<'a>(
+pub(crate) fn material<'a>(
     region: IntShapes<i64>,
     mut sources: impl Iterator<Item = &'a [[i32; 2]]>,
 ) -> Vec<Contours> {

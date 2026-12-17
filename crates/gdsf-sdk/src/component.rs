@@ -1242,6 +1242,15 @@ impl Component {
         component
     }
 
+    /// Clip text by its insertion point, including text-only layers.
+    pub(crate) fn clip_labels(&mut self, min: [i32; 2], max: [i32; 2]) {
+        self.changed();
+        self.elements.retain(|element| match element {
+            Element::Text(text) => (0..2).all(|i| (min[i]..=max[i]).contains(&text.origin[i])),
+            _ => true,
+        });
+    }
+
     /// Drop every element on one of `layers`.
     ///
     pub fn remove_layers(&mut self, layers: &[(i16, i16)]) {
@@ -1251,6 +1260,19 @@ impl Component {
         self.changed();
         self.elements
             .retain(|element| element_layer(element).is_none_or(|layer| !layers.contains(&layer)));
+    }
+
+    /// Replace only the shapes contributing to a polygon region, keeping
+    /// labels (even on the same layer) and child placements intact.
+    pub fn replace_region(&mut self, layer: (i16, i16), region: Vec<gdsf_types::Contours>) {
+        self.changed();
+        self.elements.retain(|element| {
+            !matches!(element, Element::Boundary(_) | Element::Path(_))
+                || element_layer(element) != Some(layer)
+        });
+        for geometry in region {
+            self.add_contours(layer, geometry);
+        }
     }
 
     /// Move every element on a mapped layer to the layer it maps to.

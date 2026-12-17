@@ -1,10 +1,8 @@
 //! Whole-island filters. Neither clipping nor a positive-area test can
 //! distinguish disjoint islands from a contact at just one corner.
 
-use i_overlay::{
-    core::relate::IntRelate,
-    i_shape::int::shape::{IntShape, IntShapes},
-};
+use crate::{boolean::grid, Contours};
+use i_overlay::{core::relate::IntRelate, i_shape::int::shape::IntShape};
 use rstar::{
     primitives::{GeomWithData, Rectangle},
     RTree, AABB,
@@ -42,14 +40,19 @@ fn index(polygons: &[IntShape<i64>]) -> Index {
     )
 }
 
-/// Both operands arrive normalized. A bridged walk already has real
-/// interiors; the serialization slit cannot create a false contact.
-pub(super) fn select(
-    subjects: IntShapes<i64>,
-    mask: IntShapes<i64>,
+/// Return complete connected islands of `source` matching a spatial
+/// relation to `mask`. Inversion applies to each island as a whole.
+#[must_use]
+pub fn select_polygons(
+    source: &[Contours],
+    mask: &[Contours],
     relation: Relation,
     invert: bool,
-) -> IntShapes<i64> {
+) -> Vec<Contours> {
+    // Normalize independently: a retraced bridge is not a contact and
+    // abutting mask polygons can jointly cover a single source polygon.
+    let subjects = grid::union(&grid::operand(source));
+    let mask = grid::union(&grid::operand(mask));
     let masks = index(&mask);
     let neighbors = index(&subjects);
     let mut seen = vec![false; subjects.len()];
@@ -97,29 +100,26 @@ pub(super) fn select(
             selected[i] = matches != invert;
         }
     }
-    // Keep the overlay order independent of the spatial index traversal.
-    subjects
+    // The mask cannot contribute a vertex. Use only source edges when
+    // resolving half-grid ties, independent of the mask and index order.
+    let kept = subjects
         .into_iter()
         .zip(selected)
         .filter_map(|(p, keep)| keep.then_some(p))
-        .collect()
+        .collect();
+    grid::material(kept, source.iter().flat_map(grid::runs))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{combine, Op};
     use super::*;
 
     #[test]
     fn crossing_strips_overlap_without_a_vertex_inside() {
-        let a = vec![[0, 4], [10, 4], [10, 6], [0, 6]];
-        let b = vec![[4, 0], [6, 0], [6, 10], [4, 10]];
-        let op = Op::Select {
-            relation: Relation::Overlapping,
-            invert: false,
-        };
-        let picked = combine(&[a], &[b], op);
+        let a = Contours::from_grid([[[0, 4], [10, 4], [10, 6], [0, 6], [0, 4]]]);
+        let b = Contours::from_grid([[[4, 0], [6, 0], [6, 10], [4, 10], [4, 0]]]);
+        let picked = select_polygons(&[a], &[b], Relation::Overlapping, false);
         assert_eq!(picked.len(), 1);
-        assert!(picked[0].contains(&[10, 6]));
+        assert_eq!(picked[0].twice_area().abs(), 40);
     }
 }

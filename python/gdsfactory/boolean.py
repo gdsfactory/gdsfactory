@@ -11,10 +11,8 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from gdsfactory._gdsf import Component
-    from gdsfactory.component import Instance
 
-
-from gdsfactory._gdsf import boolean
+from gdsfactory._gdsf import Instance, boolean
 from gdsfactory._migration import mirrors
 
 __all__ = ["boolean", "get_ref_shapes"]
@@ -63,8 +61,13 @@ def get_ref_shapes(
         len(get_ref_shapes(c, (1, 0)))
         ```
     """
+    import numpy as np
+
     from gdsfactory.pdk import get_layer_tuple
 
-    layer = tuple(get_layer_tuple(layer_index))
-    source = ref.cell if hasattr(ref, "cell") else ref
-    return [polygon for polygon in source.polygons(layer)]
+    layer = get_layer_tuple(layer_index)
+    source = ref.to_component() if isinstance(ref, Instance) else ref
+    return [
+        np.asarray(polygon, dtype=np.float64)
+        for polygon in source.get_polygons_points(layer=layer)
+    ]

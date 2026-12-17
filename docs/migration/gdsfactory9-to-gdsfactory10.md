@@ -229,9 +229,9 @@ around them.
   every reference given an explicit `name=`. gdsfactory9 labels only
   `from_yaml` instances. Leave `name=` unset if a cell must match gdsfactory9
   byte for byte. [Details](divergences/instance-labels.md)
-- **Region offsets** (`offset`, `over_under`, `fix_width`) use a miter join.
-  Orthogonal geometry is identical; a corner sharper than 60° can differ by a
-  small area. A non-default `corner_mode` warns. [Details](divergences/region-joins.md)
+- **Region offsets** (`offset`, `over_under`) honor all six corner modes.
+  Intersections and grid rounding can still differ. `fix_width` uses a
+  separate limited miter. [Details](divergences/region-joins.md)
 - **`gf.show`** streams GDS to KLayout, not OASIS. Pass `file_format="oas"` for
   the old behaviour. [Details](divergences/show-format.md)
 - **Individual cells** may differ by database-unit rounding slivers, labels or a

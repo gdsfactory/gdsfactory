@@ -1090,9 +1090,8 @@ impl Component {
 
     /// gdsfactory's `Component.offset`: grow (`distance` > 0, microns) or
     /// shrink (`distance` < 0) the regions on `layer`, rebaking the layer to
-    /// one region set. The joins are **limited miters**. Acute corners can
-    /// differ from gdsfactory9 by slivers. A non-default `corner_mode` warns
-    /// and still uses the same join.
+    /// one region set. Modes 0 to 5 limit the extension of each corner,
+    /// from bevel (0) to long miter (5). Mode 2 keeps right angles square.
     ///
     #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = false))]
     fn offset(
@@ -1105,21 +1104,28 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        warn_ignored_corner_mode(py, corner_mode)?;
-        if flatten {
-            self.inner = flatten_copy(py, &self.inner, true)?;
-        }
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
-        let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, dbu, 0.0, true);
+        let flat = flatten
+            .then(|| flatten_copy(py, &self.inner, true))
+            .transpose()?;
+        let rings = match &flat {
+            Some(c) => gdsf_sdk::boolean::polygons_on(c, key),
+            None => region_rings(py, self, key, recursive)?,
+        };
+        let sized = gdsf_sdk::gdsf_types::boolean::sized(&rings, dbu, corner_mode)
+            .map_err(PyValueError::new_err)?;
+        if let Some(component) = flat {
+            self.inner = component;
+        }
+        write_region(self, key, sized, true);
         Ok(())
     }
 
     /// gdsfactory's `Component.over_under`: the morphological **closing** of
     /// the regions on `layer` — grow by `distance` (microns), then shrink by it,
-    /// which welds a gap narrower than the distance and drops a feature
-    /// narrower than it.
+    /// with the same corner mode on both passes. This can weld a gap
+    /// up to twice the distance.
     ///
     #[pyo3(signature = (layer, distance = 0.001, remove_old_layer = true, corner_mode = 2, recursive = false))]
     fn over_under(
@@ -1131,20 +1137,22 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        use gdsf_sdk::gdsf_types::boolean::sized;
         self.require_editable()?;
-        warn_ignored_corner_mode(py, corner_mode)?;
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, dbu, -dbu, remove_old_layer);
+        let closed = sized(&rings, dbu, corner_mode)
+            .and_then(|grown| sized(&grown, -dbu, corner_mode))
+            .map_err(PyValueError::new_err)?;
+        write_region(self, key, closed, remove_old_layer);
         Ok(())
     }
 
     /// gdsfactory's `Component.fix_width`: drop features narrower than
-    /// `min_width` (microns) by a morphological **opening** — erode by half the
-    /// width, then dilate by it — rebaking the layer. Each
-    /// half-distance moves one edge, so a feature narrower than `min_width`
-    /// closes and disappears.
+    /// `min_width` (microns) by a morphological **opening**. Orthogonal
+    /// regions use an inclusive grid width. Erosion and dilation share
+    /// their intermediate geometry without rounding it to the grid.
     ///
     #[pyo3(signature = (layer, min_width, recursive = false))]
     fn fix_width(
@@ -1156,16 +1164,23 @@ impl Component {
     ) -> PyResult<()> {
         self.require_editable()?;
         let key = resolve_layer(py, layer)?;
-        let half = Session::to_dbu(min_width) / 2.0;
+        if !min_width.is_finite() || min_width < 0.0 {
+            return Err(PyValueError::new_err(
+                "min_width must be finite and non-negative",
+            ));
+        }
+        let minimum = Session::to_dbu(min_width);
+        if minimum == 0.0 {
+            return Ok(());
+        }
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, -half, half, true);
+        let repaired = gdsf_sdk::boolean::fix_width_polygons(&rings, minimum);
+        self.inner.replace_region(key, repaired);
         Ok(())
     }
 
-    /// gdsfactory's `Component.fix_spacing`: close gaps narrower than
-    /// `min_space` (microns) by a morphological **closing** — dilate by half the
-    /// space, then erode by it — rebaking the layer, which is
-    /// `over_under`'s arithmetic with a spacing's name.
+    /// Fill gaps between facing edges strictly closer than `min_space`
+    /// (microns). Check the snapped result before replacing any geometry.
     ///
     #[pyo3(signature = (layer, min_space, recursive = false))]
     fn fix_spacing(
@@ -1177,9 +1192,18 @@ impl Component {
     ) -> PyResult<()> {
         self.require_editable()?;
         let key = resolve_layer(py, layer)?;
-        let half = Session::to_dbu(min_space) / 2.0;
+        if !min_space.is_finite() || min_space < 0.0 {
+            return Err(PyValueError::new_err(
+                "min_space must be finite and non-negative",
+            ));
+        }
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, half, -half, true);
+        let repaired =
+            gdsf_sdk::gdsf_types::boolean::fix_spacing(&rings, Session::to_dbu(min_space))
+                .map_err(PyValueError::new_err)?;
+        if recursive || repaired != rings {
+            self.inner.replace_region(key, repaired);
+        }
         Ok(())
     }
 
@@ -1200,10 +1224,12 @@ impl Component {
         self.require_editable()?;
         let min = [Session::to_dbu(left) as i32, Session::to_dbu(bottom) as i32];
         let max = [Session::to_dbu(right) as i32, Session::to_dbu(top) as i32];
-        gdsf_sdk::boolean::clip(&mut self.inner, min, max);
+        // clip reads local shapes only. Bake placements before clipping
+        // so geometry outside the box cannot reappear from a child.
         if flatten {
             self.inner = flatten_copy(py, &self.inner, true)?;
         }
+        gdsf_sdk::boolean::clip(&mut self.inner, min, max);
         Ok(())
     }
 
@@ -5387,9 +5413,7 @@ fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
 /// gdsfactory's `boolean(a, b, operation="not", layer=…, layer1=…,
 /// layer2=…)`: the boundaries of `a` on `layer1` (all layers when absent)
 /// combined with those of `b` on `layer2` (the same layer when absent), written
-/// on `layer` (the result's own layer when absent). Use `not`, `and`, `or`, `xor`
-/// for overlays; `interacting`, `overlapping`, `inside` or their `not_` inverses
-/// to keep whole islands of `a` by contact, shared area or full coverage.
+/// on `layer` (the result's own layer when absent). Operations: not, and, or, xor.
 ///
 #[pyfunction]
 #[pyo3(signature = (a, b, operation = "not", layer = None, layer1 = None, layer2 = None))]
@@ -5401,20 +5425,8 @@ fn boolean(
     layer1: Option<Layer>,
     layer2: Option<Layer>,
 ) -> PyResult<Component> {
-    use gdsf_sdk::gdsf_types::boolean::{Op, Relation};
+    use gdsf_sdk::boolean::Op;
     let op = match operation {
-        "interacting" | "not_interacting" => Op::Select {
-            relation: Relation::Interacting,
-            invert: operation.starts_with("not_"),
-        },
-        "overlapping" | "not_overlapping" => Op::Select {
-            relation: Relation::Overlapping,
-            invert: operation.starts_with("not_"),
-        },
-        "inside" | "not_inside" => Op::Select {
-            relation: Relation::Inside,
-            invert: operation.starts_with("not_"),
-        },
         "not" => Op::Not,
         "and" => Op::And,
         "or" => Op::Or,
@@ -5425,8 +5437,8 @@ fn boolean(
             )));
         }
     };
-    let a = boolean_operand(a)?;
-    let b = boolean_operand(b)?;
+    let a = geometry_operand(a, "boolean")?;
+    let b = geometry_operand(b, "boolean")?;
     let result = gdsf_sdk::boolean::combine_components(
         &a,
         &b,
@@ -5444,16 +5456,52 @@ fn boolean(
     })
 }
 
-/// An operand of `gdsfactory.boolean`: a `Component`, or an `Instance` resolved to its
-/// transformed flat geometry.
-///
-fn boolean_operand(operand: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::Component> {
+/// Return whole merged islands of a matching a spatial relation to b.
+/// "overlapping" requires shared area, "interacting" includes edge or point
+/// contact, and "inside" requires full coverage, including equal boundaries.
+/// Point-connected shapes form one island. invert keeps nonmatching islands.
+/// layer1 and layer2 select source and mask layers; layer remaps the output.
+#[pyfunction]
+#[pyo3(signature = (a, b, relation = "overlapping", layer = None, layer1 = None, layer2 = None, invert = false))]
+fn select(
+    a: &Bound<'_, PyAny>,
+    b: &Bound<'_, PyAny>,
+    relation: &str,
+    layer: Option<Layer>,
+    layer1: Option<Layer>,
+    layer2: Option<Layer>,
+    invert: bool,
+) -> PyResult<Component> {
+    use gdsf_sdk::boolean::Relation;
+    let relation = match relation {
+        "interacting" => Relation::Interacting,
+        "overlapping" => Relation::Overlapping,
+        "inside" => Relation::Inside,
+        other => return Err(PyValueError::new_err(format!(
+            "gdsfactory.select: unknown relation {other:?}; expected 'overlapping', 'interacting' or 'inside'"
+        ))),
+    };
+    let a = geometry_operand(a, "select")?;
+    let b = geometry_operand(b, "select")?;
+    Ok(Component::from_inner(gdsf_sdk::boolean::select_components(
+        &a,
+        &b,
+        relation,
+        layer1.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer2.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer.map(|Layer(layer, datatype)| (layer, datatype)),
+        invert,
+    )))
+}
+
+/// Resolve both selection and Boolean operands in placed coordinates.
+fn geometry_operand(operand: &Bound<'_, PyAny>, function: &str) -> PyResult<gdsf_sdk::Component> {
     if let Ok(component) = operand.extract::<PyRef<'_, Component>>() {
         let inner = component.inner.clone();
         if inner.instances().is_empty() {
             return Ok(inner);
         }
-        // `boolean` reads a component's own boundaries, so a component that
+        // Both operations read local boundaries, so a component that
         // places children is flattened first, as gdsfactory9 recurses
         // (`begin_shapes_rec`). A reference that cannot be resolved is
         // a **hard error**: a placement is either a declared/stored cell or an
@@ -5466,9 +5514,9 @@ fn boolean_operand(operand: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::Component> 
         let borrowed = component.bind(py).borrow();
         return Ok(borrowed.inner.clone());
     }
-    Err(PyTypeError::new_err(
-        "gdsfactory.boolean: an operand must be a Component or an Instance",
-    ))
+    Err(PyTypeError::new_err(format!(
+        "gdsfactory.{function}: an operand must be a Component or an Instance"
+    )))
 }
 
 /// `component` flattened for a `boolean` operand: from the running build and the
@@ -7811,12 +7859,21 @@ fn rebake_region(
     if inward != 0.0 {
         buffered = gdsf_sdk::boolean::buffer_polygons(&buffered, inward);
     }
-    let inner = &mut component.inner;
+    write_region(component, layer, buffered, replace);
+}
+
+fn write_region(
+    component: &mut Component,
+    layer: (i16, i16),
+    buffered: Vec<gdsf_sdk::boolean::Contours>,
+    replace: bool,
+) {
     if replace {
-        inner.remove_layers(&[layer]);
-    }
-    for ring in buffered {
-        inner.add_contours(layer, ring);
+        component.inner.replace_region(layer, buffered);
+    } else {
+        for ring in buffered {
+            component.inner.add_contours(layer, ring);
+        }
     }
 }
 
@@ -7968,18 +8025,6 @@ fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
                 .map_or_else(|_| "?".to_owned(), |n| n.to_string())
         )))
     }
-}
-
-/// Only the default limited miter is implemented.
-fn warn_ignored_corner_mode(py: Python<'_>, corner_mode: u8) -> PyResult<()> {
-    if corner_mode == 2 {
-        return Ok(());
-    }
-    let message = format!(
-        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with limited miter joins"
-    );
-    py.import("warnings")?.call_method1("warn", (message,))?;
-    Ok(())
 }
 
 /// Resolve a layer name through the PDK, or take a literal (layer, datatype).
@@ -9435,6 +9480,8 @@ mod _gdsf {
     use super::render_component;
     #[pymodule_export]
     use super::render_png;
+    #[pymodule_export]
+    use super::select;
     #[pymodule_export]
     use super::set_grid;
     #[pymodule_export]

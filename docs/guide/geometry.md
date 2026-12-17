@@ -126,23 +126,40 @@ ring = gf.boolean(outer, inner, operation="not", layer=(2, 0))
 ring.plot()
 ```
 
-Use `not`, `and`, `or` or `xor` to cut or combine shapes. To keep **whole
-shapes** instead, use `interacting` for any contact (even a corner),
-`overlapping` for shared area or `inside` for complete coverage. Prefix any
-of these three with `not_` to keep the other shapes. Touching shapes on
-the first layer form one island, selected or rejected together.
+The Boolean `operation` is one of `not`, `and`, `or` or `xor`.
 
-Here a thin frame touches two pads but overlaps only one. Both selected
-pads keep their original size.
+## Select whole islands
+
+Use `gf.boolean(a, b, "and")` to cut shapes to a mask. Use `gf.select(a, b)`
+to keep the **entire** islands that overlap the mask. Both return a new
+component in placed coordinates. Selection groups source shapes that touch
+on the same layer, even at a single corner, before testing the mask.
+
+- `relation="overlapping"` (default) requires shared area.
+- `relation="interacting"` also counts edge or point contact.
+- `relation="inside"` requires the whole island to be covered. Coincident
+  boundaries count.
+
+Use `invert=True` to keep the islands that fail the test. This does not
+subtract the mask or cut the islands.
+
+Here a mask covers half the first pad, touches the second pad along an
+edge, and misses the third. Each pad has area 4 µm².
 
 ```gdsf
 pads = gf.Component()
 for x in (0, 4, 8):
     pads.add_rectangle((1, 0), x, 0, x + 2, 2)
-frame = gf.Component()
-frame.add_rectangle((2, 0), 1, 0, 4, 2)
-picked = gf.boolean(pads, frame, "interacting", layer1=(1, 0), layer2=(2, 0))
+mask = gf.Component()
+mask.add_rectangle((2, 0), 1, 0, 4, 2)
+layers = {"layer1": (1, 0), "layer2": (2, 0)}
+clipped = gf.boolean(pads, mask, "and", **layers)
+assert clipped.area((1, 0)) == 2
+assert gf.select(pads, mask, **layers).area((1, 0)) == 4
+picked = gf.select(pads, mask, relation="interacting", **layers)
 assert picked.area((1, 0)) == 8
+rest = gf.select(pads, mask, relation="interacting", invert=True, **layers)
+assert rest.area((1, 0)) == 4
 picked.plot()
 ```
 

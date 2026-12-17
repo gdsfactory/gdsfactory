@@ -13,7 +13,8 @@ use crate::Component;
 
 pub use gdsf_types::boolean::{buffer, combine, merge_elements, union_rings, Layer, Op, Ring};
 pub use gdsf_types::{
-    boolean::{buffer_polygons, combine_polygons, union_polygons},
+    boolean::{buffer_polygons, combine_polygons, fix_width_polygons, union_polygons},
+    select::{select_polygons, Relation},
     Contours,
 };
 
@@ -67,16 +68,14 @@ pub fn clip(component: &mut Component, min: [i32; 2], max: [i32; 2]) {
             .flatten()
             .collect::<Vec<_>>(),
     );
+    component.clip_labels(min, max);
     let layers: Vec<Layer> = polygons_by_layer(component, None).into_keys().collect();
     for key in layers {
         let rings = polygons_by_layer(component, Some(key))
             .remove(&key)
             .unwrap_or_default();
         let clipped = combine_polygons(&rings, std::slice::from_ref(&clip_box), Op::And);
-        component.remove_layers(&[key]);
-        for ring in clipped {
-            component.add_contours(key, ring);
-        }
+        component.replace_region(key, clipped);
     }
 }
 
@@ -105,15 +104,22 @@ pub fn combine_components(
     layer: Option<Layer>,
 ) -> Component {
     let a_rings = polygons_by_layer(a, layer1);
-    let b_rings = polygons_by_layer(b, layer2);
+    let b_rings = polygons_by_layer(b, layer2.or(layer1));
     let mut result = Component::new("boolean");
-    let mut keys: Vec<Layer> = a_rings.keys().copied().collect();
-    if matches!(op, Op::Or | Op::Xor) {
-        for key in b_rings.keys() {
-            if !a_rings.contains_key(key) {
-                keys.push(*key);
-            }
-        }
+    // Each key identifies a left-hand layer to evaluate. A selected right
+    // layer supplies its operand, not a second operation of its own: union
+    // would duplicate it, and XOR would put the intersection back.
+    let mut keys = match layer1 {
+        Some(key) => vec![key],
+        None => a_rings.keys().copied().collect(),
+    };
+    if layer1.is_none() && (layer2.is_none() || keys.is_empty()) && matches!(op, Op::Or | Op::Xor) {
+        keys.extend(
+            b_rings
+                .keys()
+                .filter(|key| !a_rings.contains_key(key))
+                .copied(),
+        );
     }
     for key in keys {
         let empty = Vec::new();
@@ -122,6 +128,32 @@ pub fn combine_components(
         let b_polys = b_rings.get(&b_key).unwrap_or(&empty);
         for ring in combine_polygons(a_polys, b_polys, op) {
             result.add_contours(layer.unwrap_or(key), ring);
+        }
+    }
+    result
+}
+
+/// Select whole source islands on each layer, without clipping them to the mask.
+/// As in `combine_components`, a fixed right layer overrides same-layer pairing.
+#[must_use]
+pub fn select_components(
+    source: &Component,
+    mask: &Component,
+    relation: Relation,
+    layer1: Option<Layer>,
+    layer2: Option<Layer>,
+    layer: Option<Layer>,
+    invert: bool,
+) -> Component {
+    let masks = polygons_by_layer(mask, layer2.or(layer1));
+    let mut result = Component::new("select");
+    // Only the source can contribute geometry, even under inversion.
+    for (key, polygons) in polygons_by_layer(source, layer1) {
+        let against = masks
+            .get(&layer2.unwrap_or(key))
+            .map_or(&[][..], Vec::as_slice);
+        for island in select_polygons(&polygons, against, relation, invert) {
+            result.add_contours(layer.unwrap_or(key), island);
         }
     }
     result
@@ -205,6 +237,40 @@ mod tests {
             }
         }
         total
+    }
+
+    #[test]
+    fn selected_layers_are_paired_only_once() {
+        let mut a = Component::new("a");
+        let mut b = Component::new("b");
+        let left = (10, 1);
+        let right = (20, 2);
+        a.add_rectangle(left, [0, 0], [10, 10]);
+        b.add_rectangle(right, [5, 0], [15, 10]);
+        for (op, expected) in [(Op::Or, 150), (Op::Xor, 100), (Op::Not, 50), (Op::And, 50)] {
+            let result = combine_components(&a, &b, op, Some(left), Some(right), None);
+            assert_eq!(area(&result), expected, "{op:?}");
+            assert!(polygons_on(&result, right).is_empty());
+        }
+        // Without selectors the two source layers remain independent.
+        assert_eq!(
+            area(&combine_components(&a, &b, Op::Xor, None, None, None)),
+            200
+        );
+    }
+
+    #[test]
+    fn an_empty_selected_layer_does_not_change_the_destination() {
+        let a = Component::new("a");
+        let mut b = Component::new("b");
+        b.add_rectangle((2, 0), [0, 0], [10, 10]);
+        for op in [Op::Or, Op::Xor] {
+            let result = combine_components(&a, &b, op, Some((1, 0)), Some((2, 0)), None);
+            assert_eq!(polygons_on(&result, (1, 0)).len(), 1);
+            assert_eq!(area(&result), 100);
+            let same = combine_components(&a, &b, op, Some((1, 0)), None, None);
+            assert!(same.elements().is_empty());
+        }
     }
 
     #[test]
