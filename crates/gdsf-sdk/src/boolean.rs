@@ -1,4 +1,4 @@
-//! Polygon booleans over the `geo` crate.
+//! Component booleans over the native gdsf-types contour operations.
 //!
 //! The **component API**: `difference`, `union`, `combine_components`, `clip`,
 //! `buffer_layers` and `rings_on`, over `gdsf-sdk`'s [`Component`]. The ring
@@ -67,16 +67,14 @@ pub fn clip(component: &mut Component, min: [i32; 2], max: [i32; 2]) {
             .flatten()
             .collect::<Vec<_>>(),
     );
+    component.clip_labels(min, max);
     let layers: Vec<Layer> = polygons_by_layer(component, None).into_keys().collect();
     for key in layers {
         let rings = polygons_by_layer(component, Some(key))
             .remove(&key)
             .unwrap_or_default();
         let clipped = combine_polygons(&rings, std::slice::from_ref(&clip_box), Op::And);
-        component.remove_layers(&[key]);
-        for ring in clipped {
-            component.add_contours(key, ring);
-        }
+        component.replace_region(key, clipped);
     }
 }
 

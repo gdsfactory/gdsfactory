@@ -64,6 +64,21 @@ def test_trim() -> None:
     assert c2_area == c2.area(layer=layer), f"{c2_area} != {c2.area(layer=layer)}"
 
 
+def test_flat_trim_clips_labels_by_placed_origin_on_all_layers() -> None:
+    tile = gf.Component()
+    tile.add_rectangle((10, 0), 0, 0, 10, 10)
+    tile.add_label((10, 0), 1, 1, "keep")
+    tile.add_label((20, 0), 4, 4, "boundary")
+    tile.add_label((20, 0), 9, 9, "outside")
+    c = gf.Component()
+    c.add_ref(tile, x=1, y=1)
+    c.trim(0, 0, 5, 5, flatten=True)
+    assert c.labels() == [("keep", 2, 2, 10, 0), ("boundary", 5, 5, 20, 0)]
+    assert c.area((10, 0)) == 16
+    assert c.bbox == ((1, 1), (5, 5))
+    assert len(tile.labels()) == 3
+
+
 def test_trim_flattens_placements_before_clipping() -> None:
     layer = (17, 0)
     tile = gf.c.rectangle(size=(20, 8), layer=layer, port_type=None)

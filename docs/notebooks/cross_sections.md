@@ -37,14 +37,19 @@ gf.open_store(str(store))
 ## A profile is a list of bands
 
 `gf.CrossSection(name, bands, core_bands=(0,), radius_min=0)`. `bands()`
-returns the `((layer, datatype), min, max)` tuples, `core_bands` the indices that
-carry the default port, and `width` / `layer` are read off the core band.
+returns `((layer, datatype), min, max)` tuples with signed bounds in microns.
+Use `xs.core` rather than `xs.bands()[0]`: the first designated core supplies
+`width` and `layer`, but need not be first in the list. `xs.cores` gives all
+core bands in profile order; `xs.core_bands` gives their indices.
+
+`xs.auxiliary_bands` lists every other band in profile order. These are often
+called **cladding bands**, but can also be heaters, gaps or side rails.
 
 ```gdsf
 strip = gf.cross_section.strip()
 print("name:       ", strip.name)
 print("bands:      ", strip.bands())
-print("core band:  ", strip.core_bands)
+print("core band:  ", strip.core)
 print("width/layer:", strip.width, strip.layer)
 ```
 
@@ -97,7 +102,8 @@ cpw = gf.CrossSection(
     ],
 )
 print("cpw bands:     ", cpw.bands())
-print("cpw core/width:", cpw.core_bands, cpw.width, cpw.layer)
+print("conductors:    ", cpw.cores)
+print("gaps:          ", cpw.auxiliary_bands)
 
 gsg = gf.cross_section.gsg()
 print("gsg bands:     ", gsg.bands())

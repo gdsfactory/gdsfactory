@@ -11,9 +11,9 @@ projection-trace = []
 [dependencies]
 gdsii = { path = "../gdsii" }
 earcutr = "0.4"
-# `geo`'s defaults (spade, multithreading) pull in rand/getrandom/rayon, which
-# the wasm builds do not want; BooleanOps only needs i_overlay.
-geo = { version = "0.34", default-features = false }
+# Adaptive orientation for strict validation of unrounded contours.
+robust = "1.2"
+i_overlay = { version = "9.3", default-features = false }
 rstar = "0.14"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
@@ -30,9 +30,3 @@ include_dir = "0.7"
 
 usvg = "0.46"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
-
-# `geo` depends on rand, whose getrandom 0.2 needs the `js` backend on the wasm
-# target (unknown-unknown). Enabling it here unifies the feature for the
-# whole graph on wasm.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.2", features = ["js"] }

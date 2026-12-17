@@ -18,7 +18,6 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 |---|---|---|---|
 | `coupler_bend` | Rounding | gds | rounding-scale XOR sliver |
 | `coupler_ring_bend` | Rounding | gds | rounding-scale XOR sliver |
-| `crossing_linear_taper` | Rounding | gds | rounding-scale XOR sliver |
 | `grating_coupler_rectangular` | Rounding | gds | rounding-scale XOR sliver |
 | `polarization_splitter_rotator_bend` | Rounding | gds | rounding-scale XOR sliver |
 | `ring_double_bend_coupler` | Rounding | gds | rounding-scale XOR sliver |
@@ -65,4 +64,4 @@ behaviour that differs for *every* cell is on the [divergences](index.md) pages.
 | `torus_wave` | Uncomparable | parity | a zero-thickness torus (inner_radius == outer_radius) is a self-overlapping zero-area polygon; gdsfactory9's GDS writer normalizes its vertex order and gdsfactory10's does not, so the XOR cannot compare two identical point sets |
 | `version_stamp` | Uncomparable | gds, parity | its geometry is the live clock (datetime.now() to the second), so two builds differ whenever they straddle a second |
 
-48 cells: 12 rounding, 1 labels, 22 model, 9 netlist, 4 uncomparable.
+47 cells: 11 rounding, 1 labels, 22 model, 9 netlist, 4 uncomparable.

@@ -1,7 +1,7 @@
 # Region arithmetic uses a miter join, matching KLayout's default
 
 !!! abstract "In one line"
-    `offset`/`over_under` are `geo`, not KLayout, but they miter as KLayout's
+    `offset`/`over_under` use i_overlay, not KLayout, but they miter as KLayout's
     default does: orthogonal geometry is identical, an acute corner may differ.
 
 ## gdsfactory9
@@ -12,7 +12,7 @@ by `d` stays a square).
 
 ## gdsfactory10
 
-The region ops are built on `geo`'s `Buffer`
+The region ops are built on i_overlay's outline operation
 with a **miter** join (`Miter(π/3)`, a miter limit of 2), and the result is
 snapped to database units. Orthogonal geometry and `over_under` are identical
 to gdsfactory9's; a corner sharper than 60° is cut at that limit, which need not
@@ -23,8 +23,8 @@ non-default mode warns rather than silently drawing a miter.
 ## Why
 
 gdsfactory10 has no KLayout.
-The miter join is the closest `geo` offers to gdsfactory9's default, so it is
-chosen over `geo`'s rounded default.
+Limited miters preserve square corners without creating arbitrarily long
+spikes at acute angles.
 
 ## Porting impact
 
