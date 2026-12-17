@@ -41,6 +41,8 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   Rayon indexed parallel map and reassembles them in element order. The first
   error in element order is returned and the cell is left unchanged; smaller
   cells use the serial loop.
+  Imported walks with at most 16 edges use an exact integer orientation check;
+  larger rings use the robust float orientation and an R-tree.
 - `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
   `fix_width_polygons` retain ownership. For each merged orthogonal island,
   `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between

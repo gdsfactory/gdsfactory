@@ -288,12 +288,12 @@ pub fn buffer_polygons(polys: &[Contours], distance: f64) -> Vec<Contours> {
 /// quadratic. Query only edges whose boxes intersect, stopping at the first
 /// contact. Retraced bridges and repeated vertices need resolution too.
 fn simple_walk(g: &Contours) -> bool {
-    let points: Vec<_> = g
-        .exterior()
-        .points()
-        .iter()
-        .map(|p| p.map(f64::from))
-        .collect();
+    let exterior = g.exterior();
+    let points = exterior.points();
+    if points.len() <= 17 {
+        return crate::contours::validate::simple_grid(points);
+    }
+    let points: Vec<_> = points.iter().map(|p| p.map(f64::from)).collect();
     crate::contours::validate::simple(&points)
 }
 
