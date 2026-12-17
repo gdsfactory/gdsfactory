@@ -91,5 +91,5 @@ def grating_coupler_dual_pol(
         taper=taper,
         base_layer=base_layer,
         cross_section=cross_section,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

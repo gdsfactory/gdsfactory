@@ -43,18 +43,22 @@ def resolve_profile(
         )
     if cross_section is not None:
         return gf.get_cross_section(cross_section)
-    if default is None:
-        raise ValueError("a default cross-section is required")
-    base = gf.get_cross_section(default)
     if layer is not None or width is not None:
         warnings.warn(
             "layer/width are deprecated; pass cross_section instead",
             GdsfDeprecationWarning,
             stacklevel=2,
         )
-        base_layer, low, high = base.bands()[0]
-        return gf.rect(
-            layer if layer is not None else base_layer,
-            width if width is not None else high - low,
-        )
-    return base
+        if layer is not None and width is not None:
+            return gf.rect(layer, width)
+    if default is None:
+        raise ValueError("a default cross-section is required")
+    base = gf.get_cross_section(default)
+    if layer is None and width is None:
+        return base
+    if base.layer is None:
+        raise ValueError("the default cross-section has no core band")
+    return gf.rect(
+        layer if layer is not None else base.layer,
+        width if width is not None else base.width,
+    )

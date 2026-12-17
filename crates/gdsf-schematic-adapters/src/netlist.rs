@@ -63,7 +63,17 @@ pub fn circuit_netlist(circuit: &CircuitFile) -> ExtractedNetlist {
             }
         }
         if let (Some(name), Some(first)) = (interface.as_ref(), members.first()) {
-            ports.insert(name.clone(), first.clone());
+            let source = circuit
+                .interface
+                .iter()
+                .find(|spec| spec.name == *name)
+                .and_then(|spec| {
+                    members
+                        .iter()
+                        .find(|p| spec.cross_section.accepts_source(&p.instance, &p.port))
+                })
+                .unwrap_or(first);
+            ports.insert(name.clone(), source.clone());
         }
         for pair in members.windows(2) {
             nets.push(Net {
@@ -544,11 +554,11 @@ mod tests {
             port: p.to_owned(),
         };
         let mut child = CircuitFile::empty();
-        child.interface =
-            vec![
-                gdsf_types::PortSpec::new("d[3:0]", gdsf_types::Reference::builtin(1, 0, 500))
-                    .into(),
-            ];
+        child.interface = vec![gdsf_types::PortSpec::new(
+            "d[3:0]",
+            gdsf_types::PortBinding::rectangle(1, 0, 500),
+        )
+        .into()];
         child.instances = vec![leaf("r")];
         child.nets = vec![ModuleNet {
             name: "d[3:0]".to_owned(),

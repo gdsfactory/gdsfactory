@@ -29,7 +29,17 @@ REWRITES = [
     ),
     (
         "    def add_polygon(self, /, points: Incomplete, layer: tuple[int, int] | int | str | LayerValue) -> None: ...",
-        "    def add_polygon(self, /, points: npt.ArrayLike, layer: tuple[int, int] | int | str | LayerValue) -> None: ...",
+        "    @overload\n"
+        "    def add_polygon(self, /, points: npt.ArrayLike, layer: tuple[int, int] | int | str | LayerValue, *, holes: Sequence[npt.ArrayLike] = ()) -> None: ...\n"
+        "    @overload\n"
+        "    def add_polygon(self, layer: gt.LayerSpec | int, points: npt.ArrayLike, /, *, holes: Sequence[npt.ArrayLike] = ()) -> None: ...",
+    ),
+    (
+        "    def add_rectangle(self, /, layer: tuple[int, int] | int | str | LayerValue, x0: float, y0: float, x1: float, y1: float) -> None: ...",
+        "    @overload\n"
+        "    def add_rectangle(self, /, layer: tuple[int, int] | int | str | LayerValue, x0: float, y0: float, x1: float, y1: float) -> None: ...\n"
+        "    @overload\n"
+        "    def add_rectangle(self, /, layer: gt.LayerSpec | int, x0: kdb.Box | kdb.DBox) -> None: ...",
     ),
     (
         "def extrude(component: Component, cross_section: CrossSection, points: Incomplete,",
@@ -91,9 +101,10 @@ def component_methods(stub: str) -> str:
     lines = stub.splitlines(keepends=True)
     lines.insert(component.end_lineno or component.lineno, "\n".join(methods) + "\n")
     return (
-        "import pathlib\nimport trimesh\nfrom typing import Unpack\n"
-        "from . import typings as gt\n"
-        "from ._component import VirtualInstance, _PlotOptions\n" + "".join(lines)
+        "import pathlib\nimport trimesh\nfrom typing import Unpack, overload\n"
+        "from . import kdb, typings as gt\n"
+        "from ._component import PolygonContours, VirtualInstance, _PlotOptions\n"
+        + "".join(lines)
     )
 
 

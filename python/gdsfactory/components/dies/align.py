@@ -28,7 +28,7 @@ def add_frame(
         width=width,
         spacing=spacing,
         layer=layer,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 
@@ -63,5 +63,5 @@ def align_wafer(
         layer_cladding=layer_cladding,
         square_corner=square_corner,
         cross="cross",
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

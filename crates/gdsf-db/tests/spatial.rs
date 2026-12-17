@@ -9,14 +9,14 @@ fn cell_with_box(name: &str, min: [i32; 2], max: [i32; 2]) -> Cell {
         name: name.to_owned(),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![
+            geometry: vec![
                 min[0], min[1], max[0], min[1], max[0], max[1], min[0], max[1],
-            ],
+            ]
+            .into(),
             props: vec![],
         })],
         ports: vec![],

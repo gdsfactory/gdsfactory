@@ -25,5 +25,5 @@ def fiducial_squares(
         of `layers`.
     """
     return cf.fiducial_squares(
-        layers=layers, size=size, offset=offset, rectangle="rectangle"
+        layers=layers, size=size, offset=offset, rectangle=gf.c.rectangle
     )

@@ -1,5 +1,5 @@
 use gdsf_schematic_adapters::{from_gsch, gsch_format, Anchor, GschSchema, Resolver};
-use gdsf_types::{CircuitFile, ParamValue, Reference, Terminal, Units};
+use gdsf_types::{CircuitFile, ParamValue, Terminal, Units};
 use std::collections::BTreeMap;
 
 fn convert(text: &str) -> gdsf_schematic_adapters::GschConversion {
@@ -65,7 +65,7 @@ impl Resolver for Pdk {
             port: "o1".into(),
             at: [0.0, 0.0],
             angle: 180.0,
-            cross_section: Some(Reference::builtin(2, 0, 450)),
+            cross_section: Some(gdsf_types::PortBinding::rectangle(2, 0, 450)),
         }])
     }
 }
@@ -86,7 +86,7 @@ fn v2_attached_ports_preserve_interface_and_inherit_cross_section() {
         .contains(&Terminal::Interface("in".into())));
     assert_eq!(
         imported.circuit.interface[0].cross_section,
-        Reference::builtin(2, 0, 450)
+        gdsf_types::PortBinding::rectangle(2, 0, 450)
     );
     assert!(imported.report.unsupported.contains("out.cross_section"));
     reopened(&imported.circuit);
@@ -484,7 +484,7 @@ fn attached_ports_prefer_realized_cross_sections_over_schematic_anchors() {
                 port: "o1".into(),
                 at: [0., 0.],
                 angle: 180.,
-                cross_section: Some(Reference::builtin(31, 0, 900)),
+                cross_section: Some(gdsf_types::PortBinding::rectangle(31, 0, 900)),
             }])
         }
     }
@@ -504,7 +504,7 @@ fn attached_ports_prefer_realized_cross_sections_over_schematic_anchors() {
     .unwrap();
     assert_eq!(
         imported.circuit.interface[0].cross_section,
-        Reference::builtin(31, 0, 900)
+        gdsf_types::PortBinding::rectangle(31, 0, 900)
     );
     assert!(!imported.report.unsupported.contains("p.cross_section"));
     reopened(&imported.circuit);
