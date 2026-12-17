@@ -2210,6 +2210,19 @@ band indices. `taper_cross_section` preserves all cores and remaps their
 indices when excluding layers. The doped meander measures loopbacks
 using the profile's scalar layer and width.
 
+A component transition keeps its endpoint profiles on the path spine.
+A path transition instead places a port on each selected strip. For
+a core whose sampled span matches the endpoint, its whole profile moves
+into the port frame. All bands translate together, and the selected core
+trades places with the first designated core (including simplification
+tolerances) so scalar layer and width name that strip. The port origin
+for an odd multiband core uses the lower middle grid line: translating
+by half a DBU would move the other edges off grid. An isolated strip
+keeps its measured midpoint. Auxiliary ports and changed sampled spans
+report just the measured strip. Both APIs mirror an asymmetric input
+according to the profile at that port, so a straight connected by its
+start continues the bands on the same side.
+
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops
 `register_cross_section`, which gdsfactory 9.51 does not read either.

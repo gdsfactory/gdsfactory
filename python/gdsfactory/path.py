@@ -1048,6 +1048,30 @@ def _section_ports(
     }
 
 
+def _core_aperture(
+    endpoint: _gdsf.CrossSection, index: int, origin: float
+) -> _gdsf.CrossSection:
+    """Express the whole face about one core's port, not the path spine."""
+    cores = endpoint.core_bands
+    if index == cores[0] and origin == 0:
+        return endpoint
+    bands = [(layer, lo - origin, hi - origin) for layer, lo, hi in endpoint.bands()]
+    # Scalar layer and width come from the first designated slot. Put the
+    # selected core there; the other cores and auxiliaries stay physical.
+    first = cores[0]
+    bands[first], bands[index] = bands[index], bands[first]
+    tolerances = dict(endpoint.simplify)
+    slots = {first: index, index: first}
+    return _gdsf.CrossSection(
+        endpoint.name,
+        bands,
+        cores,
+        endpoint.radius_min,
+        domain=endpoint.domain,
+        simplify=sorted((slots.get(i, i), t) for i, t in tolerances.items()),
+    )
+
+
 def _add_section_port(
     component: _gdsf.Component,
     name: str,
@@ -1058,7 +1082,6 @@ def _add_section_port(
     points2: np.ndarray,
     end: int,
     angle: float,
-    mirror: bool = False,
 ) -> None:
     if not name:
         return
@@ -1066,12 +1089,17 @@ def _add_section_port(
     center = (a + b) / 2
     width = float(np.linalg.norm(a - b))
     layer, low, high = endpoint.bands()[index]
-    if (
-        index == endpoint.core_bands[0]
-        and low == -high
-        and math.isclose(width, high - low, rel_tol=0, abs_tol=1e-9)
+    if index in endpoint.core_bands and math.isclose(
+        width, high - low, rel_tol=0, abs_tol=1e-9
     ):
-        profile = endpoint
+        # Translate by whole DBU so odd bands keep both edges. For a
+        # multiband face the port origin must move by the same amount.
+        grid = _gdsf.dbu()
+        lo, hi = round(low / grid), round(high / grid)
+        origin = (lo + hi) // 2
+        if (lo + hi) % 2 and len(endpoint.bands()) > 1:
+            center = b + (a - b) * ((origin - lo) / (hi - lo))
+        profile = _core_aperture(endpoint, index, origin * grid)
     else:
         # This port is already at the swept band's own center, not the
         # profile origin. Keep the measured span, snapping it only once.
@@ -1090,7 +1118,7 @@ def _add_section_port(
         angle=angle,
         cross_section=profile,
         port_type=port_type,
-        mirror=mirror,
+        mirror=end == 0 and profile.is_asymmetric(),
     )
 
 
@@ -1127,8 +1155,9 @@ def extrude_transition(
 ]:
     """Extrude paired strips between two cross-sections, as gdsfactory9's.
 
-    Re-modeled: `simplify` and `all_angle` are not honored; ports are built
-    from each paired band's layer and width (no PDK port types).
+    Re-modeled: `simplify` and `all_angle` are not honored. Each core port
+    carries the endpoint profile relative to that port, including auxiliary
+    bands. Auxiliary ports describe only their own strip.
 
     Args:
         p: Path to extrude.
@@ -1241,7 +1270,6 @@ def extrude_transition(
                 points2,
                 0,
                 (p.start_angle + 180) % 360,
-                mirror=x1.is_asymmetric(),
             )
             _add_section_port(
                 c,

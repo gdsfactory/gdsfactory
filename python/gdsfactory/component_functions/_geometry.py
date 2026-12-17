@@ -565,7 +565,13 @@ def transition_sweep(
             component.add_polygon(upper + lower[::-1], layer1)
     first, last = ports or (None, None)
     if first:
-        component.add_port(first, *points[0], (start_angle + 180) % 360, cross_section1)
+        component.add_port(
+            first,
+            *points[0],
+            (start_angle + 180) % 360,
+            cross_section1,
+            mirror=cross_section1.is_asymmetric(),
+        )
     if last:
         component.add_port(last, *points[-1], end_angle % 360, cross_section2)
 
