@@ -524,15 +524,15 @@ def extrude(
     from gdsfactory import Component
     from gdsfactory.pdk import get_cross_section
 
-    if callable(cross_section):
-        cross_section = cross_section()
-    if isinstance(cross_section, str):
-        cross_section = get_cross_section(cross_section)
+    if cross_section is None:
+        raise ValueError("extrude requires a cross_section")
+    cross_section = get_cross_section(cross_section)
     if width is not None:
         from gdsfactory.cross_section import with_width
 
         cross_section = with_width(cross_section, width)
     component = Component()
+    primary = cross_section.core_bands[0]
     start_end = ("o1", "o2")
     extra_ports = None
     port_types = {}
@@ -544,7 +544,7 @@ def extrude(
             if len(names) > 2 and names[2]:
                 port_types[start] = names[2]
                 port_types[end] = names[2]
-            if band == 0:
+            if band == primary:
                 start_end = (start, end)
             else:
                 extra_ports[band] = (start, end)
@@ -564,16 +564,22 @@ def extrude(
     # A `width_function`/`offset_function` makes the profile vary along the path:
     # every point gets its own band edges, and each end port reports the profile
     # that end was swept at (gdsfactory's `path.extrude`). The end profile is
-    # named as a **cross-section factory call** — a port's profile travels as a
-    # reference — so the port reads it back with its own sections.
+    # an inline value: rebuilding it as a generic factory call would silently
+    # move its core to band zero and drop its radius and simplification rules.
     band_offsets = None
     profiles = None
     if width_function or offset_function:
         import numpy as np
 
         sections = cross_section.get_sections()
-        ts = np.linspace(0.0, 1.0, len(p.points))
+        # Sampling density is not progress along the extrusion. In particular,
+        # bends and adjacent straights can have very different point spacing.
+        lengths = np.linalg.norm(np.diff(p.points, axis=0), axis=1)
+        ts = np.concatenate(([0.0], np.cumsum(lengths)))
+        if ts[-1]:
+            ts /= ts[-1]
         edges = []
+        sampled = set()
         for index, (layer, low, high) in enumerate(sections):
             # gdsfactory takes either a callable for the **core** band or a
             # `{band: callable}` mapping.
@@ -582,7 +588,7 @@ def extrude(
                 if callable(width_function)
                 else (width_function or {}).get(index)
             )
-            if callable(width_function) and index != 0:
+            if callable(width_function) and index != primary:
                 width_at = None
             widths = (
                 np.asarray([width_at(float(t)) for t in ts])
@@ -591,35 +597,32 @@ def extrude(
             )
             centre = np.full(len(ts), (low + high) / 2.0)
             # gdsfactory offsets the **core**; a cladding keeps its own centre.
-            if offset_function and index == 0:
+            if width_at:
+                sampled.add(index)
+            if offset_function and index == primary:
+                sampled.add(index)
                 centre = centre + np.asarray([offset_function(float(t)) for t in ts])
             edges.append((index, centre - widths / 2.0, centre + widths / 2.0))
         band_offsets = {
             index: ([float(v) for v in near], [float(v) for v in far])
             for index, near, far in edges
+            # Keep constant bands eligible for their own inset spine.
+            if index in sampled
         }
-        from gdsfactory.cross_section import cross_section as _cross_section
-
         profiles = []
         for start in (True, False):
             at = tuple(
                 (layer, float(near[0 if start else -1]), float(far[0 if start else -1]))
                 for (layer, _, _), (_, near, far) in zip(sections, edges)
             )
-            profile = _cross_section(
-                width=None, sections=at, domain=cross_section.domain
+            profile = _gdsf.CrossSection(
+                cross_section.name,
+                list(at),
+                cross_section.core_bands,
+                cross_section.radius_min,
+                domain=cross_section.domain,
+                simplify=list(cross_section.simplify) or None,
             )
-            # Name it as the factory call it is, so the port's profile travels
-            # as a reference and reads back with these very sections.
-            profile.reference = {
-                "kind": "cross_section",
-                "definition": "gdsfactory.cross_section.cross_section",
-                "params": {
-                    "width": None,
-                    "sections": at,
-                    "domain": cross_section.domain,
-                },
-            }
             profiles.append(profile)
         profiles = (profiles[0], profiles[1])
     _extrude(
@@ -951,6 +954,7 @@ def euler(
     if mirror:
         # A negative angle mirrors the path about the x axis.
         points = np.array([points[:, 0], -points[:, 1]]).T
+        end_angle = -end_angle % 360
 
     path = Path()
     path.points = points
@@ -1055,8 +1059,8 @@ def _section_ports(
 def _add_section_port(
     component: _gdsf.Component,
     name: str,
-    port_type: str,
-    bands: Sequence[tuple[tuple[int, int], float, float]],
+    port_type: str | None,
+    endpoint: _gdsf.CrossSection,
     index: int,
     points1: np.ndarray,
     points2: np.ndarray,
@@ -1066,19 +1070,34 @@ def _add_section_port(
 ) -> None:
     if not name:
         return
-    from gdsfactory.cross_section.utils import cross_section as _cross_section
-
     a, b = points1[end], points2[end]
     center = (a + b) / 2
     width = float(np.linalg.norm(a - b))
-    layer = bands[index][0]
-    profile = _cross_section(width=width, layer=layer)
+    layer, low, high = endpoint.bands()[index]
+    if (
+        index == endpoint.core_bands[0]
+        and low == -high
+        and math.isclose(width, high - low, rel_tol=0, abs_tol=1e-9)
+    ):
+        profile = endpoint
+    else:
+        # This port is already at the swept band's own center, not the
+        # profile origin. Keep the measured span, snapping it only once.
+        grid = _gdsf.dbu()
+        span = math.floor(width / grid + 0.5)
+        half = span // 2
+        profile = _gdsf.CrossSection(
+            "rect",
+            [(layer, -half * grid, (span - half) * grid)],
+            domain=endpoint.domain,
+        )
     component.add_port(
         name,
         x=float(center[0]),
         y=float(center[1]),
         angle=angle,
         cross_section=profile,
+        port_type=port_type,
         mirror=mirror,
     )
 
@@ -1222,8 +1241,8 @@ def extrude_transition(
             _add_section_port(
                 c,
                 start,
-                port_type,
-                s1,
+                port_type if ports is not None else None,
+                x1,
                 i,
                 points1,
                 points2,
@@ -1232,7 +1251,15 @@ def extrude_transition(
                 mirror=x1.is_asymmetric(),
             )
             _add_section_port(
-                c, end, port_type, s2, j, points1, points2, -1, p.end_angle
+                c,
+                end,
+                port_type if ports is not None else None,
+                x2,
+                j,
+                points1,
+                points2,
+                -1,
+                p.end_angle,
             )
     c.info["length"] = p.length()
     return c

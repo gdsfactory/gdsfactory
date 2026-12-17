@@ -75,6 +75,6 @@ def ruler(
         long_marks=long_marks,
         bbox_layers=bbox_layers,
         bbox_offset=bbox_offset,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         text_rectangular="text_rectangular",
     )

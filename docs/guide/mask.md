@@ -21,14 +21,17 @@ bottom.
 ## A design-of-experiments sweep
 
 Start with a list of cells — here resistor test structures of three widths —
-each tagged with the metadata a test tool needs:
+each tagged with the metadata a test tool needs. The library cell is
+read-only, so copy it before adding metadata and cache the tagged version
+as its own cell:
 
 ```gdsf
 import gdsfactory as gf
 
 
-def resistance_sheet(width):
-    c = gf.components.resistance_sheet(width=width)
+@gf.cell
+def resistance_sheet(width: float) -> gf.Component:
+    c = gf.components.resistance_sheet(width=width).copy()
     c.info.update({"doe": "resistance_sweep", "measurement": "iv", "ports_electrical": 2})
     return c
 

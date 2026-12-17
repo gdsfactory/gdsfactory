@@ -2,6 +2,10 @@ name: Release
 
 # PRs and manual runs validate only. A matching v* tag reachable from main
 # may publish the exact tested artifacts after approval in the pypi environment.
+#
+# Pull requests build and smoke-test only the Linux x86_64 wheel with Python
+# 3.12; `main`, tags and manual runs build all six wheels and smoke-test each
+# native one with 3.12 and 3.14. `verify` chooses the matrices.
 on:
   # Only protected branch pushes can populate the release-profile cache.
   push:
@@ -37,7 +41,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push supersedes a PR or `main` run; a tag run is never cancelled.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   CARGO_INCREMENTAL: '0'
@@ -45,10 +50,12 @@ env:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
+      wheels: ${{ steps.matrix.outputs.wheels }}
+      smoke: ${{ steps.matrix.outputs.smoke }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +68,36 @@ jobs:
         run: |
           version=$(python scripts/verify_release.py)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Choose the wheel and smoke-test matrices
+        id: matrix
+        env:
+          EVENT: ${{ github.event_name }}
+          MACOS_ARM_SMOKE: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
+        shell: python
+        run: |
+          import json, os
+
+          # (target, build runner, smoke runner, smoke architecture). Both
+          # macOS wheels build on Apple Silicon; Intel is smoke-tested natively.
+          platforms = [
+              ("x86_64-unknown-linux-gnu", "blacksmith-4vcpu-ubuntu-2404", "blacksmith-4vcpu-ubuntu-2404", "x64"),
+              ("aarch64-unknown-linux-gnu", "blacksmith-8vcpu-ubuntu-2404-arm", "blacksmith-8vcpu-ubuntu-2404-arm", "arm64"),
+              ("x86_64-apple-darwin", "blacksmith-6vcpu-macos-15", "macos-15-intel", "x64"),
+              ("aarch64-apple-darwin", "blacksmith-6vcpu-macos-15", os.environ["MACOS_ARM_SMOKE"], "arm64"),
+              ("x86_64-pc-windows-msvc", "blacksmith-8vcpu-windows-2025", "blacksmith-8vcpu-windows-2025", "x64"),
+          ]
+          pythons = ["3.12", "3.14"]
+          if os.environ["EVENT"] == "pull_request":
+              platforms, pythons = platforms[:1], pythons[:1]
+          wheels = [{"runner": b, "target": t} for t, b, _, _ in platforms]
+          smoke = [
+              {"python-version": v, "runner": s, "architecture": a, "target": t}
+              for t, _, s, a in platforms
+              for v in pythons
+          ]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("wheels=" + json.dumps({"include": wheels}), file=out)
+              print("smoke=" + json.dumps({"include": smoke}), file=out)
       - name: Require a matching release tag on protected main
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
@@ -78,33 +115,17 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      # GitHub validates the maximum permissions of reusable workflows
-      # even for jobs (reports) that are skipped on tag/manual calls.
-      code-quality: write
     uses: ./.github/workflows/test.yml
 
   wheels:
     needs: verify
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ format('{0}{1}', matrix.runner, github.event_name == 'push' && github.ref == 'refs/heads/main' && ';scheduling=flex' || '') }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - runner: blacksmith-8vcpu-ubuntu-2404
-            target: x86_64-unknown-linux-gnu
-          - runner: blacksmith-8vcpu-ubuntu-2404-arm
-            target: aarch64-unknown-linux-gnu
-          # Both build on Apple Silicon. Intel still gets native smoke tests.
-          - runner: blacksmith-6vcpu-macos-15
-            target: x86_64-apple-darwin
-          - runner: blacksmith-6vcpu-macos-15
-            target: aarch64-apple-darwin
-          - runner: blacksmith-8vcpu-windows-2025
-            target: x86_64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.verify.outputs.wheels) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -118,15 +139,10 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             python -m pip install ziglang==0.15.2
           fi
-      - &setup-mbx
-        uses: ./.github/actions/setup-mbx-cache
+      - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
-      # A Docker build would bypass the host's mbx shim and S3 credentials.
+          scope: wheel-${{ matrix.target }}
+      # A Docker build would bypass the host's mbx shim.
       # Zig links against glibc 2.17; maturin audits the resulting wheel.
       - name: Build the wheel
         shell: bash
@@ -137,7 +153,6 @@ jobs:
           fi
           maturin build --release --locked --target "${{ matrix.target }}" --out dist "${args[@]}"
       - name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
       - uses: actions/upload-artifact@v4
         with:
@@ -147,19 +162,20 @@ jobs:
 
   wasm:
     needs: verify
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'blacksmith-4vcpu-ubuntu-2404;scheduling=flex' || 'blacksmith-4vcpu-ubuntu-2404' }}
     permissions:
       contents: read
-      id-token: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - *setup-mbx
+      - uses: ./.github/actions/setup-mbx-cache
+        with:
+          scope: wheel-wasm32-unknown-emscripten
       - name: Build the PyEmscripten wheel with the guide toolchain
         run: bash scripts/python-wasm.sh
       - name: Report compiler cache usage
-        if: env.MBX_REMOTE_URL != ''
         run: mbx stats
       - uses: actions/setup-node@v4
         with:
@@ -180,37 +196,20 @@ jobs:
 
   smoke:
     needs: [verify, wheels]
-    runs-on: ${{ matrix.platform.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        python-version: ["3.12", "3.14"]
-        platform:
-          - runner: ubuntu-24.04
-            architecture: x64
-            target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04-arm
-            architecture: arm64
-            target: aarch64-unknown-linux-gnu
-          - runner: macos-15-intel
-            architecture: x64
-            target: x86_64-apple-darwin
-          - runner: ${{ vars.BLACKSMITH_MACOS == 'true' && 'blacksmith-6vcpu-macos-15' || 'macos-26' }}
-            architecture: arm64
-            target: aarch64-apple-darwin
-          - runner: windows-2025
-            architecture: x64
-            target: x86_64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.verify.outputs.smoke) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          architecture: ${{ matrix.platform.architecture }}
+          architecture: ${{ matrix.architecture }}
       - uses: actions/download-artifact@v8
         with:
-          name: wheels-${{ matrix.platform.target }}
+          name: wheels-${{ matrix.target }}
           path: dist
       - name: Install and exercise the wheel outside the checkout
         env:
@@ -218,10 +217,11 @@ jobs:
         shell: bash
         run: python scripts/smoke_wheel.py --wheel-dir dist --expected-version "$EXPECTED_VERSION"
 
-  # Exercise the same download and metadata checks on PRs as on tags.
+  # The full set exists only off pull requests, which build one wheel.
   check-wheel-set:
     needs: [wheels, wasm]
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - &download-wheels
         uses: actions/download-artifact@v8
@@ -244,7 +244,7 @@ jobs:
   publish-pypi:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [verify, release-correctness, check-wheel-set, smoke]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     environment:
       name: pypi
@@ -268,7 +268,7 @@ jobs:
   github-release:
     needs: publish-pypi
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: write
     concurrency:

@@ -102,6 +102,22 @@ def test_route_single_records_chain_and_stale_on_move() -> None:
     assert _are_connected(c, "s1,o2", "s2,o1")
 
 
+def test_planned_tapers_link_the_real_endpoints() -> None:
+    c = gf.Component()
+    s1 = c.add_ref(gf.c.straight(width=1), name="s1")
+    s2 = c.add_ref(gf.c.straight(width=1), name="s2")
+    s2.movex(120)
+    route = gf.routing.route_single(
+        c, s1.ports["o2"], s2.ports["o1"], cross_section="strip"
+    )
+    assert len(route.instances) == 1
+    assert route.start.center == (20, 0)
+    assert route.end.center == (110, 0)
+    assert _are_connected(c, "s1,o2", "s2,o1")
+    assert len(c.get_circuit()["nets"]) == 4
+    assert c.stale_circuit_nets() == []
+
+
 def test_route_single_zero_length_records_direct_connection() -> None:
     c = gf.Component("route_single_zero")
     s1 = c.add_ref(gf.components.straight(length=5), name="s1")

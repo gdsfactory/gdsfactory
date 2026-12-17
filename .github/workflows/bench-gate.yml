@@ -46,19 +46,28 @@ jobs:
 
       - uses: ./.github/actions/setup-mbx-cache
         with:
-          url: ${{ vars.MBX_S3_URL }}
-          namespace: ${{ vars.MBX_S3_NAMESPACE }}
-          region: ${{ vars.MBX_S3_REGION }}
-          read_role: ${{ vars.MBX_S3_READ_ROLE_ARN }}
-          write_role: ${{ vars.MBX_S3_WRITE_ROLE_ARN }}
+          scope: bench
 
       - uses: taiki-e/install-action@just
 
       - name: Sync the benchmark environment
         run: ( cd bench && uv sync --reinstall-package gdsfactory )
 
+      # A pull request from a fork gets no OIDC token, so skip the S3 baseline
+      # lookup cleanly instead of failing credential configuration.
+      - name: Check for an OIDC token
+        id: oidc
+        run: echo "available=${ACTIONS_ID_TOKEN_REQUEST_URL:+1}" >> "$GITHUB_OUTPUT"
+
+      - name: Assume S3 read role for benchmark baseline
+        if: env.BENCH_S3_PREFIX != '' && vars.MBX_S3_READ_ROLE_ARN != '' && steps.oidc.outputs.available == '1'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.MBX_S3_READ_ROLE_ARN }}
+          aws-region: ${{ vars.MBX_S3_REGION }}
+
       - name: Fetch the newest main record
-        if: env.BENCH_S3_PREFIX != ''
+        if: env.BENCH_S3_PREFIX != '' && steps.oidc.outputs.available == '1'
         run: |
           set -euo pipefail
           if ! aws s3 cp "$BENCH_S3_PREFIX/latest.json" /tmp/bench-baseline.json; then

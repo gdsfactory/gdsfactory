@@ -3,7 +3,6 @@
 import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory import routing
-from gdsfactory.component_functions.waveguides.straight import straight
 
 __all__ = ["loop_mirror"]
 
@@ -12,6 +11,8 @@ def loop_mirror(
     component: gt.ComponentSpecOrComponent = "mmi1x2",
     bend90: gt.ComponentSpecOrComponent = "bend_euler",
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    *,
+    straight: gt.ComponentFactory,
 ) -> gf.Component:
     """Returns Sagnac loop_mirror.
 

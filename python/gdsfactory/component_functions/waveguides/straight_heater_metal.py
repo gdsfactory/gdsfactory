@@ -4,12 +4,6 @@ import gdsfactory as gf
 import gdsfactory.typings as gt
 from gdsfactory.component_functions import _geometry as geometry
 from gdsfactory.component_functions.tapers._helpers import core, profile
-from gdsfactory.component_functions.xsections import (
-    heater_metal,
-    strip,
-    strip_heater_metal,
-    strip_heater_metal_undercut,
-)
 
 __all__ = [
     "straight_heater_metal",
@@ -85,25 +79,28 @@ def straight_heater_metal_simple(
     for port in east.ports:
         c.add_port("r_" + port.name, port=port, port_type="electrical")
     heater = core(heater_cross_section)[1]
-    # The heater stack's edge width is its y size (11 by default).
-    width1 = 11.0
     if heater_taper_length:
+        # The taper starts at the port it meets, as gdsfactory9's does: a PDK's
+        # via stack may have ports narrower than its body, and the two stacks
+        # need not agree.
         (
             c
             << gf.get_cell(taper)(
                 length=heater_taper_length,
-                width1=width1,
+                width1=west["e3"].width,
                 width2=heater,
                 cross_section=heater_cross_section,
+                port_types=("electrical", "electrical"),
             )
         ).connect("o1", west["e3"], allow_layer_mismatch=True)
         (
             c
             << gf.get_cell(taper)(
                 length=heater_taper_length,
-                width1=width1,
+                width1=east["e1"].width,
                 width2=heater,
                 cross_section=heater_cross_section,
+                port_types=("electrical", "electrical"),
             )
         ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
@@ -127,10 +124,10 @@ def straight_heater_metal_undercut(
     port_orientation2: int | None = -1,
     heater_taper_length: float = 5.0,
     ohms_per_square: float | None = None,
-    cross_section: gf.cross_section.CrossSectionSpec = strip,
-    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
-    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
-    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = "strip_heater_metal_undercut",
     via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
     *,
     straight: gt.ComponentSpecOrComponent,
@@ -174,7 +171,6 @@ def straight_heater_metal_undercut(
     cross_section_waveguide_heater = gf.get_cross_section(
         cross_section_waveguide_heater
     )
-    cross_section_heater_undercut = gf.get_cross_section(cross_section_heater_undercut)
     """A thermal phase shifter: a `component_sequence` of straights, some with
     undercut trenches, with a heater via stack and taper at each end.
     gdsfactory takes the cross-sections and via stack as parameters; here they
@@ -188,7 +184,7 @@ def straight_heater_metal_undercut(
         raise ValueError("length_straight must be smaller than length_straight_input")
     length_straight_input -= length_straight
     undercut = (
-        cross_section_heater_undercut
+        gf.get_cross_section(cross_section_heater_undercut)
         if with_undercut
         else cross_section_waveguide_heater
     )
@@ -234,25 +230,27 @@ def straight_heater_metal_undercut(
             if orientation < 0 or port.orientation == orientation:
                 c.add_port(prefix + port.name, port=port, port_type="electrical")
     heater = core(cross_section_heater)[1]
-    # The via stack is the caller's, so its port width is the caller's too;
-    # gdsfactory9's layout connects the taper to it regardless.
-    width1 = via.ysize
+    # The via stack is the caller's, so each taper starts at the port it meets,
+    # as gdsfactory9's does: a PDK's via stack may have ports narrower than its
+    # body, and the two stacks need not agree.
     (
         c
         << gf.get_cell(taper)(
             length=heater_taper_length,
-            width1=width1,
+            width1=west["e3"].width,
             width2=heater,
             cross_section=cross_section_heater,
+            port_types=("electrical", "electrical"),
         )
     ).connect("o1", west["e3"], allow_layer_mismatch=True)
     (
         c
         << gf.get_cell(taper)(
             length=heater_taper_length,
-            width1=width1,
+            width1=east["e1"].width,
             width2=heater,
             cross_section=cross_section_heater,
+            port_types=("electrical", "electrical"),
         )
     ).connect("o1", east["e1"], allow_layer_mismatch=True)
     c.info["length"] = length
@@ -270,10 +268,10 @@ def straight_heater_metal_undercut(
 
 def straight_heater_metal(
     length: float = 320.0,
-    cross_section: gf.cross_section.CrossSectionSpec = strip,
-    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
-    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
-    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = "strip_heater_metal_undercut",
     via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
     *,
     straight_heater_metal_undercut: gt.ComponentSpecOrComponent,

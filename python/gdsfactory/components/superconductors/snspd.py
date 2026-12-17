@@ -43,6 +43,6 @@ def snspd(
         terminals_same_side=terminals_same_side,
         layer=layer,
         port_type=port_type,
-        compass="compass",
+        compass=gf.c.compass,
         optimal_hairpin="optimal_hairpin",
     )

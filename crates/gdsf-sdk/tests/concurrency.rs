@@ -33,12 +33,11 @@ fn leaf(name: &str) -> Cell {
         name: name.to_owned(),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0],
+            geometry: vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0].into(),
             props: vec![],
         })],
         ports: vec![],
