@@ -2,6 +2,7 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._routes import _declared_radius
 from gdsfactory.component_functions.xsections import pin as pin_profile
 
 __all__ = [
@@ -192,7 +193,15 @@ def mzi(
     # gdsfactory spaces the combiner off the bend's own radius (its
     # `bend.info["radius"]`); gdsfactory10's bends do not record it in `info`, so read
     # the radius the resolved bend factory was built with.
-    cp2.xmin = sxt["o2"].x + bend_component.settings["radius"] * nbends + 2 * min_length
+    # The radius the bend reports, as gdsfactory 9 reads it; a bend called with
+    # `radius=None` (the profile's radius) has no radius argument to read.
+    radius = _declared_radius(bend_component)
+    if radius is None:
+        raise ValueError(
+            "the bend neither reports the radius it drew in `info['radius']` nor "
+            "takes one, and `mzi` spaces the combiner off it"
+        )
+    cp2.xmin = sxt["o2"].x + radius * nbends + 2 * min_length
     b3 = (c << bend_component).connect("o2", sxt["o2"])
     sytr = (c << _straight_y(top_arm + combiner_offset)).connect("o2", b3["o1"])
     b4 = (c << bend_component).connect("o1", sytr["o1"])

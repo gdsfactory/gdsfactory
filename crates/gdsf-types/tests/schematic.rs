@@ -1,11 +1,11 @@
 //! UI-agnostic schematic layout: interfaces, symbols and routes.
 
 use gdsf_types::{
-    orthogonal_route, symbol_for, Interface, PortSpec, Reference, Side, SYMBOL_HEIGHT, SYMBOL_WIDTH,
+    orthogonal_route, symbol_for, Interface, PortSpec, Side, SYMBOL_HEIGHT, SYMBOL_WIDTH,
 };
 
 fn spec(name: &str) -> PortSpec {
-    PortSpec::new(name, Reference::builtin(1, 0, 500))
+    PortSpec::new(name, gdsf_types::PortBinding::rectangle(1, 0, 500))
 }
 
 #[test]

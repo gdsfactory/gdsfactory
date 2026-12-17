@@ -14,6 +14,8 @@ from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
@@ -30,15 +32,14 @@ class _TaperOptions(TypedDict, total=False):
     port_types: tuple[str, str]
 
 
-def _place_taper(
-    component: _gdsf.Component,
+def _taper_cell(
     port: _gdsf.Port,
     target_width: float,
     taper: gt.ComponentSpecOrComponent,
     reverse: bool,
     cross_section: gt.CrossSectionSpec | None = None,
-) -> gf.Port:
-    """Place `taper` at `port` and return its far port.
+) -> _gdsf.Component:
+    """Build and validate the taper before mutating the destination.
 
     The taper sits on the route's own profile when one is given, so a width
     taper on a metal route lands on the metal layer rather than the generic
@@ -61,8 +62,18 @@ def _place_taper(
         raise ValueError(
             f"Taper component should have two ports! Got {[p.name for p in ports]}."
         )
+    return taper_component
+
+
+def _attach(
+    component: _gdsf.Component,
+    port: _gdsf.Port,
+    taper_component: _gdsf.Component | None,
+) -> gf.Port:
+    if taper_component is None:
+        return port
     reference = component << taper_component
-    reference.connect(ports[0].name, port)
+    reference.connect(taper_component.ports[0].name, port)
     return list(reference.ports)[1]
 
 
@@ -102,6 +113,17 @@ def add_auto_tapers(
         c.plot()
         ```
     """
+    return [
+        _attach(component, port, cell)
+        for port, cell in _auto_taper_cells(ports, cross_section, layer_transitions)
+    ]
+
+
+def _auto_taper_cells(
+    ports: Iterable[Port],
+    cross_section: CrossSectionSpec,
+    layer_transitions: LayerTransitions | None = None,
+) -> list[tuple[Port, Component | None]]:
     from gdsfactory.pdk import get_active_pdk, get_cross_section
 
     cross_section = get_cross_section(cross_section)
@@ -124,15 +146,13 @@ def add_auto_tapers(
                 or width is None
                 or abs(float(width) - float(target_width)) < 1e-9
             ):
-                result.append(port)
+                result.append((port, None))
                 continue
             taper = layer_transitions.get(layer, WIDTH_TAPER)
         reverse = bool(getattr(taper, "reverse", False))
         taper_name = taper if isinstance(taper, str) else getattr(taper, "name", taper)
         result.append(
-            _place_taper(
-                component, port, target_width, taper_name, reverse, cross_section
-            )
+            (port, _taper_cell(port, target_width, taper_name, reverse, cross_section))
         )
     return result
 
@@ -185,4 +205,6 @@ def auto_taper_to_cross_section(
     # A generic width taper needs the target stack, not its default strip.
     # A custom transition may only accept the two widths.
     profile = cross_section if taper_name == WIDTH_TAPER else None
-    return _place_taper(component, port, target_width, taper_name, reverse, profile)
+    return _attach(
+        component, port, _taper_cell(port, target_width, taper_name, reverse, profile)
+    )

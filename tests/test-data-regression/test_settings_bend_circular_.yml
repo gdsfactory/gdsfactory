@@ -1,5 +1,6 @@
 info:
   length: 15.708
+  radius: 10
 name: bend_circular_R10_A90_N0_CSNone_LNone_WNone_ASNone_AMRVFalse_PTNone
 settings:
   allow_min_radius_violation: false

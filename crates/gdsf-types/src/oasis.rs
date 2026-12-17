@@ -34,11 +34,11 @@ use crate::export::{rename_for_export, GdsWriteOptions};
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Cell, Element, Library, Property, Strans};
-use crate::ports::{port_to_meta, PORTS_PREFIX};
+use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
 mod read;
 
-pub use read::{from_oasis, OasisReadError};
+pub use read::{from_oasis, from_oasis_with_metadata, OasisReadError};
 
 /// The OASIS magic bytes that start every stream.
 pub const MAGIC: &[u8; 13] = b"%SEMI-OASIS\r\n";
@@ -77,8 +77,8 @@ pub fn to_oasis_with_options(
     library: &Library,
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, OasisWriteError> {
-    let renamed = rename_for_export(library, options);
-    let (library, options) = (&renamed.library, &renamed.options);
+    let renamed = rename_for_export(library, options).map_err(OasisWriteError)?;
+    let (library, options) = (&*renamed.library, &*renamed.options);
     let mut out = Writer(Vec::new());
     out.0.extend_from_slice(MAGIC);
     // START: version, unit (grid steps per micrometre), table offsets in START
@@ -90,8 +90,14 @@ pub fn to_oasis_with_options(
     for _ in 0..12 {
         out.uint(0);
     }
+    if options.metadata {
+        let profiles = crate::ports::profile_lines(library);
+        if !profiles.is_empty() {
+            out.context(&profiles);
+        }
+    }
     for cell in library.cells() {
-        write_cell(&mut out, cell, options)?;
+        write_cell(&mut out, cell, options, library.units)?;
     }
     // END: padding so that the record is 256 bytes, validation scheme 0.
     out.byte(2);
@@ -121,11 +127,12 @@ fn write_cell(
     out: &mut Writer,
     cell: &Cell,
     options: &GdsWriteOptions,
+    units: crate::Units,
 ) -> Result<(), OasisWriteError> {
     out.byte(14);
     out.string(&cell.name);
     if options.metadata {
-        let lines = context_lines(cell, options.settings.get(&cell.name));
+        let lines = context_lines(cell, options.settings.get(&cell.name), units);
         if !lines.is_empty() {
             out.context(&lines);
         }
@@ -139,7 +146,11 @@ fn write_cell(
 
 /// The `KLAYOUT_CONTEXT` lines a cell carries, as the GDS writer puts in
 /// `$$$CONTEXT_INFO$$$`: its `info`, its ports and its frozen settings.
-fn context_lines(cell: &Cell, settings: Option<&crate::definition::Params>) -> Vec<String> {
+fn context_lines(
+    cell: &Cell,
+    settings: Option<&crate::definition::Params>,
+    units: crate::Units,
+) -> Vec<String> {
     let mut lines = Vec::new();
     if !cell.info.is_empty() {
         lines.push(serialize_property(
@@ -150,7 +161,7 @@ fn context_lines(cell: &Cell, settings: Option<&crate::definition::Params>) -> V
     for (index, port) in cell.ports.iter().enumerate() {
         lines.push(serialize_property(
             &format!("{PORTS_PREFIX}{index}"),
-            &port_to_meta(port),
+            &port_to_meta_with_units(port, units),
         ));
     }
     if let Some(params) = settings {
@@ -161,14 +172,25 @@ fn context_lines(cell: &Cell, settings: Option<&crate::definition::Params>) -> V
 
 fn write_element(out: &mut Writer, element: &Element) -> Result<(), OasisWriteError> {
     let props = match element {
+        Element::Boundary(b) if b.geometry.hole_count() > 0 => {
+            for piece in crate::boolean::project_boundary(b)
+                .map_err(|err| OasisWriteError(err.to_string()))?
+            {
+                write_element(out, &piece)?;
+            }
+            return Ok(());
+        }
         Element::Boundary(b) => {
             let (layer, datatype) = (layer(b.layer)?, layer(b.datatype)?);
-            let mut ring: Vec<[i64; 2]> =
-                b.xy.as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|p| [i64::from(p[0]), i64::from(p[1])])
-                    .collect();
+            let mut ring: Vec<[i64; 2]> = b
+                .geometry
+                .exterior()
+                .xy
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| [i64::from(p[0]), i64::from(p[1])])
+                .collect();
             if ring.len() > 1 && ring.first() == ring.last() {
                 ring.pop();
             }

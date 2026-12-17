@@ -23,7 +23,7 @@ def bend_circular(
     """Returns a radial arc.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).
@@ -67,6 +67,7 @@ def _bend_circular(
     cross_section = resolve_profile(
         cross_section, layer=layer, width=width, default="strip"
     )
+    radius = geometry.require_bend_radius(radius)
     if not allow_min_radius_violation:
         validate_radius(cross_section, radius)
     c = gf.Component("bend_circular") if component is None else component
@@ -78,6 +79,7 @@ def _bend_circular(
         points = geometry.arc(radius, angle, npoints or None)
     geometry.sweep(c, points, cross_section, 0, angle, port_type=port_type)
     c.info["length"] = geometry.path_length(points)
+    c.info["radius"] = float(radius)
     return c
 
 
@@ -92,7 +94,7 @@ def bend_circular180(
     """`bend_circular` turned half round.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).
@@ -124,7 +126,7 @@ def bend_circular_all_angle(
     """Returns a radial arc.
 
     Args:
-        radius: in um. Defaults to cross_section_radius.
+        radius: bend radius in um. Defaults to 10; None is not a radius.
         angle: angle of arc (degrees).
         npoints: number of points.
         cross_section: spec (CrossSection, string or dict).

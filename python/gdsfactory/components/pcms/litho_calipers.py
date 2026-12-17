@@ -42,5 +42,5 @@ def litho_calipers(
         row_spacing=row_spacing,
         layer1=layer1,
         layer2=layer2,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

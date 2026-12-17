@@ -46,5 +46,5 @@ def resistance_sheet(
         pad_pitch=pad_pitch,
         ohms_per_square=ohms_per_square,
         pad_port_name=pad_port_name,
-        compass="compass",
+        compass=gf.c.compass,
     )

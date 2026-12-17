@@ -35,10 +35,12 @@ seeing its own writes, one batch per commit to a host of the test's own).
 ## Modules
 
 - `encode` — [`encode_cell`] / [`decode_cell`], the columnar cell codec. A
-  realized port encodes its cross-section reference (a postcard blob) after its
-  geometry, then its domain tag, which is part of the content
-  address, then its `info` (a postcard blob) and `mirror`, which are not;
-  the cell's `info` map is one postcard blob after the ports.
+  cell stores a first-use table of length-delimited XS1 profile values and a
+  separate table of optional origins (factory and 64-bit artifact key). Ports
+  refer to these by compact indices, preserving order. The physical address
+  includes the value, semantic label, exact and snapped pose, mirror, domain
+  but excludes origin and user info (including legacy type). Full encoding
+  preserves all three. The cell's info follows the ports.
 - `store` — [`Store`], [`Session`], [`WriteTxn`], [`InsertPolicy`], [`DbError`].
 
 ## The substrate
@@ -60,9 +62,9 @@ Table shape:
 - `cells` — key is the cell name; value is `u64` version (little-endian)
   followed by the columnar encoding.
 - `meta` — the store format version, library name, library stream version, and
-  units. The store records a single on-disk format version (currently **58**,
+  units. The store records a single on-disk format version (currently **71**,
   bumped when the store's layout or encoding changes; e.g. the unset `None`
-  parameter tag, a port's `mirror` bit, a layout facet's relative placements
+  parameter tag, an artifact's factory bindings and external file inputs, a port's `mirror` bit, a layout facet's relative placements
   and a virtual instance, an artifact's process context, a typed
   `ProcessEntry`, a pinned instance, or the exact points of an off-grid
   boundary and port, issue #29) — a
@@ -77,6 +79,11 @@ Table shape:
   current version. The library
   stream version defaults to 600 when a store never recorded one, so a freshly
   authored store exports a valid GDS header.
+  The meta table also indexes factory names for replaying a short-name
+  decision: `F`, the definition kind byte, the leaf hash and factory id
+  (big-endian) map to the full name. `factories_named` checks the leaf in the returned
+  names, so a hash collision cannot add a candidate. The index changes
+  atomically with factory writes, kind changes and deletions.
 - `parents` — the reverse-reference index: child name → set of parent names.
 - `documents` — opaque named blobs, read and written whole
   ([`Session::document`], [`WriteTxn::put_document`], `delete_document`,
@@ -113,11 +120,14 @@ Table shape:
   version (the store format version is the single compatibility gate).
 - `artifacts` — key is the artifact id (big-endian `u64`); value is a
   `postcard`-encoded `Artifact { factory, revision, context, params, consumed,
-  inputs, extra, payload }` — a factory's immutable result with its provenance,
+  inputs, files, extra, bindings, payload, circuit }` — a factory's immutable result
+  with its provenance, including short-name selections, misses, exact cell lookups and PDK-scoped profile bindings,
   whatever the kind: a cell (whose geometry is the `cells` row `<factory>$<id>`),
   a cross-section profile or a materializer config ([`Session::artifact`],
   `artifacts`; [`WriteTxn::put_artifact`], `delete_artifact`). Imported cells
-  have none. `context` is the process it was built in.
+  have none. `context` is the process it was built in. Format 63 resets
+  artifacts built without dependencies from structured parameter values;
+  their input lists cannot certify a hit after a nested factory changes.
 - `calls` — key is `(factory id, call key)` (both big-endian `u64`; the call key
   is `gdsf_types::call_key(factory, context, params)`, the call without a
   revision, in its process);
@@ -145,9 +155,12 @@ box) and stores each kind as parallel columns:
 - coordinates as an offsets column plus a flat `i32` run,
 - properties and text strings in length-prefixed side buffers addressed by
   offsets,
-- the exact points of off-grid boundaries as a sparse tail (boundary index,
-  point count, `f64` pairs), written only while they still round to `xy`,
-  the exact origins of explicitly exact `Sref`s as a sparse tail (sref index,
+- a positive contour count per boundary. The coordinate offsets address
+  contours (exterior first); flags, plex, layer, datatype and properties
+  still address boundaries. The sparse exact tail uses a flattened contour
+  index, point count and `f64` pairs. Duplicate indices, mismatched sample
+  counts and samples that do not round to the grid coordinates are errors,
+- the exact origins of explicitly exact `Sref`s as a sparse tail (sref index,
   `f64` pair), written only while they still round to `origin`,
   and each port's exact position as a presence byte plus an `f64` pair
   (issue #29), so all three are part of the content address.
