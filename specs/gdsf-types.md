@@ -59,9 +59,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   adaptive orientation detects crossings and backtracking, and holes
   must be strictly inside the shell and mutually disjoint. Spatial indexes
   bound the candidate searches for long rings and perforated plates.
-  `combine` normalizes each ring operand
-  with the same non-zero fill
-  as `union_rings`, even for a single walk. A twice-wound interior is solid;
+  `combine` normalizes each operand with the same non-zero fill as
+  `union_rings`. A single input on either side is normalized in the final
+  overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.
   Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for

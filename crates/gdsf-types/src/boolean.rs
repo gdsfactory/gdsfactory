@@ -99,7 +99,7 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
 #[must_use]
 pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
     projection::grid(&grid::material(
-        grid::rings(rings),
+        grid::union(&grid::rings(rings)),
         rings.iter().map(Vec::as_slice),
     ))
 }
@@ -108,7 +108,7 @@ pub fn union_rings(rings: &[Ring]) -> Vec<Ring> {
 #[must_use]
 pub fn buffer(rings: &[Ring], distance: f64) -> Vec<Ring> {
     projection::grid(&buffer_region(
-        grid::outline_input(grid::rings(rings)),
+        grid::outline_input(grid::union(&grid::rings(rings))),
         distance,
     ))
 }
@@ -225,7 +225,7 @@ pub fn union_polygons<'a>(
     } else {
         let input: Vec<_> = polys.into_iter().collect();
         grid::material(
-            grid::operand(input.iter().copied()),
+            grid::union(&grid::operand(input.iter().copied())),
             input.into_iter().flat_map(grid::runs),
         )
     }
@@ -239,7 +239,10 @@ pub fn combine_polygons(a: &[Contours], b: &[Contours], op: Op) -> Vec<Contours>
 }
 
 pub fn buffer_polygons(polys: &[Contours], distance: f64) -> Vec<Contours> {
-    buffer_region(grid::outline_input(grid::operand(polys)), distance)
+    buffer_region(
+        grid::outline_input(grid::union(&grid::operand(polys))),
+        distance,
+    )
 }
 
 /// Checking every pair of edges makes importing a large, simple boundary

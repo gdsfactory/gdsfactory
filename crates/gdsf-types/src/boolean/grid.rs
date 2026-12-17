@@ -37,12 +37,12 @@ fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShap
         .overlay(rule, FillRule::NonZero)
 }
 
-fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
 }
 
 pub(super) fn rings(rings: &[Ring]) -> IntShapes<i64> {
-    let shapes: Vec<_> = rings
+    rings
         .iter()
         .filter(|r| r.len() >= 3)
         .map(|r| {
@@ -54,8 +54,7 @@ pub(super) fn rings(rings: &[Ring]) -> IntShapes<i64> {
                 true,
             )]
         })
-        .collect();
-    union(&shapes)
+        .collect()
 }
 
 /// Rounding an off-grid interior can open a notch, split its owner or
@@ -88,7 +87,7 @@ pub(super) fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>) -> IntS
             );
         }
     }
-    union(&shapes)
+    shapes
 }
 
 pub(super) fn overlay(a: IntShapes<i64>, b: IntShapes<i64>, op: Op) -> IntShapes<i64> {
@@ -96,10 +95,19 @@ pub(super) fn overlay(a: IntShapes<i64>, b: IntShapes<i64>, op: Op) -> IntShapes
         Op::And => OverlayRule::Intersect,
         Op::Not => OverlayRule::Difference,
         Op::Xor => OverlayRule::Xor,
-        // Both operands have already been normalized by bounded folds.
         Op::Or => OverlayRule::Union,
     };
-    apply(&a, &b, rule)
+    // The final overlay has a separate non-zero winding counter for each
+    // side. A lone walk is normalized there, even if it crosses itself.
+    // Do not run another overlay over all the holes just to prepare it.
+    let prepare = |shapes: IntShapes<i64>| {
+        if shapes.len() <= 1 {
+            shapes
+        } else {
+            union(&shapes)
+        }
+    };
+    apply(&prepare(a), &prepare(b), rule)
 }
 
 /// Nearest DBU, ties to the lower coordinate even below zero. Do not use
