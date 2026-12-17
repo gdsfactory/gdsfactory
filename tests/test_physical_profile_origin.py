@@ -92,6 +92,77 @@ def test_edited_port_transform_preserves_profile_and_user_info(
     assert b"gdsf:reference" not in data
 
 
+@gf.xsection
+def asymmetric_profile() -> gf.CrossSection:
+    return gf.CrossSection(
+        "stack",
+        [((2, 1), 1, 2), ((7, 0), -0.3, 0.3)],
+        core_bands=[1],
+        domain="optical",
+        radius_min=8,
+        simplify=[(0, 0.002)],
+    )
+
+
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+@pytest.mark.parametrize("mirror", [False, True])
+def test_complete_port_interface_survives_transform_edit(
+    tmp_path: Path, suffix: str, mirror: bool
+) -> None:
+    """Standard pose fields do not replace the richer native interface."""
+    gf.open_store(str(tmp_path / "producer"))
+    xs = asymmetric_profile()
+    user = {
+        "gdsf:angle": 13.25,
+        "gdsf:mirror": not mirror,
+        "gdsf:xs": "user profile",
+        "gdsf:origin": "user origin",
+        "gdsf:exact": [1, 2],
+        "gdsf:domain": "user domain",
+        "gdsf:info": {"nested": True},
+    }
+    c = gf.Component("stacked_sensor")
+    c.add_rectangle((7, 0), 0, 0, 1, 1)
+    with pytest.warns(UserWarning, match="Port type test"):
+        original = c.add_port(
+            "probe",
+            center=(4.0004, -0.2504),
+            orientation=76.25,
+            mirror=mirror,
+            cross_section=xs,
+            domain="electrical",
+            port_type="test",
+            info=user,
+        )
+    with pytest.warns(UserWarning, match="foreign rectangle"):
+        path = c.write(tmp_path / f"stacked_sensor.{suffix}")
+    data = path.read_bytes()
+    pose = b"m38.125" if mirror else b"r76.25"
+    edited_pose = b"r123.75" if mirror else b"m61.25"
+    old = b"[dcplxtrans:" + pose + b" *1 4,-0.25]"
+    new = b"[dcplxtrans:" + edited_pose + b" *1 4,-0.25]"
+    assert len(old) == len(new) and data.count(old) == 1
+
+    gf.open_store(str(tmp_path / "reader"))
+    for edited in (False, True):
+        path.write_bytes(data.replace(old, new) if edited else data)
+        p = gf.Component.read(path).ports["probe"]
+        expected_angle = (123.75 if mirror else 122.5) if edited else 76.25
+        assert (p.angle, p.mirror) == (expected_angle, not mirror if edited else mirror)
+        assert p.center == original.center
+        assert p.cross_section == original.cross_section
+        assert p.cross_section.bands() == xs.bands()
+        assert p.cross_section.core_bands == [1]
+        assert p.cross_section.radius_min == 8
+        assert p.cross_section.simplify == [(0, 0.002)]
+        assert p.cross_section.domain == "optical"
+        assert (p.domain, p.port_type) == ("electrical", "test")
+        assert p.cross_section_name == original.cross_section_name
+        assert p.cross_section_origin == original.cross_section_origin is not None
+        assert gf._store().profile_origin(p) is None
+        assert all(p.info[key] == value for key, value in user.items())
+
+
 def test_forged_and_corrupt_metadata(tmp_path: Path) -> None:
     gf.open_store(str(tmp_path / "store"))
     c = gf.c.straight()

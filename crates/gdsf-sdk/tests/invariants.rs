@@ -364,6 +364,13 @@ fn file_inputs_invalidate_both_staged_and_stored_ancestors() {
         for id in [id, key] {
             let mut old = staged.get(id).unwrap().artifact.clone();
             assert!(session.is_current(&old).unwrap());
+            let (_, revision) = old
+                .inputs
+                .iter_mut()
+                .find(|(factory, _)| *factory == decoder)
+                .unwrap();
+            *revision = CodeHash(revision.0.wrapping_sub(1));
+            assert!(!session.is_current(&old).unwrap());
             old.inputs.retain(|(factory, _)| *factory != decoder);
             assert!(!session.is_current(&old).unwrap());
         }
