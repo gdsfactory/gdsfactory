@@ -1953,21 +1953,41 @@ it; a
 `radius` uses a built bend's declared radius before the shared default), and for an asymmetric cross-section with a single bend
 factory accepting `angle` a right-turn bend with `angle=-90` is derived
 automatically so off-center conductors stay continuous without mirroring; a `bend` that accepts
-`with_arc_floorplan` is pinned to `True`, so a route's `radius` is the
-**floorplan radius** its bend occupies and the spine router reserves the same
-circular footprint. Before placement, both routers check the route's `radius` against its
+`with_arc_floorplan` is pinned to `True`, so a bend built from a radius is an
+arc-floorplan bend. A bend is otherwise a black box: the router reads its two
+ports and nothing else - where each port is and which way it points - so the
+cell may be an arc, a squared corner with no curve at all, an imported cell, or a
+cell whose ports do not sit on its own centreline. From the two ports it derives
+one number per corner, the distance from each port to the crossing of the two
+port lines: how much of the leg the bend consumes, and the only number a
+Manhattan corner needs. For a circular arc that distance is `R·tan(angle/2)`,
+the geometric tangent length, which is why the radius looked like the quantity to
+plan with, while `wire_corner` consumes half its width and has no tangent to
+anything. `radius` is therefore a construction argument and nothing else: it is
+forwarded to a bend factory and enters no computation, so a fixed cell that takes
+none plans with its own ports whatever radius the caller passes. A built bend (a
+`Component`, not a factory) is placed as built: the materializer takes that cell
+itself, so a caller may hand in a bend built at a different radius than the
+route's without it being rebuilt. A factory is still built at the route's
+`radius`. The cell that is
+placed is the one that was measured, so the plan and the geometry agree by
+construction, a bend whose ports reach past the requested radius is not refused,
+and a cell may draw **beyond** its ports - the enclosure a joint needs - without
+moving anything the router computes. Before placement, both routers check the route's `radius` against its
 cross-section's `radius_min` and raises gdsfactory's `ValueError` when it is
 smaller, unless the bend is bound with `allow_min_radius_violation=True` or
 declares no radius (a `wire_corner`, `radius=None`). The check runs in the router, not only in the bend's body, because a
-cached bend returns without running its body; the sample bend the router builds to check its port type is built at the
-route's `radius`, so it is the bend the route places. The built-in Manhattan
-materializer expects perpendicular cardinal ports with equal positive tangent
-lengths. Radius-driven bends must match the requested floorplan on the grid;
-an oversized bend (e.g. with extra stubs) raises before automatic tapers.
-For a fixed corner such as `wire_corner`, the planner reserves at least the
-measured tangent length even at radius zero. Placement aligns the intersection
-of the port tangents with the spine corner and trims each adjacent straight by
-the measured length, independent of the cell origin or extra planning clearance.
+cached bend returns without running its body. The built-in Manhattan
+materializer expects perpendicular cardinal ports, both the same distance from
+the crossing of their lines, because it reserves one length per corner; a cell
+whose ports are not equidistant is refused. Placement aligns that crossing with
+the spine corner and trims each adjacent straight by the derived distance,
+independent of the cell origin. Geometry enters a route in one other place and
+only there: a route that must avoid something is a separate pass, and
+`routing/obstacles.py` turns a component into obstacle boxes and a grid from the
+**placed** cells - a bend's real bounding box or polygons, not the leg its ports
+reserve - which only a geometry-aware router (`route_astar`) reads. The routers
+that place bends and straights import none of it.
 The built-in uses the same bend planner as `place_bends_at_corners` and
 `place_bends`. The routers and `bends_and_straights` choose the larger of
 10 µm and the profile minimum unless a radius is specified. An explicit

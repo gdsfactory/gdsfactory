@@ -119,7 +119,7 @@ def _default_radius(
     return max(10.0, _as_cross_section(cross_section).radius_min)
 
 
-def _accepts_radius(bend: gt.ComponentFactory) -> bool:
+def _accepts_radius(bend: gt.ComponentFactory | Component) -> bool:
     """Whether `bend` takes a `radius` keyword that shapes its geometry.
 
     A square `wire_corner` declares `radius` and **ignores** it, as
@@ -132,6 +132,8 @@ def _accepts_radius(bend: gt.ComponentFactory) -> bool:
     import functools
     import inspect
 
+    if isinstance(bend, Component):
+        return False
     spec = bend
     while isinstance(spec, functools.partial):
         spec = spec.func
@@ -143,7 +145,7 @@ def _accepts_radius(bend: gt.ComponentFactory) -> bool:
         return False
 
 
-def _accepts_angle(bend: gt.ComponentFactory) -> bool:
+def _accepts_angle(bend: gt.ComponentFactory | Component) -> bool:
     """Whether `bend` accepts a signed `angle` keyword that is not already bound."""
     import functools
     import inspect
@@ -158,11 +160,22 @@ def _accepts_angle(bend: gt.ComponentFactory) -> bool:
         return False
 
 
-def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, float]:
-    """Route port names and the tangent length of a Manhattan quarter turn.
+def _bend_leg_reserve(cell: Component) -> tuple[str, str, float]:
+    """Route port names and the leg length a Manhattan bend's ports reserve.
 
-    A radius-driven bend must honour its floorplan radius. A fixed corner
-    instead consumes its own footprint (half the width for a square wire).
+    A router needs two things from a bend, and only two: where each port is, and
+    which way it points. The cell between them is never inspected -- it may be an
+    arc, a squared corner with no curve at all, or a cell whose ports do not sit
+    on its own centreline. What the planner derives from the two ports is the
+    distance from each one to the crossing of the two port lines: the amount of
+    each leg the bend consumes, and the only number a Manhattan corner needs.
+
+    For a circular arc that distance is `R*tan(angle/2)`, the geometric tangent
+    length, which is why a radius looked like the thing to plan with. `radius` is
+    not part of the contract: it picks and builds a bend factory, nothing more.
+    Both ports must be the same distance from the crossing, because the planner
+    reserves a single length per corner; a cell whose ports are not equidistant
+    is refused (see the follow-up on asymmetric bends).
     """
     ports = _route_ports(cell)
     if len(ports) != 2:
@@ -179,11 +192,7 @@ def _bend_footprint(cell: Component, radius: float | None) -> tuple[str, str, fl
     entry, exit_length = tangent(pin, pout), tangent(pout, pin)
     if entry <= 0 or entry != exit_length:
         raise ValueError(
-            f"expected equal positive bend tangents, got {entry} and {exit_length}"
-        )
-    if radius is not None and entry != _snap(radius):
-        raise ValueError(
-            f"bend footprint {entry} does not match floorplan radius {radius}"
+            f"expected equal positive bend tangent lengths, got {entry} and {exit_length}"
         )
     return pin.name, pout.name, entry
 
@@ -219,7 +228,7 @@ def _straight_transform(
 
 def _route_is_asymmetric(
     straight: gt.ComponentFactory,
-    bend: gt.ComponentFactory,
+    bend: gt.ComponentFactory | Component,
     from_: gt.CrossSectionSpec,
 ) -> bool:
     """Whether the profile materialized by `straight`/`bend` (or `from_`) is
@@ -242,9 +251,15 @@ def _route_is_asymmetric(
     return False
 
 
-def _bend_at(bend: gt.ComponentFactory, radius: float) -> Component:
+def _bend_at(bend: gt.ComponentFactory | Component, radius: float) -> Component:
     """Build the bend at `radius` when it accepts that keyword (a wire corner
-    has no radius), else with its defaults."""
+    has no radius), else with its defaults.
+
+    A built bend arrives as the cell itself, not a factory, and is placed as
+    built: the cell the planner measured is the cell placed.
+    """
+    if isinstance(bend, Component):
+        return bend
     return bend(radius=radius) if _accepts_radius(bend) else bend()
 
 
@@ -255,13 +270,13 @@ def _materialize_bends(
     component: _gdsf.Component,
     points: np.ndarray | Sequence[tuple[float, float]],
     straight: gt.ComponentFactory,
-    bend: gt.ComponentFactory,
+    bend: gt.ComponentFactory | Component,
     radius: float,
     transition: gt.ComponentFactory | None = None,
     from_: gt.CrossSectionSpec | None = None,
     to: gt.CrossSectionSpec | None = None,
     *,
-    bend_right: gt.ComponentFactory | None = None,
+    bend_right: gt.ComponentFactory | Component | None = None,
     start_mirror: bool = False,
 ) -> None:
     for cell, transform in _plan_bends(
@@ -282,13 +297,13 @@ def _materialize_bends(
 def _plan_bends(
     points: np.ndarray | Sequence[tuple[float, float]],
     straight: gt.ComponentFactory,
-    bend: gt.ComponentFactory,
+    bend: gt.ComponentFactory | Component,
     radius: float,
     transition: gt.ComponentFactory | None = None,
     from_: gt.CrossSectionSpec | None = None,
     to: gt.CrossSectionSpec | None = None,
     *,
-    bend_right: gt.ComponentFactory | None = None,
+    bend_right: gt.ComponentFactory | Component | None = None,
     start_mirror: bool = False,
     radius_profile: _gdsf.CrossSection | None,
 ) -> _Placements:
@@ -322,7 +337,12 @@ def _plan_bends(
     if len(spine) < 2:
         return []
     asymmetric = _route_is_asymmetric(straight, bend, from_)
-    if bend_right is None and asymmetric and _accepts_angle(bend):
+    if (
+        bend_right is None
+        and asymmetric
+        and not isinstance(bend, Component)
+        and _accepts_angle(bend)
+    ):
         bend_right = functools.partial(bend, angle=-90.0)
     mirror_route = bool(start_mirror) and asymmetric
     # A bend that **has** a radius needs a positive one; radius 0 is only
@@ -366,7 +386,7 @@ def _plan_bends(
         effective_turn = -turn if mirror_route else turn
         spec = bend if effective_turn > 0 else (bend_right or bend)
         cell = _bend_at(spec, radius)
-        pin, pout, _ = _bend_footprint(cell, radius if _accepts_radius(spec) else None)
+        pin, pout, _ = _bend_leg_reserve(cell)
         return cell, pin, pout
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
