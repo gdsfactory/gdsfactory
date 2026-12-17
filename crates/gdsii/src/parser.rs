@@ -589,15 +589,21 @@ impl<'data> GdsParser<'data> {
     /// points. Writers that decline to fracture larger polygons emit the
     /// element as several consecutive XY records, which are concatenated here.
     /// The single-record case stays borrowed; only a continuation allocates.
-    fn parse_multi_xy(
+    /// Consumes ENDEL or leaves PROPATTR for the property iterator.
+    fn read_xy_and_finish_element(
         &mut self,
         context: &'static str,
     ) -> Result<XyCoords<'data>, ParseError> {
         let mut xy = self.parse_single_xy(context)?;
-        while let Some(rec) = self.try_record(RecordType::Xy)? {
-            xy.extend_from(extract_i32_slice(&rec.body, RecordType::Xy)?);
+        loop {
+            let rec = self.next_record("element end")?;
+            if rec.header.record_type() == RecordType::Xy {
+                xy.extend_from(extract_i32_slice(&rec.body, RecordType::Xy)?);
+            } else {
+                self.finish_element_record(rec)?;
+                return Ok(xy);
+            }
         }
-        Ok(xy)
     }
 
     /// Consume PROPATTR/PROPVALUE pairs and ENDEL, transitioning to Structure state.
@@ -605,6 +611,13 @@ impl<'data> GdsParser<'data> {
     /// Otherwise expect ENDEL directly.
     fn finish_element(&mut self) -> Result<(), ParseError> {
         let rec = self.next_record("element end")?;
+        self.finish_element_record(rec)
+    }
+
+    fn finish_element_record(
+        &mut self,
+        rec: Record<'data>,
+    ) -> Result<(), ParseError> {
         match rec.header.record_type() {
             RecordType::Endel => {
                 self.state = State::Structure;
@@ -710,8 +723,7 @@ impl<'data> GdsParser<'data> {
             &self.expect_record(RecordType::Datatype, "Boundary")?.body,
             RecordType::Datatype,
         )?;
-        let xy = self.parse_multi_xy("Boundary")?;
-        self.finish_element()?;
+        let xy = self.read_xy_and_finish_element("Boundary")?;
         Ok(GdsEvent::Element(Element::Boundary(Boundary {
             elflags,
             plex,
@@ -747,8 +759,7 @@ impl<'data> GdsParser<'data> {
             .try_record(RecordType::EndExtn)?
             .map(|r| extract_i32(&r.body, RecordType::EndExtn))
             .transpose()?;
-        let xy = self.parse_multi_xy("Path")?;
-        self.finish_element()?;
+        let xy = self.read_xy_and_finish_element("Path")?;
         Ok(GdsEvent::Element(Element::Path(Path {
             elflags,
             plex,
@@ -862,8 +873,7 @@ impl<'data> GdsParser<'data> {
             &self.expect_record(RecordType::Nodetype, "Node")?.body,
             RecordType::Nodetype,
         )?;
-        let xy = self.parse_multi_xy("Node")?;
-        self.finish_element()?;
+        let xy = self.read_xy_and_finish_element("Node")?;
         Ok(GdsEvent::Element(Element::Node(Node {
             elflags,
             plex,

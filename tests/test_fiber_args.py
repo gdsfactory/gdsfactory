@@ -108,6 +108,15 @@ def test_add_fiber_single_forwards_to_both_passes() -> None:
     )
     # One label per route: the west input's in the first pass's cell, the
     # two outputs' in the top cell.
-    (first,) = [i.cell for i in c.insts if i.cell.name == "add_fiber_single_first"]
+    # A completed row is now keyed by its contents, not a single empty
+    # call. Select the exact factory independently of the settings suffix.
+    (first,) = [
+        i.cell
+        for i in c.insts
+        if i.cell.factory_name
+        == "gdsfactory.routing._routed_row.add_fiber_single_first"
+    ]
+    assert first.key != 0
+    assert "component" in first.settings
     assert len(first.labels()) == 1
     assert len(c.labels()) == 2

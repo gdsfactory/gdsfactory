@@ -115,10 +115,10 @@ def _pad_array(
         one = gf.get_component(pad)
     elif size is not None:
         one = gf.get_component(
-            "pad", size=size, layer=layer, port_orientation=port_orientation
+            gf.c.pad, size=size, layer=layer, port_orientation=port_orientation
         )
     else:
-        one = gf.get_component("pad", layer=layer, port_orientation=port_orientation)
+        one = gf.get_component(gf.c.pad, layer=layer, port_orientation=port_orientation)
     reference = c.add_ref(
         one,
         columns=columns,

@@ -131,11 +131,7 @@ def add_fiber_array_optical_south_electrical_north(
         # builtin rect that is not on the waveguide layer.
         if port.domain != "unspecified":
             return port.domain == "electrical"
-        name = port.cross_section_name
-        return (
-            name.startswith("gdsf.builtin.")
-            and f"layer={get_layer('WG')[0]}," not in name
-        )
+        return port.layer[0] != get_layer("WG")[0]
 
     # gdsfactory9 resolves `None` to `gf.CONF.port_types_grating_couplers`; gdsfactory10 has
     # no global config, so the same default list is spelled here. A gdsfactory10

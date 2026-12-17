@@ -43,7 +43,7 @@ pub use python::to_python;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gdsf_types::{CircuitFile, Reference, Units};
+use gdsf_types::{CircuitFile, Units};
 
 /// The host's knowledge of a document's components.
 ///
@@ -57,6 +57,11 @@ pub trait Resolver {
     /// The project definition a written component name refers to, or `None`
     /// when it is unknown (the name is then kept as a dangling reference).
     fn resolve(&self, component: &str) -> Option<String>;
+
+    /// Resolve explicit source profile selectors while lowering, not while drawing.
+    fn profile(&self, _selector: &str) -> Option<gdsf_types::Profile> {
+        None
+    }
 
     /// The local port anchors of a definition at `params`, in database units:
     /// each port's position and outward angle. Used for the **schematic** facet
@@ -94,7 +99,7 @@ pub struct Anchor {
     /// Outward direction, degrees.
     pub angle: f64,
     /// The port's cross-section, if the resolver knows it.
-    pub cross_section: Option<Reference>,
+    pub cross_section: Option<gdsf_types::PortBinding>,
 }
 
 /// What a lowering could not carry.
