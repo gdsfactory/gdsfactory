@@ -1,0 +1,56 @@
+# Post-gdsfactory9 features: work added after gdsfactory9, and whether the
+# current SDK carries it.
+#
+# `mirror.toml` compares the SDK with the pinned gdsfactory9, so a feature that
+# was added *after* gdsfactory9 has no slot there: when the implementation tree
+# was replaced by the gdsfactory-next snapshot, additions that only existed in
+# the old tree disappeared without any ledger going red. This file is that slot.
+#
+# Edit it, then run `just additions`: that rewrites the generated page
+# `docs/migration/additions.md`. `just docs-gen` (run by CI) fails when the page
+# drifts, so every entry is either carried by the SDK or visibly not.
+#
+# Status:
+#   present   the SDK carries the feature, and `tests` proves it
+#   partial   part of it is carried; `note` says which part
+#   missing   the SDK does not carry it; `note` says where it was lost and the
+#             behaviour list is the acceptance criteria for bringing it back
+#
+# Fields:
+#   title      one line, as shown on the page
+#   origin     the pull request or issue that added it (e.g. "#4981")
+#   since      the release line it first appeared in (e.g. "10.0.0rc")
+#   behaviour  the observable behaviour, one bullet each; this is the spec a
+#              re-implementation is checked against, not the old code
+
+[features.bend_radial_offset]
+title = "Offset circular bends (radial offset)"
+origin = "#4981"
+since = "10.0.0rc"
+status = "missing"
+tests = "tests/components/bends/test_bend_circular_radial_offset.py"
+note = "Lost when the legacy tree was replaced by the gdsfactory-next snapshot (a1ff45528). To be re-implemented on the new geometry engine, not ported."
+behaviour = [
+  "bend_circular, bend_circular180 and bend_circular_all_angle take radial_offset (um, outward) and radial_offset_layers",
+  "only the selected sections shift; by default the main section, so cladding, slab, heater and doping keep their geometry",
+  "ports stay on the arc, so the bend has a step at each end, and the step faces match the waveguides they join",
+  "shifted strips keep their end faces unshifted for one database unit, so off-grid and all-angle joints do not crack",
+  "info['length'] is the length of the shifted core, which is what routers measure",
+  "bends over 180 degrees keep the shift across the whole arc, with no unshifted sliver where the arc crosses its end-face lines",
+  "an unnamed cross-section warns when the PDK sets a default, because no default can apply to it",
+]
+
+[features.pdk_bend_radial_offsets]
+title = "Per-cross-section bend offsets in the PDK"
+origin = "#4981"
+since = "10.0.0rc"
+status = "missing"
+note = "Same loss as the cell parameter; nothing in the current Pdk declares it."
+behaviour = [
+  "Pdk.bend_radial_offsets maps a cross-section name to an offset, to a function of the radius, or to (offset, layers)",
+  "child PDKs inherit the defaults",
+  "a bend built with an unnamed cross-section warns when defaults are set",
+  "route_bundle adds the offset to separation and spiral adds it to spacing, so drawn spacing does not change",
+  "spiral_racetrack_fixed_length measures from the waveguides without the offset, so its ports and length do not change",
+  "coupling bends in coupler90, coupler_bend, coupler_ring_bend, ring_single_bend_coupler and ring_crow keep a zero offset",
+]

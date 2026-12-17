@@ -57,6 +57,7 @@ bench-test:
 # and SDK notebooks) and check divergences for drift.
 docs-gen:
     uv run python scripts/gen_migration_docs.py
+    uv run python scripts/additions.py --check
     uv run python scripts/gen_api_docs.py
     uv run python scripts/gen_notebook_docs.py
     uv run python scripts/divergences.py --check
@@ -124,6 +125,9 @@ divergences *args:
 
 # Write mirror.toml: every public name of pinned gdsfactory and its disposition
 # here.
+additions:
+    uv run python scripts/additions.py
+
 ledger-mirror:
     @test -d upstream/.venv || just upstream-venv
     uv run python scripts/ledger_mirror.py

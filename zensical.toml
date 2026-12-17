@@ -147,6 +147,7 @@ nav = [
       { "Partial ports" = "migration/partial.md" },
       { "Removed with an alternative" = "migration/removed-with-alternatives.md" },
       { "Outright removed" = "migration/removed.md" },
+      { "Post-gdsfactory9 additions" = "migration/additions.md" },
       { "Name index" = "migration/name-index.md" },
     ] },
   ] },
