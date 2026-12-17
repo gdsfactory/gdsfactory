@@ -600,9 +600,8 @@ converts microns to database units and back, and holds no geometry logic:
 ### Booleans (Python)
 
 `gf.boolean(a, b, operation="not", layer=None, layer1=None, layer2=None)`
-differences two operands' own boundaries on the given layers, over
-`gdsf-sdk`'s boolean module. Only `operation="not"` is
-accepted (another is a `ValueError`); a layer is a `(layer, datatype)` pair;
+combines two operands using the Boolean operations over `gdsf-sdk`.
+A layer is a `(layer, datatype)` pair.
 `layer1`/`layer2` select the operands' layers and `layer` the result's. An
 operand is a `Component` or an `Instance` — an instance resolves through
 `Instance.to_component(levels=0)` to its transformed flat geometry, as
@@ -616,6 +615,12 @@ longer silently contributes nothing; a reference that cannot be resolved is an
 merged regions per layer; `layer` merges one pair and
 copies the rest, `None` merges every layer. It returns a new flat component of
 boundaries, like `boolean`.
+
+`layer1` selects a left layer and `layer2` its right counterpart (the
+same layer by default); this pair contributes once even when the layer
+numbers differ. Without `layer1` the operation runs per left layer,
+including unmatched right layers for unfiltered union and XOR.
+`layer` remaps the result; otherwise a pair uses its left layer.
 
 ### Path (Python)
 

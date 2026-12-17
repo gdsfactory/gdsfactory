@@ -44,6 +44,21 @@ def test_boolean_and(c1: gf.Component, c2: gf.Component) -> None:
     assert int(c4.area(layer=layer)) == 113
 
 
+@pytest.mark.parametrize(
+    ("op", "area", "count"),
+    [("or", 150, 1), ("xor", 100, 2), ("and", 50, 1), ("not", 50, 1)],
+)
+def test_boolean_between_different_layers(op: str, area: int, count: int) -> None:
+    a, b = gf.Component(), gf.Component()
+    a.add_rectangle((10, 1), 0, 0, 10, 10)
+    b.add_rectangle((20, 2), 5, 0, 15, 10)
+    output = (30, 3)
+    c = gf.boolean(a, b, op, layer1=(10, 1), layer2=(20, 2), layer=output)
+    assert c.layers == [output]
+    assert c.area(layer=output) == area
+    assert len(c.get_polygons(layer=output)) == count
+
+
 def test_boolean_array(c1: gf.Component, c2: gf.Component) -> None:
     a = gf.Component()
     a.add_rectangle((1, 0), 0, 0, 500, 500)
