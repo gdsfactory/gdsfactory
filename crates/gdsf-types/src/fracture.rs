@@ -1,6 +1,8 @@
 //! Fracturing a polygon too large for one GDS `XY` record.
 //!
-//! A GDS `XY` record holds at most [`MAX_XY_POINTS_PER_RECORD`] points, and
+//! A GDS `XY` record holds at most [`PORTABLE_XY_POINTS_PER_RECORD`] points
+//! that every reader takes (see that constant: the format allows more, a
+//! signed-16-bit reader does not), and
 //! GDSII has no standard way to carry one boundary across several records. A
 //! boundary with more points is therefore written as several boundaries that
 //! each fit (gdsfactory10#1070): the
@@ -15,7 +17,7 @@
 //! winding number: the covered area is the original's, within the half a
 //! database unit a rounded crossing can move an edge.
 
-use gdsii::MAX_XY_POINTS_PER_RECORD;
+use gdsii::PORTABLE_XY_POINTS_PER_RECORD;
 
 /// A point in database units.
 type Point = [i32; 2];
@@ -36,10 +38,11 @@ pub fn fracture(ring: &[Point], max_points: usize) -> Vec<Vec<Point>> {
     out
 }
 
-/// [`fracture`] at the GDS record limit, [`MAX_XY_POINTS_PER_RECORD`].
+/// [`fracture`] at the portable record limit,
+/// [`PORTABLE_XY_POINTS_PER_RECORD`].
 #[must_use]
 pub fn fracture_for_gds(ring: &[Point]) -> Vec<Vec<Point>> {
-    fracture(ring, MAX_XY_POINTS_PER_RECORD)
+    fracture(ring, PORTABLE_XY_POINTS_PER_RECORD)
 }
 
 fn fracture_into(ring: Vec<Point>, limit: usize, depth: u32, out: &mut Vec<Vec<Point>>) {

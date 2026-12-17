@@ -73,7 +73,7 @@ def pad_gsg_short(
         pad_pitch=pad_pitch,
         route_xsize=route_xsize,
         array="array",
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 

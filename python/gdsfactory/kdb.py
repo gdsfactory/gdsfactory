@@ -6,15 +6,16 @@ gdsfactory10 is Rust-native and does not depend on klayout, so most of
 ``DPoint`` and ``Polygon``/``DPolygon`` carry no engine, gdsfactory10 already models
 the transform, and a gdsfactory9 PDK constructs them constantly.
 
-They are a compatibility tier, not mirror re-exports, and they return the plain
-values gdsfactory10's APIs take — a tuple or a list of points, not a klayout object with
-methods. The engine types (``Region``, ``Layout``, ``Path``, …) stay refused.
+These are tuple- and list-compatible values, not live klayout objects.
+Keep the value intact when drawing: Box, Point and Polygon are in database
+units and their D-prefixed counterparts are in microns. The engine types (``Region``, ``Layout``, ``Path``, …) stay refused.
 
 """
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Iterable
+from typing import Any, Self
 
 from gdsfactory import _gdsf
 from gdsfactory._removed import MigrationError
@@ -31,36 +32,66 @@ __all__ = [
 ]
 
 
-def Point(x: float, y: float) -> tuple[int, int]:
-    """klayout's integer point, as the ``(x, y)`` pair gdsfactory10 takes."""
-    return (int(x), int(y))
+class Point(tuple[int, int]):
+    """Integer (x, y) in database units."""
+
+    __slots__ = ()
+
+    def __new__(cls, x: float, y: float) -> Self:
+        return super().__new__(cls, (int(x), int(y)))
+
+    def __getnewargs__(self) -> tuple[int, int]:
+        return tuple(self)
 
 
-def DPoint(x: float, y: float) -> tuple[float, float]:
-    """klayout's double point, as the ``(x, y)`` pair gdsfactory10 takes."""
-    return (float(x), float(y))
+class DPoint(tuple[float, float]):
+    """(x, y) in microns."""
+
+    __slots__ = ()
+
+    def __new__(cls, x: float, y: float) -> Self:
+        return super().__new__(cls, (float(x), float(y)))
+
+    def __getnewargs__(self) -> tuple[float, float]:
+        return tuple(self)
 
 
-def Box(x0: float, y0: float, x1: float, y1: float) -> tuple[int, int, int, int]:
-    """klayout's integer box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
-    return (int(x0), int(y0), int(x1), int(y1))
+class Box(tuple[int, int, int, int]):
+    """Integer (x0, y0, x1, y1) in database units."""
+
+    __slots__ = ()
+
+    def __new__(cls, x0: float, y0: float, x1: float, y1: float) -> Self:
+        return super().__new__(cls, (int(x0), int(y0), int(x1), int(y1)))
+
+    def __getnewargs__(self) -> tuple[int, int, int, int]:
+        return tuple(self)
 
 
-def DBox(
-    x0: float, y0: float, x1: float, y1: float
-) -> tuple[float, float, float, float]:
-    """klayout's double box, as the ``(x0, y0, x1, y1)`` gdsfactory10 takes."""
-    return (float(x0), float(y0), float(x1), float(y1))
+class DBox(tuple[float, float, float, float]):
+    """(x0, y0, x1, y1) in microns."""
+
+    __slots__ = ()
+
+    def __new__(cls, x0: float, y0: float, x1: float, y1: float) -> Self:
+        return super().__new__(cls, (float(x0), float(y0), float(x1), float(y1)))
+
+    def __getnewargs__(self) -> tuple[float, float, float, float]:
+        return tuple(self)
 
 
-def Polygon(points: Any) -> list[tuple[int, int]]:
-    """klayout's integer polygon, as the list of points gdsfactory10 takes."""
-    return [(int(x), int(y)) for x, y in points]
+class Polygon(list[Point]):
+    """Polygon with integer vertices in database units."""
+
+    def __init__(self, points: Iterable[Iterable[float]]) -> None:
+        super().__init__(Point(x, y) for x, y in points)
 
 
-def DPolygon(points: Any) -> list[tuple[float, float]]:
-    """klayout's double polygon, as the list of points gdsfactory10 takes."""
-    return [(float(x), float(y)) for x, y in points]
+class DPolygon(list[DPoint]):
+    """Polygon with vertices in microns."""
+
+    def __init__(self, points: Iterable[Iterable[float]]) -> None:
+        super().__init__(DPoint(x, y) for x, y in points)
 
 
 def _transform(args: tuple[Any, ...]) -> _gdsf.Trans:

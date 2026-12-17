@@ -39,5 +39,5 @@ def rect_su_shape(
         width=width,
         layer=layer,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

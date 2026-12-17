@@ -113,7 +113,11 @@ fn items(library: &Library, expand: bool) -> BTreeMap<String, Vec<Item>> {
             };
             match element {
                 Element::Boundary(b) => {
-                    list.push(Item::Polygon(b.layer, b.datatype, ring(&points(&b.xy))));
+                    list.push(Item::Polygon(
+                        b.layer,
+                        b.datatype,
+                        ring(&points(b.geometry.exterior().xy)),
+                    ));
                 }
                 Element::Box(b) => {
                     list.push(Item::Polygon(b.layer, b.boxtype, ring(&points(&b.xy))));

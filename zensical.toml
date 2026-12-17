@@ -122,6 +122,7 @@ nav = [
   { "Migration" = [
     "migration/index.md",
     { "gdsfactory9 → gdsfactory10" = "migration/gdsfactory9-to-gdsfactory10.md" },
+    { "KLayout and kfactory objects" = "migration/layout-engines.md" },
     { "Divergences" = [
       "migration/divergences/index.md",
       { "Cached components are copies" = "migration/divergences/copy-not-shared.md" },

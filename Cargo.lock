@@ -914,6 +914,7 @@ dependencies = [
 name = "gdsf-types"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "earcutr",
  "gdsii",
  "geo",
@@ -921,7 +922,9 @@ dependencies = [
  "i_overlay",
  "include_dir",
  "miniz_oxide 0.8.9",
+ "postcard",
  "roxmltree 0.20.0",
+ "rstar",
  "serde",
  "serde_json",
  "thiserror",

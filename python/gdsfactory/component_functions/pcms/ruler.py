@@ -86,12 +86,15 @@ def ruler(
             label.rotate(90)
             label.ymin = ref.ymin + 1
             label.xmax = ref.xmin - 1
+    # One box around the marks, the same on every layer: computing it after
+    # each added box would grow every later layer by another bbox_offset.
+    xmin, ymin, xmax, ymax = c.xmin, c.ymin, c.xmax, c.ymax
     for bbox_layer in bbox_layers or ():
         c.add_rectangle(
             get_layer(bbox_layer),
-            c.xmin - bbox_offset,
-            c.ymin - bbox_offset,
-            c.xmax + bbox_offset,
-            c.ymax + bbox_offset,
+            xmin - bbox_offset,
+            ymin - bbox_offset,
+            xmax + bbox_offset,
+            ymax + bbox_offset,
         )
     return c
