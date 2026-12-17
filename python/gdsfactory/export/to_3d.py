@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     import gdsfactory as gf
     import gdsfactory.typings as gt
+    from gdsfactory._component import PolygonContours
     from gdsfactory._gdsf import Component
     from gdsfactory.technology.layer_stack import LayerStack
     from gdsfactory.technology.layer_views import LayerViews
@@ -75,7 +76,7 @@ def _prism(
 
 
 def _extrude_polygons(
-    polygons: Sequence[np.ndarray], zmin: float, height: float
+    polygons: Sequence[PolygonContours], zmin: float, height: float
 ) -> trimesh.Trimesh | None:
     """A `trimesh.Trimesh` for `polygons` extruded between `zmin` and
     `zmin + height`."""
@@ -84,7 +85,7 @@ def _extrude_polygons(
 
     meshes = []
     for polygon in polygons:
-        shape = Polygon(np.asarray(polygon, dtype=float))
+        shape = Polygon(polygon.exterior, polygon.holes)
         if not shape.is_valid:
             shape = shape.buffer(0)
         if shape.is_empty:
@@ -102,7 +103,7 @@ def _extrude_polygons(
 def _background_mesh(
     component: _gdsf.Component,
     level: gf.technology.LayerLevel,
-    polygons_of: Callable[[tuple[int, int]], list[np.ndarray]],
+    polygons_of: Callable[[tuple[int, int]], list[PolygonContours]],
 ) -> trimesh.Trimesh | None:
     """The component's bounding box as a solid, with `background_exclude_layers`
     cut through it."""
@@ -115,7 +116,7 @@ def _background_mesh(
     holes = []
     for layer in level.background_exclude_layers:
         for polygon in polygons_of(_layer_tuple(layer)):
-            shape = Polygon(np.asarray(polygon, dtype=float))
+            shape = Polygon(polygon.exterior, polygon.holes)
             if not shape.is_valid:
                 shape = shape.buffer(0)
             if not shape.is_empty:
@@ -181,8 +182,8 @@ def to_3d(
     if list(flat.insts):
         flat.flatten()
 
-    def polygons_of(layer_tuple: tuple[int, int]) -> list[np.ndarray]:
-        return [np.asarray(p, dtype=float) for p in flat.polygons(layer_tuple)]
+    def polygons_of(layer_tuple: tuple[int, int]) -> list[PolygonContours]:
+        return flat.polygon_contours(layer_tuple)
 
     geometry = {}
     for name, level in layer_stack.layers.items():

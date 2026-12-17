@@ -10,7 +10,7 @@
 def activate(self, force: bool = False) -> None
 ```
 
-*Source: [`python/gdsfactory/pdk.py:344`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L344)*
+*Source: [`python/gdsfactory/pdk.py:363`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/pdk.py#L363)*
 
 Warn that gdsfactory10 has no PDK activation (gdsfactory9's ``Pdk.activate``).
 

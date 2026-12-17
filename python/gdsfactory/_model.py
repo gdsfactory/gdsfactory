@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from types import FunctionType
 from typing import TYPE_CHECKING, cast
 
+from gdsfactory import _gdsf
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -123,6 +125,7 @@ def model(
     )
     with _lock:
         _models[qualified] = declaration
+        _gdsf.register_model_name(qualified, engine)
     # The function is returned untouched (the engine must see its real
     # signature); the attributes name it for the engine and any host.
     func.model_name = qualified
@@ -141,21 +144,12 @@ def models(engine: str | None = None) -> list[ModelDecl]:
 
 
 def lookup(definition: str, engine: str | None = None) -> Callable[..., object] | None:
-    """The model function declared for `definition`, or `None`.
-
-    `definition` is matched by its exact qualified name first, then, when that
-    finds nothing, by its leaf: one declaration whose leaf matches (more than
-    one, or none, is no match). When `engine` is given, only a declaration for
-    that engine matches.
-    """
+    """Resolve within the engine and build; a miss or tie has no model."""
+    if "." not in definition:
+        target = _gdsf.resolve_model_name(definition, engine)
+        if target is None:
+            return None
+        definition = target
     with _lock:
-        declarations = list(_models.values())
-    exact = [decl for decl in declarations if decl.name == definition]
-    if not exact:
-        leaf = definition.rsplit(".", 1)[-1]
-        exact = [decl for decl in declarations if decl.name.rsplit(".", 1)[-1] == leaf]
-    if engine is not None:
-        exact = [decl for decl in exact if decl.engine == engine]
-    if len(exact) != 1:
-        return None
-    return exact[0].func
+        decl = _models.get(definition)
+    return decl.func if decl and (engine is None or decl.engine == engine) else None
