@@ -246,6 +246,41 @@ fn write_boundary(
     b: &Boundary<'_>,
     multi_xy: bool,
 ) -> Result<(), WriteError> {
+    let xy = b.xy.as_slice();
+    if b.elflags.is_none()
+        && b.plex.is_none()
+        && xy.len() <= MAX_XY_POINTS_PER_RECORD * 2
+    {
+        let mut fixed = [0_u8; 20];
+        fixed[0..4].copy_from_slice(&[
+            0,
+            4,
+            RecordType::Boundary as u8,
+            DataType::NoData as u8,
+        ]);
+        fixed[4..8].copy_from_slice(&[
+            0,
+            6,
+            RecordType::Layer as u8,
+            DataType::TwoByteSignedInt as u8,
+        ]);
+        fixed[8..10].copy_from_slice(&b.layer.to_be_bytes());
+        fixed[10..14].copy_from_slice(&[
+            0,
+            6,
+            RecordType::Datatype as u8,
+            DataType::TwoByteSignedInt as u8,
+        ]);
+        fixed[14..16].copy_from_slice(&b.datatype.to_be_bytes());
+        let length =
+            u16::try_from(4 + xy.len() * 4).expect("bounded XY record");
+        fixed[16..18].copy_from_slice(&length.to_be_bytes());
+        fixed[18] = RecordType::Xy as u8;
+        fixed[19] = DataType::FourByteSignedInt as u8;
+        sink.write_all(&fixed)?;
+        sink.write_all(zerocopy::IntoBytes::as_bytes(xy))?;
+        return Ok(());
+    }
     write_no_data(sink, RecordType::Boundary)?;
     write_elflags_plex(sink, b.elflags, b.plex)?;
     write_i16(sink, RecordType::Layer, b.layer)?;
