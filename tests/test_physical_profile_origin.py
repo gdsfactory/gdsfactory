@@ -51,6 +51,47 @@ def test_producer_inspection_and_metadata_controls(tmp_path: Path, suffix: str) 
     assert restored.width == pytest.approx(0.74)
 
 
+@pytest.mark.parametrize("suffix", ["gds", "oas"])
+def test_edited_port_transform_preserves_profile_and_user_info(
+    tmp_path: Path, suffix: str
+) -> None:
+    gf.open_store(str(tmp_path / "producer"))
+    xs = gf.get_cross_section("strip", width=0.74)
+    c = gf.Component("sensor")
+    c.add_rectangle((1, 0), 0, 0, 1, 1)
+    user = {"gdsf:angle": 13.25, "gdsf:mirror": False, "gdsf:info": "user"}
+    with pytest.warns(UserWarning, match="Port type test"):
+        c.add_port(
+            "probe",
+            center=(4, -0.25),
+            orientation=76.25,
+            mirror=True,
+            cross_section=xs,
+            domain="optical",
+            port_type="test",
+            info=user,
+        )
+    path = c.write(tmp_path / f"sensor.{suffix}")
+    data = path.read_bytes()
+    # Edit only the KLayout transform, preserving the length of the record.
+    old = b"[dcplxtrans:m38.125 *1 4,-0.25]"
+    new = b"[dcplxtrans:r123.75 *1 4,-0.25]"
+    assert data.count(old) == 1
+    path.write_bytes(data.replace(old, new))
+
+    gf.open_store(str(tmp_path / "reader"))
+    p = gf.Component.read(path).ports["probe"]
+    assert (p.angle, p.mirror) == (123.75, False)
+    assert tuple(p.center) == (4, -0.25)
+    assert (p.domain, p.port_type) == ("optical", "test")
+    assert p.cross_section == c.ports["probe"].cross_section
+    assert p.cross_section_origin == c.ports["probe"].cross_section_origin
+    assert all(p.info[key] == value for key, value in user.items())
+    # The user's fields occur exactly once, inside gdsf:info.
+    assert data.count(b"'gdsf:angle'") == data.count(b"'gdsf:mirror'") == 1
+    assert b"gdsf:reference" not in data
+
+
 def test_forged_and_corrupt_metadata(tmp_path: Path) -> None:
     gf.open_store(str(tmp_path / "store"))
     c = gf.c.straight()
