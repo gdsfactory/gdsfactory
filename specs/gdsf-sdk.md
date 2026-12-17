@@ -535,6 +535,10 @@ elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
 
+`Component::replace_region` replaces only a layer's boundaries and paths
+with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
+this leaves text on the same layer intact, as well as all references.
+
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Contours>` builds a region from
 `FillLayer { layer, keepout }` sources (each layer's boundaries buffered by its

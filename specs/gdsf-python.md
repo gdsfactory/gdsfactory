@@ -708,6 +708,11 @@ cell places a pixel per `True` module (the demo's `qrcode` does).
 
 ### Flatten (`Component.flatten`)
 
+`trim` clips local geometry on every layer. Text is kept exactly when
+its origin is in the closed box. With `flatten=True` the hierarchy is
+baked first, so clipping uses placed coordinates without modifying
+children. Otherwise placements survive.
+
 `component.flatten(merge=False)` bakes every referenced child's geometry into
 the component and drops the references, recursively. With `merge` the
 baked boundaries are also unioned per layer, so the flattened cell is the
