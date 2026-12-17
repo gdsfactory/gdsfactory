@@ -1037,16 +1037,15 @@ def _apply_offsets(
 def _section_ports(
     bands: Sequence[tuple[tuple[int, int], float, float]],
     ports: dict[int, tuple[str, str, str]] | None,
+    cores: Sequence[int],
 ) -> dict[int, tuple[str, str, str]]:
     """Choose extrusion ports; explicit maps override the index convention."""
     if ports is not None:
         return ports
-    result = {}
-    n = 0
-    for i in range(len(bands)):
-        result[i] = (f"o{n + 1}", f"o{n + 2}", "optical")
-        n += 2
-    return result
+    order = [*cores, *(i for i in range(len(bands)) if i not in cores)]
+    return {
+        i: (f"o{2 * n + 1}", f"o{2 * n + 2}", "optical") for n, i in enumerate(order)
+    }
 
 
 def _add_section_port(
@@ -1135,8 +1134,11 @@ def extrude_transition(
         p: Path to extrude.
         transition: Transition or TransitionAsymmetric object describing the cross-sections and default transition types.
         all_angle: [removed: gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return] if True, returns a ComponentAllAngle.
-        ports: Ports to process.
-        section_pairs: Section pairs.
+        ports: Map original input band indices to port names and type. Default
+            names count input cores first, then auxiliary bands.
+        section_pairs: Explicit pairs of original input and output band indices.
+            By default, cores pair in profile order and auxiliary bands pair by
+            layer and occurrence. Unmatched bands are skipped.
         skip_transition: Skip transition.
         hidden: Hidden.
         simplify: [review -> pending: polygon simplification tolerance can be forwarded to Rust extrusion] Simplify.
@@ -1166,11 +1168,9 @@ def extrude_transition(
     x2 = get_cross_section(transition.cross_section2)
     s1, s2 = x1.bands(), x2.bands()
     if section_pairs is None:
-        pairs = [(0, 0)]
-        for layer in dict.fromkeys(s[0] for s in s1[1:]):
-            a = [i for i, s in enumerate(s1) if i and s[0] == layer]
-            b = [j for j, s in enumerate(s2) if j and s[0] == layer]
-            pairs.extend(zip(a, b))
+        from gdsfactory.cross_section.utils import _transition_pairs
+
+        pairs = _transition_pairs(s1, s2, x1.core_bands, x2.core_bands)
     else:
         pairs = list(section_pairs)
     if isinstance(transition, TransitionAsymmetric):
@@ -1196,7 +1196,7 @@ def extrude_transition(
             "parabolic": _parabolic_transition,
         }[kind](a, b)(t)
 
-    selected_ports = _section_ports(s1, ports)
+    selected_ports = _section_ports(s1, ports, x1.core_bands)
     c = Component()
     c.name = (
         "transition_"

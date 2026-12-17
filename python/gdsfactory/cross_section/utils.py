@@ -697,6 +697,25 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
     )
 
 
+def _transition_pairs(
+    start: Sequence[tuple[tuple[int, int], float, float]],
+    end: Sequence[tuple[tuple[int, int], float, float]],
+    start_cores: Sequence[int],
+    end_cores: Sequence[int],
+) -> list[tuple[int, int]]:
+    """Pair cores in profile order and auxiliaries by layer and occurrence."""
+    # Exclude *all* cores from layer matching, even unmatched ones: a
+    # same-layer auxiliary must never be routed into a spare core.
+    pairs = list(zip(start_cores, end_cores))
+    left, right = set(start_cores), set(end_cores)
+    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i not in left)
+    for layer in layers:
+        a = (i for i, band in enumerate(start) if i not in left and band[0] == layer)
+        b = (i for i, band in enumerate(end) if i not in right and band[0] == layer)
+        pairs.extend(zip(a, b))
+    return pairs
+
+
 __all__ = [
     "CrossSectionCallable",
     "CrossSectionFactory",

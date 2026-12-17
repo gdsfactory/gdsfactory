@@ -145,7 +145,7 @@ gf.path.extrude(p, cross_section=gf.cross_section.strip()).plot()
 def extrude_transition(p: Path, transition: Transition | TransitionAsymmetric, all_angle: Annotated[bool, MirrorRemoved('gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return')] = False, *, ports: dict[int, tuple[str, str, str]] | None = None, section_pairs: Sequence[tuple[int, int]] | None = None, skip_transition: Sequence[int] = (), hidden: Sequence[int] = (), simplify: Annotated[float | None, MirrorAdded] = None) -> Annotated[Component, MirrorTypeDivergence("gdsfactory10 returns unified Component instead of gdsfactory9's AnyComponent (Component | ComponentAllAngle)")]
 ```
 
-*Source: [`python/gdsfactory/path.py:1098`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1098)*
+*Source: [`python/gdsfactory/path.py:1097`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/path.py#L1097)*
 
 Extrude paired strips between two cross-sections, as gdsfactory9's.
 
@@ -156,8 +156,11 @@ Args:
     p: Path to extrude.
     transition: Transition or TransitionAsymmetric object describing the cross-sections and default transition types.
     all_angle: [removed: gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return] if True, returns a ComponentAllAngle.
-    ports: Ports to process.
-    section_pairs: Section pairs.
+    ports: Map original input band indices to port names and type. Default
+        names count input cores first, then auxiliary bands.
+    section_pairs: Explicit pairs of original input and output band indices.
+        By default, cores pair in profile order and auxiliary bands pair by
+        layer and occurrence. Unmatched bands are skipped.
     skip_transition: Skip transition.
     hidden: Hidden.
     simplify: [review -> pending: polygon simplification tolerance can be forwarded to Rust extrusion] Simplify.
