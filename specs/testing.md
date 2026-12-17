@@ -19,7 +19,12 @@ shim backed by the Actions cache (served from Blacksmith's colocated cache on
 Blacksmith runners); neither requires repository secrets or AWS OIDC.
 Post-merge pushes to `main` run on Blacksmith flex scheduling
 (`;scheduling=flex`), while pull requests, merge groups, manual dispatches and
-release calls run on standard runners. Pre-commit runs separately on GitHub.
+release calls run on standard runners. Pre-commit runs separately. Every job
+in these workflows runs on Blacksmith, including the required `correctness`
+gate, `pre-commit`, the docs archive and deploy jobs, and the release control
+jobs. The only GitHub-hosted leg is the `x86_64-apple-darwin` wheel smoke
+test, which needs `macos-15-intel`; Blacksmith's macOS runners are Apple
+Silicon only.
 The pinned Rust toolchain comes from `rust-toolchain.toml`.
 
 Pre-commit checks file integrity, merge conflicts, private keys, Python debug
@@ -53,8 +58,9 @@ page as a Python module so factories can resolve by qualified name.
 
 Each SDK job saves JUnit even on test failure. On PRs and pushes to main,
 the Linux 3.12 pytest-cov and separate cargo-llvm-cov Cobertura reports go
-to GitHub Code Coverage and Codecov; Codecov also receives JUnit results.
-The reporting job alone requests code-quality write access. Coverage has
+to Codecov, which also receives JUnit results.
+The reporting job alone
+requests the OIDC write access Codecov's keyless upload uses. Coverage has
 no minimum threshold and neither the instrumented Rust job nor external
 uploads gate correctness. The ported/parity suites and benchmarks are separate.
 

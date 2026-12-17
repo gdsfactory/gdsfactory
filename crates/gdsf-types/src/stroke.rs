@@ -69,9 +69,41 @@ impl Path {
     /// fewer than two distinct points or a non-positive width.
     #[must_use]
     pub fn stroked_bbox(&self) -> crate::Bbox {
+        let Some(setup) = self.stroke_setup() else {
+            return crate::Bbox::EMPTY;
+        };
         let mut bbox = crate::Bbox::EMPTY;
-        for point in &self.stroke_ring() {
-            bbox.include_f(*point);
+        let (left_start, left_end) =
+            offset_chain(&setup.centre, &setup.directions, setup.half, 1.0, |point| {
+                bbox.include_f(point);
+            });
+        let (right_start, right_end) = offset_chain(
+            &setup.centre,
+            &setup.directions,
+            setup.half,
+            -1.0,
+            |point| {
+                bbox.include_f(point);
+            },
+        );
+        if setup.round_caps {
+            let last = setup.centre.len() - 1;
+            visit_arc(
+                setup.centre[last],
+                setup.half,
+                left_end,
+                right_end,
+                setup.directions[last - 1],
+                |point| bbox.include_f(point),
+            );
+            visit_arc(
+                setup.centre[0],
+                setup.half,
+                right_start,
+                left_start,
+                [-setup.directions[0][0], -setup.directions[0][1]],
+                |point| bbox.include_f(point),
+            );
         }
         bbox
     }
@@ -79,19 +111,68 @@ impl Path {
     /// The stroked outline before it is rounded to integer coordinates. Empty
     /// for a path with fewer than two distinct points or a non-positive width.
     fn stroke_ring(&self) -> Vec<[f64; 2]> {
+        let Some(setup) = self.stroke_setup() else {
+            return Vec::new();
+        };
+        let capacity = setup.centre.len() * 2;
+        let mut left = Vec::with_capacity(capacity);
+        let (left_start, left_end) =
+            offset_chain(&setup.centre, &setup.directions, setup.half, 1.0, |point| {
+                left.push(point);
+            });
+        let mut right = Vec::with_capacity(capacity);
+        let (right_start, right_end) = offset_chain(
+            &setup.centre,
+            &setup.directions,
+            setup.half,
+            -1.0,
+            |point| {
+                right.push(point);
+            },
+        );
+        let last = setup.centre.len() - 1;
+        let mut ring = left;
+        if setup.round_caps {
+            visit_arc(
+                setup.centre[last],
+                setup.half,
+                left_end,
+                right_end,
+                setup.directions[last - 1],
+                |point| ring.push(point),
+            );
+        }
+        ring.extend(right.iter().rev().copied());
+        if setup.round_caps {
+            visit_arc(
+                setup.centre[0],
+                setup.half,
+                right_start,
+                left_start,
+                [-setup.directions[0][0], -setup.directions[0][1]],
+                |point| ring.push(point),
+            );
+        }
+        ring
+    }
+
+    /// The deduplicated centreline, segment directions and cap style shared by
+    /// the outline and bounds. `None` for a path with fewer than two distinct
+    /// points or a non-positive width.
+    fn stroke_setup(&self) -> Option<StrokeSetup> {
         let width = self.width.unwrap_or(0);
         if width <= 0 {
-            return Vec::new();
+            return None;
         }
-        let mut points = Vec::new();
+        let mut centre = Vec::new();
         for pair in self.xy.as_chunks::<2>().0 {
             let point = [f64::from(pair[0]), f64::from(pair[1])];
-            if points.last() != Some(&point) {
-                points.push(point);
+            if centre.last() != Some(&point) {
+                centre.push(point);
             }
         }
-        if points.len() < 2 {
-            return Vec::new();
+        if centre.len() < 2 {
+            return None;
         }
 
         let half = f64::from(width) / 2.0;
@@ -106,58 +187,49 @@ impl Path {
             _ => (0.0, 0.0, false),
         };
 
-        let directions: Vec<[f64; 2]> = points
+        let directions: Vec<[f64; 2]> = centre
             .windows(2)
             .map(|window| normalize(subtract(window[1], window[0])))
             .collect();
-        let last = points.len() - 1;
-        let mut centre = points.clone();
+        let last = centre.len() - 1;
         if start_extension != 0.0 {
-            centre[0] = translate(points[0], directions[0], -start_extension);
+            centre[0] = translate(centre[0], directions[0], -start_extension);
         }
         if end_extension != 0.0 {
-            centre[last] = translate(points[last], directions[last - 1], end_extension);
+            centre[last] = translate(centre[last], directions[last - 1], end_extension);
         }
 
-        let left = offset_chain(&centre, &directions, half, 1.0);
-        let right = offset_chain(&centre, &directions, half, -1.0);
-        let mut ring = left.clone();
-        if round_caps {
-            append_arc(
-                &mut ring,
-                centre[last],
-                half,
-                left[left.len() - 1],
-                right[right.len() - 1],
-                directions[last - 1],
-            );
-        }
-        ring.extend(right.iter().rev().copied());
-        if round_caps {
-            append_arc(
-                &mut ring,
-                centre[0],
-                half,
-                right[0],
-                left[0],
-                [-directions[0][0], -directions[0][1]],
-            );
-        }
-        ring
+        Some(StrokeSetup {
+            centre,
+            directions,
+            half,
+            round_caps,
+        })
     }
+}
+
+struct StrokeSetup {
+    centre: Vec<[f64; 2]>,
+    directions: Vec<[f64; 2]>,
+    half: f64,
+    round_caps: bool,
 }
 
 /// One side of the stroke: the offset segment endpoints joined at every
 /// interior vertex. `side` is `+1` for the left of travel, `-1` for the right.
+/// Returns the first and last points of the chain.
 fn offset_chain(
     points: &[[f64; 2]],
     directions: &[[f64; 2]],
     half: f64,
     side: f64,
-) -> Vec<[f64; 2]> {
+    mut visit: impl FnMut([f64; 2]),
+) -> ([f64; 2], [f64; 2]) {
     let normal = |index: usize| [-directions[index][1] * side, directions[index][0] * side];
     let start = normal(0);
-    let mut chain = vec![translate(points[0], start, half)];
+    let first = translate(points[0], start, half);
+    visit(first);
+    let mut last = first;
     for index in 0..points.len() - 1 {
         let here = normal(index);
         let end = translate(points[index + 1], here, half);
@@ -165,7 +237,8 @@ fn offset_chain(
             let next = normal(index + 1);
             let next_start = translate(points[index + 1], next, half);
             if distance(end, next_start) < 1e-9 {
-                chain.push(end);
+                visit(end);
+                last = end;
             } else {
                 match miter(
                     points[index + 1],
@@ -175,18 +248,23 @@ fn offset_chain(
                     next_start,
                     half,
                 ) {
-                    Some(point) => chain.push(point),
+                    Some(point) => {
+                        visit(point);
+                        last = point;
+                    }
                     None => {
-                        chain.push(end);
-                        chain.push(next_start);
+                        visit(end);
+                        visit(next_start);
+                        last = next_start;
                     }
                 }
             }
         } else {
-            chain.push(end);
+            visit(end);
+            last = end;
         }
     }
-    chain
+    (first, last)
 }
 
 /// The intersection of the two offset lines, or `None` when they are parallel
@@ -213,16 +291,16 @@ fn miter(
     }
 }
 
-/// Appends the interior points of the arc about `centre` from `from` to `to`
+/// Visits the interior points of the arc about `centre` from `from` to `to`
 /// that passes through `outward` (all on radius `radius`). The endpoints are
 /// left to the ring's own edges.
-fn append_arc(
-    ring: &mut Vec<[f64; 2]>,
+fn visit_arc(
     centre: [f64; 2],
     radius: f64,
     from: [f64; 2],
     to: [f64; 2],
     outward: [f64; 2],
+    mut visit: impl FnMut([f64; 2]),
 ) {
     let angle0 = (from[1] - centre[1]).atan2(from[0] - centre[0]);
     let angle1 = (to[1] - centre[1]).atan2(to[0] - centre[0]);
@@ -238,7 +316,7 @@ fn append_arc(
     let steps = (sweep.to_degrees() / ARC_STEP_DEGREES).ceil().max(1.0) as usize;
     for step in 1..steps {
         let angle = angle0 + sign * sweep * step as f64 / steps as f64;
-        ring.push([
+        visit([
             centre[0] + radius * angle.cos(),
             centre[1] + radius * angle.sin(),
         ]);
@@ -286,8 +364,7 @@ fn round_to_i32(value: f64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use geo::algorithm::bool_ops::BooleanOps;
-    use geo::{Area, Coord, LineString, MultiPolygon, Polygon};
+    use crate::boolean::{combine, Op};
 
     /// A path with the given end style and points, width `width` dbu.
     fn path(pathtype: i16, width: i32, points: &[[i32; 2]]) -> Path {
@@ -337,38 +414,14 @@ mod tests {
         bbox
     }
 
-    fn polygon(ring: &[[i32; 2]]) -> Polygon<f64> {
-        let mut coords: Vec<Coord<f64>> = ring
-            .iter()
-            .map(|point| Coord {
-                x: f64::from(point[0]),
-                y: f64::from(point[1]),
-            })
-            .collect();
-        if coords.len() > 1 && coords.first() != coords.last() {
-            coords.push(coords[0]);
-        }
-        Polygon::new(LineString::new(coords), Vec::new())
-    }
-
-    /// True when the symmetric difference of the stroked path and `expected` is
-    /// empty: the two cover the same region.
+    /// A stroked path and the reference must cover the same grid region.
     fn same_region(path: &Path, expected: &[[i32; 2]]) -> bool {
-        let actual = MultiPolygon::new(
-            path.stroked_boundaries()
-                .iter()
-                .map(|boundary| {
-                    let mut ring: Vec<[i32; 2]> =
-                        boundary.geometry.exterior().xy.as_chunks::<2>().0.to_vec();
-                    if ring.len() > 1 && ring.first() == ring.last() {
-                        ring.pop();
-                    }
-                    polygon(&ring)
-                })
-                .collect(),
-        );
-        let xor = actual.xor(&MultiPolygon::new(vec![polygon(expected)]));
-        xor.unsigned_area() < 1.0
+        let actual: Vec<_> = path
+            .stroked_boundaries()
+            .iter()
+            .map(|b| b.geometry.exterior().points().to_vec())
+            .collect();
+        combine(&actual, &[expected.to_vec()], Op::Xor).is_empty()
     }
 
     #[test]

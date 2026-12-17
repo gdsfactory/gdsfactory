@@ -70,7 +70,7 @@ def dbr_tapered(
         fins=fins,
         fin_size=fin_size,
         cross_section=cross_section,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         straight="straight",
         taper="taper",
     )

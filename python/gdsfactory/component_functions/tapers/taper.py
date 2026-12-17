@@ -2,9 +2,9 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._gdsf import _snap_width
 from gdsfactory.component_functions.layers import get_layer
-from gdsfactory.component_functions.tapers._helpers import _resolve, core, profile
-from gdsfactory.snap import snap_to_grid2x
+from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = [
     "taper",
@@ -18,24 +18,38 @@ __all__ = [
 ]
 
 
-def _trapezoid(
-    component: gf.Component,
-    layer: gt.LayerSpec,
-    length: float,
-    width1: float,
-    width2: float,
-    offset1: float = 0.0,
-    offset2: float = 0.0,
-) -> None:
-    """A trapezoid from x=0 (`width1` wide about `offset1`) to x=`length`."""
-    component.add_polygon(
-        [
-            (0, offset1 + width1 / 2),
-            (length, offset2 + width2 / 2),
-            (length, offset2 - width2 / 2),
-            (0, offset1 - width1 / 2),
-        ],
-        layer,
+def _face(xs: gf.CrossSection, width: float, layer: tuple[int, int]) -> gf.CrossSection:
+    """Resize the primary and spanning bands about their own centres.
+
+    Split the change in integer grid steps so an odd width stays odd. Put
+    the spare step on the positive edge, as for a rectangular port.
+    """
+    dbu = gf.kcl.dbu
+    delta = round(gf.snap.snap(width) / dbu) - round(xs.width / dbu)
+    if delta == 0 and layer == xs.layer:
+        return xs
+    primary = xs.core_bands[0]
+    bands = xs.bands()
+    for i, (band_layer, lo, hi) in enumerate(bands):
+        if i == primary or lo < 0 < hi:
+            # Keep the centre fixed when possible. For a half-step centre,
+            # favour the positive edge only if the new width is odd.
+            steps = round((hi - lo) / dbu)
+            if steps + delta < 0:
+                raise ValueError(f"taper would invert band {i}")
+            left = (steps + delta) // 2 - steps // 2
+            bands[i] = (
+                layer if i == primary else band_layer,
+                lo - left * dbu,
+                hi + (delta - left) * dbu,
+            )
+    return gf.CrossSection(
+        xs.name,
+        bands,
+        xs.core_bands,
+        xs.radius_min,
+        domain=xs.domain,
+        simplify=xs.simplify,
     )
 
 
@@ -51,7 +65,7 @@ def taper(
     port_types: tuple[str, str] = ("optical", "optical"),
     with_bbox: bool = True,
 ) -> gf.Component:
-    """Linear taper, which tapers only the main cross section section.
+    """Linear taper with a physical cross-section at each end.
 
     Args:
         length: taper length.
@@ -67,53 +81,41 @@ def taper(
 
     Notes:
         A linear taper from `width1` to `width2` (0 means `width1`), on the core
-        layer of `cross_section` (or `layer`). The profile's other bands follow the
-        core, keeping their distance from its edges. As gdsfactory9's, a given
-        `width2` is snapped to the 2x grid (`snap_to_grid2x`) and a given `port`
-        supplies `width1`. `with_bbox` is accepted but has no effect: gdsfactory10's
-        profiles carry no bounding-box sections, so there is nothing to draw (and
+        layer of `cross_section` (or `layer`). Bands spanning the spine grow or
+        shrink with the core; side bands stay fixed. Scalar widths snap to the
+        2x grid. A given `port` supplies its actual input width instead.
+        `with_bbox` is accepted but has no effect: gdsfactory10's profiles
+        carry no bounding-box sections, so there is nothing to draw (and
         gdsfactory9's default `strip` adds none either).
     """
     cross_section = gf.get_cross_section(cross_section)
-    if port is not None:
-        width1 = port.width
-    width2 = snap_to_grid2x(width2) if width2 else width1
-    cross_section = _resolve(cross_section)
-    core_layer, core_width = core(cross_section)
+    width1 = port.width if port is not None else _snap_width(width1)
+    width2 = _snap_width(width2) if width2 else width1
+    core_layer, _ = core(cross_section)
     lay = get_layer(layer) if layer else core_layer
+    start = _face(cross_section, width1, lay)
+    end = _face(cross_section, width2, lay)
     c = gf.Component("taper")
     if length:
-        _trapezoid(c, lay, length, width1, width2)
-        for band_layer, low, high in cross_section.bands()[1:]:
-            centre = (low + high) / 2
-            grow1 = width1 - core_width if low < 0 < high else 0.0
-            grow2 = width2 - core_width if low < 0 < high else 0.0
-            _trapezoid(
-                c,
+        # A positive band offset is to the right of the +x spine, i.e. -y.
+        for (band_layer, low1, high1), (_, low2, high2) in zip(
+            start.bands(), end.bands(), strict=True
+        ):
+            c.add_polygon(
+                [(0, -low1), (length, -low2), (length, -high2), (0, -high1)],
                 band_layer,
-                length,
-                high - low + grow1,
-                high - low + grow2,
-                centre,
-                centre,
             )
     c.add_port(
         port_names[0],
         0,
         0,
         180,
-        profile(cross_section, width1, lay),
+        start,
         port_type=port_types[0],
+        mirror=start.is_asymmetric(),
     )
     if with_two_ports:
-        c.add_port(
-            port_names[1],
-            length,
-            0,
-            0,
-            profile(cross_section, width2, lay),
-            port_type=port_types[1],
-        )
+        c.add_port(port_names[1], length, 0, 0, end, port_type=port_types[1])
     return c
 
 
@@ -386,8 +388,8 @@ def taper_electrical(
         cross_section=cross_section,
         port_types=("electrical", "electrical"),
     )
-    c.add_port("e1", port=ref["o1"], port_type="electrical")
-    c.add_port("e2", port=ref["o2"], port_type="electrical")
+    c.add_port("e1", port=ref["o1"], port_type="electrical", keep_mirror=True)
+    c.add_port("e2", port=ref["o2"], port_type="electrical", keep_mirror=True)
     c.add_pin("e1", ["e1"])
     c.add_pin("e2", ["e2"])
     # gdsfactory flattens here, so the netlist records no instances.

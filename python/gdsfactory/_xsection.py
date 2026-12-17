@@ -18,6 +18,7 @@ from gdsfactory._fingerprints import (
 from gdsfactory._gdsf import CrossSection
 from gdsfactory._migration import MirrorAdded, mirrors
 from gdsfactory._params import (
+    _call_params,
     _canonical_arguments,
     _factory_signature,
     _param,
@@ -178,7 +179,7 @@ def xsection(
         bound.apply_defaults()
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
-        params = [(key, _param(value)) for key, value in bound.arguments.items()]
+        params, sources = _call_params(bound)
         from gdsfactory._context import context_id, enter, leave
 
         # The build's context is entered once, by the outermost wrapper of a
@@ -219,7 +220,9 @@ def xsection(
                     qualified, code_hash, params, profile, consumed, context
                 )
 
-            profile, key = _build(session, lookup, run, qualified, code_hash)
+            profile, key = _build(
+                session, lookup, run, qualified, code_hash, sources=sources
+            )
         finally:
             leave(token)
         display_name = qualified

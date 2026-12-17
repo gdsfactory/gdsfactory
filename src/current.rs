@@ -16,7 +16,9 @@ use std::sync::Mutex;
 use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 
-use gdsf_sdk::gdsf_types::{ContextId, LayerKey, LayerMap, ProcessEntry, ProcessKind};
+use gdsf_sdk::gdsf_types::{
+    ContextId, FactoryKind, LayerKey, LayerMap, NameBinding, ProcessEntry, ProcessKind,
+};
 
 use super::{
     builtin_cross_section, extract_pair, Component, PyLayerMap, ReferenceInput, Session, GRID,
@@ -43,6 +45,25 @@ static CONTEXT_PROVIDER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 
 // The Python build driver owns the thread-local consumption stack. Register
 // its hook in the same direction as the context provider (no package imports).
+static CELL_RESOLVER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+
+#[pyfunction]
+pub(crate) fn set_cell_resolver(resolver: Py<PyAny>) {
+    *lock(&CELL_RESOLVER) = Some(resolver);
+}
+
+/// The Python boundary loads a matching lazy export before comparing
+/// declarations. Use the same path for a short name in serialized settings.
+fn short_cell_factory(py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
+    let resolver = lock(&CELL_RESOLVER)
+        .as_ref()
+        .map(|f| f.clone_ref(py))
+        .ok_or_else(|| PyValueError::new_err("no cell resolver registered"))?;
+    let qualified = resolver.call1(py, (name,))?.extract::<String>(py)?;
+    callable_named(py, &qualified, "cell")?
+        .ok_or_else(|| PyValueError::new_err(format!("unknown component {qualified:?}")))
+}
+
 static PROFILE_RESOLVER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
 #[pyfunction]
 pub(crate) fn set_profile_resolver(resolver: Py<PyAny>) {
@@ -91,9 +112,11 @@ pub(crate) fn legacy_cross_section(py: Python<'_>) -> Option<Py<PyAny>> {
         .map(|reducer| reducer.clone_ref(py))
 }
 
-/// The module of the cell whose body is running, so a short name resolves to
-/// that project's factory.
-static CELL_MODULE: Mutex<Option<String>> = Mutex::new(None);
+// Read the same Python context variable as process and store selection.
+static BUILD_ORIGIN: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+// Models are declared in the host, not stored layout factories. Keep only
+// the engine tags required to replay a selection, not the model bodies.
+static MODEL_ENGINES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 /// Every factory this process declared, by qualified name, with its kind
 /// (`cell`, `xsection` or `materializer`). A later
@@ -292,7 +315,8 @@ pub(crate) fn current_project_root() -> Option<String> {
 
 /// Registers the callable that returns the current build's context id.
 #[pyfunction]
-pub(crate) fn set_context_provider(provider: Py<PyAny>) {
+pub(crate) fn set_context_provider(provider: Py<PyAny>, origin: Py<PyAny>) {
+    *lock(&BUILD_ORIGIN) = Some(origin);
     *lock(&CONTEXT_PROVIDER) = Some(provider);
 }
 
@@ -318,18 +342,20 @@ pub(crate) fn context_id(py: Python<'_>) -> u64 {
     id
 }
 
-/// Sets the module of the cell whose body is running and returns the one it
-/// replaces, so the caller restores it when the body returns.
-#[pyfunction]
-#[pyo3(signature = (module = None))]
-pub(crate) fn set_cell_module(module: Option<String>) -> Option<String> {
-    std::mem::replace(&mut *lock(&CELL_MODULE), module)
+fn build_origin() -> PyResult<String> {
+    Python::attach(|py| {
+        let provider = lock(&BUILD_ORIGIN).as_ref().map(|p| p.clone_ref(py));
+        match provider {
+            Some(p) => p.call0(py)?.extract(py),
+            None => Ok(String::new()),
+        }
+    })
 }
 
-/// The module of the cell whose body is running, if any.
 #[pyfunction]
-pub(crate) fn cell_module() -> Option<String> {
-    lock(&CELL_MODULE).clone()
+pub(crate) fn register_model_name(name: String, engine: String) {
+    lock(&MODEL_ENGINES).insert(name, engine);
+    *lock(&LIVE_NAMES) = None;
 }
 
 /// Registers a declared factory's wrapper under its qualified name.
@@ -369,7 +395,7 @@ fn leaf(name: &str) -> &str {
 // only names, not Python objects; holding it across a read cannot run Python.
 static LIVE_NAMES: Mutex<Option<std::sync::Arc<gdsf_sdk::LiveNames>>> = Mutex::new(None);
 
-pub(crate) fn factory_scope() -> gdsf_sdk::FactoryScope {
+pub(crate) fn factory_scope() -> PyResult<gdsf_sdk::FactoryScope> {
     let live = lock(&LIVE_NAMES)
         .get_or_insert_with(|| {
             let mut names = gdsf_sdk::LiveNames::default();
@@ -377,19 +403,28 @@ pub(crate) fn factory_scope() -> gdsf_sdk::FactoryScope {
                 let map = match kind.as_str() {
                     "cell" => &mut names.cells,
                     "xsection" => &mut names.profiles,
+                    "materializer" => &mut names.materializers,
                     _ => continue,
                 };
                 map.entry(leaf(name).to_owned())
                     .or_default()
                     .push(name.clone());
             }
+            for (name, engine) in lock(&MODEL_ENGINES).iter() {
+                names
+                    .models
+                    .entry(leaf(name).to_owned())
+                    .or_default()
+                    .push((name.clone(), engine.clone()));
+            }
             std::sync::Arc::new(names)
         })
         .clone();
-    gdsf_sdk::FactoryScope {
+    Ok(gdsf_sdk::FactoryScope {
+        origin: build_origin()?,
         live,
         root: current_project_root(),
-    }
+    })
 }
 
 fn session_call<T>(
@@ -433,57 +468,104 @@ pub(crate) fn resolve_cell_name(
         return Ok(found.then(|| name.to_owned()));
     }
     let scope = if process {
-        factory_scope()
+        factory_scope()?
     } else {
         gdsf_sdk::FactoryScope {
+            origin: build_origin()?,
             root: current_project_root(),
             ..Default::default()
         }
     };
-    let caller = cell_module().unwrap_or_default();
-    match scope.select(name, &caller, candidates) {
-        Ok(target) => {
-            if process {
-                session_call(py, |session| {
-                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::Cell {
-                        caller,
-                        target: target.clone(),
-                    });
-                    Ok(())
-                })?;
-            }
-            Ok(Some(target))
-        }
-        Err(names) => {
-            // The caller may catch this exception and publish a fallback.
-            // A provisional miss before loading lazy categories is not an
-            // observation, but an ambiguity always reaches the caller.
-            if process && (record_missing || !names.is_empty()) {
-                session_call(py, |session| {
-                    session.record_binding(gdsf_sdk::gdsf_types::NameBinding::UnresolvedCell {
-                        caller,
-                        name: name.to_owned(),
-                        candidates: names.clone(),
-                    });
-                    Ok(())
-                })?;
-            }
-            if names.is_empty() {
-                Ok(None)
-            } else {
-                Err(PyValueError::new_err(format!(
-                    "{name:?} is ambiguous: {}",
-                    names.join(", ")
-                )))
-            }
-        }
+    resolve_short(
+        py,
+        &scope,
+        FactoryKind::Cell,
+        name,
+        candidates,
+        process,
+        record_missing,
+    )
+}
+
+/// Record the observable answer, not a particular call stack. A provisional
+/// miss while loading lazy categories is not an observed absence.
+fn resolve_short(
+    py: Python<'_>,
+    scope: &gdsf_sdk::FactoryScope,
+    kind: FactoryKind,
+    name: &str,
+    stored: Vec<String>,
+    record: bool,
+    record_missing: bool,
+) -> PyResult<Option<String>> {
+    let candidates = scope.select(&kind, name, stored);
+    let model = matches!(kind, FactoryKind::Model(_));
+    if record && (record_missing || !candidates.is_empty()) {
+        session_call(py, |session| {
+            session.record_binding(NameBinding::Factory {
+                kind,
+                name: name.to_owned(),
+                candidates: candidates.clone(),
+            });
+            Ok(())
+        })?;
     }
+    match candidates.as_slice() {
+        [target] => Ok(Some(target.clone())),
+        [] => Ok(None),
+        _ if model => Ok(None), // model lookup is optional, including on ambiguity
+        _ => Err(PyValueError::new_err(format!(
+            "{name:?} is ambiguous: {}",
+            candidates.join(", ")
+        ))),
+    }
+}
+
+#[pyfunction]
+pub(crate) fn resolve_materializer_name(py: Python<'_>, name: &str) -> PyResult<Option<String>> {
+    let stored = session_call(py, |session| {
+        session.flush()?;
+        session
+            .project
+            .session()
+            .map_err(super::to_py)?
+            .factories_named(name, gdsf_sdk::gdsf_types::DefinitionKind::Materializer)
+            .map_err(super::to_py)
+    })?
+    .unwrap_or_default();
+    resolve_short(
+        py,
+        &factory_scope()?,
+        FactoryKind::Materializer,
+        name,
+        stored,
+        true,
+        true,
+    )
+}
+
+#[pyfunction]
+#[pyo3(signature=(name, engine=None))]
+pub(crate) fn resolve_model_name(
+    py: Python<'_>,
+    name: &str,
+    engine: Option<String>,
+) -> PyResult<Option<String>> {
+    resolve_short(
+        py,
+        &factory_scope()?,
+        FactoryKind::Model(engine),
+        name,
+        vec![],
+        true,
+        true,
+    )
 }
 
 /// The qualified name a cross-section `name` stands for:
 /// itself when it has a dot, else the one cross-section factory with that leaf,
 /// the store's and this process's. A PDK prefix restricts the search to
-/// that package; an unscoped lookup prefers the open project's package.
+/// that package; an unscoped lookup uses the build.
 /// A name nothing matches comes back unchanged for the library fallback.
 #[pyfunction]
 #[pyo3(signature = (name, prefix = None))]
@@ -497,7 +579,7 @@ pub(crate) fn resolve_cross_section_name(
     }
     let stored =
         session_call(py, |session| session.cross_section_factories(name))?.unwrap_or_default();
-    let scope = factory_scope();
+    let scope = factory_scope()?;
     if let Some(prefix) = prefix.filter(|prefix| !prefix.is_empty()) {
         let candidates = scope.scoped_profiles(name, prefix, stored);
         // Record before returning or raising: even a caught ambiguity can
@@ -520,15 +602,10 @@ pub(crate) fn resolve_cross_section_name(
             ))),
         };
     }
-    let target = scope.select_profile(name, stored);
-    if let Some(session) = current_session(py) {
-        session
-            .borrow(py)
-            .record_binding(gdsf_sdk::gdsf_types::NameBinding::Profile {
-                target: target.clone(),
-            });
-    }
-    Ok(target)
+    Ok(
+        resolve_short(py, &scope, FactoryKind::Profile, name, stored, true, true)?
+            .unwrap_or_else(|| name.to_owned()),
+    )
 }
 
 /// The callable a qualified `name` names: this process's wrapper, else the
@@ -577,6 +654,7 @@ pub(crate) fn resolve_cross_section<'py>(
         let input: ReferenceInput = full.extract()?;
         return Ok(Bound::new(py, builtin_cross_section(input)?)?.into_any());
     }
+    let definition = resolve_cross_section_name(py, &definition, None)?;
     let wrapper = callable_named(py, &definition, "xsection")?
         .ok_or_else(|| PyValueError::new_err(format!("unknown cross-section {definition:?}")))?;
     let params = rehydrate_params(py, reference)?;
@@ -652,6 +730,11 @@ pub(crate) fn rehydrate<'py>(
         .ok_or_else(|| PyKeyError::new_err("definition"))?
         .extract()?;
     let params = rehydrate_params(py, dict)?;
+    if !definition.contains(['.', '@']) {
+        return short_cell_factory(py, &definition)?
+            .bind(py)
+            .call((), Some(&params));
+    }
     if let Some(wrapper) = factory(py, &definition, Some("cell")) {
         return wrapper.bind(py).call((), Some(&params));
     }
@@ -699,6 +782,9 @@ pub(crate) fn load_component(py: Python<'_>, name: &str) -> PyResult<Option<Comp
 /// A cell factory by name, called with no arguments: this process's wrapper,
 /// the store's resolution of the name, or the module the name names.
 pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
+    if !name.contains('.') {
+        return short_cell_factory(py, name)?.bind(py).call0();
+    }
     let qualified = resolve_cell_name(py, name, true, true)?.unwrap_or_else(|| name.to_owned());
     let wrapper = callable_named(py, &qualified, "cell")?
         .ok_or_else(|| PyValueError::new_err(format!("no cell factory named {name:?}")))?;

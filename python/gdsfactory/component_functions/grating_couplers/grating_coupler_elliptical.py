@@ -178,7 +178,7 @@ def grating_coupler_elliptical_te(
     spiked: bool = True,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:
-    """`grating_coupler_elliptical` for TE (its defaults).
+    """`grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias).
 
     Args:
         polarization: te or tm.

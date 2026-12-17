@@ -1380,32 +1380,68 @@ fn port_tolerance(library: &Library) -> f64 {
 /// never dangling** — it is the design's external interface, unconnected inside
 /// by design — so only instance ports can be.
 fn mark_dangling(ports: &mut [ScenePort], tol: f64) {
-    // Past this many ports the O(n^2) sweep is skipped, leaving none dangling
-    // rather than reporting false ones.
+    // Past this many ports the sweep is skipped, leaving none dangling rather
+    // than reporting false ones.
     const CAP: usize = 5000;
+    const SWEEP_MIN: usize = 128;
     let count = ports.len();
     if count > CAP {
         return;
     }
+    if ports.iter().all(|port| port.top_level) {
+        ports.iter_mut().for_each(|port| port.dangling = false);
+        return;
+    }
     let mut connected = vec![false; count];
-    for i in 0..count {
-        for j in (i + 1)..count {
-            if ports[i].instance == ports[j].instance {
-                continue;
-            }
-            if !within(ports[i].position, ports[j].position, tol) {
-                continue;
-            }
-            if !opposite(ports[i].angle, ports[j].angle) {
-                continue;
-            }
+    let finite = tol.is_finite()
+        && tol >= 0.0
+        && ports
+            .iter()
+            .all(|port| port.position[0].is_finite() && port.position[1].is_finite());
+    let mut axis = 0;
+    let mut sweep = false;
+    if count >= SWEEP_MIN && finite {
+        let mut bounds = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        ports
+            .iter()
+            .for_each(|port| include(&mut bounds, port.position));
+        axis = usize::from(bounds[3] - bounds[1] > bounds[2] - bounds[0]);
+        sweep = bounds[axis + 2] - bounds[axis] > tol;
+    }
+    let mut mark = |i: usize, j: usize| {
+        if pair_connected(&ports[i], &ports[j], tol) {
             connected[i] = true;
             connected[j] = true;
+        }
+    };
+    if sweep {
+        let mut order: Vec<usize> = (0..count).collect();
+        let coord = |i: usize| ports[i].position[axis];
+        order.sort_unstable_by(|&a, &b| coord(a).total_cmp(&coord(b)));
+        for p in 0..count {
+            let base = coord(order[p]);
+            for &other in &order[p + 1..] {
+                if coord(other) - base > tol {
+                    break;
+                }
+                // Keep index order: opposite()'s subtraction can round at the 1-degree edge.
+                mark(order[p].min(other), order[p].max(other));
+            }
+        }
+    } else {
+        for i in 0..count {
+            for j in (i + 1)..count {
+                mark(i, j);
+            }
         }
     }
     for (port, connected) in ports.iter_mut().zip(connected) {
         port.dangling = !connected && !port.top_level;
     }
+}
+
+fn pair_connected(a: &ScenePort, b: &ScenePort, tol: f64) -> bool {
+    a.instance != b.instance && within(a.position, b.position, tol) && opposite(a.angle, b.angle)
 }
 
 /// Whether two points are within `tol` on both axes.
@@ -1892,5 +1928,46 @@ mod tests {
         mark_dangling(&mut ports, 1.0);
         assert!(!ports[0].dangling, "top-level is never dangling");
         assert!(ports[1].dangling, "its lone instance partner is dangling");
+    }
+
+    #[test]
+    fn swept_dangling_matches_pairwise_on_256_ports() {
+        let deltas = [
+            180.0,
+            179.0,
+            181.0,
+            181.0 + 1e-12,
+            179.0 - 1e-12,
+            181.0 - 1e-12,
+        ];
+        let mut ports = Vec::new();
+        for k in 0..128 {
+            let (position, angle) = match k % 4 {
+                0 => ([3.0, k as f64 * 0.5], 0.0),
+                1 => ([7.0, 7.0], 90.0),
+                2 => ([k as f64 * 0.01, 4.0], k as f64 * 3.0),
+                _ => ([9.0, k as f64 * 0.25], 37.0),
+            };
+            let mut a = scene_port(position, angle, k as u32);
+            let b = scene_port(position, angle + deltas[k % deltas.len()], k as u32 + 1000);
+            a.top_level = k % 17 == 0;
+            ports.extend(if k % 2 == 0 { [a, b] } else { [b, a] });
+        }
+        let expected: Vec<bool> = (0..256)
+            .map(|i| {
+                !ports[i].top_level
+                    && !(0..256).any(|j| {
+                        let (a, b) = (i.min(j), i.max(j));
+                        ports[a].instance != ports[b].instance
+                            && within(ports[a].position, ports[b].position, 0.5)
+                            && opposite(ports[a].angle, ports[b].angle)
+                    })
+            })
+            .collect();
+        mark_dangling(&mut ports, 0.5);
+        assert_eq!(
+            ports.iter().map(|p| p.dangling).collect::<Vec<_>>(),
+            expected
+        );
     }
 }

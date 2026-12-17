@@ -64,6 +64,38 @@ def test_trim() -> None:
     assert c2_area == c2.area(layer=layer), f"{c2_area} != {c2.area(layer=layer)}"
 
 
+def test_flat_trim_clips_labels_by_placed_origin_on_all_layers() -> None:
+    tile = gf.Component()
+    tile.add_rectangle((10, 0), 0, 0, 10, 10)
+    tile.add_label((10, 0), 1, 1, "keep")
+    tile.add_label((20, 0), 4, 4, "boundary")
+    tile.add_label((20, 0), 9, 9, "outside")
+    c = gf.Component()
+    c.add_ref(tile, x=1, y=1)
+    c.trim(0, 0, 5, 5, flatten=True)
+    assert c.labels() == [("keep", 2, 2, 10, 0), ("boundary", 5, 5, 20, 0)]
+    assert c.area((10, 0)) == 16
+    assert c.bbox == ((1, 1), (5, 5))
+    assert len(tile.labels()) == 3
+
+
+def test_trim_flattens_placements_before_clipping() -> None:
+    layer = (17, 0)
+    tile = gf.c.rectangle(size=(20, 8), layer=layer, port_type=None)
+    c = gf.Component()
+    (c << tile).move((5, 0))
+    (c << tile).move((30, 0))
+    c.add_rectangle((18, 0), -5, 0, 5, 2)
+
+    c.trim(left=0, bottom=0, right=10, top=10, flatten=True)
+
+    assert len(c.insts) == 0
+    assert c.area(layer=layer) == 40
+    assert c.area(layer=(18, 0)) == 10
+    assert c.bbox == ((0, 0), (10, 8))
+    assert tile.area(layer=layer) == 160
+
+
 def test_remove_layers() -> None:
     c = gf.Component()
     c.add_polygon([(0, 0), (0, 10), (10, 10), (10, 0)], layer=(1, 0))

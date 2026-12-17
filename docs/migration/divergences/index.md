@@ -20,7 +20,7 @@ or a failing case in the randomized parity sweep.
 | [A PDK is a value, not a process-global registry](pdk-is-a-value.md) | `activate()` is a no-op; cells and cross-sections are views over the store |
 | [A cross-section's slab can be a bbox, not a section](bbox-slab.md) | `bbox_layers`/`bbox_offsets` produce a rectangle; gdsfactory10 has sections only |
 | [A cross-section carries a minimum bend radius, not a default one](min-bend-radius.md) | `radius_min` only; a bend owns its default radius |
-| [Region arithmetic uses a miter join, matching KLayout's default](region-joins.md) | orthogonal offsets are identical; an acute corner may differ |
+| [Region sizing and corner modes](region-joins.md) | six corner modes; grid intersections can differ |
 | [A PDK's models are declarations, not a dict](models-are-declarations.md) | a port decorates every model name it answers |
 | [A port's kind is a domain from its cross-section, not a free string](port-domain.md) | `optical`/`electrical`/`unspecified` from the cross-section; `port_type` is a compatibility view |
 | [`gf.CONF` is a compatibility namespace, not a config](conf-namespace.md) | gdsfactory10 never reads it; an unset name is `None`, so a `getattr` default is never used |

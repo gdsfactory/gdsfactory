@@ -160,7 +160,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.component_functions.containers.array_polar.array_polar` | function | fully ported | Returns a polar/circular array of components. |
 | `gdsfactory.component_functions.containers.copy_layers.copy_layers` | function | fully ported | Returns a component with the geometry copied in different layers. |
 | `gdsfactory.component_functions.containers.extend_ports_list.extend_ports_list` | function | fully ported | Returns a component with an extension attached to a list of ports. |
-| `gdsfactory.component_functions.containers.extension.extend_ports` | function | fully ported | Returns a new component with some ports extended. |
+| `gdsfactory.component_functions.containers.extension.extend_ports` | function | semi-ported | removed: extension_port_names (Connect a custom extension and expose its contacts with add_port.) |
 | `gdsfactory.component_functions.containers.pack_doe.generate_doe` | function | fully ported | A DOE's components and their settings: `settings` zipped column-wise, or |
 | `gdsfactory.component_functions.containers.pack_doe.pack_doe` | function | review | needs a porting decision |
 | `gdsfactory.component_functions.containers.pack_doe.pack_doe_grid` | function | fully ported | Packs a component DOE (Design of Experiment) using grid. |
@@ -483,7 +483,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.containers.extend_ports_list.extend_ports_list` | function | fully ported | Returns a component with an extension attached to a list of ports. |
 | `gdsfactory.components.containers.extension` | value | fully ported |  |
 | `gdsfactory.components.containers.extension.DEG2RAD` | value | fully ported | Convert a string or number to a floating-point number, if possible. |
-| `gdsfactory.components.containers.extension.extend_ports` | function | fully ported | Returns a new component with some ports extended. |
+| `gdsfactory.components.containers.extension.extend_ports` | function | semi-ported | removed: extension_port_names (Connect a custom extension and expose its contacts with add_port.) |
 | `gdsfactory.components.containers.extension.line` | function | fully ported | The four corners of the `width`-wide rectangle spanning `p_start` to |
 | `gdsfactory.components.containers.extension.move_polar_rad_copy` | function | fully ported | Returns the points of a position (pos) with angle, shifted by length. |
 | `gdsfactory.components.containers.pack_doe.pack_doe` | function | review | needs a porting decision |
@@ -548,7 +548,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.grating_couplers.grating_coupler_dual_pol.grating_coupler_dual_pol` | function | fully ported | 2 dimensional, dual polarization grating coupler. |
 | `gdsfactory.components.grating_couplers.grating_coupler_dual_pol.grating_coupler_dual_pol_unit_cell` | function | fully ported | One cell of a dual-polarization grating: a centred `rectangle` with no |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
-| `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te` | function | fully ported | `grating_coupler_elliptical` for TE (its defaults). |
+| `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te` | function | fully ported | `grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias). |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_tm` | function | fully ported | `grating_coupler_elliptical` for TM: wider teeth, a lower effective |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical_arbitrary.grating_coupler_elliptical_arbitrary` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical_arbitrary.grating_coupler_elliptical_uniform` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
@@ -787,10 +787,10 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.vias.via_stack.via_stack_corner45` | function | fully ported | Rectangular via array stack at a 45 degree angle. |
 | `gdsfactory.components.vias.via_stack.via_stack_corner45_extended` | function | fully ported | Rectangular via array stack at a 45 degree angle. |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_m2` | function | fully ported | A HEATER-M2 stack, a VIA1 grid between. |
-| `gdsfactory.components.vias.via_stack.via_stack_heater_m3` | function | fully ported | `via_stack_heater_mtop`. |
+| `gdsfactory.components.vias.via_stack.via_stack_heater_m3` | function | fully ported | `via_stack_heater_mtop` (gdsfactory9's alias). |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_mtop` | function | fully ported | A HEATER-M2-MTOP stack, VIA1 then VIA2 grids between. |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_mtop_mini` | function | fully ported | A 4x4 `via_stack_heater_mtop`. |
-| `gdsfactory.components.vias.via_stack.via_stack_m1_m3` | function | fully ported | `via_stack` (M1, M2, MTOP). |
+| `gdsfactory.components.vias.via_stack.via_stack_m1_m3` | function | fully ported | `via_stack_m1_mtop` (gdsfactory9's alias). |
 | `gdsfactory.components.vias.via_stack.via_stack_m1_mtop` | function | fully ported | `via_stack` (M1, M2, MTOP). |
 | `gdsfactory.components.vias.via_stack.via_stack_m2_m3` | function | fully ported | An M2-MTOP stack. |
 | `gdsfactory.components.vias.via_stack.via_stack_npp_m1` | function | fully ported | A WG-NPP-M1 stack, a VIAC grid up to M1. |

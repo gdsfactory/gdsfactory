@@ -245,8 +245,9 @@ def render_partial(entries: list[tuple[str, dict[str, object]]]) -> str:
     lines.append("### Removed arguments")
     lines.append("")
     lines.append(
-        "The callable exists and works; these gdsfactory9 arguments are refused "
-        "by gdsfactory10 and are reported by `GdsfDivergenceWarning` when passed."
+        "These gdsfactory9 arguments are no longer supported. The keyword filter "
+        "reports them with `GdsfDivergenceWarning`. A cell may instead raise "
+        "`MigrationError` when ignoring an argument would change the layout."
     )
     lines.append("")
     lines.append("| name | removed |")

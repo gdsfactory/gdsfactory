@@ -1,9 +1,10 @@
 from collections.abc import Sequence
-from typing import Unpack
+from typing import Annotated, Unpack
 
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
+from gdsfactory._migration import MirrorRemoved
 from gdsfactory.component_functions.containers.extension import (
     ExtendPortsOptions,
     line,
@@ -21,7 +22,12 @@ def extend_ports(
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
     extension: gt.ComponentSpecOrComponent | None = None,
     port_names: Sequence[str] | None = None,
-    extension_port_names: list[str] | None = None,
+    extension_port_names: Annotated[
+        list[str] | None,
+        MirrorRemoved(
+            "Connect a custom extension and expose its contacts with add_port."
+        ),
+    ] = None,
     auto_taper: bool = True,
     centered: bool = False,
     allow_width_mismatch: bool = False,
@@ -41,7 +47,8 @@ def extend_ports(
         cross_section: extension cross_section, defaults to port cross_section if port has no cross_section it creates one using width and layer.
         extension: function to extend ports (defaults to a straight).
         port_names: list of ports names to extend, if None it extends all ports.
-        extension_port_names: extension port names add to the new component.
+        extension_port_names: [removed] leave as None. To expose extra contacts,
+            connect an extension reference and use add_port on the parent.
         auto_taper: if True adds automatic tapers.
         centered: if True centers rectangle at (0, 0).
         allow_width_mismatch: allow width mismatches.

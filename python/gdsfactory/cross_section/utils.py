@@ -70,11 +70,8 @@ class _RegisteredCrossSections(Mapping):
     (`gdsfactory._xsection`, store-declaring) fills: there is no dict of its own
     to fall out of step with the store, and no second decorator writes to it.
     Keys are qualified names (`gdsfactory.cross_section.presets.strip`); a leaf
-    (`cross_sections["strip"]`, gdsfactory9's key) is accepted. A leaf several
-    factories share resolves as gdsfactory9's last-write-wins dict does for a
-    project: a factory outside `gdsfactory.*` (decorated after the library)
-    first, then the `gdsfactory.cross_section` preset; otherwise it is a
-    `KeyError` naming the matches.
+    (`cross_sections["strip"]`, gdsfactory9's key) is accepted. Short names use the same build context as
+    `get_cross_section`; an absent or ambiguous key raises `KeyError`.
 
     """
 
@@ -82,24 +79,14 @@ class _RegisteredCrossSections(Mapping):
         return sorted(_gdsf.factory_names("xsection"))
 
     def __getitem__(self, key: str) -> CrossSectionFactory:
-        names = self._names()
-        if key not in names:
-            matches = [name for name in names if name.rpartition(".")[2] == key]
-            if len(matches) > 1:
-                for keep in (
-                    lambda name: not name.startswith("gdsfactory."),
-                    lambda name: name.startswith("gdsfactory.cross_section."),
-                ):
-                    preferred = [name for name in matches if keep(name)]
-                    if len(preferred) == 1:
-                        matches = preferred
-                        break
-            if len(matches) > 1:
-                raise KeyError(f"{key!r} is ambiguous: {', '.join(matches)}")
-            if not matches:
-                raise KeyError(key)
-            key = matches[0]
-        return _gdsf.factory(key, "xsection")
+        try:
+            qualified = _gdsf.resolve_cross_section_name(key)
+        except ValueError as error:
+            raise KeyError(str(error)) from error
+        factory = _gdsf.factory(qualified, "xsection")
+        if factory is None:
+            raise KeyError(key)
+        return factory
 
     def __iter__(self) -> collections.abc.Iterator[str]:
         return iter(self._names())
@@ -137,6 +124,13 @@ class CrossSectionCallable(Protocol[P]):
     __name__: str
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> CrossSection: ...
+
+
+def _width_edges(width: float, offset: float) -> tuple[float, float]:
+    """A centred width request, unlike a pair of explicit band edges."""
+    half = _gdsf._snap_width(width) / 2
+    centre = _gdsf.snap(offset)
+    return centre - half, centre + half
 
 
 @mirrors(
@@ -184,6 +178,9 @@ def cross_section(
     simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None,
 ) -> CrossSection:
     """Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
+
+    Scalar widths snap to the nearest two project DBU (ties up); offsets
+    snap to one DBU. Pass band tuples to preserve explicit edges instead.
 
     Re-modeled: layers are names in `gdsfactory.gpdk.LAYER` or `(layer, datatype)`
     pairs (no PDK); the bbox and `kcl` are not honored, and `radius` (gdsfactory9's
@@ -242,8 +239,6 @@ def cross_section(
         else None
     )
     sections = _reduce_sections(raw_sections, keeps_simplify=True)
-    if width is not None and round(width / 1e-3) <= 0:
-        raise ValueError(f"width={width!r} snaps to a non-positive width")
     width_is_from_sections = width is None
     if width is None:
         if not sections:
@@ -254,8 +249,12 @@ def cross_section(
         hi = first[2]
         width = hi - lo
     else:
-        main = (get_layer_tuple(layer), offset - width / 2, offset + width / 2)
-        lo = offset - width / 2
+        if callable(width) or callable(offset):
+            raise TypeError("use width_function or offset_function on path.extrude")
+        lo, hi = _width_edges(width, offset)
+        if hi <= lo:
+            raise ValueError(f"width={width!r} snaps to a non-positive width")
+        main = (get_layer_tuple(layer), lo, hi)
 
     bands = [main, *sections]
     # A `Section.simplify` lands on the section's own band: band 0 is the main
@@ -272,12 +271,12 @@ def cross_section(
         count = len(cladding_layers)
         offsets = (
             list(cladding_offsets)
-            if isinstance(cladding_offsets, (list, tuple))
+            if isinstance(cladding_offsets, Sequence)
             else [cladding_offsets or 0.0] * count
         )
         centers = (
             list(cladding_centers)
-            if isinstance(cladding_centers, (list, tuple))
+            if isinstance(cladding_centers, Sequence)
             else [cladding_centers or 0.0] * count
         )
         simplifies = (
@@ -297,8 +296,7 @@ def cross_section(
             bands.append(
                 (
                     get_layer_tuple(cladding_layer),
-                    center - width / 2 - d,
-                    center + width / 2 + d,
+                    *_width_edges(width + 2 * d, center),
                 )
             )
 
@@ -440,8 +438,7 @@ def _reduce_sections(
             bands.append(
                 (
                     get_layer_tuple(section.layer),
-                    section.offset - section.width / 2,
-                    section.offset + section.width / 2,
+                    *_width_edges(section.width, section.offset),
                 )
             )
         else:
@@ -615,10 +612,8 @@ def section_cross_section(
         (xs.width, offset)
         ```
     """
-    layer, lo, hi = section
-    profile = cross_section(
-        width=hi - lo, layer=layer, offset=(lo + hi) / 2, domain="unspecified"
-    )
+    _, lo, hi = section
+    profile = cross_section(width=None, sections=(section,), domain="unspecified")
     return profile, (lo + hi) / 2
 
 
@@ -680,14 +675,18 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
     """
     if width <= 0:
         raise ValueError(f"width must be positive, got {width}")
+    width = _gdsf._snap_width(width)
+    if width <= 0:
+        raise ValueError("width snaps to a non-positive width")
     if width == xs.width:
         return xs
     bands = list(xs.bands())
     core = list(xs.core_bands) or [0]
     for index in core:
         layer, lo, hi = bands[index]
-        mid = (lo + hi) / 2
-        bands[index] = (layer, mid - width / 2, mid + width / 2)
+        dbu = _gdsf.dbu()
+        mid = (round(lo / dbu) + round(hi / dbu)) // 2
+        bands[index] = (layer, mid * dbu - width / 2, mid * dbu + width / 2)
     return CrossSection(
         xs.name,
         bands,
@@ -696,6 +695,25 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
         domain=xs.domain,
         simplify=list(xs.simplify) or None,
     )
+
+
+def _transition_pairs(
+    start: Sequence[tuple[tuple[int, int], float, float]],
+    end: Sequence[tuple[tuple[int, int], float, float]],
+    start_cores: Sequence[int],
+    end_cores: Sequence[int],
+) -> list[tuple[int, int]]:
+    """Pair cores in profile order and auxiliaries by layer and occurrence."""
+    # Exclude *all* cores from layer matching, even unmatched ones: a
+    # same-layer auxiliary must never be routed into a spare core.
+    pairs = list(zip(start_cores, end_cores))
+    left, right = set(start_cores), set(end_cores)
+    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i not in left)
+    for layer in layers:
+        a = (i for i, band in enumerate(start) if i not in left and band[0] == layer)
+        b = (i for i, band in enumerate(end) if i not in right and band[0] == layer)
+        pairs.extend(zip(a, b))
+    return pairs
 
 
 __all__ = [

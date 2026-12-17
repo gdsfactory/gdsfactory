@@ -41,6 +41,7 @@ pub mod routing_graph;
 pub use junction::Cardinal;
 pub mod schematic;
 pub mod schematic_layout;
+pub mod select;
 mod setting;
 pub mod simplify;
 pub mod stroke;
@@ -51,8 +52,8 @@ pub mod tech;
 pub mod transform;
 
 pub use artifact::{
-    call_key, flatten_inputs, Artifact, FactoryRecord, FileInput, NameBinding, Payload,
-    RecordedCircuit, Revisions,
+    call_key, flatten_inputs, Artifact, FactoryKind, FactoryRecord, FileInput, NameBinding,
+    Payload, RecordedCircuit, Revisions,
 };
 pub use bbox::Bbox;
 pub use bus::{

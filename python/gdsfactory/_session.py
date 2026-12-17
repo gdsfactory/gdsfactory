@@ -202,6 +202,8 @@ def _build(
     name: str,
     code_hash: int,
     publish: bool = True,
+    *,
+    sources: list[tuple[str, int]] | None = None,
 ) -> _T:
     """Resolve one factory call inside a build.
 
@@ -212,7 +214,7 @@ def _build(
     With `publish=False` (a declaration's own build) the outermost call leaves
     it for the next publish instead.
     """
-    session.enter(publish)
+    session.enter(publish, sources)
     try:
         found = lookup()
         if found is not None:
