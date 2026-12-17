@@ -499,7 +499,7 @@ const PARALLEL_MIN_ELEMENTS: usize = 4096;
 
 // A chunk is a self-contained run of elements and properties; boundaries fall
 // between elements so each chunk can be encoded with a fresh writer.
-const ELEMENTS_PER_CHUNK: usize = 1024;
+const ELEMENTS_PER_CHUNK: usize = 4096;
 
 struct ElementChunk<'a> {
     cell: &'a Cell,
@@ -510,7 +510,8 @@ struct ElementChunk<'a> {
 
 impl ElementChunk<'_> {
     fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
-        let mut writer = GdsWriter::new(Vec::new());
+        // 48 bytes covers a typical element record and its properties.
+        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 48 + 64));
         if self.first {
             let timestamps = timestamps(&self.cell.timestamps);
             writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {

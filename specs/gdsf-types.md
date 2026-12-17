@@ -917,7 +917,7 @@ them with `gdsii::writer::GdsWriter`:
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
 - When the library has at least 4096 elements, `to_gds_with_options` splits
-  cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
+  cells into chunks of at most 4096 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
   writes `ENDSTR`, and the chunk bytes are concatenated in file order after
   the serial header and context structure. Smaller libraries and one-thread
