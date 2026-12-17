@@ -17,6 +17,7 @@ import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._gdsf import _snap_width
 from gdsfactory._resolve import _rehydrate
 from gdsfactory.component_functions import _numerics
 
@@ -294,6 +295,14 @@ def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
     return get_cross_section(_rehydrate(value))
 
 
+def band_aperture(layer: tuple[int, int], low: float, high: float) -> gf.CrossSection:
+    """Rebase measured edges as a port rectangle, as native extra_ports does."""
+    dbu = gf.kcl.dbu
+    span = round((high - low) / dbu)
+    half = span // 2
+    return gf.CrossSection("rect", [(layer, -half * dbu, (span - half) * dbu)])
+
+
 def sweep(
     component: gf.Component,
     points: Sequence[tuple[float, float]] | np.ndarray,
@@ -387,15 +396,11 @@ def sweep(
         band = _offset(
             curve, cos_mid, sin_mid, sin_half, (low + high) / 2, start_angle, end_angle
         )
+        profile = band_aperture(layer, low, high)
         component.add_port(
-            first,
-            *band[0],
-            port_orientation(start_angle + 180),
-            gf.rect(layer, high - low),
+            first, *band[0], port_orientation(start_angle + 180), profile
         )
-        component.add_port(
-            last, *band[-1], port_orientation(end_angle), gf.rect(layer, high - low)
-        )
+        component.add_port(last, *band[-1], port_orientation(end_angle), profile)
 
 
 def sweep_varying(
@@ -430,6 +435,7 @@ def sweep_varying(
         sin_half.append(math.sin((math.pi + before - after) / 2))
     layer, low, high = cross_section.core
     centre = (low + high) / 2
+    widths = [_snap_width(width) for width in widths]
     right = _offset(
         points,
         cos_mid,

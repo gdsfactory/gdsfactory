@@ -2103,7 +2103,7 @@ impl Component {
             (Some(value), _, _, _) => physical_cross_section(slf.py(), value)?,
             (None, width, layer, Some(port)) => edit_aperture(&port.cross_section, width, layer)?,
             (None, Some(width), Some(Layer(l, d)), None) => {
-                physical_rectangle(l, d, dbu_of("width", width)?)?
+                physical_rectangle(l, d, width_dbu(width)?)?
             }
             (None, Some(_), None, None) => return Err(missing("layer with width")),
             (None, None, _, None) => return Err(missing("cross_section (or layer and width)")),
@@ -3313,7 +3313,7 @@ impl PortView {
         } else if let Some(port) = copied {
             edit_aperture(&port.cross_section, width, layer)?
         } else if let (Some(width), Some(Layer(l, d))) = (width, layer) {
-            physical_rectangle(l, d, dbu_of("width", width)?)?
+            physical_rectangle(l, d, width_dbu(width)?)?
         } else {
             return Err(PyTypeError::new_err(
                 "Port: give cross_section, or layer and width",
@@ -3425,7 +3425,7 @@ impl PortView {
     /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        um_f(f64::from(self.inner.cross_section.primary().width()))
+        um(self.inner.cross_section.primary().width())
     }
 
     /// A detached physical value: reading a port cannot execute its producer.
@@ -4650,8 +4650,33 @@ fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
     [x / size, y / size]
 }
 
+/// Snap a requested width to the nearest even span. An odd grid line
+/// separates two possible widths: compare the ORIGINAL input with that
+/// line in microns, not the rounded DBU count. This handles both 500.6 nm
+/// (down) and binary half-step ties such as 1.001 um (up).
+fn width_dbu(width: f64) -> PyResult<i32> {
+    let nearest = dbu_of("width", width)?;
+    if width < 0.0 {
+        return Err(PyValueError::new_err("negative width"));
+    }
+    if nearest % 2 == 0 {
+        return Ok(nearest);
+    }
+    if width < um(nearest) {
+        return Ok(nearest - 1);
+    }
+    nearest
+        .checked_add(1)
+        .ok_or_else(|| PyValueError::new_err("width exceeds the grid"))
+}
+
+#[pyfunction]
+fn _snap_width(width: f64) -> PyResult<f64> {
+    Ok(um(width_dbu(width)?))
+}
+
 /// A scalar override on a copied port edits its one designated core,
-/// not the auxiliary bands. Choose the same half-grid bias as a rect.
+/// not the auxiliary bands.
 fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> PyResult<Profile> {
     if width.is_none() && layer.is_none() {
         return Ok(source.clone());
@@ -4664,10 +4689,7 @@ fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> 
     };
     let core = &mut xs.bands[*index];
     if let Some(width) = width {
-        let width = dbu_of("width", width)?;
-        if width < 0 {
-            return Err(PyValueError::new_err("negative port width"));
-        }
+        let width = width_dbu(width)?;
         let center = core.min + core.width() / 2;
         let overflow = || PyValueError::new_err("port aperture exceeds the grid");
         core.min = center.checked_sub(width / 2).ok_or_else(overflow)?;
@@ -5335,10 +5357,9 @@ fn simplify<'py>(
 }
 
 /// The built-in one-band cross-section: a `width`-wide waveguide on the layer
-/// pair `(layer, datatype)`.
+/// pair `(layer, datatype)`, snapped to an even span in database units.
 ///
-/// It names the reserved `gdsf.builtin.rect` profile, so a port using it is the
-/// same cross-section as a label-imported port on that layer and width. The
+/// It names the reserved `gdsf.builtin.rect` profile. The
 /// band is `((layer, datatype), -width/2, width/2)`. `width` is in microns; the
 /// reference names it in database units, since a reference is an identity, not
 /// a coordinate.
@@ -5346,10 +5367,7 @@ fn simplify<'py>(
 #[pyo3(signature = (layer, width))]
 fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
     let Layer(layer, datatype) = layer;
-    let width = dbu_of("width", width)?;
-    if width < 0 {
-        return Err(PyValueError::new_err("negative width"));
-    }
+    let width = width_dbu(width)?;
     let half = width / 2;
     Ok(CrossSection {
         inner: ModelCrossSection {
@@ -9338,6 +9356,8 @@ mod _gdsf {
 
     #[pymodule_export]
     use super::_endpoint_spine;
+    #[pymodule_export]
+    use super::_snap_width;
     #[pymodule_export]
     use super::boolean;
     #[pymodule_export]

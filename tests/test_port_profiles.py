@@ -110,5 +110,6 @@ def test_asymmetric_extension_keys_include_port_mirror() -> None:
 
 
 def test_odd_dbu_port_width() -> None:
-    p = gf.Port(name="input", width=0.501, layer=(1, 0))
+    xs = gf.CrossSection("odd", [((1, 0), -0.25, 0.251)])
+    p = gf.Port(name="input", cross_section=xs)
     assert p.width == p.cross_section.width == 0.501

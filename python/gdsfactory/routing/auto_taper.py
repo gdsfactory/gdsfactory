@@ -73,6 +73,11 @@ def _taper_cell(
         raise ValueError(
             f"Taper component should have two ports! Got {[p.name for p in ports]}."
         )
+    if sdk_width and ports[0].width != port.width:
+        raise ValueError(
+            f"no matching width transition: source width {port.width}, "
+            f"taper starts at {ports[0].width}"
+        )
     if sdk_width and ports[1].cross_section != target:
         raise ValueError(
             f"no matching width transition: requested {target.bands()}, "

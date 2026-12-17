@@ -105,6 +105,23 @@ def test_placed_taper_and_connected_straights(reflected: bool) -> None:
 
 def test_layer_override_and_odd_input() -> None:
     c = gf.c.taper(width1=0.501, width2=1, layer=(41, 1), cross_section=_profile())
+    assert c["o1"].cross_section.bands() == [
+        ((70, 2), -1.751, 1.751),
+        ((41, 1), -0.251, 0.251),
+    ]
+    assert {y for x, y in c.polygons((41, 1))[0] if not x} == {-0.251, 0.251}
+
+
+def test_recorded_taper_input_is_not_a_scalar_request() -> None:
+    from gdsfactory.component_functions import taper
+
+    odd = gf.CrossSection("odd", [((41, 1), -0.25, 0.251)], domain="optical")
+    c = taper(
+        port=gf.Port(cross_section=odd),
+        width2=1,
+        layer=(41, 1),
+        cross_section=_profile(),
+    )
     p = c["o1"]
     assert p.width == 0.501
     assert p.layer == (41, 1)
@@ -180,6 +197,15 @@ def test_derived_face_is_not_the_original_factory_call() -> None:
         == gf.Port(name="p", cross_section=xs).cross_section_origin
         is not None
     )
+
+
+def test_automatic_taper_rejects_a_missed_source_before_placement() -> None:
+    xs = gf.CrossSection("odd", [((1, 0), -0.25, 0.251)], domain="optical")
+    source = gf.Port(name="in", cross_section=xs, port_type="optical")
+    c = gf.Component()
+    with pytest.raises(ValueError, match="no matching width transition"):
+        add_auto_tapers(c, [source], gf.cross_section.strip(width=1))
+    assert not list(c.insts)
 
 
 def test_automatic_taper_rejects_a_missed_target_before_placement() -> None:

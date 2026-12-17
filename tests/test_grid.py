@@ -57,6 +57,23 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_width_construction_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+xs = gf.cross_section.strip(width=0.502)
+assert xs.width == 0.504
+assert gf.rect((1, 0), 0.5012).width == 0.5
+assert gf.Port(width=0.502, layer=(1, 0)).width == 0.504
+s = gf.c.straight(cross_section=xs)
+assert s["o1"].width == 0.504
+assert {y for _, y in s.polygons((1, 0))[0]} == {-0.252, 0.252}
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_taper_uses_project_grid(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.002)
     result = _run(
@@ -64,7 +81,7 @@ def test_taper_uses_project_grid(tmp_path: pathlib.Path) -> None:
         """import gdsfactory as gf
 xs = gf.CrossSection("stack", [((70,2),-2,2), ((42,0),-.5,.5)], [1], domain="optical")
 c = gf.c.taper(width1=0.502, width2=0.506, cross_section=xs)
-assert c["o1"].width == 0.502
+assert c["o1"].width == 0.504
 assert c["o2"].width == 0.508
 for p in c.ports:
     for layer, lo, hi in p.cross_section.bands():

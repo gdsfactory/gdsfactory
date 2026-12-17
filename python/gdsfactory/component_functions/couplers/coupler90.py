@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory.component_functions._geometry import band_aperture
 from gdsfactory.component_functions.tapers._helpers import core
 
 __all__ = ["coupler90", "coupler90circular"]
@@ -181,7 +182,7 @@ def _add_band_ports(
         if high <= low:
             continue
         offset = (low + high) / 2
-        profile = gf.rect(layer, high - low)
+        profile = band_aperture(layer, low, high)
         component.add_port(
             first,
             start_port.x + math.sin(r0) * offset,

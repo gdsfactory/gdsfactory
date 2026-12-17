@@ -2,9 +2,9 @@
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._gdsf import _snap_width
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.tapers._helpers import core
-from gdsfactory.snap import snap_to_grid2x
 
 __all__ = [
     "taper",
@@ -82,16 +82,15 @@ def taper(
     Notes:
         A linear taper from `width1` to `width2` (0 means `width1`), on the core
         layer of `cross_section` (or `layer`). Bands spanning the spine grow or
-        shrink with the core; side bands stay fixed. As gdsfactory9's, a given
-        `width2` is snapped to the 2x grid (`snap_to_grid2x`) and a given `port`
-        supplies `width1`. `with_bbox` is accepted but has no effect: gdsfactory10's
-        profiles carry no bounding-box sections, so there is nothing to draw (and
+        shrink with the core; side bands stay fixed. Scalar widths snap to the
+        2x grid. A given `port` supplies its actual input width instead.
+        `with_bbox` is accepted but has no effect: gdsfactory10's profiles
+        carry no bounding-box sections, so there is nothing to draw (and
         gdsfactory9's default `strip` adds none either).
     """
     cross_section = gf.get_cross_section(cross_section)
-    if port is not None:
-        width1 = port.width
-    width2 = snap_to_grid2x(width2, nm=gf.kcl.dbu * 1000) if width2 else width1
+    width1 = port.width if port is not None else _snap_width(width1)
+    width2 = _snap_width(width2) if width2 else width1
     core_layer, _ = core(cross_section)
     lay = get_layer(layer) if layer else core_layer
     start = _face(cross_section, width1, lay)
