@@ -3,7 +3,6 @@
 //! every leftward ray lands on the plate or the right edge of a hole, so
 //! we can plan the bridges first and emit the identical contour in one pass.
 
-use geo::GeoNum;
 use std::collections::BTreeSet;
 
 struct Rect<T> {
@@ -13,7 +12,7 @@ struct Rect<T> {
     top: T,
 }
 
-fn rectangle<T: GeoNum>(ring: &[[T; 2]]) -> Option<Rect<T>> {
+fn rectangle<T: Copy + PartialOrd>(ring: &[[T; 2]]) -> Option<Rect<T>> {
     let [a, b, c, d] = ring else { return None };
     if !((a[0] == b[0] && b[1] == c[1] && c[0] == d[0] && d[1] == a[1])
         || (a[1] == b[1] && b[0] == c[0] && c[1] == d[1] && d[0] == a[0]))
@@ -33,14 +32,17 @@ fn rectangle<T: GeoNum>(ring: &[[T; 2]]) -> Option<Rect<T>> {
 
 /// `exterior` already has positive winding. Fall back to the general
 /// linker on contacts, overlaps, or a non-rectangular contour.
-pub(super) fn link<T: GeoNum>(exterior: &[[T; 2]], holes: &[Vec<[T; 2]>]) -> Option<Vec<[T; 2]>> {
+pub(super) fn link<T: Copy + PartialOrd + Into<f64>>(
+    exterior: &[[T; 2]],
+    holes: &[Vec<[T; 2]>],
+) -> Option<Vec<[T; 2]>> {
     let plate = rectangle(exterior)?;
     let mut rects = holes
         .iter()
         .map(|h| rectangle(h))
         .collect::<Option<Vec<_>>>()?;
     // Use indices in x order as keys, including for floating-point vertices.
-    rects.sort_unstable_by(|a, b| a.right.total_cmp(&b.right));
+    rects.sort_unstable_by(|a, b| a.right.into().total_cmp(&b.right.into()));
     let mut events = Vec::with_capacity(2 * rects.len());
     for (id, r) in rects.iter().enumerate() {
         if !(plate.left < r.left
@@ -55,7 +57,12 @@ pub(super) fn link<T: GeoNum>(exterior: &[[T; 2]], holes: &[Vec<[T; 2]>]) -> Opt
     }
     // At equal y, visit lower corners left to right before retiring upper
     // corners. A contact must not silently turn into a zero-length bridge.
-    events.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    events.sort_unstable_by(|a, b| {
+        a.0.into()
+            .total_cmp(&b.0.into())
+            .then(a.1.cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+    });
     let root = rects.len();
     let mut children = vec![Vec::new(); root + 1];
     let mut active = BTreeSet::<usize>::new();

@@ -38,7 +38,7 @@ def test_auto_taper_reads_the_pdk_layer_taper() -> None:
     store = os.path.join(tempfile.mkdtemp(), "tapers.gdsf")
     gf.open_store(store)
     route = gf.get_cross_section("metal3")
-    layer, _, _ = route.bands()[0]
+    layer, _, _ = route.core
     component = gf.Component("wide_metal")
     component.add_rectangle(layer, 0, 0, 20, 2.0)
     component.add_port(

@@ -527,9 +527,7 @@ pub fn extrude(
         let (spine, a, b) = path_for(cross_section.core_bands[0]);
         let (start_at, start_angle) = band_end(spine, false, 0.0, a);
         let (end_at, end_angle) = band_end(spine, true, 0.0, b);
-        // A per-end profile (a width/offset function) replaces the caller's, so
-        // the port reports the profile that end was swept at.
-        let (start_reference, end_reference) = if let Some((a, b)) = profiles {
+        let (mut start_reference, mut end_reference) = if let Some((a, b)) = profiles {
             (a.clone(), b.clone())
         } else {
             let Ok(profile) =
@@ -539,6 +537,35 @@ pub fn extrude(
             };
             (profile.clone(), profile)
         };
+        // The same retained samples drive the polygons and the port apertures.
+        // A changed face is a derived value, not another call to the factory.
+        if !band_offsets.is_empty() {
+            let face = |base: &crate::Profile, sample: usize| {
+                let mut value = base.value().clone();
+                for (index, near, far) in band_offsets {
+                    let band = value.bands.get_mut(*index)?;
+                    *band = Band::new(
+                        band.layer,
+                        band.datatype,
+                        near[sample].round() as i32,
+                        far[sample].round() as i32,
+                    );
+                }
+                if &value == base.value() {
+                    Some(base.clone())
+                } else {
+                    crate::Profile::new(value, base.label().to_owned(), None).ok()
+                }
+            };
+            let (Some(start), Some(end)) = (
+                face(&start_reference, retained[0]),
+                face(&end_reference, retained[retained.len() - 1]),
+            ) else {
+                return Extrusion::default();
+            };
+            start_reference = start;
+            end_reference = end;
+        }
         port_list.push(Port {
             name: start.to_owned(),
             position: start_at,
@@ -846,7 +873,7 @@ mod tests {
         let result = extrude(
             &[[0, 0], [0, 0], [10, 0], [10, 0]],
             &xs,
-            None,
+            Some(("a", "b")),
             &[],
             &[],
             &[],
@@ -856,6 +883,8 @@ mod tests {
             None,
         );
         assert_eq!(band_polygon(&result), &[0, -1, 10, -4, 10, 4, 0, 1, 0, -1]);
+        assert_eq!(result.ports[0].cross_section.primary().width(), 2);
+        assert_eq!(result.ports[1].cross_section.primary().width(), 8);
     }
 
     #[test]

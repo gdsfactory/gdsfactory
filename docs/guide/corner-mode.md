@@ -9,19 +9,15 @@ acute angle. gdsfactory9 exposes the choice as `CornerMode` (`diamond_limit`,
 argument on `Component.offset` and `Component.over_under`.
 
 gdsfactory10 carries the same enum (`gf.typings.CornerMode`) and accepts the same
-argument, so gdsfactory9 code runs. But gdsfactory10's offset is `geo`'s buffer, whose
-joins are **rounded**: it does not implement five distinct corner geometries.
+argument, so gdsfactory9 code runs. But gdsfactory10 uses i_overlay's
+**limited miter** join: it does not implement five distinct corner geometries.
 Only the default, `square_limit` (`2`), is accepted silently. Asking for any
-other mode is **not honored** — gdsfactory10 warns and still offsets with the round
-corner.
+other mode is **not honored** — gdsfactory10 warns and still offsets with a miter
+limited at 60°.
 The mode is a compatibility argument, not a switch.
 
-What the modes were really used for was repairing design rules: a
-positive-then-negative offset welds gaps narrower than the minimum spacing, and a
-negative-then-positive one removes features narrower than the minimum width.
-gdsfactory10 names those two repairs directly as `fix_spacing` and `fix_width` — the same
-`geo` buffer, but an explicit contract. This page shows the offset family, the
-corner modes gdsfactory10 accepts and does not, and the named repairs.
+Sizing, closing and named repairs are related but not interchangeable.
+Check the final geometry against the applicable design rules.
 
 The blocks below run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
@@ -103,15 +99,8 @@ c.plot()
 closed.bbox()
 ```
 
-`fix_spacing(layer, min_space)` and `fix_width(layer, min_width)` are the two
-repairs by name, built from the same buffer. `fix_spacing` is the closing above;
-`fix_width` is the mirror **opening** — erode, then dilate. An orthogonal
-track exactly as wide as the grid minimum survives. An opening of W grid
-pixels uses a square spanning W−1 between the outer pixel centers, without
-snapping between the passes. Sloped islands use two snapped half-width
-passes, not a general minimum-width DRC check. Eroding a
-thin arm and growing it back does not restore it, so a large `min_width` sweeps
-the arms of the test shape away, while `fix_spacing` keeps the outline:
+Use `fix_width` for narrow features and `fix_spacing` for narrow gaps.
+Compare how they affect the test shape, not just the bounding boxes.
 
 ```gdsf
 narrow = extreme_shape().copy()
@@ -136,7 +125,7 @@ from gdsfactory.typings import CornerMode
 ```
 
 The default `square_limit` is accepted without complaint. Any other mode warns
-that it is not honored, and gdsfactory10 offsets with the round corner regardless:
+that it is not honored, and gdsfactory10 offsets with the same miter regardless:
 
 ```gdsf
 import warnings
@@ -200,6 +189,14 @@ for op, min_value, target in (("fix_spacing", 1.0, (1, 0)), ("fix_width", 1.0, (
 
 c.plot()
 ```
+
+## Width thresholds
+
+`fix_width` is a morphological **opening**: erode, then dilate. An
+orthogonal track exactly as wide as the grid minimum survives. An opening
+of W grid pixels uses a square spanning W−1 between the outer pixel
+centers, without snapping between passes. Sloped islands use two snapped
+half-width passes, not a general minimum-width DRC check.
 
 ## Next
 

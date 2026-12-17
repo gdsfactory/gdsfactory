@@ -30,6 +30,14 @@ def test_odd_minimum_does_not_translate_a_wide_track(bottom: int) -> None:
     assert c.bbox == before
 
 
+def test_disconnected_shapes_cannot_rescue_an_undersized_track() -> None:
+    c = gf.Component()
+    c.add_rectangle(LAYER, 0, -0.006, 0.002, 0.001)
+    c.add_rectangle(LAYER, -0.008, 0.002, -0.006, 0.003)
+    c.fix_width(LAYER, min_width=0.003)
+    assert not c.layers
+
+
 def test_width_is_measured_on_merged_islands_including_holes() -> None:
     c = gf.Component()
     c.add_label(text="frame", position=(3, 3), layer=LAYER)

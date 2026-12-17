@@ -39,7 +39,7 @@ def _ring_arc(
         {
             index: slab_simplify
             for index, (layer, _, _) in enumerate(cross_section.bands())
-            if index and layer == get_layer("SLAB90")
+            if index not in cross_section.core_bands and layer == get_layer("SLAB90")
         }
         if slab_simplify
         else None
