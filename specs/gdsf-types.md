@@ -828,11 +828,11 @@ carries over.
    contains every transformed point: a GDSII placement rotates by a multiple of
    90 degrees, so a child's box maps to a box and the result is exact (only a
    malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. An `Aref` contributes its
-   four corner placements rather than every grid cell, so ingestion does not
-   scale with array size. `compute_bboxes` is public, so a caller that builds a
-   cell outside this path — the SDK's composed circuit — computes its box the
-   same way instead of leaving it empty.
+   extremes are rounded outward. For an `Aref`, the four child box corners are
+   transformed once and translated by the per-axis extremes of the row and
+   column offsets before rounding, independent of array size. `compute_bboxes`
+   is public, so a caller that builds a cell outside this path — the SDK's
+   composed circuit — computes its box the same way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
