@@ -13,6 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
+- `rayon` (parallel import walk validation; single-threaded fallback on wasm).
 
 ## Modules
 
@@ -36,6 +37,10 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
+  Above 2048 elements `boolean::resolve_import` evaluates elements on a
+  Rayon indexed parallel map and reassembles them in element order. The first
+  error in element order is returned and the cell is left unchanged; smaller
+  cells use the serial loop.
 - `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
   `fix_width_polygons` retain ownership. For each merged orthogonal island,
   `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between

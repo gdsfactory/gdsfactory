@@ -375,45 +375,86 @@ fn unbridge(g: &Contours) -> Option<Contours> {
     certificate::preserves(&result, &[points.to_vec()]).then_some(result)
 }
 
+enum ImportResolution {
+    Keep,
+    Skip,
+    Pieces(Vec<Contours>),
+}
+
+fn resolve_boundary(b: &Boundary) -> Result<ImportResolution, ()> {
+    if b.geometry.hole_count() != 0 || simple_walk(&b.geometry) {
+        return Ok(ImportResolution::Keep);
+    }
+    let pieces = match unbridge(&b.geometry) {
+        Some(owner) => vec![owner],
+        None => union_polygons([&b.geometry], false),
+    };
+    if pieces.is_empty() {
+        // A thin XOR sliver can snap to an out-and-back walk.
+        // Ignore it only if every directed edge cancels exactly:
+        // zero signed area alone also describes a bow tie.
+        let walk = b.geometry.exterior();
+        let points = walk.points();
+        if points.len() >= 4
+            && points.first() == points.last()
+            && !b.geometry.has_exact()
+            && certificate::preserves(&b.geometry, &[])
+        {
+            return Ok(ImportResolution::Skip);
+        }
+        return Err(());
+    }
+    Ok(ImportResolution::Pieces(pieces))
+}
+
+fn resolve_element(element: &Element) -> Result<ImportResolution, ()> {
+    match element {
+        Element::Boundary(b) => resolve_boundary(b),
+        _ => Ok(ImportResolution::Keep),
+    }
+}
+
+// Small cells stay on the serial path so the fan-out does not cost more than
+// checking their boundaries one by one.
+const PARALLEL_IMPORT_THRESHOLD: usize = 2048;
+
 /// Resolve each non-simple file walk independently, never grouping unrelated
 /// elements by layer or winding. Untouched low-level libraries keep their walks.
 pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
-    let mut out = Vec::with_capacity(cell.elements.len());
-    for (index, element) in cell.elements.iter().enumerate() {
-        if let Element::Boundary(b) = element {
-            if b.geometry.hole_count() == 0 && !simple_walk(&b.geometry) {
-                let pieces = match unbridge(&b.geometry) {
-                    Some(owner) => vec![owner],
-                    None => union_polygons([&b.geometry], false),
+    use rayon::prelude::*;
+
+    let resolutions: Vec<_> = if cell.elements.len() > PARALLEL_IMPORT_THRESHOLD {
+        cell.elements.par_iter().map(resolve_element).collect()
+    } else {
+        cell.elements.iter().map(resolve_element).collect()
+    };
+    if let Some(index) = resolutions
+        .iter()
+        .position(|resolution| resolution.is_err())
+    {
+        return Err(format!(
+            "cell {:?}, element {index}: empty or invalid boundary",
+            cell.name
+        ));
+    }
+    let elements = std::mem::take(&mut cell.elements);
+    let mut out = Vec::with_capacity(elements.len());
+    for (element, resolution) in elements.into_iter().zip(resolutions) {
+        match resolution.expect("errors handled above") {
+            ImportResolution::Keep => out.push(element),
+            ImportResolution::Skip => {}
+            ImportResolution::Pieces(pieces) => {
+                let Element::Boundary(b) = element else {
+                    unreachable!("only boundaries produce pieces")
                 };
-                if pieces.is_empty() {
-                    // A thin XOR sliver can snap to an out-and-back walk.
-                    // Ignore it only if every directed edge cancels exactly:
-                    // zero signed area alone also describes a bow tie.
-                    let walk = b.geometry.exterior();
-                    let points = walk.points();
-                    if points.len() >= 4
-                        && points.first() == points.last()
-                        && !b.geometry.has_exact()
-                        && certificate::preserves(&b.geometry, &[])
-                    {
-                        continue;
-                    }
-                    return Err(format!(
-                        "cell {:?}, element {index}: empty or invalid boundary",
-                        cell.name
-                    ));
-                }
                 out.extend(pieces.into_iter().map(|geometry| {
                     Element::Boundary(Boundary {
                         geometry,
                         ..b.clone()
                     })
                 }));
-                continue;
             }
         }
-        out.push(element.clone());
     }
     cell.elements = out;
     Ok(())
