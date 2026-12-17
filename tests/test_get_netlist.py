@@ -381,6 +381,30 @@ def test_get_netlist_array_element_ports_roundtrip(
 
 
 @pytest.mark.parametrize("rotation", [0, 90])
+def test_get_netlist_array_child_port_roundtrip(rotation: int) -> None:
+    """A child port promoted off an array keeps its element (1, 1) identity."""
+    c = gf.Component()
+    ref = c.add_ref(
+        gf.components.straight(length=10),
+        columns=3,
+        rows=2,
+        column_pitch=20,
+        row_pitch=30,
+        name="array",
+    )
+    ref.rotate(rotation)
+    # `ports["o1"]` on an array is its (1, 1) element under the child's name.
+    c.add_port("tap", port=ref.ports["o1"])
+
+    netlist = c.get_netlist(on_dangling_port="ignore")
+    assert netlist["ports"] == {"tap": "array,o1"}
+    rebuilt = gf.read.from_yaml(netlist)
+    assert rebuilt.ports["tap"].center == pytest.approx(c.ports["tap"].center)
+    assert rebuilt.ports["tap"].orientation == c.ports["tap"].orientation
+    assert rebuilt.get_netlist(on_dangling_port="ignore")["ports"] == netlist["ports"]
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
 def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
     """Array instance names survive a netlist/YAML round trip."""
     c = gf.Component()
