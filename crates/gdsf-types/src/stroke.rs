@@ -41,18 +41,10 @@ impl Path {
     /// so export, render and `paths()` are unchanged.
     #[must_use]
     pub fn stroked_boundaries(&self) -> Vec<Boundary> {
-        let ring = self.stroke_ring();
-        if ring.len() < 3 {
+        let xy = self.stroke_ring();
+        if xy.len() < 6 {
             return Vec::new();
         }
-        let mut xy: Vec<i32> = Vec::with_capacity(ring.len() * 2 + 2);
-        for point in &ring {
-            xy.push(round_to_i32(point[0]));
-            xy.push(round_to_i32(point[1]));
-        }
-        // A boundary is closed (its first point repeated), as GDS writes one.
-        xy.push(round_to_i32(ring[0][0]));
-        xy.push(round_to_i32(ring[0][1]));
         vec![Boundary {
             elflags: None,
             plex: None,
@@ -105,27 +97,30 @@ impl Path {
         bbox
     }
 
-    /// The stroked outline before it is rounded to integer coordinates. Empty
-    /// for a path with fewer than two distinct points or a non-positive width.
-    fn stroke_ring(&self) -> Vec<[f64; 2]> {
+    /// The closed, rounded outline as flat xy coordinates. Empty for a path
+    /// with fewer than two distinct points or a non-positive width.
+    fn stroke_ring(&self) -> Vec<i32> {
         let mut stack = [[0.0, 0.0]; 8];
         let mut heap = Vec::new();
         let Some(setup) = self.stroke_setup(&mut stack, &mut heap) else {
             return Vec::new();
         };
-        let capacity = setup.centre.len() * 2;
-        let mut left = Vec::with_capacity(capacity);
+        let cap_points = if setup.round_caps {
+            (360.0 / ARC_STEP_DEGREES).ceil() as usize
+        } else {
+            0
+        };
+        let mut xy = Vec::with_capacity((setup.centre.len() * 2 + cap_points + 1) * 2);
         let (left_start, left_end) =
             offset_chain(setup.centre, setup.directions, setup.half, 1.0, |point| {
-                left.push(point);
+                append_rounded(&mut xy, point);
             });
-        let mut right = Vec::with_capacity(capacity);
+        let mut right = Vec::with_capacity(setup.centre.len() * 2);
         let (right_start, right_end) =
             offset_chain(setup.centre, setup.directions, setup.half, -1.0, |point| {
-                right.push(point);
+                right.push([round_to_i32(point[0]), round_to_i32(point[1])]);
             });
         let last = setup.centre.len() - 1;
-        let mut ring = left;
         if setup.round_caps {
             visit_arc(
                 setup.centre[last],
@@ -133,10 +128,13 @@ impl Path {
                 left_end,
                 right_end,
                 setup.directions[last - 1],
-                |point| ring.push(point),
+                |point| append_rounded(&mut xy, point),
             );
         }
-        ring.extend(right.iter().rev().copied());
+        for &[x, y] in right.iter().rev() {
+            xy.push(x);
+            xy.push(y);
+        }
         if setup.round_caps {
             visit_arc(
                 setup.centre[0],
@@ -144,10 +142,11 @@ impl Path {
                 right_start,
                 left_start,
                 [-setup.directions[0][0], -setup.directions[0][1]],
-                |point| ring.push(point),
+                |point| append_rounded(&mut xy, point),
             );
         }
-        ring
+        xy.extend_from_within(..2);
+        xy
     }
 
     /// The deduplicated centreline, segment directions and cap style shared by
@@ -366,6 +365,11 @@ fn wrap(value: f64, period: f64) -> f64 {
 
 fn round_to_i32(value: f64) -> i32 {
     value.round() as i32
+}
+
+fn append_rounded(xy: &mut Vec<i32>, point: [f64; 2]) {
+    xy.push(round_to_i32(point[0]));
+    xy.push(round_to_i32(point[1]));
 }
 
 #[cfg(test)]
