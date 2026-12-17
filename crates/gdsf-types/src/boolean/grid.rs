@@ -32,6 +32,24 @@ fn input(r: Contour<'_>, exterior: bool) -> IntContour<i64> {
     path
 }
 
+/// Resolve the signed contours of one offset owner. Preserve the path
+/// direction: an inverted inset must disappear, not become a new island.
+pub(super) fn positive(paths: &[Ring]) -> IntShapes<i64> {
+    let mut overlay = Overlay::new_custom(
+        paths.iter().map(Vec::len).sum(),
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
+    for path in paths {
+        overlay.add_path_iter(
+            path.iter()
+                .map(|&[x, y]| IntPoint::new(i64::from(x) * UNIT, i64::from(y) * UNIT)),
+            i_overlay::core::overlay::ShapeType::Subject,
+        );
+    }
+    overlay.overlay(OverlayRule::Subject, FillRule::Positive)
+}
+
 fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShapes<i64> {
     Overlay::from_subj_and_clip_custom(a, b, IntOverlayOptions::ogc(), Default::default())
         .overlay(rule, FillRule::NonZero)

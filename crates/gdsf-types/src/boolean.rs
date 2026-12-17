@@ -10,6 +10,9 @@
 //! `gdsf-sdk::boolean`, which re-exports this module.
 //!
 
+mod sizing;
+pub use sizing::sized;
+
 pub(crate) mod certificate;
 mod projection;
 

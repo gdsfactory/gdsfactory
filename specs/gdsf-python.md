@@ -282,10 +282,10 @@ converts microns to database units and back, and holds no geometry logic:
   gdsfactory's **region** ops: a
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
-  morphological closing (grow, then shrink) that welds a sub-`2·distance` gap
-  and drops a sub-`distance` feature. The joins are limited miters (60° cutoff);
-  gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
-  a corner other than the default, and the polygon set differs from
+  morphological closing (grow, then shrink) that can weld gaps up to twice
+  the distance. Both honor grid corner modes 0 through 5, from bevel to
+  long miter; default 2 keeps right angles square and clips acute tips.
+  Both preserve labels. Intersections and grid snapping may differ from
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
   `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
   outline operation — a morphological opening and closing — and `trim(left, bottom,

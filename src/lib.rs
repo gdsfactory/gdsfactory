@@ -1090,9 +1090,8 @@ impl Component {
 
     /// gdsfactory's `Component.offset`: grow (`distance` > 0, microns) or
     /// shrink (`distance` < 0) the regions on `layer`, rebaking the layer to
-    /// one region set. The joins are **limited miters**. Acute corners can
-    /// differ from gdsfactory9 by slivers. A non-default `corner_mode` warns
-    /// and still uses the same join.
+    /// one region set. Modes 0 to 5 limit the extension of each corner,
+    /// from bevel (0) to long miter (5). Mode 2 keeps right angles square.
     ///
     #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = false))]
     fn offset(
@@ -1105,21 +1104,28 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        warn_ignored_corner_mode(py, corner_mode)?;
-        if flatten {
-            self.inner = flatten_copy(py, &self.inner, true)?;
-        }
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
-        let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, dbu, 0.0, true);
+        let flat = flatten
+            .then(|| flatten_copy(py, &self.inner, true))
+            .transpose()?;
+        let rings = match &flat {
+            Some(c) => gdsf_sdk::boolean::polygons_on(c, key),
+            None => region_rings(py, self, key, recursive)?,
+        };
+        let sized = gdsf_sdk::gdsf_types::boolean::sized(&rings, dbu, corner_mode)
+            .map_err(PyValueError::new_err)?;
+        if let Some(component) = flat {
+            self.inner = component;
+        }
+        write_region(self, key, sized, true);
         Ok(())
     }
 
     /// gdsfactory's `Component.over_under`: the morphological **closing** of
     /// the regions on `layer` — grow by `distance` (microns), then shrink by it,
-    /// which welds a gap narrower than the distance and drops a feature
-    /// narrower than it.
+    /// with the same corner mode on both passes. This can weld a gap
+    /// up to twice the distance.
     ///
     #[pyo3(signature = (layer, distance = 0.001, remove_old_layer = true, corner_mode = 2, recursive = false))]
     fn over_under(
@@ -1131,12 +1137,15 @@ impl Component {
         corner_mode: u8,
         recursive: bool,
     ) -> PyResult<()> {
+        use gdsf_sdk::gdsf_types::boolean::sized;
         self.require_editable()?;
-        warn_ignored_corner_mode(py, corner_mode)?;
         let key = resolve_layer(py, layer)?;
         let dbu = Session::to_dbu(distance);
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, dbu, -dbu, remove_old_layer);
+        let closed = sized(&rings, dbu, corner_mode)
+            .and_then(|grown| sized(&grown, -dbu, corner_mode))
+            .map_err(PyValueError::new_err)?;
+        write_region(self, key, closed, remove_old_layer);
         Ok(())
     }
 
@@ -7798,12 +7807,21 @@ fn rebake_region(
     if inward != 0.0 {
         buffered = gdsf_sdk::boolean::buffer_polygons(&buffered, inward);
     }
-    let inner = &mut component.inner;
+    write_region(component, layer, buffered, replace);
+}
+
+fn write_region(
+    component: &mut Component,
+    layer: (i16, i16),
+    buffered: Vec<gdsf_sdk::boolean::Contours>,
+    replace: bool,
+) {
     if replace {
-        inner.remove_layers(&[layer]);
-    }
-    for ring in buffered {
-        inner.add_contours(layer, ring);
+        component.inner.replace_region(layer, buffered);
+    } else {
+        for ring in buffered {
+            component.inner.add_contours(layer, ring);
+        }
     }
 }
 
@@ -7955,18 +7973,6 @@ fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
                 .map_or_else(|_| "?".to_owned(), |n| n.to_string())
         )))
     }
-}
-
-/// Only the default limited miter is implemented.
-fn warn_ignored_corner_mode(py: Python<'_>, corner_mode: u8) -> PyResult<()> {
-    if corner_mode == 2 {
-        return Ok(());
-    }
-    let message = format!(
-        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with limited miter joins"
-    );
-    py.import("warnings")?.call_method1("warn", (message,))?;
-    Ok(())
 }
 
 /// Resolve a layer name through the PDK, or take a literal (layer, datatype).

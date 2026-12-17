@@ -73,6 +73,14 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   multiplicities on the grid. Subdivisions, internal seams and retraced
   bridges cancel, but an equal-area displacement is still an error. The exact path retains
   fractional coordinates.
+  `boolean::sized` is a separate grid sizing operation over polygons with
+  interiors. It merges its operand like the other polygon operations, clips
+  extended tangents at a multiple of the absolute distance (modes 0–5: 0,
+  √2−1, 1, √2+1, 10, 100), snaps to database units and resolves
+  self-crossings by positive winding within each polygon before combining
+  results, so a hole is sized as a contour of its own owner. Otherwise an
+  inverted miter could cut an unrelated island. The existing `buffer` uses
+  a limited miter and is independent of these modes.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
