@@ -28,6 +28,20 @@ def _as_component(spec: gt.ComponentSpecOrComponent) -> gf.Component:
     return gf.get_component(spec)
 
 
+def _east_ports_top_first(spec: gt.ComponentSpecOrComponent) -> list[str]:
+    """Names of the east-facing optical ports of `spec`, top (largest y) first.
+
+    Port iteration follows construction order, which is not geometric, so the
+    top and bottom arms are told apart by y.
+    """
+    ports = [
+        p
+        for p in _as_component(spec).ports
+        if abs(p.orientation) < 1e-6 and p.port_type == "optical"
+    ]
+    return [p.name for p in sorted(ports, key=lambda p: -p.y)]
+
+
 def mzi(
     delta_length: float = 10.0,
     length_y: float = 2.0,
@@ -116,26 +130,13 @@ def mzi(
     cross_section = gf.get_cross_section(cross_section)
     combiner = combiner or splitter
     if auto_detect_port_names:
-        # gdsfactory's: read the splitter's and combiner's east optical ports
-        # in order (top, then bottom), overriding the port_e* arguments.
-        splitter_ports = [
-            p
-            for p in _as_component(splitter).ports
-            if abs(p.orientation) < 1e-6 and p.port_type == "optical"
-        ]
-        combiner_ports = [
-            p
-            for p in _as_component(combiner).ports
-            if abs(p.orientation) < 1e-6 and p.port_type == "optical"
-        ]
-        port_e1_splitter, port_e0_splitter = (
-            splitter_ports[0].name,
-            splitter_ports[1].name,
-        )
-        port_e1_combiner, port_e0_combiner = (
-            combiner_ports[0].name,
-            combiner_ports[1].name,
-        )
+        # gdsfactory's: read the splitter's and combiner's east optical ports,
+        # top first by y (not by iteration order, which is construction order),
+        # overriding the port_e* arguments.
+        splitter_ports = _east_ports_top_first(splitter)
+        combiner_ports = _east_ports_top_first(combiner)
+        port_e1_splitter, port_e0_splitter = splitter_ports[0], splitter_ports[1]
+        port_e1_combiner, port_e0_combiner = combiner_ports[0], combiner_ports[1]
     # gdsfactory's `None` means "the same as the arm's": its `straight_x_top`/
     # `_x_bot` fall back to `straight`, and `cross_section_x_top`/`_x_bot` to
     # `cross_section`. A captured generic profile here is what made the long

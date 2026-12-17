@@ -548,7 +548,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.grating_couplers.grating_coupler_dual_pol.grating_coupler_dual_pol` | function | fully ported | 2 dimensional, dual polarization grating coupler. |
 | `gdsfactory.components.grating_couplers.grating_coupler_dual_pol.grating_coupler_dual_pol_unit_cell` | function | fully ported | One cell of a dual-polarization grating: a centred `rectangle` with no |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
-| `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te` | function | fully ported | `grating_coupler_elliptical` for TE (its defaults). |
+| `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te` | function | fully ported | `grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias). |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_tm` | function | fully ported | `grating_coupler_elliptical` for TM: wider teeth, a lower effective |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical_arbitrary.grating_coupler_elliptical_arbitrary` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
 | `gdsfactory.components.grating_couplers.grating_coupler_elliptical_arbitrary.grating_coupler_elliptical_uniform` | function | fully ported | Grating coupler with parametrization based on Lumerical FDTD simulation. |
@@ -787,10 +787,10 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.components.vias.via_stack.via_stack_corner45` | function | fully ported | Rectangular via array stack at a 45 degree angle. |
 | `gdsfactory.components.vias.via_stack.via_stack_corner45_extended` | function | fully ported | Rectangular via array stack at a 45 degree angle. |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_m2` | function | fully ported | A HEATER-M2 stack, a VIA1 grid between. |
-| `gdsfactory.components.vias.via_stack.via_stack_heater_m3` | function | fully ported | `via_stack_heater_mtop`. |
+| `gdsfactory.components.vias.via_stack.via_stack_heater_m3` | function | fully ported | `via_stack_heater_mtop` (gdsfactory9's alias). |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_mtop` | function | fully ported | A HEATER-M2-MTOP stack, VIA1 then VIA2 grids between. |
 | `gdsfactory.components.vias.via_stack.via_stack_heater_mtop_mini` | function | fully ported | A 4x4 `via_stack_heater_mtop`. |
-| `gdsfactory.components.vias.via_stack.via_stack_m1_m3` | function | fully ported | `via_stack` (M1, M2, MTOP). |
+| `gdsfactory.components.vias.via_stack.via_stack_m1_m3` | function | fully ported | `via_stack_m1_mtop` (gdsfactory9's alias). |
 | `gdsfactory.components.vias.via_stack.via_stack_m1_mtop` | function | fully ported | `via_stack` (M1, M2, MTOP). |
 | `gdsfactory.components.vias.via_stack.via_stack_m2_m3` | function | fully ported | An M2-MTOP stack. |
 | `gdsfactory.components.vias.via_stack.via_stack_npp_m1` | function | fully ported | A WG-NPP-M1 stack, a VIAC grid up to M1. |
