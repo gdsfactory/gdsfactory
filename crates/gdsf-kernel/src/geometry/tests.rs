@@ -77,60 +77,72 @@ fn vec2_arithmetic_and_box_basics() {
 #[test]
 fn orientation_is_exact_at_the_contract_limits() {
     assert_eq!(
-        orient2d(v(0, 0), v(1, 0), v(0, 1)),
+        Orientation::orient2d(v(0, 0), v(1, 0), v(0, 1)),
         Orientation::CounterClockwise
     );
-    assert_eq!(orient2d(v(0, 0), v(0, 1), v(1, 0)), Orientation::Clockwise);
-    assert_eq!(orient2d(v(0, 0), v(1, 0), v(2, 0)), Orientation::Collinear);
-    assert!(is_collinear(v(0, 0), v(1, 1), v(2, 2)));
+    assert_eq!(
+        Orientation::orient2d(v(0, 0), v(0, 1), v(1, 0)),
+        Orientation::Clockwise
+    );
+    assert_eq!(
+        Orientation::orient2d(v(0, 0), v(1, 0), v(2, 0)),
+        Orientation::Collinear
+    );
+    assert!(v(0, 0).is_collinear(v(1, 1), v(2, 2)));
 
     let low = v(COORD_MIN, COORD_MIN);
     let high_x = v(COORD_MAX, COORD_MIN);
     let high_y = v(COORD_MIN, COORD_MAX);
-    assert_eq!(orient2d(low, high_x, high_y), Orientation::CounterClockwise);
-    assert_eq!(orient2d(low, high_y, high_x), Orientation::Clockwise);
     assert_eq!(
-        orient2d(low, v(0, 0), v(COORD_MAX, COORD_MAX)),
+        Orientation::orient2d(low, high_x, high_y),
+        Orientation::CounterClockwise
+    );
+    assert_eq!(
+        Orientation::orient2d(low, high_y, high_x),
+        Orientation::Clockwise
+    );
+    assert_eq!(
+        Orientation::orient2d(low, v(0, 0), v(COORD_MAX, COORD_MAX)),
         Orientation::Collinear,
     );
     assert_eq!(
-        orient2d(low, v(0, 0), v(COORD_MAX, 0)),
+        Orientation::orient2d(low, v(0, 0), v(COORD_MAX, 0)),
         Orientation::Clockwise,
     );
 }
 
 #[test]
 fn segment_relations_cover_every_outcome() {
-    let cross = segments_relation(Edge::new(v(0, 0), v(4, 4)), Edge::new(v(0, 4), v(4, 0)));
+    let cross = Edge::new(v(0, 0), v(4, 4)).segments_relation(Edge::new(v(0, 4), v(4, 0)));
     assert_eq!(cross, SegmentRelation::Cross);
 
-    let touch = segments_relation(Edge::new(v(0, 0), v(2, 0)), Edge::new(v(2, 0), v(2, 2)));
+    let touch = Edge::new(v(0, 0), v(2, 0)).segments_relation(Edge::new(v(2, 0), v(2, 2)));
     assert_eq!(touch, SegmentRelation::Touch(v(2, 0)));
 
-    let tee = segments_relation(Edge::new(v(0, 0), v(4, 0)), Edge::new(v(2, 0), v(2, 4)));
+    let tee = Edge::new(v(0, 0), v(4, 0)).segments_relation(Edge::new(v(2, 0), v(2, 4)));
     assert_eq!(tee, SegmentRelation::Touch(v(2, 0)));
 
-    let overlap = segments_relation(Edge::new(v(0, 0), v(4, 0)), Edge::new(v(2, 0), v(6, 0)));
+    let overlap = Edge::new(v(0, 0), v(4, 0)).segments_relation(Edge::new(v(2, 0), v(6, 0)));
     assert_eq!(
         overlap,
         SegmentRelation::Overlap(Edge::new(v(2, 0), v(4, 0)))
     );
 
-    let contained = segments_relation(Edge::new(v(0, 0), v(10, 0)), Edge::new(v(2, 0), v(4, 0)));
+    let contained = Edge::new(v(0, 0), v(10, 0)).segments_relation(Edge::new(v(2, 0), v(4, 0)));
     assert_eq!(
         contained,
         SegmentRelation::Overlap(Edge::new(v(2, 0), v(4, 0)))
     );
 
     let collinear_touch =
-        segments_relation(Edge::new(v(0, 0), v(2, 0)), Edge::new(v(2, 0), v(4, 0)));
+        Edge::new(v(0, 0), v(2, 0)).segments_relation(Edge::new(v(2, 0), v(4, 0)));
     assert_eq!(collinear_touch, SegmentRelation::Touch(v(2, 0)));
 
     let collinear_disjoint =
-        segments_relation(Edge::new(v(0, 0), v(2, 0)), Edge::new(v(3, 0), v(4, 0)));
+        Edge::new(v(0, 0), v(2, 0)).segments_relation(Edge::new(v(3, 0), v(4, 0)));
     assert_eq!(collinear_disjoint, SegmentRelation::Disjoint);
 
-    let vertical = segments_relation(Edge::new(v(0, 0), v(0, 4)), Edge::new(v(0, 2), v(0, 6)));
+    let vertical = Edge::new(v(0, 0), v(0, 4)).segments_relation(Edge::new(v(0, 2), v(0, 6)));
     assert_eq!(
         vertical,
         SegmentRelation::Overlap(Edge::new(v(0, 2), v(0, 4)))
@@ -138,21 +150,21 @@ fn segment_relations_cover_every_outcome() {
 
     let degenerate = Edge::new(v(1, 1), v(1, 1));
     assert_eq!(
-        segments_relation(degenerate, Edge::new(v(0, 0), v(2, 2))),
+        degenerate.segments_relation(Edge::new(v(0, 0), v(2, 2))),
         SegmentRelation::Touch(v(1, 1))
     );
     assert_eq!(
-        segments_relation(degenerate, Edge::new(v(0, 0), v(2, 0))),
+        degenerate.segments_relation(Edge::new(v(0, 0), v(2, 0))),
         SegmentRelation::Disjoint
     );
 
     assert_eq!(
-        segments_relation(Edge::new(v(0, 0), v(1, 1)), Edge::new(v(2, 2), v(3, 3))),
+        Edge::new(v(0, 0), v(1, 1)).segments_relation(Edge::new(v(2, 2), v(3, 3))),
         SegmentRelation::Disjoint
     );
-    assert!(point_on_segment(v(2, 0), Edge::new(v(0, 0), v(4, 0))));
-    assert!(!point_on_segment(v(5, 0), Edge::new(v(0, 0), v(4, 0))));
-    assert!(!point_on_segment(v(1, 1), Edge::new(v(0, 0), v(4, 0))));
+    assert!(v(2, 0).point_on_segment(Edge::new(v(0, 0), v(4, 0))));
+    assert!(!v(5, 0).point_on_segment(Edge::new(v(0, 0), v(4, 0))));
+    assert!(!v(1, 1).point_on_segment(Edge::new(v(0, 0), v(4, 0))));
 }
 
 #[test]
@@ -209,11 +221,11 @@ fn normalization_produces_the_canonical_ring() {
 #[test]
 fn validation_accepts_clean_and_messy_valid_polygons() {
     let square = rect(0, 0, 10, 10);
-    assert_eq!(validate(&square), Ok(()));
-    assert!(is_valid(&square));
+    assert_eq!(square.validate(), Ok(()));
+    assert!(square.is_valid());
 
     let with_hole = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(2, 2, 8, 8)]);
-    assert!(is_valid(&with_hole));
+    assert!(with_hole.is_valid());
 
     let messy = Polygon::from(Contour(vec![
         v(0, 0),
@@ -224,33 +236,33 @@ fn validation_accepts_clean_and_messy_valid_polygons() {
         v(0, 4),
         v(0, 0),
     ]));
-    assert_eq!(validate(&messy), Ok(()));
+    assert_eq!(messy.validate(), Ok(()));
 
     let reversed = Polygon::new(
         Contour(vec![v(0, 0), v(0, 10), v(10, 10), v(10, 0)]),
         vec![Contour(vec![v(2, 2), v(8, 2), v(8, 8), v(2, 8)])],
     );
-    assert!(is_valid(&reversed));
+    assert!(reversed.is_valid());
 }
 
 #[test]
 fn validation_rejects_invalid_polygons() {
     let too_few = Polygon::from(Contour(vec![v(0, 0), v(1, 0)]));
     assert_eq!(
-        validate(&too_few),
+        too_few.validate(),
         Err(ValidationError::DegenerateContour { contour: 0 })
     );
 
     let collinear = Polygon::from(Contour(vec![v(0, 0), v(1, 0), v(2, 0)]));
     assert_eq!(
-        validate(&collinear),
+        collinear.validate(),
         Err(ValidationError::DegenerateContour { contour: 0 })
     );
 
     let self_intersecting =
         Polygon::from(Contour(vec![v(0, 0), v(4, 0), v(4, 4), v(2, 0), v(0, 4)]));
     assert!(matches!(
-        validate(&self_intersecting),
+        self_intersecting.validate(),
         Err(ValidationError::SelfIntersection { contour: 0, .. })
     ));
 
@@ -259,13 +271,13 @@ fn validation_rejects_invalid_polygons() {
         vec![rect_contour(20, 20, 24, 24)],
     );
     assert_eq!(
-        validate(&hole_outside),
+        hole_outside.validate(),
         Err(ValidationError::HoleNotInsideOuter { hole: 0 })
     );
 
     let hole_crossing = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(8, 8, 12, 12)]);
     assert_eq!(
-        validate(&hole_crossing),
+        hole_crossing.validate(),
         Err(ValidationError::HoleIntersectsOuter { hole: 0 })
     );
 
@@ -274,7 +286,7 @@ fn validation_rejects_invalid_polygons() {
         vec![rect_contour(2, 2, 10, 10), rect_contour(8, 8, 16, 16)],
     );
     assert_eq!(
-        validate(&holes_intersect),
+        holes_intersect.validate(),
         Err(ValidationError::HolesIntersect {
             first: 0,
             second: 1
@@ -286,14 +298,14 @@ fn validation_rejects_invalid_polygons() {
         vec![rect_contour(2, 2, 18, 18), rect_contour(4, 4, 10, 10)],
     );
     assert_eq!(
-        validate(&holes_nested),
+        holes_nested.validate(),
         Err(ValidationError::HoleInsideHole { outer: 0, inner: 1 })
     );
 
     let out_of_range_point = v(COORD_MAX + 1, 0);
     let out_of_range = Polygon::from(Contour(vec![out_of_range_point, v(0, 0), v(4, 0), v(4, 4)]));
     assert_eq!(
-        validate(&out_of_range),
+        out_of_range.validate(),
         Err(ValidationError::CoordinateOutOfRange {
             point: out_of_range_point
         })
@@ -345,7 +357,7 @@ fn measures_are_hole_aware_and_exact() {
     assert_eq!(giant.signed_area2(), 2 * width * width);
     assert_eq!(giant.bounding_box().width(), Scalar::MAX);
     assert_eq!(giant.bounding_box().height(), Scalar::MAX);
-    assert!(is_valid(&giant));
+    assert!(giant.is_valid());
 }
 
 #[test]
@@ -396,7 +408,7 @@ fn boolean_operations_cover_all_rules() {
     let united = union(&subject, &clip, FillRule::NonZero);
     assert_eq!(united.len(), 1);
     assert_close(total_area(&united), 24.0);
-    assert!(united.iter().all(is_valid));
+    assert!(united.iter().all(Polygon::is_valid));
     assert_eq!(united[0], united[0].normalized().unwrap());
 
     let common = intersection(&subject, &clip, FillRule::NonZero);
@@ -441,11 +453,11 @@ fn overlay_handles_holes_and_unnormalized_winding() {
 
     let united = union(std::slice::from_ref(&donut), &[], FillRule::NonZero);
     assert_close(total_area(&united), 84.0);
-    assert!(united.iter().all(is_valid));
+    assert!(united.iter().all(Polygon::is_valid));
 
     let clipped = intersection(&[donut], &[rect(0, 0, 5, 10)], FillRule::NonZero);
     assert_close(total_area(&clipped), 38.0);
-    assert!(clipped.iter().all(is_valid));
+    assert!(clipped.iter().all(Polygon::is_valid));
 }
 
 #[test]

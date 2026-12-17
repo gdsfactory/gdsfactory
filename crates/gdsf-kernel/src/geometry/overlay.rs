@@ -10,8 +10,7 @@ use i_overlay::core::single::SingleIntOverlay;
 use i_overlay::i_float::int::point::IntPoint;
 use i_overlay::i_shape::int::shape::{IntShape, IntShapes};
 
-use super::scalar::Scalar;
-use super::validate::validate;
+use super::Scalar;
 use super::{Contour, Polygon, Vec2};
 
 /// The winding rule that decides which planar regions are filled.
@@ -78,7 +77,7 @@ pub fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
 ///
 /// # Panics
 ///
-/// Panics if any input polygon fails [`validate`].
+/// Panics if any input polygon fails [`Polygon::validate`].
 pub fn overlay(
     subject: &[Polygon],
     clip: &[Polygon],
@@ -96,7 +95,7 @@ pub fn overlay(
 ///
 /// # Panics
 ///
-/// Panics if any input polygon fails [`validate`].
+/// Panics if any input polygon fails [`Polygon::validate`].
 pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Union, fill_rule)
 }
@@ -105,7 +104,7 @@ pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<
 ///
 /// # Panics
 ///
-/// Panics if any input polygon fails [`validate`].
+/// Panics if any input polygon fails [`Polygon::validate`].
 pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Intersection, fill_rule)
 }
@@ -114,7 +113,7 @@ pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) 
 ///
 /// # Panics
 ///
-/// Panics if any input polygon fails [`validate`].
+/// Panics if any input polygon fails [`Polygon::validate`].
 pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Difference, fill_rule)
 }
@@ -123,7 +122,7 @@ pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) ->
 ///
 /// # Panics
 ///
-/// Panics if any input polygon fails [`validate`].
+/// Panics if any input polygon fails [`Polygon::validate`].
 pub fn xor(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
     overlay(subject, clip, OverlayRule::Xor, fill_rule)
 }
@@ -140,7 +139,7 @@ fn to_shapes(polygons: &[Polygon]) -> Vec<IntShape<Scalar>> {
     polygons
         .iter()
         .map(|polygon| {
-            if let Err(error) = validate(polygon) {
+            if let Err(error) = polygon.validate() {
                 panic!("invalid polygon passed to overlay: {error}");
             }
             let normalized = polygon

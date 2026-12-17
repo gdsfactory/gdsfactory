@@ -3,8 +3,8 @@
 use core::fmt;
 
 use super::polygon::point_in_ring;
-use super::scalar::{in_range, COORD_MAX, COORD_MIN};
-use super::segment::{segments_relation, SegmentRelation};
+use super::segment::SegmentRelation;
+use super::{in_range, COORD_MAX, COORD_MIN};
 use super::{Contour, Edge, PointLocation, Polygon, Vec2};
 
 /// Why a polygon is not valid.
@@ -97,65 +97,67 @@ impl fmt::Display for ValidationError {
 
 impl std::error::Error for ValidationError {}
 
-/// Checks a polygon's coordinates, contours, self-intersections and holes.
-///
-/// The check accepts repeated and collinear vertices (normalization removes
-/// them) and checks winding only where it matters for hole containment; the
-/// stored direction of a contour is not an error. Everything is evaluated
-/// after the same cleanup [`Contour::normalized`] performs.
-pub fn validate(polygon: &Polygon) -> Result<(), ValidationError> {
-    for point in polygon.contours().flat_map(|c| c.iter().copied()) {
-        if !in_range(point.x) || !in_range(point.y) {
-            return Err(ValidationError::CoordinateOutOfRange { point });
-        }
-    }
-
-    let outer = cleaned(&polygon.outer, 0)?;
-    let mut holes = Vec::with_capacity(polygon.holes.len());
-    for (index, hole) in polygon.holes.iter().enumerate() {
-        holes.push(cleaned(hole, index + 1)?);
-    }
-
-    check_self_intersection(&outer, 0)?;
-    for (index, hole) in holes.iter().enumerate() {
-        check_self_intersection(hole, index + 1)?;
-    }
-
-    for (index, hole) in holes.iter().enumerate() {
-        if rings_intersect(&outer, hole) {
-            return Err(ValidationError::HoleIntersectsOuter { hole: index });
-        }
-        if point_in_ring(&outer, hole[0]) != PointLocation::Inside {
-            return Err(ValidationError::HoleNotInsideOuter { hole: index });
-        }
-    }
-
-    for first in 0..holes.len() {
-        for second in (first + 1)..holes.len() {
-            if rings_intersect(&holes[first], &holes[second]) {
-                return Err(ValidationError::HolesIntersect { first, second });
-            }
-            if point_in_ring(&holes[second], holes[first][0]) != PointLocation::Outside {
-                return Err(ValidationError::HoleInsideHole {
-                    outer: second,
-                    inner: first,
-                });
-            }
-            if point_in_ring(&holes[first], holes[second][0]) != PointLocation::Outside {
-                return Err(ValidationError::HoleInsideHole {
-                    outer: first,
-                    inner: second,
-                });
+impl Polygon {
+    /// Checks a polygon's coordinates, contours, self-intersections and holes.
+    ///
+    /// The check accepts repeated and collinear vertices (normalization removes
+    /// them) and checks winding only where it matters for hole containment; the
+    /// stored direction of a contour is not an error. Everything is evaluated
+    /// after the same cleanup [`Contour::normalized`] performs.
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        for point in self.contours().flat_map(|c| c.iter().copied()) {
+            if !in_range(point.x) || !in_range(point.y) {
+                return Err(ValidationError::CoordinateOutOfRange { point });
             }
         }
+
+        let outer = cleaned(&self.outer, 0)?;
+        let mut holes = Vec::with_capacity(self.holes.len());
+        for (index, hole) in self.holes.iter().enumerate() {
+            holes.push(cleaned(hole, index + 1)?);
+        }
+
+        check_self_intersection(&outer, 0)?;
+        for (index, hole) in holes.iter().enumerate() {
+            check_self_intersection(hole, index + 1)?;
+        }
+
+        for (index, hole) in holes.iter().enumerate() {
+            if rings_intersect(&outer, hole) {
+                return Err(ValidationError::HoleIntersectsOuter { hole: index });
+            }
+            if point_in_ring(&outer, hole[0]) != PointLocation::Inside {
+                return Err(ValidationError::HoleNotInsideOuter { hole: index });
+            }
+        }
+
+        for first in 0..holes.len() {
+            for second in (first + 1)..holes.len() {
+                if rings_intersect(&holes[first], &holes[second]) {
+                    return Err(ValidationError::HolesIntersect { first, second });
+                }
+                if point_in_ring(&holes[second], holes[first][0]) != PointLocation::Outside {
+                    return Err(ValidationError::HoleInsideHole {
+                        outer: second,
+                        inner: first,
+                    });
+                }
+                if point_in_ring(&holes[first], holes[second][0]) != PointLocation::Outside {
+                    return Err(ValidationError::HoleInsideHole {
+                        outer: first,
+                        inner: second,
+                    });
+                }
+            }
+        }
+
+        Ok(())
     }
 
-    Ok(())
-}
-
-/// Whether the polygon passes [`validate`].
-pub fn is_valid(polygon: &Polygon) -> bool {
-    validate(polygon).is_ok()
+    /// Whether the polygon passes [`Polygon::validate`].
+    pub fn is_valid(&self) -> bool {
+        self.validate().is_ok()
+    }
 }
 
 fn cleaned(contour: &Contour, contour_index: usize) -> Result<Vec<Vec2>, ValidationError> {
@@ -172,7 +174,7 @@ fn check_self_intersection(ring: &[Vec2], contour: usize) -> Result<(), Validati
     for first in 0..count {
         let a = edge_at(ring, first);
         for second in (first + 1)..count {
-            let relation = segments_relation(a, edge_at(ring, second));
+            let relation = a.segments_relation(edge_at(ring, second));
             if relation == SegmentRelation::Disjoint {
                 continue;
             }
@@ -193,7 +195,7 @@ fn check_self_intersection(ring: &[Vec2], contour: usize) -> Result<(), Validati
 fn rings_intersect(a: &[Vec2], b: &[Vec2]) -> bool {
     for first in 0..a.len() {
         for second in 0..b.len() {
-            if segments_relation(edge_at(a, first), edge_at(b, second)) != SegmentRelation::Disjoint
+            if edge_at(a, first).segments_relation(edge_at(b, second)) != SegmentRelation::Disjoint
             {
                 return true;
             }

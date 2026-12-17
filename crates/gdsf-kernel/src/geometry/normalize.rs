@@ -1,6 +1,6 @@
 //! Canonical contour normalization.
 
-use super::{orient2d, Contour, Orientation, Polygon, Vec2};
+use super::{Contour, Orientation, Polygon, Vec2};
 
 impl Contour {
     /// Returns the canonical counter-clockwise form of this contour.
@@ -46,7 +46,7 @@ fn normalized_points(points: &[Vec2], clockwise: bool) -> Option<Vec<Vec2>> {
             let previous = points[(i + count - 1) % count];
             let current = points[i];
             let next = points[(i + 1) % count];
-            if orient2d(previous, current, next) == Orientation::Collinear
+            if Orientation::orient2d(previous, current, next) == Orientation::Collinear
                 && between(previous, next, current)
             {
                 removed = true;

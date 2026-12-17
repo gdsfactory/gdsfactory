@@ -1,6 +1,6 @@
 //! Polygons as one outer contour with zero or more holes.
 
-use super::predicates::{orient2d, point_on_segment, Orientation};
+use super::predicates::Orientation;
 use super::{Bbox, Contour, Edge, Vec2};
 
 /// Where a point lies relative to a polygon.
@@ -114,7 +114,7 @@ pub(crate) fn point_in_ring(ring: &[Vec2], point: Vec2) -> PointLocation {
 
     for i in 0..count {
         let edge = Edge::new(ring[i], ring[(i + 1) % count]);
-        if point_on_segment(point, edge) {
+        if point.point_on_segment(edge) {
             return PointLocation::Boundary;
         }
     }
@@ -123,7 +123,7 @@ pub(crate) fn point_in_ring(ring: &[Vec2], point: Vec2) -> PointLocation {
     for i in 0..count {
         let a = ring[i];
         let b = ring[(i + 1) % count];
-        let orientation = orient2d(a, b, point);
+        let orientation = Orientation::orient2d(a, b, point);
         if a.y <= point.y {
             if b.y > point.y && orientation == Orientation::CounterClockwise {
                 winding += 1;

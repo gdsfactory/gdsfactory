@@ -21,29 +21,31 @@ The shared arithmetic contract is `COORD_MIN..=COORD_MAX`, where
 `-1_073_741_824..=1_073_741_823`; i64 build:
 `-4_611_686_018_427_387_904..=4_611_686_018_427_387_903`). Inside the contract
 a coordinate difference and the sum or difference of two products fit the next
-integer width; `orient2d` and the segment predicates use that widened type and
-are exact. `validate` rejects coordinates outside the contract. All other
+integer width; `Orientation::orient2d` and the `Edge` segment methods use that
+widened type and are exact. `Polygon::validate` rejects coordinates outside the
+contract. All other
 operations expect contract-compatible coordinates.
 
 ## Value types
 
 - `Vec2 { x, y }` is both the point and the vector type. It has `new`,
-  `from_array`, `to_array`, `dot`, `cross` (both `i128`), and `length` (`f64`),
-  plus `Add`, `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar;
-  2]`/tuple conversions.
+  `from_array`, `to_array`, `dot`, `cross` (both `i128`), `length` (`f64`),
+  `is_collinear` and `point_on_segment`, plus `Add`, `Sub`, `Neg`, `Mul<Scalar>`
+  and assign variants, and the `[Scalar; 2]`/tuple conversions.
 - `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
   with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
   `overlaps`, `width`, `height` cover construction and queries. Its `Default`
   is `EMPTY`.
-- `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`
-  and `length`.
+- `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
+  `length` and `segments_relation`.
 - `Contour(pub Vec<Vec2>)` is a boundary cycle. The closing edge from the last
   vertex to the first is implicit. It has `new`, `from_points`, `points`,
   `points_mut`, `len`, `is_empty`, `iter`, `edges`, `signed_area2`, `area`,
   `perimeter`, `bounding_box`, `orientation` and `normalized`.
 - `Polygon { outer, holes }` is one outer contour plus a list of hole contours
   (not a multipolygon). It has `new`, `contours` (outer then holes),
-  `signed_area2`, `area`, `perimeter`, `bounding_box` and `normalized`.
+  `signed_area2`, `area`, `perimeter`, `bounding_box`, `normalized`, `validate`,
+  `is_valid`, `point_in_polygon` and `contains`.
 
 `Contour::signed_area2` is the exact shoelace sum (twice the signed area) in
 `i128`: counter-clockwise positive, clockwise negative. The sum uses wrapping
@@ -55,13 +57,13 @@ perimeter adds the holes' perimeters.
 
 ## Predicates and segment relations
 
-`orient2d(a, b, c) -> Orientation` returns `Clockwise`, `Collinear`, or
-`CounterClockwise` from the sign of the cross product. `is_collinear(a, b, c)`
-and `point_on_segment(point, edge)` are the accompanying predicates. There is
-no incircle predicate.
+`Orientation::orient2d(a, b, c) -> Orientation` returns `Clockwise`, `Collinear`,
+or `CounterClockwise` from the sign of the cross product. The accompanying
+predicates are `Vec2::is_collinear(self, b, c)` and
+`Vec2::point_on_segment(self, edge)`. There is no incircle predicate.
 
-`segments_relation(a, b) -> SegmentRelation` is exact for contract coordinates
-and returns:
+`Edge::segments_relation(self, other) -> SegmentRelation` is exact for contract
+coordinates and returns:
 
 - `Disjoint` — no shared point;
 - `Touch(Vec2)` — one shared point (common endpoint or T-junction; the point is
@@ -84,7 +86,7 @@ or zero area remain. `Polygon::normalized() -> Option<Polygon>` does the same
 for the outer contour (CCW) and every hole (CW), returning `None` if any
 contour collapses. Both return new values.
 
-`validate(&Polygon) -> Result<(), ValidationError>` checks, after that same
+`Polygon::validate(&self) -> Result<(), ValidationError>` checks, after that same
 cleanup: coordinates are in the contract; each contour is non-degenerate; no
 contour self-intersects or has adjacent overlap; every hole is strictly inside
 the outer contour and does not intersect it; holes are disjoint and not
@@ -92,7 +94,7 @@ nested. Orientation is not an error. Repeated and collinear vertices are
 tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
 `SelfIntersection`, `HoleNotInsideOuter`, `HoleIntersectsOuter`,
 `HolesIntersect`, or `HoleInsideHole`, and implements `Display` and
-`std::error::Error`. `is_valid(&Polygon) -> bool` is the predicate form.
+`std::error::Error`. `Polygon::is_valid(&self) -> bool` is the predicate form.
 
 ## Point location
 
