@@ -1062,11 +1062,18 @@ def route_bundle_electrical(
         port_width = getattr(port, "width", None)
         if port_width is None or abs(float(port_width) - float(line_width)) < 1e-9:
             return port
+        # On the `layer` path there is no cross-section: the taper takes the
+        # route's layer instead.
+        profile = (
+            {"cross_section": cross_section}
+            if cross_section is not None
+            else {"layer": layer}
+        )
         ref = component << gf.get_component(
             taper,
             width1=line_width,
             width2=float(port_width),
-            cross_section=cross_section,
+            **profile,
             settings={"port_types": ("electrical", "electrical")}
             if taper == "taper"
             else None,

@@ -101,7 +101,6 @@ SLIVER_DIVERGENCE = frozenset(
         "component_sequence",
         "coupler_bend",
         "coupler_ring_bend",
-        "crossing_linear_taper",
         "cutback_2x2",
         "cutback_bend",
         "cutback_bend180",

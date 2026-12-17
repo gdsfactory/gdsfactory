@@ -17,13 +17,14 @@ use gdsii::parser::{
     Sref as PSref, Strans as PStrans, StructureBegin as PStructureBegin, Text as PText, XyCoords,
 };
 use gdsii::writer::GdsWriter;
-use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD};
+use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::conventions::leaf;
 use crate::definition::{parse_cell_name, ParamValue, Params};
-use crate::fracture::fracture_for_gds;
+use crate::fracture::fracture;
 use crate::info::InfoValue;
 use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
@@ -71,6 +72,12 @@ pub struct GdsWriteOptions {
     /// cell absent here falls back to its settings' sorted order.
     ///
     pub param_order: BTreeMap<String, Vec<String>>,
+    /// Maximum number of vertices (including the closing point) written in one
+    /// GDS `BOUNDARY` `XY` record before fracturing it into smaller boundaries.
+    /// Defaults to [`gdsii::PORTABLE_XY_POINTS_PER_RECORD`] (4094, keeping each
+    /// record under the signed 16-bit limit `0x7FFF`); may be set from 4 up to
+    /// [`gdsii::MAX_XY_POINTS_PER_RECORD`] (8190). Ignored by OASIS export.
+    pub max_points: usize,
 }
 
 impl Default for GdsWriteOptions {
@@ -83,6 +90,7 @@ impl Default for GdsWriteOptions {
             on_name_collision: NameCollision::Suffix,
             project: None,
             param_order: BTreeMap::new(),
+            max_points: PORTABLE_XY_POINTS_PER_RECORD,
         }
     }
 }
@@ -222,26 +230,28 @@ pub fn parameterized_name(
 
 /// A library and options with parameterized names applied.
 ///
-pub(crate) struct Renamed {
-    pub(crate) library: Library,
-    pub(crate) options: GdsWriteOptions,
+pub(crate) struct Renamed<'a> {
+    pub(crate) library: Cow<'a, Library>,
+    pub(crate) options: Cow<'a, GdsWriteOptions>,
 }
 
 /// Renames the cells a parameterized export renames: `<factory>$<key>` cells
 /// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
 /// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
 /// the bare name). References and settings keys follow the cells.
-pub(crate) fn rename_for_export(
-    library: &Library,
-    options: &GdsWriteOptions,
-) -> Result<Renamed, String> {
+pub(crate) fn rename_for_export<'a>(
+    library: &'a Library,
+    options: &'a GdsWriteOptions,
+) -> Result<Renamed<'a>, String> {
     if options.max_name_length.is_some_and(|limit| limit < 10) {
         return Err("max_name_length must be at least 10".into());
     }
-    if !options.parameterized_names && options.max_name_length.is_none() {
+    if options.max_name_length.is_none()
+        && (!options.parameterized_names || options.settings.is_empty())
+    {
         return Ok(Renamed {
-            library: library.clone(),
-            options: options.clone(),
+            library: Cow::Borrowed(library),
+            options: Cow::Borrowed(options),
         });
     }
     // The base name of every cell: the parameterized one for a renameable cell,
@@ -273,6 +283,12 @@ pub(crate) fn rename_for_export(
             bases.insert(cell.name.clone(), requested.clone());
         }
         all.insert(cell.name.clone(), requested);
+    }
+    if bases.is_empty() {
+        return Ok(Renamed {
+            library: Cow::Borrowed(library),
+            options: Cow::Borrowed(options),
+        });
     }
     // How many cells (renamed or kept) land on each base.
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -346,7 +362,10 @@ pub(crate) fn rename_for_export(
         .into_iter()
         .map(|(name, params)| (rename.get(&name).cloned().unwrap_or(name), params))
         .collect();
-    Ok(Renamed { library, options })
+    Ok(Renamed {
+        library: Cow::Owned(library),
+        options: Cow::Owned(options),
+    })
 }
 
 fn bounded_name(name: &str, limit: usize) -> String {
@@ -415,9 +434,19 @@ pub fn to_gds_with_options(
     library: &Library,
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, GdsWriteError> {
+    if !(4..=MAX_XY_POINTS_PER_RECORD).contains(&options.max_points) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!(
+                "max_points must be between 4 and {MAX_XY_POINTS_PER_RECORD}, got {}",
+                options.max_points
+            ),
+        )
+        .into());
+    }
     let renamed = rename_for_export(library, options)
         .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidInput, message))?;
-    let (library, options) = (&renamed.library, &renamed.options);
+    let (library, options) = (&*renamed.library, &*renamed.options);
     let mut writer = GdsWriter::new(Vec::new());
     let timestamps = timestamps(&library.timestamps);
     writer.write_event(&GdsEvent::LibraryBegin(PLibraryBegin {
@@ -434,22 +463,28 @@ pub fn to_gds_with_options(
     if options.metadata {
         write_context(&mut writer, library, options)?;
     }
+    let mut scratch = Vec::new();
     for cell in library.cells() {
-        write_cell(&mut writer, cell)?;
+        write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
     }
     writer.write_event(&GdsEvent::LibraryEnd)?;
     Ok(writer.into_inner())
 }
 
 /// Writes one structure (cell) and its elements.
-fn write_cell(writer: &mut GdsWriter<Vec<u8>>, cell: &Cell) -> Result<(), GdsWriteError> {
+fn write_cell(
+    writer: &mut GdsWriter<Vec<u8>>,
+    cell: &Cell,
+    scratch: &mut Vec<I32>,
+    max_points: usize,
+) -> Result<(), GdsWriteError> {
     let timestamps = timestamps(&cell.timestamps);
     writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
         timestamps: &timestamps,
         name: &cell.name,
     }))?;
     for element in &cell.elements {
-        write_element(writer, element)?;
+        write_element(writer, element, scratch, max_points)?;
     }
     writer.write_event(&GdsEvent::StructureEnd)?;
     Ok(())
@@ -553,16 +588,21 @@ fn write_context(
 }
 
 /// Writes one element followed by its properties.
-fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(), GdsWriteError> {
+fn write_element(
+    writer: &mut GdsWriter<Vec<u8>>,
+    element: &Element,
+    scratch: &mut Vec<I32>,
+    max_points: usize,
+) -> Result<(), GdsWriteError> {
     let properties: &[Property] = match element {
         Element::Boundary(b) if b.geometry.hole_count() > 0 => {
             for piece in crate::boolean::project_boundary(b)? {
-                write_element(writer, &piece)?;
+                write_element(writer, &piece, scratch, max_points)?;
             }
             return Ok(());
         }
-        Element::Boundary(b) if b.geometry.exterior().points().len() > MAX_XY_POINTS_PER_RECORD => {
-            return write_fractured(writer, b);
+        Element::Boundary(b) if b.geometry.exterior().points().len() > max_points => {
+            return write_fractured(writer, b, max_points);
         }
         Element::Boundary(b) => {
             writer.write_event(&GdsEvent::Element(PElement::Boundary(PBoundary {
@@ -570,7 +610,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: b.plex,
                 layer: b.layer,
                 datatype: b.datatype,
-                xy: coords(b.geometry.exterior().xy),
+                xy: scratch_coords(scratch, b.geometry.exterior().xy),
             })))?;
             &b.props
         }
@@ -584,7 +624,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 width: p.width,
                 bgn_extn: p.bgn_extn,
                 end_extn: p.end_extn,
-                xy: coords(&p.xy),
+                xy: scratch_coords(scratch, &p.xy),
             })))?;
             &p.props
         }
@@ -594,7 +634,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: s.plex,
                 sname: &s.sname,
                 strans: strans(s.strans.as_ref())?,
-                xy: coords(&s.origin),
+                xy: scratch_coords(scratch, &s.origin),
             })))?;
             &s.props
         }
@@ -605,7 +645,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 sname: &a.sname,
                 strans: strans(a.strans.as_ref())?,
                 colrow: a.colrow,
-                xy: coords(&a.xy),
+                xy: scratch_coords(scratch, &a.xy),
             })))?;
             &a.props
         }
@@ -619,7 +659,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 pathtype: t.pathtype,
                 width: t.width,
                 strans: strans(t.strans.as_ref())?,
-                xy: coords(&t.origin),
+                xy: scratch_coords(scratch, &t.origin),
                 string: &t.string,
             })))?;
             &t.props
@@ -630,7 +670,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: n.plex,
                 layer: n.layer,
                 nodetype: n.nodetype,
-                xy: coords(&n.xy),
+                xy: scratch_coords(scratch, &n.xy),
             })))?;
             &n.props
         }
@@ -640,7 +680,7 @@ fn write_element(writer: &mut GdsWriter<Vec<u8>>, element: &Element) -> Result<(
                 plex: b.plex,
                 layer: b.layer,
                 boxtype: b.boxtype,
-                xy: coords(&b.xy),
+                xy: scratch_coords(scratch, &b.xy),
             })))?;
             &b.props
         }
@@ -670,15 +710,19 @@ fn strans(value: Option<&Strans>) -> Result<Option<PStrans>, GdsWriteError> {
 
 /// Writes a boundary too large for one `XY` record as several that each fit
 /// ([`crate::fracture`]), each with the boundary's layer, flags and properties.
-fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), GdsWriteError> {
+fn write_fractured(
+    writer: &mut GdsWriter<Vec<u8>>,
+    b: &Boundary,
+    max_points: usize,
+) -> Result<(), GdsWriteError> {
     let mut ring: Vec<[i32; 2]> = b.geometry.exterior().points().to_vec();
     if ring.len() > 1 && ring.first() == ring.last() {
         ring.pop();
     }
-    let mut pieces = fracture_for_gds(&ring);
+    let mut pieces = fracture(&ring, max_points);
     // Rounding a cut through a sloped edge can alter the material. Never
     // write a near miss: use existing vertices for a checked tessellation.
-    if pieces.iter().any(|r| r.len() >= MAX_XY_POINTS_PER_RECORD)
+    if pieces.iter().any(|r| r.len() >= max_points)
         || !crate::boolean::certificate::preserves(&b.geometry, &pieces)
     {
         pieces = crate::boolean::cap_triangles(&b.geometry)
@@ -702,6 +746,13 @@ fn write_fractured(writer: &mut GdsWriter<Vec<u8>>, b: &Boundary) -> Result<(), 
         }
     }
     Ok(())
+}
+
+/// Reuses `scratch` to encode flat coordinates in the writer's representation.
+fn scratch_coords<'a>(scratch: &'a mut Vec<I32>, values: &[i32]) -> XyCoords<'a> {
+    scratch.clear();
+    scratch.extend(values.iter().map(|value| I32::new(*value)));
+    XyCoords::from(scratch.as_slice())
 }
 
 /// Owns a copy of flat coordinates in the writer's big-endian representation.
@@ -910,5 +961,206 @@ mod naming_tests {
             "the parent's reference follows: {:?}",
             parent.elements
         );
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+    use crate::info::Info;
+    use crate::model::Units;
+
+    /// Every record's length field, as a reader sees it.
+    fn record_lengths(bytes: &[u8]) -> Vec<usize> {
+        let mut lengths = Vec::new();
+        let mut at = 0;
+        while at + 4 <= bytes.len() {
+            let length = usize::from(u16::from_be_bytes([bytes[at], bytes[at + 1]]));
+            if length < 4 {
+                break;
+            }
+            lengths.push(length);
+            at += length;
+        }
+        lengths
+    }
+
+    /// A serpentine boundary with `3 * teeth + 4` points: a strip whose top
+    /// edge zigzags, which is what a comb or a slotted plate writes.
+    fn serpentine(teeth: i32) -> Vec<[i32; 2]> {
+        let mut points = vec![[0, 0], [teeth * 2, 0], [teeth * 2, 1000]];
+        for tooth in (0..teeth).rev() {
+            let x = tooth * 2;
+            points.push([x + 1, 1000]);
+            points.push([x + 1, 2000]);
+            points.push([x, 2000]);
+        }
+        points.push([0, 2000]);
+        points
+    }
+
+    fn library_with_geometry(geometry: crate::Contours) -> Library {
+        let b = crate::model::Boundary {
+            elflags: None,
+            plex: None,
+            layer: 1,
+            datatype: 0,
+            geometry,
+            props: Vec::new(),
+        };
+        let cell = Cell {
+            id: CellId::new(0),
+            name: "comb".to_owned(),
+            timestamps: [0; 12],
+            elements: vec![crate::model::Element::Boundary(b)],
+            ports: Vec::new(),
+            info: Info::new(),
+            bbox: crate::bbox::Bbox::EMPTY,
+        };
+        Library::from_cells("lib".to_owned(), 600, [0; 12], Units::default(), vec![cell]).unwrap()
+    }
+
+    fn library_with(points: Vec<[i32; 2]>) -> Library {
+        let mut xy: Vec<i32> = points.iter().flat_map(|p| [p[0], p[1]]).collect();
+        if let Some(&first) = points.first() {
+            if points.last() != Some(&first) {
+                xy.extend_from_slice(&first);
+            }
+        }
+        library_with_geometry(xy.into())
+    }
+
+    fn shoelace(points: &[[i32; 2]]) -> f64 {
+        let n = points.len();
+        let mut twice = 0.0;
+        for i in 0..n {
+            let a = points[i];
+            let b = points[(i + 1) % n];
+            twice += f64::from(a[0]) * f64::from(b[1]) - f64::from(b[0]) * f64::from(a[1]);
+        }
+        twice / 2.0
+    }
+
+    fn read_boundaries(bytes: &[u8]) -> Vec<crate::model::Boundary> {
+        crate::ingest(bytes)
+            .unwrap()
+            .cells()
+            .iter()
+            .flat_map(|cell| cell.elements.iter())
+            .filter_map(|element| match element {
+                crate::model::Element::Boundary(b) => Some(b.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_boundary_too_large_for_a_signed_record_is_written_in_pieces() {
+        // 2100 teeth: 6304 open vertices (6305 closed), similar to a plate with
+        // 900 square holes once bridged.
+        let boundary = serpentine(2100);
+        assert_eq!(boundary.len(), 6304);
+        let bytes = to_gds(&library_with(boundary)).unwrap();
+        let longest = record_lengths(&bytes).into_iter().max().unwrap();
+        assert!(
+            longest <= 0x7FFF,
+            "a record of {longest} bytes is over the signed 16-bit limit"
+        );
+    }
+
+    #[test]
+    fn the_pieces_cover_the_boundary_they_came_from() {
+        let boundary = serpentine(2100);
+        let expected = shoelace(&boundary);
+        let bytes = to_gds(&library_with(boundary)).unwrap();
+        let area: f64 = read_boundaries(&bytes)
+            .iter()
+            .map(|b| shoelace(b.geometry.exterior().points()))
+            .sum();
+        assert!(
+            (area - expected).abs() < 1e-6 * expected.abs().max(1.0),
+            "the pieces cover {area}, the boundary was {expected}"
+        );
+    }
+
+    #[test]
+    fn a_holed_plate_whose_bridged_ring_exceeds_the_limit_is_fractured() {
+        // 30 x 30 square holes in a 100 x 100 um plate (at 1 nm DBU).
+        let outer = vec![
+            [0.0, 0.0],
+            [100_000.0, 0.0],
+            [100_000.0, 100_000.0],
+            [0.0, 100_000.0],
+        ];
+        let mut rings = vec![outer];
+        for i in 0..30 {
+            for j in 0..30 {
+                let x = 1_500.0 + f64::from(i) * 3_300.0;
+                let y = 1_500.0 + f64::from(j) * 3_300.0;
+                rings.push(vec![
+                    [x, y],
+                    [x + 1_000.0, y],
+                    [x + 1_000.0, y + 1_000.0],
+                    [x, y + 1_000.0],
+                ]);
+            }
+        }
+        let geometry = crate::Contours::checked(rings).unwrap();
+        let bytes = to_gds(&library_with_geometry(geometry)).unwrap();
+        let longest = record_lengths(&bytes).into_iter().max().unwrap();
+        assert!(
+            longest <= 0x7FFF,
+            "a record of {longest} bytes is over the signed 16-bit limit"
+        );
+        let boundaries = read_boundaries(&bytes);
+        assert!(boundaries.len() > 1, "expected multiple fractured pieces");
+        let area: f64 = boundaries
+            .iter()
+            .map(|b| shoelace(b.geometry.exterior().points()))
+            .sum();
+        let expected = 100_000.0 * 100_000.0 - 900.0 * 1_000.0 * 1_000.0;
+        assert!(
+            (area - expected).abs() < 1.0,
+            "the pieces cover {area}, expected {expected}"
+        );
+    }
+
+    #[test]
+    fn max_points_option_controls_fracturing_and_rejects_out_of_range() {
+        let library = library_with(serpentine(2100));
+
+        // Raising the limit to the GDS format maximum keeps the 6305-point
+        // boundary intact in one record.
+        let full = GdsWriteOptions {
+            max_points: MAX_XY_POINTS_PER_RECORD,
+            ..GdsWriteOptions::default()
+        };
+        let bytes = to_gds_with_options(&library, &full).unwrap();
+        assert_eq!(read_boundaries(&bytes).len(), 1);
+
+        // Lowering the limit fractures a smaller boundary to match.
+        let small = library_with(serpentine(50));
+        let tight = GdsWriteOptions {
+            max_points: 60,
+            ..GdsWriteOptions::default()
+        };
+        let bytes = to_gds_with_options(&small, &tight).unwrap();
+        let pieces = read_boundaries(&bytes);
+        assert!(pieces.len() > 1);
+        assert!(pieces
+            .iter()
+            .all(|b| b.geometry.exterior().points().len() <= 60));
+
+        // Values below a triangle or above the GDS record maximum are rejected.
+        for invalid in [0, 3, MAX_XY_POINTS_PER_RECORD + 1] {
+            let options = GdsWriteOptions {
+                max_points: invalid,
+                ..GdsWriteOptions::default()
+            };
+            assert!(
+                to_gds_with_options(&small, &options).is_err(),
+                "expected max_points={invalid} to fail"
+            );
+        }
     }
 }

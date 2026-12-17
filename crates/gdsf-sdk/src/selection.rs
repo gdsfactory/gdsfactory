@@ -1,5 +1,6 @@
 //! Replaying a short-name choice never imports a module or runs a factory.
 
+use gdsf_types::FactoryKind;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -10,6 +11,10 @@ pub struct LiveNames {
     pub cells: BTreeMap<String, Vec<String>>,
     /// Cross-sections by short name.
     pub profiles: BTreeMap<String, Vec<String>>,
+    /// Routing materializers by leaf.
+    pub materializers: BTreeMap<String, Vec<String>>,
+    /// Live models by leaf, with their engine.
+    pub models: BTreeMap<String, Vec<(String, String)>>,
 }
 
 /// The declarations a host sees in addition to those in the store.
@@ -17,7 +22,9 @@ pub struct LiveNames {
 pub struct FactoryScope {
     /// Bare name to qualified names. Shared across calls until registration changes.
     pub live: Arc<LiveNames>,
-    /// The open project, used to break a tie after the calling module.
+    /// The namespace entered by the outermost factory or explicit build.
+    pub origin: String,
+    /// The open project, used to break a tie after the build origin.
     pub root: Option<String>,
 }
 
@@ -46,55 +53,42 @@ impl FactoryScope {
         matches
     }
 
-    /// Resolve a bare profile as the Python declaration view does. Leave
-    /// an absent name bare so the preset lookup remains a fallback.
-    #[must_use]
-    pub fn select_profile(&self, name: &str, stored: Vec<String>) -> String {
-        let candidates = candidates(stored, self.live.profiles.get(name));
-        if candidates.len() > 1 {
-            if let Some(package) = self.package() {
-                let mut preferred = candidates
-                    .iter()
-                    .filter(|v| v.split('.').next() == Some(package.as_str()));
-                if let Some(first) = preferred.next() {
-                    if preferred.next().is_none() {
-                        return first.clone();
-                    }
-                }
-            }
-        }
-        candidates
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| name.to_owned())
-    }
-
     fn package(&self) -> Option<String> {
-        self.root
-            .as_deref()
-            .and_then(|root| gdsf_project::package_of(std::path::Path::new(root)))
+        let root = std::path::Path::new(self.root.as_deref()?);
+        gdsf_project::package_of(root).or_else(|| {
+            // A single-module project need not have a package directory.
+            let name = gdsf_project::project_name(root)?.replace('-', "_");
+            root.join(format!("{name}.py")).is_file().then_some(name)
+        })
     }
 
-    /// Choose between stored and live declarations. Returns the sorted
-    /// candidates on ambiguity or absence.
-    ///
-    /// # Errors
-    /// No unique selection can be made.
-    pub fn select(
-        &self,
-        name: &str,
-        caller: &str,
-        stored: Vec<String>,
-    ) -> Result<String, Vec<String>> {
-        let candidates = candidates(stored, self.live.cells.get(name));
-        if candidates.is_empty() {
-            return Err(candidates);
-        }
-        if let [only] = candidates.as_slice() {
-            return Ok(only.clone());
+    /// The same selection for first use and cache replay. Return just the
+    /// winner, or all candidates if the choice is ambiguous. A new *losing*
+    /// declaration must not invalidate a successful lookup.
+    #[must_use]
+    pub fn select(&self, kind: &FactoryKind, name: &str, mut stored: Vec<String>) -> Vec<String> {
+        let live = match kind {
+            FactoryKind::Cell => self.live.cells.get(name),
+            FactoryKind::Profile => self.live.profiles.get(name),
+            FactoryKind::Materializer => self.live.materializers.get(name),
+            FactoryKind::Model(engine) => {
+                if let Some(models) = self.live.models.get(name) {
+                    stored.extend(
+                        models
+                            .iter()
+                            .filter(|(_, e)| engine.as_ref().is_none_or(|wanted| wanted == e))
+                            .map(|(name, _)| name.clone()),
+                    );
+                }
+                None
+            }
+        };
+        let candidates = candidates(stored, live);
+        if candidates.len() < 2 {
+            return candidates;
         }
         let common = |candidate: &str| {
-            caller
+            self.origin
                 .split('.')
                 .zip(candidate.split('.'))
                 .take_while(|(a, b)| a == b)
@@ -111,15 +105,16 @@ impl FactoryScope {
             found.next().is_none().then(|| first.clone())
         };
         if best > 0 {
-            if let Some(closest) = unique(&|candidate| common(candidate) == best) {
-                return Ok(closest);
-            }
+            return candidates
+                .into_iter()
+                .filter(|candidate| common(candidate) == best)
+                .collect();
         }
         if let Some(package) = self.package() {
             if let Some(local) = unique(&|name| name.split('.').next() == Some(package.as_str())) {
-                return Ok(local);
+                return vec![local];
             }
         }
-        unique(&|name| name.starts_with("gdsfactory.components.")).ok_or(candidates)
+        unique(&|name| name.starts_with("gdsfactory.")).map_or(candidates, |sdk| vec![sdk])
     }
 }

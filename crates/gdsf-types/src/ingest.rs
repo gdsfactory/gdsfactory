@@ -524,45 +524,12 @@ fn cell_bbox(
                     let columns = i32::from(aref.colrow.0.max(0));
                     let rows = i32::from(aref.colrow.1.max(0));
                     if columns > 0 && rows > 0 {
-                        // Offsets are separable per axis, so the grid reaches its
-                        // min and max on each axis at one of two extreme offsets.
                         let base =
                             Transform::from_strans(&aref.strans.unwrap_or_default(), aref.origin());
                         let (col_step, row_step) = aref.step_vectors();
-                        let last_col = f64::from(columns - 1);
-                        let last_row = f64::from(rows - 1);
-                        let col_offset = [last_col * col_step[0], last_col * col_step[1]];
-                        let row_offset = [last_row * row_step[0], last_row * row_step[1]];
-                        let min_offset = [
-                            col_offset[0].min(0.0) + row_offset[0].min(0.0),
-                            col_offset[1].min(0.0) + row_offset[1].min(0.0),
-                        ];
-                        let max_offset = [
-                            col_offset[0].max(0.0) + row_offset[0].max(0.0),
-                            col_offset[1].max(0.0) + row_offset[1].max(0.0),
-                        ];
-                        if !child.is_empty() {
-                            let linear = Transform {
-                                m: base.m,
-                                t: [0.0; 2],
-                            };
-                            let min_t = base.translated(min_offset).t;
-                            let max_t = base.translated(max_offset).t;
-                            for corner in [
-                                [child.min[0], child.min[1]],
-                                [child.max[0], child.min[1]],
-                                [child.min[0], child.max[1]],
-                                [child.max[0], child.max[1]],
-                            ] {
-                                let p = linear.apply(corner);
-                                for axis in 0..2 {
-                                    let low = (p[axis] + min_t[axis]).floor() as i32;
-                                    let high = (p[axis] + max_t[axis]).ceil() as i32;
-                                    bbox.min[axis] = bbox.min[axis].min(low);
-                                    bbox.max[axis] = bbox.max[axis].max(high);
-                                }
-                            }
-                        }
+                        let col_span = col_step.map(|s| f64::from(columns - 1) * s);
+                        let row_span = row_step.map(|s| f64::from(rows - 1) * s);
+                        bbox = bbox.union(base.apply_array_bbox(child, col_span, row_span));
                     }
                 }
             }

@@ -25,6 +25,106 @@ def test_transition_endpoints_retain_their_own_profiles(asymmetric: bool) -> Non
     assert c["o4"].width == 2
 
 
+@pytest.mark.parametrize("api", ["component", "path", "asymmetric"])
+@pytest.mark.parametrize("shift", [0.0, 0.1])
+@pytest.mark.parametrize("reflected", [False, True])
+def test_transition_leads_meet_both_edges_of_every_band(
+    api: str, shift: float, reflected: bool
+) -> None:
+    rail, core = (72, 1), (42, 0)
+    a = gf.CrossSection(
+        "a",
+        [(rail, 1, 2), (core, shift - 0.25, shift + 0.25)],
+        [1],
+        radius_min=5,
+        domain="optical",
+        simplify=[(0, 0.01)],
+    )
+    b = gf.CrossSection(
+        "b", [(core, -shift - 0.5, -shift + 0.5), (rail, 1, 2)], domain="optical"
+    )
+    if api == "component":
+        cell = gf.c.taper_cross_section(cross_section1=a, cross_section2=b, length=10)
+    else:
+        transition = (
+            gf.path.transition_asymmetric if api == "asymmetric" else gf.path.transition
+        )
+        cell = gf.path.extrude_transition(gf.path.straight(length=10), transition(a, b))
+    top = gf.Component()
+    ref = top.add_ref(cell, angle=90, reflection=reflected)
+    for name in ("o1", "o2"):
+        p = ref[name]
+        lead = top << gf.c.straight(length=3, cross_section=p.cross_section)
+        lead.connect("o1", p)
+    polygons = top.get_polygons_points(by="tuple")
+    for layer in (core, rail):
+        for y in (0, 10):
+            edges = [{x for x, v in poly if v == y} for poly in polygons[layer]]
+            before, after = [edge for edge in edges if edge]
+            assert before == after
+    face = cell["o1"].cross_section
+    assert face.core_bands == a.core_bands
+    assert face.simplify == a.simplify
+    assert face.radius_min == a.radius_min
+    assert face.domain == a.domain
+    if api == "component":
+        assert face == a
+    else:
+        assert cell["o1"].center == pytest.approx((0, -shift))
+        assert face.auxiliary_bands == [(rail, 1 - shift, 2 - shift)]
+
+
+def test_each_core_port_can_extend_the_entire_stack() -> None:
+    a, b, rail = (1, 0), (2, 0), (3, 0)
+    xs = gf.CrossSection(
+        "stack",
+        [(a, -0.5, -0.3), (rail, 1, 2), (b, 0.2, 0.6)],
+        [0, 2],
+        domain="optical",
+        simplify=[(0, 0.01), (2, 0.02)],
+    )
+    cell = gf.path.extrude_transition(
+        gf.path.straight(length=10), gf.path.transition(xs, xs)
+    )
+    for name, layer in (("o1", a), ("o3", b)):
+        top = gf.Component()
+        port = (top << cell)[name]
+        profile = port.cross_section
+        assert profile.layer == layer
+        assert len(profile.cores) == 2
+        assert profile.simplify == (
+            xs.simplify if layer == a else [(0, 0.02), (2, 0.01)]
+        )
+        lead = top << gf.c.straight(length=3, cross_section=profile)
+        lead.connect("o1", port)
+        polygons = top.get_polygons_points(by="tuple")
+        for key in (a, b, rail):
+            before, after = [{y for x, y in poly if x == 0} for poly in polygons[key]]
+            assert before == after
+    assert cell["o5"].cross_section.bands() == [(rail, -0.5, 0.5)]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_odd_multiband_aperture_uses_a_whole_grid_translation(reverse: bool) -> None:
+    xs = gf.CrossSection(
+        "odd", [((1, 0), -0.15, 0.351), ((2, 0), 1, 2)], domain="optical"
+    )
+    c = gf.path.extrude_transition(
+        gf.path.straight(length=10), gf.path.transition(xs, xs)
+    )
+    top = gf.Component()
+    p = (top << c)["o1"]
+    assert p.center == pytest.approx((0, -0.1))
+    assert p.width == 0.501
+    lead = top << gf.c.straight(length=3, cross_section=p.cross_section)
+    # connect uses the destination frame, so reverse the moving strip
+    # explicitly when attaching its far end rather than its start.
+    lead.connect("o2" if reverse else "o1", p, mirror=reverse)
+    for polys in top.get_polygons_points(by="tuple").values():
+        before, after = [{y for x, y in poly if x == 0} for poly in polys]
+        assert before == after
+
+
 def test_transition_honours_explicit_section_port_types() -> None:
     a, b = _profiles()
     c = gf.path.extrude_transition(

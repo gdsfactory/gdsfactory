@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import inspect
+import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING, overload
 
@@ -211,15 +212,117 @@ class _Default:
         return f"<default {name}{tail}>"
 
 
-@overload
-def _param(value: Component | CrossSection) -> dict[str, object]: ...
+def _callback_name(func: object, sources: dict[str, int] | None) -> str:
+    """A callback is an input, not a zero-argument factory to probe."""
+    qualname = getattr(func, "__qualname__", "")
+    if (
+        not qualname
+        or inspect.ismethod(func)
+        or (
+            inspect.isbuiltin(func)
+            and not inspect.ismodule(func.__self__)
+            and func.__self__ is not None
+        )
+    ):
+        raise TypeError(
+            "a callback argument needs a stable name; use a module-level "
+            "function with functools.partial keyword arguments or declare a factory"
+        )
+    name = f"{getattr(func, '__module__', '')}.{qualname}"
+    if not inspect.isfunction(func) or name.startswith(
+        "gdsfactory.component_functions."
+    ):
+        return name
+
+    from gdsfactory._fingerprints import (
+        _UNFINGERPRINTABLE,
+        _callback_revision,
+        _closure_text,
+        _code_text,
+        _digest,
+    )
+
+    revision = _callback_revision(func, sources)
+    if revision is not None:
+        name = f"{name}@{revision:016x}"
+    if not (func.__closure__ or "<locals>" in qualname or "<lambda>" in qualname):
+        return name
+
+    # A module-level decorator can own bookkeeping in its closure (e.g.
+    # @mirrors warning sets). Only trust the name when it still points to
+    # this exact wrapper, not another closure with the same spelling.
+    module = sys.modules.get(func.__module__)
+    if module is not None and vars(module).get(qualname) is func:
+        return name
+
+    # A single qualified name can stand for different local functions,
+    # different default arguments, and different captured values.
+    try:
+        captured = tuple(cell.cell_contents for cell in func.__closure__ or ())
+    except ValueError:
+        raise TypeError(f"callback {name} captures an unassigned variable") from None
+    inputs = _closure_text(
+        (
+            func.__defaults__,
+            tuple(sorted((func.__kwdefaults__ or {}).items())),
+            captured,
+        )
+    )
+    if inputs is _UNFINGERPRINTABLE:
+        raise TypeError(
+            f"callback {name} has a capture or default that cannot be fingerprinted; "
+            "use a module-level function and bind keyword arguments instead"
+        )
+    digest = _digest(f"{_code_text(func.__code__)}:{inputs}".encode())
+    return f"{name}@{digest:016x}"
+
+
+def _cell_builder(func: Callable) -> tuple[str, Callable | None]:
+    """Use the declared wrapper for an SDK implementation, never a second cell.
+
+    Parameter encoding and routing must agree on the factory a callable
+    denotes. Import only its matching module if the wrapper is still lazy.
+    """
+    name = getattr(func, "cell_name", None)
+    if name is not None:
+        return name, func
+    name = f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
+    prefix = "gdsfactory.component_functions."
+    if not name.startswith(prefix):
+        return name, func
+    name = "gdsfactory.components." + name.removeprefix(prefix)
+    builder = _gdsf.factory(name, "cell")
+    if builder is None:
+        import importlib
+
+        module_name, _, attr = name.rpartition(".")
+        try:
+            builder = getattr(importlib.import_module(module_name), attr, None)
+        except ImportError:
+            builder = None
+    return name, builder
+
+
+def _call_params(
+    bound: inspect.BoundArguments,
+) -> tuple[list[tuple[str, object]], list[tuple[str, int]] | None]:
+    """Encode one call and collect its callback sources for the build frame."""
+    sources: dict[str, int] = {}
+    params = [(key, _param(value, sources)) for key, value in bound.arguments.items()]
+    return params, list(sources.items()) if sources else None
 
 
 @overload
-def _param(value: object) -> object: ...
+def _param(
+    value: Component | CrossSection, sources: dict[str, int] | None = None
+) -> dict[str, object]: ...
 
 
-def _param(value: object) -> object:
+@overload
+def _param(value: object, sources: dict[str, int] | None = None) -> object: ...
+
+
+def _param(value: object, sources: dict[str, int] | None = None) -> object:
     """A parameter value in the boundary form: an object carrying a definition
     reference becomes its kind-tagged dict, recursively. A bare (undeclared)
     cell becomes a content-addressed `cell` reference."""
@@ -234,42 +337,22 @@ def _param(value: object) -> object:
         # keywords.
         func, keywords = value, dict(getattr(value, "keywords", None) or {})
         while isinstance(func, functools.partial):
+            if func.args:
+                raise TypeError(
+                    "partial factory and callback arguments must be bound by keyword"
+                )
             keywords = {**(func.keywords or {}), **keywords}
             func = func.func
-        if any(arg is not None for arg in getattr(value, "args", ())):
-            return value
-        name = getattr(func, "cross_section_name", None) or getattr(
-            func, "cell_name", None
-        )
-        if name is None:
-            name = (
-                f"{getattr(func, '__module__', '')}.{getattr(func, '__qualname__', '')}"
-            )
-        # The `@gdsfactory.xsection` decorator marks the factory; the module name is
-        # not the tell (a project's cross-sections live in any module).
-        kind = (
-            "cross_section"
-            if getattr(func, "cross_section_name", None) is not None
-            else "cell"
-        )
-        # A generated wrapper defaults a cell dependency to the implementation
-        # function under `component_functions`, which carries no factory
-        # reference; name (and build through) the umbrella wrapper it mirrors.
-        builder = func
-        if kind == "cell" and name.startswith("gdsfactory.component_functions."):
-            name = (
-                "gdsfactory.components."
-                + name[len("gdsfactory.component_functions.") :]
-            )
-            builder = _gdsf.factory(name, "cell")
-            if builder is None:
-                import importlib
-
-                module_name, _, attr = name.rpartition(".")
-                try:
-                    builder = getattr(importlib.import_module(module_name), attr, None)
-                except Exception:
-                    builder = None
+        name = getattr(func, "cross_section_name", None)
+        if name is not None:
+            kind = "cross_section"
+            builder = func
+        else:
+            kind = "cell"
+            name, builder = _cell_builder(func)
+            if builder is func and getattr(func, "cell_name", None) is None:
+                name = _callback_name(func, sources)
+                builder = None
         # Record the *built* reference: a cross-section factory expands its own
         # defaults when called, so a bare factory would otherwise round-trip as
         # the defaults it resolved to, and the two netlists would differ.
@@ -284,17 +367,17 @@ def _param(value: object) -> object:
         return {
             "kind": kind,
             "definition": name,
-            "params": {key: _param(inner) for key, inner in keywords.items()},
+            "params": {key: _param(inner, sources) for key, inner in keywords.items()},
         }
     if reference is None and isinstance(value, (list, tuple)):
         _check_sequence_units(value)
         # A sequence is spec'd element-wise, so a list of callables (a
         # `post_process`, say) hashes as a spec list.
-        return [_param(item) for item in value]
+        return [_param(item, sources) for item in value]
     if reference is None and isinstance(value, dict):
         # Encode what the factory actually receives. A profile-aware argument
         # is resolved before this point; a lookalike map is still user data.
-        entries = {key: _param(inner) for key, inner in value.items()}
+        entries = {key: _param(inner, sources) for key, inner in value.items()}
         if "kind" in value:
             return {"kind": "map", "entries": entries}
         return entries

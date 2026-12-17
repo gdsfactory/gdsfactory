@@ -17,25 +17,34 @@ use crate::definition::{
 use crate::routing::Materializer;
 use crate::schematic::Module;
 
-/// The target includes the requested leaf. A transitive consumer must
-/// replay a cell choice from the module which actually wrote the lookup.
+/// The namespace of a symbolic lookup. Models live in the host and may
+/// additionally be restricted to a particular simulation engine.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub enum FactoryKind {
+    /// A layout primitive.
+    Cell,
+    /// A declared cross-section.
+    Profile,
+    /// A routing implementation.
+    Materializer,
+    /// A model, optionally for just one engine.
+    Model(Option<String>),
+}
+
+/// Replay a choice in the *current* build. An empty list means absence, one
+/// match is the winner, and multiple matches record a caught ambiguity.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum NameBinding {
-    /// A cell selected in the given module (empty outside a cell).
-    Cell { caller: String, target: String },
-    /// A dotted cell can fall back to its leaf only when the exact
-    /// declaration is absent.
-    QualifiedCell { name: String, present: bool },
-    /// A caught failed lookup. Ambiguity exposes the sorted candidates
-    /// in the exception; a missing declaration has no candidates.
-    UnresolvedCell {
-        caller: String,
+    /// An unqualified name resolved in the inherited build namespace.
+    Factory {
+        kind: FactoryKind,
         name: String,
         candidates: Vec<String>,
     },
-    /// A profile declaration, or its bare name on library fallback.
-    Profile { target: String },
-    /// A PDK lookup: no match falls back to presets, one wins, more are ambiguous.
+    /// A dotted cell can fall back to its leaf only when the exact
+    /// declaration is absent.
+    QualifiedCell { name: String, present: bool },
+    /// An explicitly scoped PDK, independent of the surrounding build.
     ScopedProfile {
         prefix: String,
         name: String,
@@ -45,38 +54,10 @@ pub enum NameBinding {
 
 impl NameBinding {
     fn key(&self) -> CellKey {
-        let value = match self {
-            Self::Cell { caller, target } => {
-                format!("cell-binding:{}:{}{}", caller.len(), caller, target)
-            }
-            Self::QualifiedCell { name, present } => format!("qualified-cell:{present}:{name}"),
-            Self::UnresolvedCell {
-                caller,
-                name,
-                candidates,
-            }
-            | Self::ScopedProfile {
-                prefix: caller,
-                name,
-                candidates,
-            } => {
-                use std::fmt::Write;
-                let kind = if matches!(self, Self::ScopedProfile { .. }) {
-                    "scoped-profile"
-                } else {
-                    "unresolved-cell"
-                };
-                let mut value =
-                    format!("{kind}:{}:{}{}:{}", caller.len(), caller, name.len(), name);
-                for candidate in candidates {
-                    write!(&mut value, "{}:{}", candidate.len(), candidate)
-                        .expect("writing to a String");
-                }
-                value
-            }
-            Self::Profile { target } => format!("profile-binding:{target}"),
-        };
-        CellKey(crate::definition::fnv1a(value.as_bytes()))
+        // Tagged variants, escaped strings and ordered lists: no delimiter
+        // collisions between kinds, engine names or candidate boundaries.
+        let bytes = serde_json::to_vec(self).expect("a name binding contains only strings");
+        CellKey(crate::definition::fnv1a(&bytes))
     }
 }
 
@@ -313,14 +294,17 @@ mod tests {
         let mut d = a.clone();
         d.extra = vec![(DefinitionId(9), CodeHash(1))];
         assert_ne!(a.id(), d.id(), "an extra input moves the id");
-        d.bindings.push(NameBinding::Cell {
-            caller: "demo.panel".into(),
-            target: "demo.pad".into(),
+        d.bindings.push(NameBinding::Factory {
+            kind: FactoryKind::Cell,
+            name: "pad".into(),
+            candidates: vec!["demo.pad".into()],
         });
         let first = d.id();
         assert_eq!(d.provenance().cell_key(), first);
-        d.bindings[0] = NameBinding::Profile {
-            target: "demo.pad".into(),
+        d.bindings[0] = NameBinding::Factory {
+            kind: FactoryKind::Profile,
+            name: "pad".into(),
+            candidates: vec!["demo.pad".into()],
         };
         assert_ne!(d.id(), first);
         assert_eq!(a.call_key(), d.call_key());

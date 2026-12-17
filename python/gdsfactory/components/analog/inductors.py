@@ -55,5 +55,5 @@ def inductor(
         layer_inductor=layer_inductor,
         layer_metal_pin=layer_metal_pin,
         layers_no_fill=layers_no_fill,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

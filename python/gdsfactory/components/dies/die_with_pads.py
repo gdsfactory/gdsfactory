@@ -62,5 +62,5 @@ def die_with_pads(
         pad_port_name_top=pad_port_name_top,
         pad_port_name_bot=pad_port_name_bot,
         grating_coupler_array="grating_coupler_array",
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )

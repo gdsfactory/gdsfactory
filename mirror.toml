@@ -15,8 +15,8 @@
 
 [counts]
 total = 1628
-fully_ported = 1360
-semi_ported = 153
+fully_ported = 1358
+semi_ported = 155
 pending = 0
 review = 12
 removed_with_alternative = 16
@@ -864,8 +864,10 @@ note = "Returns a component with an extension attached to a list of ports."
 
 [names."gdsfactory.component_functions.containers.extension.extend_ports"]
 kind = "function"
-status = "fully-ported"
-note = "Returns a new component with some ports extended."
+status = "semi-ported"
+
+[names."gdsfactory.component_functions.containers.extension.extend_ports".removed]
+extension_port_names = "Connect a custom extension and expose its contacts with add_port."
 
 [names."gdsfactory.component_functions.containers.pack_doe.generate_doe"]
 kind = "function"
@@ -2477,8 +2479,10 @@ note = "Convert a string or number to a floating-point number, if possible."
 
 [names."gdsfactory.components.containers.extension.extend_ports"]
 kind = "function"
-status = "fully-ported"
-note = "Returns a new component with some ports extended."
+status = "semi-ported"
+
+[names."gdsfactory.components.containers.extension.extend_ports".removed]
+extension_port_names = "Connect a custom extension and expose its contacts with add_port."
 
 [names."gdsfactory.components.containers.extension.line"]
 kind = "function"
@@ -2803,7 +2807,7 @@ note = "Grating coupler with parametrization based on Lumerical FDTD simulation.
 [names."gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_te"]
 kind = "function"
 status = "fully-ported"
-note = "`grating_coupler_elliptical` for TE (its defaults)."
+note = "`grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias)."
 
 [names."gdsfactory.components.grating_couplers.grating_coupler_elliptical.grating_coupler_elliptical_tm"]
 kind = "function"
@@ -3998,7 +4002,7 @@ note = "A HEATER-M2 stack, a VIA1 grid between."
 [names."gdsfactory.components.vias.via_stack.via_stack_heater_m3"]
 kind = "function"
 status = "fully-ported"
-note = "`via_stack_heater_mtop`."
+note = "`via_stack_heater_mtop` (gdsfactory9's alias)."
 
 [names."gdsfactory.components.vias.via_stack.via_stack_heater_mtop"]
 kind = "function"
@@ -4013,7 +4017,7 @@ note = "A 4x4 `via_stack_heater_mtop`."
 [names."gdsfactory.components.vias.via_stack.via_stack_m1_m3"]
 kind = "function"
 status = "fully-ported"
-note = "`via_stack` (M1, M2, MTOP)."
+note = "`via_stack_m1_mtop` (gdsfactory9's alias)."
 
 [names."gdsfactory.components.vias.via_stack.via_stack_m1_mtop"]
 kind = "function"

@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 
 import gdsfactory as gf
 from gdsfactory._migration import MirrorAdded, MirrorTypeDivergence, mirrors
-from gdsfactory._params import _param
+from gdsfactory._params import _cell_builder, _param
 from gdsfactory._resolve import (
     _definition,
     _resolve_cell_name,
@@ -82,12 +82,12 @@ def _bend_radius(bend: _Bend | None) -> float | None:
 
 
 def _factory(
-    spec: gt.ComponentSpecOrComponent | None, default: gt.ComponentSpecOrComponent
+    spec: gt.ComponentSpecOrComponent | None, default: str
 ) -> gt.ComponentFactory | gf.Component:
     """A cell spec as its factory wrapper: a name resolved, or a wrapper itself.
 
-    A bare (undecorated) callable is decorated on first use, so an undecorated
-    implementation can serve as a router's bend/straight.
+    SDK implementations already have a cell wrapper. Only a bare user
+    callable needs decorating on first use.
 
     """
     import functools
@@ -134,22 +134,20 @@ def _factory(
         settings = _spec_settings(spec)
         return bind(base, settings)
     if spec is None or spec == "":
-        spec = default
-    if isinstance(spec, dict):
-        if "definition" in spec:
-            from gdsfactory._resolve import _resolve_pcell
-
-            return _resolve_pcell(spec)
-        name = _spec_name(spec)
-        factory = _factory(name, default)
-        settings = _spec_settings(spec)
-        return bind(factory, settings)
+        # An omitted factory is an SDK choice, not a request to resolve
+        # a short name. A project straight may not even accept the profile.
+        return getattr(gf.c, default)
     if not isinstance(spec, str):
         if getattr(spec, "cell_name", None) is None:
             wrapper = _BARE_FACTORIES.get(id(spec))
             if wrapper is None:
                 if not callable(spec):
                     raise TypeError("expected a cell factory")
+                name, builder = _cell_builder(spec)
+                if builder is None:
+                    raise ValueError(f"no cell factory named {name!r}")
+                if builder is not spec:
+                    return builder
                 wrapper = gf.cell(spec)
                 _BARE_FACTORIES[id(spec)] = wrapper
             return wrapper
@@ -184,15 +182,9 @@ def _default_cells(
     import gdsfactory as gf
     from gdsfactory._routes import _accepts_angle
 
+    from .utils import get_default_bend
+
     left_spec, right_spec = _bend_pair(bend)
-
-    if right_spec is None and (left_spec is None or left_spec == ""):
-        from .utils import get_default_bend
-
-        spec = cross_section
-        if spec is not None:
-            profile = gf.get_cross_section(spec)
-            left_spec = get_default_bend(profile.domain, profile)
 
     # gdsfactory builds `get_component(bend, cross_section=cross_section,
     # radius=radius)` once and routes with those components, so the route's own
@@ -206,7 +198,7 @@ def _default_cells(
         profile = gf.get_cross_section(cross_section)
 
     def specialized(
-        spec: gt.ComponentSpecOrComponent | None, fallback: gt.ComponentSpecOrComponent
+        spec: gt.ComponentSpecOrComponent | None, fallback: str
     ) -> gt.ComponentFactory | gf.Component:
         factory = _factory(spec, fallback)
         if not callable(factory):
@@ -232,7 +224,12 @@ def _default_cells(
             kwargs["with_arc_floorplan"] = True
         return functools.partial(factory, **kwargs) if kwargs else factory
 
-    left = specialized(left_spec, "bend_euler")
+    default_bend = (
+        get_default_bend(profile.domain, profile)
+        if profile is not None
+        else "bend_euler"
+    )
+    left = specialized(left_spec, default_bend)
     if right_spec is not None:
         right = specialized(right_spec, "bend_euler")
     elif (
@@ -251,13 +248,12 @@ def _default_cells(
 def _takes_radius(bend: _Bend | None) -> bool:
     """Whether a route's bend is built at the route's radius.
 
-    A bend declares a radius when it has one that is not `None`: a built bend
-    in its settings, a factory as its `radius` default. A square corner
-    (`wire_corner`, `radius=None`) has none, as `route_fiber_array` already
-    asks of its bend.
+    A built bend has a radius when its settings record one. A factory has one
+    when it declares a `radius` keyword, whatever its default: `radius=None`
+    is gdsfactory9's "the profile's radius", not a square corner. A square
+    corner (`wire_corner`) takes the keyword and ignores it, so it has none;
+    this is the materializer's own test (`_accepts_radius`).
     """
-    import inspect
-
     if isinstance(bend, tuple):
         left, right = bend
         return _takes_radius(left) or _takes_radius(right)
@@ -267,10 +263,11 @@ def _takes_radius(bend: _Bend | None) -> bool:
         factory = _factory(bend, "bend_euler")
         if not callable(factory):
             return False
-        parameter = inspect.signature(factory).parameters.get("radius")
     except (TypeError, ValueError):
         return False
-    return parameter is not None and parameter.default is not None
+    from gdsfactory._routes import _accepts_radius
+
+    return _accepts_radius(factory)
 
 
 def _require_bend_radius(

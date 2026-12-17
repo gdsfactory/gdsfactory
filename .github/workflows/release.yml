@@ -50,7 +50,7 @@ env:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -80,11 +80,11 @@ jobs:
           # (target, build runner, smoke runner, smoke architecture). Both
           # macOS wheels build on Apple Silicon; Intel is smoke-tested natively.
           platforms = [
-              ("x86_64-unknown-linux-gnu", "blacksmith-4vcpu-ubuntu-2404", "ubuntu-24.04", "x64"),
-              ("aarch64-unknown-linux-gnu", "blacksmith-8vcpu-ubuntu-2404-arm", "ubuntu-24.04-arm", "arm64"),
+              ("x86_64-unknown-linux-gnu", "blacksmith-4vcpu-ubuntu-2404", "blacksmith-4vcpu-ubuntu-2404", "x64"),
+              ("aarch64-unknown-linux-gnu", "blacksmith-8vcpu-ubuntu-2404-arm", "blacksmith-8vcpu-ubuntu-2404-arm", "arm64"),
               ("x86_64-apple-darwin", "blacksmith-6vcpu-macos-15", "macos-15-intel", "x64"),
               ("aarch64-apple-darwin", "blacksmith-6vcpu-macos-15", os.environ["MACOS_ARM_SMOKE"], "arm64"),
-              ("x86_64-pc-windows-msvc", "blacksmith-8vcpu-windows-2025", "windows-2025", "x64"),
+              ("x86_64-pc-windows-msvc", "blacksmith-8vcpu-windows-2025", "blacksmith-8vcpu-windows-2025", "x64"),
           ]
           pythons = ["3.12", "3.14"]
           if os.environ["EVENT"] == "pull_request":
@@ -115,9 +115,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      # GitHub validates the maximum permissions of reusable workflows
-      # even for jobs (reports) that are skipped on tag/manual calls.
-      code-quality: write
     uses: ./.github/workflows/test.yml
 
   wheels:
@@ -224,7 +221,7 @@ jobs:
   check-wheel-set:
     needs: [wheels, wasm]
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - &download-wheels
         uses: actions/download-artifact@v8
@@ -247,7 +244,7 @@ jobs:
   publish-pypi:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [verify, release-correctness, check-wheel-set, smoke]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     environment:
       name: pypi
@@ -271,7 +268,7 @@ jobs:
   github-release:
     needs: publish-pypi
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: write
     concurrency:

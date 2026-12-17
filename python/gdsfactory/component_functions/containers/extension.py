@@ -2,12 +2,13 @@
 
 import math
 from collections.abc import Sequence
-from typing import TypedDict, Unpack
+from typing import Annotated, TypedDict, Unpack
 
 import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._migration import MirrorRemoved
 
 __all__ = ["ExtendPortsOptions", "extend_ports", "line", "move_polar_rad_copy"]
 
@@ -85,7 +86,12 @@ def extend_ports(
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
     extension: gt.ComponentSpecOrComponent | None = None,
     port_names: Sequence[str] | None = None,
-    extension_port_names: list[str] | None = None,
+    extension_port_names: Annotated[
+        list[str] | None,
+        MirrorRemoved(
+            "Connect a custom extension and expose its contacts with add_port."
+        ),
+    ] = None,
     auto_taper: bool = True,
     centered: bool = False,
     allow_width_mismatch: bool = False,
@@ -107,7 +113,8 @@ def extend_ports(
         cross_section: extension cross_section, defaults to port cross_section if port has no cross_section it creates one using width and layer.
         extension: function to extend ports (defaults to a straight).
         port_names: list of ports names to extend, if None it extends all ports.
-        extension_port_names: extension port names add to the new component.
+        extension_port_names: [removed] leave as None. To expose extra contacts,
+            connect an extension reference and use add_port on the parent.
         auto_taper: if True adds automatic tapers.
         centered: if True centers rectangle at (0, 0).
         allow_width_mismatch: allow width mismatches.
@@ -131,6 +138,13 @@ def extend_ports(
         width mismatches a port's; `centered` centres the copy on the origin.
     """
 
+    if extension_port_names is not None:
+        raise gf.MigrationError(
+            "extend_ports: extension_port_names was removed. Omit it to extend "
+            "device ports. For extra contacts, place the extension in a custom "
+            "component, connect it with ref.connect() and expose each contact "
+            "with c.add_port(name, port=ref[name], keep_mirror=True)."
+        )
     component = gf.get_component(component)
 
     import warnings
@@ -140,9 +154,7 @@ def extend_ports(
     if centered:
         (xmin, ymin), (xmax, ymax) = cref.bbox
         cref.dmove((-(xmin + xmax) / 2, -(ymin + ymax) / 2))
-    if port_names is not None and extension_port_names is not None:
-        raise ValueError("port_names and extension_port_names are mutually exclusive")
-    if port_names is None and extension_port_names is None:
+    if port_names is None:
         if port_type is None:
             port_names = [port.name for port in component.ports]
         else:

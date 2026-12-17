@@ -78,7 +78,7 @@ pub fn to_oasis_with_options(
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, OasisWriteError> {
     let renamed = rename_for_export(library, options).map_err(OasisWriteError)?;
-    let (library, options) = (&renamed.library, &renamed.options);
+    let (library, options) = (&*renamed.library, &*renamed.options);
     let mut out = Writer(Vec::new());
     out.0.extend_from_slice(MAGIC);
     // START: version, unit (grid steps per micrometre), table offsets in START

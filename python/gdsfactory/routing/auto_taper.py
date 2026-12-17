@@ -1,9 +1,7 @@
 """gdsfactory10's mirror of gdsfactory9's ``routing/auto_taper.py``.
 
-Automatic tapers between routing cross-sections. gdsfactory10 has no PDK layer-
-transition registry or port `layer`/`port_type`, so a port with no
-registered transition is returned unchanged; a registered taper is placed from
-the project's store and its far port returned.
+A registered transition is selected by label. Width tapers use the physical
+target profile, not a lookup of that profile's descriptive name.
 """
 
 from __future__ import annotations
@@ -34,10 +32,10 @@ class _TaperOptions(TypedDict, total=False):
 
 def _taper_cell(
     port: _gdsf.Port,
-    target_width: float,
+    target: _gdsf.CrossSection,
     taper: gt.ComponentSpecOrComponent,
-    reverse: bool,
-    cross_section: gt.CrossSectionSpec | None = None,
+    *,
+    registered_only: bool = False,
 ) -> _gdsf.Component:
     """Build and validate the taper before mutating the destination.
 
@@ -45,22 +43,45 @@ def _taper_cell(
     taper on a metal route lands on the metal layer rather than the generic
     one.
     """
+    from functools import partial
+
+    import gdsfactory as gf
     from gdsfactory._resolve import get_component
 
+    from .route_single import _factory
+
+    reverse = bool(getattr(taper, "reverse", False))
+    # Resolve names in the build context before asking which factory won.
+    # A project cell called "taper" need not accept SDK-specific arguments.
+    if isinstance(taper, (str, dict)):
+        taper = _factory(taper, WIDTH_TAPER)
+    factory = taper.func if isinstance(taper, partial) else taper
+    target_width = target.width
     width: _TaperOptions = (
         {"width2": port.width, "width1": target_width}
         if reverse
         else {"width1": port.width, "width2": target_width}
     )
-    if cross_section is not None:
-        width["cross_section"] = cross_section
-    if taper == WIDTH_TAPER and getattr(port, "domain", None) == "electrical":
+    sdk_width = factory is gf.c.taper or factory is gf.c.taper_electrical
+    if not registered_only or sdk_width:
+        width["cross_section"] = target
+    if factory is gf.c.taper and port.domain == "electrical":
         width["port_types"] = ("electrical", "electrical")
     taper_component = get_component(taper, **width)
     ports = list(taper_component.ports)
     if len(ports) != 2:
         raise ValueError(
             f"Taper component should have two ports! Got {[p.name for p in ports]}."
+        )
+    if sdk_width and ports[0].width != port.width:
+        raise ValueError(
+            f"no matching width transition: source width {port.width}, "
+            f"taper starts at {ports[0].width}"
+        )
+    if sdk_width and ports[1].cross_section != target:
+        raise ValueError(
+            f"no matching width transition: requested {target.bands()}, "
+            f"taper ends at {ports[1].cross_section.bands()}"
         )
     return taper_component
 
@@ -127,8 +148,8 @@ def _auto_taper_cells(
     from gdsfactory.pdk import get_active_pdk, get_cross_section
 
     cross_section = get_cross_section(cross_section)
-    layer, lo, hi = cross_section.bands()[0]
-    target_width = hi - lo
+    layer = cross_section.layer
+    target_width = cross_section.width
     if layer_transitions is None:
         # The active PDK registers its width tapers per routing layer
         # (`{"WG": taper, "M3": taper_electrical}` for the generic PDK).
@@ -149,11 +170,7 @@ def _auto_taper_cells(
                 result.append((port, None))
                 continue
             taper = layer_transitions.get(layer, WIDTH_TAPER)
-        reverse = bool(getattr(taper, "reverse", False))
-        taper_name = taper if isinstance(taper, str) else getattr(taper, "name", taper)
-        result.append(
-            (port, _taper_cell(port, target_width, taper_name, reverse, cross_section))
-        )
+        result.append((port, _taper_cell(port, cross_section, taper)))
     return result
 
 
@@ -195,14 +212,10 @@ def auto_taper_to_cross_section(
     from gdsfactory.pdk import get_cross_section
 
     cross_section = get_cross_section(cross_section)
-    layer, lo, hi = cross_section.bands()[0]
-    target_width = hi - lo
     layer_transitions = layer_transitions or {}
     taper = layer_transitions.get(port.cross_section_name)
     if taper is None:
         return port
-    reverse = bool(getattr(taper, "reverse", False))
-    taper_name = taper if isinstance(taper, str) else getattr(taper, "name", taper)
     return _attach(
-        component, port, _taper_cell(port, target_width, taper_name, reverse)
+        component, port, _taper_cell(port, cross_section, taper, registered_only=True)
     )

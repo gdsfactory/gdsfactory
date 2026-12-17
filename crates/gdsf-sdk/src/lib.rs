@@ -226,15 +226,17 @@ pub enum RouteMaterialization {
 pub struct Current {
     /// When supplied, replay short factory names against this host's namespace.
     pub factory_scope: Option<FactoryScope>,
-    /// The fingerprints the caller knows, by factory.
-    pub revisions: Revisions,
+    /// The fingerprints the caller knows, by factory. Shared behind `Arc` so a
+    /// per-call session clone copies handles; mutation copies on write.
+    pub revisions: std::sync::Arc<Revisions>,
     /// Whether a factory missing from `revisions` resolves to its latest
     /// registered revision, rather than to none.
     pub fallback_to_latest: bool,
     /// Declarations the caller holds, consulted before the store's revision
     /// rows: a declaration not yet written (it rides along with the next
-    /// publish) still canonicalizes its calls.
-    pub schemas: BTreeMap<DefinitionId, DefinitionMeta>,
+    /// publish) still canonicalizes its calls. Shared behind `Arc` like
+    /// `revisions`.
+    pub schemas: std::sync::Arc<BTreeMap<DefinitionId, DefinitionMeta>>,
     /// The process the caller resolves names in: the implicit
     /// argument every call it makes carries. `ContextId(0)` means none.
     pub context: ContextId,
@@ -244,9 +246,9 @@ impl Default for Current {
     fn default() -> Self {
         Current {
             factory_scope: None,
-            revisions: Revisions::new(),
+            revisions: std::sync::Arc::new(Revisions::new()),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -264,9 +266,9 @@ impl Current {
         );
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: false,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -276,9 +278,9 @@ impl Current {
     pub fn over_latest(revisions: Revisions) -> Self {
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -1408,7 +1410,15 @@ impl Session<'_> {
         self.factories_named(name, DefinitionKind::CrossSection)
     }
 
-    fn factories_named(&self, name: &str, kind: DefinitionKind) -> Result<Vec<String>, SdkError> {
+    /// Look up a qualified name or a leaf in one factory namespace.
+    ///
+    /// # Errors
+    /// Returns a store error if the factory index cannot be read.
+    pub fn factories_named(
+        &self,
+        name: &str,
+        kind: DefinitionKind,
+    ) -> Result<Vec<String>, SdkError> {
         let is_kind = |factory: &FactoryRecord| factory.kind == kind;
         let mut out = Vec::new();
         if name.contains('.') {
@@ -3878,12 +3888,25 @@ impl<R: Reads> Resolver<'_, R> {
         if let Some(scope) = &self.current.factory_scope {
             for binding in &artifact.bindings {
                 let same = match binding {
-                    NameBinding::Cell { caller, target } => {
-                        let name = gdsf_types::conventions::leaf(target);
-                        let candidates = self
-                            .reads
-                            .factories_named(DefinitionKind::Primitive, name)?;
-                        scope.select(name, caller, candidates).as_ref() == Ok(target)
+                    NameBinding::Factory {
+                        kind,
+                        name,
+                        candidates,
+                    } => {
+                        use gdsf_types::FactoryKind;
+                        let stored = match kind {
+                            FactoryKind::Cell => self
+                                .reads
+                                .factories_named(DefinitionKind::Primitive, name)?,
+                            FactoryKind::Profile => self
+                                .reads
+                                .factories_named(DefinitionKind::CrossSection, name)?,
+                            FactoryKind::Materializer => self
+                                .reads
+                                .factories_named(DefinitionKind::Materializer, name)?,
+                            FactoryKind::Model(_) => Vec::new(),
+                        };
+                        scope.select(kind, name, stored) == *candidates
                     }
                     NameBinding::QualifiedCell { name, present } => {
                         let leaf = gdsf_types::conventions::leaf(name);
@@ -3900,16 +3923,6 @@ impl<R: Reads> Resolver<'_, R> {
                             );
                         found == *present
                     }
-                    NameBinding::UnresolvedCell {
-                        caller,
-                        name,
-                        candidates,
-                    } => {
-                        let stored = self
-                            .reads
-                            .factories_named(DefinitionKind::Primitive, name)?;
-                        scope.select(name, caller, stored).as_ref() == Err(candidates)
-                    }
                     NameBinding::ScopedProfile {
                         prefix,
                         name,
@@ -3919,13 +3932,6 @@ impl<R: Reads> Resolver<'_, R> {
                             .reads
                             .factories_named(DefinitionKind::CrossSection, name)?;
                         scope.scoped_profiles(name, prefix, stored) == *candidates
-                    }
-                    NameBinding::Profile { target } => {
-                        let name = gdsf_types::conventions::leaf(target);
-                        let candidates = self
-                            .reads
-                            .factories_named(DefinitionKind::CrossSection, name)?;
-                        scope.select_profile(name, candidates) == *target
                     }
                 };
                 if !same {

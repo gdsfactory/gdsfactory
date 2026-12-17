@@ -36,12 +36,40 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
-- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
-  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
+- `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
+  `fix_width_polygons` retain ownership. For each merged orthogonal island,
+  `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
+  outer pixel centers). Two fixed-point overlays subtract, then add the
+  bands swept by that square along the respective boundaries. Coincident
+  edges cancel exactly regardless of the layout span. Islands with sloped
+  edges keep two snapped buffer passes at half the requested width. Holes
+  stay holes in both cases. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. Overlay and offset operate on polygons with interiors. The
+  this. Both grid interfaces feed integer paths
+  directly to i_overlay. Each i32 DBU has 30 fractional working bits in
+  i64, independent of layer extent. The balanced non-zero union fold and
+  final overlay share that scale; grid winding uses i128. Computed cuts
+  round once to the nearest DBU, exact halves toward the lower coordinate
+  on either axis, including below zero. At a working-grid half, a lazy
+  edge index lets us check the original segments with i128 determinants
+  to distinguish a near miss from a tie. If distinct intersections have
+  coalesced and disagree, the working vertex keeps the lower tie. This
+  is not exact rational overlay. Grid operations omit snapped outlines
+  with fewer than three vertices; a collapsed shell never promotes a hole.
+  Authored coordinates, fractional unions before placement and miter
+  offsets retain their own rounding. Unrounded
+  unions and outlines use the floating interface with an i64 working grid.
+  Authored contours are checked before snapping, not normalized by union:
+  adaptive orientation detects crossings and backtracking, and holes
+  must be strictly inside the shell and mutually disjoint. Spatial indexes
+  bound the candidate searches for long rings and perforated plates.
+  `combine` normalizes each operand with the same non-zero fill as
+  `union_rings`. A single input on either side is normalized in the final
+  overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
+  a hole traced in the opposite direction remains empty.
+  Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
   the ring APIs, GDS BOUNDARY and OASIS POLYGON, not for storage. A plain exterior keeps its order; holes
   are bridged, with triangulation as a fallback. A bridge is traversed twice
@@ -51,11 +79,35 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   multiplicities on the grid. Subdivisions, internal seams and retraced
   bridges cancel, but an equal-area displacement is still an error. The exact path retains
   fractional coordinates.
+  `boolean::sized` is a separate grid sizing operation over polygons with
+  interiors. It merges its operand like the other polygon operations, clips
+  extended tangents at a multiple of the absolute distance (modes 0–5: 0,
+  √2−1, 1, √2+1, 10, 100), snaps to database units and resolves
+  self-crossings by positive winding within each polygon before combining
+  results, so a hole is sized as a contour of its own owner. Otherwise an
+  inverted miter could cut an unrelated island. The existing `buffer` uses
+  a limited miter and is independent of these modes.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
   use the general bridge search.
+  `boolean::fix_spacing` merges its polygons into contours with real
+  interiors and indexes their edges with an R-tree. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result. Input without a violation
+  is returned unchanged.
+- `select` — `select_polygons` normalizes source and mask independently on
+  the working grid. R-trees narrow the candidates for spatial predicates;
+  bounding boxes alone do not determine contact. Point-connected source
+  pieces form one island. `Relation::Interacting` and `Overlapping` require
+  any part to touch or share area, respectively; `Inside` requires every
+  part to be covered. Inversion applies once to the island. Only the
+  source supplies output contours, holes and final rounding evidence.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
@@ -364,15 +416,14 @@ declarations produce. A
   a result artifact, including unresolved references and failed factory
   calls (sorted; also part of `inputs`).
   `bindings` is the sorted, deduplicated set of short name resolutions
-  made here or by consumed artifacts. Each `NameBinding` hashes its kind,
-  the calling module (cells only) and the selected factory as a dependency key.
+  made here or by consumed artifacts. Each short `NameBinding` hashes the factory
+  kind (including an optional model engine), requested name and result:
+  empty for absence, one qualified winner or sorted tied candidates.
   A scoped profile binding hashes the PDK package prefix, requested name
   and sorted matching declarations (empty for preset fallback, one for
   success, several for ambiguity).
   A dotted lookup hashes the full name and whether it resolved.
-  A failed short cell lookup hashes its requested name and the sorted
-  candidates reported to the caller (empty for absence);
-  both `id()` and `provenance()` include these keys as well as the extra
+  Both `id()` and `provenance()` include these keys as well as the extra
   revision keys. A selection can affect the result without the factory
   ever being called.
   `circuit` is the `RecordedCircuit` a cell recorded, recomputed with the
@@ -699,7 +750,10 @@ terminal together.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
-retains the last. Auxiliary ports use their own endpoint samples for
+retains the last. Core ports carry all bands with their retained end
+samples substituted, even for a direct sampled sweep. Unchanged values
+keep their origin; a changed face is a derived profile with no factory
+claim. Auxiliary ports use their own endpoint samples for
 both centre and width. A missing band or a sample count mismatch yields
 an empty extrusion instead of substituting a constant width.
 
@@ -774,11 +828,11 @@ carries over.
    contains every transformed point: a GDSII placement rotates by a multiple of
    90 degrees, so a child's box maps to a box and the result is exact (only a
    malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. An `Aref` contributes its
-   four corner placements rather than every grid cell, so ingestion does not
-   scale with array size. `compute_bboxes` is public, so a caller that builds a
-   cell outside this path — the SDK's composed circuit — computes its box the
-   same way instead of leaving it empty.
+   extremes are rounded outward. For an `Aref`, the four child box corners are
+   transformed once and translated by the per-axis extremes of the row and
+   column offsets before rounding, independent of array size. `compute_bboxes`
+   is public, so a caller that builds a cell outside this path — the SDK's
+   composed circuit — computes its box the same way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
@@ -809,8 +863,11 @@ them with `gdsii::writer::GdsWriter`:
   `ENDEL`.
 - Magnification and angle are re-encoded as GDS eight-byte reals; a value that
   is not representable is a `GdsWriteError::Float`.
-- A boundary with more points than one `XY` record holds
-  (`gdsii::MAX_XY_POINTS_PER_RECORD`, 8190 with the closing point) is
+- A boundary with more points than `GdsWriteOptions::max_points` (by default
+  `gdsii::PORTABLE_XY_POINTS_PER_RECORD`, 4094 with the closing point: a
+  32756-byte record, under the `0x7FFF` a reader that treats the length as a
+  signed 16-bit value takes; configurable from 4 up to the format limit
+  `gdsii::MAX_XY_POINTS_PER_RECORD`, 8190) is
   **fractured**: written as several boundaries that each fit, each with the
   original's layer, datatype, flags and properties. `fracture` cuts the ring
   along a vertical or horizontal line through a vertex (the median or a
@@ -869,8 +926,11 @@ them with `gdsii::writer::GdsWriter`:
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
 are equal for a handful of test files and that the first record is a
-`HEADER`, and that a 20 000-point disk writes as pieces of at most 8190 points
-covering its area.
+`HEADER`, and that a 20 000-point disk writes as pieces of at most 4094 points
+covering its area. `export.rs`'s `record_tests` asserts that no record of a
+6304-vertex boundary or 900-hole plate exceeds `0x7FFF`, and that
+`GdsWriteOptions::max_points` controls fracturing and rejects out-of-range
+values.
 
 ## OASIS
 

@@ -126,7 +126,42 @@ ring = gf.boolean(outer, inner, operation="not", layer=(2, 0))
 ring.plot()
 ```
 
-The `operation` is one of `not`, `and`, `or`, `xor` (or `A-B`, `B-A`, `A+B`).
+The Boolean `operation` is one of `not`, `and`, `or` or `xor`.
+
+## Select whole islands
+
+Use `gf.boolean(a, b, "and")` to cut shapes to a mask. Use `gf.select(a, b)`
+to keep the **entire** islands that overlap the mask. Both return a new
+component in placed coordinates. Selection groups source shapes that touch
+on the same layer, even at a single corner, before testing the mask.
+
+- `relation="overlapping"` (default) requires shared area.
+- `relation="interacting"` also counts edge or point contact.
+- `relation="inside"` requires the whole island to be covered. Coincident
+  boundaries count.
+
+Use `invert=True` to keep the islands that fail the test. This does not
+subtract the mask or cut the islands.
+
+Here a mask covers half the first pad, touches the second pad along an
+edge, and misses the third. Each pad has area 4 µm².
+
+```gdsf
+pads = gf.Component()
+for x in (0, 4, 8):
+    pads.add_rectangle((1, 0), x, 0, x + 2, 2)
+mask = gf.Component()
+mask.add_rectangle((2, 0), 1, 0, 4, 2)
+layers = {"layer1": (1, 0), "layer2": (2, 0)}
+clipped = gf.boolean(pads, mask, "and", **layers)
+assert clipped.area((1, 0)) == 2
+assert gf.select(pads, mask, **layers).area((1, 0)) == 4
+picked = gf.select(pads, mask, relation="interacting", **layers)
+assert picked.area((1, 0)) == 8
+rest = gf.select(pads, mask, relation="interacting", invert=True, **layers)
+assert rest.area((1, 0)) == 4
+picked.plot()
+```
 
 ## Labels
 
