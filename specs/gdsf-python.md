@@ -277,6 +277,10 @@ converts microns to database units and back, and holds no geometry logic:
   per distinct child — and only this component's references move, so a cell
   another component also places is untouched where gdsfactory's edit is global.
   `extract` flattens first (its `recursive` is inherent).
+- `fix_width` uses an inclusive snapped minimum on orthogonal islands.
+  An exactly legal track survives, even at odd widths. Sloped islands
+  keep two snapped half-width passes. Negative and nonfinite inputs fail
+  before mutation, zero is a no-op, and labels are retained.
 - `offset(layer, distance, flatten=False, corner_mode=2)` and
   `over_under(layer, distance=0.001, remove_old_layer=True, corner_mode=2)` —
   gdsfactory's **region** ops: a
@@ -287,8 +291,8 @@ converts microns to database units and back, and holds no geometry logic:
   long miter; default 2 keeps right angles square and clips acute tips.
   Both preserve labels. Intersections and grid snapping may differ from
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
-  `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
-  outline operation — a morphological opening and closing — and `trim(left, bottom,
+  `fix_spacing(layer, min_space)` repair narrow features and gaps.
+  The minimum is a length in microns. `trim(left, bottom,
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the

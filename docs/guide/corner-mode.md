@@ -185,6 +185,14 @@ for op, min_value, target in (("fix_spacing", 1.0, (1, 0)), ("fix_width", 1.0, (
 c.plot()
 ```
 
+## Width thresholds
+
+`fix_width` is a morphological **opening**: erode, then dilate. An
+orthogonal track exactly as wide as the grid minimum survives. An opening
+of W grid pixels uses a square spanning W−1 between the outer pixel
+centers, without snapping between passes. Sloped islands use two snapped
+half-width passes, not a general minimum-width DRC check.
+
 ## Next
 
 - [Paths and cross-sections](paths.md) — how a profile extrudes into geometry,

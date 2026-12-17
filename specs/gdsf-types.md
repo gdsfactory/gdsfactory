@@ -36,8 +36,14 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
-- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
-  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
+- `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
+  `fix_width_polygons` retain ownership. For each merged orthogonal island,
+  `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
+  outer pixel centers). Two fixed-point overlays subtract, then add the
+  bands swept by that square along the respective boundaries. Coincident
+  edges cancel exactly regardless of the layout span. Islands with sloped
+  edges keep two snapped buffer passes at half the requested width. Holes
+  stay holes in both cases. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports

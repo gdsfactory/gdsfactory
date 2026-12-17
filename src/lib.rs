@@ -1150,10 +1150,9 @@ impl Component {
     }
 
     /// gdsfactory's `Component.fix_width`: drop features narrower than
-    /// `min_width` (microns) by a morphological **opening** — erode by half the
-    /// width, then dilate by it — rebaking the layer. Each
-    /// half-distance moves one edge, so a feature narrower than `min_width`
-    /// closes and disappears.
+    /// `min_width` (microns) by a morphological **opening**. Orthogonal
+    /// regions use an inclusive grid width. Erosion and dilation share
+    /// their intermediate geometry without rounding it to the grid.
     ///
     #[pyo3(signature = (layer, min_width, recursive = false))]
     fn fix_width(
@@ -1165,9 +1164,18 @@ impl Component {
     ) -> PyResult<()> {
         self.require_editable()?;
         let key = resolve_layer(py, layer)?;
-        let half = Session::to_dbu(min_width) / 2.0;
+        if !min_width.is_finite() || min_width < 0.0 {
+            return Err(PyValueError::new_err(
+                "min_width must be finite and non-negative",
+            ));
+        }
+        let minimum = Session::to_dbu(min_width);
+        if minimum == 0.0 {
+            return Ok(());
+        }
         let rings = region_rings(py, self, key, recursive)?;
-        rebake_region(self, key, &rings, -half, half, true);
+        let repaired = gdsf_sdk::boolean::fix_width_polygons(&rings, minimum);
+        self.inner.replace_region(key, repaired);
         Ok(())
     }
 

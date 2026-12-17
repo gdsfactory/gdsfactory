@@ -59,6 +59,45 @@ pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
 }
 
+/// Sweep a square along each boundary, including the edges of holes.
+/// Subtract the swept bands to erode, then add the new bands to dilate.
+/// All boxes have the same winding, so one NonZero clip per pass suffices.
+/// No floating conversion: opposite sides that meet must cancel exactly
+/// even when a distant shape changes the bounds of the layout.
+pub(super) fn open_square(shapes: IntShapes<i64>, minimum: f64) -> IntShapes<i64> {
+    if minimum <= 1.0 || shapes.is_empty() {
+        return shapes;
+    }
+    // Clip bands to the DBU domain. Erosion cannot add material, and
+    // dilation of its result stays within the original region.
+    let lo = i64::from(i32::MIN) * UNIT;
+    let hi = i64::from(i32::MAX) * UNIT;
+    let radius = ((minimum - 1.) * (UNIT / 2) as f64).round() as i64;
+    if radius >= hi - lo {
+        return Vec::new();
+    }
+    let sweep = |region: &IntShapes<i64>, rule| {
+        let mut bands = Vec::new();
+        for ring in region.iter().flatten() {
+            for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                let left = (a.x.min(b.x) - radius).max(lo);
+                let right = (a.x.max(b.x) + radius).min(hi);
+                let bottom = (a.y.min(b.y) - radius).max(lo);
+                let top = (a.y.max(b.y) + radius).min(hi);
+                bands.push(vec![vec![
+                    IntPoint::new(left, bottom),
+                    IntPoint::new(right, bottom),
+                    IntPoint::new(right, top),
+                    IntPoint::new(left, top),
+                ]]);
+            }
+        }
+        apply(region, &bands, rule)
+    };
+    let core = sweep(&shapes, OverlayRule::Difference);
+    sweep(&core, OverlayRule::Union)
+}
+
 pub(super) fn rings(rings: &[Ring]) -> IntShapes<i64> {
     rings
         .iter()
