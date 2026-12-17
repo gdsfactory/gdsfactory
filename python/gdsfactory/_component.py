@@ -199,6 +199,7 @@ Component.read = classmethod(_component_read)
 #
 _rust_add_rectangle = Component.add_rectangle
 _rust_add_polygon = Component.add_polygon
+_rust_add_path = Component.add_path
 _rust_add_port = Component.add_port
 _rust_fill = Component.fill
 _rust_to_dict = Component.to_dict
@@ -227,16 +228,13 @@ def _component_add_rectangle(
         raise TypeError("add_rectangle needs a Box, a DBox or four coordinates")
 
 
-def _dbu_points(points: Sequence[object]) -> TypeGuard[Sequence[kdb.Point]]:
-    if not isinstance(points, kdb.Polygon) and not any(
-        isinstance(p, kdb.Point) for p in points
-    ):
-        return False
-    if isinstance(points, kdb.DPolygon) or not all(
-        isinstance(p, kdb.Point) for p in points
-    ):
-        raise ValueError("cannot mix DBU and micron points in one polygon")
-    return True
+def _component_add_path(
+    self: Component, layer: gt.LayerSpec | int, width: float, points: npt.ArrayLike
+) -> None:
+    _rust_add_path(self, layer, width, kdb._points_um(points))
+
+
+_component_add_path.__doc__ = _rust_add_path.__doc__
 
 
 class PolygonContours(NamedTuple):
@@ -274,7 +272,7 @@ def _component_add_polygon(
         import numpy as np
 
         contours = [points, *holes]
-        tags = [isinstance(r, (list, tuple)) and _dbu_points(r) for r in contours]
+        tags = [isinstance(r, (list, tuple)) and kdb._dbu_points(r) for r in contours]
         if any(tags) and not all(tags):
             raise ValueError("cannot mix DBU and micron points in one polygon")
         runs = []
@@ -287,12 +285,7 @@ def _component_add_polygon(
             runs.append([tuple(p) for p in array.tolist()])
         self._add_contours(cast("gt.LayerSpec | int", layer), runs)
         return
-    if isinstance(points, (list, tuple)) and _dbu_points(points):
-        to_um = self.kcl.to_um
-        points = [(to_um(x), to_um(y)) for x, y in points]
-    _rust_add_polygon(
-        self, cast("npt.ArrayLike", points), cast("gt.LayerSpec | int", layer)
-    )
+    _rust_add_polygon(self, kdb._points_um(points), cast("gt.LayerSpec | int", layer))
 
 
 def _is_spec(value: object) -> TypeGuard[str | dict[str, object]]:
@@ -410,6 +403,7 @@ def _component_to_3d(self: Component) -> trimesh.Scene:
 if not TYPE_CHECKING:
     Component.add_rectangle = _component_add_rectangle
     Component.add_polygon = _component_add_polygon
+    Component.add_path = _component_add_path
 
 
 Component.polygon_contours = _component_polygon_contours

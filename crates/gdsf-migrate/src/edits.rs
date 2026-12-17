@@ -5,7 +5,6 @@
 //! the tool cannot route is a **gap** (a `needs_judgement` entry), never a guess.
 //!
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use ruff_python_ast::visitor::{self, Visitor};
@@ -63,71 +62,6 @@ fn is_engine(module: &str) -> bool {
     matches!(module.split('.').next(), Some("kfactory" | "klayout"))
 }
 
-/// Top-level import spellings only. They support a review hint, not a
-/// rewrite: a local binding can shadow a name and overloads depend on types.
-fn imports(suite: &[Stmt]) -> BTreeMap<String, String> {
-    let mut paths = BTreeMap::new();
-    for stmt in suite {
-        match stmt {
-            Stmt::Import(import) => {
-                for alias in &import.names {
-                    let module = alias.name.as_str();
-                    if let Some(name) = &alias.asname {
-                        paths.insert(name.to_string(), module.to_owned());
-                    } else if let Some(root) = module.split('.').next() {
-                        paths.insert(root.to_owned(), root.to_owned());
-                    }
-                }
-            }
-            Stmt::ImportFrom(from) if from.level == 0 => {
-                let Some(module) = &from.module else { continue };
-                for alias in &from.names {
-                    let name = alias.asname.as_ref().unwrap_or(&alias.name);
-                    paths.insert(name.to_string(), format!("{module}.{}", alias.name));
-                }
-            }
-            _ => {}
-        }
-    }
-    paths
-}
-
-fn transform_hint(
-    func: &ruff_python_ast::Expr,
-    paths: &BTreeMap<String, String>,
-) -> Option<&'static str> {
-    use ruff_python_ast::Expr;
-    fn path(expr: &Expr, paths: &BTreeMap<String, String>) -> Option<String> {
-        match expr {
-            Expr::Name(name) => paths.get(name.id.as_str()).cloned(),
-            Expr::Attribute(attr) => Some(format!("{}.{}", path(&attr.value, paths)?, attr.attr)),
-            _ => None,
-        }
-    }
-    if let Expr::Attribute(attr) = func {
-        if !matches!(attr.attr.as_str(), "Trans" | "DTrans") {
-            return None;
-        }
-    }
-    let qualified = path(func, paths)?;
-    let (module, name) = qualified.rsplit_once('.')?;
-    if !matches!(module, "klayout.db" | "kfactory.kdb" | "gdsfactory.kdb") {
-        return None;
-    }
-    match name {
-        "Trans" => Some(
-            "review Trans: KLayout rotation codes are quarter turns and displacements are DBU; \
-             the SDK uses degrees and microns. Convert DBU with gf.kcl.to_um; \
-             two arguments mean (x, y) in the SDK",
-        ),
-        "DTrans" => Some(
-            "review DTrans: KLayout rotation codes are quarter turns; the SDK uses degrees \
-             and treats two arguments as (x, y), not (rotation, mirror)",
-        ),
-        _ => None,
-    }
-}
-
 /// A from-import resolves members immediately, even if the names
 /// are only used in postponed annotations.
 fn member_gap(module: &str, name: &str) -> Option<String> {
@@ -162,7 +96,6 @@ struct Collect<'a> {
     source: &'a str,
     patches: Vec<Patch>,
     gaps: Vec<(usize, String)>,
-    imports: BTreeMap<String, String>,
 }
 
 impl Collect<'_> {
@@ -188,11 +121,6 @@ impl<'a> Visitor<'a> for Collect<'a> {
 
     fn visit_expr(&mut self, expr: &'a ruff_python_ast::Expr) {
         if let ruff_python_ast::Expr::Call(call) = expr {
-            if !call.arguments.args.is_empty() || !call.arguments.keywords.is_empty() {
-                if let Some(reason) = transform_hint(&call.func, &self.imports) {
-                    self.gap(call.start().to_usize(), reason);
-                }
-            }
             if is_pdk_call(&call.func) {
                 for keyword in &call.arguments.keywords {
                     let Some(arg) = keyword.arg.as_ref() else {
@@ -420,13 +348,28 @@ pub fn analyze(file: &str, source: &str) -> (Vec<Patch>, Vec<Gap>) {
         source,
         patches: Vec::new(),
         gaps: Vec::new(),
-        imports: imports(parsed.suite()),
     };
     for stmt in parsed.suite() {
         collect.visit_stmt(stmt);
     }
     // Applying spans back to front keeps the earlier offsets valid.
     collect.patches.sort_by_key(|patch| patch.start);
+    // Adjacent final keywords can both claim their separating comma.
+    // A removed value can also contain another Pdk call. Applying either
+    // overlap twice deletes bytes *after* the intended span, so coalesce
+    // deletions in original coordinates before reporting or applying them.
+    collect.patches.dedup_by(|next, previous| {
+        if next.start < previous.end
+            && next.step == previous.step
+            && next.replacement.is_empty()
+            && previous.replacement.is_empty()
+        {
+            previous.end = previous.end.max(next.end);
+            true
+        } else {
+            false
+        }
+    });
     let gaps = collect
         .gaps
         .into_iter()

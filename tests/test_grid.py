@@ -75,6 +75,11 @@ assert c.area((3,0)) == 3.0
 frame, = c.polygon_contours((3,0))
 assert (2.0, 2.0) in frame.exterior
 assert (1.5, 1.5) in frame.holes[0]
+for t in (gf.kdb.Trans(1, True, 500, -250), gf.kdb.DTrans(1, True, 1, -0.5)):
+    path = gf.Path([(0, 0), (1, 0)]).transform(t)
+    assert tuple(path.points[0]) == (1, -0.5)
+    assert abs(path.points[1,0] - 1) < 1e-12 and path.points[1,1] == 0.5
+assert gf.Path([gf.kdb.Point(0, 0), gf.kdb.Point(500, 0)]).length() == 1
 """,
     )
     assert result.returncode == 0, result.stderr

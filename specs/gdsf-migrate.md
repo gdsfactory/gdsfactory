@@ -44,13 +44,6 @@ outside the matched construct is touched.
   and each unsupported member is reported at its own line. Direct imports
   already pointing at `gdsfactory.kdb` get the same check. This is not
   an analysis of attribute uses after a module import.
-- **Flag transform units at the call.** Nonempty `Trans` and `DTrans`
-  calls reached through top-level absolute imports of `klayout.db`,
-  `kfactory.kdb` or `gdsfactory.kdb` (including aliases) get a
-  `needs_judgement` entry before and after import routing. KLayout uses
-  quarter turns and integer `Trans` displacements are DBU; the SDK uses
-  degrees and microns. Two arguments can also select a different overload.
-  The hint is syntactic, not scope or type inference; arguments stay intact.
 - **Keep the model stack out of the root import.** In the package's
   `__init__.py`, a `from <package> import <module>` whose submodule source
   references `metadata_for` (it registers model/provider metadata at import)
@@ -68,7 +61,9 @@ outside the matched construct is touched.
   _name`). A private name with no local home is left for stage 1.
 - **Drop the `Pdk` model fields.** A `Pdk(...)` / `IntelPdk(...)` call loses its
   `models=` and `model_cards=` keyword arguments — gdsfactory10's `Pdk` rejects the
-  keywords, and the model stage owns the values.
+  keywords, and the model stage owns the values. Overlapping deletions
+  (a shared comma or a nested call inside a removed value) form one
+  original-source span in the dry run and the applied rewrite.
 - **A `LayerViews(path)` is left alone.** The constructor reads the file itself,
   detecting YAML, JSON or KLayout `.lyp` ([gdsf-python](gdsf-python.md)), so
   gdsfactory 9 source needs no `from_yaml`/`from_lyp` rewrite.
