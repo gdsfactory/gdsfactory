@@ -57,9 +57,10 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Boundary, Contours, Element};
-use geo::algorithm::bool_ops::FillRule;
+use geo::algorithm::bool_ops::{FillRule, OpType};
 use geo::algorithm::buffer::{Buffer, BufferStyle, LineJoin};
 use geo::{BooleanOps, Coord, LineString, MultiPolygon, Polygon};
+use i_overlay::float::overlay::{FloatOverlay, OverlayOptions};
 
 /// A `(layer, datatype)` pair.
 pub type Layer = (i16, i16);
@@ -93,9 +94,11 @@ pub fn combine(a: &[Ring], b: &[Ring], op: Op) -> Vec<Ring> {
 }
 
 /// Combine normalized operands without encoding their interiors as walks.
+/// The operands are already non-zero regions, so geo's default even-odd
+/// rule for the three non-union operations gives the same region.
 fn overlay(a: MultiPolygon<f64>, b: MultiPolygon<f64>, op: Op) -> MultiPolygon<f64> {
     match op {
-        Op::And => a.intersection(&b),
+        Op::And => overlay_op(&a, &b, OpType::Intersection, FillRule::EvenOdd),
         // A union over many polygons must not be one overlay over the whole
         // `MultiPolygon`: a layer of many self-intersecting foundry boundaries
         // (GDS does not require simple rings) makes that blow up in memory.
@@ -105,8 +108,8 @@ fn overlay(a: MultiPolygon<f64>, b: MultiPolygon<f64>, op: Op) -> MultiPolygon<f
             polygons.extend(b.0);
             union_all(&polygons)
         }
-        Op::Xor => a.xor(&b),
-        Op::Not => a.difference(&b),
+        Op::Xor => overlay_op(&a, &b, OpType::Xor, FillRule::EvenOdd),
+        Op::Not => overlay_op(&a, &b, OpType::Difference, FillRule::EvenOdd),
     }
 }
 
@@ -130,13 +133,26 @@ const SIZE_JOIN: LineJoin<f64> = LineJoin::Miter(std::f64::consts::FRAC_PI_3);
 pub fn buffer(rings: &[Ring], distance: f64) -> Vec<Ring> {
     // Recover real exteriors and holes before offsetting: a serialization
     // bridge has zero width and must not become an eroded slit.
-    let region =
-        to_multi(rings).union_with_fill_rule(&MultiPolygon::new(Vec::new()), FillRule::NonZero);
+    let region = union(&to_multi(rings), &MultiPolygon::new(Vec::new()));
     projection::grid(offset(&region, distance))
 }
 
 fn offset(region: &MultiPolygon<f64>, distance: f64) -> MultiPolygon<f64> {
-    region.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN))
+    use geo::{orient::Direction, Orient};
+    use i_overlay::mesh::float::{outline::offset::OutlineOffset, style::OutlineStyle};
+    use i_overlay::mesh::math::MathMode;
+
+    if !wide_grid(region, &MultiPolygon::new(Vec::new())) {
+        return region.buffer_with_style(BufferStyle::new(distance).line_join(SIZE_JOIN));
+    }
+    // The outline stage chooses its own working grid. Match geo's winding,
+    // join and math mode, widening that grid as well as the initial merge.
+    let oriented = region.orient(Direction::Default);
+    let paths: Vec<_> = oriented.rings().map(path).collect();
+    let style = OutlineStyle::new(distance)
+        .line_join(SIZE_JOIN)
+        .math(MathMode::Float);
+    polygons_from(paths.outline_as::<i64>(&style))
 }
 
 /// Unions the `Boundary` elements of `elements` per layer, in place. Only a layer with two or more boundaries is touched, and its merged
@@ -236,19 +252,87 @@ fn merge(rings: &[Ring]) -> Vec<Ring> {
 fn union_all(polygons: &[Polygon<f64>]) -> MultiPolygon<f64> {
     match polygons {
         [] => MultiPolygon::new(Vec::new()),
-        [only] => only.union_with_fill_rule(&MultiPolygon::new(Vec::new()), FillRule::NonZero),
+        [only] => union(only, &MultiPolygon::new(Vec::new())),
         _ => union_fold(polygons),
     }
+}
+
+fn union(
+    a: &impl BooleanOps<Scalar = f64>,
+    b: &impl BooleanOps<Scalar = f64>,
+) -> MultiPolygon<f64> {
+    overlay_op(a, b, OpType::Union, FillRule::NonZero)
+}
+
+/// geo's floating overlay uses an i32 working grid with 29 bits of
+/// magnitude about the joint bounding-box center. Reserve one fractional
+/// bit as well: an odd span puts that center between two database units.
+fn wide_grid(a: &impl BooleanOps<Scalar = f64>, b: &impl BooleanOps<Scalar = f64>) -> bool {
+    let mut min = Coord {
+        x: f64::INFINITY,
+        y: f64::INFINITY,
+    };
+    let mut max = Coord {
+        x: f64::NEG_INFINITY,
+        y: f64::NEG_INFINITY,
+    };
+    for p in a.rings().chain(b.rings()).flat_map(|r| &r.0) {
+        min.x = min.x.min(p.x);
+        min.y = min.y.min(p.y);
+        max.x = max.x.max(p.x);
+        max.y = max.y.max(p.y);
+    }
+    (max.x - min.x).max(max.y - min.y) >= f64::from(1 << 29)
+}
+
+// i_overlay closes paths implicitly, geo explicitly.
+fn path(ring: &LineString) -> Vec<[f64; 2]> {
+    ring.0
+        .iter()
+        .take(ring.0.len().saturating_sub(1))
+        .map(|p| [p.x, p.y])
+        .collect()
+}
+
+fn overlay_op(
+    a: &impl BooleanOps<Scalar = f64>,
+    b: &impl BooleanOps<Scalar = f64>,
+    op: OpType,
+    fill: FillRule,
+) -> MultiPolygon<f64> {
+    if !wide_grid(a, b) {
+        return a.boolean_op_with_fill_rule(b, op, fill);
+    }
+    // Same backend, fill, and OGC options as geo, with i64 working
+    // coordinates.
+    let mut overlay = FloatOverlay::<[f64; 2], i64>::from_subj_and_clip_custom(
+        &a.rings().map(path).collect::<Vec<_>>(),
+        &b.rings().map(path).collect::<Vec<_>>(),
+        OverlayOptions::ogc(),
+        Default::default(),
+    );
+    polygons_from(overlay.overlay(op.into(), fill))
+}
+
+fn polygons_from(shapes: Vec<Vec<Vec<[f64; 2]>>>) -> MultiPolygon {
+    let polygons = shapes.into_iter().map(|shape| {
+        let mut rings = shape.into_iter().map(LineString::from);
+        Polygon::new(
+            rings.next().expect("overlay polygon has an exterior"),
+            rings.collect(),
+        )
+    });
+    MultiPolygon::new(polygons.collect())
 }
 
 fn union_fold(polygons: &[Polygon<f64>]) -> MultiPolygon<f64> {
     match polygons {
         [] => MultiPolygon::new(Vec::new()),
         [only] => MultiPolygon::new(vec![only.clone()]),
-        [a, b] => a.union_with_fill_rule(b, FillRule::NonZero),
+        [a, b] => union(a, b),
         _ => {
             let (left, right) = polygons.split_at(polygons.len() / 2);
-            union_fold(left).union_with_fill_rule(&union_fold(right), FillRule::NonZero)
+            union(&union_fold(left), &union_fold(right))
         }
     }
 }
@@ -298,7 +382,12 @@ fn snapped_region(g: &Contours) -> MultiPolygon<f64> {
         .into_iter()
         .map(|ring| Polygon::new(ring, vec![]))
         .collect();
-    shell.difference(&union_all(&cuts))
+    overlay_op(
+        &shell,
+        &union_all(&cuts),
+        OpType::Difference,
+        FillRule::EvenOdd,
+    )
 }
 
 /// None means the caller can use the existing DBU runs directly. Keep this
@@ -723,6 +812,43 @@ mod tests {
     }
 
     #[test]
+    fn distant_features_keep_a_single_database_unit() {
+        let bar = |x| vec![[x, 0], [x + 1, 0], [x + 1, 17], [x, 17]];
+        let a = vec![bar(-1_000_000_001)];
+        let b = vec![bar(1_000_000_000)];
+        let both = vec![a[0].clone(), b[0].clone()];
+        assert_eq!(rings_area(&union_rings(&both)), 34);
+        assert_eq!(rings_area(&combine(&a, &b, Op::Or)), 34);
+        assert_eq!(rings_area(&combine(&both, &a, Op::And)), 17);
+        assert_eq!(rings_area(&combine(&a, &b, Op::Not)), 17);
+        assert_eq!(rings_area(&combine(&a, &b, Op::Xor)), 34);
+    }
+
+    #[test]
+    fn buffering_distant_bars_keeps_a_one_unit_offset() {
+        let bar = |x| vec![[x, 0], [x + 7, 0], [x + 7, 17], [x, 17]];
+        let bars = [bar(-1_000_000_030), bar(1_000_000_000)];
+        for d in [1, -1] {
+            let actual = buffer(&bars, f64::from(d));
+            assert_eq!(actual.len(), 2);
+            for x in [-1_000_000_030, 1_000_000_000] {
+                let expected = [
+                    [x - d, -d],
+                    [x + 7 + d, -d],
+                    [x + 7 + d, 17 + d],
+                    [x - d, 17 + d],
+                ];
+                assert!(
+                    actual
+                        .iter()
+                        .any(|ring| ring.len() == 4 && expected.iter().all(|p| ring.contains(p))),
+                    "{actual:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn import_skips_only_proven_empty_retraces() {
         let boundary = |ring| Element::Boundary(boundary_of((1, 0), &ring));
         let mut cell = crate::Cell {
@@ -745,6 +871,14 @@ mod tests {
             };
             assert_eq!(b.geometry.twice_area().abs(), 50);
         }
+    }
+
+    #[test]
+    fn full_grid_winding_does_not_overflow() {
+        let lo = i32::MIN;
+        let hi = i32::MAX;
+        let boundary = vec![[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
+        assert_eq!(positive(&boundary), boundary);
     }
 
     #[test]

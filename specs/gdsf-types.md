@@ -41,7 +41,15 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. `combine` normalizes each ring operand with the same non-zero fill
+  this. In both interfaces the union fold, binary set operations and both
+  the initial merge and outline of a buffer select the working grid per
+  operation: below a joint span of 2²⁹ database units on both axes they use
+  geo's default engine; otherwise they use the same i_overlay backend with
+  i64 coordinates. The extra precision keeps a distant feature from
+  coarsening the grid enough to erase a one-unit edge. Grid winding uses
+  i128 accumulation. This does not change buffer distances or promise exact
+  rational intersection coordinates. `combine` normalizes each ring operand
+  with the same non-zero fill
   as `union_rings`, even for a single walk. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.
   Overlay and offset operate on polygons with interiors. The
