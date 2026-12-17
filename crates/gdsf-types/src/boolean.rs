@@ -57,7 +57,7 @@ pub fn cap_triangles(g: &Contours) -> Result<Vec<Ring>, &'static str> {
     Ok(triangles)
 }
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 mod spacing;
 pub use spacing::fix_spacing;
@@ -215,18 +215,20 @@ fn merge_impl(elements: &mut Vec<Element>, layer: Option<Layer>, keep_exact: boo
             .map(|&(key, indices)| merged_group(elements, key, indices, keep_exact))
             .collect()
     };
-    let mut replacements: BTreeMap<usize, Vec<Boundary>> = BTreeMap::new();
-    let mut removed: BTreeSet<usize> = BTreeSet::new();
+    let mut replacements: Vec<Option<Vec<Boundary>>> = vec![None; elements.len()];
+    let mut removed = vec![false; elements.len()];
     for (&(_, indices), boundaries) in groups.iter().zip(merged) {
-        replacements.insert(indices[0], boundaries);
-        removed.extend(&indices[1..]);
+        replacements[indices[0]] = Some(boundaries);
+        for &index in &indices[1..] {
+            removed[index] = true;
+        }
     }
     let mut result: Vec<Element> = Vec::with_capacity(elements.len());
     for (index, element) in std::mem::take(elements).into_iter().enumerate() {
-        if removed.contains(&index) {
+        if removed[index] {
             continue;
         }
-        match replacements.remove(&index) {
+        match replacements[index].take() {
             Some(boundaries) => result.extend(boundaries.into_iter().map(Element::Boundary)),
             None => result.push(element),
         }
