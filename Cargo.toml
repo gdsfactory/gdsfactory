@@ -48,6 +48,7 @@ members = [
     "crates/gdsf-netlist",
     "crates/gdsf-rdb",
     "crates/gdsf-materials",
+    "crates/gdsf-kernel",
 ]
 resolver = "2"
 

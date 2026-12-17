@@ -1,0 +1,129 @@
+# `gdsf-kernel` crate
+
+Path: `crates/gdsf-kernel`. Library name `gdsf_kernel`.
+
+An integer geometry kernel: planar value types, exact predicates, contour
+normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
+segment relations, and `i_overlay`-backed Boolean operations. It is a
+standalone leaf crate: no workspace crate depends on it, and its own dependency
+is `i_overlay` (9.3). All public geometry lives in `gdsf_kernel::geometry`.
+
+## Coordinate scalar and width feature
+
+`geometry::Scalar` is `i32` by default and `i64` when the `i64` Cargo feature
+is enabled. This is the only public scalar alias: there are no `Wide` or `Area`
+aliases, and widening for exact arithmetic is private. Cargo features are
+additive and unified, so enabling `i64` for one consumer changes `Scalar` for
+the whole build; one build has exactly one width.
+
+The shared arithmetic contract is `COORD_MIN..=COORD_MAX`, where
+`COORD_MIN = Scalar::MIN / 2` and `COORD_MAX = Scalar::MAX / 2` (i32 build:
+`-1_073_741_824..=1_073_741_823`; i64 build:
+`-4_611_686_018_427_387_904..=4_611_686_018_427_387_903`). Inside the contract
+a coordinate difference and the sum or difference of two products fit the next
+integer width; `orient2d` and the segment predicates use that widened type and
+are exact. `validate` rejects coordinates outside the contract. All other
+operations expect contract-compatible coordinates.
+
+## Value types
+
+- `Vec2 { x, y }` is both the point and the vector type. It has `new`,
+  `from_array`, `to_array`, `dot`, `cross` (both `i128`), and `length` (`f64`),
+  plus `Add`, `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar;
+  2]`/tuple conversions.
+- `Box { min, max }` is an inclusive axis-aligned box. `Box::EMPTY` is a box
+  with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
+  `overlaps`, `width`, `height` cover construction and queries. Its `Default`
+  is `EMPTY`.
+- `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`
+  and `length`.
+- `Contour(pub Vec<Vec2>)` is a boundary cycle. The closing edge from the last
+  vertex to the first is implicit. It has `new`, `from_points`, `points`,
+  `points_mut`, `len`, `is_empty`, `iter`, `edges`, `signed_area2`, `area`,
+  `perimeter`, `bounding_box`, `orientation` and `normalized`.
+- `Polygon { outer, holes }` is one outer contour plus a list of hole contours
+  (not a multipolygon). It has `new`, `contours` (outer then holes),
+  `signed_area2`, `area`, `perimeter`, `bounding_box` and `normalized`.
+
+`Contour::signed_area2` is the exact shoelace sum (twice the signed area) in
+`i128`: counter-clockwise positive, clockwise negative. The sum uses wrapping
+`i128` addition so partial sums cannot overflow on valid inputs. `area` is the
+unsigned area as `f64`; `perimeter` is the Euclidean boundary length as `f64`;
+`bounding_box` includes every vertex. `Polygon` subtracts hole magnitudes
+regardless of stored hole winding and follows the outer contour's sign; its
+perimeter adds the holes' perimeters.
+
+## Predicates and segment relations
+
+`orient2d(a, b, c) -> Orientation` returns `Clockwise`, `Collinear`, or
+`CounterClockwise` from the sign of the cross product. `is_collinear(a, b, c)`
+and `point_on_segment(point, edge)` are the accompanying predicates. There is
+no incircle predicate.
+
+`segments_relation(a, b) -> SegmentRelation` is exact for contract coordinates
+and returns:
+
+- `Disjoint` — no shared point;
+- `Touch(Vec2)` — one shared point (common endpoint or T-junction; the point is
+  a segment endpoint);
+- `Cross` — one point interior to both segments (the point is not returned
+  because it need not be integral);
+- `Overlap(Edge)` — a collinear positive-length interval, endpoints in
+  increasing lexicographic order.
+
+A zero-length edge is treated as a point and is `Touch` when that point is on
+the other segment.
+
+## Normalization and validation
+
+`Contour::normalized() -> Option<Contour>` removes a repeated closing point,
+consecutive duplicate vertices and collinear interior vertices, makes the ring
+counter-clockwise, rotates it to start at its lexicographically smallest
+vertex (smallest x, then y), and returns `None` when fewer than three vertices
+or zero area remain. `Polygon::normalized() -> Option<Polygon>` does the same
+for the outer contour (CCW) and every hole (CW), returning `None` if any
+contour collapses. Both return new values.
+
+`validate(&Polygon) -> Result<(), ValidationError>` checks, after that same
+cleanup: coordinates are in the contract; each contour is non-degenerate; no
+contour self-intersects or has adjacent overlap; every hole is strictly inside
+the outer contour and does not intersect it; holes are disjoint and not
+nested. Orientation is not an error. Repeated and collinear vertices are
+tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
+`SelfIntersection`, `HoleNotInsideOuter`, `HoleIntersectsOuter`,
+`HolesIntersect`, or `HoleInsideHole`, and implements `Display` and
+`std::error::Error`. `is_valid(&Polygon) -> bool` is the predicate form.
+
+## Point location
+
+`point_in_polygon(&Polygon, Vec2) -> PointLocation` returns `Inside`,
+`Outside`, or `Boundary`. A point inside a hole is `Outside`; a point on a
+hole or outer boundary is `Boundary`, and boundary wins. The ring test is an
+exact winding-number walk. `contains(&Polygon, Vec2) -> bool` is true for
+`Inside` and `Boundary`.
+
+## i_overlay integration
+
+`geometry::overlay` wraps `i_overlay` 9.3:
+
+- `to_int_shape(&Polygon) -> IntShape<Scalar>` keeps point order, orientation
+  and holes unchanged; `from_int_shape(IntShape<Scalar>) -> Polygon` takes the
+  first contour as outer and the rest as holes without validation.
+- `overlay(subject, clip, rule, fill_rule) -> Vec<Polygon>` and the
+  convenience functions `union`, `intersection`, `difference`, `xor` take
+  polygon slices. The enum `OverlayRule` is `Union`, `Intersection`,
+  `Difference`, `Xor`; `FillRule` is `EvenOdd`, `NonZero` (default),
+  `Positive`, `Negative`.
+- Before the engine call, every polygon is validated (panic with the
+  `ValidationError` message on failure) and normalized so outers are CCW and
+  holes CW. Output shapes are normalized before return. `i_overlay` types
+  appear only in the conversion signatures.
+
+## Tests
+
+`tests/geometry.rs` covers the public API: exact orientation at the contract
+limits, every segment relation, normalization, validation failures, measures
+(including holes and a contract-sized rectangle), point location, conversion
+round-trips, all four Boolean rules, holes with unnormalized winding, and the
+invalid-input panic. Run both widths with `cargo test -p gdsf-kernel` and
+`cargo test -p gdsf-kernel --features i64`.
