@@ -1620,8 +1620,15 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 `port_type`, `port_types`, or a primary `Section.port_types` when `domain=` is
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
-(`get_default_bend`) reads the cross-section's domain: an electrical one takes
-`wire_corner`. Wire corners resolve the default `metal_routing` by name
+(`get_default_bend`) answers what a project declared with `set_default_bend` for
+the port's domain, else reads the cross-section's domain: an electrical one
+takes `wire_corner`, any other `bend_euler`. A declaration is one call in one
+place, per domain - `set_default_bend("bend_fixed")` for optical,
+`set_default_bend("wire_corner", domain="electrical")` - and every router that
+places bends asks it, so a project changes the bend it routes with without
+touching a call site; `set_default_bend(None)` clears it, and an explicit `bend=`
+still wins. A declared value may be a cell factory, a name or spec, or a fixed
+cell, because a router reads only its two ports. Wire corners resolve the default `metal_routing` by name
 in the build's process only when needed. A complete layer/width pair
 needs no default; partial overrides, wire corners and taper helpers read
 the first designated core, not necessarily band zero. Straight metal
@@ -1945,7 +1952,11 @@ returns its routes as `Route`s (an end the polyline does not reach — caller
 waypoints that stop short of a port — becomes a
 virtual port with the port's profile, so the route is not recorded as joining
 it; a
-`None`/name `bend`/`straight` resolves to the project's `bend_euler`/`straight`, and
+`None`/name `bend` resolves through `get_default_bend(port_type, cross_section)` -
+what the project declared with `set_default_bend(bend, domain=...)` for the port's
+domain, then for `"unspecified"`, else gdsfactory's rule (`bend_euler`, or a wire
+corner for an electrical profile); `straight` resolves to the project's
+`straight`, and
 `waypoints` is the polyline itself, as gdsfactory's is); `bend` also accepts a
 2-tuple `(left_bend, right_bend)` of specs or built components (inferred
 `radius` uses a built bend's declared radius before the shared default), and for an asymmetric cross-section with a single bend

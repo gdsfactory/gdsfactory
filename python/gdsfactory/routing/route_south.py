@@ -120,6 +120,7 @@ def route_south(
         ```
     """
 
+    import gdsfactory as gf
     from gdsfactory._resolve import get_component
     from gdsfactory.pdk import get_cross_section
     from gdsfactory.port import _select_ports_optical_or_unspecified
@@ -164,19 +165,31 @@ def route_south(
     # The cross-section's domain decides, as gdsfactory's port type.
     port_type = port_type or xs.domain
     default_bend = get_default_bend(port_type, xs)
-    bend = bend or default_bend
-    try:
-        bend90 = get_component(bend, cross_section=cross_section, radius=10.0)
-    except TypeError:
-        # A bend without a `radius` (a wire corner) is built as-is; the
-        # port-type check below rejects it.
-        bend90 = get_component(bend, cross_section=cross_section)
-    validate_bend90(bend90, port_type, default_bend)
+    chosen: gt.ComponentSpecOrComponent = bend or default_bend
+    # `validate_bend90`'s hint names the default; a fixed cell or a factory
+    # reports its own name.
+    default_name = (
+        default_bend
+        if isinstance(default_bend, str)
+        else getattr(default_bend, "function_name", None)
+        or getattr(default_bend, "name", "")
+    )
+    if isinstance(chosen, gf.Component):
+        # A declared default may be a fixed cell rather than a factory.
+        bend90 = chosen
+    else:
+        try:
+            bend90 = get_component(chosen, cross_section=cross_section, radius=10.0)
+        except TypeError:
+            # A bend without a `radius` (a wire corner) is built as-is; the
+            # port-type check below rejects it.
+            bend90 = get_component(chosen, cross_section=cross_section)
+    validate_bend90(bend90, port_type, default_name)
     dy = abs(bend90.ysize)
 
     route_with_conn_params = partial(
         route_bundle,
-        bend=bend,
+        bend=chosen,
         straight=straight,
         cross_section=cross_section,
     )

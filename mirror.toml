@@ -8211,8 +8211,11 @@ note = "Ports grouped E/N/W/S, each sorted like gdsfactory9's."
 
 [names."gdsfactory.routing.utils.get_default_bend"]
 kind = "function"
-status = "fully-ported"
+status = "semi-ported"
 note = "The default bend for a Manhattan route, as gdsfactory9's."
+
+[names."gdsfactory.routing.utils.get_default_bend".type_divergence]
+return = "gdsfactory10 returns the bend itself (a cell factory, a name, a spec or a built cell) instead of a name"
 
 [names."gdsfactory.routing.utils.get_list_ports_angle"]
 kind = "function"

@@ -127,7 +127,7 @@ def add_fiber_single(
     loopback_spacing: float = 100.0,
     straight: ComponentSpec = "straight",
     mirror_grating_coupler: bool = False,
-    bend: Annotated[ComponentSpec, MirrorAdded] = "bend_euler",
+    bend: Annotated[ComponentSpec | None, MirrorAdded] = None,
     fanout_length: Annotated[float | None, MirrorAdded] = None,
     max_y0_optical: Annotated[float | None, MirrorAdded] = None,
     with_loopback_inside: Annotated[bool, MirrorAdded] = True,
@@ -176,7 +176,7 @@ def add_fiber_single(
         loopback_spacing: spacing between loopback and test structure.
         straight: straight spec.
         mirror_grating_coupler: if True, mirrors the grating coupler.
-        bend: [adds] for bends.
+        bend: [adds] for bends. Defaults to the project's routing default.
         fanout_length: [adds] target distance between gratings and the southmost component port. If None, automatically calculated.
         max_y0_optical: [adds] Maximum y coordinate at which the intermediate optical ports can be set. Usually fine to leave at None.
         with_loopback_inside: [adds] If True, the loopback is inside the component.

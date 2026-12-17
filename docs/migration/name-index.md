@@ -1424,7 +1424,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.routing.utils.RouteWarning` | class | fully ported | A routing warning (gdsfactory9's ``RouteWarning``). |
 | `gdsfactory.routing.utils.check_ports_have_equal_spacing` | function | fully ported | The port separation, raising unless it is constant, as gdsfactory9's. |
 | `gdsfactory.routing.utils.direction_ports_from_list_ports` | function | fully ported | Ports grouped E/N/W/S, each sorted like gdsfactory9's. |
-| `gdsfactory.routing.utils.get_default_bend` | function | fully ported | The default bend for a Manhattan route, as gdsfactory9's. |
+| `gdsfactory.routing.utils.get_default_bend` | function | semi-ported |  |
 | `gdsfactory.routing.utils.get_list_ports_angle` | function | fully ported | The shared orientation of a list of ports, as gdsfactory9's. |
 | `gdsfactory.routing.utils.validate_bend90` | function | fully ported | Raise unless a bend can be placed on a route, as gdsfactory9's. |
 | `gdsfactory.routing.validation.is_invalid_bundle_topology` | function | fully ported | Whether a bundle is topologically unroutable without crossings, as gdsfactory9's. |

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import contextvars
+from typing import TYPE_CHECKING, Annotated
 
 if TYPE_CHECKING:
     from typing import Sequence
 
     from gdsfactory._gdsf import CrossSection
-    from gdsfactory.typings import ComponentSpec, Port
+    from gdsfactory.typings import ComponentSpec, ComponentSpecOrComponent, Port
 
 
-from gdsfactory._migration import mirrors
+from gdsfactory._migration import MirrorTypeDivergence, mirrors
 
 __all__ = [
     "BendPortTypeError",
@@ -20,6 +21,7 @@ __all__ = [
     "direction_ports_from_list_ports",
     "get_default_bend",
     "get_list_ports_angle",
+    "set_default_bend",
     "validate_bend90",
 ]
 
@@ -111,19 +113,81 @@ def direction_ports_from_list_ports(
     return direction_ports
 
 
-@mirrors("gdsfactory.routing.utils.get_default_bend")
-def get_default_bend(port_type: str, cross_section: CrossSection) -> str:
-    """The default bend for a Manhattan route, as gdsfactory9's.
+#: The bends a project declared, by port domain, as an immutable set of pairs so a
+#: context never sees a dict mutated by another one.
+_DEFAULT_BENDS: contextvars.ContextVar[
+    tuple[tuple[str, ComponentSpecOrComponent], ...]
+] = contextvars.ContextVar("gdsf_default_bends", default=())
 
-    Re-modeled: the caller passes the cross-section's `domain`; an electrical route gets a square corner, a multi-band
-    cross-section the sections corner.
+
+def set_default_bend(
+    bend: ComponentSpecOrComponent | None, *, domain: str = "optical"
+) -> None:
+    """Declare the bend every router places for `domain`, when the caller names none.
+
+    One call, one place: `route_single`, `route_bundle`, `route_south`,
+    `route_fiber_array`, `add_fiber_array` and `add_fiber_single` all ask
+    `get_default_bend`, so a project changes the bend it routes with by setting
+    it once, usually in its PDK's import. A value may be a cell factory, a cell
+    name or spec, or a built `Component` - a router reads only its two ports.
+
+    Domains are independent, so declaring an optical bend leaves an electrical
+    route's wire corner alone. `bend=None` clears the declaration, and a name
+    under `domain="unspecified"` is the fallback for a domain that declares none.
+    An explicit `bend=` at a call site still wins.
 
     Args:
-        port_type: Port type string.
-        cross_section: Cross-section specification.
+        bend: the bend to use for `domain`, or `None` to clear it.
+        domain: the port domain this applies to: `"optical"` (default),
+            `"electrical"`, or `"unspecified"` for any undeclared domain.
+
+    Example:
+        ```gdsf
+        import gdsfactory as gf
+        from gdsfactory.routing.utils import set_default_bend
+
+        set_default_bend("bend_circular")            # every optical route
+        set_default_bend("wire_corner", domain="electrical")
+        set_default_bend(None)                       # back to the rule
+        ```
+    """
+    declared = dict(_DEFAULT_BENDS.get())
+    if bend is None:
+        declared.pop(domain, None)
+    else:
+        declared[domain] = bend
+    _DEFAULT_BENDS.set(tuple(declared.items()))
+
+
+@mirrors(
+    "gdsfactory.routing.utils.get_default_bend",
+    type_divergence={
+        "return": "gdsfactory10 returns the bend itself (a cell factory, a name, a spec or a built cell) instead of a name"
+    },
+)
+def get_default_bend(
+    port_type: str | None, cross_section: CrossSection | None
+) -> Annotated[
+    ComponentSpecOrComponent,
+    MirrorTypeDivergence(
+        "gdsfactory10 returns the bend itself (a cell factory, a name, a spec or a built cell) instead of a name"
+    ),
+]:
+    """The bend a router places when the caller names none, as gdsfactory9's.
+
+    What `set_default_bend` declared for the port's domain first, then for
+    `"unspecified"`; otherwise gdsfactory9's rule - an Euler bend for anything
+    but an electrical profile, a wire corner for an electrical one. The value may
+    be a cell factory, a cell name or spec, or a built `Component`: a router
+    reads only its two ports.
+
+    Args:
+        port_type: Port type string, or `None` when the route has no profile.
+        cross_section: Cross-section specification, or `None` when there is none
+            to inspect (the rule then needs only the domain).
 
     Returns:
-        Formatted string result.
+        The bend: a cell factory, a name or spec, or a built `Component`.
 
     Example:
         ```gdsf
@@ -133,6 +197,12 @@ def get_default_bend(port_type: str, cross_section: CrossSection) -> str:
         get_default_bend("optical", gf.cross_section.strip())
         ```
     """
+    declared = dict(_DEFAULT_BENDS.get())
+    for key in (port_type, "unspecified"):
+        if key is not None and key in declared:
+            return declared[key]
+    if cross_section is None:
+        return "wire_corner" if port_type == "electrical" else "bend_euler"
     if port_type != "electrical":
         return "bend_euler"
     return "wire_corner_sections" if len(cross_section.bands()) > 1 else "wire_corner"

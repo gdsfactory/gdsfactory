@@ -212,7 +212,7 @@ def route_fiber_array(
     ],
     pitch: float = 127.0,
     grating_coupler: ComponentSpecOrList = "grating_coupler_te",
-    bend: ComponentSpec = "bend_euler",
+    bend: ComponentSpec | None = None,
     straight: ComponentSpec = "straight",
     fanout_length: float | None = None,
     max_y0_optical: None = None,
@@ -372,14 +372,23 @@ def route_fiber_array(
     if radius is None:
         radius = getattr(xs, "radius", None) or 10.0
     # The profile decides when the caller does not, as gdsfactory's
-    # `route_fiber_array`: `get_default_bend(port_type, xs)` — a wire corner for
-    # an electrical route, an Euler bend otherwise.
+    # `route_fiber_array`, through `get_default_bend`: what the project declared
+    # with `set_default_bend`, else a wire corner for an electrical route and an
+    # Euler bend otherwise.
     #
     if bend is None:
         from .utils import get_default_bend
 
-        bend = get_default_bend(port_type, xs)
-    bend90 = _resolve_bend(bend, cross_section=xs, radius=radius)
+        # What the project declared, which may be a fixed cell, a factory or a
+        # name; `_route` below takes any of them.
+        declared: gt.ComponentSpecOrComponent = get_default_bend(port_type, xs)
+    else:
+        declared = bend
+    bend90 = (
+        declared
+        if isinstance(declared, gf.Component)
+        else _resolve_bend(declared, cross_section=xs, radius=radius)
+    )
     dy = bend90.ysize
     delta_gr_min = 2 * dy + 1
 
@@ -510,7 +519,7 @@ def route_fiber_array(
         to_route,
         gc_ports,
         cross_section=xs,
-        bend=bend,
+        bend=declared,
         straight=straight,
         radius=radius,
         start_straight_length=start_straight_length,
@@ -569,7 +578,7 @@ def route_fiber_array(
             port1,
             waypoints=waypoints_loopback,
             straight=straight,
-            bend=bend,
+            bend=declared,
             cross_section=xs,
             radius=loop_radius,
             auto_taper=False,

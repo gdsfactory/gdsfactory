@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -82,7 +82,7 @@ def _bend_radius(bend: _Bend | None) -> float | None:
 
 
 def _factory(
-    spec: gt.ComponentSpecOrComponent | None, default: str
+    spec: gt.ComponentSpecOrComponent | None, default: gt.ComponentSpecOrComponent
 ) -> gt.ComponentFactory | gf.Component:
     """A cell spec as its factory wrapper: a name resolved, or a wrapper itself.
 
@@ -136,6 +136,17 @@ def _factory(
     if spec is None or spec == "":
         # An omitted factory is an SDK choice, not a request to resolve
         # a short name. A project straight may not even accept the profile.
+        # `default` is a name, or whatever a project declared with
+        # `set_default_bend` (a factory, a spec or a built cell), used as given.
+        if isinstance(default, gf.Component):
+            return default
+        if callable(default):
+            return cast("gt.ComponentFactory", default)
+        if not isinstance(default, str):
+            raise TypeError(
+                "a routing default must be a cell name, a factory or a cell, "
+                f"got {default!r}"
+            )
         return getattr(gf.c, default)
     if not isinstance(spec, str):
         if getattr(spec, "cell_name", None) is None:
@@ -198,7 +209,8 @@ def _default_cells(
         profile = gf.get_cross_section(cross_section)
 
     def specialized(
-        spec: gt.ComponentSpecOrComponent | None, fallback: str
+        spec: gt.ComponentSpecOrComponent | None,
+        fallback: gt.ComponentSpecOrComponent,
     ) -> gt.ComponentFactory | gf.Component:
         factory = _factory(spec, fallback)
         if not callable(factory):
@@ -224,14 +236,12 @@ def _default_cells(
             kwargs["with_arc_floorplan"] = True
         return functools.partial(factory, **kwargs) if kwargs else factory
 
-    default_bend = (
-        get_default_bend(profile.domain, profile)
-        if profile is not None
-        else "bend_euler"
+    default_bend = get_default_bend(
+        profile.domain if profile is not None else None, profile
     )
     left = specialized(left_spec, default_bend)
     if right_spec is not None:
-        right = specialized(right_spec, "bend_euler")
+        right = specialized(right_spec, default_bend)
     elif (
         profile is not None
         and profile.is_asymmetric()
@@ -245,7 +255,10 @@ def _default_cells(
     return bend_out, specialized(straight, "straight")
 
 
-def _takes_radius(bend: _Bend | None) -> bool:
+def _takes_radius(
+    bend: _Bend | None,
+    cross_section: gf.cross_section.CrossSectionSpec | None = None,
+) -> bool:
     """Whether a route's bend is built at the route's radius.
 
     A built bend has a radius when its settings record one. A factory has one
@@ -256,11 +269,18 @@ def _takes_radius(bend: _Bend | None) -> bool:
     """
     if isinstance(bend, tuple):
         left, right = bend
-        return _takes_radius(left) or _takes_radius(right)
+        return _takes_radius(left, cross_section) or _takes_radius(right, cross_section)
     if isinstance(bend, gf.Component):
         return _declared_radius(bend) is not None
     try:
-        factory = _factory(bend, "bend_euler")
+        from .utils import get_default_bend
+
+        domain = (
+            gf.get_cross_section(cross_section).domain
+            if cross_section is not None
+            else None
+        )
+        factory = _factory(bend, get_default_bend(domain, cross_section))
         if not callable(factory):
             return False
     except (TypeError, ValueError):
@@ -291,7 +311,7 @@ def _require_bend_radius(
         _require_bend_radius(cross_section, radius, left)
         _require_bend_radius(cross_section, radius, right)
         return
-    if cross_section is None or not _takes_radius(bend):
+    if cross_section is None or not _takes_radius(bend, cross_section):
         return
     if isinstance(bend, functools.partial) and bend.keywords.get(
         "allow_min_radius_violation"
@@ -410,7 +430,11 @@ def _planning_radius(
         )
     from gdsfactory._routes import _accepts_radius, _bend_footprint
 
-    factory = _factory(bend, "bend_euler")
+    from .utils import get_default_bend
+
+    factory = _factory(
+        bend, get_default_bend(required, getattr(port, "cross_section", None))
+    )
     shaped = callable(factory) and _accepts_radius(factory)
     kwargs = {"radius": radius} if shaped else {}
     sample = gf.get_component(factory, **kwargs)

@@ -97,7 +97,7 @@ def add_fiber_array(
     pitch: Annotated[float, MirrorAdded] = 127.0,
     with_loopback: Annotated[bool, MirrorAdded] = True,
     fanout_length: Annotated[float | None, MirrorAdded] = None,
-    bend: Annotated[str, MirrorAdded] = "bend_euler",
+    bend: Annotated[str | None, MirrorAdded] = None,
     straight: Annotated[str, MirrorAdded] = "straight",
     excluded_ports: Annotated[Sequence[Port] | None, MirrorAdded] = None,
     max_y0_optical: Annotated[float | None, MirrorAdded] = None,
@@ -145,7 +145,7 @@ def add_fiber_array(
         pitch: [adds] in um.
         with_loopback: [adds] True, adds loopback structures.
         fanout_length: [adds] if None, automatic calculation of fanout length.
-        bend: [adds] bend spec.
+        bend: [adds] bend spec. Defaults to the project's routing default.
         straight: [adds] straight spec.
         excluded_ports: [adds] list of port names to exclude when adding gratings.
         max_y0_optical: [adds] Maximum y coordinate at which the intermediate optical ports can be set. Usually fine to leave at None.
