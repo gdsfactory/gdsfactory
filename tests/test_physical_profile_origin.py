@@ -88,8 +88,7 @@ def test_export_rejection_does_not_truncate(tmp_path: Path) -> None:
     c = gf.Component()
     c.add_port(
         "p",
-        width=0.501,
-        layer=(1, 0),
+        cross_section=gf.CrossSection("odd", [((1, 0), -0.25, 0.251)]),
         center=(0, 0),
         orientation=0,
         info={"note": "λ" * 20000},
@@ -120,7 +119,7 @@ def test_copied_aperture_edits_keep_other_bands() -> None:
         gf.Component().add_port("q", port=p, width=0.501, layer=(2, 1)),
     ):
         assert edited.cross_section.bands()[0] == xs.bands()[0]
-        assert edited.cross_section.bands()[1][1:] == pytest.approx((-0.15, 0.351))
+        assert edited.cross_section.core == ((2, 1), -0.151, 0.351)
         assert edited.layer == (2, 1)
         assert edited.cross_section.radius_min == 8
     both = gf.CrossSection("pair", xs.bands(), [0, 1], domain="optical")

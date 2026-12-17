@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.linalg import norm
 
+from gdsfactory import kdb
 from gdsfactory._gdsf import Port
 from gdsfactory._migration import mirrors
 
@@ -49,6 +50,8 @@ def parse_coordinate(c: Coordinate | Port | NDArray[np.float64]) -> Coordinate:
     """
     if isinstance(c, Port):
         return c.center
+    if isinstance(c, kdb.Point):
+        return c._gdsf_point_um()
     if np.array(c).size == 2:
         return tuple(c)
     raise ValueError(
@@ -146,9 +149,9 @@ def reflect_points(
         ```
     """
     original_shape = np.shape(points)
-    points = np.atleast_2d(points)
-    p1_array = np.asarray(p1)
-    p2_array = np.asarray(p2)
+    points = np.atleast_2d(kdb._points_um(points))
+    p1_array = np.asarray(kdb._point_um(p1))
+    p2_array = np.asarray(kdb._point_um(p2))
 
     line_vec = p2_array - p1_array
     line_vec_norm = norm(line_vec) ** 2
@@ -184,13 +187,14 @@ def rotate_points(
         rotate_points([[1.0, 0.0], [0.0, 1.0]], angle=90).round(3).tolist()
         ```
     """
+    points = kdb._points_um(points)
     if angle == 0:
         return points
     angle = angle * pi / 180
     ca = float(cos(angle))
     sa = float(sin(angle))
     sa_array = np.array((-sa, sa))
-    c0 = np.array(center)
+    c0 = np.array(kdb._point_um(center))
     if np.asarray(points).ndim == 2:
         return (points - c0) * ca + (points - c0)[:, ::-1] * sa_array + c0
     if np.asarray(points).ndim == 1:

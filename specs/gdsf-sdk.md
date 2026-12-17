@@ -492,7 +492,7 @@ Every op reads a component's geometry as its `Boundary` elements **plus its
 stroked `Path` elements**, so a `PATH`
 counts the same region KLayout's region engine reports.
 `gdsf_sdk::boolean::difference(a, b, layer1, layer2, layer)` subtracts `b`'s
-boundaries from `a`'s, per layer, over the `geo` crate; `union(component, layer)`
+boundaries from `a`'s, per layer, using `gdsf-types::boolean`; `union(component, layer)`
 unions every boundary per layer into merged regions, and `Component::merge`
 does the same in place. `difference`'s `layer1`/`layer2`
 select the operands' layers (`None` = all of `a`'s layers, or `b`'s same
@@ -508,7 +508,7 @@ boundaries, so a lone boundary keeps its exact bytes and place. Every boolean
 **operation** reads an operand as a region: an operand with more than one
 boundary is first unioned to its non-zero region, so `and`/`xor`/`not` do not
 let two overlapping boundaries in one operand cancel each other. A union uses
-`geo`'s **non-zero** fill rule, not its default even-odd one, which would
+the **non-zero** fill rule, not an even-odd one, which would
 cancel an overlap, and folds the boundaries in a **balanced tree** of pairwise
 unions rather than one overlay over the whole set: a foundry layer can hold
 hundreds of overlapping, self-intersecting boundaries, and the single overlay

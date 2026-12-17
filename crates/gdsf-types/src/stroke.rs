@@ -364,8 +364,7 @@ fn round_to_i32(value: f64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use geo::algorithm::bool_ops::BooleanOps;
-    use geo::{Area, Coord, LineString, MultiPolygon, Polygon};
+    use crate::boolean::{combine, Op};
 
     /// A path with the given end style and points, width `width` dbu.
     fn path(pathtype: i16, width: i32, points: &[[i32; 2]]) -> Path {
@@ -415,38 +414,14 @@ mod tests {
         bbox
     }
 
-    fn polygon(ring: &[[i32; 2]]) -> Polygon<f64> {
-        let mut coords: Vec<Coord<f64>> = ring
-            .iter()
-            .map(|point| Coord {
-                x: f64::from(point[0]),
-                y: f64::from(point[1]),
-            })
-            .collect();
-        if coords.len() > 1 && coords.first() != coords.last() {
-            coords.push(coords[0]);
-        }
-        Polygon::new(LineString::new(coords), Vec::new())
-    }
-
-    /// True when the symmetric difference of the stroked path and `expected` is
-    /// empty: the two cover the same region.
+    /// A stroked path and the reference must cover the same grid region.
     fn same_region(path: &Path, expected: &[[i32; 2]]) -> bool {
-        let actual = MultiPolygon::new(
-            path.stroked_boundaries()
-                .iter()
-                .map(|boundary| {
-                    let mut ring: Vec<[i32; 2]> =
-                        boundary.geometry.exterior().xy.as_chunks::<2>().0.to_vec();
-                    if ring.len() > 1 && ring.first() == ring.last() {
-                        ring.pop();
-                    }
-                    polygon(&ring)
-                })
-                .collect(),
-        );
-        let xor = actual.xor(&MultiPolygon::new(vec![polygon(expected)]));
-        xor.unsigned_area() < 1.0
+        let actual: Vec<_> = path
+            .stroked_boundaries()
+            .iter()
+            .map(|b| b.geometry.exterior().points().to_vec())
+            .collect();
+        combine(&actual, &[expected.to_vec()], Op::Xor).is_empty()
     }
 
     #[test]
