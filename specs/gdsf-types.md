@@ -68,7 +68,9 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   coalesced and disagree, the working vertex keeps the lower tie. This
   is not exact rational overlay. Grid operations omit snapped outlines
   with fewer than three vertices; a collapsed shell never promotes a hole.
-  On non-wasm builds `merge_elements` unions layer groups on Rayon once they
+  A union of three or more single-ring axis-aligned rectangles runs as one
+  non-zero i_overlay pass instead of a balanced fold. On non-wasm builds
+  `merge_elements` unions layer groups on Rayon once they
   hold at least 128 shapes, and the balanced `fold` joins its two halves once
   the slice has at least 64 shapes. Operand and output order are unchanged;
   smaller inputs and wasm stay serial.

@@ -55,7 +55,56 @@ fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShap
         .overlay(rule, FillRule::NonZero)
 }
 
+fn rectangle(shape: &IntShape<i64>) -> bool {
+    let [ring] = shape.as_slice() else {
+        return false;
+    };
+    if ring.len() != 4 {
+        return false;
+    }
+    let mut min_x = ring[0].x;
+    let mut max_x = ring[0].x;
+    let mut min_y = ring[0].y;
+    let mut max_y = ring[0].y;
+    for p in ring {
+        min_x = min_x.min(p.x);
+        max_x = max_x.max(p.x);
+        min_y = min_y.min(p.y);
+        max_y = max_y.max(p.y);
+    }
+    let mut corners = 0_u8;
+    for (i, p) in ring.iter().enumerate() {
+        let x = if p.x == min_x {
+            0
+        } else if p.x == max_x {
+            1
+        } else {
+            return false;
+        };
+        let y = if p.y == min_y {
+            0
+        } else if p.y == max_y {
+            1
+        } else {
+            return false;
+        };
+        let next = &ring[(i + 1) % 4];
+        if (p.x == next.x) == (p.y == next.y) {
+            return false;
+        }
+        let bit = 1_u8 << (x * 2 + y);
+        if corners & bit != 0 {
+            return false;
+        }
+        corners |= bit;
+    }
+    corners == 0b1111
+}
+
 pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+    if shapes.len() > 2 && shapes.iter().all(rectangle) {
+        return apply(shapes, &[], OverlayRule::Union);
+    }
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
 }
 
