@@ -56,9 +56,7 @@ def add_trenches(
     top = width_trench if top is None else top
     bot = width_trench if bot is None else bot
 
-    component = gf.get_component(component)
-
-    core = component
+    core = gf.get_component(component).copy()
     core.flatten()
     clad = gf.get_cell(bbox)(
         component=core, layer=layer_trench, top=top, bottom=bot, left=left, right=right

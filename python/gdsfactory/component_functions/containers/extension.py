@@ -2,12 +2,13 @@
 
 import math
 from collections.abc import Sequence
-from typing import TypedDict, Unpack
+from typing import Annotated, TypedDict, Unpack
 
 import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._migration import MirrorRemoved
 
 __all__ = ["ExtendPortsOptions", "extend_ports", "line", "move_polar_rad_copy"]
 
@@ -85,13 +86,18 @@ def extend_ports(
     cross_section: gf.cross_section.CrossSectionSpec | None = None,
     extension: gt.ComponentSpecOrComponent | None = None,
     port_names: Sequence[str] | None = None,
-    extension_port_names: list[str] | None = None,
+    extension_port_names: Annotated[
+        list[str] | None,
+        MirrorRemoved(
+            "Connect a custom extension and expose its contacts with add_port."
+        ),
+    ] = None,
     auto_taper: bool = True,
     centered: bool = False,
     allow_width_mismatch: bool = False,
     port1: str | None = None,
     port2: str | None = None,
-    port_type: str = "optical",
+    port_type: str | None = "optical",
     *,
     straight: gt.ComponentSpecOrComponent,
     **kwargs: Unpack[ExtendPortsOptions],
@@ -107,14 +113,14 @@ def extend_ports(
         cross_section: extension cross_section, defaults to port cross_section if port has no cross_section it creates one using width and layer.
         extension: function to extend ports (defaults to a straight).
         port_names: list of ports names to extend, if None it extends all ports.
-        extension_port_names: additional ports to expose from the placed extension.
-            Names must be unique across the resulting component.
+        extension_port_names: [removed] leave as None. To expose extra contacts,
+            connect an extension reference and use add_port on the parent.
         auto_taper: if True adds automatic tapers.
         centered: if True centers rectangle at (0, 0).
         allow_width_mismatch: allow width mismatches.
         port1: extension input port name.
         port2: extension output port name.
-        port_type: type of the ports to extend.
+        port_type: type of the ports to extend, or None for all ports.
 
     Keyword Args:
         layer: port GDS layer.
@@ -132,6 +138,13 @@ def extend_ports(
         width mismatches a port's; `centered` centres the copy on the origin.
     """
 
+    if extension_port_names is not None:
+        raise gf.MigrationError(
+            "extend_ports: extension_port_names was removed. Omit it to extend "
+            "device ports. For extra contacts, place the extension in a custom "
+            "component, connect it with ref.connect() and expose each contact "
+            "with c.add_port(name, port=ref[name], keep_mirror=True)."
+        )
     component = gf.get_component(component)
 
     import warnings
@@ -152,21 +165,12 @@ def extend_ports(
                 port.name for port in component.ports if port.port_type in accepted
             ]
     available = {port.name for port in component.ports}
-    names = []
+    names: set[str] = set()
     for name in port_names or []:
         if name not in available:
             warnings.warn(f"Port Name '{name}' not in {sorted(available)!r}")
         else:
-            names.append(name)
-
-    # Original names remain occupied even when their endpoints move.
-    # Each placement exposes the extra names literally; never silently
-    # overwrite a contact from an earlier placement.
-    extra_names = extension_port_names or []
-    for extra in extra_names:
-        if extra in available or len(names) > 1:
-            raise ValueError(f"duplicate output port name {extra!r}")
-        available.add(extra)
+            names.add(name)
 
     shared_extension = None
     if extension is not None:
@@ -177,8 +181,14 @@ def extend_ports(
 
     straight_cell = gf.get_cell(straight) if shared_extension is None else None
 
-    for name in names:
+    # A selection is not a permutation. Positional consumers must still
+    # see the source interface even if only its last port was extended.
+    for source in component.ports:
+        name = source.name
         port = cref[name]
+        if name not in names:
+            c.add_port(name, port=port, keep_mirror=True)
+            continue
         if shared_extension is not None:
             ext_component = shared_extension
         else:
@@ -192,25 +202,33 @@ def extend_ports(
             else:
                 port_xs = gf.get_cross_section(port_xs)
             ext_component = straight_cell(length=length, cross_section=port_xs)
-        for extra in extra_names:
-            if extra not in ext_component.ports:
-                raise ValueError(f"extension has no port named {extra!r}")
         ext_ports = list(ext_component.ports)
         ext_port_name = port1 or ext_ports[0].name
         ext_far_name = port2 or ext_ports[-1].name
-        ext_width = ext_component[ext_port_name].width
+        entrance = ext_component[ext_port_name]
         target = port
-        if auto_taper and not allow_width_mismatch and port.width != ext_width:
-            taper = gf.components.taper(width1=port.width, width2=ext_width)
-            tref = c << taper
-            tref.connect("o1", port)
-            target = tref["o2"]
+        if auto_taper and not allow_width_mismatch and port.width != entrance.width:
+            from gdsfactory.routing.auto_taper import add_auto_tapers
+
+            # Use the actual entrance, including an explicit extension's
+            # profile. A default strip taper cannot join two metal wires.
+            profile = entrance.cross_section
+            if profile is None:
+                profile = gf.rect(entrance.layer, entrance.width)
+            (target,) = add_auto_tapers(c, [port], profile)
+            if target.width != entrance.width:
+                raise ValueError(
+                    f"no matching width transition from {name!r} to {ext_port_name!r}"
+                )
         ext = c << ext_component
         ext.connect(ext_port_name, target, allow_width_mismatch=True)
-        c.add_port(name, port=ext[ext_far_name])
-        for extra in extra_names:
-            c.add_port(extra, port=ext[extra], keep_mirror=True)
-    for port in component.ports:
-        if port.name not in names:
-            c.add_port(port.name, port=cref[port.name])
+        far = ext[ext_far_name]
+        if shared_extension is None:
+            # The straight supplies the new position and circuit link, but its
+            # profile alone cannot encode a per-port domain override or which
+            # side of an asymmetric profile faces out at the original port.
+            c.add_port(name, port=far, domain=port.domain, mirror=port.mirror)
+            c.set_port_info(name, port.info)
+        else:
+            c.add_port(name, port=far, keep_mirror=True)
     return c

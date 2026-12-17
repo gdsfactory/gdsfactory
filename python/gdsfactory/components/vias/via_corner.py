@@ -41,6 +41,6 @@ def via_corner(
         cross_section=cross_section,
         vias=vias,
         layers_labels=layers_labels,
-        compass="compass",
+        compass=gf.c.compass,
         **kwargs,
     )

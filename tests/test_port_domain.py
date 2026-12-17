@@ -10,6 +10,7 @@ string `port_type` is a compatibility surface over the domain plus the port's
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 from typing import TypedDict, Unpack
 
 import gdsfactory as gf
@@ -155,12 +156,68 @@ def test_a_legacy_port_type_is_kept_in_info() -> None:
     assert placement.port_type == "placement"
 
 
+def test_explicit_port_type_and_domain_round_trip(tmp_path: Path) -> None:
+    c = gf.Component("sensor")
+    with pytest.warns(UserWarning, match="Port type test"):
+        c.add_port(
+            "probe",
+            center=(1, 2),
+            orientation=45,
+            width=0.8,
+            layer=(3, 1),
+            port_type="test",
+            domain="optical",
+            info={"label": "tip"},
+        )
+    probe = c["probe"]
+    assert (probe.domain, probe.port_type) == ("optical", "test")
+    for device in (
+        gf.import_gds(c.write_gds(tmp_path / "sensor.gds")),
+        gf.import_oas(c.write_oas(tmp_path / "sensor.oas")),
+    ):
+        port = device["probe"]
+        assert (port.domain, port.port_type) == ("optical", "test")
+        assert port.info["label"] == "tip"
+
+
+def test_free_port_keeps_explicit_type_but_not_a_stale_copy() -> None:
+    port = gf.Port(width=0.8, layer=(3, 1), port_type="test", domain="optical")
+    assert (port.domain, port.port_type) == ("optical", "test")
+    copied = gf.Port(port=port, domain="electrical")
+    assert (copied.domain, copied.port_type) == ("electrical", "electrical")
+
+
 def test_a_port_carries_info() -> None:
     xs = gf.get_cross_section("strip")
     c = _cell(xs, info={"mode": "te0"})
     assert c.ports["o1"].info["mode"] == "te0"
     c.set_port_info("o1", {"mode": "tm0"})
     assert c.ports["o1"].info["mode"] == "tm0"
+
+
+def test_port_info_directs_edits_to_the_owner() -> None:
+    import copy
+    import json
+
+    c = _cell(gf.get_cross_section("strip"), info={"modes": [{"name": "te0"}]})
+    info = c.ports["o1"].info
+    assert json.loads(json.dumps(info))["modes"] == [{"name": "te0"}]
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["mode"] = "tm0"
+    with pytest.raises(TypeError, match="set_port_info"):
+        info.update(mode="tm0")
+    with pytest.raises(TypeError, match="set_port_info"):
+        del info["modes"]
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["modes"].append({})
+    with pytest.raises(TypeError, match="set_port_info"):
+        info["modes"][0]["name"] = "tm0"
+
+    updated = copy.deepcopy(info)
+    updated["modes"][0]["name"] = "tm0"
+    c.set_port_info("o1", updated)
+    assert c.ports["o1"].info["modes"][0]["name"] == "tm0"
+    assert info["modes"][0]["name"] == "te0"
 
 
 def test_an_unknown_domain_is_refused() -> None:
