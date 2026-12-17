@@ -27,12 +27,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         name: "top".to_owned(),
         timestamps: [0; 12],
         elements: vec![Element::Boundary(Boundary {
-            exact: None,
             elflags: None,
             plex: None,
             layer: 1,
             datatype: 0,
-            xy: vec![0, 0, 20_000, 0, 20_000, 10_000, 0, 10_000, 0, 0],
+            geometry: vec![0, 0, 20_000, 0, 20_000, 10_000, 0, 10_000, 0, 0].into(),
             props: vec![],
         })],
         ports: vec![],

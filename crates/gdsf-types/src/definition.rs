@@ -162,6 +162,9 @@ impl ParamType {
 /// The reserved definition name of the built-in layer + width cross-section.
 pub const BUILTIN_CROSS_SECTION: &str = "gdsf.builtin.rect";
 
+/// A structure in a layout file, by file digest and original name.
+pub const BUILTIN_IMPORT_CELL: &str = "gdsf.builtin.import_cell";
+
 /// The reserved definition name of an inline (anonymous) cross-section carrying
 /// its full bands, core indices, bend radius, domain and name so a port on a
 /// non-factory profile round-trips losslessly without a store entry.
@@ -222,7 +225,7 @@ impl Reference {
         {
             let band = profile.bands[0];
             let width = band.width();
-            if band.min == -width / 2 && band.max == width / 2 {
+            if band.min == -width / 2 && band.max == width - width / 2 {
                 return Self::builtin(band.layer, band.datatype, width);
             }
         }
@@ -809,9 +812,9 @@ impl LayoutPortPlacement {
 pub struct PortSpec {
     /// Name, e.g. `o1`.
     pub name: String,
-    /// The cross-section this port sits on: a project factory,
-    /// or the built-in layer + width profile for a foreign port.
-    pub cross_section: Reference,
+    /// A realized contract or an explicit instruction to inherit at realization.
+    pub cross_section: crate::PortBinding,
+    pub attributes: crate::TerminalAttributes,
     /// Optional explicit pin, overriding the default symbol layout.
     #[serde(default, skip_serializing_if = "crate::circuit::omit_schematic")]
     pub placement: Option<PortPlacement>,
@@ -830,10 +833,11 @@ pub struct PortSpec {
 impl PortSpec {
     /// Constructs a port spec.
     #[must_use]
-    pub fn new(name: impl Into<String>, cross_section: Reference) -> Self {
+    pub fn new(name: impl Into<String>, cross_section: crate::PortBinding) -> Self {
         PortSpec {
             name: name.into(),
             cross_section,
+            attributes: Default::default(),
             placement: None,
             text_offset: None,
             layout: None,
@@ -880,12 +884,16 @@ impl PortSpec {
 /// realization.
 #[must_use]
 pub fn interface_from_ports(ports: &[Port]) -> Interface {
+    interface_on_grid(ports, crate::Units::default())
+}
+pub fn interface_on_grid(ports: &[Port], units: crate::Units) -> Interface {
     Interface::new(
         ports
             .iter()
             .map(|port| PortSpec {
                 name: port.name.clone(),
-                cross_section: port.cross_section.clone(),
+                cross_section: crate::PortBinding::on_grid(port, units),
+                attributes: crate::TerminalAttributes::of(port),
                 placement: None,
                 text_offset: None,
                 layout: None,
@@ -1165,7 +1173,8 @@ pub struct Provenance {
     pub params: Params,
     /// The definition's code hash at the time.
     pub code_hash: CodeHash,
-    /// The content keys of the cells this one depends on, at realization time.
+    /// Content keys of dependencies at realization time, including any
+    /// extra revision or external file keys projected from an artifact.
     pub dependencies: Vec<CellKey>,
     /// The process it was realized in.
     ///

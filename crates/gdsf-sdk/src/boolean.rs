@@ -11,8 +11,11 @@ use gdsf_types::Element;
 
 use crate::Component;
 
-pub(crate) use gdsf_types::boolean::{boundary_ring, open_ring};
 pub use gdsf_types::boolean::{buffer, combine, merge_elements, union_rings, Layer, Op, Ring};
+pub use gdsf_types::{
+    boolean::{buffer_polygons, combine_polygons, union_polygons},
+    Contours,
+};
 
 /// Rebakes every region on each of `layers` through the buffer: grown by
 /// `outward`, then by `inward`, in database units.
@@ -31,18 +34,18 @@ pub fn buffer_layers(
     replace: bool,
 ) {
     for &key in layers {
-        let rings = rings_by_layer(component, Some(key))
+        let rings = polygons_by_layer(component, Some(key))
             .remove(&key)
             .unwrap_or_default();
-        let mut buffered = buffer(&rings, outward);
+        let mut buffered = buffer_polygons(&rings, outward);
         if inward != 0.0 {
-            buffered = buffer(&buffered, inward);
+            buffered = buffer_polygons(&buffered, inward);
         }
         if replace {
             component.remove_layers(&[key]);
         }
         for ring in buffered {
-            component.add_polygon(key, &ring);
+            component.add_contours(key, ring);
         }
     }
 }
@@ -57,15 +60,22 @@ pub fn clip(component: &mut Component, min: [i32; 2], max: [i32; 2]) {
         [max[0], max[1]],
         [min[0], max[1]],
     ];
-    let layers: Vec<Layer> = rings_by_layer(component, None).into_keys().collect();
+    let clip_box = Contours::from(
+        box_ring
+            .into_iter()
+            .chain([min])
+            .flatten()
+            .collect::<Vec<_>>(),
+    );
+    let layers: Vec<Layer> = polygons_by_layer(component, None).into_keys().collect();
     for key in layers {
-        let rings = rings_by_layer(component, Some(key))
+        let rings = polygons_by_layer(component, Some(key))
             .remove(&key)
             .unwrap_or_default();
-        let clipped = combine(&rings, std::slice::from_ref(&box_ring), Op::And);
+        let clipped = combine_polygons(&rings, std::slice::from_ref(&clip_box), Op::And);
         component.remove_layers(&[key]);
         for ring in clipped {
-            component.add_polygon(key, &ring);
+            component.add_contours(key, ring);
         }
     }
 }
@@ -94,8 +104,8 @@ pub fn combine_components(
     layer2: Option<Layer>,
     layer: Option<Layer>,
 ) -> Component {
-    let a_rings = rings_by_layer(a, layer1);
-    let b_rings = rings_by_layer(b, layer2);
+    let a_rings = polygons_by_layer(a, layer1);
+    let b_rings = polygons_by_layer(b, layer2);
     let mut result = Component::new("boolean");
     let mut keys: Vec<Layer> = a_rings.keys().copied().collect();
     if matches!(op, Op::Or | Op::Xor) {
@@ -110,8 +120,8 @@ pub fn combine_components(
         let a_polys = a_rings.get(&key).unwrap_or(&empty);
         let b_key = layer2.unwrap_or(key);
         let b_polys = b_rings.get(&b_key).unwrap_or(&empty);
-        for ring in combine(a_polys, b_polys, op) {
-            result.add_polygon(layer.unwrap_or(key), &ring);
+        for ring in combine_polygons(a_polys, b_polys, op) {
+            result.add_contours(layer.unwrap_or(key), ring);
         }
     }
     result
@@ -123,16 +133,16 @@ pub fn combine_components(
 ///
 pub fn union(component: &Component, layer: Option<Layer>) -> Component {
     let mut result = Component::new("merge");
-    for (key, polygons) in &rings_by_layer(component, None) {
+    for (key, polygons) in &polygons_by_layer(component, None) {
         match layer {
             Some(only) if only != *key => {
                 for ring in polygons {
-                    result.add_polygon(*key, &open_ring(ring));
+                    result.add_contours(*key, ring.clone());
                 }
             }
             _ => {
-                for ring in union_rings(polygons) {
-                    result.add_polygon(*key, &ring);
+                for ring in union_polygons(polygons, false) {
+                    result.add_contours(*key, ring);
                 }
             }
         }
@@ -141,20 +151,23 @@ pub fn union(component: &Component, layer: Option<Layer>) -> Component {
 }
 
 /// The component's own boundaries, grouped by layer.
-/// `component`'s boundaries on `layer`, as rings (database units).
+/// `component`'s boundaries on `layer`, as grouped contours (database units).
 ///
 /// The read half of a region op: **pure**, so a caller can ask what a layer
 /// holds without anything being written (the internal deferred-decisions log entry 23).
 ///
 #[must_use]
-pub fn rings_on(component: &Component, layer: Layer) -> Vec<Ring> {
-    rings_by_layer(component, Some(layer))
+pub fn polygons_on(component: &Component, layer: Layer) -> Vec<Contours> {
+    polygons_by_layer(component, Some(layer))
         .remove(&layer)
         .unwrap_or_default()
 }
 
-fn rings_by_layer(component: &Component, layer: Option<Layer>) -> BTreeMap<Layer, Vec<Ring>> {
-    let mut map: BTreeMap<Layer, Vec<Ring>> = BTreeMap::new();
+fn polygons_by_layer(
+    component: &Component,
+    layer: Option<Layer>,
+) -> BTreeMap<Layer, Vec<Contours>> {
+    let mut map: BTreeMap<Layer, Vec<Contours>> = BTreeMap::new();
     for element in component.elements() {
         match element {
             Element::Boundary(boundary) => {
@@ -162,7 +175,7 @@ fn rings_by_layer(component: &Component, layer: Option<Layer>) -> BTreeMap<Layer
                 if layer.is_some_and(|only| only != key) {
                     continue;
                 }
-                map.entry(key).or_default().push(boundary_ring(boundary));
+                map.entry(key).or_default().push(boundary.geometry.clone());
             }
             // A `PATH` is geometry by its stroked width, not its centreline; the boolean sees the same region KLayout does.
             Element::Path(path) => {
@@ -171,7 +184,7 @@ fn rings_by_layer(component: &Component, layer: Option<Layer>) -> BTreeMap<Layer
                     continue;
                 }
                 for stroked in path.stroked_boundaries() {
-                    map.entry(key).or_default().push(boundary_ring(&stroked));
+                    map.entry(key).or_default().push(stroked.geometry);
                 }
             }
             _ => {}
@@ -188,21 +201,56 @@ mod tests {
         let mut total = 0i64;
         for element in component.elements() {
             if let Element::Boundary(boundary) = element {
-                let points: Vec<(i64, i64)> = boundary
-                    .xy
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|pair| (i64::from(pair[0]), i64::from(pair[1])))
-                    .collect();
-                let mut sum = 0i64;
-                for pair in points.windows(2) {
-                    sum += pair[0].0 * pair[1].1 - pair[1].0 * pair[0].1;
-                }
-                total += sum.abs() / 2;
+                total += (boundary.geometry.twice_area() / 2) as i64;
             }
         }
         total
+    }
+
+    #[test]
+    fn native_chain_does_not_project_until_the_point_list_query() {
+        use gdsf_types::boolean::{projection_count, walks};
+        let start = projection_count();
+        let layer = (1, 0);
+        let mut plate = Component::new("plate");
+        plate.add_rectangle(layer, [0, 0], [7000, 7000]);
+        let mut openings = Component::new("openings");
+        for x in [1000, 3000, 5000] {
+            for y in [1000, 3000, 5000] {
+                openings.add_rectangle(layer, [x, y], [x + 1000, y + 1000]);
+            }
+        }
+        let cell = difference(&plate, &openings, None, None, None).to_cell();
+        let bytes = gdsf_db::encode_cell(&cell);
+        let reopened = Component::from_cell(gdsf_db::decode_cell(cell.id, &bytes).unwrap());
+        let polygons = polygons_on(&reopened, layer);
+        assert_eq!(polygons.len(), 1);
+        let g = &polygons[0];
+        assert_eq!(g.hole_count(), 9);
+        assert_eq!(g.twice_area(), 80_000_000);
+        let perimeter: u32 = g
+            .real_edges()
+            .map(|(a, b)| a[0].abs_diff(b[0]) + a[1].abs_diff(b[1]))
+            .sum();
+        assert_eq!(perimeter, 64_000);
+        let mut placed = Component::new("placed");
+        placed.add_contours(layer, g.transform(|[x, y]| [7000. - x, y]));
+        buffer_layers(&mut placed, &[layer], 100., 0., true);
+        let merged = union(&placed, None);
+        let region = crate::fill::region(&merged, &[crate::fill::FillLayer { layer, keepout: 0 }]);
+        assert_eq!(region[0].hole_count(), 9);
+        assert_eq!(
+            crate::compare::xor_metrics(&placed, &merged, 0.001).xor_area,
+            0.
+        );
+        assert_eq!(projection_count(), start);
+        let walk = walks(g).unwrap();
+        assert_eq!(projection_count(), start + 1);
+        let length: u32 = walk[0]
+            .windows(2)
+            .map(|p| p[0][0].abs_diff(p[1][0]) + p[0][1].abs_diff(p[1][1]))
+            .sum();
+        assert_eq!(length, 82_000);
     }
 
     #[test]
@@ -260,7 +308,10 @@ mod tests {
         let Element::Boundary(boundary) = &elements[0] else {
             panic!("expected a boundary");
         };
-        assert_eq!(boundary.xy, vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0]);
+        assert_eq!(
+            boundary.geometry.exterior().xy,
+            vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0]
+        );
     }
 
     #[test]
@@ -271,7 +322,7 @@ mod tests {
         let mut a = Component::new("a");
         a.add_path((1, 0), 1000, &[[0, 0], [4000, 0]]);
         assert!(matches!(a.elements()[0], Element::Path(_)));
-        assert_eq!(rings_on(&a, (1, 0)).len(), 1);
+        assert_eq!(polygons_on(&a, (1, 0)).len(), 1);
         assert_eq!(area(&union(&a, None)), 4_000_000);
 
         // Equal to the hand-built boundary, as far as the boolean can tell.

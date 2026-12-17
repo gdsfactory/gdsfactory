@@ -412,8 +412,10 @@ def test_components_keep_explicit_profile_radii(
         radius_min=3.5,
     )
     c = factory(cross_section=xs)
-    assert c.ports[port].cross_section.base is _legacy(xs).base
-    assert c.ports[port].cross_section.radius == 7
+    # These attributes belong to the legacy wrapper, not a physical profile.
+    profile: object = c.ports[port].cross_section
+    assert getattr(profile, "base") is _legacy(xs).base
+    assert getattr(profile, "radius") == 7
 
 
 @pytest.mark.decided(

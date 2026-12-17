@@ -1,6 +1,6 @@
 //! Geometry predicates.
 
-use gdsf_types::{geometry, Bbox, Port, Reference};
+use gdsf_types::{geometry, Bbox, Port};
 
 const SQUARE: &[i32] = &[0, 0, 10, 0, 10, 10, 0, 10];
 
@@ -55,7 +55,7 @@ fn port_touch_uses_tolerance() {
         position: [0, 0],
         exact: None,
         angle: 0.0,
-        cross_section: Reference::builtin(1, 0, 0),
+        cross_section: gdsf_types::Profile::rectangle(1, 0, 0),
         domain: Default::default(),
         info: Default::default(),
         mirror: false,

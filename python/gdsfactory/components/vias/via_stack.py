@@ -76,7 +76,7 @@ def via_stack(
         slot_horizontal=slot_horizontal,
         slot_vertical=slot_vertical,
         port_orientations=port_orientations,
-        compass="compass",
+        compass=gf.c.compass,
     )
 
 
@@ -87,7 +87,7 @@ def via_stack_m1_m3(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_m1_m3(size=size, compass="compass")
+    return cf.via_stack_m1_m3(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -97,7 +97,7 @@ def via_stack_m1_mtop(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_m1_mtop(size=size, compass="compass")
+    return cf.via_stack_m1_mtop(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -107,7 +107,7 @@ def via_stack_m2_m3(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_m2_m3(size=size, compass="compass")
+    return cf.via_stack_m2_m3(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -117,7 +117,7 @@ def via_stack_heater_m2(size: tuple[float, float] = (11.0, 11.0)) -> gf.Componen
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_m2(size=size, compass="compass")
+    return cf.via_stack_heater_m2(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -127,7 +127,7 @@ def via_stack_heater_mtop(size: tuple[float, float] = (11.0, 11.0)) -> gf.Compon
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_mtop(size=size, compass="compass")
+    return cf.via_stack_heater_mtop(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -137,7 +137,7 @@ def via_stack_heater_m3(size: tuple[float, float] = (11.0, 11.0)) -> gf.Componen
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_m3(size=size, compass="compass")
+    return cf.via_stack_heater_m3(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -149,7 +149,7 @@ def via_stack_heater_mtop_mini(
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_mtop_mini(size=size, compass="compass")
+    return cf.via_stack_heater_mtop_mini(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -159,7 +159,7 @@ def via_stack_slab_m1(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_slab_m1(size=size, compass="compass")
+    return cf.via_stack_slab_m1(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -169,7 +169,7 @@ def via_stack_slab_m2(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_slab_m2(size=size, compass="compass")
+    return cf.via_stack_slab_m2(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -179,7 +179,7 @@ def via_stack_slab_m3(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_slab_m3(size=size, compass="compass")
+    return cf.via_stack_slab_m3(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -189,7 +189,7 @@ def via_stack_npp_m1(size: tuple[float, float] = (11.0, 11.0)) -> gf.Component:
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_npp_m1(size=size, compass="compass")
+    return cf.via_stack_npp_m1(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -199,7 +199,7 @@ def via_stack_slab_npp_m3(size: tuple[float, float] = (11.0, 11.0)) -> gf.Compon
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_slab_npp_m3(size=size, compass="compass")
+    return cf.via_stack_slab_npp_m3(size=size, compass=gf.c.compass)
 
 
 @gf.cell
@@ -212,7 +212,7 @@ def via_stack_heater_meander_doped(
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_meander_doped(size=size, compass="compass", via="via")
+    return cf.via_stack_heater_meander_doped(size=size, compass=gf.c.compass, via="via")
 
 
 @gf.cell
@@ -223,7 +223,7 @@ def via_stack_heater_ring_pn(size: tuple[float, float] = (0.5, 0.5)) -> gf.Compo
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_heater_ring_pn(size=size, compass="compass", via="via")
+    return cf.via_stack_heater_ring_pn(size=size, compass=gf.c.compass, via="via")
 
 
 @gf.cell
@@ -236,7 +236,7 @@ def via_stack_slab_m1_horizontal(
     Args:
         size: size in x and y.
     """
-    return cf.via_stack_slab_m1_horizontal(size=size, compass="compass", via="via")
+    return cf.via_stack_slab_m1_horizontal(size=size, compass=gf.c.compass, via="via")
 
 
 @gf.cell

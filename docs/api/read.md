@@ -376,7 +376,7 @@ import_gds("imported.gds").plot()
 def import_gds_multiple_top_cells(gdspath: str | Path, cellnames: list[str] | None = None, post_process: PostProcesses | None = None, rename_duplicated_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False, skip_new_cells: Annotated[bool, MirrorRemoved(_NO_CONFLICT)] = False) -> dict[str, Component]
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:153`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L153)*
+*Source: [`python/gdsfactory/read/import_gds.py:159`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L159)*
 
 Every top cell in a GDS file, as `{name: cell}`, as gdsfactory9's.
 
@@ -408,7 +408,7 @@ list(import_gds_multiple_top_cells("multi.gds").keys())
 def import_gds_with_conflicts(gdspath: str | Path, cellname: str | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/read/import_gds.py:211`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L211)*
+*Source: [`python/gdsfactory/read/import_gds.py:217`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/import_gds.py#L217)*
 
 Read a layout file, as gdsfactory9's ``import_gds_with_conflicts``.
 

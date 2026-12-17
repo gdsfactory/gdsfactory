@@ -2,7 +2,8 @@
 //! rounds or cuts the ends of acute slots and can erase legal tips. Instead
 //! fill the span of each facing pair that is actually too close.
 
-use super::{from_multi, to_multi, union_all, Ring};
+use super::{material, operand, union_all};
+use crate::Contours;
 use geo::orient::Direction;
 use geo::{BooleanOps, ConvexHull, Coord, Line, MultiPoint, MultiPolygon, Orient, Point, Polygon};
 use rstar::{primitives::GeomWithData, RTree, AABB};
@@ -10,16 +11,18 @@ use rstar::{primitives::GeomWithData, RTree, AABB};
 /// Fill opposing boundary spans less than `minimum` database units apart.
 /// Check again on the output grid: a patch can introduce a new nearby edge.
 /// Do not return a partial repair when a grid-scale violation persists.
-pub fn fix_spacing(rings: &[Ring], minimum: f64) -> Result<Vec<Ring>, &'static str> {
+///
+/// Returns the input unchanged when it has no violation.
+pub fn fix_spacing(polys: &[Contours], minimum: f64) -> Result<Vec<Contours>, &'static str> {
     if !minimum.is_finite() || minimum < 0.0 {
         return Err("min_space must be finite and non-negative");
     }
-    let mut result = rings.to_vec();
+    let mut result = polys.to_vec();
     const MAX_PATCHES: usize = 16;
     for pass in 0..=MAX_PATCHES {
-        // Recover holes (and discard serialization bridges) before looking
-        // for edges. Material is on the left of every oriented contour.
-        let region = union_all(&to_multi(&result).0).orient(Direction::Default);
+        // Merge into polygons with real interiors before looking for
+        // edges. Material is on the left of every oriented contour.
+        let region = operand(&result, false).orient(Direction::Default);
         let patches = gaps(&region, minimum);
         if patches.is_empty() {
             return Ok(result);
@@ -27,7 +30,8 @@ pub fn fix_spacing(rings: &[Ring], minimum: f64) -> Result<Vec<Ring>, &'static s
         if pass == MAX_PATCHES {
             break;
         }
-        let next = from_multi(region.union(&union_all(&patches)));
+        // Snap to the database grid before the next check.
+        let next = material(region.union(&union_all(&patches)), false);
         if next == result {
             break;
         }
@@ -179,16 +183,25 @@ mod tests {
 
     #[test]
     fn staggered_rectangles() {
-        let rect = |x, y, u, v| vec![[x, y], [u, y], [u, v], [x, v]];
-        let rings = vec![
+        let rect =
+            |x: i32, y: i32, u: i32, v: i32| Contours::from(vec![x, y, u, y, u, v, x, v, x, y]);
+        let polys = vec![
             rect(0, 0, 5000, 1000),
             rect(0, 2100, 4000, 3500),
             rect(3000, 1700, 8000, 5000),
         ];
-        let repaired = fix_spacing(&rings, 1000.).unwrap();
+        let repaired = fix_spacing(&polys, 1000.).unwrap();
+        assert_eq!(repaired.len(), 1);
+        assert_eq!(repaired[0].hole_count(), 0);
+        let mut points = repaired[0].exterior().points().to_vec();
+        if points.first() == points.last() {
+            points.pop();
+        }
+        let start = points.iter().position(|p| *p == [0, 1000]).unwrap();
+        points.rotate_left(start);
         assert_eq!(
-            repaired,
-            vec![vec![
+            points,
+            vec![
                 [0, 1000],
                 [0, 0],
                 [5000, 0],
@@ -201,7 +214,7 @@ mod tests {
                 [0, 2100],
                 [3000, 2100],
                 [3000, 1000]
-            ]]
+            ]
         );
     }
 }
