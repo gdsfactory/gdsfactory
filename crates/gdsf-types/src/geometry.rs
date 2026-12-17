@@ -55,15 +55,21 @@ pub fn polygons_overlap(a: &[i32], b: &[i32]) -> bool {
 #[must_use]
 pub fn point_in_polygon(point: [i32; 2], polygon: &[i32]) -> bool {
     let poly = polygon.as_chunks::<2>().0;
-    if poly.len() < 3 {
+    let n = poly.len();
+    if n < 3 {
         return false;
     }
     let p = [i64::from(point[0]), i64::from(point[1])];
-    let first = poly[0];
-    let mut a = [i64::from(first[0]), i64::from(first[1])];
     let mut inside = false;
-    for chunk in poly[1..].iter().chain(std::iter::once(&first)) {
-        let b = [i64::from(chunk[0]), i64::from(chunk[1])];
+    let mut process_edge = |a: [i32; 2], b: [i32; 2]| -> bool {
+        // Debug builds keep orient on every edge so debug overflow behavior is unchanged.
+        if cfg!(not(debug_assertions))
+            && ((a[1] > point[1] && b[1] > point[1]) || (a[1] < point[1] && b[1] < point[1]))
+        {
+            return false;
+        }
+        let a = [i64::from(a[0]), i64::from(a[1])];
+        let b = [i64::from(b[0]), i64::from(b[1])];
         // On-boundary counts as inside.
         if orient(a, b, p) == 0 && on_segment(a, b, p) {
             return true;
@@ -75,7 +81,59 @@ pub fn point_in_polygon(point: [i32; 2], polygon: &[i32]) -> bool {
                 inside = !inside;
             }
         }
-        a = b;
+        false
+    };
+    let mut i = 0;
+    while i + 8 <= n {
+        let wrap = i + 8 == n;
+        #[cfg(not(debug_assertions))]
+        {
+            let py = point[1];
+            let mut above = true;
+            let mut below = true;
+            let end = if wrap { n } else { i + 9 };
+            for v in &poly[i..end] {
+                let y = v[1];
+                above &= y > py;
+                below &= y < py;
+            }
+            if wrap {
+                let y = poly[0][1];
+                above &= y > py;
+                below &= y < py;
+            }
+            if above || below {
+                i += 8;
+                continue;
+            }
+        }
+        if wrap {
+            for k in i..n - 1 {
+                if process_edge(poly[k], poly[k + 1]) {
+                    return true;
+                }
+            }
+            if process_edge(poly[n - 1], poly[0]) {
+                return true;
+            }
+        } else {
+            for k in i..i + 8 {
+                if process_edge(poly[k], poly[k + 1]) {
+                    return true;
+                }
+            }
+        }
+        i += 8;
+    }
+    if i < n {
+        for k in i..n - 1 {
+            if process_edge(poly[k], poly[k + 1]) {
+                return true;
+            }
+        }
+        if process_edge(poly[n - 1], poly[0]) {
+            return true;
+        }
     }
     inside
 }
