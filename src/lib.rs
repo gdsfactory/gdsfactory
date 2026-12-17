@@ -1090,10 +1090,9 @@ impl Component {
 
     /// gdsfactory's `Component.offset`: grow (`distance` > 0, microns) or
     /// shrink (`distance` < 0) the regions on `layer`, rebaking the layer to
-    /// one region set. The joins are `geo`'s default
-    /// **rounded** ones, so the polygon set differs from gdsfactory's KLayout
-    /// region by slivers; gdsfactory's `corner_mode` is not honored and warns
-    /// when a caller asks for one.
+    /// one region set. The joins are **limited miters**. Acute corners can
+    /// differ from gdsfactory9 by slivers. A non-default `corner_mode` warns
+    /// and still uses the same join.
     ///
     #[pyo3(signature = (layer, distance, flatten = false, corner_mode = 2, recursive = false))]
     fn offset(
@@ -7956,24 +7955,19 @@ fn extract_param_none(value: &Bound<'_, PyAny>) -> PyResult<()> {
     }
 }
 
-/// Resolve a layer name or `(layer, datatype)` pair, through the PDK for a
-/// name.
-/// Warns that `corner_mode` is not honored: gdsfactory10 buffers with `geo`'s rounded
-/// joins, so a caller asking for another corner silently got
-/// the round one unless it is told.
-///
+/// Only the default limited miter is implemented.
 fn warn_ignored_corner_mode(py: Python<'_>, corner_mode: u8) -> PyResult<()> {
     if corner_mode == 2 {
         return Ok(());
     }
     let message = format!(
-        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with geo's rounded \
-         joins, the round corner"
+        "corner_mode={corner_mode} is not honored: gdsfactory10 offsets with limited miter joins"
     );
     py.import("warnings")?.call_method1("warn", (message,))?;
     Ok(())
 }
 
+/// Resolve a layer name through the PDK, or take a literal (layer, datatype).
 fn resolve_layer(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<(i16, i16)> {
     if let Ok(pair) = value.extract::<(i16, i16)>() {
         return Ok(pair);

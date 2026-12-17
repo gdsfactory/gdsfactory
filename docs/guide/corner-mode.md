@@ -9,18 +9,18 @@ acute angle. gdsfactory9 exposes the choice as `CornerMode` (`diamond_limit`,
 argument on `Component.offset` and `Component.over_under`.
 
 gdsfactory10 carries the same enum (`gf.typings.CornerMode`) and accepts the same
-argument, so gdsfactory9 code runs. But gdsfactory10's offset is `geo`'s buffer, whose
-joins are **rounded**: it does not implement five distinct corner geometries.
+argument, so gdsfactory9 code runs. But gdsfactory10 uses i_overlay's
+**limited miter** join: it does not implement five distinct corner geometries.
 Only the default, `square_limit` (`2`), is accepted silently. Asking for any
-other mode is **not honored** — gdsfactory10 warns and still offsets with the round
-corner.
+other mode is **not honored** — gdsfactory10 warns and still offsets with a miter
+limited at 60°.
 The mode is a compatibility argument, not a switch.
 
 What the modes were really used for was repairing design rules: a
 positive-then-negative offset welds gaps narrower than the minimum spacing, and a
 negative-then-positive one removes features narrower than the minimum width.
 gdsfactory10 names those two repairs directly as `fix_spacing` and `fix_width` — the same
-`geo` buffer, but an explicit contract. This page shows the offset family, the
+offset operation, but an explicit contract. This page shows the offset family, the
 corner modes gdsfactory10 accepts and does not, and the named repairs.
 
 The blocks below run in your browser: each one is executed by CPython in
@@ -133,7 +133,7 @@ from gdsfactory.typings import CornerMode
 ```
 
 The default `square_limit` is accepted without complaint. Any other mode warns
-that it is not honored, and gdsfactory10 offsets with the round corner regardless:
+that it is not honored, and gdsfactory10 offsets with the same miter regardless:
 
 ```gdsf
 import warnings

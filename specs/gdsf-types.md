@@ -41,14 +41,25 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. In both interfaces the union fold, binary set operations and both
-  the initial merge and outline of a buffer select the working grid per
-  operation: below a joint span of 2²⁹ database units on both axes they use
-  geo's default engine; otherwise they use the same i_overlay backend with
-  i64 coordinates. The extra precision keeps a distant feature from
-  coarsening the grid enough to erase a one-unit edge. Grid winding uses
-  i128 accumulation. This does not change buffer distances or promise exact
-  rational intersection coordinates. `combine` normalizes each ring operand
+  this. Both grid interfaces feed integer paths
+  directly to i_overlay. Each i32 DBU has 30 fractional working bits in
+  i64, independent of layer extent. The balanced non-zero union fold and
+  final overlay share that scale; grid winding uses i128. Computed cuts
+  round once to the nearest DBU, exact halves toward the lower coordinate
+  on either axis, including below zero. At a working-grid half, a lazy
+  edge index lets us check the original segments with i128 determinants
+  to distinguish a near miss from a tie. If distinct intersections have
+  coalesced and disagree, the working vertex keeps the lower tie. This
+  is not exact rational overlay. Grid operations omit snapped outlines
+  with fewer than three vertices; a collapsed shell never promotes a hole.
+  Authored coordinates, fractional unions before placement and miter
+  offsets retain their own rounding. Unrounded
+  unions and outlines use the floating interface with an i64 working grid.
+  Authored contours are checked before snapping, not normalized by union:
+  adaptive orientation detects crossings and backtracking, and holes
+  must be strictly inside the shell and mutually disjoint. Spatial indexes
+  bound the candidate searches for long rings and perforated plates.
+  `combine` normalizes each ring operand
   with the same non-zero fill
   as `union_rings`, even for a single walk. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.

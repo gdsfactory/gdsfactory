@@ -283,12 +283,12 @@ converts microns to database units and back, and holds no geometry logic:
   `distance` is microns, `offset` grows (or shrinks, negative) the layer's
   regions and rebakes them to one region set, and `over_under` is the
   morphological closing (grow, then shrink) that welds a sub-`2·distance` gap
-  and drops a sub-`distance` feature. The joins are `geo`'s rounded ones;
+  and drops a sub-`distance` feature. The joins are limited miters (60° cutoff);
   gdsfactory's `corner_mode` is not honored and **warns** when a caller asks for
   a corner other than the default, and the polygon set differs from
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
   `fix_spacing(layer, min_space)` repair narrow features and gaps with the same
-  `geo` buffer — a morphological opening and closing — and `trim(left, bottom,
+  outline operation — a morphological opening and closing — and `trim(left, bottom,
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
   **references** over the region the `(layer, keepout)` pairs define, minus the
