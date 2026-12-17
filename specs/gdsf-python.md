@@ -1609,6 +1609,9 @@ record for the owning library with individual fingerprints for layers, stack,
 views, materials, material library, constants, routing strategies and policy.
 Entries are visible while staged and published with the build. The identity
 covers the full binding; equal structures share storage across revisions.
+Policy keys encode native layer values as physical pairs. Layer-level bias
+and z-dependent bias use the same floating-point fields on construction and
+reload so integer inputs do not change the process fingerprint on reopen.
 
 #### A project's tech
 
@@ -2655,7 +2658,9 @@ including the initializer participate. A direct re-export retains the original
 owner. Nearest declarations terminate traversal. Without one, follow reachable
 imports transitively, deduplicate owners, report competing paths and use
 `gdsfactory` only if none is reachable. Only the selected module is imported
-for its value. Errors are not fallback signals.
+for its value. Before its first import the finder caches are invalidated so
+an already imported package can acquire a new declaration within one
+directory timestamp tick. Errors are not retried or treated as fallback signals.
 
 - Store paths are `<project>/.gdsf/stores/<owner>/`. Factory decorators
   register metadata without opening a store. Sessions are pooled by path.

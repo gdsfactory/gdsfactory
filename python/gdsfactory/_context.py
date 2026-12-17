@@ -267,6 +267,11 @@ def _resolve(module: str | None, *, required: bool = False) -> _Selection:
     owner, declaration = resolved
     if owner == "gdsfactory":
         return _generic()
+    if declaration not in sys.modules:
+        # Static discovery can see a new file before FileFinder's cached
+        # directory timestamp changes. Refresh before executing it, not on
+        # failure: an exception inside the declaration must never be retried.
+        importlib.invalidate_caches()
     namespace = importlib.import_module(declaration)
     # A declaration need not contain a factory. Track its source as well so
     # a long-lived host refreshes it (and its imports) on the next realization.
@@ -417,6 +422,8 @@ def _process_data(value: object) -> object:
     """
     import dataclasses
 
+    if isinstance(value, _gdsf.LayerValue):
+        return [value[0], value[1]]
     to_dict = getattr(value, "to_dict", None)
     if callable(to_dict):
         return _process_data(to_dict())

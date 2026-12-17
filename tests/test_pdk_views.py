@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib
 import itertools
+import os
 import pathlib
 import sys
 import tempfile
@@ -111,9 +112,12 @@ def test_a_leaf_resolves_and_a_qualified_name_resolves_alike() -> None:
     store_in(tmp)
     module = declare(tmp)
     folder = pathlib.Path(tmp) / module
+    # Simulate writing the declaration within a directory timestamp tick.
+    before = folder.stat()
     (folder / "tech.py").write_text(
         "from gdsfactory.gpdk import TECH as BASE\nTECH = BASE.copy()"
     )
+    os.utime(folder, ns=(before.st_atime_ns, before.st_mtime_ns))
     with gf.build(library=module):
         by_leaf = gf.get_cell("probe")
         assert by_leaf is gf.get_cell(qualified(module, "probe"))

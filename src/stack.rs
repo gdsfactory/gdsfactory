@@ -390,6 +390,13 @@ impl LayerLevel {
                     "mesh_order" => level.mesh_order = value.extract()?,
                     "sidewall_angle" => level.sidewall_angle = value.extract()?,
                     "width_to_z" => level.width_to_z = value.extract()?,
+                    // Match the numeric types read by CoreStack::from_json. If
+                    // left in extra, integer inputs change the process hash on reload.
+                    "z_to_bias" => level.z_to_bias = value.extract()?,
+                    "bias" => {
+                        level.bias = serde_json::from_value(json_value(&value)?)
+                            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+                    }
                     "material" => level.material = Some(value.extract()?),
                     "background" => level.background = value.extract()?,
                     "background_exclude_layers" => {

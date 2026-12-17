@@ -8,6 +8,27 @@ import pytest
 from gdsfactory.technology import LayerMap
 
 
+def test_native_policy_and_stack_have_stable_process_bytes() -> None:
+    from gdsfactory._context import _process_entries, _restore_technology
+    from gdsfactory.technology import LayerLevel, LayerStack
+
+    layers = gf.gpdk.LAYER
+    tech = gf.gpdk.TECH.copy(
+        layer_transitions={layers.WG: "width", (layers.WG, layers.M3): "via"},
+        layer_stack=LayerStack(
+            layers={
+                "core": LayerLevel(layer="WG", bias=(1, 2), z_to_bias=([0, 1], [0, -1]))
+            }
+        ),
+    )
+    entries = dict(_process_entries(tech))
+    restored = _restore_technology(entries)
+    assert restored.layer_transitions == tech.layer_transitions
+    assert dict(_process_entries(restored)) == entries
+    generic = dict(_process_entries(gf.gpdk.TECH))
+    assert dict(_process_entries(_restore_technology(generic))) == generic
+
+
 def test_technology_is_an_independent_value() -> None:
     constants = {"pitch": 2.0}
     layers = LayerMap("blue", WG=(31, 0))
