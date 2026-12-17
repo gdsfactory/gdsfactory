@@ -2201,13 +2201,14 @@ dropped whole; otherwise the halo is cut out of them. Without `flatten`, the
 shapes of child cells are kept. `get_polygons` drops `smooth` with a
 `GdsfDivergenceWarning`: there is no smoothing primitive.
 
-Path and component transitions pair the first designated core of each
-profile, then pair remaining bands by layer in declaration order. The
-default path transition names `o1`/`o2` belong to this primary pair;
-explicit port maps and section pairs still use original band indices.
-`taper_cross_section` keeps core bands and remaps their indices when
-excluding layers. The doped meander measures its loopbacks on the
-primary core as well.
+Path and component transitions pair all cores in profile order. Only
+auxiliary bands pair by layer and occurrence. Unmatched bands are skipped;
+a spare core never consumes a same-layer auxiliary. Default path port
+names count input cores first, then auxiliaries, reserving the numbers
+of skipped bands. Explicit port maps and section pairs use the original
+band indices. `taper_cross_section` preserves all cores and remaps their
+indices when excluding layers. The doped meander measures loopbacks
+using the profile's scalar layer and width.
 
 `gf.path.extrude` and `extrude_transition` drop `all_angle`: there is one
 `Component` type, which holds all-angle geometry. `extrude` drops

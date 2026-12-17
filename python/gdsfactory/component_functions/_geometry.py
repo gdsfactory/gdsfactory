@@ -517,7 +517,7 @@ def transition_sweep(
     from gdsfactory.cross_section.utils import _transition_pairs
 
     pairs = _transition_pairs(
-        bands1, bands2, cross_section1.core_bands[0], cross_section2.core_bands[0]
+        bands1, bands2, cross_section1.core_bands, cross_section2.core_bands
     )
     lengths = [0.0]
     for (x0, y0), (x1, y1) in zip(points, points[1:]):

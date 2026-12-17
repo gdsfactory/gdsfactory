@@ -700,16 +700,19 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
 def _transition_pairs(
     start: Sequence[tuple[tuple[int, int], float, float]],
     end: Sequence[tuple[tuple[int, int], float, float]],
-    core1: int,
-    core2: int,
+    start_cores: Sequence[int],
+    end_cores: Sequence[int],
 ) -> list[tuple[int, int]]:
-    """Pair primary cores first, then remaining bands by layer and occurrence."""
-    pairs = [(core1, core2)]
-    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i != core1)
+    """Pair cores in profile order and auxiliaries by layer and occurrence."""
+    # Exclude *all* cores from layer matching, even unmatched ones: a
+    # same-layer auxiliary must never be routed into a spare core.
+    pairs = list(zip(start_cores, end_cores))
+    left, right = set(start_cores), set(end_cores)
+    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i not in left)
     for layer in layers:
-        left = (i for i, band in enumerate(start) if i != core1 and band[0] == layer)
-        right = (i for i, band in enumerate(end) if i != core2 and band[0] == layer)
-        pairs.extend(zip(left, right))
+        a = (i for i, band in enumerate(start) if i not in left and band[0] == layer)
+        b = (i for i, band in enumerate(end) if i not in right and band[0] == layer)
+        pairs.extend(zip(a, b))
     return pairs
 
 
