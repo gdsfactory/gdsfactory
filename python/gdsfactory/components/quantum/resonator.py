@@ -108,7 +108,7 @@ def resonator_quarter_wave(
         layer_metal=layer_metal,
         layer_gap=layer_gap,
         port_type=port_type,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 

@@ -195,14 +195,19 @@ fn paint_2d(pixmap: &mut Pixmap, scene: &Scene, shapes: &[Shape], options: &Opti
         match &shape.kind {
             ShapeKind::Boundary | ShapeKind::Box => {
                 let screen: Vec<[f32; 2]> = shape.points.iter().map(|p| to_screen(*p)).collect();
-                let Some(path) = polygon_path(&screen) else {
+                let holes: Vec<Vec<_>> = shape
+                    .holes
+                    .iter()
+                    .map(|h| h.iter().map(|p| to_screen(*p)).collect())
+                    .collect();
+                let Some(path) = raster::compound_path(&screen, &holes) else {
                     continue;
                 };
                 if !layer.transparent() {
                     if layer.stipple() == Stipple::Solid {
                         fill_path(pixmap, &path, [fill.0, fill.1, fill.2, 255]);
                     } else {
-                        paint_stipple(pixmap, &screen, layer.stipple(), fill);
+                        paint_stipple(pixmap, &screen, &holes, layer.stipple(), fill);
                     }
                 }
                 stroke_path(pixmap, &path, [frame.0, frame.1, frame.2, 255], 1.0);
@@ -237,10 +242,11 @@ fn paint_2d(pixmap: &mut Pixmap, scene: &Scene, shapes: &[Shape], options: &Opti
 fn paint_stipple(
     pixmap: &mut Pixmap,
     screen: &[[f32; 2]],
+    holes: &[Vec<[f32; 2]>],
     pattern: Stipple,
     fill: gdsf_scene::Rgb,
 ) {
-    let segments = stipple::segments_fitted(pattern, screen);
+    let segments = stipple::segments_with_holes(pattern, screen, holes);
     if segments.is_empty() {
         return;
     }
@@ -281,15 +287,20 @@ pub mod raster {
 
     /// A closed polygon path through `points`, or `None` for fewer than three.
     pub fn polygon_path(points: &[[f32; 2]]) -> Option<tiny_skia::Path> {
-        if points.len() < 3 {
-            return None;
-        }
+        compound_path(points, &[])
+    }
+    pub fn compound_path(points: &[[f32; 2]], holes: &[Vec<[f32; 2]>]) -> Option<tiny_skia::Path> {
         let mut builder = PathBuilder::new();
-        builder.move_to(points[0][0], points[0][1]);
-        for point in &points[1..] {
-            builder.line_to(point[0], point[1]);
+        for points in std::iter::once(points).chain(holes.iter().map(Vec::as_slice)) {
+            if points.len() < 3 {
+                return None;
+            }
+            builder.move_to(points[0][0], points[0][1]);
+            for point in &points[1..] {
+                builder.line_to(point[0], point[1]);
+            }
+            builder.close();
         }
-        builder.close();
         builder.finish()
     }
 
@@ -428,12 +439,11 @@ mod tests {
 
         let make_boundary = |layer: i16| {
             Element::Boundary(Boundary {
-                exact: None,
                 elflags: None,
                 plex: None,
                 layer,
                 datatype: 0,
-                xy: vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0],
+                geometry: vec![0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0].into(),
                 props: Vec::new(),
             })
         };

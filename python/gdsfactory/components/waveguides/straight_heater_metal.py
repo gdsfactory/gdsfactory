@@ -1,12 +1,6 @@
 import gdsfactory as gf
 import gdsfactory.component_functions as cf
 import gdsfactory.typings as gt
-from gdsfactory.component_functions.xsections import (
-    heater_metal,
-    strip,
-    strip_heater_metal,
-    strip_heater_metal_undercut,
-)
 
 __all__ = [
     "straight_heater_metal",
@@ -73,10 +67,10 @@ def straight_heater_metal_undercut(
     port_orientation2: int | None = -1,
     heater_taper_length: float = 5.0,
     ohms_per_square: float | None = None,
-    cross_section: gf.cross_section.CrossSectionSpec = strip,
-    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
-    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
-    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = "strip_heater_metal_undercut",
     via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
 ) -> gf.Component:
     """Returns a thermal phase shifter.
@@ -136,10 +130,10 @@ def straight_heater_metal_undercut(
 @gf.cell(symbol="straight-metal-heater")
 def straight_heater_metal(
     length: float = 320.0,
-    cross_section: gf.cross_section.CrossSectionSpec = strip,
-    cross_section_heater: gf.cross_section.CrossSectionSpec = heater_metal,
-    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = strip_heater_metal,
-    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = strip_heater_metal_undercut,
+    cross_section: gf.cross_section.CrossSectionSpec = "strip",
+    cross_section_heater: gf.cross_section.CrossSectionSpec = "heater_metal",
+    cross_section_waveguide_heater: gf.cross_section.CrossSectionSpec = "strip_heater_metal",
+    cross_section_heater_undercut: gf.cross_section.CrossSectionSpec = "strip_heater_metal_undercut",
     via_stack: gt.ComponentSpecOrComponent = "via_stack_heater_mtop",
 ) -> gf.Component:
     """`straight_heater_metal_undercut` without undercut (gdsfactory9's alias).

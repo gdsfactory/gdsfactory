@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, overload
 
 from gdsfactory import _gdsf, _session
 from gdsfactory._gdsf import klayout_sync as _klayout_sync
-from gdsfactory._gdsf import render_png as _render_png
+from gdsfactory._gdsf import render_component as _render_png
 from gdsfactory._migration import (
     GdsfDivergenceWarning,
     MirrorAdded,
@@ -657,11 +657,6 @@ def plot(
     With `show=False` (or `out=`), it returns the PNG as ordinary `bytes` whose
     `repr` is a short `<PNG widthxheight>` label rather than the pixels.
     """
-    if isinstance(component, (str, os.PathLike)):
-        layout = os.fspath(component)
-    else:
-        layout = os.path.join(tempfile.gettempdir(), f"gdsf-plot-{os.getpid()}.gds")
-        write_gds([component], layout)
     options: dict[str, str | float] = {"theme": theme}
     for key, value in (
         ("width", width),
@@ -683,7 +678,10 @@ def plot(
             layer_stack = None
     if layer_stack is not None:
         options["layer_stack"] = _layer_stack_json(layer_stack)
-    png = _render_png(layout, json.dumps(options))
+    if isinstance(component, (str, os.PathLike)):
+        png = _gdsf.render_png(os.fspath(component), json.dumps(options))
+    else:
+        png = _render_png(_store(), component, json.dumps(options))
     if out is not None:
         with open(out, "wb") as handle:
             handle.write(png)
@@ -694,7 +692,15 @@ def plot(
         # it (rather than eagerly displaying and returning `None`) makes
         # `Component.plot()` the notebook's default visualizer.
         display = _DisplayPng(png)
-        display._layout = _layout_payload(layout, options)
+        # The optional notebook layer selector needs interchange bytes.
+        # The image itself never needs to project a native polygon.
+        if isinstance(component, (str, os.PathLike)):
+            display._layout = _layout_payload(os.fspath(component), options)
+        else:
+            with tempfile.TemporaryDirectory() as directory:
+                layout = os.path.join(directory, "plot.gds")
+                write_gds([component], layout)
+                display._layout = _layout_payload(layout, options)
         return display
     return _Png(png)
 

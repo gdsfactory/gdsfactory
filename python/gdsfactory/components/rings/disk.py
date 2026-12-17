@@ -84,5 +84,5 @@ def disk_heater(
         via_width=via_width,
         port_orientation=port_orientation,
         disk="disk",
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
