@@ -317,3 +317,110 @@ def test_get_netlist_array_roundtrip(rotation: int, mirror: bool) -> None:
         f"  Before: {pl1}\n"
         f"  After:  {pl2}"
     )
+
+
+@pytest.mark.parametrize(("columns", "rows"), [(2, 2), (3, 2), (2, 3)])
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("mirror", [False, True])
+def test_get_netlist_array_element_ports_roundtrip(
+    columns: int, rows: int, rotation: int, mirror: bool
+) -> None:
+    """Array port and connection indices keep their physical element identity."""
+
+    def placed_array(c: gf.Component) -> gf.Instance:
+        ref = c.add_ref(
+            gf.components.straight(length=10),
+            columns=columns,
+            rows=rows,
+            column_pitch=20,
+            row_pitch=30,
+            name="array",
+        )
+        if mirror:
+            ref.dmirror()
+        ref.rotate(rotation)
+        return ref
+
+    c = gf.Component()
+    ref = placed_array(c)
+    for i in range(columns):
+        c.add_port(f"tap_{i}", port=ref.ports["o1", i, 0])
+    for j in range(rows):
+        c.add_port(f"row_{j}", port=ref.ports["o2", 0, j])
+    c.add_port(port=ref.ports["o2", columns - 1, rows - 1])
+
+    netlist = c.get_netlist(on_dangling_port="ignore")
+    rebuilt = gf.read.from_yaml(netlist)
+
+    assert sorted(rebuilt.ports.names()) == sorted(c.ports.names())
+    for port in c.ports:
+        assert rebuilt.ports[port.name].center == pytest.approx(port.center)
+        assert rebuilt.ports[port.name].orientation == port.orientation
+    rebuilt_netlist = rebuilt.get_netlist(on_dangling_port="ignore")
+    assert rebuilt_netlist["ports"] == netlist["ports"]
+    assert rebuilt_netlist["instances"]["array"]["array"] == {
+        "columns": columns,
+        "rows": rows,
+        "column_pitch": 20,
+        "row_pitch": 30,
+    }
+    placed, original = rebuilt.insts["array"].dtrans, ref.dtrans
+    assert (placed.disp.x, placed.disp.y) == pytest.approx(
+        (original.disp.x, original.disp.y)
+    )
+    assert (placed.angle, placed.mirror) == (original.angle, original.mirror)
+
+    linked = gf.Component()
+    element = placed_array(linked).ports["o1", columns - 1, rows - 1]
+    linked.add_ref(gf.components.taper(), name="taper").connect("o1", element)
+    netlist = linked.get_netlist(on_dangling_port="ignore")
+    expected = {f"array<{columns - 1}.{rows - 1}>,o1": "taper,o1"}
+    assert netlist["connections"] == expected
+    rebuilt = gf.read.from_yaml(netlist)
+    assert rebuilt.get_netlist(on_dangling_port="ignore")["connections"] == expected
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_get_netlist_array_child_port_roundtrip(rotation: int) -> None:
+    """A child port promoted off an array keeps its element (1, 1) identity."""
+    c = gf.Component()
+    ref = c.add_ref(
+        gf.components.straight(length=10),
+        columns=3,
+        rows=2,
+        column_pitch=20,
+        row_pitch=30,
+        name="array",
+    )
+    ref.rotate(rotation)
+    # `ports["o1"]` on an array is its (1, 1) element under the child's name.
+    c.add_port("tap", port=ref.ports["o1"])
+
+    netlist = c.get_netlist(on_dangling_port="ignore")
+    assert netlist["ports"] == {"tap": "array,o1"}
+    rebuilt = gf.read.from_yaml(netlist)
+    assert rebuilt.ports["tap"].center == pytest.approx(c.ports["tap"].center)
+    assert rebuilt.ports["tap"].orientation == c.ports["tap"].orientation
+    assert rebuilt.get_netlist(on_dangling_port="ignore")["ports"] == netlist["ports"]
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_get_netlist_array_name_roundtrip(rotation: int) -> None:
+    """Array instance names survive a netlist/YAML round trip."""
+    c = gf.Component()
+    ref = c.add_ref(
+        gf.components.straight(length=10),
+        columns=3,
+        rows=2,
+        column_pitch=20,
+        row_pitch=30,
+    )
+    ref.name = "array"
+    ref.rotate(rotation)
+
+    netlist = c.get_netlist(on_dangling_port="ignore")
+    rebuilt = gf.read.from_yaml(netlist)
+
+    assert rebuilt.insts["array"].name == "array"
+    rebuilt_netlist = rebuilt.get_netlist(on_dangling_port="ignore")
+    assert list(rebuilt_netlist["instances"]) == list(netlist["instances"])

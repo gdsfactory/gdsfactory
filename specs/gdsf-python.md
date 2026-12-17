@@ -1803,11 +1803,15 @@ An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the
 realized cell, so nothing caches a definition's port count. An array is one
 placement whose interface has one port per element, named by the element.
-A port promoted off an **array reference** (`array()`, `pad_array`) is named by
+A port promoted off an **array reference** (`array()`, `pad_array`) is linked by
 its element (`o1_1_1`): `Port.moved` keeps the reference it came from, and
-`add_port(port=)` records the interface link under that name, so the netlist
-keeps one entry per element rather than one per repeated child port. The
-exported netlist writes gdsfactory's spelling of that element
+`add_port(port=)` records the interface link under the origin port's own name,
+so an element view (`ports[name, ia, ib]`) or `array(add_ports=True)` names its
+element whatever the new port is called (`tap_0`, or the child's `o1`), and the
+netlist keeps one entry per element rather than one per repeated child port. A
+bare child port (`ports["o1"]`) is the array's `(1, 1)` element and records as
+`{instance},o1`, as a plain reference does. The
+exported netlist writes gdsfactory's spelling of an element
 (`{instance}<{column}.{row}>,{port}`), and the reader turns it back.
 A `.pic.yml` terminal's port part may be an **inclusive, directional range** —
 `o1-3` is `o1, o2, o3`, `o3-1` is `o3, o2, o1` — which resolves into a bundle of
