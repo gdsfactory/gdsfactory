@@ -275,7 +275,6 @@ def add_pads_bot(
         show_waypoints=show_waypoints,
         layer_marker=layer_marker,
     )
-    component_new << component
     component_new.copy_child_info(component)
     return component_new
 
