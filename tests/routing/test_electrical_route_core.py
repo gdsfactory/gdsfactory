@@ -70,3 +70,23 @@ def test_electrical_route_leaves_existing_ports_in_place(bundle: bool) -> None:
     assert [p.name for p in c.ports] == ["o1"]
     assert c["o1"].mirror
     assert c["o1"].center == (0, 12)
+
+
+def test_auto_taper_on_the_layer_path_tapers_on_the_route_layer() -> None:
+    """With `layer` and `width` there is no cross-section: the taper uses the layer."""
+    c = gf.Component()
+    p1 = c << gf.components.pad(size=(20, 20))
+    p2 = c << gf.components.pad(size=(60, 60))
+    p2.move((0, 200))
+    gf.routing.route_bundle_electrical(
+        c,
+        [p1.ports["e2"]],
+        [p2.ports["e4"]],
+        layer=(49, 0),
+        width=5,
+        auto_taper=True,
+        taper="taper",
+    )
+    tapers = [inst for inst in c.insts if inst.cell.name.startswith("taper")]
+    assert len(tapers) == 2
+    assert all(inst.cell.area((49, 0)) > 0 for inst in tapers)
