@@ -1088,7 +1088,7 @@ c.plot()
 def get_min_spacing(ports1: Ports, ports2: Ports, separation: float = 5.0, radius: float = 5.0, sort_ports: bool = True) -> float
 ```
 
-*Source: [`python/gdsfactory/routing/route_bundle.py:1149`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1149)*
+*Source: [`python/gdsfactory/routing/route_bundle.py:1156`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_bundle.py#L1156)*
 
 The vertical room a fanout needs, as gdsfactory9's `get_min_spacing`.
 
