@@ -31,6 +31,15 @@ retraced bridges cannot become visible outlines or selectable edges.
   It computes visible array index intervals before descending, including
   negative and skewed pitches. Exact `shapes` remains available for geometry
   queries, selection, tracing and 3D.
+  On Apple Silicon macOS, cells with at least 512 ports materialise ports
+  through Accelerate in bounded 512-port stack chunks. Smaller cells, cells
+  whose first eight angles are all cardinal, cells with a nonfinite,
+  extreme-scale or ill-conditioned transform, and cells with nonfinite port
+  angles or angles beyond 1e6 degrees fall back to scalar. Both paths produce
+  the same positions, layers and hierarchy, differing only by viewer-only
+  roundoff in port angles and widths. Port connection flags use the 1 degree
+  opposite-angle boundary, so that roundoff can only flip a flag for a pair
+  sitting within roundoff of that boundary.
 - `stipple` — the fill-pattern geometry:
   `segments`/`segments_fitted`/`spacing_for`.
 Extruding a scene into 3D prisms is not part of this crate. A

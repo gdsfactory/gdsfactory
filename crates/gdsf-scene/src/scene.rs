@@ -892,34 +892,17 @@ fn collect(
         return;
     }
     stack.push(id);
-    for port in &library.cell(id).ports {
-        let (sin, cos) = port.angle.to_radians().sin_cos();
-        let direction = [
-            transform.m[0][0] * cos + transform.m[0][1] * sin,
-            transform.m[1][0] * cos + transform.m[1][1] * sin,
-        ];
-        let transverse = [
-            -transform.m[0][0] * sin + transform.m[0][1] * cos,
-            -transform.m[1][0] * sin + transform.m[1][1] * cos,
-        ];
-        let core = port.cross_section.primary();
-        let width = Some(f64::from(core.width()) * transverse[0].hypot(transverse[1]));
-        ports.push(ScenePort {
-            name: port.name.clone(),
-            position: transform.apply(port.position),
-            angle: direction[1]
-                .atan2(direction[0])
-                .to_degrees()
-                .rem_euclid(360.0),
-            width,
-            layer: Some(LayerKey::new(core.layer, core.datatype)),
-            top_level: depth == 0,
-            dangling: false,
-            instance,
-            depth,
-        });
+    let cell = library.cell(id);
+    // Tiny port lists cost more to batch than to run inline.
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if should_accelerate_ports(&cell.ports, &transform) {
+        collect_ports_accelerated(&cell.ports, &transform, depth, instance, ports);
+    } else {
+        collect_ports_scalar(&cell.ports, &transform, depth, instance, ports);
     }
-    for element in &library.cell(id).elements {
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    collect_ports_scalar(&cell.ports, &transform, depth, instance, ports);
+    for element in &cell.elements {
         match element {
             Element::Sref(sref) => {
                 if descends(depth, max_depth) {
@@ -981,6 +964,216 @@ fn collect(
         }
     }
     stack.pop();
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const ACCEL_CHUNK: usize = 512;
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const ACCEL_MAX_ANGLE_DEGREES: f64 = 1.0e6;
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const ACCEL_MIN_SCALE: f64 = 1.0e-100;
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const ACCEL_MAX_SCALE: f64 = 1.0e100;
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const ACCEL_MIN_DET_RATIO: f64 = 1.0e-6;
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn should_accelerate_ports(cell_ports: &[gdsf_types::Port], transform: &Transform) -> bool {
+    if cell_ports.len() < ACCEL_CHUNK {
+        return false;
+    }
+    if cell_ports[..8].iter().all(|port| is_cardinal(port.angle)) {
+        return false;
+    }
+    transform_safe_for_vdist(transform)
+        && cell_ports
+            .iter()
+            .all(|port| angle_safe_for_accel(port.angle))
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn is_cardinal(angle: f64) -> bool {
+    angle.is_finite() && angle.rem_euclid(90.0) == 0.0
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn angle_safe_for_accel(angle: f64) -> bool {
+    angle.is_finite() && angle.abs() <= ACCEL_MAX_ANGLE_DEGREES
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn transform_safe_for_vdist(transform: &Transform) -> bool {
+    let [a, b, c, d] = [
+        transform.m[0][0],
+        transform.m[0][1],
+        transform.m[1][0],
+        transform.m[1][1],
+    ];
+    if ![a, b, c, d].iter().all(|value| value.is_finite()) {
+        return false;
+    }
+    let scale = a.abs().max(b.abs()).max(c.abs()).max(d.abs());
+    if !(ACCEL_MIN_SCALE..=ACCEL_MAX_SCALE).contains(&scale) {
+        return false;
+    }
+    let det = a * d - b * c;
+    det.is_finite() && det.abs() >= scale * scale * ACCEL_MIN_DET_RATIO
+}
+
+fn collect_ports_scalar(
+    cell_ports: &[gdsf_types::Port],
+    transform: &Transform,
+    depth: usize,
+    instance: u32,
+    ports: &mut Vec<ScenePort>,
+) {
+    for port in cell_ports {
+        let (sin, cos) = port.angle.to_radians().sin_cos();
+        let transverse = [
+            -transform.m[0][0] * sin + transform.m[0][1] * cos,
+            -transform.m[1][0] * sin + transform.m[1][1] * cos,
+        ];
+        push_scene_port(
+            port,
+            transform,
+            depth,
+            instance,
+            sin,
+            cos,
+            transverse[0].hypot(transverse[1]),
+            ports,
+        );
+    }
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn collect_ports_accelerated(
+    cell_ports: &[gdsf_types::Port],
+    transform: &Transform,
+    depth: usize,
+    instance: u32,
+    ports: &mut Vec<ScenePort>,
+) {
+    let mut angles = [0.0; ACCEL_CHUNK];
+    let mut sin = [0.0; ACCEL_CHUNK];
+    let mut cos = [0.0; ACCEL_CHUNK];
+    let mut transverse_x = [0.0; ACCEL_CHUNK];
+    let mut transverse_y = [0.0; ACCEL_CHUNK];
+    let mut diagonal = [0.0; ACCEL_CHUNK];
+    for chunk in cell_ports.chunks(ACCEL_CHUNK) {
+        let n = chunk.len();
+        for (angle, port) in angles[..n].iter_mut().zip(chunk) {
+            *angle = port.angle.to_radians();
+        }
+        accelerate::sincos(&angles[..n], &mut sin[..n], &mut cos[..n]);
+        for i in 0..n {
+            transverse_x[i] = -transform.m[0][0] * sin[i] + transform.m[0][1] * cos[i];
+            transverse_y[i] = -transform.m[1][0] * sin[i] + transform.m[1][1] * cos[i];
+        }
+        accelerate::vdist(&transverse_x[..n], &transverse_y[..n], &mut diagonal[..n]);
+        for (i, port) in chunk.iter().enumerate() {
+            push_scene_port(
+                port,
+                transform,
+                depth,
+                instance,
+                sin[i],
+                cos[i],
+                diagonal[i],
+                ports,
+            );
+        }
+    }
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod accelerate {
+    use std::ffi::c_int;
+
+    // Verified against MacOSX.sdk vForce.h and vDSP.h. On LP64 macOS,
+    // vDSP_Stride is long (isize) and vDSP_Length is unsigned long (usize).
+    #[link(name = "Accelerate", kind = "framework")]
+    unsafe extern "C" {
+        // z = sin(x), y = cos(x)
+        fn vvsincos(z: *mut f64, y: *mut f64, x: *const f64, n: *const c_int);
+
+        #[link_name = "vDSP_vdistD"]
+        fn vdsp_vdist_d(
+            a: *const f64,
+            ia: isize,
+            b: *const f64,
+            ib: isize,
+            c: *mut f64,
+            ic: isize,
+            n: usize,
+        );
+    }
+
+    pub(super) fn sincos(angles: &[f64], sin: &mut [f64], cos: &mut [f64]) {
+        let n = angles.len();
+        assert_eq!(sin.len(), n);
+        assert_eq!(cos.len(), n);
+        if n == 0 {
+            return;
+        }
+        let count = c_int::try_from(n).expect("chunk fits in c_int");
+        // SAFETY: each slice has n valid elements; the input is disjoint from
+        // both outputs, and count stays alive for the call.
+        unsafe {
+            vvsincos(sin.as_mut_ptr(), cos.as_mut_ptr(), angles.as_ptr(), &count);
+        }
+    }
+
+    pub(super) fn vdist(dx: &[f64], dy: &[f64], dist: &mut [f64]) {
+        let n = dx.len();
+        assert_eq!(dy.len(), n);
+        assert_eq!(dist.len(), n);
+        if n == 0 {
+            return;
+        }
+        // SAFETY: all three slices are valid for n elements at stride 1; dist
+        // is disjoint from both inputs, and n matches vDSP_Length (usize).
+        unsafe {
+            vdsp_vdist_d(dx.as_ptr(), 1, dy.as_ptr(), 1, dist.as_mut_ptr(), 1, n);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_scene_port(
+    port: &gdsf_types::Port,
+    transform: &Transform,
+    depth: usize,
+    instance: u32,
+    sin: f64,
+    cos: f64,
+    transverse_diagonal: f64,
+    ports: &mut Vec<ScenePort>,
+) {
+    let direction = [
+        transform.m[0][0] * cos + transform.m[0][1] * sin,
+        transform.m[1][0] * cos + transform.m[1][1] * sin,
+    ];
+    let core = port.cross_section.primary();
+    let width = Some(f64::from(core.width()) * transverse_diagonal);
+    ports.push(ScenePort {
+        name: port.name.clone(),
+        position: transform.apply(port.position),
+        angle: direction[1]
+            .atan2(direction[0])
+            .to_degrees()
+            .rem_euclid(360.0),
+        width,
+        layer: Some(LayerKey::new(core.layer, core.datatype)),
+        top_level: depth == 0,
+        dangling: false,
+        instance,
+        depth,
+    });
 }
 
 /// The exact drawing of one non-reference element, shared by both traversals.
@@ -1969,5 +2162,163 @@ mod tests {
             ports.iter().map(|p| p.dangling).collect::<Vec<_>>(),
             expected
         );
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    fn oblique_ports(count: usize) -> Vec<gdsf_types::Port> {
+        use gdsf_types::{Port, Profile};
+        (0..count)
+            .map(|index| {
+                let i = index as i32;
+                Port {
+                    name: format!("p{index}"),
+                    position: [i * 3 - 400, i * -2 + 250],
+                    exact: None,
+                    angle: -123.5 + index as f64 * 1.618_033_988_75,
+                    cross_section: Profile::rectangle(1, (index % 4) as i16, 500 + i * 2),
+                    domain: Default::default(),
+                    info: Default::default(),
+                    mirror: false,
+                }
+            })
+            .collect()
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    fn oblique_transform() -> Transform {
+        Transform::from_strans(
+            &gdsf_types::Strans {
+                reflection: true,
+                angle: 27.5,
+                mag: 1.75,
+                ..Default::default()
+            },
+            [130, -70],
+        )
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    fn circular_angle_delta(a: f64, b: f64) -> f64 {
+        let delta = (a - b).rem_euclid(360.0);
+        delta.min(360.0 - delta)
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn accelerated_ports_match_scalar_with_513_tail() {
+        let ports = oblique_ports(513);
+        let transform = oblique_transform();
+        assert!(should_accelerate_ports(&ports, &transform));
+
+        let mut scalar = Vec::new();
+        collect_ports_scalar(&ports, &transform, 2, 7, &mut scalar);
+        let mut accelerated = Vec::new();
+        collect_ports_accelerated(&ports, &transform, 2, 7, &mut accelerated);
+
+        assert_eq!(scalar.len(), 513);
+        assert_eq!(accelerated.len(), scalar.len());
+        for (index, (expected, actual)) in scalar.iter().zip(&accelerated).enumerate() {
+            assert_eq!(actual.name, expected.name, "name at port {index}");
+            assert_eq!(
+                actual.position, expected.position,
+                "position at port {index}"
+            );
+            assert_eq!(actual.layer, expected.layer, "layer at port {index}");
+            assert_eq!(
+                actual.top_level, expected.top_level,
+                "top_level at port {index}"
+            );
+            assert_eq!(
+                actual.instance, expected.instance,
+                "instance at port {index}"
+            );
+            assert_eq!(actual.depth, expected.depth, "depth at port {index}");
+
+            let angle_delta = circular_angle_delta(expected.angle, actual.angle);
+            assert!(
+                angle_delta <= 1e-10,
+                "angle at port {index}: scalar {} accelerated {} delta {angle_delta}",
+                expected.angle,
+                actual.angle
+            );
+
+            let expected_width = expected.width.expect("scalar width");
+            let actual_width = actual.width.expect("accelerated width");
+            let scale = expected_width.abs().max(actual_width.abs());
+            let relative = (expected_width - actual_width).abs() / scale;
+            assert!(
+                relative <= 1e-12,
+                "width at port {index}: scalar {expected_width} accelerated {actual_width} relative {relative}"
+            );
+        }
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn accelerated_flags_match_scalar_away_from_boundary() {
+        let ports = oblique_ports(513);
+        let transform = oblique_transform();
+        let opposite: Vec<_> = ports
+            .iter()
+            .enumerate()
+            .map(|(index, port)| {
+                let mut copy = port.clone();
+                copy.angle += if index % 7 == 0 { 90.0 } else { 180.0 };
+                copy
+            })
+            .collect();
+
+        let mut scalar = Vec::new();
+        collect_ports_scalar(&ports, &transform, 1, 0, &mut scalar);
+        collect_ports_scalar(&opposite, &transform, 1, 1, &mut scalar);
+        let mut accelerated = Vec::new();
+        collect_ports_accelerated(&ports, &transform, 1, 0, &mut accelerated);
+        collect_ports_accelerated(&opposite, &transform, 1, 1, &mut accelerated);
+
+        mark_dangling(&mut scalar, 1.0);
+        mark_dangling(&mut accelerated, 1.0);
+        for (index, (expected, actual)) in scalar.iter().zip(&accelerated).enumerate() {
+            assert_eq!(
+                actual.dangling, expected.dangling,
+                "dangling flag at port {index}"
+            );
+        }
+        assert!(scalar.iter().any(|port| port.dangling));
+        assert!(scalar.iter().any(|port| !port.dangling));
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn accelerated_dispatch_skips_unsafe_inputs() {
+        let ports = oblique_ports(512);
+        let transform = oblique_transform();
+        assert!(should_accelerate_ports(&ports, &transform));
+        assert!(!should_accelerate_ports(&ports[..511], &transform));
+
+        let mut cardinal = ports.clone();
+        for (index, port) in cardinal.iter_mut().take(8).enumerate() {
+            port.angle = index as f64 * 90.0;
+        }
+        assert!(!should_accelerate_ports(&cardinal, &transform));
+
+        let mut nonfinite = ports.clone();
+        nonfinite[400].angle = f64::NAN;
+        assert!(!should_accelerate_ports(&nonfinite, &transform));
+
+        let mut extreme = ports.clone();
+        extreme[400].angle = 1.0e9;
+        assert!(!should_accelerate_ports(&extreme, &transform));
+
+        let extreme_scale = Transform {
+            m: [[1.0e200, 0.0], [0.0, 1.0e200]],
+            t: [0.0, 0.0],
+        };
+        assert!(!should_accelerate_ports(&ports, &extreme_scale));
+
+        let ill_conditioned = Transform {
+            m: [[1.0, 1.0], [1.0, 1.0 + 1.0e-12]],
+            t: [0.0, 0.0],
+        };
+        assert!(!should_accelerate_ports(&ports, &ill_conditioned));
     }
 }
