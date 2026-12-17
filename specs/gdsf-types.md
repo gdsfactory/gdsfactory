@@ -101,6 +101,13 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   snapped result again and returns an error on a stall or iteration limit,
   rather than returning an unresolved result. Input without a violation
   is returned unchanged.
+- `select` — `select_polygons` normalizes source and mask independently on
+  the working grid. R-trees narrow the candidates for spatial predicates;
+  bounding boxes alone do not determine contact. Point-connected source
+  pieces form one island. `Relation::Interacting` and `Overlapping` require
+  any part to touch or share area, respectively; `Inside` requires every
+  part to be covered. Inversion applies once to the island. Only the
+  source supplies output contours, holes and final rounding evidence.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's

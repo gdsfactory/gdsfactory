@@ -14,6 +14,7 @@ use crate::Component;
 pub use gdsf_types::boolean::{buffer, combine, merge_elements, union_rings, Layer, Op, Ring};
 pub use gdsf_types::{
     boolean::{buffer_polygons, combine_polygons, fix_width_polygons, union_polygons},
+    select::{select_polygons, Relation},
     Contours,
 };
 
@@ -127,6 +128,32 @@ pub fn combine_components(
         let b_polys = b_rings.get(&b_key).unwrap_or(&empty);
         for ring in combine_polygons(a_polys, b_polys, op) {
             result.add_contours(layer.unwrap_or(key), ring);
+        }
+    }
+    result
+}
+
+/// Select whole source islands on each layer, without clipping them to the mask.
+/// As in `combine_components`, a fixed right layer overrides same-layer pairing.
+#[must_use]
+pub fn select_components(
+    source: &Component,
+    mask: &Component,
+    relation: Relation,
+    layer1: Option<Layer>,
+    layer2: Option<Layer>,
+    layer: Option<Layer>,
+    invert: bool,
+) -> Component {
+    let masks = polygons_by_layer(mask, layer2.or(layer1));
+    let mut result = Component::new("select");
+    // Only the source can contribute geometry, even under inversion.
+    for (key, polygons) in polygons_by_layer(source, layer1) {
+        let against = masks
+            .get(&layer2.unwrap_or(key))
+            .map_or(&[][..], Vec::as_slice);
+        for island in select_polygons(&polygons, against, relation, invert) {
+            result.add_contours(layer.unwrap_or(key), island);
         }
     }
     result

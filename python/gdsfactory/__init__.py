@@ -70,6 +70,7 @@ from ._gdsf import (
     read_top_cell as read_top_cell,
     rect,
     render_png as _render_png,  # noqa: F401
+    select,
     simplify,
     snap as _snap,  # noqa: F401
     text_freetype,
@@ -367,6 +368,7 @@ __all__ = [
     "cleanup",
     "compact",
     "merge",
+    "select",
     "cell",
     "cell_name",
     "content_key",

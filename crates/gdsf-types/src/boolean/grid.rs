@@ -55,7 +55,7 @@ fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShap
         .overlay(rule, FillRule::NonZero)
 }
 
-pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+pub(crate) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
 }
 
@@ -127,7 +127,7 @@ pub(super) fn snapped_parts(g: &Contours) -> Vec<Contours> {
     material(snapped(g), runs(g))
 }
 
-pub(super) fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>) -> IntShapes<i64> {
+pub(crate) fn operand<'a>(polys: impl IntoIterator<Item = &'a Contours>) -> IntShapes<i64> {
     let mut shapes = Vec::new();
     for g in polys {
         if g.exterior().xy.len() < 6 {
@@ -173,11 +173,11 @@ fn snap(v: i64) -> i32 {
     i32::try_from((v + UNIT / 2 - 1).div_euclid(UNIT)).expect("intersection outside input range")
 }
 
-pub(super) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
+pub(crate) fn runs(g: &Contours) -> impl Iterator<Item = &[[i32; 2]]> {
     g.contours().map(|r| r.xy.as_chunks::<2>().0)
 }
 
-pub(super) fn material<'a>(
+pub(crate) fn material<'a>(
     region: IntShapes<i64>,
     mut sources: impl Iterator<Item = &'a [[i32; 2]]>,
 ) -> Vec<Contours> {

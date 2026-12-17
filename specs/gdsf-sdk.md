@@ -502,6 +502,14 @@ when empty, against the specified right layer or the matching one. With
 only a right selector, it applies that operand once to each left layer;
 if there are none, union and XOR retain the right layer. With no selectors,
 union and XOR include the layers present only on the right.
+
+`select_components` reads the same per-layer contours and pairs each source
+layer with the specified mask layer or its own counterpart. Only source
+islands can be selected. An absent mask matches nothing, so inversion
+keeps that entire source layer. The output layer can be remapped after
+selection. This operation delegates to `gdsf_types::select::select_polygons`,
+not to a Boolean operator.
+
 The `layer` argument to `union` selects a single pair to merge, copying the others, and
 `None` merges every layer. A merge touches only a layer with two or more
 boundaries, so a lone boundary keeps its exact bytes and place. Every boolean

@@ -64,7 +64,7 @@ pub use spacing::fix_spacing;
 
 use crate::{Boundary, Contours, Element};
 mod fractional;
-mod grid;
+pub(crate) mod grid;
 
 /// A `(layer, datatype)` pair.
 pub type Layer = (i16, i16);

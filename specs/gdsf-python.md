@@ -609,7 +609,7 @@ converts microns to database units and back, and holds no geometry logic:
 ### Booleans (Python)
 
 `gf.boolean(a, b, operation="not", layer=None, layer1=None, layer2=None)`
-combines two operands using the Boolean operations over `gdsf-sdk`.
+combines two operands using `not`, `and`, `or` or `xor` over `gdsf-sdk`.
 A layer is a `(layer, datatype)` pair.
 `layer1`/`layer2` select the operands' layers and `layer` the result's. An
 operand is a `Component` or an `Instance` — an instance resolves through
@@ -635,6 +635,18 @@ same layer by default); this pair contributes once even when the layer
 numbers differ. Without `layer1` the operation runs per left layer,
 including unmatched right layers for unfiltered union and XOR.
 `layer` remaps the result; otherwise a pair uses its left layer.
+
+### Whole-island selection (Python)
+
+`gf.select(a, b, relation="overlapping", layer=None, layer1=None,
+layer2=None, invert=False)` returns a flat `Component` of whole merged
+islands from `a`. It reads placed geometry and pairs layers like `gf.boolean`
+but never clips an island to the mask or outputs a mask-only layer.
+`overlapping` requires shared area, `interacting` includes edge and point
+contact, and `inside` requires full coverage, including equality. Corner
+contacts join source pieces into one island. `invert=True` reverses the
+decision for the whole island. Unknown relations (including `not_` prefixes)
+raise `ValueError`; selection names are not Boolean operations.
 
 ### Path (Python)
 

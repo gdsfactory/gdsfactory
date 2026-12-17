@@ -5412,8 +5412,8 @@ fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
 
 /// gdsfactory's `boolean(a, b, operation="not", layer=…, layer1=…,
 /// layer2=…)`: the boundaries of `a` on `layer1` (all layers when absent)
-/// minus those of `b` on `layer2` (the same layer when absent), written on
-/// `layer` (the result's own layer when absent).
+/// combined with those of `b` on `layer2` (the same layer when absent), written
+/// on `layer` (the result's own layer when absent). Operations: not, and, or, xor.
 ///
 #[pyfunction]
 #[pyo3(signature = (a, b, operation = "not", layer = None, layer1 = None, layer2 = None))]
@@ -5425,19 +5425,20 @@ fn boolean(
     layer1: Option<Layer>,
     layer2: Option<Layer>,
 ) -> PyResult<Component> {
+    use gdsf_sdk::boolean::Op;
     let op = match operation {
-        "not" => gdsf_sdk::boolean::Op::Not,
-        "and" => gdsf_sdk::boolean::Op::And,
-        "or" => gdsf_sdk::boolean::Op::Or,
-        "xor" => gdsf_sdk::boolean::Op::Xor,
+        "not" => Op::Not,
+        "and" => Op::And,
+        "or" => Op::Or,
+        "xor" => Op::Xor,
         other => {
             return Err(PyValueError::new_err(format!(
                 "gdsfactory.boolean: operation {other:?} is not supported"
             )));
         }
     };
-    let a = boolean_operand(a)?;
-    let b = boolean_operand(b)?;
+    let a = geometry_operand(a, "boolean")?;
+    let b = geometry_operand(b, "boolean")?;
     let result = gdsf_sdk::boolean::combine_components(
         &a,
         &b,
@@ -5455,16 +5456,52 @@ fn boolean(
     })
 }
 
-/// An operand of `gdsfactory.boolean`: a `Component`, or an `Instance` resolved to its
-/// transformed flat geometry.
-///
-fn boolean_operand(operand: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::Component> {
+/// Return whole merged islands of a matching a spatial relation to b.
+/// "overlapping" requires shared area, "interacting" includes edge or point
+/// contact, and "inside" requires full coverage, including equal boundaries.
+/// Point-connected shapes form one island. invert keeps nonmatching islands.
+/// layer1 and layer2 select source and mask layers; layer remaps the output.
+#[pyfunction]
+#[pyo3(signature = (a, b, relation = "overlapping", layer = None, layer1 = None, layer2 = None, invert = false))]
+fn select(
+    a: &Bound<'_, PyAny>,
+    b: &Bound<'_, PyAny>,
+    relation: &str,
+    layer: Option<Layer>,
+    layer1: Option<Layer>,
+    layer2: Option<Layer>,
+    invert: bool,
+) -> PyResult<Component> {
+    use gdsf_sdk::boolean::Relation;
+    let relation = match relation {
+        "interacting" => Relation::Interacting,
+        "overlapping" => Relation::Overlapping,
+        "inside" => Relation::Inside,
+        other => return Err(PyValueError::new_err(format!(
+            "gdsfactory.select: unknown relation {other:?}; expected 'overlapping', 'interacting' or 'inside'"
+        ))),
+    };
+    let a = geometry_operand(a, "select")?;
+    let b = geometry_operand(b, "select")?;
+    Ok(Component::from_inner(gdsf_sdk::boolean::select_components(
+        &a,
+        &b,
+        relation,
+        layer1.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer2.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer.map(|Layer(layer, datatype)| (layer, datatype)),
+        invert,
+    )))
+}
+
+/// Resolve both selection and Boolean operands in placed coordinates.
+fn geometry_operand(operand: &Bound<'_, PyAny>, function: &str) -> PyResult<gdsf_sdk::Component> {
     if let Ok(component) = operand.extract::<PyRef<'_, Component>>() {
         let inner = component.inner.clone();
         if inner.instances().is_empty() {
             return Ok(inner);
         }
-        // `boolean` reads a component's own boundaries, so a component that
+        // Both operations read local boundaries, so a component that
         // places children is flattened first, as gdsfactory9 recurses
         // (`begin_shapes_rec`). A reference that cannot be resolved is
         // a **hard error**: a placement is either a declared/stored cell or an
@@ -5477,9 +5514,9 @@ fn boolean_operand(operand: &Bound<'_, PyAny>) -> PyResult<gdsf_sdk::Component> 
         let borrowed = component.bind(py).borrow();
         return Ok(borrowed.inner.clone());
     }
-    Err(PyTypeError::new_err(
-        "gdsfactory.boolean: an operand must be a Component or an Instance",
-    ))
+    Err(PyTypeError::new_err(format!(
+        "gdsfactory.{function}: an operand must be a Component or an Instance"
+    )))
 }
 
 /// `component` flattened for a `boolean` operand: from the running build and the
@@ -9443,6 +9480,8 @@ mod _gdsf {
     use super::render_component;
     #[pymodule_export]
     use super::render_png;
+    #[pymodule_export]
+    use super::select;
     #[pymodule_export]
     use super::set_grid;
     #[pymodule_export]
