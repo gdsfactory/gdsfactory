@@ -524,24 +524,12 @@ fn cell_bbox(
                     let columns = i32::from(aref.colrow.0.max(0));
                     let rows = i32::from(aref.colrow.1.max(0));
                     if columns > 0 && rows > 0 {
-                        // The placements are a rectangular grid of translations
-                        // of the child box; any interior offset is a convex
-                        // combination of the four corners, so the union's AABB
-                        // is spanned by those four placements.
                         let base =
                             Transform::from_strans(&aref.strans.unwrap_or_default(), aref.origin());
                         let (col_step, row_step) = aref.step_vectors();
-                        let (max_column, max_row) = (columns - 1, rows - 1);
-                        for (column, row) in
-                            [(0, 0), (max_column, 0), (0, max_row), (max_column, max_row)]
-                        {
-                            let offset = [
-                                f64::from(column) * col_step[0] + f64::from(row) * row_step[0],
-                                f64::from(column) * col_step[1] + f64::from(row) * row_step[1],
-                            ];
-                            let local = base.translated(offset);
-                            bbox = bbox.union(local.apply_bbox(child));
-                        }
+                        let col_span = col_step.map(|s| f64::from(columns - 1) * s);
+                        let row_span = row_step.map(|s| f64::from(rows - 1) * s);
+                        bbox = bbox.union(base.apply_array_bbox(child, col_span, row_span));
                     }
                 }
             }

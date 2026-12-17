@@ -309,7 +309,9 @@ def _require_bend_radius(
         return
     from gdsfactory.cross_section.utils import validate_radius
 
-    validate_radius(profile, radius)
+    effective = _declared_radius(bend) if isinstance(bend, gf.Component) else radius
+    if effective is not None:
+        validate_radius(profile, effective)
 
 
 def _without_collinear(
@@ -386,29 +388,42 @@ def _spine_between(
     return gf.Spine(points, end(port1, points[0]), end(port2, points[-1]))
 
 
-def _planning_radius(
+def _corner_reserve(
     port: gf.Port | SimpleNamespace,
     bend: _Bend | None,
     radius: float,
     *,
     check_footprint: bool = True,
 ) -> float:
-    """Reserve at least the measured bend footprint and check the route domain.
+    """The leg length a bend's own ports reserve in a Manhattan corner.
 
-    A route between optical ports cannot use an electrical bend (`wire_corner`),
-    and gdsfactory9 rejects it before placing anything. Ports compare by domain: an unspecified port matches any. The sample bend is built
-    at the route's `radius` (when the bend takes one), so it is the bend the
-    route places, not one at the factory's default radius.
+    A router needs one thing from a bend, and the bend's ports are it: the
+    distance from each port to the crossing of the two port lines, which is how
+    much of the leg the bend consumes. That number plans the spine. It is read
+    from the cell the route **places** -- built by the bend factory at the
+    route's `radius` when the factory takes one -- so plan and geometry agree by
+    construction, for an arc, a squared corner, an offset-mode bend or an
+    imported cell alike.
+
+    `radius` is not part of the plan: it is forwarded to the bend factory as a
+    construction argument and nothing else. A square corner therefore plans with
+    half its width (its ports), not with a radius it never had.
+
+    A route between optical ports cannot use an electrical bend
+    (`wire_corner`), and gdsfactory9 rejects it before placing anything. Ports
+    compare by domain: an unspecified port matches any. When the materializer is
+    an opaque `config`, there is no bend cell to measure and the config's own
+    `radius` is the plan.
     """
     required = getattr(port, "domain", None)
     if not check_footprint and required in (None, "unspecified"):
         return radius
     if isinstance(bend, tuple):
         return max(
-            _planning_radius(port, spec, radius, check_footprint=check_footprint)
+            _corner_reserve(port, spec, radius, check_footprint=check_footprint)
             for spec in bend
         )
-    from gdsfactory._routes import _accepts_radius, _bend_footprint
+    from gdsfactory._routes import _accepts_radius, _bend_leg_reserve
 
     factory = _factory(bend, "bend_euler")
     shaped = callable(factory) and _accepts_radius(factory)
@@ -421,8 +436,7 @@ def _planning_radius(
         raise ValueError(f"{count} {required!r} ports")
     if not check_footprint:
         return radius
-    _, _, tangent = _bend_footprint(sample, radius if shaped else None)
-    return max(radius, tangent)
+    return _bend_leg_reserve(sample)[2]
 
 
 def _auto_taper_ends(
@@ -472,7 +486,13 @@ def _plan_builtin(
     radius: float,
     cross_section: gt.CrossSectionSpec | None,
 ) -> list[_Placements]:
-    """Use the same encoded cell references as the serializable materializer."""
+    """Use the same encoded cell references as the serializable materializer.
+
+    A **built** bend travels as the cell itself (`fixed_bend`), so the
+    materializer places exactly the cell the planner measured instead of
+    rebuilding its reference at the route's `radius`. A factory keeps its
+    reference and is built at the route's `radius`.
+    """
     import json
 
     from gdsfactory._materializers import _plan_runs
@@ -487,6 +507,8 @@ def _plan_builtin(
         if cross_section is not None
         else None,
         radius=radius,
+        fixed_bend=left if isinstance(left, gf.Component) else None,
+        fixed_bend_right=right if isinstance(right, gf.Component) else None,
     )
 
 
@@ -597,7 +619,7 @@ def route_single(
             cross_section, radius, bend, straight
         )
         _require_bend_radius(cross_section, radius, resolved_bend)
-    planning_radius = _planning_radius(
+    planning_radius = _corner_reserve(
         port1, resolved_bend, radius, check_footprint=config is None
     )
     if steps and waypoints is not None:

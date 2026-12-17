@@ -34,10 +34,18 @@ impl Contour<'_> {
     /// Signed double area in grid units, including a possible implicit close.
     pub fn twice_area(&self) -> i128 {
         let pts = self.points();
-        pts.iter()
-            .zip(pts.iter().cycle().skip(1))
-            .map(|(a, b)| i128::from(a[0]) * i128::from(b[1]) - i128::from(a[1]) * i128::from(b[0]))
-            .sum()
+        let mut sum = 0i128;
+        for pair in pts.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            sum +=
+                i128::from(i64::from(a[0]) * i64::from(b[1]) - i64::from(a[1]) * i64::from(b[0]));
+        }
+        if let (Some(first), Some(last)) = (pts.first(), pts.last()) {
+            sum += i128::from(
+                i64::from(last[0]) * i64::from(first[1]) - i64::from(last[1]) * i64::from(first[0]),
+            );
+        }
+        sum
     }
 }
 

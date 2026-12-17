@@ -104,9 +104,27 @@ impl Transform {
     /// Applies the transform to a bounding box, rounding outward.
     #[must_use]
     pub fn apply_bbox(&self, bbox: Bbox) -> Bbox {
+        self.bbox_at_extremes(bbox, self.t, self.t)
+    }
+
+    /// Bounds of copies translated from the first to the last column and row.
+    /// Each axis reaches its extremes independently, even on a skew grid.
+    pub(crate) fn apply_array_bbox(&self, bbox: Bbox, col: [f64; 2], row: [f64; 2]) -> Bbox {
+        // Add the offset to the origin first, just as for an individual copy.
+        // Reassociating a fractional translation can change outward rounding.
+        let low = std::array::from_fn(|i| self.t[i] + (col[i].min(0.0) + row[i].min(0.0)));
+        let high = std::array::from_fn(|i| self.t[i] + (col[i].max(0.0) + row[i].max(0.0)));
+        self.bbox_at_extremes(bbox, low, high)
+    }
+
+    fn bbox_at_extremes(&self, bbox: Bbox, low: [f64; 2], high: [f64; 2]) -> Bbox {
         if bbox.is_empty() {
             return Bbox::EMPTY;
         }
+        let linear = Self {
+            m: self.m,
+            t: [0.0; 2],
+        };
         let mut out = Bbox::EMPTY;
         for corner in [
             [bbox.min[0], bbox.min[1]],
@@ -114,8 +132,49 @@ impl Transform {
             [bbox.min[0], bbox.max[1]],
             [bbox.max[0], bbox.max[1]],
         ] {
-            out.include_f(self.apply(corner));
+            let [x, y] = linear.apply(corner);
+            out.include_range_f([x + low[0], y + low[1]], [x + high[0], y + high[1]]);
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn array_bounds_match_every_placement() {
+        let child = Bbox::from_points([[-7, -3], [11, 17]]);
+        for (angle, reflection, mag) in [(0.0, false, 1.0), (90.0, true, 1.5), (37.0, true, 0.7)] {
+            let base = Transform::from_strans(
+                &Strans {
+                    angle,
+                    reflection,
+                    mag,
+                    ..Default::default()
+                },
+                [101, -203],
+            );
+            let col = [-10.0 / 3.0, 2.5];
+            let row = [1.25, -7.0 / 3.0];
+            for (cols, rows) in [(1, 1), (1, 4), (3, 1), (3, 4)] {
+                let mut expected = Bbox::EMPTY;
+                for i in 0..cols {
+                    for j in 0..rows {
+                        let offset =
+                            std::array::from_fn(|k| f64::from(i) * col[k] + f64::from(j) * row[k]);
+                        let placement = base.translated(offset);
+                        for corner in [[-7, -3], [-7, 17], [11, -3], [11, 17]] {
+                            expected.include_f(placement.apply(corner));
+                        }
+                    }
+                }
+                let c = col.map(|s| f64::from(cols - 1) * s);
+                let r = row.map(|s| f64::from(rows - 1) * s);
+                assert_eq!(base.apply_array_bbox(child, c, r), expected);
+                assert_eq!(base.apply_array_bbox(Bbox::EMPTY, c, r), Bbox::EMPTY);
+            }
+        }
     }
 }

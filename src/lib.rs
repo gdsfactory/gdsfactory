@@ -2343,20 +2343,34 @@ impl Component {
         this.inner.set_port_mirror(&added_name, wanted_mirror);
         if let (true, Some((_, reference, port_name))) = (same, origin) {
             let id = gdsf_sdk::InstanceId::from_index(reference);
-            // A port promoted off an **array** reference is named by its element
-            // (`o1_1_1`): the index *is* the port, so
-            // recording the child's name would collapse the elements onto one
-            // instance port. A plain reference keeps the child's name, which is
-            // what `get_netlist` reports for a promoted port.
+            // The promoted port is one net with a port of the reference it was
+            // copied from, recorded under that port's name. On an **array**
+            // reference the name is the element (`o1_1_1`) — the index *is*
+            // the port — so the netlist keeps one entry per element instead of
+            // collapsing the elements onto one instance port. An element view
+            // (`ports[name, ia, ib]`) or an `add_ports=True` port carries its
+            // element in its origin; gdsfactory's `array()` instead names the
+            // promoted port after the element it translated a child port to,
+            // so the promoted name is the element there. A plain reference
+            // keeps the child's name, which is what `get_netlist` reports for
+            // a promoted port.
             //
-            let repeats = this
-                .inner
-                .instance_array(id)
-                .is_ok_and(|(columns, rows, _, _)| columns > 1 || rows > 1);
-            let recorded = if repeats {
-                added_name.clone()
-            } else {
-                port_name
+            let array = this.inner.instance_array(id).ok().map(
+                |(columns, rows, column_pitch, row_pitch)| gdsf_sdk::gdsf_types::Array {
+                    columns,
+                    rows,
+                    column_pitch,
+                    row_pitch,
+                },
+            );
+            let recorded = match array {
+                Some(array) if !array.is_single() && array.element_port(&port_name).is_none() => {
+                    match array.element_port(&added_name) {
+                        Some(_) => added_name.clone(),
+                        None => port_name,
+                    }
+                }
+                _ => port_name,
             };
             this.inner.record_interface_link(&added_name, id, &recorded);
         }

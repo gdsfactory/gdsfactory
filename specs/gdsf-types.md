@@ -235,11 +235,21 @@ Unmodelled fields are kept in `LayerView::extra`.
 
 GDSII has no port concept, so a port is carried in KLayout's
 [`$$$CONTEXT_INFO$$$`](#context-metadata) structure as a `kfactory:ports:<n>`
-entry — the convention gdsfactory uses. An entry is a map with the port's
-`name`, its `trans` (position and rotation), its `cross_section` and
-`port_type` (the port's `port_type`, written unless it is `unspecified`, and
-read back into the domain and `info`). The
-foreign `cross_section` text identifies a file-local projection. Centered
+entry — the convention gdsfactory uses. An entry has a `name`, one transform,
+a `cross_section`, and a `port_type` unless the type is `unspecified`.
+`trans` uses integer database units for quarter turns. `dcplx_trans` uses
+microns and supports fractional angles. For a reflection, the angle in
+the file names the mirror axis, half the port heading. Missing, malformed
+or competing transforms make an invalid port. A nil alternative is allowed.
+
+The standard transform determines the heading and reflection even if an
+older XS1 entry still carries `gdsf:angle` and `gdsf:mirror`. An external
+editor can change the transform without knowing about those fields.
+Only a heading that loses precision when halved needs `gdsf:angle`, and
+it must still agree with the stored axis. An off-grid center additionally
+uses `gdsf:exact` in DBU and must round to the transform's position.
+
+The foreign `cross_section` text identifies a file-local projection. Centered
 even-width single bands have rectangle declarations. Other apertures have
 a native-only identifier rather than a misleading rectangle.
 The authoritative `info["gdsf:xs"]` is `1:` and unpadded base64url of XS1:
@@ -250,12 +260,16 @@ before allocation (1024 bands; 32 KiB payload). Decoding requires canonical
 bytes and full consumption. A corrupt native field never falls back to a
 foreign declaration. The optional semantic label (`gdsf:xs_name`) and
 origin (`gdsf:origin`, qualified name plus `$` and 16 lowercase hex digits)
-are not recipes. Native metadata also includes exact angle
-(`gdsf:angle`), physical domain (`gdsf:domain`, independent of the legacy type)
-and mirror bit (`gdsf:mirror` when reflected). GDS and OASIS carry the port's
-JSON-like metadata in the same map. User keys beginning with `gdsf:` are
-nested under `gdsf:info` to avoid collisions. Foreign entries keep supported
-fields even if another field contains a transform or other unsupported value.
+are not recipes. A layout declaration can recover a rectangle but cannot
+recover minimum radius, auxiliary bands or origin from a name or settings.
+The reader restores custom labels in `info` from the top-level `port_type`.
+The writer includes `gdsf:domain` when the type does not imply the port's
+physical domain, e.g. an optical port of type `test`. GDS and OASIS carry
+JSON-like user metadata in the same map. Native writers nest user keys
+beginning with `gdsf:` under `gdsf:info` to avoid collisions. In foreign
+entries those names alone carry no pose or domain semantics. The reader
+keeps supported fields even if another field contains a transform or
+other unsupported value.
 Context strings escape quotes, backslashes and control characters; non-ASCII
 UTF-8 bytes use KLayout's octal escapes. Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
@@ -266,6 +280,13 @@ units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
 entry's `main_layer` is the layer. The layer and width define the value. Missing declarations
 are an error, not a zero-width default. Explicit geometry-only ingestion
 discards all context.
+
+Pre-XS1 files that used a factory leaf name, a qualified reference with
+parameters and a separate angle still require an independent declaration.
+For those entries an integer transform can recover the original heading
+and reflection when the rounded heading matches. A complex displacement
+in that representation is ambiguous between DBU and microns and is
+rejected. Reading a file never executes a referenced factory.
 [`ForeignProfiles`] collects those entries from the layout-level context lines
 (the GDS context structure's non-`SREF` elements, an OASIS file's
 `KLAYOUT_CONTEXT`). `port_to_meta` / `port_from_meta` (`port_from_meta_in`,
@@ -828,11 +849,11 @@ carries over.
    contains every transformed point: a GDSII placement rotates by a multiple of
    90 degrees, so a child's box maps to a box and the result is exact (only a
    malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. An `Aref` contributes its
-   four corner placements rather than every grid cell, so ingestion does not
-   scale with array size. `compute_bboxes` is public, so a caller that builds a
-   cell outside this path — the SDK's composed circuit — computes its box the
-   same way instead of leaving it empty.
+   extremes are rounded outward. For an `Aref`, the four child box corners are
+   transformed once and translated by the per-axis extremes of the row and
+   column offsets before rounding, independent of array size. `compute_bboxes`
+   is public, so a caller that builds a cell outside this path — the SDK's
+   composed circuit — computes its box the same way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
@@ -873,6 +894,9 @@ them with `gdsii::writer::GdsWriter`:
   along a vertical or horizontal line through a vertex (the median or a
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
+  On rings without adjacent duplicates, strict vertex counts rule out cuts
+  that cannot improve the best split. A lone vertex on a side does not count
+  because clipping can discard that side.
   An edge crossing the line is split at one point both sides share, rounded
   once to the database grid. The writer checks the directed edge multiplicity
   of the pieces against the original. If rounding changed the boundary or a

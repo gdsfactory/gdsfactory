@@ -260,10 +260,8 @@ impl Current {
     pub fn declared(mut revisions: Revisions) -> Self {
         // The built-in decoder is always present, even in a strict
         // session with no Python declaration for the imported structures.
-        revisions.insert(
-            definition_id(gdsf_types::definition::BUILTIN_IMPORT_CELL),
-            component::import::REVISION,
-        );
+        let (decoder, revision) = component::import::decoder();
+        revisions.insert(decoder, revision);
         Current {
             factory_scope: None,
             revisions: std::sync::Arc::new(revisions),
@@ -3797,6 +3795,12 @@ impl<R: Reads> Resolver<'_, R> {
         if let Some(fingerprint) = self.current.revisions.get(&factory) {
             return Ok(Some(*fingerprint));
         }
+        // Even a file measurement that publishes no imported structures
+        // depends on the decoder in this executable.
+        let (decoder, revision) = component::import::decoder();
+        if factory == decoder {
+            return Ok(Some(revision));
+        }
         if !self.current.fallback_to_latest {
             return Ok(None);
         }
@@ -3887,6 +3891,11 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn is_current(&self, artifact: &Artifact) -> Result<bool, SdkError> {
+        // Older measurement-only builds recorded the bytes but no decoder.
+        // A matching file digest alone cannot validate their port values.
+        if !artifact.files.is_empty() && !artifact.inputs.contains(&component::import::decoder()) {
+            return Ok(false);
+        }
         for (factory, fingerprint) in &artifact.inputs {
             if self.fingerprint(*factory)? != Some(*fingerprint) {
                 return Ok(false);
@@ -4047,6 +4056,12 @@ impl<R: Reads> Resolver<'_, R> {
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
         let mut extra = revisions.to_vec();
+        // Reading a port can affect the result without placing its cell.
+        // FileInput also covers callback sources, so do not guess file kinds
+        // from extensions. The dependency propagates to cached parents.
+        if !files.is_empty() {
+            extra.push(component::import::decoder());
+        }
         // Containers preserve the reference's call, not its realized revision.
         // A consumer can measure a nested argument without placing it.
         fn collect_references<'a>(value: &'a ParamValue, out: &mut Vec<&'a Reference>) {

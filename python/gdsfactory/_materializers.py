@@ -1907,7 +1907,17 @@ def _plan_runs(
     radius: float | None = None,
     transition: str | None = None,
     route_profile: gf.CrossSection | None = None,
+    fixed_bend: gf.Component | None = None,
+    fixed_bend_right: gf.Component | None = None,
 ) -> list[_Placements]:
+    """Plan every spine's straights and corners.
+
+    `bend` / `bend_right` are encoded references, built at each spine's radius.
+    `fixed_bend` / `fixed_bend_right` are live built cells that win over the
+    encoding: the router hands a built bend over as the cell itself so the
+    materializer places exactly the cell the planner measured, instead of
+    rebuilding its reference at the route's radius.
+    """
     import json
     from functools import partial
 
@@ -1915,8 +1925,10 @@ def _plan_runs(
         return _resolve_pcell(json.loads(encoded)) if encoded else None
 
     straight_factory = factory(straight)
-    bend_factory = factory(bend)
-    bend_right_factory = factory(bend_right)
+    bend_factory = fixed_bend if fixed_bend is not None else factory(bend)
+    bend_right_factory = (
+        fixed_bend_right if fixed_bend_right is not None else factory(bend_right)
+    )
     transition_factory = factory(transition)
 
     def plan(spine: Spine) -> _Placements:
