@@ -131,7 +131,7 @@ def _pad_array(
     source = (
         "pad"
         if centered_ports
-        else {0: "e3", 90: "e2", 180: "e1", 270: "e4"}[port_orientation % 360]
+        else {0.0: "e3", 90.0: "e2", 180.0: "e1", 270.0: "e4"}[port_orientation % 360]
     )
     for column in range(columns):
         for row in range(rows):
