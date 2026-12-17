@@ -22,9 +22,9 @@ def _crossing_ports(
     """The four ports of a crossing `half` from the centre, named clockwise:
     `o1` west, `o2` north, `o3` east, `o4` south."""
     for name, x, y, angle in (
-        ("o1", -half, 0, 180),
-        ("o2", 0, half, 90),
         ("o3", half, 0, 0),
+        ("o2", 0, half, 90),
+        ("o1", -half, 0, 180),
         ("o4", 0, -half, 270),
     ):
         component.add_port(name, x, y, angle, cross_section)
@@ -34,7 +34,7 @@ def _arms(component: gf.Component, arm: gf.Component) -> None:
     """Four `arm`s turned a quarter apart, each one's `o2` a port of the
     crossing, named clockwise: `o1` west, `o2` north, `o3` east, `o4` south."""
     arms = {angle: (component << arm).rotate(angle) for angle in (0, 90, 180, 270)}
-    for name, angle in (("o1", 180), ("o2", 90), ("o3", 0), ("o4", 270)):
+    for name, angle in (("o3", 0), ("o2", 90), ("o1", 180), ("o4", 270)):
         component.add_port(name, port=arms[angle]["o2"])
 
 

@@ -17,6 +17,7 @@ import numpy as np
 
 import gdsfactory as gf
 import gdsfactory.typings as gt
+from gdsfactory._gdsf import _snap_width
 from gdsfactory._resolve import _rehydrate
 from gdsfactory.component_functions import _numerics
 
@@ -294,6 +295,14 @@ def _as_cross_section(value: gt.CrossSectionSpec) -> gf.CrossSection:
     return get_cross_section(_rehydrate(value))
 
 
+def band_aperture(layer: tuple[int, int], low: float, high: float) -> gf.CrossSection:
+    """Rebase measured edges as a port rectangle, as native extra_ports does."""
+    dbu = gf.kcl.dbu
+    span = round((high - low) / dbu)
+    half = span // 2
+    return gf.CrossSection("rect", [(layer, -half * dbu, (span - half) * dbu)])
+
+
 def sweep(
     component: gf.Component,
     points: Sequence[tuple[float, float]] | np.ndarray,
@@ -387,15 +396,11 @@ def sweep(
         band = _offset(
             curve, cos_mid, sin_mid, sin_half, (low + high) / 2, start_angle, end_angle
         )
+        profile = band_aperture(layer, low, high)
         component.add_port(
-            first,
-            *band[0],
-            port_orientation(start_angle + 180),
-            gf.rect(layer, high - low),
+            first, *band[0], port_orientation(start_angle + 180), profile
         )
-        component.add_port(
-            last, *band[-1], port_orientation(end_angle), gf.rect(layer, high - low)
-        )
+        component.add_port(last, *band[-1], port_orientation(end_angle), profile)
 
 
 def sweep_varying(
@@ -428,9 +433,9 @@ def sweep_varying(
         cos_mid.append(math.cos(middle))
         sin_mid.append(math.sin(middle))
         sin_half.append(math.sin((math.pi + before - after) / 2))
-    bands = cross_section.bands()
-    layer, low, high = bands[0]
+    layer, low, high = cross_section.core
     centre = (low + high) / 2
+    widths = [_snap_width(width) for width in widths]
     right = _offset(
         points,
         cos_mid,
@@ -450,7 +455,11 @@ def sweep_varying(
         end_angle,
     )
     component.add_polygon(right + left[::-1], layer)
-    for band_layer, band_low, band_high in bands[1:]:
+    # Only the primary varies. Other cores, like auxiliary bands, stay fixed.
+    primary = cross_section.core_bands[0]
+    for index, (band_layer, band_low, band_high) in enumerate(cross_section.bands()):
+        if index == primary:
+            continue
         if band_high <= band_low:
             continue
         right = _offset(
@@ -607,6 +616,20 @@ def rename_clockwise_key(port: gf.Port) -> tuple[int, float, float]:
     key_1 = dir_1 * (port.x if a % 2 else port.y)
     key_2 = dir_2 * (port.y if a % 2 else port.x)
     return a, key_1, key_2
+
+
+def add_numbered_ports(
+    component: gf.Component, ports: list[gf.Port], prefix: str = "o", start: int = 1
+) -> None:
+    """Promote in construction order, assigning clockwise names in place.
+
+    Keep the instance ports as the sources: clearing and re-adding anonymous
+    ports after sorting would discard their circuit links.
+    """
+    order = sorted(range(len(ports)), key=lambda i: rename_clockwise_key(ports[i]))
+    names = {i: f"{prefix}{rank}" for rank, i in enumerate(order, start)}
+    for i, port in enumerate(ports):
+        component.add_port(names[i], port=port)
 
 
 def auto_rename_ports(

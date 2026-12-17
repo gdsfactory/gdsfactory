@@ -354,6 +354,22 @@ pub fn analyze(file: &str, source: &str) -> (Vec<Patch>, Vec<Gap>) {
     }
     // Applying spans back to front keeps the earlier offsets valid.
     collect.patches.sort_by_key(|patch| patch.start);
+    // Adjacent final keywords can both claim their separating comma.
+    // A removed value can also contain another Pdk call. Applying either
+    // overlap twice deletes bytes *after* the intended span, so coalesce
+    // deletions in original coordinates before reporting or applying them.
+    collect.patches.dedup_by(|next, previous| {
+        if next.start < previous.end
+            && next.step == previous.step
+            && next.replacement.is_empty()
+            && previous.replacement.is_empty()
+        {
+            previous.end = previous.end.max(next.end);
+            true
+        } else {
+            false
+        }
+    });
     let gaps = collect
         .gaps
         .into_iter()

@@ -201,6 +201,33 @@ for name in ("straight", "bend_euler"):
     )
 
 
+def test_registered_taper_is_resolved_before_passing_sdk_arguments(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "pyproject.toml").write_text('[project]\nname="guide"\n')
+    (tmp_path / "guide.py").write_text("""
+import gdsfactory as gf
+from gdsfactory.routing.auto_taper import auto_taper_to_cross_section
+
+@gf.cell
+def taper(width1=0.5, width2=1.0):
+    return gf.c.taper(length=7, width1=width1, width2=width2)
+
+@gf.cell
+def device():
+    c = gf.Component()
+    p = gf.Port(name="p", layer=(1,0), width=0.5, port_type="optical")
+    xs = gf.CrossSection("stack", [((70,2),-2,2), ((1,0),-.5,.5)], [1], domain="optical")
+    for factory, x in (("taper",7), (gf.c.taper,10), (gf.c.taper.cell_name,10)):
+        far = auto_taper_to_cross_section(c,p,xs,{p.cross_section_name:factory})
+        assert far.x == x
+        assert (far.cross_section == xs) == (x == 10)
+    assert gf.c.taper_electrical(width2=1).xsize == 10
+    return c
+""")
+    run(tmp_path, "import guide; guide.device()")
+
+
 def test_internal_primitives_are_pinned(tmp_path: Path) -> None:
     (tmp_path / "drawing.py").write_text("""
 import gdsfactory as gf

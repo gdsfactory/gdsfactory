@@ -701,7 +701,10 @@ terminal together.
 Samples belong to the input path, not its deduplicated grid vertices.
 Each pair of sampled edges has one value per original point. Runs that
 snap together keep the first sample, except at the final face which
-retains the last. Auxiliary ports use their own endpoint samples for
+retains the last. Core ports carry all bands with their retained end
+samples substituted, even for a direct sampled sweep. Unchanged values
+keep their origin; a changed face is a derived profile with no factory
+claim. Auxiliary ports use their own endpoint samples for
 both centre and width. A missing band or a sample count mismatch yields
 an empty extrusion instead of substituting a constant width.
 

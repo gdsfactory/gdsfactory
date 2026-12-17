@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Annotated, Protocol, TypeVar
 import numpy as np
 import numpy.typing as npt
 
-from gdsfactory import _gdsf
+from gdsfactory import _gdsf, kdb
 from gdsfactory._gdsf import extrude as _extrude
+from gdsfactory._kcl import kcl
 from gdsfactory._migration import (
     MirrorAdded,
     MirrorAlternative,
@@ -97,7 +98,7 @@ class Path:
             points = points.points
         if points is None:
             points = [(0.0, 0.0)]
-        points = np.asarray(points, dtype=np.float64)
+        points = np.asarray(kdb._points_um(points), dtype=np.float64)
         if points.ndim != 2 or points.shape[1] != 2:
             raise ValueError("a path is a sequence of (x, y) points")
         self.points = points
@@ -128,7 +129,7 @@ class Path:
             start_angle, end_angle = points.start_angle, points.end_angle
             pts = points.points
         else:
-            pts = np.asarray(points, dtype=np.float64)
+            pts = np.asarray(kdb._points_um(points), dtype=np.float64)
             start_angle = end_angle = 0.0
             if len(pts) > 1:
                 start_angle = math.degrees(math.atan2(*(pts[1] - pts[0])[::-1]))
@@ -192,8 +193,8 @@ class Path:
         if destination is None:
             destination = origin
             origin = (0, 0)
-        delta = np.asarray(destination, dtype=np.float64) - np.asarray(
-            origin, dtype=np.float64
+        delta = np.asarray(kdb._point_um(destination), dtype=np.float64) - np.asarray(
+            kdb._point_um(origin), dtype=np.float64
         )
         self.points = self.points + delta
         return self
@@ -234,6 +235,11 @@ class Path:
         points = np.asarray(self.points, dtype=np.float64)
         mag = float(getattr(trans, "mag", 1.0))
         angle = float(trans.angle)
+        # Simple KLayout transforms expose a rotation code. Complex transforms
+        # and native instance.dtrans already store degrees.
+        simple = hasattr(trans, "rot") and not hasattr(trans, "mag")
+        if simple:
+            angle *= 90
         mirror = (
             bool(trans.is_mirror())
             if hasattr(trans, "is_mirror") and callable(trans.is_mirror)
@@ -242,12 +248,16 @@ class Path:
         disp = trans.disp if hasattr(trans, "disp") else trans
         x, y = float(disp.x), float(disp.y)
         if isinstance(disp.x, int):
-            x, y = x / 1000.0, y / 1000.0
+            x, y = kcl.to_um(x), kcl.to_um(y)
         points = points * mag
         if mirror:
             points[:, 1] = -points[:, 1]
-        rad = math.radians(angle)
-        cos, sin = math.cos(rad), math.sin(rad)
+        if simple:
+            # No trigonometric residue on a cardinal transform.
+            cos, sin = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(trans.angle) % 4]
+        else:
+            rad = math.radians(angle)
+            cos, sin = math.cos(rad), math.sin(rad)
         points = np.column_stack(
             (
                 points[:, 0] * cos - points[:, 1] * sin,
@@ -256,8 +266,8 @@ class Path:
         )
         self.points = points + (x, y)
         if mirror:
-            self.start_angle = 180 - (self.start_angle + angle)
-            self.end_angle = 180 - (self.end_angle + angle)
+            self.start_angle = angle - self.start_angle
+            self.end_angle = angle - self.end_angle
         else:
             self.start_angle = self.start_angle + angle
             self.end_angle = self.end_angle + angle
@@ -561,13 +571,8 @@ def extrude(
             simplify = {
                 index: float(simplify) for index in range(len(cross_section.bands()))
             }
-    # A `width_function`/`offset_function` makes the profile vary along the path:
-    # every point gets its own band edges, and each end port reports the profile
-    # that end was swept at (gdsfactory's `path.extrude`). The end profile is
-    # an inline value: rebuilding it as a generic factory call would silently
-    # move its core to band zero and drop its radius and simplification rules.
+    # The native sweep derives the port faces from the same edge samples.
     band_offsets = None
-    profiles = None
     if width_function or offset_function:
         import numpy as np
 
@@ -583,25 +588,30 @@ def extrude(
         for index, (layer, low, high) in enumerate(sections):
             # gdsfactory takes either a callable for the **core** band or a
             # `{band: callable}` mapping.
-            width_at = (
-                width_function
-                if callable(width_function)
-                else (width_function or {}).get(index)
-            )
-            if callable(width_function) and index != primary:
-                width_at = None
+            if isinstance(width_function, dict):
+                width_at = width_function.get(index)
+            else:
+                width_at = width_function if index == primary else None
             widths = (
-                np.asarray([width_at(float(t)) for t in ts])
+                np.asarray([_gdsf._snap_width(width_at(float(t))) for t in ts])
                 if width_at
                 else np.full(len(ts), high - low)
             )
-            centre = np.full(len(ts), (low + high) / 2.0)
+            # A width request replaces the old span about a grid centre.
+            # An offset alone translates both stored edges by the same steps.
+            mid = (low + high) / 2.0
+            if width_at:
+                dbu = _gdsf.dbu()
+                mid = ((round(low / dbu) + round(high / dbu)) // 2) * dbu
+            centre = np.full(len(ts), mid)
             # gdsfactory offsets the **core**; a cladding keeps its own centre.
             if width_at:
                 sampled.add(index)
             if offset_function and index == primary:
                 sampled.add(index)
-                centre = centre + np.asarray([offset_function(float(t)) for t in ts])
+                centre += np.asarray(
+                    [_gdsf.snap(offset_function(float(t))) for t in ts]
+                )
             edges.append((index, centre - widths / 2.0, centre + widths / 2.0))
         band_offsets = {
             index: ([float(v) for v in near], [float(v) for v in far])
@@ -609,22 +619,6 @@ def extrude(
             # Keep constant bands eligible for their own inset spine.
             if index in sampled
         }
-        profiles = []
-        for start in (True, False):
-            at = tuple(
-                (layer, float(near[0 if start else -1]), float(far[0 if start else -1]))
-                for (layer, _, _), (_, near, far) in zip(sections, edges)
-            )
-            profile = _gdsf.CrossSection(
-                cross_section.name,
-                list(at),
-                cross_section.core_bands,
-                cross_section.radius_min,
-                domain=cross_section.domain,
-                simplify=list(cross_section.simplify) or None,
-            )
-            profiles.append(profile)
-        profiles = (profiles[0], profiles[1])
     _extrude(
         component,
         cross_section,
@@ -638,7 +632,6 @@ def extrude(
         # tangent enough to matter.
         exact=p.points if insets else None,
         band_offsets=band_offsets,
-        profiles=profiles,
         port_types=port_types or None,
     )
     return component
@@ -1286,10 +1279,10 @@ def reflect_points(
         ```
     """
     original_shape = np.shape(points)
-    points = np.atleast_2d(points)
+    points = np.atleast_2d(kdb._points_um(points))
     return_single_point = len(original_shape) == 1
-    p1_array = np.asarray(p1)
-    p2_array = np.asarray(p2)
+    p1_array = np.asarray(kdb._point_um(p1))
+    p2_array = np.asarray(kdb._point_um(p2))
     line_vec = p2_array - p1_array
     line_vec_norm = np.linalg.norm(line_vec) ** 2
     proj = np.sum(line_vec * (points - p1_array), axis=-1, keepdims=True)
@@ -1303,7 +1296,7 @@ def _compute_segments(
     """`(points, normals, ds, theta, dtheta)` for a waypoint path."""
     import warnings
 
-    points = np.asarray(points, dtype=float)
+    points = np.asarray(kdb._points_um(points), dtype=float)
     normals = np.diff(points, axis=0)
     if np.any(np.linalg.norm(normals, axis=1) < 1e-6):
         warnings.warn(
