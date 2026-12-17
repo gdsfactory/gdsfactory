@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 from gdsfactory.config import GDSDIR_TEMP
-from gdsfactory.gpdk import get_generic_pdk
 
 try:
     from gdsfactory.read.from_updk import from_updk
@@ -25,7 +24,9 @@ exclude = [
 
 @pytest.mark.decided("`from_updk` removed")
 def test_updk_generic() -> None:
-    PDK = get_generic_pdk()
+    from gdsfactory import gpdk
+
+    PDK = vars(gpdk)["get_generic_pdk"]()
     assert hasattr(PDK, "to_updk") and callable(PDK.to_updk)
     yaml_pdk_description = PDK.to_updk(exclude=exclude)
     filepath = GDSDIR_TEMP / "pdk.yaml"

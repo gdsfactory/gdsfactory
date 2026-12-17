@@ -182,6 +182,11 @@ pub struct Analysis {
     /// `<module>.<name>` reads on an imported module handle (`import X as
     /// handle`), as `(X, name)`: what the module actually uses of `X`.
     pub symbol_reads: Vec<(String, String)>,
+    /// A top-level TECH binding. Imports preserve their original declaration.
+    pub technology: Option<crate::Bound>,
+    /// Direct syntactic edges, including unused aliases. Unlike a fingerprint,
+    /// technology inference follows an import even before a name is read.
+    pub technology_imports: Vec<String>,
     /// The layer **names** its source spells, as `layer*=` keyword values: a
     /// cell's `layer="WG"`, a cross-section's `layer_slab="SLAB90"`, a pin's
     /// `layer="PORT"`. Nothing is resolved - the map is where a name means
@@ -245,11 +250,15 @@ pub fn analyze(root: &Path, path: &Path, source: &str) -> Analysis {
     // reject it; a version-related problem alone does not stop them.
     if !parsed.has_invalid_syntax() {
         let facts = facts(parsed.suite(), &posix(&file));
+        analysis.technology_imports = facts.technology_imports;
         analysis.imports = facts.imports;
         analysis.defined = facts.defined;
         analysis.re_exports = facts.re_exports;
         analysis.star_exports = facts.star_exports;
         analysis.symbol_reads = facts.symbol_reads;
+    }
+    if source.contains("TECH") {
+        analysis.technology = crate::bindings::technology_binding(parsed.suite(), &posix(&file));
     }
     if parsed.has_syntax_errors() {
         analysis.syntax_error = Some(parse_message(source, &parsed));
@@ -288,6 +297,8 @@ pub fn content_facts(relative: &str, content: &[u8]) -> ModuleFacts {
 ///
 #[derive(Default, Clone, Debug)]
 pub struct ModuleFacts {
+    /// Import targets without synthetic parent edges.
+    pub technology_imports: Vec<String>,
     /// The dotted names its import statements name (see [`Analysis::imports`]).
     pub imports: Vec<String>,
     /// The names its own top level binds (see [`Analysis::defined`]).
@@ -1379,6 +1390,7 @@ fn collect_imports(
             Stmt::Import(import) => {
                 for alias in &import.names {
                     let module = alias.name.to_string();
+                    facts.technology_imports.push(module.clone());
                     match &alias.asname {
                         Some(asname) => {
                             if reads.contains(asname.as_str()) {
@@ -1412,7 +1424,13 @@ fn collect_imports(
                     }
                 }
             }
-            Stmt::ImportFrom(import) => from_import(import, path, facts),
+            Stmt::ImportFrom(import) => {
+                let start = facts.imports.len();
+                from_import(import, path, facts);
+                facts
+                    .technology_imports
+                    .extend_from_slice(&facts.imports[start..]);
+            }
             Stmt::Assign(assign) if module_level => {
                 collect_import_module(&assign.value, &mut facts.imports)
             }

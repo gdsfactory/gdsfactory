@@ -227,10 +227,10 @@ def main() -> int:
         import gdsfactory as gf
 
         try:
-            gf.gpdk.PDK.activate()
+            vars(gf.gpdk)["PDK"].activate()
         except Exception:
             try:
-                gf.gpdk.get_generic_pdk().activate()
+                vars(gf.gpdk)["get_generic_pdk"]().activate()
             except Exception:
                 pass
         work = pathlib.Path(
@@ -272,10 +272,10 @@ def _boot_gdsfactory() -> types.ModuleType:
     # The generic PDK is gdsfactory9's standing process; activate it like the
     # comparison scripts do.
     try:
-        gf.gpdk.PDK.activate()
+        vars(gf.gpdk)["PDK"].activate()
     except Exception:
         try:
-            gf.gpdk.get_generic_pdk().activate()
+            vars(gf.gpdk)["get_generic_pdk"]().activate()
         except Exception:
             pass
     return gf

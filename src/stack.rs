@@ -615,6 +615,11 @@ fn render_level(_name: &str, level: &CoreLevel) -> String {
 
 #[pymethods]
 impl LayerStack {
+    /// Independent snapshot of the native data, without Python live views.
+    fn __deepcopy__(&self, _memo: &Bound<'_, PyAny>) -> Self {
+        self.clone()
+    }
+
     #[new]
     #[pyo3(signature = (layers = None))]
     fn new(layers: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {

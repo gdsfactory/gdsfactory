@@ -56,6 +56,8 @@ def test_subpackage_libraries_route_to_separate_stores(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (10, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     _write(
@@ -80,6 +82,8 @@ def test_subpackage_libraries_route_to_separate_stores(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (20, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     _write(
@@ -144,6 +148,8 @@ def test_sibling_packages_and_build_library_override(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (11, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     _write(
@@ -168,6 +174,8 @@ def test_sibling_packages_and_build_library_override(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (22, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     _write(
@@ -261,6 +269,8 @@ def test_tech_inheriting_consumer_shares_venv_pdk_store(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (33, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     _write(
@@ -285,6 +295,8 @@ def test_tech_inheriting_consumer_shares_venv_pdk_store(tmp_path: Path) -> None:
 
         class LAYER(LayerMap):
             WG = (44, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
 
@@ -344,6 +356,8 @@ def test_import_resolves_no_store_and_the_default_follows_the_package(
 
         class LAYER(LayerMap):
             WG = (1, 0)
+        from gdsfactory import Technology
+        TECH = Technology(layers=LAYER)
         """,
     )
     out = _run_python(

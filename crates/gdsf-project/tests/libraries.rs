@@ -24,9 +24,6 @@ fn discovers_subpackage_libraries_like_cspdk() {
         r#"
 [project]
 name = "cspdk"
-
-[tool.gdsfactory]
-default_library = "cspdk.si220.cband"
 "#,
     );
     write(root, "cspdk/__init__.py", "");
@@ -36,7 +33,7 @@ default_library = "cspdk.si220.cband"
     write(
         root,
         "cspdk/si220/cband/tech.py",
-        "class LAYER(LayerMap):\n    WG = (1, 0)\n",
+        "class LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -44,7 +41,11 @@ default_library = "cspdk.si220.cband"
         "import gdsfactory as gf\n@gf.cell\ndef straight(): pass\n",
     );
     write(root, "cspdk/si500/__init__.py", "");
-    write(root, "cspdk/si500/tech.py", "LAYER = LayerMap('si500')\n");
+    write(
+        root,
+        "cspdk/si500/tech.py",
+        "LAYER = LayerMap('si500')\nTECH = Technology(layers=LAYER)\n",
+    );
     write(
         root,
         "cspdk/si500/cells.py",
@@ -95,7 +96,7 @@ packages = ["ph18da", "ph18dab", "ph18dac"]
         write(
             root,
             &format!("{pkg}/layers.py"),
-            "class LAYER(LayerMap):\n    WG = (1, 0)\n",
+            "class LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
         );
         write(
             root,
@@ -173,7 +174,7 @@ def my_mzi():
     write(
         root,
         &format!("{sp}/cspdk/si220/cband/tech.py"),
-        "class LAYER(LayerMap):\n    WG = (1, 0)\n",
+        "class LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -184,7 +185,7 @@ def my_mzi():
     write(
         root,
         &format!("{sp}/cspdk/si500/tech.py"),
-        "class LAYER(LayerMap):\n    WG = (2, 0)\n",
+        "class LAYER(LayerMap):\n    WG = (2, 0)\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -201,7 +202,7 @@ def my_mzi():
     write(
         root,
         &format!("{sp}/pytz/layers.py"),
-        "LAYER = LayerMap('pytz')\n",
+        "LAYER = LayerMap('pytz')\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -218,7 +219,7 @@ def my_mzi():
     write(
         root,
         &format!("{sp}/unused_pdk/layers.py"),
-        "LAYER = LayerMap('unused')\n",
+        "LAYER = LayerMap('unused')\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -335,7 +336,7 @@ fn store_dir_and_workspace_round_trip() {
 
 #[test]
 fn resolve_context_is_strict_and_deterministic() {
-    use gdsf_project::{AmbiguityReason, ContextResolution};
+    use gdsf_project::ContextResolution;
 
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
@@ -348,7 +349,7 @@ fn resolve_context_is_strict_and_deterministic() {
     write(
         root,
         "pdk_a/tech.py",
-        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (1, 0)\n",
+        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -359,7 +360,7 @@ fn resolve_context_is_strict_and_deterministic() {
     write(
         root,
         "pdk_b/tech.py",
-        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (2, 0)\n",
+        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (2, 0)\nTECH = Technology(layers=LAYER)\n",
     );
     write(
         root,
@@ -390,54 +391,35 @@ fn resolve_context_is_strict_and_deterministic() {
         }
     );
 
-    // Case B: loose target outside any library is strictly ambiguous across both PDKs.
+    // An unrelated target has no preference, even with several installed kits.
     let loose = project.resolve_context("scratch");
-    assert_eq!(
-        loose,
-        ContextResolution::Ambiguous {
-            candidates: vec!["pdk_a".into(), "pdk_b".into()],
-            reason: AmbiguityReason::LooseTarget,
-        }
-    );
-    assert!(loose
-        .guidance("scratch")
-        .unwrap()
-        .contains("Move it into a library"));
-
-    // Case C: tech-inheriting library importing from both pdk_a and pdk_b is ambiguous
-    // and directs the user to define a LayerMap.
+    assert_eq!(loose.resolved(), Some("gdsfactory"));
     let mixed = project.resolve_context("mixed.design.combo");
-    assert_eq!(
-        mixed,
-        ContextResolution::Ambiguous {
-            candidates: vec!["pdk_a".into(), "pdk_b".into()],
-            reason: AmbiguityReason::TechInheritingMultipleImports {
-                library: "mixed".into()
-            },
-        }
-    );
+    let ContextResolution::Ambiguous { candidates, .. } = &mixed else {
+        panic!("{mixed:?}")
+    };
+    assert_eq!(candidates, &["pdk_a", "pdk_b"]);
     assert!(mixed
         .guidance("mixed.design.combo")
         .unwrap()
-        .contains("Define a LayerMap"));
+        .contains("Declare TECH"));
 
-    // Tie-breaker 1: [tool.gdsfactory].default_library resolves both Case B and Case C.
+    // Obsolete configuration cannot silently select a process.
     write(
         root,
         "pyproject.toml",
         "[project]\nname = \"multi\"\n\n[tool.hatch.build.targets.wheel]\npackages = [\"pdk_a\", \"pdk_b\", \"mixed\"]\n\n[tool.gdsfactory]\ndefault_library = \"pdk_b\"\n",
     );
+    let reopened = open(root).unwrap();
+    assert_eq!(reopened.resolve_context("scratch"), loose);
+    assert_eq!(reopened.resolve_context("mixed.design.combo"), mixed);
+    write(root, "mixed/tech.py", "from pdk_b.tech import TECH\n");
     assert_eq!(
-        project.resolve_context("scratch"),
-        ContextResolution::Resolved {
-            library: "pdk_b".into()
-        }
-    );
-    assert_eq!(
-        project.resolve_context("mixed.design.combo"),
-        ContextResolution::Resolved {
-            library: "pdk_b".into()
-        }
+        open(root)
+            .unwrap()
+            .resolve_context("mixed.design.combo")
+            .resolved(),
+        Some("pdk_b")
     );
 }
 
@@ -457,7 +439,7 @@ fn a_layer_map_in_a_test_module_is_not_the_projects_tech() {
     write(
         root,
         "tests/technology/test_layer_views.py",
-        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (1, 0)\n",
+        "from gdsfactory.technology import LayerMap\nclass LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
     );
 
     let project = open(root).unwrap();
@@ -467,7 +449,11 @@ fn a_layer_map_in_a_test_module_is_not_the_projects_tech() {
     );
 
     // A `LayerMap` outside the dev dirs still claims the tech.
-    write(root, "tech.py", "class LAYER(LayerMap):\n    WG = (1, 0)\n");
+    write(
+        root,
+        "tech.py",
+        "class LAYER(LayerMap):\n    WG = (1, 0)\nTECH = Technology(layers=LAYER)\n",
+    );
     let project = open(root).unwrap();
     assert!(project
         .libraries

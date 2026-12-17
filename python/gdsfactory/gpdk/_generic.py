@@ -6,15 +6,13 @@ Kept out of `gpdk/__init__.py`, which only re-exports.
 
 from __future__ import annotations
 
-from functools import cache
 from typing import TYPE_CHECKING
 
 from gdsfactory.gpdk.layer_map import LAYER
-from gdsfactory.gpdk.layer_stack import LAYER_STACK
 from gdsfactory.technology.layer_views import LayerViews
 
 if TYPE_CHECKING:
-    import gdsfactory as gf
+    pass
 
 
 __all__ = [
@@ -23,7 +21,6 @@ __all__ = [
     "PORT_LAYER_TO_TYPE",
     "PORT_MARKER_LAYER_TO_TYPE",
     "PORT_TYPE_TO_MARKER_LAYER",
-    "get_generic_pdk",
 ]
 
 # The layers that are drawn only as references: the wafer is never visible.
@@ -62,28 +59,3 @@ LAYER_CONNECTIVITY = [
     ("M2", "VIA2", "M3"),
 ]
 """gdsfactory's via connectivity, as gdsfactory's."""
-
-
-@cache
-def get_generic_pdk() -> gf.Pdk:
-    """The generic PDK: the demo project's layers and settings, built once."""
-    from gdsfactory.cross_section.utils import _library_cross_sections
-    from gdsfactory.gpdk.simulation_settings import materials_index
-    from gdsfactory.pdk import GenericConstants, Pdk
-
-    return Pdk(
-        name="generic",
-        layers=LAYER,
-        layer_stack=LAYER_STACK,
-        layer_views=LAYER_VIEWS,
-        cross_sections=_library_cross_sections(),
-        # gdsfactory's generic PDK tapers between layers with `taper` (optical)
-        # and `taper_electrical` (metal), shared with `add_auto_tapers`.
-        layer_transitions={
-            tuple(LAYER.WG): "taper",
-            tuple(LAYER.M3): "taper_electrical",
-        },
-        constants=GenericConstants(),
-        materials_index=materials_index,
-        connectivity=LAYER_CONNECTIVITY,
-    )

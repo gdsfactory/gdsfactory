@@ -4,12 +4,12 @@
 //! A project has one `.venv` and one `.gdsf/` state directory, and may contain
 //! or depend on several **libraries**:
 //!
-//! - **Tech-owning libraries** declare their own `LayerMap` (e.g.
+//! - **Tech-owning libraries** declare their own `TECH` (e.g.
 //!   `cspdk.si220.cband`, `cspdk.si500`, `ph18da`, `ph18dab`, `demo`,
 //!   `gdsfactory`) and own a self-contained LMDB store under
 //!   `<project>/.gdsf/stores/<library-id>/`.
 //! - **Tech-inheriting (design) libraries** declare definitions or circuits
-//!   without declaring a `LayerMap` of their own (e.g. `mycspdk`, `myph18da`)
+//!   without declaring a `TECH` of their own (e.g. `mycspdk`, `myph18da`)
 //!   and reuse the tech and store of the tech-owning library they inherit.
 //!
 
@@ -65,13 +65,13 @@ pub enum LibrarySource {
     Builtin,
 }
 
-/// Whether a library declares its own tech (`LayerMap`) or inherits one.
+/// Whether a library declares its own tech (`TECH`) or inherits one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LibraryKind {
-    /// Declares its own `LayerMap` and owns a self-contained store.
+    /// Declares its own `TECH` and owns a self-contained store.
     TechOwning,
-    /// Declares definitions/circuits without a `LayerMap`; inherits a base
+    /// Declares definitions/circuits without a `TECH`; inherits a base
     /// tech-owning library's tech and store.
     TechInheriting,
 }
@@ -95,8 +95,10 @@ pub struct Library {
     pub root: PathBuf,
     /// Package directory on disk for this library.
     pub dir: PathBuf,
-    /// Module declaring `LayerMap`, when `TechOwning`.
-    pub layer_map_module: Option<String>,
+    /// Canonical Python TECH declaration, when this package owns one.
+    pub technology_module: Option<String>,
+    /// Per-module source edges; aggregated imports are for discovery only.
+    pub modules: BTreeMap<String, crate::technology::Module>,
     /// Dotted import names referenced by modules in this library.
     pub imports: Vec<String>,
 }
@@ -174,44 +176,6 @@ pub fn list_store_dirs(project_root: &Path) -> Vec<(String, PathBuf)> {
         .collect();
     stores.sort_by(|a, b| a.0.cmp(&b.0));
     stores
-}
-
-/// A host's extra source of a project's default library, consulted when
-/// `pyproject.toml` names none (see [`set_library_hint_fallback`]).
-pub type LibraryHintFallback = fn(&Path) -> Option<String>;
-
-static LIBRARY_HINT_FALLBACK: std::sync::OnceLock<LibraryHintFallback> = std::sync::OnceLock::new();
-
-/// Registers, once per process, where [`default_library_hint`] looks when
-/// `[tool.gdsfactory].default_library` is unset: a host that kept the default
-/// library under its own `pyproject.toml` table reads it here. Returns `false`
-/// (and keeps the first) when a fallback is already registered.
-pub fn set_library_hint_fallback(fallback: LibraryHintFallback) -> bool {
-    LIBRARY_HINT_FALLBACK.set(fallback).is_ok()
-}
-
-/// Optional tie-breaking default library from `pyproject.toml`:
-/// `[tool.gdsfactory].default_library`, else the host's registered
-/// [`set_library_hint_fallback`]. Never a gate or required registry.
-#[must_use]
-pub fn default_library_hint(project_root: &Path) -> Option<String> {
-    let declared = fs::read_to_string(project_root.join("pyproject.toml"))
-        .ok()
-        .and_then(|text| text.parse::<toml::Value>().ok())
-        .and_then(|value| {
-            let name = value
-                .get("tool")?
-                .get("gdsfactory")?
-                .get("default_library")?
-                .as_str()?
-                .trim();
-            (!name.is_empty()).then(|| name.to_owned())
-        });
-    declared.or_else(|| {
-        let name = LIBRARY_HINT_FALLBACK.get()?(project_root)?;
-        let name = name.trim();
-        (!name.is_empty()).then(|| name.to_owned())
-    })
 }
 
 /// Direct Python distribution names declared in `pyproject.toml`
@@ -411,27 +375,12 @@ pub fn is_nested_project(root: &Path, path: &Path) -> bool {
 struct ScannedFile {
     path: PathBuf,
     module: String,
-    has_layer_map: bool,
-    has_tech: bool,
+    facts: crate::technology::Module,
     has_definitions: bool,
-    imports: Vec<String>,
 }
 
-/// Partitions a package directory into one or more [`Library`] entries using
-/// static tech discovery:
-///
-/// - If 2+ distinct package directories under `pkg_dir` declare a `LayerMap`
-///   (e.g. `cspdk`'s eight flavors), each becomes a separate `TechOwning`
-///   library.
-/// - If exactly 1 directory declares a `LayerMap`:
-///   - When definitions exist outside that directory (e.g. `gdsfactory/gpdk`
-///     beside `gdsfactory/components`, or `my_pdk/tech` beside `my_pdk/cells`),
-///     the single tech promotes to the whole `pkg_dir` as one `TechOwning`
-///     library.
-///   - Otherwise that directory itself is the `TechOwning` library.
-/// - If no directory declares a `LayerMap`, `pkg_dir` becomes a single
-///   `TechInheriting` library iff it contains any definitions, circuits, or
-///   tech declarations.
+/// A declaration boundary partitions a package even when it only
+/// re-exports TECH. Such a partition inherits its upstream owner's store.
 fn partition_tree(
     import_root: &Path,
     pkg_dir: &Path,
@@ -441,127 +390,103 @@ fn partition_tree(
     files: &[ScannedFile],
     circuit_files: &[PathBuf],
 ) -> Vec<Library> {
-    let mut tech_dirs: BTreeMap<PathBuf, String> = BTreeMap::new();
-    for file in files {
-        if !file.has_layer_map {
-            continue;
+    let mut boundaries = BTreeSet::from([pkg_dir.to_owned()]);
+    if source != LibrarySource::Builtin && pkg_id_fallback != Some(GENERIC_LIBRARY_ID) {
+        for file in files.iter().filter(|f| f.facts.binding.is_some()) {
+            boundaries.insert(file.path.parent().unwrap_or(pkg_dir).to_owned());
         }
-        let dir = file.path.parent().unwrap_or(pkg_dir).to_path_buf();
-        tech_dirs
-            .entry(dir)
-            .and_modify(|existing| {
-                if file.module.len() < existing.len()
-                    || (file.module.len() == existing.len() && file.module < *existing)
-                {
-                    *existing = file.module.clone();
-                }
-            })
-            .or_insert_with(|| file.module.clone());
     }
-
-    // If exactly one subdirectory declares a LayerMap and the enclosing
-    // package holds definitions/circuits outside that subdirectory, that tech
-    // belongs to the enclosing package (e.g. `gdsfactory/gpdk` + `components`).
-    if tech_dirs.len() == 1 {
-        let (only_dir, only_mod) = tech_dirs.iter().next().unwrap();
-        let only_dir = only_dir.clone();
-        let only_mod = only_mod.clone();
-        if only_dir != pkg_dir {
-            let defs_outside = files
-                .iter()
-                .any(|f| f.has_definitions && !f.path.starts_with(&only_dir))
-                || circuit_files.iter().any(|c| !c.starts_with(&only_dir));
-            if defs_outside {
-                tech_dirs.clear();
-                tech_dirs.insert(pkg_dir.to_path_buf(), only_mod);
+    let owner = |path: &Path| {
+        path.ancestors()
+            .find_map(|dir| boundaries.get(dir).cloned())
+    };
+    let mut groups = BTreeMap::<PathBuf, Vec<&ScannedFile>>::new();
+    for file in files {
+        if let Some(dir) = owner(&file.path) {
+            groups.entry(dir).or_default().push(file);
+        }
+    }
+    for path in circuit_files {
+        if let Some(dir) = owner(path) {
+            groups.entry(dir).or_default();
+        }
+    }
+    let mut out = Vec::new();
+    for (dir, files) in groups {
+        let id = directory_library_id(
+            import_root,
+            &dir,
+            (dir == pkg_dir).then_some(pkg_id_fallback).flatten(),
+        );
+        let builtin = source == LibrarySource::Builtin || id == GENERIC_LIBRARY_ID;
+        let mut modules: BTreeMap<_, _> = files
+            .iter()
+            .map(|f| (f.module.clone(), f.facts.clone()))
+            .collect();
+        if dir == import_root {
+            for module in modules.values_mut() {
+                module.package.clone_from(&id);
             }
         }
-    }
-
-    if tech_dirs.is_empty() {
-        let has_anything =
-            files.iter().any(|f| f.has_definitions || f.has_tech) || !circuit_files.is_empty();
-        if !has_anything {
-            return Vec::new();
+        let has_declaration = modules.values().any(|m| m.binding.is_some());
+        if !builtin
+            && !has_declaration
+            && !files.iter().any(|f| f.has_definitions)
+            && !circuit_files
+                .iter()
+                .any(|c| owner(c).as_ref() == Some(&dir))
+            && !files.iter().any(|f| {
+                !f.facts.imports.is_empty() && (source != LibrarySource::Local || f.module == id)
+            })
+        {
+            continue;
         }
-        let id = directory_library_id(import_root, pkg_dir, pkg_id_fallback);
-        let imports = collect_imports(files.iter());
-        return vec![Library {
-            id,
-            kind: LibraryKind::TechInheriting,
-            store_id: GENERIC_LIBRARY_ID.to_owned(),
-            source,
-            read_only,
-            root: import_root.to_path_buf(),
-            dir: pkg_dir.to_path_buf(),
-            layer_map_module: None,
-            imports,
-        }];
-    }
-
-    // Assign each file to the deepest tech-owning directory containing it.
-    let mut grouped_files: BTreeMap<Option<PathBuf>, Vec<&ScannedFile>> = BTreeMap::new();
-    for file in files {
-        let owner = deepest_owner(&file.path, &tech_dirs);
-        grouped_files.entry(owner).or_default().push(file);
-    }
-    let mut grouped_circuits: BTreeMap<Option<PathBuf>, Vec<&PathBuf>> = BTreeMap::new();
-    for circuit in circuit_files {
-        let owner = deepest_owner(circuit, &tech_dirs);
-        grouped_circuits.entry(owner).or_default().push(circuit);
-    }
-
-    let mut out = Vec::new();
-    for (dir, layer_map_module) in &tech_dirs {
-        let id = directory_library_id(import_root, dir, pkg_id_fallback);
-        let imports = grouped_files
-            .get(&Some(dir.clone()))
-            .map(|group| collect_imports(group.iter().copied()))
-            .unwrap_or_default();
+        let preferred = if dir == import_root {
+            "tech".to_owned()
+        } else {
+            format!("{id}.tech")
+        };
+        let direct = if let Some(source) = modules.get(&preferred).filter(|m| m.binding.is_some()) {
+            (source.binding.as_ref() == Some(&preferred)).then_some(preferred)
+        } else {
+            let mut local = modules
+                .iter()
+                .filter(|(name, m)| m.package == id && m.binding.as_ref() == Some(*name));
+            local
+                .next()
+                .map(|(name, _)| name.clone())
+                .filter(|_| local.next().is_none())
+        };
+        let owns = builtin || direct.is_some();
+        let imports = modules
+            .values()
+            .flat_map(|m| m.imports.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         out.push(Library {
-            id: id.clone(),
-            kind: LibraryKind::TechOwning,
-            store_id: id,
+            store_id: if owns {
+                id.clone()
+            } else {
+                GENERIC_LIBRARY_ID.into()
+            },
+            id,
+            kind: if owns {
+                LibraryKind::TechOwning
+            } else {
+                LibraryKind::TechInheriting
+            },
             source,
             read_only,
-            root: import_root.to_path_buf(),
-            dir: dir.clone(),
-            layer_map_module: Some(layer_map_module.clone()),
+            root: import_root.to_owned(),
+            dir,
+            technology_module: direct,
+            modules,
             imports,
         });
     }
-
-    // Files outside all tech-owning subdirectories only form a residual
-    // tech-inheriting library if they actually declare definitions or circuits.
-    let orphan_files = grouped_files.get(&None).cloned().unwrap_or_default();
-    let orphan_circuits = grouped_circuits.get(&None).cloned().unwrap_or_default();
-    if orphan_files.iter().any(|f| f.has_definitions) || !orphan_circuits.is_empty() {
-        let id = directory_library_id(import_root, pkg_dir, pkg_id_fallback);
-        if !out.iter().any(|lib| lib.id == id) {
-            out.push(Library {
-                id,
-                kind: LibraryKind::TechInheriting,
-                store_id: GENERIC_LIBRARY_ID.to_owned(),
-                source,
-                read_only,
-                root: import_root.to_path_buf(),
-                dir: pkg_dir.to_path_buf(),
-                layer_map_module: None,
-                imports: collect_imports(orphan_files.into_iter()),
-            });
-        }
-    }
-
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
-}
-
-fn deepest_owner(path: &Path, tech_dirs: &BTreeMap<PathBuf, String>) -> Option<PathBuf> {
-    tech_dirs
-        .keys()
-        .filter(|dir| path.starts_with(dir))
-        .max_by_key(|dir| dir.components().count())
-        .cloned()
 }
 
 fn directory_library_id(import_root: &Path, dir: &Path, fallback: Option<&str>) -> String {
@@ -584,16 +509,6 @@ fn directory_library_id(import_root: &Path, dir: &Path, fallback: Option<&str>) 
         .unwrap_or_else(|| GENERIC_LIBRARY_ID.to_owned())
 }
 
-fn collect_imports<'a>(files: impl Iterator<Item = &'a ScannedFile>) -> Vec<String> {
-    let mut set = BTreeSet::new();
-    for file in files {
-        for import in &file.imports {
-            set.insert(import.clone());
-        }
-    }
-    set.into_iter().collect()
-}
-
 /// Discovers local libraries under `root` from the already-scanned project
 /// root (reading through the shared `ScanCache`).
 #[must_use]
@@ -603,7 +518,7 @@ pub fn discover_local_libraries(root: &Path, circuits: &[Circuit]) -> Vec<Librar
     if packages.is_empty() {
         // No top-level package: scan the tree, but not the dev dirs
         // (`tests/`, `scripts/`, `examples/`, …). A project with no package can
-        // have a stray `LayerMap` in a test module, and treating that as the
+        // have a stray `TECH` in a test module, and treating that as the
         // project's own tech makes it tech-owning: its components then build in
         // a store the library's cells do not live in.
         let files = collect_scanned_files(root, root, true, true);
@@ -662,12 +577,10 @@ pub fn discover_sources_libraries(
             || !analysis.materializers.is_empty()
             || !analysis.models.is_empty();
         files.push(ScannedFile {
+            facts: crate::technology::Module::new(&module, &path, &analysis),
             path,
             module,
-            has_layer_map: analysis.has_layer_map,
-            has_tech: analysis.has_tech,
             has_definitions,
-            imports: analysis.imports,
         });
     }
     let circuit_paths: Vec<PathBuf> = circuits.iter().map(|c| root.join(&c.file)).collect();
@@ -763,12 +676,10 @@ fn collect_scanned_files(
                     || !analysis.materializers.is_empty()
                     || !analysis.models.is_empty();
                 out.push(ScannedFile {
+                    facts: crate::technology::Module::new(&module, path, analysis),
                     path: path.to_path_buf(),
                     module,
-                    has_layer_map: analysis.has_layer_map,
-                    has_tech: analysis.has_tech,
                     has_definitions,
-                    imports: analysis.imports.clone(),
                 });
             }
         });
@@ -906,6 +817,25 @@ pub fn discover_venv_libraries(
         }
     }
 
+    // A bridge wheel need not import gdsfactory itself. Follow the reverse
+    // dependency closure so a consumer of a kit can forward its technology.
+    let mut ecosystem: BTreeSet<_> = dist_by_name
+        .values()
+        .filter(|d| is_gdsf_ecosystem(d))
+        .map(|d| d.dist_name.clone())
+        .collect();
+    loop {
+        let before = ecosystem.len();
+        for dist in dist_by_name.values() {
+            if dist.requires_dist.iter().any(|dep| ecosystem.contains(dep)) {
+                ecosystem.insert(dist.dist_name.clone());
+            }
+        }
+        if before == ecosystem.len() {
+            break;
+        }
+    }
+
     // Seed BFS queue with:
     // 1. External top-level packages imported by the project's modules
     // 2. `gdsfactory` / `gdsf` itself
@@ -953,7 +883,7 @@ pub fn discover_venv_libraries(
                 .packages
                 .iter()
                 .any(|(_, _, _, source)| matches!(source, LibrarySource::Editable));
-            if !editable && !is_gdsf_ecosystem(dist) {
+            if !editable && !ecosystem.contains(&dist.dist_name) {
                 continue;
             }
         }
@@ -1135,7 +1065,7 @@ fn scan_dependency_package(
                         || !analysis.cross_sections.is_empty()
                         || !analysis.materializers.is_empty()
                         || !analysis.models.is_empty();
-                    for imp in &analysis.imports {
+                    for imp in &analysis.technology_imports {
                         if !imp.starts_with(top_name) {
                             external_imports.insert(imp.clone());
                         }
@@ -1145,12 +1075,10 @@ fn scan_dependency_package(
                     materializers.extend(analysis.materializers.iter().cloned());
                     models.extend(analysis.models.iter().cloned());
                     scanned.push(ScannedFile {
+                        facts: crate::technology::Module::new(&module, path, analysis),
                         path: path.to_path_buf(),
                         module,
-                        has_layer_map: analysis.has_layer_map,
-                        has_tech: analysis.has_tech,
                         has_definitions,
-                        imports: analysis.imports.clone(),
                     });
                 }
             });
@@ -1468,7 +1396,8 @@ pub fn generic_library(project_root: &Path) -> Library {
         read_only: true,
         root: project_root.to_owned(),
         dir: project_root.join(GENERIC_LIBRARY_ID),
-        layer_map_module: None,
+        technology_module: None,
+        modules: BTreeMap::new(),
         imports: Vec::new(),
     }
 }
@@ -1481,84 +1410,44 @@ pub fn ensure_generic_library(libraries: &mut Vec<Library>, project_root: &Path)
     }
 }
 
-/// Resolves `store_id` for every `TechInheriting` library in `libraries`:
-///
-/// 1. Longest-prefix match of its modules' imports against discovered
-///    non-generic `TechOwning` libraries (unique match wins).
-/// 2. The [`default_library_hint`] if it names a discovered `TechOwning`
-///    library.
-/// 3. If exactly one non-generic `TechOwning` library is present, inherit it.
-/// 4. Fallback to `"gdsfactory"`.
-pub fn resolve_library_stores(project_root: &Path, libraries: &mut [Library]) {
-    let tech_owning: Vec<String> = libraries
+fn catalog(libraries: &[Library]) -> crate::technology::Graph {
+    let mut graph = crate::technology::Graph::default();
+    for library in libraries
         .iter()
-        .filter(|lib| lib.kind == LibraryKind::TechOwning)
-        .map(|lib| lib.id.clone())
-        .collect();
-    let non_generic: Vec<&String> = tech_owning
-        .iter()
-        .filter(|id| id.as_str() != GENERIC_LIBRARY_ID)
-        .collect();
-    let hint = default_library_hint(project_root);
-
-    for lib in libraries.iter_mut() {
-        if lib.kind == LibraryKind::TechOwning {
-            lib.store_id = lib.id.clone();
-            continue;
+        .filter(|lib| lib.source != LibrarySource::Builtin)
+    {
+        for (name, module) in &library.modules {
+            graph.insert(name.clone(), module.clone());
         }
-        // Match imports against non-generic tech-owning libraries by longest prefix.
-        let mut matched: BTreeSet<&str> = BTreeSet::new();
-        for import in &lib.imports {
-            if let Some(best) = non_generic
-                .iter()
-                .filter(|id| {
-                    import == id.as_str()
-                        || import
-                            .strip_prefix(id.as_str())
-                            .is_some_and(|rest| rest.starts_with('.'))
-                })
-                .max_by_key(|id| id.len())
-            {
-                matched.insert(best.as_str());
+    }
+    graph
+}
+
+/// A library-wide browsing default is not a target's build context. A design
+/// with multiple entry points may use a different store for each one.
+pub fn resolve_library_stores(_project_root: &Path, libraries: &mut [Library]) {
+    let mut graph = catalog(libraries);
+    for lib in libraries
+        .iter_mut()
+        .filter(|l| l.kind == LibraryKind::TechInheriting)
+    {
+        let mut ids = BTreeSet::new();
+        for name in lib.modules.keys() {
+            if let Ok(Some(s)) = graph.resolve(name, |_, _| Ok(())) {
+                ids.insert(s.owner);
             }
         }
-        if matched.len() == 1 {
-            lib.store_id = (*matched.iter().next().unwrap()).to_owned();
-        } else if let Some(hint) = hint
-            .as_deref()
-            .filter(|h| tech_owning.iter().any(|id| id == h))
-        {
-            lib.store_id = hint.to_owned();
-        } else if non_generic.len() == 1 {
-            lib.store_id = non_generic[0].clone();
-        } else if let Some(first_matched) = matched.into_iter().next() {
-            lib.store_id = first_matched.to_owned();
+        lib.store_id = if ids.len() == 1 {
+            ids.pop_first().unwrap()
         } else {
-            lib.store_id = GENERIC_LIBRARY_ID.to_owned();
-        }
+            GENERIC_LIBRARY_ID.into()
+        };
     }
 }
 
-/// Chooses the default active tech-owning library id for a project on first open:
-///
-/// 1. The [`default_library_hint`] if it names a discovered tech-owning
-///    library.
-/// 2. First local `TechOwning` library.
-/// 3. The inherited `store_id` of the first local `TechInheriting` library.
-/// 4. First non-generic `TechOwning` dependency library.
-/// 5. `"gdsfactory"`.
+/// Initial browser selection only. This never selects a process for a build.
 #[must_use]
-pub fn default_active_library(project_root: &Path, libraries: &[Library]) -> String {
-    let is_tech_owning = |id: &str| {
-        libraries
-            .iter()
-            .any(|lib| lib.kind == LibraryKind::TechOwning && lib.id == id)
-    };
-    if let Some(hint) = default_library_hint(project_root) {
-        if is_tech_owning(&hint) {
-            return hint;
-        }
-    }
+pub fn default_active_library(_project_root: &Path, libraries: &[Library]) -> String {
     if let Some(local_tech) = libraries
         .iter()
         .find(|lib| lib.source == LibrarySource::Local && lib.kind == LibraryKind::TechOwning)
@@ -1584,15 +1473,8 @@ pub fn default_active_library(project_root: &Path, libraries: &[Library]) -> Str
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AmbiguityReason {
-    /// Target is not placed inside any discovered library (e.g. a loose root
-    /// `.json` circuit) and the project has multiple non-generic PDKs.
-    LooseTarget,
-    /// A tech-inheriting library imports definitions from multiple libraries
-    /// with different tech stacks.
-    TechInheritingMultipleImports { library: String },
-    /// A tech-inheriting library imports no tech-owning library while the
-    /// project has multiple non-generic PDKs.
-    TechInheritingNoTechImport { library: String },
+    /// Includes the import paths, or the failing declaration path.
+    Technology { message: String },
 }
 
 /// 100% deterministic build-context resolution for a target definition or
@@ -1626,156 +1508,35 @@ impl ContextResolution {
     /// ambiguity permanently (or pass an explicit context).
     #[must_use]
     pub fn guidance(&self, target: &str) -> Option<String> {
-        let Self::Ambiguous { candidates, reason } = self else {
+        let Self::Ambiguous {
+            reason: AmbiguityReason::Technology { message },
+            ..
+        } = self
+        else {
             return None;
         };
-        let list = candidates.join(", ");
-        let msg = match reason {
-            AmbiguityReason::LooseTarget => format!(
-                "{target} is not inside any library, and this project has multiple PDKs ({list}). \
-                 Move it into a library to set its context automatically, set \
-                 [tool.gdsfactory].default_library in pyproject.toml, or choose a build context."
-            ),
-            AmbiguityReason::TechInheritingMultipleImports { library } => format!(
-                "Library {library} imports multiple libraries with different tech ({list}). \
-                 Define a LayerMap in {library} to make its tech explicit, set \
-                 [tool.gdsfactory].default_library in pyproject.toml, or choose a build context."
-            ),
-            AmbiguityReason::TechInheritingNoTechImport { library } => format!(
-                "Library {library} does not declare or import a tech stack, and this project has \
-                 multiple PDKs ({list}). Define a LayerMap (or import a single PDK) in {library}, \
-                 set [tool.gdsfactory].default_library in pyproject.toml, or choose a build context."
-            ),
-        };
-        Some(msg)
+        Some(format!("Cannot build {target}: {message}"))
     }
 }
 
-/// Deterministically resolves the tech-owning library store for `target`
-/// (a qualified definition, module, or circuit name) without inspecting
-/// circuit contents or UI state.
-///
-/// Rules:
-/// 1. If `target` belongs to a `TechOwning` library (including `gdsfactory`),
-///    returns that library (`gdsfactory.*` has no special-case exception).
-/// 2. If `target` belongs to a `TechInheriting` library:
-///    - If it statically imports exactly 1 non-generic `TechOwning` library,
-///      returns that library.
-///    - If it imports >1 non-generic `TechOwning` libraries, checks the
-///      `pyproject.toml` default hint; otherwise returns `Ambiguous` naming
-///      the imported tech libraries and advising the user to define their own
-///      tech.
-///    - If it imports 0 non-generic `TechOwning` libraries: returns the sole
-///      non-generic PDK (if 1), `"gdsfactory"` (if 0), the `pyproject.toml`
-///      default hint (if valid), else `Ambiguous`.
-/// 3. If `target` is outside every discovered library (e.g. a loose `.json`
-///    circuit): returns the sole non-generic PDK (if 1), `"gdsfactory"` (if
-///    0), the `pyproject.toml` default hint (if valid), else `Ambiguous`
-///    advising the user to move it into a library.
+/// Resolve exactly the target's reachable imports, not all imports of its
+/// package and not all technologies installed in the workspace.
 #[must_use]
 pub fn resolve_context(
-    project_root: &Path,
+    _project_root: &Path,
     libraries: &[Library],
     target: &str,
 ) -> ContextResolution {
-    let mut non_generic: Vec<String> = libraries
-        .iter()
-        .filter(|lib| lib.kind == LibraryKind::TechOwning && lib.id != GENERIC_LIBRARY_ID)
-        .map(|lib| lib.id.clone())
-        .collect();
-    non_generic.sort();
-    non_generic.dedup();
-
-    let hint = default_library_hint(project_root);
-    let hint_in = |candidates: &[String]| -> Option<String> {
-        let h = hint.as_deref()?;
-        if h == GENERIC_LIBRARY_ID || candidates.iter().any(|c| c == h) {
-            Some(h.to_owned())
-        } else {
-            None
-        }
-    };
-
-    if let Some(owner) = library_for_definition(libraries, target) {
-        if owner.kind == LibraryKind::TechOwning {
-            return ContextResolution::Resolved {
-                library: owner.id.clone(),
-            };
-        }
-        // Tech-inheriting library: check statically imported non-generic tech-owning libs.
-        let mut matched: BTreeSet<String> = BTreeSet::new();
-        for import in &owner.imports {
-            if let Some(best) = non_generic
-                .iter()
-                .filter(|id| {
-                    import == id.as_str()
-                        || import
-                            .strip_prefix(id.as_str())
-                            .is_some_and(|rest| rest.starts_with('.'))
-                })
-                .max_by_key(|id| id.len())
-            {
-                matched.insert(best.clone());
-            }
-        }
-        if matched.len() == 1 {
-            return ContextResolution::Resolved {
-                library: matched.into_iter().next().unwrap(),
-            };
-        }
-        if matched.len() > 1 {
-            let candidates: Vec<String> = matched.into_iter().collect();
-            if let Some(h) = hint_in(&candidates) {
-                return ContextResolution::Resolved { library: h };
-            }
-            return ContextResolution::Ambiguous {
-                candidates,
-                reason: AmbiguityReason::TechInheritingMultipleImports {
-                    library: owner.id.clone(),
-                },
-            };
-        }
-        // Zero tech-owning imports in this tech-inheriting library.
-        return match non_generic.as_slice() {
-            [] => ContextResolution::Resolved {
-                library: GENERIC_LIBRARY_ID.to_owned(),
-            },
-            [only] => ContextResolution::Resolved {
-                library: only.clone(),
-            },
-            _ => {
-                if let Some(h) = hint_in(&non_generic) {
-                    ContextResolution::Resolved { library: h }
-                } else {
-                    ContextResolution::Ambiguous {
-                        candidates: non_generic,
-                        reason: AmbiguityReason::TechInheritingNoTechImport {
-                            library: owner.id.clone(),
-                        },
-                    }
-                }
-            }
-        };
-    }
-
-    // Target is outside any library (e.g. loose root `.json` circuit).
-    match non_generic.as_slice() {
-        [] => ContextResolution::Resolved {
-            library: GENERIC_LIBRARY_ID.to_owned(),
+    match catalog(libraries).resolve(target, |_, _| Ok(())) {
+        Ok(selected) => ContextResolution::Resolved {
+            library: selected.map_or_else(|| GENERIC_LIBRARY_ID.to_owned(), |s| s.owner),
         },
-        [only] => ContextResolution::Resolved {
-            library: only.clone(),
+        Err(conflict) => ContextResolution::Ambiguous {
+            candidates: conflict.candidates,
+            reason: AmbiguityReason::Technology {
+                message: conflict.message,
+            },
         },
-        _ => {
-            if let Some(h) = hint_in(&non_generic) {
-                ContextResolution::Resolved { library: h }
-            } else {
-                ContextResolution::Ambiguous {
-                    candidates: non_generic,
-                    reason: AmbiguityReason::LooseTarget,
-                }
-            }
-        }
     }
 }
 

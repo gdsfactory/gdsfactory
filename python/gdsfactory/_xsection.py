@@ -248,15 +248,12 @@ def xsection(
     wrapper._gdsf_spec = getattr(sys.modules.get(func.__module__), "__spec__", None)
     wrapper._gdsf_code = code_state
     _gdsf.register_factory("xsection", qualified, wrapper)
-    # Declare the factory at import - except gdsfactory10's own library
-    # profiles imported with `gdsfactory` itself, before any store is open:
-    # opening the default store resolves the project's library, which may
-    # import a module that imports `gdsfactory`, still half-initialized. Those
-    # are declared by their first call (the wrapper's `_ensure_declared`).
-    if not (
-        func.__module__.startswith("gdsfactory.") and _gdsf.current_session() is None
-    ):
-        _ensure_declared(_store())
+    if (session := _gdsf.current_session()) is not None:
+        _ensure_declared(session)
+    else:
+        _gdsf.Session._register_declaration(
+            qualified, "xsection", code_hash, param_specs, source_decl
+        )
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.
     _require_defaults(signature, "xsection", qualified)

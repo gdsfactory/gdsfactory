@@ -24,7 +24,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.LayerEnum` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |
 | `gdsfactory.PATH` | - | removed | gdsfactory10 has no global path set; the project and store own their paths |
 | `gdsfactory.Path` | class | fully ported | A polyline, gdsfactory10's stand-in for gdsfactory9's ``Path``. |
-| `gdsfactory.Pdk` | class | fully ported | A process design kit: layers, cross-sections, a layer stack and settings. |
+| `gdsfactory.Pdk` | class | removed with an alternative | Use gf.Technology with a module-level TECH binding. |
 | `gdsfactory.Pin` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |
 | `gdsfactory.Port` | class | fully ported | A port, read-only: a component's or a placed reference's, in microns. |
 | `gdsfactory.ProtoPin` | class | removed with an alternative | gdsfactory10 does not depend on kfactory/klayout; use the gdsfactory10 types instead |
@@ -1054,7 +1054,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.generic_tech.klayout.lvs.run_lvs.main` | - | removed | gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself |
 | `gdsfactory.generic_tech.klayout.lvs.run_lvs.run_check` | - | removed | gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself |
 | `gdsfactory.generic_tech.klayout.python.kgdsfactory.shortcuts.set_shortcuts` | - | removed | gdsfactory10 does not run KLayout DRC/LVS; run it in KLayout itself |
-| `gdsfactory.get_active_pdk` | function | fully ported | The current build's PDK, as gdsfactory-shaped code expects it. |
+| `gdsfactory.get_active_pdk` | function | removed with an alternative | Use gf.get_technology() inside the build. |
 | `gdsfactory.get_cell` | function | fully ported | Resolve a cell spec in the current build's context, as gdsfactory9's. |
 | `gdsfactory.get_cells` | function | semi-ported |  |
 | `gdsfactory.get_component` | function | fully ported | Resolve a cell factory and call it, returning its `Component`. |
@@ -1097,7 +1097,7 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.gpdk.PORT_MARKER_LAYER_TO_TYPE` | value | fully ported | dict() -> new empty dictionary |
 | `gdsfactory.gpdk.PORT_TYPE_TO_MARKER_LAYER` | value | fully ported | dict() -> new empty dictionary |
 | `gdsfactory.gpdk.RoutingStrategy` | function | fully ported |  |
-| `gdsfactory.gpdk.get_generic_pdk` | function | fully ported | The generic PDK: the demo project's layers and settings, built once. |
+| `gdsfactory.gpdk.get_generic_pdk` | function | removed with an alternative | Use gf.gpdk.TECH. |
 | `gdsfactory.gpdk.get_klayout_pyxs.get_klayout_pyxs` | function | fully ported | The KLayout ``pyxs`` plugin script for the generic cross-section. |
 | `gdsfactory.gpdk.get_klayout_pyxs.layer_to_string` | function | fully ported | A layer as KLayout's `layer/datatype` string. |
 | `gdsfactory.gpdk.get_klayout_pyxs.nm` | value | fully ported | Convert a string or number to a floating-point number, if possible. |
@@ -1195,12 +1195,12 @@ Every one of the 1628 names the mirror requires, with its kind, its
 | `gdsfactory.path.transition_asymmetric` | function | fully ported | A `TransitionAsymmetric` between two cross-sections, as gdsfactory9's. |
 | `gdsfactory.path.transition_exponential` | function | fully ported | The function for an exponential width transition, as gdsfactory9's. |
 | `gdsfactory.pdk.GenericConstants` | class | fully ported | The generic PDK's constants, as gdsfactory9's ``GenericConstants``. |
-| `gdsfactory.pdk.Pdk` | class | fully ported | A process design kit: layers, cross-sections, a layer stack and settings. |
+| `gdsfactory.pdk.Pdk` | class | removed with an alternative | Use gf.Technology with a module-level TECH binding. |
 | `gdsfactory.pdk.component_settings` | value | fully ported | Built-in mutable sequence. |
 | `gdsfactory.pdk.cross_section_settings` | value | fully ported | Built-in mutable sequence. |
 | `gdsfactory.pdk.evanescent_coupler_sample` | function | fully ported | Evanescent coupler example. |
 | `gdsfactory.pdk.extract_args_from_docstring` | function | fully ported | Settings from a uPDK-style function docstring, as gdsfactory9's. |
-| `gdsfactory.pdk.get_active_pdk` | function | fully ported | The current build's PDK, as gdsfactory-shaped code expects it. |
+| `gdsfactory.pdk.get_active_pdk` | function | removed with an alternative | Use gf.get_technology() inside the build. |
 | `gdsfactory.pdk.get_cell` | function | fully ported | Resolve a cell spec in the current build's context, as gdsfactory9's. |
 | `gdsfactory.pdk.get_component` | function | fully ported | Resolve a cell factory and call it, returning its `Component`. |
 | `gdsfactory.pdk.get_constant` | function | fully ported | A PDK constant by name, or the value itself, as gdsfactory9's. |

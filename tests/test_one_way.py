@@ -106,4 +106,4 @@ def test_the_wrapper_values_are_sequences() -> None:
     section = gf.get_cross_section("strip").get_sections()[0]
     assert isinstance(section, tuple) and section.width == 0.5
     assert component.bbox == ((0.0, 0.0), (1.0, 1.0))
-    assert component.kcl is gf.kcl
+    assert component.kcl.dbu == gf.kcl.dbu

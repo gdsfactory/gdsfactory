@@ -124,7 +124,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `check` — a stored check result: `CheckRecord`,
   `CheckKind`, `CheckStatus`, `CheckReport`, `SubmissionRef`.
 - `process` — a project's process: `ProcessKind`
-  (layer map, stack, views, constants, materials, routing strategies) and
+  (layer map, stack, views, constants, materials, material library, routing strategies and policy) and
   `ContextRecord` (a flavor name bound to the fingerprint of each structure it
   resolves from).
 - `tech` — a project's tech: `LayerMap` (a name's only

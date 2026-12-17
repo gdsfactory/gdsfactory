@@ -1,4 +1,4 @@
-"""The project grid: `[tool.gdsfactory.units] dbu`, read-only in code.
+"""Component and build grids are selected by the technology.
 
 Runs under `just python-test`.
 """
@@ -17,31 +17,45 @@ def test_kcl_dbu_is_the_default_and_read_only() -> None:
     assert gf.kcl.dbu == 0.001
     component = gf.Component()
     assert component.kcl.dbu == 0.001
-    assert component.kcl is gf.kcl, "gf.kcl and c.kcl are one object, as gdsfactory9"
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=0.0005)):
+        assert gf.kcl.dbu == 0.0005
+        assert component.kcl.dbu == 0.001
     assert gf.kcl.to_dbu(1.0) == 1000.0
     assert gf.kcl.to_um(1000.0) == 1.0
 
-    with pytest.raises(MigrationError, match="pyproject"):
-        gf.kcl.dbu = 0.0005
+    with pytest.raises(MigrationError, match="Technology"):
+        gf.kcl.__setattr__("dbu", 0.0005)
 
 
-def test_pdk_dbu_is_read_only() -> None:
-    pdk = gf.Pdk(name="x")
-    assert pdk.dbu == 0.001
-    with pytest.raises(MigrationError, match="pyproject"):
-        pdk.dbu = 0.0005
+def test_technology_dbu_is_read_only() -> None:
+    tech = gf.gpdk.TECH
+    assert tech.dbu == 0.001
+    with pytest.raises(AttributeError):
+        tech.__setattr__("dbu", 0.0005)
 
 
-def test_project_dbu_defaults_to_nm(tmp_path: pathlib.Path) -> None:
-    assert _gdsf.project_dbu(str(tmp_path)) == 0.001
-
+def test_legacy_grid_setting_has_no_effect(tmp_path: pathlib.Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = 0.0005\n'
     )
-    assert _gdsf.project_dbu(str(tmp_path)) == 0.0005
+    assert not hasattr(_gdsf, "project_dbu")
+    result = subprocess.run(
+        [sys.executable, "-c", "import gdsfactory as gf; print(gf.kcl.dbu)"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "0.001"
 
 
 def _run(tmp_path: pathlib.Path, code: str) -> subprocess.CompletedProcess[str]:
+    import textwrap
+
+    code = (
+        "import gdsfactory as gf\nfrom x import TECH\nwith gf.build(tech=TECH):\n"
+        + textwrap.indent(code, "    ")
+    )
     return subprocess.run(
         [sys.executable, "-c", code],
         cwd=tmp_path,
@@ -52,8 +66,9 @@ def _run(tmp_path: pathlib.Path, code: str) -> subprocess.CompletedProcess[str]:
 
 
 def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
-    (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "x"\n\n[tool.gdsfactory.units]\ndbu = {dbu}\n'
+    (tmp_path / "pyproject.toml").write_text('[project]\nname="x"\n')
+    (tmp_path / "x.py").write_text(
+        f"from gdsfactory.gpdk import TECH as BASE\nTECH = BASE.copy(dbu={dbu!r})\n"
     )
 
 
@@ -164,13 +179,13 @@ def test_store_records_the_declaration(tmp_path: pathlib.Path) -> None:
     assert second.stdout.strip() == "0.0005"
 
 
-def test_a_declaration_that_differs_from_the_store_is_an_error(
+def test_changed_grid_regenerates_the_library_store(
     tmp_path: pathlib.Path,
 ) -> None:
     _declare(tmp_path, 0.0005)
     assert _run(tmp_path, "import gdsfactory as gf; gf._store()").returncode == 0
 
     _declare(tmp_path, 0.001)
-    result = _run(tmp_path, "import gdsfactory as gf; gf._store()")
-    assert result.returncode != 0
-    assert "conflict" in result.stderr
+    result = _run(tmp_path, "import gdsfactory as gf; print(gf._store().dbu)")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "0.001"

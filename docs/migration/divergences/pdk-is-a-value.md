@@ -1,32 +1,24 @@
-# A PDK is a value, not a process-global registry
-
-!!! abstract "In one line"
-    There is no `PDK.activate()`. A `Pdk` is a value a project holds, and its
-    cells and cross-sections are views over the store.
+# Technology is a value, not a process-global registry
 
 ## gdsfactory9
 
-A `Pdk` is activated on a process-global registry (`PDK.activate()` /
-`get_active_pdk()`), and code resolves layers, cross-sections and cells through
-whatever PDK happens to be active.
+A kit activates a `Pdk` and other modules query `get_active_pdk()`.
 
 ## gdsfactory10
 
-A `Pdk` is a value a project holds; `activate()` is a warning no-op and there is
-no registry.
-Its `cells` and `cross_sections` are `Mapping`s over the store, filtered by the
-PDK's `prefix` (stated explicitly), so they cannot go stale, and names resolve
-in the build's project, not through a global.
+Declare `TECH = gf.Technology(layers=LAYER)` in the kit's `tech.py`.
+Importing it has no activation side effect. Use `gf.get_technology()`
+inside a build and `component.tech` for the process that drew a component.
 
 ## Why
 
-Two PDKs must be able to live in one process (a port and the generic kit), and a
-cached registry drifts from the store a host lists, `get_cell` reads and
-`.pic.yml` resolution uses.
+A package may supply factories without owning a process. Sharing those
+factories between builds must not switch layers or reinterpret coordinates.
+A store caches results for a project; it does not define the process.
 
 ## Porting impact
 
-A foundry package's `PDK.activate()` at import does nothing here; its
-`PDK.cells`/`PDK.cross_sections` work but answer from the store, so a cell is
-visible once its module is declared. A port spells the prefix
-(`Pdk(prefix="cspdk.si220")`) rather than relying on a name.
+Remove activation calls. Re-export a kit's `TECH` to inherit its process or
+use `with gf.build(tech=...):` for an explicit build. Move any grid setting
+to `Technology.dbu`. Replace registry methods with decorated functions and
+`gf.get_component` or `gf.get_cross_section`. See [PDKs](../../guide/pdk.md).

@@ -29,7 +29,7 @@ def trace(n=3):
 
 @gf.cell
 def marked():
-    strip = gf.get_active_pdk().cross_section_factory("strip")
+    strip = gf.pdk.cross_section_factory("strip")
     c = gf.Component()
     c.add_rectangle((2, 0), 0, 0, 1, 3 if strip.__module__ == "fabric" else 1)
     return c

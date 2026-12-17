@@ -447,6 +447,7 @@ def test_compose_circuit_builds_in_the_placing_projects_context(
     (package / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('layered', WG=(1, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (package / "cells.py").write_text(
         "import gdsfactory\n"
@@ -547,6 +548,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
     (library / "libpkg" / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('libproj', WG=(2, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (library / "libpkg" / "cells.py").write_text(
         "import gdsfactory\n"
@@ -568,6 +570,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
     (host / "hostpkg" / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('hostproj', WG=(9, 9))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (host / "hostpkg" / "cells.py").write_text(
         "import gdsfactory\n"
@@ -5191,7 +5194,7 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
         length(gf.get_component(reference, settings={"length": 4.0}, length=3.0)) == 4.0
     )
     # the PDK's own resolver accepts it too
-    assert length(gf.pdk.Pdk().get_component(reference, length=5.0)) == 5.0
+    assert length(gf.pdk.get_component(reference, length=5.0)) == 5.0
 
     # an anonymous, content-addressed cell is its parameters: the store holds
     # it, and an override is a `ValueError` rather than a silent drop

@@ -82,7 +82,7 @@ vars(gdsf_config).update(PATH=PATH, GDSDIR_TEMP=GDSDIR_TEMP)
 def activate_generic_pdk() -> None:
     """Make the generic PDK active for all tests.
 
-    gdsfactory10 has no ``Pdk.activate()``: `get_active_pdk` falls back
+    gdsfactory10 has no ``Pdk.activate()``: neutral builds fall back
     to the generic PDK, so there is nothing to activate. Keep kfactory's
     version/context info out of GDS files so binary comparisons stay stable.
     """

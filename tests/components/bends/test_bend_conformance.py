@@ -708,7 +708,7 @@ def test_all_angle_bend(
 def test_every_bend_is_classified() -> None:
     specs = [*MANHATTAN_BENDS.values(), *ALL_ANGLE_BENDS.values()]
     classified = {b for b in specs if isinstance(b, str)} | set(NOT_BENDS)
-    cells = {name for name in gf.get_active_pdk().cells if name.startswith("bend_")}
+    cells = {name for name in dir(gf.components) if name.startswith("bend_")}
     assert cells <= classified, sorted(cells - classified)
 
 

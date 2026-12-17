@@ -15,7 +15,7 @@ gdsfactory-derived code fails loudly rather than quietly reading a stale
 default.
 
 What a caller can actually configure is therefore small and explicit: which
-store the SDK uses, and the constants a `Pdk` declares. This page shows both.
+store the SDK uses, and the constants a `Technology` declares. This page shows both.
 
 The blocks below run in your browser: each one is executed by CPython in
 WebAssembly with the gdsfactory10 Python extension, sharing one namespace top to bottom.
@@ -112,37 +112,33 @@ registry you switch on:
 gf.get_layer("WG"), gf.get_layer_name((1, 0))
 ```
 
-`Pdk.activate()` survives for gdsfactory9 compatibility, but there is nothing to
-activate and it only warns. A build is already in its project's context:
+To choose a process explicitly, pass its technology to `build`:
 
 ```gdsf
-import warnings
-
-with warnings.catch_warnings(record=True) as caught:
-    warnings.simplefilter("always")
-    gf.gpdk.PDK.activate()
-str(caught[0].message)
+with gf.build(tech=gf.gpdk.TECH):
+    layer = gf.get_layer("WG")
+layer
 ```
 
-## The constants a `Pdk` declares
+## The constants a `Technology` declares
 
 gdsfactory9's `CONF` also carried process-wide values. In gdsfactory10 those belong to the
-PDK **value** a project holds, and you read one with `pdk.get_constant`. The
+technology, and you read one with `tech.get_constant`. The
 generic PDK declares a handful (spacings, pad geometry, the wavelength):
 
 ```gdsf
 from gdsfactory import gpdk
 
-gpdk.PDK.get_constant("wavelength"), gpdk.PDK.get_constant("pad_pitch")
+gpdk.TECH.get_constant("wavelength"), gpdk.TECH.get_constant("pad_pitch")
 ```
 
-A `Pdk` you build declares its own constants, and `get_constant` answers from
+A `Technology` you build declares its own constants, and `get_constant` answers from
 them. Nothing global changes when you make one — it is an object you hold:
 
 ```gdsf
-from gdsfactory.pdk import Pdk
+from gdsfactory import Technology
 
-fab = Pdk(name="fab1", constants={"wavelength": 1.31, "pad_pitch": 90.0})
+fab = Technology(layers=gpdk.LAYER, name="fab1", constants={"wavelength": 1.31, "pad_pitch": 90.0})
 fab.get_constant("wavelength"), fab.get_constant("pad_pitch")
 ```
 
@@ -150,7 +146,7 @@ On the generic PDK an unknown constant is a `ValueError`, not a silent `None`:
 
 ```gdsf
 try:
-    gpdk.PDK.get_constant("does_not_exist")
+    gpdk.TECH.get_constant("does_not_exist")
 except ValueError as error:
     print(error)
 ```

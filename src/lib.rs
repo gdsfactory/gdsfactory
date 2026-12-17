@@ -79,49 +79,49 @@ static GRID: std::sync::RwLock<Units> = std::sync::RwLock::new(Units {
     db_in_meters: 1e-9,
 });
 
-/// The grid the project declared in `[tool.gdsfactory.units] dbu`, if any: set once at import, read only to reconcile a store that
-/// recorded units of its own. `None` is "no declaration", so a store's recorded
-/// units win without a conflict.
-static DECLARED_DBU: std::sync::RwLock<Option<f64>> = std::sync::RwLock::new(None);
-
-/// `[tool.gdsfactory.units] dbu`, the grid in microns per database unit; the default 1 nm until the project declares one.
+/// Database unit in micrometres of the current build (default 1 nm).
 #[pyfunction]
 fn dbu() -> f64 {
     grid().db_in_user
 }
 
-/// Installs the project's declared grid. Internal: the
-/// public views (`kcl.dbu`, `Pdk.dbu`) are read-only. Also the process grid
-/// until an open store's recorded units replace it.
+/// Install a build grid. Receiver operations use their own saved units.
 #[pyfunction]
 fn set_grid(dbu: f64) -> PyResult<()> {
     if !(dbu.is_finite() && dbu > 0.0) {
         return Err(PyValueError::new_err(
-            "[tool.gdsfactory.units] dbu must be a positive number",
+            "technology dbu must be a positive number",
         ));
     }
-    *DECLARED_DBU
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(dbu);
-    *GRID
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Units {
+    current::BUILD_GRID.set(Some(Units {
         db_in_user: dbu,
         db_in_meters: dbu * 1e-6,
-    };
+    }));
     Ok(())
 }
 
 fn grid() -> Units {
-    *GRID
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    current::BUILD_GRID.get().unwrap_or_else(|| {
+        *GRID
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    })
+}
+
+fn same_grid(a: Units, b: Units) -> PyResult<()> {
+    if a.db_in_user != b.db_in_user {
+        return Err(PyValueError::new_err(format!(
+            "incompatible database grids: {} and {} µm/dbu; rebuild under one technology",
+            a.db_in_user, b.db_in_user
+        )));
+    }
+    Ok(())
 }
 
 /// A micron length from Python as database units; `what` names the argument
 /// in the error.
-fn dbu_of(what: &str, um: f64) -> PyResult<i32> {
-    grid()
+fn dbu_of(units: Units, what: &str, um: f64) -> PyResult<i32> {
+    units
         .um_to_dbu(um)
         .map_err(|error| PyValueError::new_err(format!("{what}: {error}")))
 }
@@ -133,8 +133,8 @@ fn dbu_of(what: &str, um: f64) -> PyResult<i32> {
 struct UmPoint(f64, f64);
 
 impl UmPoint {
-    fn dbu(self) -> [f64; 2] {
-        dbu_f((self.0, self.1))
+    fn dbu(self, units: Units) -> [f64; 2] {
+        dbu_f(units, (self.0, self.1))
     }
 }
 
@@ -160,23 +160,22 @@ impl<'a, 'py> FromPyObject<'a, 'py> for UmPoint {
 }
 
 /// A micron point from Python as database units.
-fn dbu_point(what: &str, (x, y): (f64, f64)) -> PyResult<[i32; 2]> {
-    Ok([dbu_of(what, x)?, dbu_of(what, y)?])
+fn dbu_point(units: Units, what: &str, (x, y): (f64, f64)) -> PyResult<[i32; 2]> {
+    Ok([dbu_of(units, what, x)?, dbu_of(units, what, y)?])
 }
 
 /// A database-unit length as microns for Python.
-fn um(dbu: impl Into<i64>) -> f64 {
-    grid().dbu_to_um(dbu.into())
+fn um(units: Units, dbu: impl Into<i64>) -> f64 {
+    units.dbu_to_um(dbu.into())
 }
 
 /// A database-unit length (unrounded) as microns for Python.
-fn um_f(dbu: f64) -> f64 {
-    dbu * grid().db_in_user
+fn um_f(units: Units, dbu: f64) -> f64 {
+    dbu * units.db_in_user
 }
 
 /// A flat database-unit coordinate run as `(x, y)` micron points.
-fn um_points(xy: &[i32]) -> Vec<(f64, f64)> {
-    let units = grid();
+fn um_points(units: Units, xy: &[i32]) -> Vec<(f64, f64)> {
     xy.as_chunks::<2>()
         .0
         .iter()
@@ -304,6 +303,7 @@ impl Circuit {
 #[derive(Clone, Default)]
 struct Component {
     inner: gdsf_sdk::Component,
+    technology: Option<std::sync::Arc<Py<PyAny>>>,
     /// The canonical parameters that created it: frozen once
     /// the component exists. Empty for a hand-built or imported cell.
     ///
@@ -322,6 +322,27 @@ struct Component {
 }
 
 impl Component {
+    fn layer_name(&self, py: Python<'_>, pair: (i16, i16)) -> PyResult<String> {
+        if let Some(tech) = &self.technology {
+            tech.call_method1(py, "get_layer_name", (pair,))?
+                .extract(py)
+        } else {
+            current::component_technology(py, None)?
+                .call_method1(py, "get_layer_name", (pair,))?
+                .extract(py)
+        }
+    }
+
+    fn on_process(&self, mut inner: gdsf_sdk::Component) -> Self {
+        inner.set_units(self.inner.units());
+        Self {
+            inner,
+            technology: self.technology.clone(),
+            store_path: self.store_path.clone(),
+            ..Self::default()
+        }
+    }
+
     // Check the owner at the time of the write: an instance or an info
     // view may have escaped while the component was still being built.
     fn require_editable(&self) -> PyResult<()> {
@@ -345,6 +366,7 @@ impl Component {
         inner.set_units(store_units());
         Component {
             inner,
+            technology: None,
             settings: Params::new(),
             derived_from: None,
             routes: None,
@@ -371,14 +393,14 @@ impl Component {
     fn netlist_json(&self) -> PyResult<String> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());
         let (netlist, _report) =
-            gdsf_schematic_adapters::circuit_to_netlist(&circuit, store_units());
+            gdsf_schematic_adapters::circuit_to_netlist(&circuit, self.inner.units());
         serde_json::to_string(&netlist).map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
     /// The `.pic.yml` netlist text.
     fn netlist_yaml(&self) -> PyResult<String> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (text, _report) = gdsf_schematic_adapters::to_pic_yml(&circuit, store_units())
+        let (text, _report) = gdsf_schematic_adapters::to_pic_yml(&circuit, self.inner.units())
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         Ok(text)
     }
@@ -426,20 +448,37 @@ impl Component {
 #[pymethods]
 impl Component {
     #[new]
-    #[pyo3(signature = (name = "cell".to_owned(), base = None))]
-    fn new(name: String, base: Option<Component>) -> Self {
-        match base {
-            // gdsfactory9's `Component(base=cell)`: gdsfactory10's `base` is the shared
-            // handle of a content key, and a component over it is that handle.
-            Some(other) => other,
-            None => Component {
-                inner: gdsf_sdk::Component::new(name),
-                settings: Params::new(),
-                derived_from: None,
-                routes: None,
-                store_path: current::current_store_path(),
-            },
+    #[pyo3(signature = (name = "cell".to_owned(), base = None, *, tech = None))]
+    fn new(
+        py: Python<'_>,
+        name: String,
+        base: Option<Component>,
+        tech: Option<Py<PyAny>>,
+    ) -> PyResult<Self> {
+        if let Some(other) = base {
+            if tech.is_some() {
+                return Err(PyValueError::new_err("base already has a technology"));
+            }
+            return Ok(other);
         }
+        let technology = current::component_technology(py, tech)?;
+        let mut inner = gdsf_sdk::Component::new(name);
+        let dbu = technology.getattr(py, "dbu")?.extract::<f64>(py)?;
+        inner.set_units(Units {
+            db_in_user: dbu,
+            db_in_meters: dbu * 1e-6,
+        });
+        Ok(Self {
+            inner,
+            technology: Some(std::sync::Arc::new(technology)),
+            store_path: current::current_store_path(),
+            ..Self::default()
+        })
+    }
+
+    #[getter]
+    fn tech(&self, py: Python<'_>) -> Option<Py<PyAny>> {
+        self.technology.as_ref().map(|tech| tech.clone_ref(py))
     }
 
     /// The store directory this component belongs to, if any.
@@ -688,7 +727,7 @@ impl Component {
     fn get_dschematic(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());
         let (schematic, _report) =
-            gdsf_schematic_adapters::dschematic::from_circuit(&circuit, store_units());
+            gdsf_schematic_adapters::dschematic::from_circuit(&circuit, self.inner.units());
         let text = serde_json::to_string(&schematic)
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
         let json = py.import("json")?;
@@ -698,8 +737,9 @@ impl Component {
     /// Writes the kfactory `Schematic` YAML to a file object.
     fn write_dschematic(&self, file: &Bound<'_, PyAny>) -> PyResult<()> {
         let (circuit, _report) = self.inner.circuit(self.inner.name());
-        let (text, _report) = gdsf_schematic_adapters::dschematic::to_yaml(&circuit, store_units())
-            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        let (text, _report) =
+            gdsf_schematic_adapters::dschematic::to_yaml(&circuit, self.inner.units())
+                .map_err(|error| PyValueError::new_err(error.to_string()))?;
         file.call_method1("write", (text,))?;
         Ok(())
     }
@@ -749,10 +789,12 @@ impl Component {
     /// in µm², of the **flattened** component (references merged in), as
     /// gdsfactory's. A `PATH` counts as its stroked width, not its centreline.
     #[pyo3(signature = (layer = None))]
-    fn area(&self, py: Python<'_>, layer: Option<Layer>) -> f64 {
+    fn area(&self, py: Python<'_>, layer: Option<ComponentLayer>) -> PyResult<f64> {
+        let layer = layer.map(|l| l.resolve(self)).transpose()?;
         use gdsf_sdk::boolean::{union_polygons, Contours};
 
-        let flat = flatten_copy(py, &self.inner, true).unwrap_or_else(|_| self.inner.clone());
+        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())
+            .unwrap_or_else(|_| self.inner.clone());
         // gdsfactory measures a **merged** region (`kdb.Region.merge`): a shape
         // drawn twice over itself counts once. Collect the rings per layer and
         // union each layer, then sum.
@@ -793,7 +835,7 @@ impl Component {
                 total += polygon.twice_area();
             }
         }
-        total as f64 * 0.5 / grid().dbu_per_um().powi(2)
+        Ok(total as f64 * 0.5 / self.inner.units().dbu_per_um().powi(2))
     }
 
     /// This component's own paths on `layer`, each `(width, [(x, y), …])` with
@@ -807,13 +849,18 @@ impl Component {
             if (path.layer, path.datatype) != layer {
                 continue;
             }
-            let width = f64::from(path.width.unwrap_or(0)) / 1000.0;
+            let width = f64::from(path.width.unwrap_or(0)) / self.inner.units().dbu_per_um();
             let points = path
                 .xy
                 .as_chunks::<2>()
                 .0
                 .iter()
-                .map(|p| (f64::from(p[0]) / 1000.0, f64::from(p[1]) / 1000.0))
+                .map(|p| {
+                    (
+                        f64::from(p[0]) / self.inner.units().dbu_per_um(),
+                        f64::from(p[1]) / self.inner.units().dbu_per_um(),
+                    )
+                })
                 .collect();
             paths.push((width, points));
         }
@@ -830,8 +877,8 @@ impl Component {
             };
             labels.push((
                 text.string.clone(),
-                f64::from(text.origin[0]) / 1000.0,
-                f64::from(text.origin[1]) / 1000.0,
+                f64::from(text.origin[0]) / self.inner.units().dbu_per_um(),
+                f64::from(text.origin[1]) / self.inner.units().dbu_per_um(),
                 text.layer,
                 text.texttype,
             ));
@@ -842,7 +889,8 @@ impl Component {
     /// gdsfactory's `Component.get_labels`: the text elements, on `layer` when
     /// given. `recursive` is accepted but not honored.
     #[pyo3(signature = (layer = None, recursive = false))]
-    fn get_labels(&self, layer: Option<Layer>, recursive: bool) -> Vec<Label> {
+    fn get_labels(&self, layer: Option<ComponentLayer>, recursive: bool) -> PyResult<Vec<Label>> {
+        let layer = layer.map(|l| l.resolve(self)).transpose()?;
         let mut labels = self.labels();
         if recursive {
             for (_, id) in self.inner.instances() {
@@ -850,8 +898,8 @@ impl Component {
                     for (string, origin, l, d) in child_labels {
                         labels.push((
                             string,
-                            f64::from(origin[0]) / 1000.0,
-                            f64::from(origin[1]) / 1000.0,
+                            f64::from(origin[0]) / self.inner.units().dbu_per_um(),
+                            f64::from(origin[1]) / self.inner.units().dbu_per_um(),
                             l,
                             d,
                         ));
@@ -859,7 +907,7 @@ impl Component {
                 }
             }
         }
-        labels
+        Ok(labels
             .into_iter()
             .filter(|(_, _, _, l, d)| {
                 layer
@@ -872,7 +920,7 @@ impl Component {
                 y,
                 layer: (l, d),
             })
-            .collect()
+            .collect())
     }
 
     /// gdsfactory's `Component.get_polygons_points(merge=False, scale=None,
@@ -886,17 +934,18 @@ impl Component {
         scale: Option<f64>,
         by: &str,
         layers: Option<Bound<'py, PyAny>>,
-        layer: Option<Layer>,
+        layer: Option<ComponentLayer>,
     ) -> PyResult<Bound<'py, PyAny>> {
+        let layer = layer.map(|l| l.resolve(self)).transpose()?;
         let scale = scale.unwrap_or(1.0);
         let single = layer.is_some();
         // Include referenced cells, as gdsfactory's flattened polygon read.
-        let flat = flatten_copy(py, &self.inner, merge)?;
-        let flat = Component::from_cell(flat.to_cell());
+        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
+        let flat = self.on_process(flat);
         let pairs: Vec<(i16, i16)> = if let Some(Layer(l, d)) = layer {
             vec![(l, d)]
         } else if let Some(layers) = layers {
-            resolve_layers(py, &layers)?
+            resolve_layers(self, &layers)?
         } else {
             flat.layer_pairs()
         };
@@ -924,7 +973,7 @@ impl Component {
             match by {
                 "tuple" => dict.set_item(*pair, polygons)?,
                 "name" => {
-                    let name = current::layer_name(py, *pair);
+                    let name = self.layer_name(py, *pair)?;
                     dict.set_item(name, polygons)?;
                 }
                 _ => dict.set_item(index, polygons)?,
@@ -961,6 +1010,7 @@ impl Component {
     /// gdsfactory's `Component.copy`: an independent copy of the component.
     fn copy(&self) -> Component {
         Component {
+            technology: self.technology.clone(),
             inner: self.inner.detached_copy(),
             settings: Params::new(),
             derived_from: self.derived_from.clone(),
@@ -1011,11 +1061,12 @@ impl Component {
 
     /// A copy with only `layers` (gdsfactory's `Component.extract`).
     fn extract(&self, py: Python<'_>, layers: &Bound<'_, PyAny>) -> PyResult<Component> {
-        let wanted = resolve_layers(py, layers)?;
+        let wanted = resolve_layers(self, layers)?;
         // Include referenced geometry, as gdsfactory's `extract` does (the read
         // flattens).
         let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         Ok(Component {
+            technology: self.technology.clone(),
             inner: flat.extract(&wanted),
             settings: Params::new(),
             derived_from: self.derived_from.clone(),
@@ -1036,7 +1087,7 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let wanted = resolve_layers(py, layers)?;
+        let wanted = resolve_layers(self, layers)?;
         self.inner.remove_layers(&wanted);
         if recursive {
             // The children too, each through a copy.
@@ -1058,7 +1109,7 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let mapping = resolve_layer_mapping(py, layers_mapping)?;
+        let mapping = resolve_layer_mapping(self, layers_mapping)?;
         self.inner.remap_layers(&mapping);
         if recursive {
             // The children too, each through a copy.
@@ -1079,7 +1130,7 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let mapping = resolve_layer_mapping(py, layers_mapping)?;
+        let mapping = resolve_layer_mapping(self, layers_mapping)?;
         self.inner.copy_layers(&mapping);
         if recursive {
             // The children too, each through a copy.
@@ -1104,10 +1155,10 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let key = resolve_layer(py, layer)?;
-        let dbu = Session::to_dbu(distance);
+        let key = receiver_layer(self, layer)?;
+        let dbu = (distance * self.inner.units().dbu_per_um()).round();
         let flat = flatten
-            .then(|| flatten_copy(py, &self.inner, true))
+            .then(|| flatten_copy_in(py, &self.inner, true, self.store_path.as_deref()))
             .transpose()?;
         let rings = match &flat {
             Some(c) => gdsf_sdk::boolean::polygons_on(c, key),
@@ -1139,8 +1190,8 @@ impl Component {
     ) -> PyResult<()> {
         use gdsf_sdk::gdsf_types::boolean::sized;
         self.require_editable()?;
-        let key = resolve_layer(py, layer)?;
-        let dbu = Session::to_dbu(distance);
+        let key = receiver_layer(self, layer)?;
+        let dbu = (distance * self.inner.units().dbu_per_um()).round();
         let rings = region_rings(py, self, key, recursive)?;
         let closed = sized(&rings, dbu, corner_mode)
             .and_then(|grown| sized(&grown, -dbu, corner_mode))
@@ -1163,13 +1214,13 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let key = resolve_layer(py, layer)?;
+        let key = receiver_layer(self, layer)?;
         if !min_width.is_finite() || min_width < 0.0 {
             return Err(PyValueError::new_err(
                 "min_width must be finite and non-negative",
             ));
         }
-        let minimum = Session::to_dbu(min_width);
+        let minimum = (min_width * self.inner.units().dbu_per_um()).round();
         if minimum == 0.0 {
             return Ok(());
         }
@@ -1191,16 +1242,18 @@ impl Component {
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let key = resolve_layer(py, layer)?;
+        let key = receiver_layer(self, layer)?;
         if !min_space.is_finite() || min_space < 0.0 {
             return Err(PyValueError::new_err(
                 "min_space must be finite and non-negative",
             ));
         }
         let rings = region_rings(py, self, key, recursive)?;
-        let repaired =
-            gdsf_sdk::gdsf_types::boolean::fix_spacing(&rings, Session::to_dbu(min_space))
-                .map_err(PyValueError::new_err)?;
+        let repaired = gdsf_sdk::gdsf_types::boolean::fix_spacing(
+            &rings,
+            (min_space * self.inner.units().dbu_per_um()).round(),
+        )
+        .map_err(PyValueError::new_err)?;
         if recursive || repaired != rings {
             self.inner.replace_region(key, repaired);
         }
@@ -1222,12 +1275,18 @@ impl Component {
         flatten: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
-        let min = [Session::to_dbu(left) as i32, Session::to_dbu(bottom) as i32];
-        let max = [Session::to_dbu(right) as i32, Session::to_dbu(top) as i32];
+        let min = [
+            (left * self.inner.units().dbu_per_um()).round() as i32,
+            (bottom * self.inner.units().dbu_per_um()).round() as i32,
+        ];
+        let max = [
+            (right * self.inner.units().dbu_per_um()).round() as i32,
+            (top * self.inner.units().dbu_per_um()).round() as i32,
+        ];
         // clip reads local shapes only. Bake placements before clipping
         // so geometry outside the box cannot reappear from a child.
         if flatten {
-            self.inner = flatten_copy(py, &self.inner, true)?;
+            self.inner = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())?;
         }
         gdsf_sdk::boolean::clip(&mut self.inner, min, max);
         Ok(())
@@ -1287,7 +1346,8 @@ impl Component {
 
         // The region source is a flattened copy: the placed children's layers
         // count, and no referenced cell is touched.
-        let flat = flatten_copy(py, &self.inner, true).unwrap_or_else(|_| self.inner.clone());
+        let flat = flatten_copy_in(py, &self.inner, true, self.store_path.as_deref())
+            .unwrap_or_else(|_| self.inner.clone());
         let region = fill_region(&flat, &fill_sources, &exclude_sources);
 
         // A component, or a factory called with no arguments; a name or a dict
@@ -1312,12 +1372,18 @@ impl Component {
             return Ok(());
         }
         let column_pitch = match row_step {
-            Some((x, _)) => dbu_of("row_step", x)?,
-            None => cell_bbox.max[0] - cell_bbox.min[0] + dbu_of("x_space", x_space)?,
+            Some((x, _)) => dbu_of(self.inner.units(), "row_step", x)?,
+            None => {
+                cell_bbox.max[0] - cell_bbox.min[0]
+                    + dbu_of(self.inner.units(), "x_space", x_space)?
+            }
         };
         let row_pitch = match col_step {
-            Some((_, y)) => dbu_of("col_step", y)?,
-            None => cell_bbox.max[1] - cell_bbox.min[1] + dbu_of("y_space", y_space)?,
+            Some((_, y)) => dbu_of(self.inner.units(), "col_step", y)?,
+            None => {
+                cell_bbox.max[1] - cell_bbox.min[1]
+                    + dbu_of(self.inner.units(), "y_space", y_space)?
+            }
         };
         if column_pitch <= 0 || row_pitch <= 0 {
             return Err(PyValueError::new_err(
@@ -1345,9 +1411,10 @@ impl Component {
         merge: bool,
         by: &str,
         layers: Option<Py<PyAny>>,
-        layer: Option<Layer>,
+        layer: Option<ComponentLayer>,
         smooth: Option<f64>,
     ) -> PyResult<Py<PyAny>> {
+        let layer = layer.map(|l| l.resolve(self)).transpose()?;
         let _ = smooth;
         let single = layer.is_some();
         let requested = match (layer, layers.as_ref()) {
@@ -1357,13 +1424,13 @@ impl Component {
                 if bound.is_none() {
                     None
                 } else {
-                    Some(resolve_layers(py, bound)?)
+                    Some(resolve_layers(self, bound)?)
                 }
             }
             _ => None,
         };
-        let flat = flatten_copy(py, &self.inner, merge)?;
-        let flat = Component::from_cell(flat.to_cell());
+        let flat = flatten_copy_in(py, &self.inner, merge, self.store_path.as_deref())?;
+        let flat = self.on_process(flat);
         if single {
             let mut out = Vec::new();
             for pair in requested.into_iter().flatten() {
@@ -1383,7 +1450,7 @@ impl Component {
                 continue;
             }
             if by == "name" {
-                dict.set_item(current::layer_name(py, layer), polygons)?;
+                dict.set_item(self.layer_name(py, layer)?, polygons)?;
             } else {
                 dict.set_item(layer, polygons)?;
             }
@@ -1399,7 +1466,11 @@ impl Component {
         let mut out = Vec::new();
         for g in gdsf_sdk::boolean::polygons_on(&self.inner, layer) {
             let walks = gdsf_sdk::gdsf_types::boolean::walks(&g).map_err(PyValueError::new_err)?;
-            out.extend(walks.iter().map(|r| um_points(r.as_flattened())));
+            out.extend(
+                walks
+                    .iter()
+                    .map(|r| um_points(self.inner.units(), r.as_flattened())),
+            );
         }
         Ok(out)
     }
@@ -1409,61 +1480,85 @@ impl Component {
     fn _copy_polygons_from(
         &mut self,
         source: PyRef<Component>,
-        layer: Layer,
-        target: Layer,
+        layer: ComponentLayer,
+        target: ComponentLayer,
     ) -> PyResult<()> {
+        let target = target.resolve(self)?;
+        let layer = layer.resolve(&source)?;
         self.require_editable()?;
+        same_grid(self.inner.units(), source.inner.units())?;
         for g in gdsf_sdk::boolean::polygons_on(&source.inner, (layer.0, layer.1)) {
             self.inner.add_contours((target.0, target.1), g);
         }
         Ok(())
     }
 
-    fn _cap_triangles(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+    fn _cap_triangles(&self, layer: ComponentLayer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let layer = layer.resolve(self)?;
         let mut out = Vec::new();
         for g in gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1)) {
             let triangles =
                 gdsf_sdk::gdsf_types::boolean::cap_triangles(&g).map_err(PyValueError::new_err)?;
-            out.extend(triangles.iter().map(|r| um_points(r.as_flattened())));
+            out.extend(
+                triangles
+                    .iter()
+                    .map(|r| um_points(self.inner.units(), r.as_flattened())),
+            );
         }
         Ok(out)
     }
 
     #[pyo3(signature = (layer, *, exact=false))]
-    fn _polygon_contours(&self, layer: Layer, exact: bool) -> Vec<Vec<Vec<(f64, f64)>>> {
-        gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1))
-            .into_iter()
-            .flat_map(|g| {
-                if !exact {
-                    if let Some(parts) = gdsf_sdk::gdsf_types::boolean::snapped_parts(&g) {
-                        return parts;
-                    }
-                }
-                vec![g]
-            })
-            .map(|g| {
-                g.contours()
-                    .map(|r| {
-                        if exact {
-                            r.coordinates().map(|[x, y]| (um_f(x), um_f(y))).collect()
-                        } else {
-                            um_points(r.xy)
+    fn _polygon_contours(
+        &self,
+        layer: ComponentLayer,
+        exact: bool,
+    ) -> PyResult<Vec<Vec<Vec<(f64, f64)>>>> {
+        let layer = layer.resolve(self)?;
+        Ok(
+            gdsf_sdk::boolean::polygons_on(&self.inner, (layer.0, layer.1))
+                .into_iter()
+                .flat_map(|g| {
+                    if !exact {
+                        if let Some(parts) = gdsf_sdk::gdsf_types::boolean::snapped_parts(&g) {
+                            return parts;
                         }
-                    })
-                    .collect()
-            })
-            .collect()
+                    }
+                    vec![g]
+                })
+                .map(|g| {
+                    g.contours()
+                        .map(|r| {
+                            if exact {
+                                r.coordinates()
+                                    .map(|[x, y]| {
+                                        (um_f(self.inner.units(), x), um_f(self.inner.units(), y))
+                                    })
+                                    .collect()
+                            } else {
+                                um_points(self.inner.units(), r.xy)
+                            }
+                        })
+                        .collect()
+                })
+                .collect(),
+        )
     }
 
-    fn _add_contours(&mut self, layer: Layer, rings: Vec<Vec<(f64, f64)>>) -> PyResult<()> {
+    fn _add_contours(
+        &mut self,
+        layer: ComponentLayer,
+        rings: Vec<Vec<(f64, f64)>>,
+    ) -> PyResult<()> {
+        let layer = layer.resolve(self)?;
         self.require_editable()?;
         let dbu = rings
             .into_iter()
             .map(|r| {
                 r.into_iter()
                     .map(|p| {
-                        dbu_point("polygon contour", p)?;
-                        Ok(dbu_f(p))
+                        dbu_point(self.inner.units(), "polygon contour", p)?;
+                        Ok(dbu_f(self.inner.units(), p))
                     })
                     .collect::<PyResult<Vec<_>>>()
             })
@@ -1476,7 +1571,8 @@ impl Component {
     /// gdsfactory's `Component.shapes(layer)`: the boundaries on `layer`,
     /// each a `(layer, datatype)`-tagged polygon. gdsfactory10 re-models a shape as a
     /// polygon.
-    fn shapes(&self, layer: Layer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+    fn shapes(&self, layer: ComponentLayer) -> PyResult<Vec<Vec<(f64, f64)>>> {
+        let layer = layer.resolve(self)?;
         let Layer(l, d) = layer;
         self.polygons((l, d))
     }
@@ -1665,10 +1761,14 @@ impl Component {
                 let entry = pyo3::types::PyDict::new(py);
                 entry.set_item("name", port.name.clone())?;
                 let [x, y] = port.exact_position();
-                entry.set_item("center", (um_f(x), um_f(y)))?;
+                entry.set_item(
+                    "center",
+                    (um_f(self.inner.units(), x), um_f(self.inner.units(), y)),
+                )?;
                 entry.set_item(
                     "width",
-                    profile_width(&port.cross_section).map_or(0.0, |w| um_f(f64::from(w))),
+                    profile_width(&port.cross_section)
+                        .map_or(0.0, |w| um_f(self.inner.units(), f64::from(w))),
                 )?;
                 entry.set_item("orientation", port.angle)?;
                 if let Some((layer, datatype)) = core_layer(&port.cross_section) {
@@ -1729,14 +1829,14 @@ impl Component {
     }
 
     fn bounds(&self) -> ((f64, f64), (f64, f64)) {
-        bbox_um(self.inner.bbox())
+        bbox_um(self.inner.units(), self.inner.bbox())
     }
 
     /// gdsfactory's `Component.kcl`: the store's grid as a small stand-in with
     /// `dbu`/`to_dbu`/`to_um` (gdsfactory10 has no kfactory layout).
     #[getter]
     fn kcl(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        Ok(views::kcl(py)?.into_any())
+        Ok(views::bound_kcl(py, self.inner.units())?.into_any())
     }
 
     /// The bounds, `((xmin, ymin), (xmax, ymax))` in microns: its shapes and
@@ -1744,17 +1844,28 @@ impl Component {
     /// layer, as gdsfactory's `bbox(layer)`.
     #[getter]
     fn bbox(slf: Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let bounds = bbox_um(slf.borrow().inner.bbox());
+        let bounds = bbox_um(slf.borrow().inner.units(), slf.borrow().inner.bbox());
         Ok(Py::new(py, views::Bounds::new(Some(slf.unbind()), bounds))?.into_any())
     }
 
     /// gdsfactory's `Component.dbbox(layer=None)`: the bounds of the shapes on
     /// `layer` (every layer when None), in microns.
     #[pyo3(signature = (layer = None))]
-    fn dbbox(slf: Bound<'_, Self>, py: Python<'_>, layer: Option<Layer>) -> PyResult<Py<PyAny>> {
+    fn dbbox(
+        slf: Bound<'_, Self>,
+        py: Python<'_>,
+        layer: Option<ComponentLayer>,
+    ) -> PyResult<Py<PyAny>> {
+        let layer = layer.map(|l| l.resolve(&slf.borrow())).transpose()?;
         // A referenced child's geometry counts, as gdsfactory's `dbbox`.
-        let flat = flatten_copy(py, &slf.borrow().inner, true)?;
-        let flat = Component::from_cell(flat.to_cell());
+        let owner = slf.borrow();
+        let flat = owner.on_process(flatten_copy_in(
+            py,
+            &owner.inner,
+            true,
+            owner.store_path.as_deref(),
+        )?);
+        drop(owner);
         let bounds = flat.dbbox_bounds(layer);
         Ok(Py::new(py, views::Bounds::new(Some(slf.unbind()), bounds))?.into_any())
     }
@@ -1768,7 +1879,7 @@ impl Component {
         let mut max = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         for pair in wanted {
             for polygon in gdsf_sdk::boolean::polygons_on(&self.inner, pair) {
-                for (x, y) in um_points(polygon.exterior().xy) {
+                for (x, y) in um_points(self.inner.units(), polygon.exterior().xy) {
                     min = (min.0.min(x), min.1.min(y));
                     max = (max.0.max(x), max.1.max(y));
                 }
@@ -1905,11 +2016,19 @@ impl Component {
     }
 
     /// A rectangle between two corners, in microns.
-    fn add_rectangle(&mut self, layer: Layer, x0: f64, y0: f64, x1: f64, y1: f64) -> PyResult<()> {
+    fn add_rectangle(
+        &mut self,
+        layer: ComponentLayer,
+        x0: f64,
+        y0: f64,
+        x1: f64,
+        y1: f64,
+    ) -> PyResult<()> {
+        let layer = layer.resolve(self)?;
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
-        let from = dbu_point("rectangle corner", (x0, y0))?;
-        let to = dbu_point("rectangle corner", (x1, y1))?;
+        let from = dbu_point(self.inner.units(), "rectangle corner", (x0, y0))?;
+        let to = dbu_point(self.inner.units(), "rectangle corner", (x1, y1))?;
         self.inner.add_rectangle((layer, datatype), from, to);
         Ok(())
     }
@@ -1920,8 +2039,9 @@ impl Component {
     fn add_polygon(
         &mut self,
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
-        layer: Layer,
+        layer: ComponentLayer,
     ) -> PyResult<()> {
+        let layer = layer.resolve(self)?;
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
         // Off-grid points are kept exact too, so a parent that places this
@@ -1931,14 +2051,14 @@ impl Component {
                 .as_array()
                 .outer_iter()
                 .map(|point| {
-                    dbu_point("polygon point", (point[0], point[1]))?;
-                    Ok(dbu_f((point[0], point[1])))
+                    dbu_point(self.inner.units(), "polygon point", (point[0], point[1]))?;
+                    Ok(dbu_f(self.inner.units(), (point[0], point[1])))
                 })
                 .collect::<PyResult<_>>()?;
             self.inner.add_polygon_exact((layer, datatype), &exact);
             return Ok(());
         }
-        let points = dbu_points("polygon point", points)?;
+        let points = dbu_points(self.inner.units(), "polygon point", points)?;
         self.inner.add_polygon((layer, datatype), &points);
         Ok(())
     }
@@ -1946,14 +2066,15 @@ impl Component {
     /// A `width`-wide path through `points`, in microns.
     fn add_path(
         &mut self,
-        layer: Layer,
+        layer: ComponentLayer,
         width: f64,
         points: PyArrayLike2<'_, f64, AllowTypeChange>,
     ) -> PyResult<()> {
+        let layer = layer.resolve(self)?;
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
-        let width = dbu_of("path width", width)?;
-        let points = dbu_points("path point", points)?;
+        let width = dbu_of(self.inner.units(), "path width", width)?;
+        let points = dbu_points(self.inner.units(), "path point", points)?;
         self.inner.add_path((layer, datatype), width, &points);
         Ok(())
     }
@@ -1964,16 +2085,17 @@ impl Component {
     #[pyo3(signature = (layer, x = None, y = None, text = None, *, position = None))]
     fn add_label(
         &mut self,
-        layer: Layer,
+        layer: ComponentLayer,
         x: Option<f64>,
         y: Option<f64>,
         text: Option<String>,
         position: Option<UmPoint>,
     ) -> PyResult<()> {
+        let layer = layer.resolve(self)?;
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
         let UmPoint(x, y) = position.unwrap_or(UmPoint(x.unwrap_or(0.0), y.unwrap_or(0.0)));
-        let origin = dbu_point("label position", (x, y))?;
+        let origin = dbu_point(self.inner.units(), "label position", (x, y))?;
         self.inner
             .add_label((layer, datatype), origin, &text.unwrap_or_default());
         Ok(())
@@ -2051,7 +2173,7 @@ impl Component {
         center: Option<Bound<'_, pyo3::PyAny>>,
         width: Option<f64>,
         orientation: Option<f64>,
-        layer: Option<Layer>,
+        layer: Option<ComponentLayer>,
         port_type: Option<String>,
         keep_mirror: Option<bool>,
         mirror: Option<bool>,
@@ -2059,6 +2181,17 @@ impl Component {
         info: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PortView>> {
         slf.borrow().require_editable()?;
+        let units = slf.borrow().inner.units();
+        let layer = layer.map(|l| l.resolve(&slf.borrow())).transpose()?;
+        if let Some(ref view) = port {
+            same_grid(units, view.units)?;
+        }
+        if let Some(xs) = cross_section
+            .as_ref()
+            .and_then(|v| v.extract::<PyRef<CrossSection>>().ok())
+        {
+            same_grid(units, xs.units)?;
+        }
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
         let copied = port.as_ref().map(|port| &port.inner);
@@ -2112,7 +2245,7 @@ impl Component {
             other => PyValueError::new_err(format!("Must specify {other}")),
         };
         let exact = match (x, y, copied) {
-            (Some(x), Some(y), _) => dbu_f((x, y)),
+            (Some(x), Some(y), _) => dbu_f(units, (x, y)),
             (_, _, Some(port)) => port.exact_position(),
             _ => return Err(missing("center")),
         };
@@ -2125,10 +2258,12 @@ impl Component {
             (None, None) => return Err(missing("orientation")),
         };
         let reference = match (cross_section.as_ref(), width, layer, copied) {
-            (Some(value), _, _, _) => physical_cross_section(slf.py(), value)?,
-            (None, width, layer, Some(port)) => edit_aperture(&port.cross_section, width, layer)?,
+            (Some(value), _, _, _) => physical_cross_section(slf.py(), value, units)?,
+            (None, width, layer, Some(port)) => {
+                edit_aperture(units, &port.cross_section, width, layer)?
+            }
             (None, Some(width), Some(Layer(l, d)), None) => {
-                physical_rectangle(l, d, width_dbu(width)?)?
+                physical_rectangle(l, d, width_dbu(units, width)?)?
             }
             (None, Some(_), None, None) => return Err(missing("layer with width")),
             (None, None, _, None) => return Err(missing("cross_section (or layer and width)")),
@@ -2169,7 +2304,11 @@ impl Component {
         let mut this = slf.borrow_mut();
         // An off-grid position stays exact, and makes the component off grid
         // (issue #29); an on-grid one snaps, as before.
-        dbu_point("port position", (um_f(exact[0]), um_f(exact[1])))?;
+        dbu_point(
+            units,
+            "port position",
+            (um_f(units, exact[0]), um_f(units, exact[1])),
+        )?;
         this.inner
             .add_port_exact(added_name.clone(), exact, angle, reference.clone());
         // gdsfactory warns on a port type outside the known set.
@@ -2239,6 +2378,7 @@ impl Component {
         Py::new(
             slf.py(),
             PortView {
+                units,
                 inner,
                 origin: Some(PortOrigin::Interface {
                     component: component_ptr,
@@ -2457,6 +2597,8 @@ impl Component {
         name: Option<String>,
     ) -> PyResult<Instance> {
         slf.borrow().require_editable()?;
+        let units = slf.borrow().inner.units();
+        same_grid(units, child.inner.units())?;
         // gdsfactory9's `add_ref(component, name)` puts the name second; gdsfactory10's
         // own positional form is `add_ref(component, x, y)`. A leading string
         // is the name.
@@ -2472,8 +2614,8 @@ impl Component {
             .map_err(|_| PyValueError::new_err("columns must fit a GDS array (at most 32767)"))?;
         let rows = i16::try_from(rows)
             .map_err(|_| PyValueError::new_err("rows must fit a GDS array (at most 32767)"))?;
-        let column_pitch = f64::from(dbu_of("column_pitch", column_pitch)?);
-        let row_pitch = f64::from(dbu_of("row_pitch", row_pitch)?);
+        let column_pitch = f64::from(dbu_of(units, "column_pitch", column_pitch)?);
+        let row_pitch = f64::from(dbu_of(units, "row_pitch", row_pitch)?);
         if rows > 1 && row_pitch == 0.0 {
             return Err(PyValueError::new_err(format!(
                 "rows = {rows} > 1 require row_pitch > 0"
@@ -2513,12 +2655,12 @@ impl Component {
                 angle,
                 mirror: reflection,
                 mag,
-                origin: dbu_f((x, y)),
+                origin: dbu_f(units, (x, y)),
             }
             .settled();
             parent.inner.add_ref_placed(&child.inner, placement)
         } else {
-            let origin = dbu_point("reference origin", (x, y))?;
+            let origin = dbu_point(units, "reference origin", (x, y))?;
             parent.inner.add_ref_array(
                 &child.inner,
                 origin,
@@ -2561,11 +2703,13 @@ impl Component {
         mag: f64,
     ) -> PyResult<Instance> {
         slf.borrow().require_editable()?;
+        let units = slf.borrow().inner.units();
+        same_grid(units, child.inner.units())?;
         let placement = gdsf_sdk::Placement {
             angle,
             mirror: reflection,
             mag,
-            origin: dbu_f((x, y)),
+            origin: dbu_f(units, (x, y)),
         }
         .cleaned();
         let mut parent = slf.borrow_mut();
@@ -3262,6 +3406,7 @@ impl SettingsView {
 #[derive(Clone)]
 struct PortView {
     inner: gdsf_sdk::Port,
+    units: Units,
     /// The reference this port belongs to, when it was handed out by a
     /// reference: `add_port(port=ref["o2"])` records that
     /// the new interface port and the child port are one net.
@@ -3289,8 +3434,8 @@ enum PortOrigin {
 }
 
 /// Keep the unsnapped point on a live view, just as on a builder port.
-fn off_grid_center(center: (f64, f64), position: [i32; 2]) -> Option<[f64; 2]> {
-    let exact = dbu_f(center);
+fn off_grid_center(units: Units, center: (f64, f64), position: [i32; 2]) -> Option<[f64; 2]> {
+    let exact = dbu_f(units, center);
     ((exact[0] - f64::from(position[0])).abs() > 1e-9
         || (exact[1] - f64::from(position[1])).abs() > 1e-9)
         .then_some(exact)
@@ -3324,9 +3469,10 @@ impl PortView {
     ) -> PyResult<Self> {
         let domain = domain.as_deref().map(domain_from_py).transpose()?;
         let info = info.as_ref().map(port_info_from_py).transpose()?;
+        let units = port.as_ref().map_or_else(grid, |p| p.units);
         let cross_section = cross_section
             .as_ref()
-            .map(|v| physical_cross_section(v.py(), v))
+            .map(|v| physical_cross_section(v.py(), v, units))
             .transpose()?;
         let declared = cross_section.as_ref().map(|xs| xs.value().domain);
         let copied = port.as_ref().map(|port| &port.inner);
@@ -3336,9 +3482,9 @@ impl PortView {
         let reference = if let Some(cross_section) = cross_section {
             cross_section
         } else if let Some(port) = copied {
-            edit_aperture(&port.cross_section, width, layer)?
+            edit_aperture(units, &port.cross_section, width, layer)?
         } else if let (Some(width), Some(Layer(l, d))) = (width, layer) {
-            physical_rectangle(l, d, width_dbu(width)?)?
+            physical_rectangle(l, d, width_dbu(units, width)?)?
         } else {
             return Err(PyTypeError::new_err(
                 "Port: give cross_section, or layer and width",
@@ -3361,8 +3507,8 @@ impl PortView {
         };
         let (position, exact) = if let Some(UmPoint(x, y)) = center {
             let center = (x, y);
-            let position = dbu_point("port center", center)?;
-            (position, off_grid_center(center, position))
+            let position = dbu_point(units, "port center", center)?;
+            (position, off_grid_center(units, center, position))
         } else {
             copied.map_or(([0, 0], None), |p| (p.position, p.exact))
         };
@@ -3379,6 +3525,7 @@ impl PortView {
             mirror: copied.is_some_and(|p| p.mirror),
         };
         Ok(PortView {
+            units: units,
             inner,
             origin: None,
         })
@@ -3403,12 +3550,12 @@ impl PortView {
 
     #[getter]
     fn x(&self) -> f64 {
-        um_f(self.inner.exact_position()[0])
+        um_f(self.units, self.inner.exact_position()[0])
     }
 
     #[getter]
     fn y(&self) -> f64 {
-        um_f(self.inner.exact_position()[1])
+        um_f(self.units, self.inner.exact_position()[1])
     }
 
     /// `(x, y)` in microns.
@@ -3450,13 +3597,13 @@ impl PortView {
     /// Width of the first designated core, in microns.
     #[getter]
     fn width(&self) -> f64 {
-        um(self.inner.cross_section.primary().width())
+        um(self.units, self.inner.cross_section.primary().width())
     }
 
     /// A detached physical value: reading a port cannot execute its producer.
     #[getter]
     fn cross_section(&self) -> CrossSection {
-        CrossSection::frozen(self.inner.cross_section.clone())
+        CrossSection::frozen(self.units, self.inner.cross_section.clone())
     }
 
     /// Historical producer token. Inspect explicitly against a store; never execute it.
@@ -3529,8 +3676,11 @@ impl PortView {
         // and `add_port(name, port=...)` records the link only because the copy
         // still knows the reference it came from.
         let center = (self.x() + dx, self.y() + dy);
-        port.inner.position = [dbu_of("dx", center.0)?, dbu_of("dy", center.1)?];
-        port.inner.exact = off_grid_center(center, port.inner.position);
+        port.inner.position = [
+            dbu_of(self.units, "dx", center.0)?,
+            dbu_of(self.units, "dy", center.1)?,
+        ];
+        port.inner.exact = off_grid_center(self.units, center, port.inner.position);
         Ok(port)
     }
 
@@ -3767,6 +3917,14 @@ struct Ports {
 }
 
 impl Ports {
+    fn units(&self) -> Units {
+        match self.owner.as_ref() {
+            Some(PortsOwner::Interface(c) | PortsOwner::Instance(c, _)) => {
+                Python::attach(|py| c.borrow(py).inner.units())
+            }
+            None => grid(),
+        }
+    }
     /// kfactory's `ports[name, ia, ib]` on an array reference: the port
     /// `name` of the element in column `ia` and row `ib` (0-based), placed.
     /// The view keeps the child's port name, as kfactory's does; its origin
@@ -3800,6 +3958,7 @@ impl Ports {
             .map_err(component_error)?;
         port.name = name.to_owned();
         Ok(PortView {
+            units: component.borrow(py).inner.units(),
             inner: port,
             origin: Some(
                 PortsOwner::Instance(component.clone_ref(py), *reference).origin_for(&element),
@@ -3810,6 +3969,7 @@ impl Ports {
     /// A view of `port`, tagged with this collection's origin.
     fn view(&self, port: &gdsf_sdk::Port) -> PortView {
         PortView {
+            units: self.units(),
             inner: port.clone(),
             origin: self
                 .owner
@@ -3883,7 +4043,8 @@ impl Ports {
                     && name.as_ref().is_none_or(|wanted| &port.name == wanted)
                     && width.is_none_or(|wanted| {
                         port.cross_section.value().core().is_some_and(|band| {
-                            (um_f(f64::from(band.max - band.min)) - wanted).abs() < 1e-9
+                            (um_f(self.units(), f64::from(band.max - band.min)) - wanted).abs()
+                                < 1e-9
                         })
                     })
             })
@@ -3946,6 +4107,10 @@ struct Instance {
 }
 
 impl Instance {
+    fn units(&self, py: Python<'_>) -> Units {
+        self.parent.borrow(py).inner.units()
+    }
+
     fn instance_id(&self) -> gdsf_sdk::InstanceId {
         gdsf_sdk::InstanceId::from_index(self.id)
     }
@@ -3972,6 +4137,7 @@ impl Instance {
     /// the `dxmin`/`dymin`/... accessors.
     fn placed_bbox(&self, py: Python<'_>) -> PyResult<((f64, f64), (f64, f64))> {
         Ok(bbox_um(
+            self.parent.borrow(py).inner.units(),
             self.read(py, |parent, id| parent.instance_bbox(id))?,
         ))
     }
@@ -3998,19 +4164,23 @@ impl Instance {
     fn cell(&self, py: Python<'_>) -> PyResult<Py<Component>> {
         let name = self.read(py, |parent, id| parent.instance_cell_name(id))?;
         if let Some(imported) = self.read(py, |parent, _| Ok(parent.imported_child(&name)))? {
-            let mut component = Component::from_inner(imported);
+            let mut component = self.parent.borrow(py).on_process(imported);
             if let Some(reference) = component.inner.reference() {
                 component.settings = reference.params.clone();
             }
             return Py::new(py, component);
         }
-        if let Some(loaded) = current::load_component(py, &name)? {
-            return Py::new(py, loaded);
+        let parent = self.parent.borrow(py);
+        if let Some(session) = parent.origin_session(py) {
+            if let Some(mut loaded) = session.borrow(py).load_with_settings(&name)? {
+                loaded.technology = parent.technology.clone();
+                return Py::new(py, loaded);
+            }
         }
         // A bare (in-memory) child lives on the parent.
         let memory = self.read(py, |parent, _| Ok(parent.in_memory().get(&name).cloned()))?;
         if let Some(cell) = memory {
-            return Py::new(py, Component::from_cell(cell));
+            return Py::new(py, parent.on_process(gdsf_sdk::Component::from_cell(cell)));
         }
         let factory = name.split(['$', '@']).next().unwrap_or(&name);
         let component = current::build_named_cell(py, factory)?;
@@ -4108,6 +4278,7 @@ impl Instance {
         Py::new(
             py,
             Component {
+                technology: slf.parent.borrow(py).technology.clone(),
                 inner: flat,
                 settings: Params::new(),
                 derived_from: None,
@@ -4150,7 +4321,11 @@ impl Instance {
     /// at `x`; likewise `xmax`, `ymin` and `ymax`.
     #[setter]
     fn set_xmin(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::Xmin, dbu_f((value, 0.0))[0])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::Xmin,
+            dbu_f(self.units(py), (value, 0.0))[0],
+        )
     }
 
     #[getter]
@@ -4160,7 +4335,11 @@ impl Instance {
 
     #[setter]
     fn set_ymin(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::Ymin, dbu_f((0.0, value))[1])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::Ymin,
+            dbu_f(self.units(py), (0.0, value))[1],
+        )
     }
 
     #[getter]
@@ -4170,7 +4349,11 @@ impl Instance {
 
     #[setter]
     fn set_xmax(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::Xmax, dbu_f((value, 0.0))[0])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::Xmax,
+            dbu_f(self.units(py), (value, 0.0))[0],
+        )
     }
 
     #[getter]
@@ -4180,7 +4363,11 @@ impl Instance {
 
     #[setter]
     fn set_ymax(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::Ymax, dbu_f((0.0, value))[1])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::Ymax,
+            dbu_f(self.units(py), (0.0, value))[1],
+        )
     }
 
     /// The centre of its bounds, x (gdsfactory's `x`); setting it moves the
@@ -4193,7 +4380,11 @@ impl Instance {
 
     #[setter]
     fn set_x(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::X, dbu_f((value, 0.0))[0])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::X,
+            dbu_f(self.units(py), (value, 0.0))[0],
+        )
     }
 
     /// The centre of its bounds, y.
@@ -4205,7 +4396,11 @@ impl Instance {
 
     #[setter]
     fn set_y(&self, py: Python<'_>, value: f64) -> PyResult<()> {
-        self.set_bound(py, gdsf_sdk::Bound::Y, dbu_f((0.0, value))[1])
+        self.set_bound(
+            py,
+            gdsf_sdk::Bound::Y,
+            dbu_f(self.units(py), (0.0, value))[1],
+        )
     }
 
     /// The centre of its bounds, `(x, y)`; setting it moves the reference.
@@ -4407,7 +4602,10 @@ impl Instance {
         let [x, y] = self
             .read(py, |parent, id| parent.instance_placement(id))?
             .grid_origin();
-        Ok((um(x), um(y)))
+        Ok((
+            um(self.parent.borrow(py).inner.units(), x),
+            um(self.parent.borrow(py).inner.units(), y),
+        ))
     }
 
     /// The rotation, degrees counter-clockwise.
@@ -4433,7 +4631,13 @@ impl Instance {
     fn dtrans(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let placement = self.read(py, |parent, id| parent.instance_placement(id))?;
         let [x, y] = placement.grid_origin();
-        let trans = views::Trans::new(py, um(x), um(y), placement.angle, placement.mirror)?;
+        let trans = views::Trans::new(
+            py,
+            um(self.parent.borrow(py).inner.units(), x),
+            um(self.parent.borrow(py).inner.units(), y),
+            placement.angle,
+            placement.mirror,
+        )?;
         Ok(Py::new(py, trans)?.into_any())
     }
 
@@ -4445,7 +4649,12 @@ impl Instance {
     fn array(&self, py: Python<'_>) -> PyResult<(i16, i16, f64, f64)> {
         let (columns, rows, column_pitch, row_pitch) =
             self.read(py, |parent, id| parent.instance_array(id))?;
-        Ok((columns, rows, column_pitch / 1e3, row_pitch / 1e3))
+        Ok((
+            columns,
+            rows,
+            column_pitch / self.parent.borrow(py).inner.units().dbu_per_um(),
+            row_pitch / self.parent.borrow(py).inner.units().dbu_per_um(),
+        ))
     }
 
     /// gdsfactory's `move(origin, destination=None)`: by `origin`, or so
@@ -4457,7 +4666,11 @@ impl Instance {
         destination: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.move_instance(id, origin.dbu(), destination.map(UmPoint::dbu))
+            parent.move_instance(
+                id,
+                origin.dbu(parent.units()),
+                destination.map(|p| p.dbu(parent.units())),
+            )
         })?;
         Ok(slf)
     }
@@ -4471,7 +4684,7 @@ impl Instance {
         center: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.rotate_instance(id, angle, center.map(UmPoint::dbu))
+            parent.rotate_instance(id, angle, center.map(|p| p.dbu(parent.units())))
         })?;
         Ok(slf)
     }
@@ -4482,7 +4695,7 @@ impl Instance {
     #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
     fn mirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, p1.dbu(), p2.dbu())
+            parent.mirror_instance(id, p1.dbu(parent.units()), p2.dbu(parent.units()))
         })?;
         Ok(slf)
     }
@@ -4493,7 +4706,7 @@ impl Instance {
     #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
     fn dmirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, p1.dbu(), p2.dbu())
+            parent.mirror_instance(id, p1.dbu(parent.units()), p2.dbu(parent.units()))
         })?;
         Ok(slf)
     }
@@ -4502,7 +4715,7 @@ impl Instance {
     #[pyo3(signature = (x = 0.0))]
     fn mirror_x<'py>(slf: Bound<'py, Self>, x: f64) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_x_instance(id, dbu_f((x, 0.0))[0])
+            parent.mirror_x_instance(id, dbu_f(parent.units(), (x, 0.0))[0])
         })?;
         Ok(slf)
     }
@@ -4511,7 +4724,7 @@ impl Instance {
     #[pyo3(signature = (y = 0.0))]
     fn mirror_y<'py>(slf: Bound<'py, Self>, y: f64) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_y_instance(id, dbu_f((0.0, y))[1])
+            parent.mirror_y_instance(id, dbu_f(parent.units(), (0.0, y))[1])
         })?;
         Ok(slf)
     }
@@ -4638,8 +4851,8 @@ impl Instance {
         let [x, y] = placement.grid_origin();
         Ok(format!(
             "Instance(origin=({}, {}), angle={}, mirrored={})",
-            um(x),
-            um(y),
+            um(self.parent.borrow(py).inner.units(), x),
+            um(self.parent.borrow(py).inner.units(), y),
             placement.angle,
             placement.mirror
         ))
@@ -4658,20 +4871,20 @@ fn component_error(error: gdsf_sdk::ComponentError) -> PyErr {
 }
 
 /// Bounds in microns: `((xmin, ymin), (xmax, ymax))`, zeros when empty.
-fn bbox_um(bbox: gdsf_sdk::gdsf_types::Bbox) -> ((f64, f64), (f64, f64)) {
+fn bbox_um(units: Units, bbox: gdsf_sdk::gdsf_types::Bbox) -> ((f64, f64), (f64, f64)) {
     if bbox.is_empty() {
         return ((0.0, 0.0), (0.0, 0.0));
     }
     (
-        (um(bbox.min[0]), um(bbox.min[1])),
-        (um(bbox.max[0]), um(bbox.max[1])),
+        (um(units, bbox.min[0]), um(units, bbox.min[1])),
+        (um(units, bbox.max[0]), um(units, bbox.max[1])),
     )
 }
 
 /// A micron point as unrounded database units, for the builder's moves,
 /// which round once, as gdsfactory does.
-fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
-    let size = grid().db_in_user;
+fn dbu_f(units: Units, (x, y): (f64, f64)) -> [f64; 2] {
+    let size = units.db_in_user;
     [x / size, y / size]
 }
 
@@ -4679,15 +4892,15 @@ fn dbu_f((x, y): (f64, f64)) -> [f64; 2] {
 /// separates two possible widths: compare the ORIGINAL input with that
 /// line in microns, not the rounded DBU count. This handles both 500.6 nm
 /// (down) and binary half-step ties such as 1.001 um (up).
-fn width_dbu(width: f64) -> PyResult<i32> {
-    let nearest = dbu_of("width", width)?;
+fn width_dbu(units: Units, width: f64) -> PyResult<i32> {
+    let nearest = dbu_of(units, "width", width)?;
     if width < 0.0 {
         return Err(PyValueError::new_err("negative width"));
     }
     if nearest % 2 == 0 {
         return Ok(nearest);
     }
-    if width < um(nearest) {
+    if width < um(units, nearest) {
         return Ok(nearest - 1);
     }
     nearest
@@ -4697,12 +4910,17 @@ fn width_dbu(width: f64) -> PyResult<i32> {
 
 #[pyfunction]
 fn _snap_width(width: f64) -> PyResult<f64> {
-    Ok(um(width_dbu(width)?))
+    Ok(um(grid(), width_dbu(grid(), width)?))
 }
 
 /// A scalar override on a copied port edits its one designated core,
 /// not the auxiliary bands.
-fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> PyResult<Profile> {
+fn edit_aperture(
+    units: Units,
+    source: &Profile,
+    width: Option<f64>,
+    layer: Option<Layer>,
+) -> PyResult<Profile> {
     if width.is_none() && layer.is_none() {
         return Ok(source.clone());
     }
@@ -4714,7 +4932,7 @@ fn edit_aperture(source: &Profile, width: Option<f64>, layer: Option<Layer>) -> 
     };
     let core = &mut xs.bands[*index];
     if let Some(width) = width {
-        let width = width_dbu(width)?;
+        let width = width_dbu(units, width)?;
         let center = core.min + core.width() / 2;
         let overflow = || PyValueError::new_err("port aperture exceeds the grid");
         core.min = center.checked_sub(width / 2).ok_or_else(overflow)?;
@@ -4768,6 +4986,7 @@ fn store_units() -> Units {
 #[derive(Clone)]
 struct CrossSection {
     inner: ModelCrossSection,
+    units: Units,
     // Distinguish realizations of one revision after a child changes.
     artifact_key: u64,
     frozen: Option<Profile>,
@@ -4777,10 +4996,11 @@ struct CrossSection {
 }
 
 impl CrossSection {
-    fn frozen(profile: Profile) -> Self {
+    fn frozen(units: Units, profile: Profile) -> Self {
         let mut inner = profile.value().clone();
         inner.name = profile.label().into();
         Self {
+            units,
             inner,
             frozen: Some(profile),
             artifact_key: 0,
@@ -4959,8 +5179,8 @@ impl CrossSection {
                 Ok(Band::new(
                     layer,
                     datatype,
-                    dbu_of("band extent", min)?,
-                    dbu_of("band extent", max)?,
+                    dbu_of(grid(), "band extent", min)?,
+                    dbu_of(grid(), "band extent", max)?,
                 ))
             })
             .collect::<PyResult<Vec<_>>>()?;
@@ -4982,7 +5202,7 @@ impl CrossSection {
                         bands.len()
                     )));
                 }
-                Ok((band, i64::from(dbu_of("simplify", tolerance)?)))
+                Ok((band, i64::from(dbu_of(grid(), "simplify", tolerance)?)))
             })
             .collect::<PyResult<Vec<_>>>()?;
         // Canonical: one entry per band, in band order, none at zero.
@@ -4990,11 +5210,12 @@ impl CrossSection {
         simplify.sort_unstable();
         simplify.dedup_by_key(|&mut (band, _)| band);
         Ok(CrossSection {
+            units: grid(),
             inner: ModelCrossSection {
                 name,
                 bands,
                 core_bands,
-                radius_min: i64::from(dbu_of("radius_min", radius_min)?),
+                radius_min: i64::from(dbu_of(grid(), "radius_min", radius_min)?),
                 domain,
                 simplify,
             },
@@ -5019,19 +5240,19 @@ impl CrossSection {
         self.inner
             .simplify
             .iter()
-            .map(|&(band, tolerance)| (band, um(tolerance)))
+            .map(|&(band, tolerance)| (band, um(self.units, tolerance)))
             .collect()
     }
 
     /// Detach from the recipe, keeping physical values and optional history.
     fn freeze(&self) -> PyResult<Self> {
-        Ok(Self::frozen(self.physical()?))
+        Ok(Self::frozen(self.units, self.physical()?))
     }
 
     /// The internal typed representation of a value in a parameter tree.
     fn _literal_reference(&self) -> PyResult<ReferenceOutput> {
         let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
-            dbu_m: grid().db_in_meters,
+            dbu_m: self.units.db_in_meters,
             profile: self.physical()?,
         };
         Ok(ReferenceOutput::new(
@@ -5043,7 +5264,7 @@ impl CrossSection {
     /// A JSON-compatible literal on the current database grid.
     fn to_literal(&self, py: Python<'_>) -> PyResult<Py<pyo3::types::PyDict>> {
         let spec = gdsf_sdk::gdsf_types::CrossSectionSpec::Literal {
-            dbu_m: grid().db_in_meters,
+            dbu_m: self.units.db_in_meters,
             profile: self.physical()?,
         };
         let param = gdsf_sdk::gdsf_types::CircuitParam(ParamValue::CrossSection(spec.reference()));
@@ -5098,7 +5319,7 @@ impl CrossSection {
     /// The minimum bend radius the profile supports, in microns.
     #[getter]
     fn radius_min(&self) -> f64 {
-        um(self.inner.radius_min)
+        um(self.units, self.inner.radius_min)
     }
 
     /// Indices of `cores` in `bands()`, in band order.
@@ -5113,7 +5334,7 @@ impl CrossSection {
         self.inner
             .core()
             .as_ref()
-            .map(band_um)
+            .map(|b| band_um(self.units, b))
             .ok_or_else(|| PyValueError::new_err("cross-section has no core band"))
     }
 
@@ -5123,7 +5344,7 @@ impl CrossSection {
         self.inner
             .core_bands
             .iter()
-            .map(|&i| band_um(&self.inner.bands[i]))
+            .map(|&i| band_um(self.units, &self.inner.bands[i]))
             .collect()
     }
 
@@ -5135,7 +5356,7 @@ impl CrossSection {
             .iter()
             .enumerate()
             .filter(|(i, _)| self.inner.core_bands.binary_search(i).is_err())
-            .map(|(_, band)| band_um(band))
+            .map(|(_, band)| band_um(self.units, band))
             .collect()
     }
 
@@ -5156,7 +5377,11 @@ impl CrossSection {
 
     /// The bands as `((layer, datatype), min, max)` tuples, in microns.
     fn bands(&self) -> Vec<BandUm> {
-        self.inner.bands.iter().map(band_um).collect()
+        self.inner
+            .bands
+            .iter()
+            .map(|b| band_um(self.units, b))
+            .collect()
     }
 
     /// Whether the profile is asymmetric, by gdsfactory's predicate: the core's edges mirror each other and every band
@@ -5169,7 +5394,12 @@ impl CrossSection {
 
     /// gdsfactory's `CrossSection.get_sections`: its bands, in order.
     fn get_sections(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let sections: Vec<((i16, i16), f64, f64)> = self.inner.bands.iter().map(band_um).collect();
+        let sections: Vec<((i16, i16), f64, f64)> = self
+            .inner
+            .bands
+            .iter()
+            .map(|b| band_um(self.units, b))
+            .collect();
         views::sections(py, sections)
     }
 
@@ -5179,19 +5409,24 @@ impl CrossSection {
     fn width(&self) -> f64 {
         self.inner
             .core()
-            .map_or(0.0, |band| um(band.max - band.min))
+            .map_or(0.0, |band| um(self.units, band.max - band.min))
     }
 }
 
 /// A band as Python sees it: its layer pair and extents in microns.
 type BandUm = ((i16, i16), f64, f64);
 
-fn band_um(band: &Band) -> BandUm {
-    ((band.layer, band.datatype), um(band.min), um(band.max))
+fn band_um(units: Units, band: &Band) -> BandUm {
+    (
+        (band.layer, band.datatype),
+        um(units, band.min),
+        um(units, band.max),
+    )
 }
 
 /// Micron points from Python as database-unit points.
 fn dbu_points(
+    units: Units,
     what: &str,
     points: PyArrayLike2<'_, f64, AllowTypeChange>,
 ) -> PyResult<Vec<[i32; 2]>> {
@@ -5204,7 +5439,7 @@ fn dbu_points(
     }
     points
         .outer_iter()
-        .map(|point| dbu_point(what, (point[0], point[1])))
+        .map(|point| dbu_point(units, what, (point[0], point[1])))
         .collect()
 }
 
@@ -5234,7 +5469,8 @@ fn extrude<'py>(
     port_types: Option<std::collections::BTreeMap<String, String>>,
 ) -> PyResult<()> {
     component.require_editable()?;
-    let path = dbu_points("extrusion point", points)?;
+    same_grid(component.inner.units(), cross_section.units)?;
+    let path = dbu_points(component.inner.units(), "extrusion point", points)?;
     let ports = ports
         .as_ref()
         .map(|(start, end)| (start.as_str(), end.as_str()));
@@ -5251,7 +5487,14 @@ fn extrude<'py>(
         .map(|map| {
             map.iter()
                 .map(|(band, tolerance)| {
-                    Ok((*band, f64::from(dbu_of("simplify tolerance", *tolerance)?)))
+                    Ok((
+                        *band,
+                        f64::from(dbu_of(
+                            component.inner.units(),
+                            "simplify tolerance",
+                            *tolerance,
+                        )?),
+                    ))
                 })
                 .collect::<PyResult<Vec<(usize, f64)>>>()
         })
@@ -5266,8 +5509,8 @@ fn extrude<'py>(
                 .map(|(band, (start, end))| {
                     Ok((
                         *band,
-                        f64::from(dbu_of("inset", *start)?),
-                        f64::from(dbu_of("inset", *end)?),
+                        f64::from(dbu_of(component.inner.units(), "inset", *start)?),
+                        f64::from(dbu_of(component.inner.units(), "inset", *end)?),
                     ))
                 })
                 .collect::<PyResult<Vec<(usize, f64, f64)>>>()
@@ -5279,7 +5522,7 @@ fn extrude<'py>(
     // walk needs.
     let exact = exact
         .map(|points| {
-            let dbu = 1.0 / grid().dbu_to_um(1);
+            let dbu = 1.0 / component.inner.units().dbu_to_um(1);
             points
                 .as_array()
                 .rows()
@@ -5302,11 +5545,11 @@ fn extrude<'py>(
                     }
                     let near: Vec<f64> = near
                         .iter()
-                        .map(|value| dbu_of("band offset", *value).map(f64::from))
+                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
                         .collect::<PyResult<Vec<f64>>>()?;
                     let far: Vec<f64> = far
                         .iter()
-                        .map(|value| dbu_of("band offset", *value).map(f64::from))
+                        .map(|value| dbu_of(component.inner.units(),"band offset", *value).map(f64::from))
                         .collect::<PyResult<Vec<f64>>>()?;
                     Ok((*band, near, far))
                 })
@@ -5317,8 +5560,8 @@ fn extrude<'py>(
     let main = cross_section.physical()?;
     let endpoints = match &profiles {
         Some((start, end)) => Some((
-            physical_cross_section(py, start.bind(py))?,
-            physical_cross_section(py, end.bind(py))?,
+            physical_cross_section(py, start.bind(py), component.inner.units())?,
+            physical_cross_section(py, end.bind(py), component.inner.units())?,
         )),
         None => None,
     };
@@ -5392,9 +5635,10 @@ fn simplify<'py>(
 #[pyo3(signature = (layer, width))]
 fn rect(layer: Layer, width: f64) -> PyResult<CrossSection> {
     let Layer(layer, datatype) = layer;
-    let width = width_dbu(width)?;
+    let width = width_dbu(grid(), width)?;
     let half = width / 2;
     Ok(CrossSection {
+        units: grid(),
         inner: ModelCrossSection {
             name: "rect".to_owned(),
             bands: vec![Band::new(layer, datatype, -half, width - half)],
@@ -5421,9 +5665,9 @@ fn boolean(
     a: &Bound<'_, PyAny>,
     b: &Bound<'_, PyAny>,
     operation: &str,
-    layer: Option<Layer>,
-    layer1: Option<Layer>,
-    layer2: Option<Layer>,
+    layer: Option<ComponentLayer>,
+    layer1: Option<ComponentLayer>,
+    layer2: Option<ComponentLayer>,
 ) -> PyResult<Component> {
     use gdsf_sdk::boolean::Op;
     let op = match operation {
@@ -5439,21 +5683,25 @@ fn boolean(
     };
     let a = geometry_operand(a, "boolean")?;
     let b = geometry_operand(b, "boolean")?;
+    same_grid(a.inner.units(), b.inner.units())?;
     let result = gdsf_sdk::boolean::combine_components(
-        &a,
-        &b,
+        &a.inner,
+        &b.inner,
         op,
-        layer1.map(|Layer(layer, datatype)| (layer, datatype)),
-        layer2.map(|Layer(layer, datatype)| (layer, datatype)),
-        layer.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer1
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
+        layer2
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
+        layer
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
     );
-    Ok(Component {
-        inner: result,
-        settings: Params::new(),
-        derived_from: None,
-        routes: None,
-        store_path: current::current_store_path(),
-    })
+    Ok(a.on_process(result))
 }
 
 /// Return whole merged islands of a matching a spatial relation to b.
@@ -5467,9 +5715,9 @@ fn select(
     a: &Bound<'_, PyAny>,
     b: &Bound<'_, PyAny>,
     relation: &str,
-    layer: Option<Layer>,
-    layer1: Option<Layer>,
-    layer2: Option<Layer>,
+    layer: Option<ComponentLayer>,
+    layer1: Option<ComponentLayer>,
+    layer2: Option<ComponentLayer>,
     invert: bool,
 ) -> PyResult<Component> {
     use gdsf_sdk::boolean::Relation;
@@ -5483,36 +5731,47 @@ fn select(
     };
     let a = geometry_operand(a, "select")?;
     let b = geometry_operand(b, "select")?;
-    Ok(Component::from_inner(gdsf_sdk::boolean::select_components(
-        &a,
-        &b,
+    same_grid(a.inner.units(), b.inner.units())?;
+    Ok(a.on_process(gdsf_sdk::boolean::select_components(
+        &a.inner,
+        &b.inner,
         relation,
-        layer1.map(|Layer(layer, datatype)| (layer, datatype)),
-        layer2.map(|Layer(layer, datatype)| (layer, datatype)),
-        layer.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer1
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
+        layer2
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
+        layer
+            .map(|l| l.resolve(&a))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
         invert,
     )))
 }
 
 /// Resolve both selection and Boolean operands in placed coordinates.
-fn geometry_operand(operand: &Bound<'_, PyAny>, function: &str) -> PyResult<gdsf_sdk::Component> {
+fn geometry_operand(operand: &Bound<'_, PyAny>, function: &str) -> PyResult<Component> {
     if let Ok(component) = operand.extract::<PyRef<'_, Component>>() {
         let inner = component.inner.clone();
         if inner.instances().is_empty() {
-            return Ok(inner);
+            return Ok(component.on_process(inner));
         }
         // Both operations read local boundaries, so a component that
         // places children is flattened first, as gdsfactory9 recurses
         // (`begin_shapes_rec`). A reference that cannot be resolved is
         // a **hard error**: a placement is either a declared/stored cell or an
         // in-memory child, so a dangling SRef/ARef must not pass silently.
-        return boolean_flatten(operand.py(), &inner, component.store_path.as_deref());
+        let flat = boolean_flatten(operand.py(), &inner, component.store_path.as_deref())?;
+        return Ok(component.on_process(flat));
     }
     if let Ok(instance) = operand.extract::<PyRef<'_, Instance>>() {
         let py = operand.py();
         let component = Instance::to_component(instance, py, 0)?;
         let borrowed = component.bind(py).borrow();
-        return Ok(borrowed.inner.clone());
+        return Ok(borrowed.on_process(borrowed.inner.clone()));
     }
     Err(PyTypeError::new_err(format!(
         "gdsfactory.{function}: an operand must be a Component or an Instance"
@@ -5563,18 +5822,15 @@ fn boolean_flatten(
 ///
 #[pyfunction]
 #[pyo3(signature = (component, layer = None))]
-fn merge(component: PyRef<Component>, layer: Option<Layer>) -> PyResult<Component> {
+fn merge(component: PyRef<Component>, layer: Option<ComponentLayer>) -> PyResult<Component> {
     let result = gdsf_sdk::boolean::union(
         &component.inner,
-        layer.map(|Layer(layer, datatype)| (layer, datatype)),
+        layer
+            .map(|l| l.resolve(&component))
+            .transpose()?
+            .map(|Layer(layer, datatype)| (layer, datatype)),
     );
-    Ok(Component {
-        inner: result,
-        settings: Params::new(),
-        derived_from: None,
-        routes: None,
-        store_path: component.store_path.clone(),
-    })
+    Ok(component.on_process(result))
 }
 
 #[pyfunction]
@@ -5621,6 +5877,7 @@ fn text_freetype(
         gdsf_sdk::text::text_freetype(font_bytes, text, size, justify, (layer, datatype), grid())
             .map_err(|error| PyValueError::new_err(error.to_string()))?;
     Ok(Component {
+        technology: None,
         inner,
         settings: Params::new(),
         derived_from: None,
@@ -5651,6 +5908,7 @@ fn builtin_cross_section(reference: ReferenceInput) -> PyResult<CrossSection> {
     };
     let label = inner.name.clone();
     Ok(CrossSection::frozen(
+        grid(),
         Profile::new(inner, label, origin).map_err(PyValueError::new_err)?,
     ))
 }
@@ -5661,7 +5919,7 @@ fn builtin_cross_section(reference: ReferenceInput) -> PyResult<CrossSection> {
 /// than re-implementing the rule.
 #[pyfunction]
 fn snap(value: f64) -> PyResult<f64> {
-    Ok(um(dbu_of("value", value)?))
+    Ok(um(grid(), dbu_of(grid(), "value", value)?))
 }
 
 /// The factories this process declared, by id: the revisions every lookup
@@ -5763,6 +6021,7 @@ struct Session {
     /// the next publish, in the **same** transaction as the build that uses
     /// them, rather than in a commit of their own.
     pending_contexts: std::sync::Mutex<Vec<PendingContext>>,
+    technologies: std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<Py<PyAny>>>>,
     /// The gdsfactory name of a stored realization, by content key: derived once, from data the store cannot change.
     ///
     display_names: std::sync::Mutex<std::collections::HashMap<u64, String>>,
@@ -6191,35 +6450,26 @@ impl Session {
     /// factory the process has declared is registered in it, writing only
     /// what is new.
     #[new]
-    fn new(path: &str) -> PyResult<Self> {
-        // An incompatible store is regenerated with a warning (see the
-        // no-backwards-compatibility convention).
-        let (project, _reset) = Project::open_or_regenerate(path).map_err(to_py)?;
-        // The store is the record of the grid: units it
-        // already recorded are authoritative, and a declaration that differs is
-        // an error rather than a silent override; a store with none records the
-        // declared grid (default 1 nm), so the SDK and every host agree.
-        let declared_dbu = *DECLARED_DBU
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let units = match project.session().map_err(to_py)?.units().ok() {
-            Some(units) => {
-                if let Some(declared_dbu) = declared_dbu {
-                    if (units.db_in_user - declared_dbu).abs() > f64::EPSILON * declared_dbu {
-                        return Err(PyValueError::new_err(format!(
-                            "store units ({} um/dbu) conflict with [tool.gdsfactory.units] dbu = {declared_dbu}",
-                            units.db_in_user
-                        )));
-                    }
-                }
-                units
-            }
-            None => {
-                let units = grid();
-                project.set_units(units).map_err(to_py)?;
-                units
-            }
+    #[pyo3(signature = (path, *, dbu=None))]
+    fn new(path: &str, dbu: Option<f64>) -> PyResult<Self> {
+        let (project, _) = Project::open_or_regenerate(path).map_err(to_py)?;
+        // A reader follows the recorded grid. Only a selected process can
+        // invalidate this derived cache, before registering its definitions.
+        let recorded = project.session().map_err(to_py)?.units().ok();
+        let units = match dbu {
+            Some(value) if value.is_finite() && value > 0.0 => Units {
+                db_in_user: value,
+                db_in_meters: value * 1e-6,
+            },
+            Some(_) => return Err(PyValueError::new_err("invalid technology dbu")),
+            None => recorded.unwrap_or_else(grid),
         };
+        if recorded.is_some_and(|u| u.db_in_user != units.db_in_user) {
+            project.reset().map_err(to_py)?;
+        }
+        if recorded.is_none_or(|u| u.db_in_user != units.db_in_user) {
+            project.set_units(units).map_err(to_py)?;
+        }
         let metas: Vec<DefinitionMeta> = declared().values().cloned().collect();
         project.register(&metas).map_err(to_py)?;
         project.set_current(declared_current());
@@ -6232,10 +6482,16 @@ impl Session {
             pending: std::sync::Mutex::new(Vec::new()),
             pending_cells: std::sync::Mutex::new(Vec::new()),
             pending_contexts: std::sync::Mutex::new(Vec::new()),
+            technologies: Default::default(),
             display_names: std::sync::Mutex::new(std::collections::HashMap::new()),
             units,
             path: path.to_owned(),
         })
+    }
+
+    #[getter]
+    fn dbu(&self) -> f64 {
+        self.units.db_in_user
     }
 
     /// The store's directory, as opened.
@@ -6250,10 +6506,10 @@ impl Session {
     /// body is not run.
     ///
     ///
+    #[staticmethod]
     #[pyo3(signature = (name, kind, code_hash, params, source = None, symbol = None, tags = Vec::new()))]
     #[allow(clippy::too_many_arguments)]
-    fn declare(
-        &self,
+    fn _register_declaration(
         name: &str,
         kind: &str,
         code_hash: u64,
@@ -6281,6 +6537,23 @@ impl Session {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert((meta.id, meta.code_hash), meta.clone());
+        Ok(())
+    }
+
+    #[pyo3(signature = (name, kind, code_hash, params, source = None, symbol = None, tags = Vec::new()))]
+    #[allow(clippy::too_many_arguments)]
+    fn declare(
+        &self,
+        name: &str,
+        kind: &str,
+        code_hash: u64,
+        params: Vec<ParamInputSpec>,
+        source: Option<(String, u32)>,
+        symbol: Option<String>,
+        tags: Vec<String>,
+    ) -> PyResult<()> {
+        Self::_register_declaration(name, kind, code_hash, params, source, symbol, tags)?;
+        let meta = Self::declared_meta(name, code_hash)?;
         // What `declared_current` would rebuild, updated in place: rebuilding
         // it on every declaration is quadratic in the declarations.
         self.project.update_current(|current| {
@@ -6328,22 +6601,22 @@ impl Session {
 
         let mut record_entries = std::collections::BTreeMap::new();
         let mut process = Vec::new();
-        let mut layer_map = None;
+
         for (kind, json) in entries {
             let Some(kind) = ProcessKind::parse(&kind) else {
-                continue;
+                return Err(PyValueError::new_err(format!(
+                    "unknown process kind: {kind}"
+                )));
             };
-            // The typed structure is the entry: its `postcard`
+            // The typed structure is the entry: its `canonical JSON`
             // bytes are hashed, so the fingerprint is one canonical encoding
             // and never a Python value's `repr`.
             let Some(entry) = ProcessEntry::from_interchange(kind, &json) else {
-                continue;
+                return Err(PyValueError::new_err(format!("invalid technology {kind}")));
             };
             let bytes = entry.encode();
             let fingerprint = gdsf_sdk::gdsf_types::definition::fnv1a(&bytes);
-            if let ProcessEntry::LayerMap(map) = entry {
-                layer_map = Some(map);
-            }
+
             process.push((kind, fingerprint, bytes));
             record_entries.insert(kind, fingerprint);
         }
@@ -6355,25 +6628,19 @@ impl Session {
             binding.extend_from_slice(&fingerprint.to_be_bytes());
         }
         let id = gdsf_sdk::gdsf_types::definition::fnv1a(&binding);
-        if let Some(map) = layer_map {
-            current::remember_context_layers(id, map);
-        }
+
         let mut pending = self
             .pending_contexts
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if pending.iter().any(|context| context.id == id) {
+        // An old process can be selected again (A → B → A). Keep all
+        // immutable records but publish which one native readers should use.
+        if pending.last().is_some_and(|context| context.id == id) {
             return Ok(id);
         }
-        // Read first: a store that already holds the binding needs no write.
-        // The id is a content hash, so a held binding is this one.
-        let held = self
-            .project
-            .session()
-            .and_then(|session| session.context(ContextId(id)))
-            .map_err(to_py)?
-            .is_some();
-        if !held {
+        if !pending.is_empty()
+            || self.project.session().map_err(to_py)?.current().context != ContextId(id)
+        {
             pending.push(PendingContext {
                 id,
                 record: ContextRecord::new(name, record_entries),
@@ -6696,6 +6963,9 @@ impl Session {
         };
         let mut component = Component::from_cell(cell);
         component.store_path = Some(self.path.clone());
+        component.inner.set_units(self.units);
+        let tech = Python::attach(|py| current::component_technology(py, None))?;
+        component.technology = Some(std::sync::Arc::new(tech));
         component.inner.set_key(id.0);
         component.settings = hit.artifact.params;
         component
@@ -6744,6 +7014,7 @@ impl Session {
             .and_then(|hit| match hit.artifact.payload {
                 Payload::CrossSection(profile) => Some((
                     CrossSection {
+                        units: self.units,
                         inner: profile,
                         artifact_key: hit.id.0,
                         frozen: None,
@@ -6795,6 +7066,7 @@ impl Session {
         mut consumed: Vec<Consumed>,
         context: u64,
     ) -> PyResult<u64> {
+        same_grid(self.units, component.inner.units())?;
         // Every child the component ever referenced, so a flattened cell still
         // consumes what it baked in.
         component.inner.stage_imports(&mut self.building().build);
@@ -6957,6 +7229,7 @@ impl Session {
     /// parameter; a placed child is remembered by `stage`.
     ///
     fn remember_cell(&self, component: &Component) -> PyResult<String> {
+        same_grid(self.units, component.inner.units())?;
         let cell = component.to_cell();
         // Already its own content address? Then it is already remembered under
         // that name, and re-addressing would append the hash again.
@@ -6977,28 +7250,69 @@ impl Session {
 
     /// Reads a cell by name back into a `Component`, if present.
     fn load_component(&self, name: &str) -> PyResult<Option<Component>> {
-        Ok(self.load_cell(name).map(|cell| {
-            let mut component = Component::from_cell(cell);
-            if let Some(circuit) = self.load_circuit_for(name) {
-                component.inner.adopt_recorded(circuit);
+        let Some(cell) = self.load_cell(name) else {
+            return Ok(None);
+        };
+        let session = self.project.session().map_err(to_py)?;
+        let context = if let Some((_, key)) = gdsf_sdk::gdsf_types::parse_cell_name(name) {
+            session
+                .artifact(key)
+                .map_err(to_py)?
+                .map_or(session.current().context, |artifact| artifact.context)
+        } else {
+            session.current().context
+        };
+        let cached = self
+            .technologies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&context.0)
+            .cloned();
+        let record = session.context(context).map_err(to_py)?;
+        // The process reader and hierarchy each need their own read slot.
+        drop(session);
+        let technology = if cached.is_some() {
+            cached
+        } else if let Some(record) = record {
+            let mut entries = std::collections::BTreeMap::new();
+            for (kind, fingerprint) in record.entries {
+                let value = self
+                    .process(kind.as_str(), fingerprint)?
+                    .ok_or_else(|| PyValueError::new_err(format!("missing stored {kind}")))?;
+                entries.insert(kind.as_str().to_owned(), value);
             }
-            component
-                .inner
-                .resolve_instances(|child| self.load_cell(child));
-            // A detached copy matches recorded circuit terminals to these
-            // placed names, including unnamed instances with settings.
-            component.inner.resolve_display_names(|child| {
-                parse_store_cell_name(child)
-                    .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
-            });
-            // The gdsfactory name of a realization: the store
-            // has the parameters and the schema, so a cold read recomputes it.
-            //
-            if let Ok(Some(display)) = self.display_name(component.inner.key()) {
-                component.inner.set_display_name(Some(display));
-            }
-            component
-        }))
+            let restored = std::sync::Arc::new(current::restore_technology(entries)?);
+            self.technologies
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(context.0, restored.clone());
+            Some(restored)
+        } else {
+            None
+        };
+        let mut component = Component::from_cell(cell);
+        component.technology = technology;
+        component.inner.set_units(self.units);
+        component.store_path = Some(self.path.clone());
+        if let Some(circuit) = self.load_circuit_for(name) {
+            component.inner.adopt_recorded(circuit);
+        }
+        component
+            .inner
+            .resolve_instances(|child| self.load_cell(child));
+        // A detached copy matches recorded circuit terminals to these
+        // placed names, including unnamed instances with settings.
+        component.inner.resolve_display_names(|child| {
+            parse_store_cell_name(child)
+                .and_then(|(_, key)| self.display_name(key.0).ok().flatten())
+        });
+        // The gdsfactory name of a realization: the store
+        // has the parameters and the schema, so a cold read recomputes it.
+        //
+        if let Ok(Some(display)) = self.display_name(component.inner.key()) {
+            component.inner.set_display_name(Some(display));
+        }
+        Ok(Some(component))
     }
 
     /// The gdsfactory name for a stored realization.
@@ -7220,7 +7534,7 @@ impl Session {
             .map_err(to_py)?
         {
             Some(cell) => Component::from_cell(cell),
-            None => Component::new(name.to_owned(), None),
+            None => Component::from_inner(gdsf_sdk::Component::new(name)),
         };
         // Resolve through the session the layout was composed in: `load_cell`
         // begins a store read of its own, and LMDB refuses a second read
@@ -7373,8 +7687,12 @@ impl Session {
                 let profile = realization.cross_section;
                 (
                     realization.params.summary(),
-                    profile.bands.iter().map(band_um).collect(),
-                    um(profile.radius_min),
+                    profile
+                        .bands
+                        .iter()
+                        .map(|b| band_um(self.units, b))
+                        .collect(),
+                    um(self.units, profile.radius_min),
                     profile.core_bands,
                 )
             })
@@ -7419,7 +7737,7 @@ fn read_library(bytes: &[u8], metadata: bool) -> PyResult<Library> {
                 .map(|_| ())
         })?;
     }
-    // Components have no private grid. Reinterpreting the file's integers
+    // Reinterpreting the file's integers
     // on another one scales every shape, placement, path width and port.
     // Compare the physical unit only: GDS user units are a display choice.
     // OASIS stores the reciprocal and normalizes to 15 significant digits.
@@ -7428,8 +7746,9 @@ fn read_library(bytes: &[u8], metadata: bool) -> PyResult<Library> {
     if !file.is_finite() || file <= 0.0 || (file - project).abs() > 32.0 * f64::EPSILON * project {
         return Err(PyValueError::new_err(format!(
             "layout database unit ({} µm) differs from the project grid ({} µm); \
-             use a project with matching [tool.gdsfactory.units] dbu or rescale the file before import",
-            file * 1e6, project * 1e6
+             build with a matching Technology.dbu or rescale the file before import",
+            file * 1e6,
+            project * 1e6
         )));
     }
     Ok(library)
@@ -7460,7 +7779,16 @@ fn layout_components(
     let library = read_library(&bytes, metadata)?;
     let cells = gdsf_sdk::Component::from_imported_library(&library, digest, top_only, metadata)
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
-    Ok(cells.into_iter().map(Component::from_inner).collect())
+    let tech = std::sync::Arc::new(current::component_technology(py, None)?);
+    Ok(cells
+        .into_iter()
+        .map(|inner| {
+            let mut component = Component::from_inner(inner);
+            component.inner.set_units(grid());
+            component.technology = Some(tech.clone());
+            component
+        })
+        .collect())
 }
 
 /// Reads a layout into editable components (one per structure).
@@ -7605,6 +7933,13 @@ fn component_library(
     session: &Session,
     components: &[PyRef<Component>],
 ) -> PyResult<(Library, std::collections::BTreeMap<String, Params>)> {
+    let units = components.first().map_or_else(grid, |c| c.inner.units());
+    for component in components {
+        same_grid(units, component.inner.units())?;
+    }
+    let owner = components.first().and_then(|c| c.origin_session(c.py()));
+    let bound = owner.as_ref().map(|s| s.borrow(components[0].py()));
+    let session = bound.as_deref().unwrap_or(session);
     // A component that places a reference off grid is written as it is
     // stored: flattened to the grid first, so its off-grid
     // references are rounded once, in its frame, from their exact points
@@ -7696,7 +8031,7 @@ fn component_library(
         index += 1;
     }
 
-    let library = gdsf_sdk::gdsf_types::ingest::component_library(cells, grid())
+    let library = gdsf_sdk::gdsf_types::ingest::component_library(cells, units)
         .map_err(|error| PyValueError::new_err(error.to_string()))?;
 
     Ok((library, settings))
@@ -7776,9 +8111,11 @@ fn component_xor_metrics(
     a: PyRef<'_, Component>,
     b: PyRef<'_, Component>,
 ) -> PyResult<String> {
+    let units = a.inner.units();
+    same_grid(units, b.inner.units())?;
     let a = boolean_flatten(py, &a.inner, a.store_path.as_deref())?;
     let b = boolean_flatten(py, &b.inner, b.store_path.as_deref())?;
-    let metrics = gdsf_sdk::compare::xor_metrics(&a, &b, grid().db_in_user);
+    let metrics = gdsf_sdk::compare::xor_metrics(&a, &b, units.db_in_user);
     serde_json::to_string(&metrics).map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
@@ -7843,25 +8180,6 @@ fn region_rings(
     Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
 }
 
-/// Rebakes `component`'s own elements on `layer` with the region a buffer makes
-/// of `rings`, grown by `outward` then by `inward` (database units). The
-/// component's **references are left alone**: what a child draws on that layer is
-/// the caller's to decide (the internal deferred-decisions log entry 23).
-fn rebake_region(
-    component: &mut Component,
-    layer: (i16, i16),
-    rings: &[gdsf_sdk::boolean::Contours],
-    outward: f64,
-    inward: f64,
-    replace: bool,
-) {
-    let mut buffered = gdsf_sdk::boolean::buffer_polygons(rings, outward);
-    if inward != 0.0 {
-        buffered = gdsf_sdk::boolean::buffer_polygons(&buffered, inward);
-    }
-    write_region(component, layer, buffered, replace);
-}
-
 fn write_region(
     component: &mut Component,
     layer: (i16, i16),
@@ -7913,7 +8231,7 @@ fn resolve_keepouts(
     for item in value.try_iter()? {
         let item = item?;
         let layer = resolve_layer(py, &item.get_item(0)?)?;
-        let keepout = dbu_of(what, item.get_item(1)?.extract()?)?;
+        let keepout = dbu_of(grid(), what, item.get_item(1)?.extract()?)?;
         sources.push(gdsf_sdk::fill::FillLayer { layer, keepout });
     }
     Ok(sources)
@@ -8085,13 +8403,18 @@ fn flatten_copy_in(
 /// stored kind-tagged reference (rehydrated). A name or gdsfactory's dict spec is
 /// normalized by the registered Python resolver, never by importing the package.
 ///
-fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<Profile> {
+fn physical_cross_section(
+    py: Python<'_>,
+    value: &Bound<'_, PyAny>,
+    units: Units,
+) -> PyResult<Profile> {
     if let Ok(cross_section) = value.extract::<PyRef<CrossSection>>() {
+        same_grid(units, cross_section.units)?;
         return cross_section.physical();
     }
     if value.is_callable() {
         // A partially applied factory, or a plain factory: call it.
-        return physical_cross_section(py, &value.call0()?);
+        return physical_cross_section(py, &value.call0()?, units);
     }
     if let Ok(mapping) = value.cast::<pyo3::types::PyDict>() {
         // Only a kind-tagged reference is rehydrated: a spec without `kind`
@@ -8101,7 +8424,7 @@ fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<
         if mapping.contains("kind")? {
             let resolved = current::rehydrate(py, value)?;
             if resolved.cast::<pyo3::types::PyDict>().is_err() {
-                return physical_cross_section(py, &resolved);
+                return physical_cross_section(py, &resolved, units);
             }
         }
     }
@@ -8110,7 +8433,9 @@ fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<
             .cast::<pyo3::types::PyDict>()
             .is_ok_and(|d| !d.contains("kind").unwrap_or(true))
     {
-        return current::resolve_profile_spec(py, value)?.physical();
+        let xs = current::resolve_profile_spec(py, value)?;
+        same_grid(units, xs.units)?;
+        return xs.physical();
     }
     let shown = value
         .repr()
@@ -8121,22 +8446,74 @@ fn physical_cross_section(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<
     )))
 }
 
+fn receiver_layer(component: &Component, value: &Bound<'_, PyAny>) -> PyResult<(i16, i16)> {
+    let Layer(layer, datatype) = value.extract::<ComponentLayer>()?.resolve(component)?;
+    Ok((layer, datatype))
+}
+
 /// Resolve a list of layers.
-fn resolve_layers(py: Python<'_>, layers: &Bound<'_, PyAny>) -> PyResult<Vec<(i16, i16)>> {
+fn resolve_layers(component: &Component, layers: &Bound<'_, PyAny>) -> PyResult<Vec<(i16, i16)>> {
     layers
         .try_iter()?
-        .map(|value| resolve_layer(py, &value?))
+        .map(|value| receiver_layer(component, &value?))
         .collect()
 }
 
 /// Resolve a `{from: to}` layer mapping.
-fn resolve_layer_mapping(py: Python<'_>, mapping: &Bound<'_, PyAny>) -> PyResult<Vec<LayerPair>> {
+fn resolve_layer_mapping(
+    component: &Component,
+    mapping: &Bound<'_, PyAny>,
+) -> PyResult<Vec<LayerPair>> {
     let dict = mapping.cast::<pyo3::types::PyDict>()?;
     let mut resolved = Vec::new();
     for (from, to) in dict.iter() {
-        resolved.push((resolve_layer(py, &from)?, resolve_layer(py, &to)?));
+        resolved.push((
+            receiver_layer(component, &from)?,
+            receiver_layer(component, &to)?,
+        ));
     }
     Ok(resolved)
+}
+
+/// Defer symbolic names until we have a receiver. PyO3 argument extraction
+/// happens before the method sees the component and its process.
+enum ComponentLayer {
+    Named(String),
+    Physical(Layer),
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for ComponentLayer {
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = Layer::INPUT_TYPE;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        if let Ok(name) = value.extract::<String>() {
+            Ok(Self::Named(name))
+        } else {
+            Layer::extract(value).map(Self::Physical)
+        }
+    }
+}
+
+impl ComponentLayer {
+    fn resolve(self, component: &Component) -> PyResult<Layer> {
+        let Self::Named(name) = self else {
+            let Self::Physical(layer) = self else {
+                unreachable!()
+            };
+            return Ok(layer);
+        };
+        Python::attach(|py| {
+            let (l, d) = if let Some(tech) = &component.technology {
+                tech.call_method1(py, "get_layer", (name,))?
+                    .extract::<(i16, i16)>(py)?
+            } else {
+                current::resolve_layer_spec(py, &pyo3::types::PyString::new(py, &name).into_any())?
+            };
+            Ok(Layer(l, d))
+        })
+    }
 }
 
 /// A GDS layer from Python: a `(layer, datatype)` pair -- `(layer, texttype)`
@@ -8226,7 +8603,7 @@ fn radius_from_params(params: &str) -> Option<i32> {
 fn dbu_param(params: &str, key: &str) -> Option<i32> {
     let values: std::collections::BTreeMap<String, gdsf_sdk::gdsf_types::CircuitParam> =
         serde_json::from_str(params).ok()?;
-    dbu_of(key, values.get(key)?.0.as_f64()?).ok()
+    dbu_of(grid(), key, values.get(key)?.0.as_f64()?).ok()
 }
 
 /// A Python routing config as a `Materializer`.
@@ -8741,13 +9118,33 @@ fn pyproject_root(file: &str) -> Option<String> {
         .map(|root| root.to_string_lossy().into_owned())
 }
 
-/// `[tool.gdsfactory.units] dbu` from `root`'s `pyproject.toml`, defaulting to
-/// the 1 nm grid when the project declares none.
+/// Resolve against the interpreter's import roots without importing dotted
+/// packages. Only the chosen module is executed, by the Python caller.
 #[pyfunction]
-fn project_dbu(root: &str) -> f64 {
-    gdsf_sdk::gdsf_project::project_dbu(std::path::Path::new(root)).unwrap_or(1e-3)
+fn resolve_technology(
+    target: &str,
+    locate: &Bound<'_, PyAny>,
+) -> PyResult<Option<(String, String)>> {
+    let mut error = None;
+    let selection = gdsf_project::technology::resolve_source(target, |name| {
+        match locate
+            .call1((name,))
+            .and_then(|value| value.extract::<Option<String>>())
+        {
+            Ok(root) => root.map(std::path::PathBuf::from),
+            Err(err) => {
+                error = Some(err);
+                None
+            }
+        }
+    });
+    if let Some(err) = error {
+        return Err(err);
+    }
+    selection
+        .map(|s| s.map(|s| (s.owner, s.declaration)))
+        .map_err(|e| PyValueError::new_err(e.message))
 }
-
 /// A project's top-level importable package, or `None`.
 ///
 #[pyfunction]
@@ -8762,27 +9159,6 @@ fn project_libraries(root: &str) -> PyResult<String> {
         gdsf_project::open(root).map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
     serde_json::to_string(&project.libraries)
         .map_err(|error| PyRuntimeError::new_err(error.to_string()))
-}
-
-/// The library `root`'s `pyproject.toml` names as its default
-/// (`[tool.gdsfactory].default_library`), or `None`.
-///
-/// Reads only `pyproject.toml`: the SDK picks a build's store from the module
-/// it builds, never from a scan of the project.
-#[pyfunction]
-fn project_library_hint(root: &str) -> Option<String> {
-    gdsf_project::default_library_hint(std::path::Path::new(root))
-}
-
-/// The modules the package at `directory` imports, resolved against
-/// `import_root`, leaving out its tech-owning subdirectories
-/// (`gdsf_scan::package_imports`).
-#[pyfunction]
-fn package_imports(import_root: &str, directory: &str) -> Vec<String> {
-    gdsf_scan::package_imports(
-        std::path::Path::new(import_root),
-        std::path::Path::new(directory),
-    )
 }
 
 /// Store directory `<project_root>/.gdsf/stores/<library_id>`.
@@ -8807,19 +9183,6 @@ fn project_resolve_context(project_root: &str, target: &str) -> PyResult<String>
                 .unwrap_or_else(|| format!("ambiguous library context for {target}")),
         )),
     }
-}
-
-/// Tech-owning library `store_id` for `module_name` within `project_root`, falling back to `"gdsfactory"`.
-#[pyfunction]
-fn project_store_library_for_module(project_root: &str, module_name: &str) -> String {
-    gdsf_project::open(project_root)
-        .ok()
-        .and_then(|project| {
-            project
-                .library_for(module_name)
-                .map(|lib| lib.store_id.clone())
-        })
-        .unwrap_or_else(|| gdsf_project::GENERIC_LIBRARY_ID.to_owned())
 }
 
 /// Run the stage-0 migration scaffolder on a project and return its report as
@@ -8945,7 +9308,7 @@ fn _endpoint_spine(
     }
     let points = waypoints
         .into_iter()
-        .map(|point| dbu_point("waypoint", point))
+        .map(|point| dbu_point(grid(), "waypoint", point))
         .collect::<PyResult<Vec<_>>>()?;
     let direction = |value: Option<String>| {
         value
@@ -8962,8 +9325,8 @@ fn _endpoint_spine(
     };
     let (from_direction, to_direction) = (direction(from_direction)?, direction(to_direction)?);
     let (a, b) = (
-        dbu_point("from", (from_.0, from_.1))?,
-        dbu_point("to", (to.0, to.1))?,
+        dbu_point(grid(), "from", (from_.0, from_.1))?,
+        dbu_point(grid(), "to", (to.0, to.1))?,
     );
     let spine = gdsf_sdk::gdsf_types::routing::edge_spine(
         a,
@@ -8998,7 +9361,10 @@ fn _endpoint_spine(
     } else {
         spine
     };
-    Ok(spine.into_iter().map(|[x, y]| (um(x), um(y))).collect())
+    Ok(spine
+        .into_iter()
+        .map(|[x, y]| (um(grid(), x), um(grid(), y)))
+        .collect())
 }
 
 /// A `(layer, datatype)` pair that knows its name.
@@ -9350,6 +9716,10 @@ mod _gdsf {
     }
 
     #[pymodule_export]
+    use super::current::clear_build_session;
+    #[pymodule_export]
+    use super::current::clear_current_session;
+    #[pymodule_export]
     use super::current::current_session;
     #[pymodule_export]
     use super::current::factory;
@@ -9386,7 +9756,6 @@ mod _gdsf {
     #[pymodule_export]
     use super::current::set_current_session;
     #[pymodule_export]
-    use super::current::set_generic_layers;
     #[pymodule_export]
     use super::current::set_legacy_cross_section;
     #[pymodule_export]
@@ -9451,21 +9820,13 @@ mod _gdsf {
     #[pymodule_export]
     use super::module_of;
     #[pymodule_export]
-    use super::package_imports;
-    #[pymodule_export]
     use super::parse_cell_name;
     #[pymodule_export]
-    use super::project_dbu;
-    #[pymodule_export]
     use super::project_libraries;
-    #[pymodule_export]
-    use super::project_library_hint;
     #[pymodule_export]
     use super::project_package;
     #[pymodule_export]
     use super::project_resolve_context;
-    #[pymodule_export]
-    use super::project_store_library_for_module;
     #[pymodule_export]
     use super::pyproject_root;
     #[pymodule_export]
@@ -9480,6 +9841,8 @@ mod _gdsf {
     use super::render_component;
     #[pymodule_export]
     use super::render_png;
+    #[pymodule_export]
+    use super::resolve_technology;
     #[pymodule_export]
     use super::select;
     #[pymodule_export]

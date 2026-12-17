@@ -1,5 +1,7 @@
 # `gdsf-sdk` crate
 
+A session with no explicit context uses the store’s selected process for native lookups. Explicit builds supply their own context; the selected pointer is not a mutable input to an ongoing build.
+
 Path: `crates/gdsf-sdk`. A library crate.
 
 The user-facing SDK: an ergonomic, session-style API over the store so callers

@@ -186,9 +186,9 @@ def test_taper_cross_section_instance_matches_name() -> None:
     (and reuse one geometry for both ports), giving a different result than the
     equivalent string spec and poisoning the cell cache (#4588).
     """
-    from gdsfactory.cross_section import CrossSection, xsection
+    from gdsfactory.cross_section import CrossSection
 
-    @partial(xsection, xs_container={})
+    @gf.xsection
     def _xs_4588(width: float = 0.5) -> CrossSection:
         # Keep this named test profile distinct from the PDK's strip profile.
         # The first named factory owns the canonical profile name in kfactory.
@@ -205,21 +205,11 @@ def test_taper_cross_section_instance_matches_name() -> None:
     def _from_str() -> gf.Component:
         return gf.components.taper(width2=10, cross_section="_xs_4588")
 
-    pdk = gf.get_active_pdk()
-    assert isinstance(pdk.cross_sections, dict)
-    previous = pdk.cross_sections.get("_xs_4588")
-    pdk.cross_sections["_xs_4588"] = _xs_4588
-    try:
-        # build the instance- and string-based tapers in both orders, so the
-        # test catches cache poisoning regardless of which one is built first
-        for builders in ((_from_spec, _from_str), (_from_str, _from_spec)):
-            gf.clear_cache()
-            for build in builders:
-                taper = build()
-                assert taper.ports["o1"].width == 0.5
-                assert taper.ports["o2"].width == 10.0
-    finally:
-        if previous is None:
-            pdk.cross_sections.pop("_xs_4588", None)
-        else:
-            pdk.cross_sections["_xs_4588"] = previous
+    # build the instance- and string-based tapers in both orders, so the
+    # test catches cache poisoning regardless of which one is built first
+    for builders in ((_from_spec, _from_str), (_from_str, _from_spec)):
+        gf.clear_cache()
+        for build in builders:
+            taper = build()
+            assert taper.ports["o1"].width == 0.5
+            assert taper.ports["o2"].width == 10.0

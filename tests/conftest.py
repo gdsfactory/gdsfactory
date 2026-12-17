@@ -45,6 +45,7 @@ def _restore_store() -> Iterator[None]:
     """
     from gdsfactory import _gdsf, _session
 
+    prev_grid = _gdsf.dbu()
     prev_session = _gdsf.current_session()
     prev_store_path = _session._STORE_PATH
     prev_project_root = _session._PROJECT_ROOT
@@ -63,7 +64,7 @@ def _restore_store() -> Iterator[None]:
         _session._PROJECT_ROOT = prev_project_root
         _session._PINNED_STORE = prev_pinned
         _session._ACTIVE_LIBRARY = prev_library
-        _session._install_declared_dbu(prev_project_root)
+        _gdsf.set_grid(prev_grid)
         if prev_session is not None:
             _gdsf.set_current_session(prev_session, prev_project_root)
         else:
