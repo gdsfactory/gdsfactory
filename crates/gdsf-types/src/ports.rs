@@ -673,6 +673,38 @@ mod tests {
     }
 
     #[test]
+    fn editing_a_custom_type_keeps_the_independent_domain() {
+        let value = crate::meta::parse_value(
+            "{'name'=>'p','trans'=>[trans:r0 0,0],'port_type'=>'monitor',\
+             'info'=>{'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA','gdsf:domain'=>'optical',\
+             'port_type'=>'test'}}",
+        )
+        .unwrap();
+        let port = port_from_meta(&value).unwrap();
+        assert_eq!(port.domain, PortDomain::Optical);
+        assert_eq!(port.port_type(), "monitor");
+        assert_eq!(port.info[PORT_TYPE_INFO_KEY], "monitor".into());
+    }
+
+    #[test]
+    fn escaped_user_fields_cannot_overwrite_sibling_metadata() {
+        let entry = |extra: &str| {
+            crate::meta::parse_value(&format!(
+                "{{'name'=>'p','trans'=>[trans:r0 0,0],'info'=>{{\
+                 'gdsf:xs'=>'1:AQECAPMD9AMBAJBOAA','label'=>'original',{extra}\
+                 'gdsf:info'=>{{'label'=>'other','gdsf:note'=>'saved',\
+                 'gdsf:unsupported'=>[trans:r0 0,0]}}}}}}"
+            ))
+            .unwrap()
+        };
+        let port = port_from_meta(&entry("")).unwrap();
+        assert_eq!(port.info["label"], "original".into());
+        assert_eq!(port.info["gdsf:note"], "saved".into());
+        assert!(!port.info.contains_key("gdsf:unsupported"));
+        assert!(port_from_meta(&entry("'gdsf:note'=>'ambiguous',")).is_none());
+    }
+
+    #[test]
     fn transforms_keep_headings_outside_the_integer_and_half_angle_ranges() {
         let mut port = builtin_port();
         port.mirror = true;
