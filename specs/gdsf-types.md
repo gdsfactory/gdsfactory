@@ -13,6 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
+- `rayon` (parallel GDS element encoding; single-threaded fallback on wasm).
 
 ## Modules
 
@@ -915,6 +916,12 @@ them with `gdsii::writer::GdsWriter`:
   original name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
+- When the library has at least 4096 elements, `to_gds_with_options` splits
+  cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
+  work-stealing pool. The first chunk writes the structure header, the last
+  writes `ENDSTR`, and the chunk bytes are concatenated in file order after
+  the serial header and context structure. Smaller libraries and one-thread
+  pools use the serial loop; both paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries

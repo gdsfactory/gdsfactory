@@ -18,6 +18,7 @@ use gdsii::parser::{
 };
 use gdsii::writer::GdsWriter;
 use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
+use rayon::prelude::*;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -463,12 +464,104 @@ pub fn to_gds_with_options(
     if options.metadata {
         write_context(&mut writer, library, options)?;
     }
-    let mut scratch = Vec::new();
-    for cell in library.cells() {
-        write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+    let cells = library.cells();
+    let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+    if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
+        let mut scratch = Vec::new();
+        for cell in cells {
+            write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+        }
+        writer.write_event(&GdsEvent::LibraryEnd)?;
+        return Ok(writer.into_inner());
     }
-    writer.write_event(&GdsEvent::LibraryEnd)?;
-    Ok(writer.into_inner())
+    let chunks = element_chunks(cells);
+    let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
+        .par_iter()
+        .map(|chunk| chunk.write(options.max_points))
+        .collect();
+    let mut bytes = writer.into_inner();
+    let buffered: usize = results
+        .iter()
+        .map(|result| result.as_ref().map_or(0, Vec::len))
+        .sum();
+    bytes.reserve(buffered);
+    for result in results {
+        bytes.extend_from_slice(&result?);
+    }
+    let mut trailer = GdsWriter::new(bytes);
+    trailer.write_event(&GdsEvent::LibraryEnd)?;
+    Ok(trailer.into_inner())
+}
+
+// Below this many elements, thread-pool setup and per-chunk buffers cost more
+// than serial encoding.
+const PARALLEL_MIN_ELEMENTS: usize = 4096;
+
+// A chunk is a self-contained run of elements and properties; boundaries fall
+// between elements so each chunk can be encoded with a fresh writer.
+const ELEMENTS_PER_CHUNK: usize = 1024;
+
+struct ElementChunk<'a> {
+    cell: &'a Cell,
+    elements: &'a [Element],
+    first: bool,
+    last: bool,
+}
+
+impl ElementChunk<'_> {
+    fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
+        let mut writer = GdsWriter::new(Vec::new());
+        if self.first {
+            let timestamps = timestamps(&self.cell.timestamps);
+            writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                timestamps: &timestamps,
+                name: &self.cell.name,
+            }))?;
+        }
+        let mut scratch = Vec::new();
+        for element in self.elements {
+            write_element(&mut writer, element, &mut scratch, max_points)?;
+        }
+        writer.write_event(&GdsEvent::StructureEnd)?;
+        let mut bytes = writer.into_inner();
+        if !self.last {
+            // StructureEnd flushes the pending ENDEL, then writes the 4-byte
+            // ENDSTR. Drop the ENDSTR so the next chunk continues the structure.
+            bytes.truncate(bytes.len() - 4);
+        }
+        Ok(bytes)
+    }
+}
+
+fn element_chunks(cells: &[Cell]) -> Vec<ElementChunk<'_>> {
+    let mut chunks = Vec::new();
+    for cell in cells {
+        if cell.elements.is_empty() {
+            chunks.push(ElementChunk {
+                cell,
+                elements: &[],
+                first: true,
+                last: true,
+            });
+            continue;
+        }
+        let mut first = true;
+        let mut rest = cell.elements.as_slice();
+        while !rest.is_empty() {
+            let take = rest.len().min(ELEMENTS_PER_CHUNK);
+            let (elements, tail) = rest.split_at(take);
+            let last = tail.is_empty();
+            chunks.push(ElementChunk {
+                cell,
+                elements,
+                first,
+                last,
+            });
+            first = false;
+            rest = tail;
+        }
+    }
+    chunks
 }
 
 /// Writes one structure (cell) and its elements.
