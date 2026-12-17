@@ -153,6 +153,43 @@ gdsfactory10 a `Pdk` is a **value** the project holds. Its `cells` and
 Importing foundry GDS and wrapping it as cells: [Importing a PDK](../guide/pdk-import.md).
 The PDK model in full: [PDKs](../guide/pdk.md).
 
+## Cross-sections: read bands by role
+
+In gdsfactory9, the first section traditionally defined the core. In
+gdsfactory10, one or more bands can form the core. Pass their zero-based
+indices as `core_bands` (default: `(0,)`). The first designated band in
+**profile order** is the primary core. It supplies `xs.layer` and `xs.width`;
+the width is not the combined span of all cores.
+
+Instead of reading `xs.sections[0]` or `xs.bands()[0]`, use `xs.core`.
+For example, a slot waveguide has two core rails and a cladding band:
+
+```gdsf
+import gdsfactory as gf
+
+# Each band is ((layer, datatype), lower edge, upper edge) in microns.
+left = ((1, 0), -0.25, -0.05)
+right = ((1, 0), 0.05, 0.25)
+cladding = ((72, 1), -2.0, 2.0)
+xs = gf.CrossSection(
+    "slot", [left, right, cladding], core_bands=(0, 1), domain="optical"
+)
+
+print(xs.core_bands)       # [0, 1] (indices)
+print(xs.core)             # left
+print(xs.cores)            # [left, right]
+print(xs.auxiliary_bands)  # [cladding]
+```
+
+The same properties work on `port.cross_section`. Auxiliary bands include
+all non-core bands, not just cladding: a heater can be auxiliary too.
+
+**For backward compatibility, list the core bands first, primary core first.**
+Some tools still assume the first section is the core. gdsfactory10 allows
+cores anywhere: with `[cladding, left, right]`, use `core_bands=(1, 2)`.
+The indices change, but `xs.core`, `xs.cores` and `xs.auxiliary_bands` return
+the same bands.
+
 ## Netlists and schematics
 
 - **Nets are recorded, not inferred.** `get_netlist` lists a net only for a
