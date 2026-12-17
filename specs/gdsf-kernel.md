@@ -96,10 +96,10 @@ tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
 
 ## Point location
 
-`point_in_polygon(&Polygon, Vec2) -> PointLocation` returns `Inside`,
+`Polygon::point_in_polygon(&self, Vec2) -> PointLocation` returns `Inside`,
 `Outside`, or `Boundary`. A point inside a hole is `Outside`; a point on a
 hole or outer boundary is `Boundary`, and boundary wins. The ring test is an
-exact winding-number walk. `contains(&Polygon, Vec2) -> bool` is true for
+exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
 `Inside` and `Boundary`.
 
 ## i_overlay integration
@@ -121,7 +121,7 @@ exact winding-number walk. `contains(&Polygon, Vec2) -> bool` is true for
 
 ## Tests
 
-`tests/geometry.rs` covers the public API: exact orientation at the contract
+The unit tests in `src/geometry/tests.rs` cover the public API: exact orientation at the contract
 limits, every segment relation, normalization, validation failures, measures
 (including holes and a contract-sized rectangle), point location, conversion
 round-trips, all four Boolean rules, holes with unnormalized winding, and the

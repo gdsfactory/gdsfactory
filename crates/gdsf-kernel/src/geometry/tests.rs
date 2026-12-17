@@ -1,12 +1,7 @@
-//! Public API tests for the geometry kernel.
+//! Unit tests for the geometry kernel.
 
-use gdsf_kernel::geometry::overlay::{from_int_shape, to_int_shape};
-use gdsf_kernel::geometry::{
-    contains, difference, intersection, is_collinear, is_valid, orient2d, overlay,
-    point_in_polygon, point_on_segment, segments_relation, union, validate, xor, Bbox, Contour,
-    Edge, FillRule, Orientation, OverlayRule, PointLocation, Polygon, Scalar, SegmentRelation,
-    ValidationError, Vec2, COORD_MAX, COORD_MIN,
-};
+use super::overlay::{from_int_shape, to_int_shape};
+use super::*;
 
 fn v(x: Scalar, y: Scalar) -> Vec2 {
     Vec2::new(x, y)
@@ -356,19 +351,16 @@ fn measures_are_hole_aware_and_exact() {
 #[test]
 fn point_location_is_hole_aware_and_boundary_wins() {
     let polygon = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(3, 3, 7, 7)]);
-    assert_eq!(point_in_polygon(&polygon, v(1, 1)), PointLocation::Inside);
-    assert_eq!(point_in_polygon(&polygon, v(5, 5)), PointLocation::Outside);
-    assert_eq!(point_in_polygon(&polygon, v(3, 5)), PointLocation::Boundary);
-    assert_eq!(point_in_polygon(&polygon, v(0, 0)), PointLocation::Boundary);
-    assert_eq!(
-        point_in_polygon(&polygon, v(10, 5)),
-        PointLocation::Boundary
-    );
-    assert_eq!(point_in_polygon(&polygon, v(-1, 0)), PointLocation::Outside);
-    assert!(contains(&polygon, v(1, 1)));
-    assert!(contains(&polygon, v(0, 0)));
-    assert!(!contains(&polygon, v(5, 5)));
-    assert!(!contains(&polygon, v(11, 5)));
+    assert_eq!(polygon.point_in_polygon(v(1, 1)), PointLocation::Inside);
+    assert_eq!(polygon.point_in_polygon(v(5, 5)), PointLocation::Outside);
+    assert_eq!(polygon.point_in_polygon(v(3, 5)), PointLocation::Boundary);
+    assert_eq!(polygon.point_in_polygon(v(0, 0)), PointLocation::Boundary);
+    assert_eq!(polygon.point_in_polygon(v(10, 5)), PointLocation::Boundary);
+    assert_eq!(polygon.point_in_polygon(v(-1, 0)), PointLocation::Outside);
+    assert!(polygon.contains(v(1, 1)));
+    assert!(polygon.contains(v(0, 0)));
+    assert!(!polygon.contains(v(5, 5)));
+    assert!(!polygon.contains(v(11, 5)));
 
     let concave = Polygon::from(Contour(vec![
         v(0, 0),
@@ -378,10 +370,10 @@ fn point_location_is_hole_aware_and_boundary_wins() {
         v(2, 4),
         v(0, 4),
     ]));
-    assert_eq!(point_in_polygon(&concave, v(1, 1)), PointLocation::Inside);
-    assert_eq!(point_in_polygon(&concave, v(1, 3)), PointLocation::Inside);
-    assert_eq!(point_in_polygon(&concave, v(3, 3)), PointLocation::Outside);
-    assert_eq!(point_in_polygon(&concave, v(2, 2)), PointLocation::Boundary);
+    assert_eq!(concave.point_in_polygon(v(1, 1)), PointLocation::Inside);
+    assert_eq!(concave.point_in_polygon(v(1, 3)), PointLocation::Inside);
+    assert_eq!(concave.point_in_polygon(v(3, 3)), PointLocation::Outside);
+    assert_eq!(concave.point_in_polygon(v(2, 2)), PointLocation::Boundary);
 }
 
 #[test]

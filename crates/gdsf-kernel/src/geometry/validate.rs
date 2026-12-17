@@ -2,7 +2,7 @@
 
 use core::fmt;
 
-use super::location::point_in_ring;
+use super::polygon::point_in_ring;
 use super::scalar::{in_range, COORD_MAX, COORD_MIN};
 use super::segment::{segments_relation, SegmentRelation};
 use super::{Contour, Edge, PointLocation, Polygon, Vec2};
