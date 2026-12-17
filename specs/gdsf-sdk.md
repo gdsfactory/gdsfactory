@@ -711,6 +711,13 @@ requested path is re-opened (relative to the working directory for relative
 paths), so replacing a symlink does not pin its original target. The content
 that restores an earlier candidate can make it current again.
 
+An artifact with file inputs also depends on the built-in layout decoder's
+revision. A factory can measure an imported port without ever placing the
+cell, so changing how the same bytes are decoded can change its result.
+File-backed candidates without the current decoder revision miss the cache.
+File inputs include callback sources and do not record their kind, so
+callback-only consumers also rebuild once when the decoder changes.
+
 `Transaction::publish` first checks, for each staged artifact in order, that
 everything it consumed and every cell it places is held in the transaction
 (earlier staged artifacts included), and that the artifacts its cell reaches

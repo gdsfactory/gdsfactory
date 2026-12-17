@@ -14,7 +14,11 @@ use super::Component;
 use crate::{placed_names, Build, SdkError, Staged};
 
 /// The decoder's revision, independent of the caller's process.
-pub(crate) const REVISION: CodeHash = CodeHash(4);
+pub(crate) const REVISION: CodeHash = CodeHash(5);
+
+pub(crate) fn decoder() -> (gdsf_types::DefinitionId, CodeHash) {
+    (gdsf_types::definition_id(BUILTIN_IMPORT_CELL), REVISION)
+}
 
 #[derive(Debug)]
 pub(super) struct ImportedLayout {
