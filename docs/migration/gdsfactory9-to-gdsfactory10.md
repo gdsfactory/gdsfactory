@@ -190,15 +190,19 @@ cores anywhere: with `[cladding, left, right]`, use `core_bands=(1, 2)`.
 The indices change, but `xs.core`, `xs.cores` and `xs.auxiliary_bands` return
 the same bands.
 
-### Requested and drawn widths
+### Request a width or specify the edges
 
-A cross-section can store an odd number of database units (DBU). When
-sweeping a profile, `gf.extrude`, `Path.extrude` and `gf.c.straight`
-round an odd width up by one DBU so both edges and the band centre can
-lie on the grid. On a 1 nm grid, `gf.cross_section.strip(width=0.501)`
-stores 501 nm but draws 502 nm. Use the resulting port’s
-`cross_section` for the next segment if you want the realized dimensions.
-There’s no need to round the input yourself.
+Use `gf.cross_section.strip(width=...)`, `gf.rect` or a scalar port width
+for a centred strip. The width snaps directly to the nearest **two project
+DBU** (ties up), so both edges and the centre fit the grid. On a 1 nm
+grid, 500.6 nm becomes 500 nm and 501 nm becomes 502 nm. Don’t round
+to whole DBU first.
+
+If you know the edges, give them directly. For example,
+`gf.CrossSection("measured", [((1, 0), -0.250, 0.251)])` keeps its
+501 nm span. Extrusion doesn't resize it. Pass `port.cross_section` to
+reuse a physical aperture, especially after import. Passing `port.width`
+instead requests a new centred width and loses any other bands.
 
 ## Netlists and schematics
 

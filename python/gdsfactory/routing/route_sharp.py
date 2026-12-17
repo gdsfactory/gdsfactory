@@ -391,16 +391,8 @@ def route_sharp(
     elif width is None:
         if layer is None:
             layer = port1.layer
-        from gdsfactory._gdsf import Session, rect
-
-        # The transition takes explicit faces. Infer them in integer DBU:
-        # a floating half-width can land just below a half-grid tie.
-        def even_width(width: float) -> float:
-            span = int(Session.to_dbu(width))
-            return Session.to_um(span + span % 2)
-
-        x1 = rect(layer, even_width(port1.width))
-        x2 = rect(layer, even_width(port2.width))
+        x1 = _cross_section(width=port1.width, layer=layer, domain="unspecified")
+        x2 = _cross_section(width=port2.width, layer=layer, domain="unspecified")
         trans = transition(cross_section1=x1, cross_section2=x2, width_type="linear")
         d = p.extrude_transition(transition=trans)
     else:

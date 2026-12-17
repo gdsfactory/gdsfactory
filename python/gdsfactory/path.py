@@ -588,25 +588,30 @@ def extrude(
         for index, (layer, low, high) in enumerate(sections):
             # gdsfactory takes either a callable for the **core** band or a
             # `{band: callable}` mapping.
-            width_at = (
-                width_function
-                if callable(width_function)
-                else (width_function or {}).get(index)
-            )
-            if callable(width_function) and index != primary:
-                width_at = None
+            if isinstance(width_function, dict):
+                width_at = width_function.get(index)
+            else:
+                width_at = width_function if index == primary else None
             widths = (
-                np.asarray([width_at(float(t)) for t in ts])
+                np.asarray([_gdsf._snap_width(width_at(float(t))) for t in ts])
                 if width_at
                 else np.full(len(ts), high - low)
             )
-            centre = np.full(len(ts), (low + high) / 2.0)
+            # A width request replaces the old span about a grid centre.
+            # An offset alone translates both stored edges by the same steps.
+            mid = (low + high) / 2.0
+            if width_at:
+                dbu = _gdsf.dbu()
+                mid = ((round(low / dbu) + round(high / dbu)) // 2) * dbu
+            centre = np.full(len(ts), mid)
             # gdsfactory offsets the **core**; a cladding keeps its own centre.
             if width_at:
                 sampled.add(index)
             if offset_function and index == primary:
                 sampled.add(index)
-                centre = centre + np.asarray([offset_function(float(t)) for t in ts])
+                centre += np.asarray(
+                    [_gdsf.snap(offset_function(float(t))) for t in ts]
+                )
             edges.append((index, centre - widths / 2.0, centre + widths / 2.0))
         band_offsets = {
             index: ([float(v) for v in near], [float(v) for v in far])

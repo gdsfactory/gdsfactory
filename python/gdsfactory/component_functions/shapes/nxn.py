@@ -57,9 +57,9 @@ def nxn(
 
         profile = get_cross_section(cross_section)
         layer, _, _ = profile.core
-        wg_width = profile.width
     else:
         profile = gf.rect(get_layer(layer), wg_width)
+    wg_width = profile.width
     lay = get_layer(layer)
     c.add_rectangle(lay, 0, 0, xsize, ysize)
     ports = []
@@ -81,7 +81,6 @@ def nxn(
         for position in positions:
             x, y = (fixed, position) if angle in (0, 180) else (position, fixed)
             ports.append((x, y, angle))
-    profile = profile if cross_section is not None else gf.rect(lay, wg_width)
     # The port-type prefix, as gdsfactory's `auto_rename_ports`.
     prefix = {"electrical": "e", "placement": "p"}.get(port_type, "o")
     for index, (x, y, angle) in enumerate(clockwise(ports)):

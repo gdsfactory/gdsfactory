@@ -44,10 +44,10 @@ def taper(
     Notes:
         A linear taper from `width1` to `width2` (0 means `width1`), on the core
         layer of `cross_section` (or `layer`). Bands spanning the spine grow or
-        shrink with the core; side bands stay fixed. As gdsfactory9's, a given
-        `width2` is snapped to the 2x grid (`snap_to_grid2x`) and a given `port`
-        supplies `width1`. `with_bbox` is accepted but has no effect: gdsfactory10's
-        profiles carry no bounding-box sections, so there is nothing to draw (and
+        shrink with the core; side bands stay fixed. Scalar widths snap to the
+        2x grid. A given `port` supplies its actual input width instead.
+        `with_bbox` is accepted but has no effect: gdsfactory10's profiles
+        carry no bounding-box sections, so there is nothing to draw (and
         gdsfactory9's default `strip` adds none either).
     """
     return cf.taper(

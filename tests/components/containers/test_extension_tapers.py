@@ -38,22 +38,13 @@ def test_extension_width_taper_follows_custom_layer() -> None:
 
 
 def test_auto_taper_does_not_hide_a_rounded_width_mismatch() -> None:
-    # A supplied component can still have a genuinely odd physical entrance.
-    source = gf.c.straight(width=2)
-    extension = gf.c.taper(width1=0.501, width2=1)
-    assert extension["o1"].width == 0.501
-    with pytest.raises(ValueError, match="no matching width transition"):
-        gf.c.extend_ports(component=source, extension=extension)
-
-
-def test_auto_taper_matches_the_realized_straight_entrance() -> None:
+    # The linear taper snaps its output to an even number of database units.
     xs = gf.CrossSection("odd", [((1, 0), -0.25, 0.251)], domain="optical")
     source = gf.c.straight(width=2)
-    tapered = gf.c.extend_ports(component=source, cross_section=xs)
-    assert tapered["o2"].width == 0.502
-    assert tapered["o2"].center == (25, 0)
+    with pytest.raises(ValueError, match="no matching width transition"):
+        gf.c.extend_ports(component=source, cross_section=xs)
     direct = gf.c.extend_ports(
         component=source, cross_section=xs, allow_width_mismatch=True
     )
-    assert direct["o2"].width == 0.502
+    assert direct["o2"].width == 0.501
     assert direct["o2"].center == (15, 0)

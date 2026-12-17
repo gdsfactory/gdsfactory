@@ -1245,9 +1245,12 @@ Returns:
 def cross_section(width: float | WidthFunction = 0.5, offset: float | OffsetFunction = 0, layer: LayerSpec = 'WG', sections: Sections | None = None, components_along_path: Annotated[PathType | None, MirrorAdded] = None, bbox_layers: Annotated[LayerSpecs | None, MirrorAlternative('gdsfactory.add_padding(layers=)')] = None, bbox_offsets: Annotated[Floats | None, MirrorAlternative('gdsfactory.add_padding(default=)')] = None, cladding_layers: LayerSpecs | None = None, cladding_offsets: float | Floats | None = None, cladding_centers: float | Floats | None = None, cladding_simplify: float | Floats | None = None, radius: Annotated[float | None, MirrorRemoved('radius is a materializer property')] = None, radius_min: float | None = None, name: str | None = None, kcl: Annotated[_gdsf.KCLayout | None, MirrorAdded] = None, domain: Annotated[str | None, MirrorAdded] = None, port_type: Annotated[str | None, MirrorAdded] = None, port_types: Annotated[IOPorts | None, MirrorAdded] = None, simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:137`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L137)*
+*Source: [`python/gdsfactory/cross_section/utils.py:136`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L136)*
 
 Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
+
+Scalar widths snap to the nearest two project DBU (ties up); offsets
+snap to one DBU. Pass band tuples to preserve explicit edges instead.
 
 Re-modeled: layers are names in `gdsfactory.gpdk.LAYER` or `(layer, datatype)`
 pairs (no PDK); the bbox and `kcl` are not honored, and `radius` (gdsfactory9's
@@ -1297,7 +1300,7 @@ gf.components.straight(length=10, cross_section=xs).plot()
 def get_cross_sections(modules: Sequence[ModuleType] | ModuleType, verbose: bool = False) -> dict[str, CrossSectionFactory]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:558`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L558)*
+*Source: [`python/gdsfactory/cross_section/utils.py:560`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L560)*
 
 Collect profile factories from modules, as gdsfactory9's.
 
@@ -1321,7 +1324,7 @@ len(get_cross_sections(cs))
 def get_port_cross_section(width: float, layer: LayerSpec, kcl: _gdsf.KCLayout | None = None, *, offset: float = 0) -> CrossSection
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:483`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L483)*
+*Source: [`python/gdsfactory/cross_section/utils.py:485`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L485)*
 
 A port profile of `width` on `layer`, as gdsfactory9's.
 
@@ -1349,7 +1352,7 @@ get_port_cross_section(width=0.5, layer=(1, 0)).width
 def is_cross_section(name: str, obj: object, verbose: bool = False) -> bool
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:515`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L515)*
+*Source: [`python/gdsfactory/cross_section/utils.py:517`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L517)*
 
 Whether an object is a cross-section factory, as gdsfactory9's.
 
@@ -1378,7 +1381,7 @@ is_cross_section("strip", gf.cross_section.strip)
 def section_cross_section(section: SectionSpec, kcl: _gdsf.KCLayout | None = None) -> tuple[CrossSection, float]
 ```
 
-*Source: [`python/gdsfactory/cross_section/utils.py:589`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L589)*
+*Source: [`python/gdsfactory/cross_section/utils.py:591`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/cross_section/utils.py#L591)*
 
 A strip's own profile and transverse origin, as gdsfactory9's.
 

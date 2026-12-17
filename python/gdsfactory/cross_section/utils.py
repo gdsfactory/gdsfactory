@@ -127,11 +127,10 @@ class CrossSectionCallable(Protocol[P]):
 
 
 def _width_edges(width: float, offset: float) -> tuple[float, float]:
-    """Store the span once, with an odd DBU on the positive side as in rect()."""
-    dbu = _gdsf.dbu()
-    span = int(_gdsf.Session.to_dbu(width))
-    low = int(_gdsf.Session.to_dbu(offset)) - span // 2
-    return low * dbu, (low + span) * dbu
+    """A centred width request, unlike a pair of explicit band edges."""
+    half = _gdsf._snap_width(width) / 2
+    centre = _gdsf.snap(offset)
+    return centre - half, centre + half
 
 
 @mirrors(
@@ -179,6 +178,9 @@ def cross_section(
     simplify: Annotated[Mapping[int, float] | None, MirrorAdded] = None,
 ) -> CrossSection:
     """Build a `CrossSection` from a width and layer bands, as gdsfactory9's.
+
+    Scalar widths snap to the nearest two project DBU (ties up); offsets
+    snap to one DBU. Pass band tuples to preserve explicit edges instead.
 
     Re-modeled: layers are names in `gdsfactory.gpdk.LAYER` or `(layer, datatype)`
     pairs (no PDK); the bbox and `kcl` are not honored, and `radius` (gdsfactory9's
@@ -610,10 +612,8 @@ def section_cross_section(
         (xs.width, offset)
         ```
     """
-    layer, lo, hi = section
-    profile = cross_section(
-        width=hi - lo, layer=layer, offset=(lo + hi) / 2, domain="unspecified"
-    )
+    _, lo, hi = section
+    profile = cross_section(width=None, sections=(section,), domain="unspecified")
     return profile, (lo + hi) / 2
 
 
@@ -675,6 +675,9 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
     """
     if width <= 0:
         raise ValueError(f"width must be positive, got {width}")
+    width = _gdsf._snap_width(width)
+    if width <= 0:
+        raise ValueError("width snaps to a non-positive width")
     if width == xs.width:
         return xs
     bands = list(xs.bands())
@@ -683,7 +686,7 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
         layer, lo, hi = bands[index]
         dbu = _gdsf.dbu()
         mid = (round(lo / dbu) + round(hi / dbu)) // 2
-        bands[index] = (layer, *_width_edges(width, mid * dbu))
+        bands[index] = (layer, mid * dbu - width / 2, mid * dbu + width / 2)
     return CrossSection(
         xs.name,
         bands,

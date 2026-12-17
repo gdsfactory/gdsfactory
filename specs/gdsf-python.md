@@ -191,9 +191,9 @@ sweep reports.
   `allow_min_radius_violation=True`. The bend
   family (`bend_circular*`, `bend_circular_heater`, `bend_euler*`,
   `bend_modified_hermite*`, `bend_s`, `bend_topic*`) carries the flag.
-- `compass` snaps its `size` and `taper` a given `width2` to the 2x grid
-  (`snap_to_grid2x`), as gdsfactory's do, so a half-dbu size or width lands on
-  an even edge. Taper layer and width selection uses the first designated
+- `compass` snaps its `size` to the 2x grid. The linear `taper` snaps
+  both scalar widths to that grid, but a recorded input width is already
+  physical. Taper layer and width selection uses the first designated
   core, including automatic width transitions. The linear taper draws
   from both port profiles in band order. The primary and other bands
   spanning the spine resize by the same number of project grid steps;
@@ -205,8 +205,8 @@ sweep reports.
   dependencies use the SDK callable.
 - A transition label selects a factory, not a physical profile. Both
   automatic helpers pass the target stack to the resolved SDK width
-  taper, whether named or supplied directly, and check its far profile
-  before placement (including a width rounded by the 2x grid).
+  taper, whether named or supplied directly, and check the source width
+  and far profile before placement (including widths rounded by the 2x grid).
   `auto_taper_to_cross_section` calls custom transitions with just the
   widths, including a project factory named `taper`.
 - `rectangle(port_type=…)` stamps the compass ports' type (a string profile
@@ -753,15 +753,16 @@ it; `ports` names the core group's port
 at each end, each `extra_ports` entry `band: (start, end)` a port on that band (a
 built-in rect), and each `simplify` entry `band: tolerance` simplifies that
 band's offset polylines (microns) before rounding, the profile's own `simplify` filling in for a band it omits.
-Width-based constructors such as `strip` store the span in project DBU,
-putting an odd spare DBU on the positive side, as `rect` does. Explicit
-band tuples retain their edges. `gf.extrude`, ordinary `Path.extrude` and
-nonzero straights realize even widths about integer local centres. On a
-1 nm grid a 501 nm strip stays 501 nm in the input but draws 502 nm from
-−251 to +251 nm. Its output ports report 502 nm; another sweep of that
-profile does not widen it again. An inferred `route_sharp` also draws a
-centred strip. This does not rewrite imported ports, explicit transition
-faces or independently drawn polygons.
+
+Scalar widths (`rect`, `strip`, port construction, width overrides and
+width-function samples) snap directly to the nearest even number of
+project DBU, ties up. Offsets snap to whole DBU. On a 1 nm grid 500.6 nm
+becomes 500 nm and 501 nm becomes 502 nm. A width override about a
+half-grid midpoint uses the lower grid line. An inferred `route_sharp`
+requests centred widths. Explicit band bounds and edge samples instead
+snap each edge to one DBU; imported profiles and copied ports keep their
+actual apertures. Extrusion does not resize them. Thus a manual component
+such as `nxn` and a straight built from its port agree even for odd spans.
 
 Path width and offset functions are sampled by fractional distance along
 the input polyline. The low-level `band_offsets` maps a band to two edge
