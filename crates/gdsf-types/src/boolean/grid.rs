@@ -101,9 +101,26 @@ fn rectangle(shape: &IntShape<i64>) -> bool {
     corners == 0b1111
 }
 
+// Split a large rectangle batch only once it is big enough for two halves
+// to beat one overlay's own setup cost.
+const RECT_PARALLEL_MIN_SHAPES: usize = 512;
+
+fn rectangle_union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
+    if shapes.len() >= RECT_PARALLEL_MIN_SHAPES {
+        let (a, b) = shapes.split_at(shapes.len() / 2);
+        #[cfg(not(target_family = "wasm"))]
+        let (left, right) = rayon::join(|| rectangle_union(a), || rectangle_union(b));
+        #[cfg(target_family = "wasm")]
+        let (left, right) = (rectangle_union(a), rectangle_union(b));
+        apply(&left, &right, OverlayRule::Union)
+    } else {
+        apply(shapes, &[], OverlayRule::Union)
+    }
+}
+
 pub(super) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
     if shapes.len() > 2 && shapes.iter().all(rectangle) {
-        return apply(shapes, &[], OverlayRule::Union);
+        return rectangle_union(shapes);
     }
     fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
 }
