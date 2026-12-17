@@ -126,6 +126,39 @@ fn dbu_of(what: &str, um: f64) -> PyResult<i32> {
         .map_err(|error| PyValueError::new_err(format!("{what}: {error}")))
 }
 
+/// Extract an SDK coordinate pair before PyO3 erases a DBU Point's type.
+/// Plain tuples (including integer ones) already mean microns. Only tuple
+/// subclasses can opt into conversion, without importing the Python SDK.
+#[derive(Clone, Copy)]
+struct UmPoint(f64, f64);
+
+impl UmPoint {
+    fn dbu(self) -> [f64; 2] {
+        dbu_f((self.0, self.1))
+    }
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for UmPoint {
+    type Error = PyErr;
+
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = <(f64, f64) as FromPyObject>::INPUT_TYPE;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        use pyo3::types::PyTuple;
+
+        let (x, y) = if !value.is_exact_instance_of::<PyTuple>()
+            && value.is_instance_of::<PyTuple>()
+            && value.get_type().hasattr("_gdsf_point_um")?
+        {
+            value.call_method0("_gdsf_point_um")?.extract()?
+        } else {
+            value.extract()?
+        };
+        Ok(Self(x, y))
+    }
+}
+
 /// A micron point from Python as database units.
 fn dbu_point(what: &str, (x, y): (f64, f64)) -> PyResult<[i32; 2]> {
     Ok([dbu_of(what, x)?, dbu_of(what, y)?])
@@ -1910,11 +1943,11 @@ impl Component {
         x: Option<f64>,
         y: Option<f64>,
         text: Option<String>,
-        position: Option<(f64, f64)>,
+        position: Option<UmPoint>,
     ) -> PyResult<()> {
         self.require_editable()?;
         let Layer(layer, datatype) = layer;
-        let (x, y) = position.unwrap_or((x.unwrap_or(0.0), y.unwrap_or(0.0)));
+        let UmPoint(x, y) = position.unwrap_or(UmPoint(x.unwrap_or(0.0), y.unwrap_or(0.0)));
         let origin = dbu_point("label position", (x, y))?;
         self.inner
             .add_label((layer, datatype), origin, &text.unwrap_or_default());
@@ -2008,8 +2041,8 @@ impl Component {
         let (x, y) = match center {
             Some(center) => {
                 // A `(x, y)` pair or any object with `.x`/`.y` (a `DPoint`).
-                let (cx, cy): (f64, f64) = match center.extract::<(f64, f64)>() {
-                    Ok(pair) => pair,
+                let (cx, cy): (f64, f64) = match center.extract::<UmPoint>() {
+                    Ok(UmPoint(x, y)) => (x, y),
                     Err(_) => (
                         center.getattr("x")?.extract()?,
                         center.getattr("y")?.extract()?,
@@ -3254,7 +3287,7 @@ impl PortView {
     #[allow(clippy::too_many_arguments)]
     fn new(
         name: Option<String>,
-        center: Option<(f64, f64)>,
+        center: Option<UmPoint>,
         width: Option<f64>,
         orientation: Option<f64>,
         layer: Option<Layer>,
@@ -3301,7 +3334,8 @@ impl PortView {
                 (cross_section_domain(&reference), info)
             }
         };
-        let (position, exact) = if let Some(center) = center {
+        let (position, exact) = if let Some(UmPoint(x, y)) = center {
+            let center = (x, y);
             let position = dbu_point("port center", center)?;
             (position, off_grid_center(center, position))
         } else {
@@ -4156,7 +4190,7 @@ impl Instance {
     }
 
     #[setter]
-    fn set_center(&self, py: Python<'_>, value: (f64, f64)) -> PyResult<()> {
+    fn set_center(&self, py: Python<'_>, value: UmPoint) -> PyResult<()> {
         self.set_x(py, value.0)?;
         self.set_y(py, value.1)
     }
@@ -4237,7 +4271,7 @@ impl Instance {
         destination: Option<f64>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| destination - origin);
-        Instance::r#move(slf, (offset, 0.0), None)
+        Instance::r#move(slf, UmPoint(offset, 0.0), None)
     }
 
     /// gdsfactory's `movey(origin, destination=None)`: along y.
@@ -4248,18 +4282,18 @@ impl Instance {
         destination: Option<f64>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| destination - origin);
-        Instance::r#move(slf, (0.0, offset), None)
+        Instance::r#move(slf, UmPoint(0.0, offset), None)
     }
 
     /// gdsfactory's `dmove(origin, destination=None)`: move by the vector.
     #[pyo3(signature = (origin, destination = None))]
     fn dmove<'py>(
         slf: Bound<'py, Self>,
-        origin: (f64, f64),
-        destination: Option<(f64, f64)>,
+        origin: UmPoint,
+        destination: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         let offset = destination.map_or(origin, |destination| {
-            (destination.0 - origin.0, destination.1 - origin.1)
+            UmPoint(destination.0 - origin.0, destination.1 - origin.1)
         });
         Instance::r#move(slf, offset, None)
     }
@@ -4394,11 +4428,11 @@ impl Instance {
     #[pyo3(signature = (origin, destination = None))]
     fn r#move<'py>(
         slf: Bound<'py, Self>,
-        origin: (f64, f64),
-        destination: Option<(f64, f64)>,
+        origin: UmPoint,
+        destination: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.move_instance(id, dbu_f(origin), destination.map(dbu_f))
+            parent.move_instance(id, origin.dbu(), destination.map(UmPoint::dbu))
         })?;
         Ok(slf)
     }
@@ -4409,10 +4443,10 @@ impl Instance {
     fn rotate<'py>(
         slf: Bound<'py, Self>,
         angle: f64,
-        center: Option<(f64, f64)>,
+        center: Option<UmPoint>,
     ) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.rotate_instance(id, angle, center.map(dbu_f))
+            parent.rotate_instance(id, angle, center.map(UmPoint::dbu))
         })?;
         Ok(slf)
     }
@@ -4420,14 +4454,10 @@ impl Instance {
     /// gdsfactory's `mirror(p1=(0, 1), p2=(0, 0))`: across the line through
     /// `p1` and `p2`, with kfactory's displacement from the reference's
     /// bounds when it is away from the line.
-    #[pyo3(signature = (p1 = (0.0, 1.0), p2 = (0.0, 0.0)))]
-    fn mirror<'py>(
-        slf: Bound<'py, Self>,
-        p1: (f64, f64),
-        p2: (f64, f64),
-    ) -> PyResult<Bound<'py, Self>> {
+    #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
+    fn mirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, dbu_f(p1), dbu_f(p2))
+            parent.mirror_instance(id, p1.dbu(), p2.dbu())
         })?;
         Ok(slf)
     }
@@ -4435,14 +4465,10 @@ impl Instance {
     /// gdsfactory's `dmirror(p1=(0, 1), p2=(0, 0))`: the same line mirror as
     /// [`Instance::mirror`] — kfactory spells the line mirror both ways, and
     /// `dmirror()` is the one a netlist round-trip test calls.
-    #[pyo3(signature = (p1 = (0.0, 1.0), p2 = (0.0, 0.0)))]
-    fn dmirror<'py>(
-        slf: Bound<'py, Self>,
-        p1: (f64, f64),
-        p2: (f64, f64),
-    ) -> PyResult<Bound<'py, Self>> {
+    #[pyo3(signature = (p1 = UmPoint(0.0, 1.0), p2 = UmPoint(0.0, 0.0)))]
+    fn dmirror<'py>(slf: Bound<'py, Self>, p1: UmPoint, p2: UmPoint) -> PyResult<Bound<'py, Self>> {
         slf.borrow().with_parent(slf.py(), |parent, id| {
-            parent.mirror_instance(id, dbu_f(p1), dbu_f(p2))
+            parent.mirror_instance(id, p1.dbu(), p2.dbu())
         })?;
         Ok(slf)
     }

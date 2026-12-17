@@ -188,7 +188,20 @@ sweep reports.
   (`snap_to_grid2x`), as gdsfactory's do, so a half-dbu size or width lands on
   an even edge. Taper layer and width selection uses the first designated
   core, including automatic width transitions. The linear taper draws
-  the remaining bands in their original order, even those before the core.
+  from both port profiles in band order. The primary and other bands
+  spanning the spine resize by the same number of project grid steps;
+  side bands stay fixed. Positive offsets are right of the spine, and
+  an asymmetric input is mirrored, just as for a straight. A layer
+  override changes only the primary. Both faces retain core indices,
+  radius, domain and simplification; only an unchanged profile keeps
+  its factory origin. The electrical wrapper and other built-in taper
+  dependencies use the SDK callable.
+- A transition label selects a factory, not a physical profile. Both
+  automatic helpers pass the target stack to the resolved SDK width
+  taper, whether named or supplied directly, and check its far profile
+  before placement (including a width rounded by the 2x grid).
+  `auto_taper_to_cross_section` calls custom transitions with just the
+  widths, including a project factory named `taper`.
 - `rectangle(port_type=…)` stamps the compass ports' type (a string profile
   reaches `compass`, not a post-hoc set), adds the ports only when `port_type`
   is truthy, and creates the `pad` pin only for an electrical rectangle, as
@@ -221,6 +234,13 @@ converts microns to database units and back, and holds no geometry logic:
   micron points raises before drawing. The adapter converts DBU on the
   project grid before unpacking or array coercion loses the unit tags.
   Polygon coordinates and area are read back on that same grid.
+  `add_path`, `Path` construction and append use the same typed point rule;
+  path widths are still microns. For individual points (port centers, label
+  positions, instance moves, centers, pivots and mirror lines, and path
+  moves), `kdb.Point` converts to microns on that grid. The Rust `UmPoint`
+  extractor calls the point's `_gdsf_point_um` before tuple extraction,
+  without importing the Python package. Plain pairs, including integer
+  pairs, are microns.
   DBU geometry is a builder input, not a stored sequence parameter:
   construct it inside the factory. The sequence encoder refuses DBU
   values rather than aliasing an identical tuple of micron coordinates.
@@ -723,7 +743,10 @@ Path width and offset functions are sampled by fractional distance along
 the input polyline. The low-level `band_offsets` maps a band to two edge
 sequences in microns; an invalid index or a length other than the input
 point count raises `ValueError` before drawing. Consecutive points that
-snap together do not turn a varying band into a constant one.
+snap together do not turn a varying band into a constant one. The
+native sweep derives each port profile from those same end samples for
+both direct calls and Path functions; Python does not synthesize a second
+description of the faces.
 `simplify(points, tolerance)` is the Ramer–Douglas–Peucker simplification of a
 polyline of micron points, endpoints kept.
 `builtin_cross_section(reference)` rebuilds the profile a `gdsf.builtin.rect`
@@ -2501,9 +2524,20 @@ namespace stubs `gf.kf` and `gf.kdb` raise a `MigrationError` for every name
 except the **simple klayout value types** `gf.kdb` provides as a compatibility
 tier:
 `Box`/`DBox`, `Trans`/`DTrans`, `Point`/`DPoint` and `Polygon`/`DPolygon`
-return lightweight values (unit-tagged tuple or list subclasses for geometry;
-`Trans`/`DTrans` are the extension `Trans`), while the engine types (`Region`,
-`Layout`, `Path`, …) still raise. The refused kfactory class stubs keep
+return lightweight values, while the engine types (`Region`, `Layout`, `Path`,
+…) still raise. Geometry is tuple- or list-compatible; boxes order their
+corners. `Trans` and `DTrans` are distinct from native `Instance.dtrans`.
+Their `angle` counts counterclockwise quarter turns modulo four, `rot`
+includes the mirror bit, and `disp` stores integer DBU or floating-point
+microns respectively. Two positional numbers select translation for
+`Trans` unless the second is a boolean. For `DTrans` two integers select
+rotation and reflection, and doubles select translation. Explicit `x=` and
+`y=` always translate. Applying a simple transform to a matching point
+or to `Path` mirrors about x, rotates, then translates. Path tangents
+follow the same linear transform. Native placement angles remain degrees
+and native displacements remain microns.
+
+The refused kfactory class stubs keep
 gdsfactory's identities: `gf.Pin`, `gf.DPin`, `gf.kf.DPin` and
 `gdsfactory.typings.Pin` are one object (kfactory's `DPin`), and `gf.kf.Pin`
 (kfactory's integer `Pin`) is a separate one;

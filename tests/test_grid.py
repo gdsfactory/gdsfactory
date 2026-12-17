@@ -57,6 +57,23 @@ def _declare(tmp_path: pathlib.Path, dbu: float) -> None:
     )
 
 
+def test_taper_uses_project_grid(tmp_path: pathlib.Path) -> None:
+    _declare(tmp_path, 0.002)
+    result = _run(
+        tmp_path,
+        """import gdsfactory as gf
+xs = gf.CrossSection("stack", [((70,2),-2,2), ((42,0),-.5,.5)], [1], domain="optical")
+c = gf.c.taper(width1=0.502, width2=0.506, cross_section=xs)
+assert c["o1"].width == 0.502
+assert c["o2"].width == 0.508
+for p in c.ports:
+    for layer, lo, hi in p.cross_section.bands():
+        assert {y for x,y in c.polygons(layer)[0] if x == p.x} == {-lo, -hi}
+""",
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_kdb_geometry_uses_project_grid(tmp_path: pathlib.Path) -> None:
     _declare(tmp_path, 0.002)
     result = _run(
@@ -75,6 +92,11 @@ assert c.area((3,0)) == 3.0
 frame, = c.polygon_contours((3,0))
 assert (2.0, 2.0) in frame.exterior
 assert (1.5, 1.5) in frame.holes[0]
+for t in (gf.kdb.Trans(1, True, 500, -250), gf.kdb.DTrans(1, True, 1, -0.5)):
+    path = gf.Path([(0, 0), (1, 0)]).transform(t)
+    assert tuple(path.points[0]) == (1, -0.5)
+    assert abs(path.points[1,0] - 1) < 1e-12 and path.points[1,1] == 0.5
+assert gf.Path([gf.kdb.Point(0, 0), gf.kdb.Point(500, 0)]).length() == 1
 """,
     )
     assert result.returncode == 0, result.stderr

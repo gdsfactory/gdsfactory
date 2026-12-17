@@ -47,6 +47,23 @@ def test_sampled_rail_ports_use_both_end_faces() -> None:
     assert c["left"].center == (0, -2)
     assert c["right"].center == (10, -4)
     assert c["right"].width == 4
+    assert c["o1"].cross_section == xs
+    assert c["o2"].cross_section.bands()[1] == ((71, 0), 2, 6)
+
+
+def test_low_level_sweep_uses_actual_core_edges() -> None:
+    c = gf.Component()
+    xs = gf.CrossSection(
+        "stack", [((70, 0), -2, 2), ((71, 0), -1, 1)], [1], 7, domain="optical"
+    )
+    gf.extrude(c, xs, [(0, 0), (10, 0)], band_offsets={1: ([0, -0.2], [0.6, 0.2])})
+    assert c["o1"].mirror
+    for name, x in (("o1", 0), ("o2", 10)):
+        face = c[name].cross_section
+        assert face.core_bands == [1]
+        assert face.radius_min == 7
+        for layer, lo, hi in face.bands():
+            assert {y for px, y in c.polygons(layer)[0] if px == x} == {-lo, -hi}
 
 
 def test_mismatched_edge_samples_do_not_draw_a_constant_band() -> None:
