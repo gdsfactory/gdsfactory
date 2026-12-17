@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextvars
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, cast
 
 if TYPE_CHECKING:
     from typing import Sequence
@@ -113,8 +113,10 @@ def direction_ports_from_list_ports(
     return direction_ports
 
 
-#: The bends a project declared, by port domain, as an immutable set of pairs so a
-#: context never sees a dict mutated by another one.
+#: The bends a script declared, by port domain, as an immutable set of pairs so a
+#: context never sees a dict mutated by another one. A project's package
+#: declaration (`gdsfactory._context.declared_bend`) answers first; this is the
+#: fallback below it.
 _DEFAULT_BENDS: contextvars.ContextVar[
     tuple[tuple[str, ComponentSpecOrComponent], ...]
 ] = contextvars.ContextVar("gdsf_default_bends", default=())
@@ -123,18 +125,31 @@ _DEFAULT_BENDS: contextvars.ContextVar[
 def set_default_bend(
     bend: ComponentSpecOrComponent | None, *, domain: str = "optical"
 ) -> None:
-    """Declare the bend every router places for `domain`, when the caller names none.
+    """Declare the bend routers place for `domain` in this context, when none is named.
 
-    One call, one place: `route_single`, `route_bundle`, `route_south`,
-    `route_fiber_array`, `add_fiber_array` and `add_fiber_single` all ask
-    `get_default_bend`, so a project changes the bend it routes with by setting
-    it once, usually in its PDK's import. A value may be a cell factory, a cell
-    name or spec, or a built `Component` - a router reads only its two ports.
+    A **fallback below the project's declaration**: a PDK states the bend it
+    routes with once, in its package's `DEFAULT_BEND` (read by
+    `gdsfactory._context.declared_bend`), and that value wins. This setter is for
+    a script or a host that wants to override it for its own calls. A value may
+    be a cell factory, a cell name or spec, or a built `Component` - a router
+    reads only its two ports.
 
-    Domains are independent, so declaring an optical bend leaves an electrical
-    route's wire corner alone. `bend=None` clears the declaration, and a name
-    under `domain="unspecified"` is the fallback for a domain that declares none.
-    An explicit `bend=` at a call site still wins.
+    `route_single`, `route_bundle`, `route_south`, `route_fiber_array`,
+    `add_fiber_array` and `add_fiber_single` all ask `get_default_bend`, so one
+    call reaches every one of them. Domains are independent, so declaring an
+    optical bend leaves an electrical route's wire corner alone. `bend=None`
+    clears the declaration, and a name under `domain="unspecified"` is the
+    fallback for a domain that declares none. An explicit `bend=` at a call site
+    still wins.
+
+    !!! note "Per thread and per context"
+        The declaration lives in a `ContextVar`, so it is visible to the
+        context that set it and to contexts derived from it - not to a thread
+        started afterwards: a `threading.Thread` or a `ThreadPoolExecutor`
+        worker begins with an empty context (CPython's free-threaded 3.14 build
+        is the exception), and its builds fall back to the rule. A PDK that
+        builds on worker threads declares `DEFAULT_BEND` in its package
+        instead.
 
     Args:
         bend: the bend to use for `domain`, or `None` to clear it.
@@ -159,6 +174,20 @@ def set_default_bend(
     _DEFAULT_BENDS.set(tuple(declared.items()))
 
 
+def _declared_for(port_type: str | None) -> ComponentSpecOrComponent | None:
+    """The bend the build's project declares, for a route whose domain it covers.
+
+    `DEFAULT_BEND` takes the place of the Euler bend gdsfactory places: an
+    electrical route keeps its profile's wire corner, which a project overrides
+    per domain with `set_default_bend(..., domain="electrical")`.
+    """
+    if port_type == "electrical":
+        return None
+    from gdsfactory import _context
+
+    return cast("ComponentSpecOrComponent", _context.declared_bend())
+
+
 @mirrors(
     "gdsfactory.routing.utils.get_default_bend",
     type_divergence={
@@ -175,11 +204,13 @@ def get_default_bend(
 ]:
     """The bend a router places when the caller names none, as gdsfactory9's.
 
-    What `set_default_bend` declared for the port's domain first, then for
-    `"unspecified"`; otherwise gdsfactory9's rule - an Euler bend for anything
-    but an electrical profile, a wire corner for an electrical one. The value may
-    be a cell factory, a cell name or spec, or a built `Component`: a router
-    reads only its two ports.
+    The project's `DEFAULT_BEND` declaration first, which lives in its package
+    and belongs to the build's project and flavor rather than to a context a
+    thread had to inherit; then what `set_default_bend` declared for the port's
+    domain, then for `"unspecified"`; otherwise gdsfactory9's rule - an Euler
+    bend for anything but an electrical profile, a wire corner for an electrical
+    one. The value may be a cell factory, a cell name or spec, or a built
+    `Component`: a router reads only its two ports.
 
     Args:
         port_type: Port type string, or `None` when the route has no profile.
@@ -197,6 +228,9 @@ def get_default_bend(
         get_default_bend("optical", gf.cross_section.strip())
         ```
     """
+    declared_by_project = _declared_for(port_type)
+    if declared_by_project is not None:
+        return declared_by_project
     declared = dict(_DEFAULT_BENDS.get())
     for key in (port_type, "unspecified"):
         if key is not None and key in declared:
@@ -245,8 +279,9 @@ def validate_bend90(
     A bend must have exactly two ports carrying `port_type`, a domain or a
     legacy type (an unspecified port, or an unspecified `port_type`, matches
     any); the error suggests a different bend unless the caller already
-    asked for the default one (the `function_name` is the leaf the
-    name is compared by).
+    asked for the default one (compared by `function_name`, the leaf a name is
+    compared by, or - for a fixed cell, which has no factory name - by the
+    cell's own name).
 
     Args:
         bend90: Bend90.
@@ -268,6 +303,7 @@ def validate_bend90(
     hint = (
         ""
         if getattr(bend90, "function_name", None) == default_bend
+        or getattr(bend90, "name", None) == default_bend
         else f" Use bend={default_bend!r}."
     )
     if port_type not in (None, "unspecified"):

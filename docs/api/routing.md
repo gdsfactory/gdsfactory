@@ -2188,15 +2188,17 @@ grouped = direction_ports_from_list_ports(list(gf.components.mmi1x2().ports))
 def get_default_bend(port_type: str | None, cross_section: CrossSection | None) -> Annotated[ComponentSpecOrComponent, MirrorTypeDivergence('gdsfactory10 returns the bend itself (a cell factory, a name, a spec or a built cell) instead of a name')]
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:162`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L162)*
+*Source: [`python/gdsfactory/routing/utils.py:191`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L191)*
 
 The bend a router places when the caller names none, as gdsfactory9's.
 
-What `set_default_bend` declared for the port's domain first, then for
-`"unspecified"`; otherwise gdsfactory9's rule - an Euler bend for anything
-but an electrical profile, a wire corner for an electrical one. The value may
-be a cell factory, a cell name or spec, or a built `Component`: a router
-reads only its two ports.
+The project's `DEFAULT_BEND` declaration first, which lives in its package
+and belongs to the build's project and flavor rather than to a context a
+thread had to inherit; then what `set_default_bend` declared for the port's
+domain, then for `"unspecified"`; otherwise gdsfactory9's rule - an Euler
+bend for anything but an electrical profile, a wire corner for an electrical
+one. The value may be a cell factory, a cell name or spec, or a built
+`Component`: a router reads only its two ports.
 
 Args:
     port_type: Port type string, or `None` when the route has no profile.
@@ -2222,7 +2224,7 @@ get_default_bend("optical", gf.cross_section.strip())
 def get_list_ports_angle(list_ports: Sequence[Port]) -> float | None
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:211`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L211)*
+*Source: [`python/gdsfactory/routing/utils.py:245`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L245)*
 
 The shared orientation of a list of ports, as gdsfactory9's.
 
@@ -2246,15 +2248,16 @@ get_list_ports_angle([a.ports["o2"], a.ports["o3"]])
 def validate_bend90(bend90: ComponentSpec, port_type: str, default_bend: str) -> None
 ```
 
-*Source: [`python/gdsfactory/routing/utils.py:237`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L237)*
+*Source: [`python/gdsfactory/routing/utils.py:271`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/utils.py#L271)*
 
 Raise unless a bend can be placed on a route, as gdsfactory9's.
 
 A bend must have exactly two ports carrying `port_type`, a domain or a
 legacy type (an unspecified port, or an unspecified `port_type`, matches
 any); the error suggests a different bend unless the caller already
-asked for the default one (the `function_name` is the leaf the
-name is compared by).
+asked for the default one (compared by `function_name`, the leaf a name is
+compared by, or - for a fixed cell, which has no factory name - by the
+cell's own name).
 
 Args:
     bend90: Bend90.

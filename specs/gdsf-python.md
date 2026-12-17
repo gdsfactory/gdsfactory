@@ -1620,13 +1620,21 @@ The generic PDK's `metal_routing`, `metal1`-`metal3`, `heater_metal`, `cpw`,
 `port_type`, `port_types`, or a primary `Section.port_types` when `domain=` is
 omitted; if none is supplied, both default to `unspecified` and emit a warning
 (passing `domain="unspecified"` explicitly is silent). The default bend of a route
-(`get_default_bend`) answers what a project declared with `set_default_bend` for
-the port's domain, else reads the cross-section's domain: an electrical one
-takes `wire_corner`, any other `bend_euler`. A declaration is one call in one
-place, per domain - `set_default_bend("bend_fixed")` for optical,
-`set_default_bend("wire_corner", domain="electrical")` - and every router that
-places bends asks it, so a project changes the bend it routes with without
-touching a call site; `set_default_bend(None)` clears it, and an explicit `bend=`
+(`get_default_bend`) answers the build's **project declaration** first, then what
+a script declared with `set_default_bend` for the port's domain, else reads the
+cross-section's domain: an electrical one takes `wire_corner`, any other
+`bend_euler`. A project declares it once, in its package, and every router that
+places bends asks it: `DEFAULT_BEND = "bend_fixed"` in `my_pdk/__init__.py` (or
+in a module the package re-exports the name from), read at build time through the
+build's context, so the nearest declaring module up the declaring module's
+package ancestry answers and a flavor's own declaration beats its project's, the
+rule the layer map and stack follow. It takes the `bend_euler`'s place, not an
+electrical route's wire corner, and a build on any thread sees it because nothing
+had to run on that thread first. A script overrides it for its own calls only
+with `set_default_bend("bend_fixed")` (optical), `set_default_bend("wire_corner",
+domain="electrical")` or `set_default_bend(None)` to clear it; that value lives in
+a `ContextVar`, so it is the fallback below the project's declaration and a
+thread started afterwards sees none of it. An explicit `bend=` at a call site
 still wins. A declared value may be a cell factory, a name or spec, or a fixed
 cell, because a router reads only its two ports. Wire corners resolve the default `metal_routing` by name
 in the build's process only when needed. A complete layer/width pair
@@ -1953,9 +1961,9 @@ waypoints that stop short of a port — becomes a
 virtual port with the port's profile, so the route is not recorded as joining
 it; a
 `None`/name `bend` resolves through `get_default_bend(port_type, cross_section)` -
-what the project declared with `set_default_bend(bend, domain=...)` for the port's
-domain, then for `"unspecified"`, else gdsfactory's rule (`bend_euler`, or a wire
-corner for an electrical profile); `straight` resolves to the project's
+the project's `DEFAULT_BEND` declaration first, then what `set_default_bend`
+declared for the port's domain, then for `"unspecified"`, else gdsfactory's rule
+(`bend_euler`, or a wire corner for an electrical profile); `straight` resolves to the project's
 `straight`, and
 `waypoints` is the polyline itself, as gdsfactory's is); `bend` also accepts a
 2-tuple `(left_bend, right_bend)` of specs or built components (inferred

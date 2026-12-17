@@ -35,6 +35,9 @@ The project's own resources are looked up without a registry:
   `cspdk.si220.layers` — else gdsfactory10's generic map;
 - its **cells and cross-sections** are its declarations in the store, filtered
   by its package;
+- its **routing bend** is the `DEFAULT_BEND` its package declares, looked up the
+  same way, so a project changes the bend its routers place without a call that
+  has to run before a build on the right thread;
 - its **stack, views and constants** are gdsfactory10's generic ones until a project
   declares its own.
 
@@ -67,6 +70,7 @@ __all__ = [
     "current_package",
     "current_pdk",
     "current_project",
+    "declared_bend",
     "enter",
     "enter_library",
     "gdsf_project",
@@ -739,9 +743,10 @@ def _process_entries(module_name: str, flavor: str) -> list[tuple[str, str]]:
     using several stores must not re-encode the whole process for each.
 
     The layer map, stack and views are the flavor's **own** declarations when it
-    has them, else gdsfactory10's generic ones; the constants, materials and routing
-    strategies are the generic PDK's (no project declares those as a structure
-    today).
+    has them, else gdsfactory10's generic ones; a declared `DEFAULT_BEND` is an entry
+    of its own, so editing it moves the process and rebuilds the cells a store
+    cached under the old one; the constants, materials and routing strategies are
+    the generic PDK's (no project declares those as a structure today).
     """
     import json
 
@@ -763,6 +768,9 @@ def _process_entries(module_name: str, flavor: str) -> list[tuple[str, str]]:
     views_value = views or generic.layer_views
     if views_value is not None:
         entries.append(("layer_views", encode(views_value)))
+    bend = _declared_bend_of(module_name)
+    if bend is not None:
+        entries.append(("routing_bend", encode(_bend_identity(bend))))
     for kind, value in (
         ("constants", generic.constants),
         ("routing_strategies", generic.routing_strategies),
@@ -1114,6 +1122,58 @@ def layers() -> _gdsf.LayerMap:
     if context is None:
         return _layers_of(gdsf_project())
     return _layers_of_flavor(context)
+
+
+#: The attribute a project binds to declare the bend its routers place.
+_BEND_ATTRIBUTE = "DEFAULT_BEND"
+
+
+def _declared_bend_of(module_name: str | None) -> object | None:
+    """The bend the package ancestry of `module_name` declares, or `None`."""
+    while module_name:
+        module = sys.modules.get(module_name)
+        declared = getattr(module, _BEND_ATTRIBUTE, None) if module else None
+        if declared is not None:
+            return declared
+        if "." not in module_name:
+            return None
+        module_name = module_name.rsplit(".", 1)[0]
+    return None
+
+
+def declared_bend() -> object | None:
+    """The bend the current build's project declares, or `None`.
+
+    A project declares it once, in its package - `DEFAULT_BEND = "bend_fixed"` in
+    `my_pdk/__init__.py`, or in any module of it that the package re-exports the
+    name from. The **nearest** module holding it up the declaring module's package
+    ancestry answers, so a flavor's own declaration (`cspdk.si220`) wins over its
+    project's (`cspdk`), exactly as the layer map and stack resolve: the
+    declaration belongs to the build's project and flavor, not to the process
+    that happened to import first.
+
+    Read on every call, so a build on any thread sees it - the value is the
+    project's, not a context the calling thread had to inherit.
+
+    Returns:
+        The declared bend (a cell factory, a name or spec, or a built cell), or
+        `None` when the project declares none.
+    """
+    return _declared_bend_of(current_module())
+
+
+def _bend_identity(bend: object) -> str:
+    """A declared bend as the store records it: what it is, not where it lives."""
+    import json
+
+    if isinstance(bend, str):
+        return f"name:{bend}"
+    if isinstance(bend, dict):
+        return "spec:" + json.dumps(bend, sort_keys=True, default=str)
+    factory = getattr(bend, "function_name", None)
+    if factory:
+        return f"factory:{factory}"
+    return f"cell:{getattr(bend, 'name', '')}"
 
 
 @functools.cache
