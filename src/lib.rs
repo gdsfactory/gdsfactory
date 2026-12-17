@@ -5701,7 +5701,7 @@ fn declared_current() -> Current {
     revisions.extend(declared.values().map(|meta| (meta.id, meta.code_hash)));
     let mut current = Current::declared(revisions);
     // Declarations not yet written still canonicalize their calls.
-    current.schemas = declared.clone();
+    current.schemas = std::sync::Arc::new(declared.clone());
     current
 }
 
@@ -6038,9 +6038,9 @@ impl Session {
         let id = definition_id(name);
         let mut own = (*current).clone();
         if current.revisions.get(&id) != Some(&CodeHash(code_hash)) {
-            own.revisions.insert(id, CodeHash(code_hash));
+            std::sync::Arc::make_mut(&mut own.revisions).insert(id, CodeHash(code_hash));
             if let Ok(meta) = Self::declared_meta(name, code_hash) {
-                own.schemas.insert(id, meta);
+                std::sync::Arc::make_mut(&mut own.schemas).insert(id, meta);
             }
         }
         // The context is the implicit argument of every call this session
@@ -6284,8 +6284,8 @@ impl Session {
         // What `declared_current` would rebuild, updated in place: rebuilding
         // it on every declaration is quadratic in the declarations.
         self.project.update_current(|current| {
-            current.revisions.insert(meta.id, meta.code_hash);
-            current.schemas.insert(meta.id, meta.clone());
+            std::sync::Arc::make_mut(&mut current.revisions).insert(meta.id, meta.code_hash);
+            std::sync::Arc::make_mut(&mut current.schemas).insert(meta.id, meta.clone());
         });
         let session = self.project.session().map_err(to_py)?;
         let held = session

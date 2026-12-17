@@ -915,7 +915,9 @@ stored artifact with an input this process did not declare is not current.
   (`Project::session_with`), so two closures made by one function — two
   revisions of one factory — are both usable at once. `Current` carries the
   declared schemas, so a declaration not yet written still canonicalizes its
-  calls. A wrapper from before a reload of its module is refused in Python
+  calls. The binding builds a call's session from a cheap clone of `Current`
+  (its `revisions` and `schemas` maps are shared behind `Arc`). A wrapper
+  from before a reload of its module is refused in Python
   (below), never resolved here.
 - `compact_to(destination)` writes a compacted copy of the store
   (`Project::compact_to`), after flushing what is pending.

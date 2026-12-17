@@ -76,7 +76,9 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   `Current { revisions, fallback_to_latest, schemas }` (`schemas`: declarations
   the caller holds, consulted before the store's revision rows when a
   fingerprint matches, so a declaration not yet written still canonicalizes
-  its calls): `Current::declared(revisions)` is
+  its calls; `revisions` and `schemas` are shared behind `Arc`, so cloning
+  `Current` for a per-call session copies handles and a mutation copies through
+  `Arc::make_mut` only while another holder exists): `Current::declared(revisions)` is
   exactly what a Python process declared (a factory it does not name resolves
   to no revision, so an artifact with that input is not current);
   `Current::over_latest(revisions)` is what a scan saw, over every other
