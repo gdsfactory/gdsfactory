@@ -49,6 +49,16 @@ def rotate(
     return [(x * cos - y * sin, x * sin + y * cos) for x, y in points]
 
 
+def require_bend_radius(radius: float | None) -> float:
+    """A profile constrains a bend's radius; it does not choose one."""
+    if radius is None:
+        raise ValueError(
+            "radius=None is not a bend radius; omit radius for the 10 um default "
+            "or pass an explicit radius in um"
+        )
+    return radius
+
+
 def bend_npoints(angle: float, radius: float) -> int:
     """gdsfactory9's default point count for a bend through `angle` degrees."""
     npoints = int(abs(angle) / 360 * radius / BEND_POINTS_DISTANCE / 2)

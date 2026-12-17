@@ -78,6 +78,6 @@ def via_chain(
         via_min_enclosure=via_min_enclosure,
         min_metal_spacing=min_metal_spacing,
         contact_offset=contact_offset,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
         rectangles="rectangles",
     )

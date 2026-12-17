@@ -138,7 +138,7 @@ params)`, `unknown_inputs(factory, params)` (the stored
   current fingerprint here, each once, so a caller can observe them from
   their source files), `lookup(build, factory, params)`,
   `stage(build, meta, params, output, consumed)`; the kind views
-  `cross_section(definition, params)`, `resolve_cross_section(reference)`,
+  `cross_section(definition, params)`,
   `cross_sections(definition)`, `materializer(name)`, `materializers()`; the
   realization views `realization(definition, key)`, `realizations(definition)`,
   `realized_interface(definition, params)`, `realized_cell(definition,
@@ -151,7 +151,8 @@ params)`, `unknown_inputs(factory, params)` (the stored
   Layout composition walks every edge of each net's stored graph, including
   junction-to-junction edges. Net ports must share one resolved cross-section,
   except that a net whose materializer is the built-in `gdsf.builtin.polygons`
-  reconciles a same-medium **width-only** change at the narrowest core
+  rejects conflicting known effective port domains in both preview and composition,
+  and reconciles a same-medium **width-only** change at the narrowest core
   (`gdsf_types::unify_route_profile`). A **declared**
   materializer validates its own ends at realization,
   so a net whose ports differ is not refused: its profile is the strict match,
@@ -163,7 +164,8 @@ params)`, `unknown_inputs(factory, params)` (the stored
   overlap at joins. Component materializations are keyed by `net:edge`.
   `route_materialization_request(module, net)` resolves an independent net's
   spines, unified profile, each edge's `ends` (`[from, to]`: an endpoint
-  port's own cross-section, or the unified profile's reference at a junction),
+  port's own cross-section, or the unified profile at a junction), endpoint
+  frames (pose including exact point and reflection, and effective domain),
   materializer config, units and consumed revisions. A host hands a declared
   materializer each edge's `ends` as its spine's `start`/`end`, so it can place
   a transition.
@@ -212,7 +214,12 @@ units.
   interface port (`spec.layout = Some(LayoutPortPlacement { position, angle })`) lands at its explicit position and outward orientation (and
   `module_port` resolves it as a route endpoint facing the opposite inward
   direction `(angle + 180°) % 360`, adopting its partner instance port's
-  cross-section when still on the zero-width placeholder); an unplaced
+  cross-section when explicitly inherited). Sources must agree on the value,
+  label, handedness and effective domain; different origins and disagreeing
+  info entries are dropped. Explicit factory bindings resolve to a realized
+  cross-section, literals require a matching grid. Terminal overrides apply
+  after resolution. Legacy type is metadata, not a physical routing constraint.
+  Missing and conflicting inherited values are routing errors. An unplaced
   (promoted) interface port is the first instance port on its net, placed where
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
   is omitted.
@@ -229,16 +236,22 @@ units.
   `add_polygon(layer, points)` (closed when it has at least three points);
   `add_path(layer, width, points)`. A layer is a `(layer, datatype)` pair.
 - **Ports:** a component has `Port`s only. `add_port(name, position, angle,
-  cross_section)` adds one; `extrude(path, cross_section, port_reference, ports,
+  cross_section)` adds one; `extrude(path, cross_section, endpoint_profiles, ports,
   extra_ports, simplify)` sweeps a profile with `gdsf_types::extrude`, adding its
-  geometry and core ports, each naming `port_reference`. `ports()`, `port(name)`,
+  geometry and core ports with their physical endpoint values. If a nonzero
+  band inset prevents the sweep, it returns `ComponentError::InvalidInset`
+  before changing the component. `ports()`, `port(name)`,
   and `port_specs()`, the definition interface derived from the ports (name and
   cross-section). A port carries `mirror`: the **start** port
   of an extrusion of a profile that is not symmetric about its core is `true`,
-  every other port `false`, by `CrossSection::is_asymmetric` (gdsfactory's own
-  predicate). `Placement::of_port` carries the bit and `connect_instance` keeps
-  the **destination** port's mirror while dropping the moving port's, which is
-  what kfactory #1101's `^ p.trans.mirror` does. `set_port_mirror(name, mirror)` is how an owner sets it
+  every other port `false`. A placed port transforms the exact point before
+  rounding and composes handedness by XOR with the reference reflection,
+  including circuit promotions and array elements. Initial handedness
+  follows `CrossSection::is_asymmetric` (gdsfactory's own
+  predicate). `Placement::of_port` carries the bit. A join keeps the
+  destination's reflection for asymmetric apertures and drops the moving
+  port's mirror. A symmetric destination has no preferred side: a reflected
+  bend does not reverse the turn of its successor by default. `set_port_mirror(name, mirror)` is how an owner sets it
   (`set_port_type`'s analogue; a port is a read-only view).
 
 - **Bounds:** `bbox()` is the union of the component's own shapes (a
@@ -363,16 +376,14 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
     so it is not a pure reflection away from the line;
   - `mirror_x_instance(id, x)` and `mirror_y_instance(id, y)`: pure reflections
     across the vertical line at `x` and the horizontal line at `y`;
-  - `connect_instance(id, port, other, options, profiles)`: the reference's port
+  - `connect_instance(id, port, other, options)`: the reference's port
     `port` onto the port `other`, facing it. Like kfactory's defaults
     (`use_mirror=False`, `use_angle=True`), it replaces the transform with
     `other · (R180 or M90) · port⁻¹`, keeping the reflection XORed with
     `options.mirror`. Unless `ConnectOptions` allows it, ports whose core
     group's widths or layers differ are refused (`ComponentError::Mismatch`);
-    port domains are not compared here. Identical
-    cross-section references are not compared; others are resolved with
-    `profiles`, and one that does not resolve is `UnknownProfile`. The core
-    group's `(layer, datatype, width)` bands come from
+    incompatible domains require the independent type override. No name
+    or artifact lookup is needed. The core group's `(layer, datatype, width)` bands come from
     `CrossSection::core_band_keys()`, the one compatibility rule route
     realization also uses; the
     schematic's **link** asks the weaker node identity, the core's `(layer,
@@ -384,7 +395,7 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
     `Y`: the bounds' midpoint, gdsfactory's `x` and `y`), is at `value`.
 
   Errors are `ComponentError`: `NoInstance`, `NoPort` (with the ports the
-  child has), `Mismatch`, `UnknownProfile`.
+  child has), `Mismatch`.
 - **`add_ports(ports, prefix, suffix)`**, gdsfactory's: a copy of each port,
   renamed `prefix + name + suffix`; and **`clear_ports()`**, gdsfactory's
   `component.ports.clear()`, which removes them all. A cleared port's links
@@ -454,6 +465,16 @@ the tombstone's reads raise `NoInstance`, with `instances()`, bounds and labels
   is not stored here: the binding views it from the artifact's canonical
   parameters.
 - **Reads:** `element_count()`, `dependency_keys()`, `units()`.
+- **Detaching:** `detached_copy()` clears the realization key, factory
+  reference and revision, retaining the displayed name and the source
+  artifact as a dependency. Placing an anonymous intermediate passes
+  its dependencies to the parent. Extracting layers and editing children
+  through copies likewise retain the inputs that supplied the geometry.
+  For a stored layout recording whose named instances match its placements,
+  detaching restores child references and links from the closed nets, so
+  edits are not hidden behind the stored circuit. Closed nets do not retain
+  pairwise route history: links track the positions at detachment. An
+  independent schematic with no such layout correspondence stays adopted.
 - **Storage:** `to_cell()` gives the stored `Cell`: elements in the order they
   were added, each placed reference written with its final transform (origin
   on the grid), the ports, and `bbox()`. `from_cell(cell)` gives a component
@@ -486,22 +507,23 @@ let two overlapping boundaries in one operand cancel each other. A union uses
 cancel an overlap, and folds the boundaries in a **balanced tree** of pairwise
 unions rather than one overlay over the whole set: a foundry layer can hold
 hundreds of overlapping, self-intersecting boundaries, and the single overlay
-blows up in memory while the fold does not. A polygon
-without a hole becomes one boundary; a polygon with a hole is triangulated
-(`earcutr`), so the pieces have no holes and survive another difference, and
-KLayout merges them back to the same region. `Component::elements()` reads a
+blows up in memory while the fold does not. A polygon is one boundary, including its
+interior contours. An island in an opening is a separate polygon. Overlays,
+offsets, glyphs, fill and comparison consume these contours directly.
+When a fractional owner settles, its rounded openings are unioned and
+subtracted from its own rounded exterior. A collapsed opening disappears,
+a shared edge becomes a notch, and a split creates siblings with the same
+metadata. Later placement handles follow their new element indices.
+A grid query performs this operation on a temporary view; it does not
+destroy the exact samples needed by a subsequent placement.
+`Component::elements()` reads a
 component's own shapes (no references), which is what an operand must be.
 
-The same machinery is exposed as a general **polygon algebra** for the viewer's
-3D layer stack: the `Ring` type
-(`Vec<[i32; 2]>` in database units), `Op { And, Or, Xor, Not }`, and
-`combine(a, b, op) -> Vec<Ring>`, `union_rings(rings)` and
-`buffer(rings, distance)` (`geo`'s `Buffer`; positive expands, negative shrinks,
-**rounded joins and caps**). Before offsetting, the buffer normalizes the
-input into real exterior and interior contours, so a zero-width hole bridge
-does not erode into a slit. Result holes use the usual bridged-ring encoding
-(with triangulation as a fallback), so they survive another operation and
-extrude as prisms. The buffer is also a component op over a layer:
+The component operations use `Contours` in database units. `polygons_on`
+collects local boundaries and stroked paths. `combine_polygons` unions
+each operand before applying the operation; `buffer_polygons` offsets
+material with miter joins, shrinking holes as exteriors grow. The legacy
+`Ring` functions project to single walks on demand. The buffer is also a component op over a layer:
 `boolean::buffer_layers(component, layers, outward, inward, replace)` rebakes
 (grown by `outward` then by `inward`, `replace` dropping the layer's old
 elements),
@@ -509,7 +531,7 @@ which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
 
 `gdsf_sdk::fill` is the **pattern generator**:
-`fill::region(component, layers) -> Vec<Ring>` builds a region from
+`fill::region(component, layers) -> Vec<Contours>` builds a region from
 `FillLayer { layer, keepout }` sources (each layer's boundaries buffered by its
 keepout, unioned), and `fill::fill(target, region, fill_cell, column_pitch,
 row_pitch) -> usize` places `fill_cell` as references anchored at `target`'s
@@ -518,9 +540,8 @@ box lies wholly inside `region`. The placement test is a **sweep over the
 region's boundary** — a row's valid x's are the region's cross-section at the
 box's mid-height, minus the x-intervals its crossing edges forbid, shifted by the
 box's width — so a fill is `O(rows × boundary edges)` however many cells it
-places, not a boolean per candidate, and it cancels the zero-width slits that
-bridge a hole to
-recover the true boundary. It only **adds** references to `target`: it
+places, not a boolean per candidate. It sweeps exterior and interior edges
+without synthetic bridge segments. It only **adds** references to `target`: it
 never removes a layer and never edits a child, so the region may be read
 recursively through a flattened copy.
 
@@ -605,10 +626,55 @@ cell artifact whose cell is missing is no hit. So a new revision leaves old
 artifacts in place but unserved, a revert serves them again, and a changed
 child invalidates every consumer whose inputs name it.
 
+`stage_with_inputs` also flattens the short factory name choices in
+`StageInputs.bindings` with those of consumed artifacts. When the host supplies
+`Current.factory_scope`, staged and stored candidates must still select every
+recorded target. `FactoryScope` combines live and stored declarations by
+qualified name. Cells, profiles, materializers and host models (optionally
+filtered by engine) use one selector: the longest shared dotted prefix with
+the current build origin, otherwise a unique project match, then a unique
+SDK match. A tie at the closest prefix remains ambiguous. A single-module
+project can name its module in pyproject even without a package directory.
+Replay uses today's build origin, not the origin that produced the candidate.
+An explicit PDK prefix instead restricts
+the candidates to that package and its submodules: one match wins, multiple
+matches are ambiguous. No match leaves the name bare for preset fallback.
+Replay compares the sorted matches within that same prefix, including
+an empty list or a caught ambiguity, not declarations from unrelated PDKs. A changed choice
+or newly ambiguous cell is a miss. A caught failed cell selection is
+reusable only while it still fails with exactly the same candidate list.
+A dotted lookup also rechecks the presence of the exact declaration,
+independently of any subsequent leaf selection. A session without the host namespace checks
+revisions and file inputs but does not infer which Python modules are live.
+
 **Staging**:
 `stage(build, meta, params, output, consumed)` builds the artifact for what the
 revision `meta` produced (`Output::Cell`, `CrossSection` or `Materializer`) and
 adds it to the `Build`, returning its id; a cell is renamed `<factory>$<id>`.
+### File-local structures
+
+The reader fingerprints and parses one buffer and verifies the physical
+grid before passing the library and fingerprint to
+`Component::from_imported_library`. The built-in
+`gdsf.builtin.import_cell(source, name)` identifies each structure by the
+BLAKE2b-64 fingerprint of that buffer (prefixed `geometry:` for reads
+without metadata) and its original name. Its decoder
+revision is present even in a strict declared session, its context is zero
+and it consumes the structures it places. Both references and arrays use
+the resulting `factory$key` names, so combining two files never resolves
+a child by an unqualified name from a different file.
+
+Read views share the source hierarchy in memory. The editable root can
+be placed as the original artifact only while its cell value is unchanged;
+a post-processed root follows ordinary anonymous addressing. Reading does
+not publish. `stage_imports` stages all structures in the file, children
+first, with their consumer. The consumer tracks the path and fingerprint;
+the imported artifacts themselves have no path input, so identical files
+at different paths can share them. This is separate from bulk `Project::import_gds`, which
+writes plain cells to the project.
+
+### Staging a build
+
 A `Build` (`new`, `is_empty`, `staged`, `get(id)`, `without(ids)` — the build
 less some staged artifacts) is one top-level call's
 unpublished output, children first, as `Staged { id, artifact, cell }` rows; it
@@ -618,15 +684,34 @@ build or the store, else `SdkError::ForeignReference`. To it the store adds
 what it sees in the result: each placed `Sref`/`Aref` target that is an
 artifact (staged or stored) — looking **through** a placed stored cell that is
 not an artifact (a route or imported cell), recursively, to the artifacts it
-places — and the artifact each port's cross-section and each reference
-parameter resolves to. Any placed target that is neither a known artifact
+places — and the artifacts that live reference parameters resolve to.
+The caller records consumption of live profiles at construction, including
+when only a port is added. A frozen profile, its label and its origin neither
+execute a recipe nor retain an artifact. This includes typed cell and cross-section references
+nested in sequence and map values: measuring a supplied part can affect the
+result even if the body neither calls its factory nor places the part.
+Any placed target that is neither a known artifact
 whose cell is held under that name (staged or stored) nor a stored cell — artifact-named (`<name>$<key>`, built against another store) or
 plain-named — is `ForeignReference`, so a result never publishes a dangling
 reference. A reference that
 resolves to no artifact (other than a built-in profile) adds its factory's
 current revision to the artifact's `extra` (sorted, deduplicated) instead.
 `inputs` is the revision itself plus `extra` plus every consumed artifact's
-inputs, sorted and deduplicated. `Transaction::publish` first checks, for each staged artifact in order, that
+inputs, sorted and deduplicated.
+
+`Session::stage_with_inputs` accepts `StageInputs { consumed, files, revisions, bindings }`.
+Revisions consumed without an artifact (e.g. when catching a factory error)
+also enter `extra`. `stage` supplies no direct file reads or extra revisions. Both flatten the file dependencies
+of all consumed artifacts, including hits already stored. A parent can
+therefore validate its inputs without re-entering its children. The resolver
+checks each file against its recorded content digest on staged and stored
+lookups, not by size or modification time. Changed, missing or unreadable
+files, non-regular files and failed reads invalidate that candidate. The
+requested path is re-opened (relative to the working directory for relative
+paths), so replacing a symlink does not pin its original target. The content
+that restores an earlier candidate can make it current again.
+
+`Transaction::publish` first checks, for each staged artifact in order, that
 everything it consumed and every cell it places is held in the transaction
 (earlier staged artifacts included), and that the artifacts its cell reaches
 through plain cells, derived again in the transaction, are all ones it
@@ -657,11 +742,12 @@ revisions, and every artifact whose factory is it or whose `inputs` name it
 (so nothing left consumes what went), with their cells, and every
 content-addressed plain cell (`is_content_addressed_cell`, a route cell) that
 placed one of them or such a cell (to a fixpoint), returning how many
-artifacts went. `content_address(cell)` is the FNV-1a of the cell's content as
-`same_content` compares it (name, timestamps, bounding box and resolved
-targets ignored, `-0.0` as `0.0`; elements, ports and `info` included), and
-`content_addressed_name(cell)` is
-`<name>@<16 hex of it>`; `is_content_addressed(name)` checks only the shape. `insert_cell` and
+artifacts went. `content_address(cell)` hashes physical content (ignoring
+name, timestamps, bounding box, resolved targets, port info and provenance;
+`-0.0` as `0.0`). `content_addressed_name(cell)` uses the same normalization
+but includes port metadata, as does `same_content`: an anonymous argument
+must not acquire another caller's history or classification. Its spelling
+is `<name>@<16 hex of the FNV-1a hash>`; `is_content_addressed(name)` checks only the shape. `insert_cell` and
 `save_cell` refuse any `<name>$<key>` cell name (`SdkError::ReservedCellName`),
 and `delete_cell` refuses one an artifact names, so an artifact's cell is
 written and removed only with its artifact. `save_cell`, `update_cell` and

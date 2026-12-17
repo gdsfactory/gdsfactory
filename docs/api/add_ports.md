@@ -58,7 +58,7 @@ add_ports_from_boxes(c, pin_layer=(1, 10), port_layer=(1, 0))
 def add_ports_from_labels(component: Component, port_width: float, port_layer: LayerSpec, xcenter: float | None = None, port_name_prefix: str | None = None, port_type: str = 'optical', get_name_from_label: bool = False, layer_label: LayerSpec | None = None, fail_on_duplicates: bool = False, port_orientation: AngleInDegrees = 0, guess_port_orientation: bool = True, port_filter_prefix: str | None = None, skip_duplicates: bool = False) -> Component
 ```
 
-*Source: [`python/gdsfactory/add_ports.py:934`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L934)*
+*Source: [`python/gdsfactory/add_ports.py:952`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/add_ports.py#L952)*
 
 Add a port at each label's position, as gdsfactory9's.
 
@@ -249,8 +249,8 @@ def add_ports_from_siepic_pins(component: Component, pin_layer: LayerSpec = 'POR
 Add a port at each SiEPIC pin path's center, as gdsfactory9's.
 
 Re-modeled: the pin paths come from the Rust `Component.paths()`, and the
-orientation is the path's direction in degrees (gdsfactory10 ports carry no
-`port_type`).
+orientation is the path's direction in degrees. The requested port
+type determines the port's domain.
 
 Args:
     component: component.

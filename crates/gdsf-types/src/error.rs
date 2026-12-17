@@ -5,6 +5,10 @@ use gdsii::parser::ParseError;
 /// Errors that can occur while turning GDSII bytes into a [`crate::Library`].
 #[derive(Debug, thiserror::Error)]
 pub enum IngestError {
+    #[error("cell {0:?}, port {1}: invalid or missing physical profile or port metadata")]
+    InvalidPort(String, u32),
+    #[error("cell {0:?}: malformed port metadata")]
+    InvalidPortMetadata(String),
     /// The underlying record parser failed.
     #[error(transparent)]
     Parse(#[from] ParseError),

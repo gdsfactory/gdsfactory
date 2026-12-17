@@ -57,7 +57,7 @@ def transformer_concentric_secondary(
         layer_jumper=layer_jumper,
         via_size=via_size,
         via=via,
-        rectangle="rectangle",
+        rectangle=gf.c.rectangle,
     )
 
 

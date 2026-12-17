@@ -60,6 +60,13 @@ pub fn to_python(
     // Every referenced factory, including nested cell/cross-section parameters,
     // so the file imports exactly the attributes it calls.
     let mut factories: BTreeSet<String> = BTreeSet::new();
+    for terminal in &circuit.interface {
+        if let gdsf_types::PortBinding::Explicit(gdsf_types::CrossSectionSpec::Factory(r)) =
+            &terminal.cross_section
+        {
+            collect_factories_reference(r, &mut factories);
+        }
+    }
     for instance in &circuit.instances {
         if module_of(&instance.definition).is_some() {
             factories.insert(instance.definition.clone());
@@ -71,11 +78,6 @@ pub fn to_python(
     for graph in circuit.layout.networks.values() {
         if let Some(materializer) = &graph.materializer {
             collect_factories_config(materializer, &mut factories);
-        }
-    }
-    for spec in &circuit.interface {
-        if spec.layout.is_some() {
-            collect_factories_reference(&spec.cross_section, &mut factories);
         }
     }
 
@@ -109,7 +111,7 @@ pub fn to_python(
     let mut interface_partner: BTreeMap<String, (String, String)> = BTreeMap::new();
     for spec in &circuit.interface {
         for wire in gdsf_types::wires(&spec.name) {
-            match partner_of(&expanded_nets, &wire) {
+            match partner_of(&expanded_nets, &wire, &spec.cross_section) {
                 Some((instance, port)) => {
                     interface_partner.insert(wire, (instance, port));
                 }
@@ -187,6 +189,29 @@ pub fn to_python(
 
     for spec in &circuit.interface {
         for wire in gdsf_types::wires(&spec.name) {
+            let explicit = match &spec.cross_section {
+                gdsf_types::PortBinding::Explicit(xs) => {
+                    Some(reference_call(&xs.reference(), 8, &aliases, dbu_per_um))
+                }
+                _ => None,
+            };
+            let mut overrides = Vec::new();
+            if let Some(domain) = spec.attributes.domain {
+                overrides.push(("domain".to_owned(), py_str(domain.name())));
+            }
+            if let Some(mirror) = spec.attributes.mirror {
+                overrides.push((
+                    "mirror".to_owned(),
+                    if mirror { "True" } else { "False" }.to_owned(),
+                ));
+            }
+            if !spec.attributes.info.is_empty() {
+                let port = serde_json::to_value(spec).expect("validated circuit terminal");
+                overrides.push(("info".to_owned(), json_literal(&port["info"])));
+                if let Some(kind) = port["info"]["port_type"].as_str() {
+                    overrides.push(("port_type".to_owned(), py_str(kind)));
+                }
+            }
             if let Some(layout_pos) = spec.layout {
                 let mut args = vec![
                     (
@@ -199,38 +224,25 @@ pub fn to_python(
                     ),
                     ("orientation".to_owned(), fmt_f64(layout_pos.angle)),
                 ];
-                if spec.cross_section == Reference::builtin(1, 0, 0) {
-                    if let Some((instance, port)) = interface_partner.get(&wire) {
-                        if placed.contains(instance) {
-                            let var = &vars[instance];
-                            args.push((
-                                "cross_section".to_owned(),
-                                format!("{var}[{}].cross_section", py_str(port)),
-                            ));
-                        }
+                if let Some(xs) = explicit {
+                    args.push(("cross_section".into(), xs));
+                } else if let Some((instance, port)) = interface_partner
+                    .get(&wire)
+                    .filter(|(instance, _)| placed.contains(instance))
+                {
+                    let source = format!("{}[{}]", vars[instance], py_str(port));
+                    args.push(("cross_section".into(), format!("{source}.cross_section")));
+                    if spec.attributes.domain.is_none() {
+                        args.push(("domain".into(), format!("{source}.domain")));
                     }
-                } else if spec.cross_section.definition == BUILTIN_CROSS_SECTION {
-                    if let (
-                        Some(ParamValue::Int(layer)),
-                        Some(ParamValue::Int(datatype)),
-                        Some(ParamValue::Int(width)),
-                    ) = (
-                        spec.cross_section.params.get("layer"),
-                        spec.cross_section.params.get("datatype"),
-                        spec.cross_section.params.get("width"),
-                    ) {
-                        args.push((
-                            "width".to_owned(),
-                            fmt_f64(microns(*width as i32, dbu_per_um)),
-                        ));
-                        args.push(("layer".to_owned(), format!("({layer}, {datatype})")));
+                    if spec.attributes.mirror.is_none() {
+                        args.push(("mirror".into(), format!("{source}.mirror")));
                     }
-                } else {
-                    args.push((
-                        "cross_section".to_owned(),
-                        reference_call(&spec.cross_section, 8, &aliases, dbu_per_um),
-                    ));
+                    if spec.attributes.info.is_empty() {
+                        args.push(("info".into(), format!("dict({source}.info)")));
+                    }
                 }
+                args.extend(overrides);
                 body.push_str(&format!(
                     "\n    component.add_port(\n        {},\n{}    )\n",
                     py_str(&wire),
@@ -245,8 +257,15 @@ pub fn to_python(
                 continue;
             }
             let var = &vars[instance];
+            if let Some(xs) = explicit {
+                overrides.push(("cross_section".into(), xs));
+            }
+            let suffix = overrides
+                .into_iter()
+                .map(|(k, v)| format!(", {k}={v}"))
+                .collect::<String>();
             body.push_str(&format!(
-                "\n    component.add_port({}, port={var}[{}])\n",
+                "\n    component.add_port({}, port={var}[{}]{suffix})\n",
                 py_str(&wire),
                 py_str(port)
             ));
@@ -429,7 +448,11 @@ pub fn to_python(
 
 /// The instance port an interface port lands on, if any
 /// (`interface:port` is one net with one instance port).
-fn partner_of(nets: &[gdsf_types::ModuleNet], name: &str) -> Option<(String, String)> {
+fn partner_of(
+    nets: &[gdsf_types::ModuleNet],
+    name: &str,
+    binding: &gdsf_types::PortBinding,
+) -> Option<(String, String)> {
     for net in nets {
         let has_interface = net
             .terminals
@@ -440,7 +463,9 @@ fn partner_of(nets: &[gdsf_types::ModuleNet], name: &str) -> Option<(String, Str
         }
         for terminal in &net.terminals {
             if let Terminal::Port { instance, port } = terminal {
-                return Some((instance.clone(), port.clone()));
+                if binding.accepts_source(instance, port) {
+                    return Some((instance.clone(), port.clone()));
+                }
             }
         }
     }
@@ -562,6 +587,16 @@ fn reference_call(
     aliases: &BTreeMap<String, String>,
     dbu_per_um: f64,
 ) -> String {
+    if matches!(
+        gdsf_types::CrossSectionSpec::from_reference(reference),
+        gdsf_types::CrossSectionSpec::Literal { .. }
+    ) {
+        // Reuse the authored representation, including grid, tolerances and
+        // history. Rebuilding from micron widths loses those distinctions.
+        let parameter = gdsf_types::CircuitParam(ParamValue::CrossSection(reference.clone()));
+        let value = serde_json::to_value(parameter).expect("validated literal");
+        return format!("gf.get_cross_section({})", json_literal(&value));
+    }
     if reference.definition == gdsf_types::BUILTIN_INLINE_CROSS_SECTION {
         if let Some(profile) = gdsf_types::builtin_profile(reference) {
             return inline_cross_section_call(&profile, indent, dbu_per_um);
@@ -691,6 +726,27 @@ fn render_kwargs(kwargs: &[(String, String)], indent: usize) -> String {
         .iter()
         .map(|(key, value)| format!("{}{key}={value},\n", " ".repeat(indent)))
         .collect()
+}
+
+fn json_literal(value: &serde_json::Value) -> String {
+    use serde_json::Value;
+    match value {
+        Value::Null => "None".to_owned(),
+        Value::Bool(v) => if *v { "True" } else { "False" }.to_owned(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => py_str(s),
+        Value::Array(xs) => format!(
+            "[{}]",
+            xs.iter().map(json_literal).collect::<Vec<_>>().join(", ")
+        ),
+        Value::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(k, v)| format!("{}: {}", py_str(k), json_literal(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
 }
 
 /// A typed parameter value as a Python literal.
