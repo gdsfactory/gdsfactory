@@ -70,13 +70,25 @@ fn write_no_data(
     write_record_header(sink, record_type, DataType::NoData, 0)
 }
 
+macro_rules! write_fixed {
+    ($sink:expr, $record_type:expr, $data_type:expr, $length:expr, $($byte:expr),+) => {
+        $sink.write_all(&[
+            0,
+            $length,
+            $record_type as u8,
+            $data_type as u8,
+            $($byte),+
+        ])?;
+    };
+}
+
 fn write_i16(
     sink: &mut impl Write,
     record_type: RecordType,
     value: i16,
 ) -> Result<(), WriteError> {
-    write_record_header(sink, record_type, DataType::TwoByteSignedInt, 2)?;
-    sink.write_all(&value.to_be_bytes())?;
+    let [hi, lo] = value.to_be_bytes();
+    write_fixed!(sink, record_type, DataType::TwoByteSignedInt, 6, hi, lo);
     Ok(())
 }
 
@@ -85,8 +97,8 @@ fn write_i32(
     record_type: RecordType,
     value: i32,
 ) -> Result<(), WriteError> {
-    write_record_header(sink, record_type, DataType::FourByteSignedInt, 4)?;
-    sink.write_all(&value.to_be_bytes())?;
+    let [a, b, c, d] = value.to_be_bytes();
+    write_fixed!(sink, record_type, DataType::FourByteSignedInt, 8, a, b, c, d);
     Ok(())
 }
 
@@ -95,8 +107,8 @@ fn write_u16(
     record_type: RecordType,
     value: u16,
 ) -> Result<(), WriteError> {
-    write_record_header(sink, record_type, DataType::BitArray, 2)?;
-    sink.write_all(&value.to_be_bytes())?;
+    let [hi, lo] = value.to_be_bytes();
+    write_fixed!(sink, record_type, DataType::BitArray, 6, hi, lo);
     Ok(())
 }
 
