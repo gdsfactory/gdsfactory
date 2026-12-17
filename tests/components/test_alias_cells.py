@@ -23,7 +23,10 @@ ALIASES = {
 
 def _drawn(
     c: gf.Component,
-) -> tuple[dict[tuple[int, int], list[tuple[tuple[float, float], ...]]], list[object]]:
+) -> tuple[
+    dict[tuple[int, int], list[tuple[tuple[float, float], ...]]],
+    list[tuple[str, tuple[float, ...], float, float]],
+]:
     polygons = {
         layer: sorted(tuple(map(tuple, points)) for points in shapes)
         for layer, shapes in c.get_polygons_points(by="tuple").items()
