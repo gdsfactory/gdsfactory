@@ -34,6 +34,14 @@ pub struct BusRange {
     pub last: u32,
 }
 
+fn wire_name(base: &str, index: usize) -> String {
+    use std::fmt::Write as _;
+    let digits = index.max(1).ilog10() as usize + 1;
+    let mut out = String::with_capacity(base.len() + 2 + digits);
+    write!(&mut out, "{base}[{index}]").unwrap();
+    out
+}
+
 impl BusRange {
     /// Parses `base[A:B]`, or returns `None` for a scalar or malformed name.
     #[must_use]
@@ -101,7 +109,7 @@ impl BusRange {
     /// The wire names (`base[i]`), in the declared order.
     pub fn wires(&self) -> impl Iterator<Item = String> + '_ {
         self.indices()
-            .map(move |index| format!("{}[{index}]", self.base))
+            .map(move |index| wire_name(&self.base, index as usize))
     }
 }
 
@@ -338,7 +346,7 @@ pub fn net_wire_names(name: &str, width: usize) -> Vec<String> {
     match BusRange::parse(name) {
         Some(bus) => bus.wires().collect(),
         None if width == 1 => vec![name.to_owned()],
-        None => (0..width).map(|wire| format!("{name}[{wire}]")).collect(),
+        None => (0..width).map(|wire| wire_name(name, wire)).collect(),
     }
 }
 
