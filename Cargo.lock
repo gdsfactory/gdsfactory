@@ -882,6 +882,7 @@ dependencies = [
  "gdsf-scene",
  "gdsf-schematic-adapters",
  "gdsf-types",
+ "gdsf-units",
  "heed",
  "serde",
  "serde_json",
@@ -907,6 +908,13 @@ dependencies = [
  "serde_json",
  "thiserror",
  "usvg",
+]
+
+[[package]]
+name = "gdsf-units"
+version = "0.0.0"
+dependencies = [
+ "thiserror",
 ]
 
 [[package]]

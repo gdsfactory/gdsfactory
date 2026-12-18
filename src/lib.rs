@@ -9018,6 +9018,7 @@ fn load_circuit(root: &str, name: &str) -> PyResult<CircuitFile> {
 mod current;
 mod stack;
 mod tech;
+mod validation;
 mod views;
 
 /// Under Pyodide, the page's shared store tables as this extension's table
@@ -9904,6 +9905,8 @@ mod _gdsf {
     use super::text_freetype;
     #[pymodule_export]
     use super::validate_layout_vs_symbol_port_order;
+    #[pymodule_export]
+    use super::validation::ScalarAnnotation;
     #[pymodule_export]
     use super::write_gds;
     #[pymodule_export]

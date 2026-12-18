@@ -49,6 +49,7 @@ from . import _fingerprints as _fingerprints
 from . import _gdsf as _gdsf
 from . import _model as _model
 from ._model import model, models
+from ._validate import validate
 from ._gdsf import (
     builtin_cross_section as _builtin_cross_section,  # noqa: F401
     Component,
@@ -391,6 +392,7 @@ __all__ = [
     "get_kfnetlist",
     "get_dschematic",
     "read_circuit",
+    "validate",
     "validate_layout_vs_symbol_port_order",
     "rect",
     "qr_matrix",

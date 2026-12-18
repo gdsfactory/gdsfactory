@@ -48,6 +48,7 @@ from gdsfactory._session import (
     _relative_source,
     _store,
 )
+from gdsfactory._validate import _compile_checks
 
 
 def _completed_cell(name: str, built: bool) -> None:
@@ -309,6 +310,7 @@ def cell(
     signature = _factory_signature(func, name)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
+    check = _compile_checks(signature, name, factory=True)
     param_specs = _param_specs(signature)
     try:
         source_line = _source_line(func)
@@ -360,6 +362,8 @@ def cell(
                 if isinstance(value, (list, tuple, dict)):
                     _check_sequence_units(value, recursive=True)
                 bound.arguments[parameter] = _rehydrate(value)
+            if check is not None:
+                check(bound.arguments)
             _canonical_arguments(bound, param_specs)
             _refuse_stale_arguments(bound, name)
             params, sources = _call_params(bound)

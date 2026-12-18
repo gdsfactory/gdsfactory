@@ -1,0 +1,9 @@
+[package]
+name = "gdsf-units"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+thiserror = "2"
