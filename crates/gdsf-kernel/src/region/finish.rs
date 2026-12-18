@@ -167,46 +167,74 @@ fn is_hv(a: Vec2, b: Vec2) -> bool {
 }
 
 fn smooth_points(points: &[Vec2], d: f64, keep_hv: bool) -> Vec<Vec2> {
-    let mut points: Vec<Vec2> = points.to_vec();
+    // Work with the original vertex index cycle so a removal is only accepted
+    // when every original vertex in the merged span stays within d of the new
+    // chord. This guarantees the final contour deviation is bounded by d.
+    let mut ring: Vec<usize> = (0..points.len()).collect();
+    // Deduplicate consecutive vertices first.
+    let mut deduped: Vec<usize> = Vec::with_capacity(ring.len());
+    for &index in &ring {
+        if deduped
+            .last()
+            .map(|&last| points[last] != points[index])
+            .unwrap_or(true)
+        {
+            deduped.push(index);
+        }
+    }
+    while deduped.len() > 1 && points[deduped[0]] == points[*deduped.last().unwrap()] {
+        deduped.pop();
+    }
+    ring = deduped;
+    if ring.len() <= 4 {
+        return ring.into_iter().map(|index| points[index]).collect();
+    }
+    let count_original = points.len();
     loop {
-        // dedup
-        let mut deduped: Vec<Vec2> = Vec::with_capacity(points.len());
-        for &point in &points {
-            if deduped.last() != Some(&point) {
-                deduped.push(point);
-            }
-        }
-        while deduped.len() > 1 && deduped.first() == deduped.last() {
-            deduped.pop();
-        }
-        points = deduped;
-        if points.len() <= 4 {
+        if ring.len() <= 4 {
             break;
         }
-        let count = points.len();
+        let count = ring.len();
         let mut best: Option<(f64, usize)> = None;
-        for i in 0..count {
-            let prev = points[(i + count - 1) % count];
-            let curr = points[i];
-            let next = points[(i + 1) % count];
+        for position in 0..count {
+            let prev_index = ring[(position + count - 1) % count];
+            let curr_index = ring[position];
+            let next_index = ring[(position + 1) % count];
+            let prev = points[prev_index];
+            let curr = points[curr_index];
+            let next = points[next_index];
             if keep_hv && (is_hv(prev, curr) || is_hv(curr, next)) {
                 continue;
             }
             let deviation = distance_to_segment(curr, prev, next);
-            if deviation <= d {
-                if best.map_or(true, |(best_dev, _)| deviation < best_dev) {
-                    best = Some((deviation, i));
+            if deviation > d {
+                continue;
+            }
+            // Check every original vertex between prev and next (cyclic).
+            let mut index = prev_index;
+            let mut span_ok = true;
+            while index != next_index {
+                index = (index + 1) % count_original;
+                if index == next_index {
+                    break;
                 }
+                if distance_to_segment(points[index], prev, next) > d + 1e-9 {
+                    span_ok = false;
+                    break;
+                }
+            }
+            if span_ok && best.map_or(true, |(best_dev, _)| deviation < best_dev) {
+                best = Some((deviation, position));
             }
         }
         match best {
-            Some((_, index)) => {
-                points.remove(index);
+            Some((_, position)) => {
+                ring.remove(position);
             }
             None => break,
         }
     }
-    points
+    ring.into_iter().map(|index| points[index]).collect()
 }
 
 impl Region {

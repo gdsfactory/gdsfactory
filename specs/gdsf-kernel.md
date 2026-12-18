@@ -214,9 +214,9 @@ arrangements (to improve).
 circumscribed tangent-line corner approximation, including the per-corner
 point count `round(n * angle / 360)` and the minimum of two points) and
 `smooth`/`smoothed` (vertex simplification with deviation tolerance `d`;
-vertex choice among equivalent simplifications can differ from KLayout, and
-the current greedy pass does not yet guarantee a global Hausdorff bound — to
-improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
+every removed span is checked so all original vertices stay within `d` of
+the simplified contour, while the choice among equivalent simplifications can
+still differ from KLayout on some contours — to improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
 pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
 (horizontal slabs), `delaunay` (Lawson edge-flipped triangulation of the
 resolved polygons; Chew refinement is not implemented yet — to improve),
@@ -231,7 +231,8 @@ currently follows the OGC separate-component behaviour (to improve).
 
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
-rotation/displacement with DBU rounding), `scaled_and_snapped`,
+rotation/displacement with DBU rounding), `transformed_matrix2`/`transformed_matrix3`
+(`IMatrix2d`/`IMatrix3d` integer affine/homogeneous transforms), `scaled_and_snapped`,
 `is_box`, `swap`, `perimeter_in` and the `area_in` rectangle restriction.
 `region::minkowski` adds `minkowski_edge`, `minkowski_polygon`,
 `minkowski_box` and `minkowski_trace` (an open polyline; the sum distributes

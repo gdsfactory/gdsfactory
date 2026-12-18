@@ -176,7 +176,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `sized` | partial | Same as `size` (to improve). |
 | `sized_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
 | `sized_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
-| `smooth` | partial | Greedy vertex simplification satisfies per-step tolerance; vertex choice and global Hausdorff guarantee differ from KLayout on some contours (to improve). |
+| `smooth` | partial | Span-checked simplification stays within deviation `d`; vertex choice can differ from KLayout on some contours (to improve). |
 | `smoothed` | partial | Same as `smooth` (to improve). |
 | `snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `snapped` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -230,7 +230,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 ## Known remaining gaps (to improve)
 
 - `size`/`sized_xy` non-45° slope rounding and anisotropic diagonal corners (1 DBU differences in the differential harness).
-- `smooth` vertex selection/global guarantee and `strange_polygon_check` invalid-polygon markers.
+- `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`) and `strange_polygon_check` invalid-polygon markers.
 - DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.

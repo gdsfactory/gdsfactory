@@ -1325,6 +1325,47 @@ impl Region {
         result
     }
 
+    /// Applies a 2x2 integer matrix: `x' = m11*x + m12*y`,
+    /// `y' = m21*x + m22*y`.
+    pub fn transformed_matrix2(&self, m11: f64, m12: f64, m21: f64, m22: f64) -> Self {
+        let mut result = self.clone();
+        for polygon in &mut result.polygons {
+            *polygon = transform_points(polygon, |point| {
+                let x = m11 * point.x as f64 + m12 * point.y as f64;
+                let y = m21 * point.x as f64 + m22 * point.y as f64;
+                let round_half =
+                    |value: f64| -> Scalar { (value + value.signum() * 1e-9).round() as Scalar };
+                Vec2::new(round_half(x), round_half(y))
+            });
+        }
+        result.invalidate();
+        result
+    }
+
+    /// Applies a 3x3 homogeneous integer matrix in row-major order.
+    pub fn transformed_matrix3(&self, matrix: [f64; 9]) -> Self {
+        let mut result = self.clone();
+        for polygon in &mut result.polygons {
+            *polygon = transform_points(polygon, |point| {
+                let x = point.x as f64;
+                let y = point.y as f64;
+                let rx = matrix[0] * x + matrix[1] * y + matrix[2];
+                let ry = matrix[3] * x + matrix[4] * y + matrix[5];
+                let rw = matrix[6] * x + matrix[7] * y + matrix[8];
+                let (nx, ny) = if rw == 0.0 {
+                    (x, y)
+                } else {
+                    (rx / rw, ry / rw)
+                };
+                let round_half =
+                    |value: f64| -> Scalar { (value + value.signum() * 1e-9).round() as Scalar };
+                Vec2::new(round_half(nx), round_half(ny))
+            });
+        }
+        result.invalidate();
+        result
+    }
+
     /// Scales by `(mx/dx, my/dy)` and snaps to `(gx, gy)`. A zero grid snaps
     /// to a grid of 1.
     pub fn scaled_and_snapped(

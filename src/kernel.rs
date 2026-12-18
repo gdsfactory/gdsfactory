@@ -861,6 +861,202 @@ fn region_gds(region: &ModelRegion) -> Vec<u8> {
     out
 }
 
+/// A 2x2 integer matrix transformation.
+#[pyclass(
+    name = "IMatrix2d",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PyMatrix2d {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+}
+
+#[pymethods]
+impl PyMatrix2d {
+    #[new]
+    #[pyo3(signature = (*args))]
+    fn new(args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            0 => Ok(Self {
+                a: 1.0,
+                b: 0.0,
+                c: 0.0,
+                d: 1.0,
+            }),
+            4 => Ok(Self {
+                a: args.get_item(0)?.extract::<f64>()?,
+                b: args.get_item(1)?.extract::<f64>()?,
+                c: args.get_item(2)?.extract::<f64>()?,
+                d: args.get_item(3)?.extract::<f64>()?,
+            }),
+            _ => Err(PyValueError::new_err(
+                "IMatrix2d requires () or (m11, m12, m21, m22)",
+            )),
+        }
+    }
+    #[getter]
+    fn m11(&self) -> f64 {
+        self.a
+    }
+    #[getter]
+    fn m12(&self) -> f64 {
+        self.b
+    }
+    #[getter]
+    fn m21(&self) -> f64 {
+        self.c
+    }
+    #[getter]
+    fn m22(&self) -> f64 {
+        self.d
+    }
+    fn m(&self, row: usize, column: usize) -> f64 {
+        match (row, column) {
+            (0, 0) => self.a,
+            (0, 1) => self.b,
+            (1, 0) => self.c,
+            (1, 1) => self.d,
+            _ => 0.0,
+        }
+    }
+    fn trans(&self, value: (f64, f64)) -> (f64, f64) {
+        (
+            self.a * value.0 + self.b * value.1,
+            self.c * value.0 + self.d * value.1,
+        )
+    }
+    fn dup(&self) -> Self {
+        *self
+    }
+    fn assign(&mut self, other: &PyMatrix2d) {
+        *self = *other;
+    }
+    fn to_s(&self) -> String {
+        format!("({},{}) ({},{})", self.a, self.b, self.c, self.d)
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
+/// A 3x3 homogeneous integer matrix transformation.
+#[pyclass(
+    name = "IMatrix3d",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PyMatrix3d {
+    m: [f64; 9],
+}
+
+#[pymethods]
+impl PyMatrix3d {
+    #[new]
+    #[pyo3(signature = (*args))]
+    fn new(args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let mut m = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        match args.len() {
+            0 => {}
+            4 => {
+                m = [
+                    args.get_item(0)?.extract::<f64>()?,
+                    args.get_item(1)?.extract::<f64>()?,
+                    0.0,
+                    args.get_item(2)?.extract::<f64>()?,
+                    args.get_item(3)?.extract::<f64>()?,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ];
+            }
+            6 => {
+                m = [
+                    args.get_item(0)?.extract::<f64>()?,
+                    args.get_item(1)?.extract::<f64>()?,
+                    args.get_item(4)?.extract::<f64>()?,
+                    args.get_item(2)?.extract::<f64>()?,
+                    args.get_item(3)?.extract::<f64>()?,
+                    args.get_item(5)?.extract::<f64>()?,
+                    0.0,
+                    0.0,
+                    1.0,
+                ];
+            }
+            9 => {
+                for i in 0..9 {
+                    m[i] = args.get_item(i)?.extract::<f64>()?;
+                }
+            }
+            _ => {
+                return Err(PyValueError::new_err(
+                    "IMatrix3d requires 0, 4, 6 or 9 coefficients",
+                ))
+            }
+        }
+        Ok(Self { m })
+    }
+    fn m(&self, row: usize, column: usize) -> f64 {
+        if row < 3 && column < 3 {
+            self.m[row * 3 + column]
+        } else {
+            0.0
+        }
+    }
+    #[getter]
+    fn m11(&self) -> f64 {
+        self.m[0]
+    }
+    #[getter]
+    fn m12(&self) -> f64 {
+        self.m[1]
+    }
+    #[getter]
+    fn m21(&self) -> f64 {
+        self.m[3]
+    }
+    #[getter]
+    fn m22(&self) -> f64 {
+        self.m[4]
+    }
+    fn trans(&self, value: (f64, f64)) -> PyResult<(f64, f64)> {
+        let x = self.m[0] * value.0 + self.m[1] * value.1 + self.m[2];
+        let y = self.m[3] * value.0 + self.m[4] * value.1 + self.m[5];
+        let w = self.m[6] * value.0 + self.m[7] * value.1 + self.m[8];
+        if w == 0.0 {
+            return Err(PyValueError::new_err("singular perspective matrix"));
+        }
+        Ok((x / w, y / w))
+    }
+    fn dup(&self) -> Self {
+        *self
+    }
+    fn to_s(&self) -> String {
+        format!(
+            "({},{},{}) ({},{},{}) ({},{},{})",
+            self.m[0],
+            self.m[1],
+            self.m[2],
+            self.m[3],
+            self.m[4],
+            self.m[5],
+            self.m[6],
+            self.m[7],
+            self.m[8]
+        )
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
 /// A directed segment between two integer points.
 #[pyclass(name = "Edge", module = "gdsfactory._gdsf.kernel", eq, from_py_object)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -2777,9 +2973,15 @@ impl PyRegion {
                 trans.dx,
                 trans.dy,
             )))
+        } else if let Ok(matrix) = transform.extract::<PyRef<'_, PyMatrix2d>>() {
+            Ok(Self(self.0.transformed_matrix2(
+                matrix.a, matrix.b, matrix.c, matrix.d,
+            )))
+        } else if let Ok(matrix) = transform.extract::<PyRef<'_, PyMatrix3d>>() {
+            Ok(Self(self.0.transformed_matrix3(matrix.m)))
         } else {
             Err(PyValueError::new_err(
-                "transform must be a Trans or ICplxTrans",
+                "transform must be a Trans, ICplxTrans, IMatrix2d or IMatrix3d",
             ))
         }
     }
@@ -2797,9 +2999,15 @@ impl PyRegion {
             slf.0 =
                 slf.0
                     .transformed_cplx(trans.mag, trans.angle, trans.mirror, trans.dx, trans.dy);
+        } else if let Ok(matrix) = transform.extract::<PyRef<'_, PyMatrix2d>>() {
+            slf.0 = slf
+                .0
+                .transformed_matrix2(matrix.a, matrix.b, matrix.c, matrix.d);
+        } else if let Ok(matrix) = transform.extract::<PyRef<'_, PyMatrix3d>>() {
+            slf.0 = slf.0.transformed_matrix3(matrix.m);
         } else {
             return Err(PyValueError::new_err(
-                "transform must be a Trans or ICplxTrans",
+                "transform must be a Trans, ICplxTrans, IMatrix2d or IMatrix3d",
             ));
         }
         Ok(slf)
