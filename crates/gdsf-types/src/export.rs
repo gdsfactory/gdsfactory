@@ -547,7 +547,7 @@ fn fast_boundary(element: &Element, max_points: usize) -> Option<&Boundary> {
 
 fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
     let xy = b.geometry.exterior().xy;
-    let length = u16::try_from(4 + xy.len() * 4).expect("bounded boundary XY record");
+    let length = (4 + xy.len() * 4) as u16;
     let [x0, x1] = length.to_be_bytes();
     let [l0, l1] = b.layer.to_be_bytes();
     let [d0, d1] = b.datatype.to_be_bytes();
@@ -609,6 +609,11 @@ impl ElementChunk<'_> {
             }
             return Ok(bytes);
         }
+        self.write_general(max_points, capacity)
+    }
+
+    #[inline(never)]
+    fn write_general(&self, max_points: usize, capacity: usize) -> Result<Vec<u8>, GdsWriteError> {
         // 64 bytes covers a five-point boundary record and its properties.
         let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
         if self.first {
