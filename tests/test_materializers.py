@@ -470,6 +470,34 @@ def test_spine_resolves_string_cross_section_and_rejects_invalid_ends() -> None:
         Spine([(0.0, 0.0), (10.0, 0.0)], 123, 123)
 
 
+def test_spine_points_cannot_move_after_the_endpoint_check() -> None:
+    """A spine owns a read-only copy of its points: neither the caller's array
+    nor `spine.points` can move an endpoint away from its port after
+    construction checked them."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    points = np.array([[0.0, 0.0], [50.0, 0.0], [50.0, 40.0]])
+    spine = Spine(points, xs, xs)
+
+    points[0] = (5.0, 5.0)
+    assert spine.points[0].tolist() == [0.0, 0.0]
+    assert not np.shares_memory(spine.points, points)
+
+    with pytest.raises(ValueError, match="read-only"):
+        spine.points[0] = (5.0, 5.0)
+    assert tuple(spine.start.center) == (0.0, 0.0)
+
+    # A placed route keeps its own copy too, apart from the spine it covers.
+    component = gf.Component("read_only_route")
+    port1 = gf.Port("a", center=(0, 0), orientation=180, cross_section=xs)
+    port2 = gf.Port("b", center=(60, 40), orientation=0, cross_section=xs)
+    route = gf.routing.route_single(component, port1, port2, cross_section=xs)
+    with pytest.raises(ValueError, match="read-only"):
+        route.points[0] = (5.0, 5.0)
+    with pytest.raises(ValueError, match="read-only"):
+        route.backbone[0] = (5.0, 5.0)
+
+
 def test_free_port_preserves_anonymous_cross_section_and_off_grid_center() -> None:
     """A bare `gf.Port` preserves anonymous multi-band cross-sections losslessly
     and keeps exact off-grid coordinates for non-Manhattan cuts."""

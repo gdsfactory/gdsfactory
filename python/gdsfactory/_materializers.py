@@ -170,6 +170,11 @@ class Spine:
     a *transition* -- one cell that changes cross-section along its length --
     and a pass that only knows how to place uniform cells (a plain bend) should
     leave it alone rather than guess where the change happens.
+
+    A spine owns a read-only copy of ``points``. The endpoint check below runs
+    once, at construction; writing to the caller's array or to
+    ``spine.points`` afterwards could otherwise move an endpoint away from its
+    port without anything noticing.
     """
 
     points: np.ndarray
@@ -187,12 +192,13 @@ class Spine:
         ) -> None: ...
 
     def __post_init__(self) -> None:
-        points = np.asarray(self.points, dtype=float)
+        points = np.array(self.points, dtype=float)
         if points.ndim != 2 or points.shape[1] != 2 or len(points) < 1:
             raise ValueError("spine.points must be an (N, 2) array of points, N >= 1")
         if len(points) == 1:
             # A route between two coincident ports: a spine of no length.
             points = np.vstack([points, points])
+        points.flags.writeable = False
         # Raw points with no profile get synthetic strip ports for linking.
         # That fallback must not impose strip's minimum on a custom bend.
         self._has_start_profile = self.start is not None
