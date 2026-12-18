@@ -6,7 +6,7 @@ The table maps every public name in KLayout 0.30.14's `klayout.db.Region` (216 n
 - **partial** — implemented with a named remaining difference (to improve).
 - **blocked** — exposed but raises `NotImplementedError` because it requires a non-kernel model (layout/cell, netlist, compound-operation node).
 
-The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 mismatches across randomized rectangle booleans/selectors, DRC fixtures (including zero-distance and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices and invalid self-intersecting polygons, with 10 documented sharp-triangle/diamond sizing partial differences. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
+The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 mismatches across randomized rectangle booleans/selectors, DRC fixtures (including zero-distance and two-layer/single-layer opposite and rectangle filters), rounded corners, matrices and invalid self-intersecting polygons, with 26 known-partial sharp-corner/small-radius sizing, hull and break fixture differences tracked separately. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
 
 | Operation | Status | Evidence / note |
 | --- | --- | --- |
@@ -245,7 +245,7 @@ Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 
 | Operation | KLayout | gdsf-kernel | Ratio |
 | --- | ---: | ---: | ---: |
 | construct 500 boxes | 0.82 ms | 0.18 ms | 0.23x |
-| merge 500 raw boxes | 0.10 ms | 0.54 ms | 5.6x (clone-bound; further Arc sharing possible) |
+| merge 500 raw boxes | 0.08 ms | 0.53 ms | 6.6x (clone/validity-bound; further Arc sharing possible) |
 | union 500+500 | 2.52 ms | 1.52 ms | 0.60x |
 | intersection 500+500 | 2.40 ms | 1.13 ms | 0.47x |
 | difference 500+500 | 2.50 ms | 1.21 ms | 0.48x |
