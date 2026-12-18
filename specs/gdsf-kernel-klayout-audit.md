@@ -84,7 +84,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `enable_properties` | partial | No property map in the kernel; no-op. |
 | `enclosed_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
 | `enclosing_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
-| `extent_refs` | partial | Returns an empty Edges collection (hidden DRC helper; flat kernel has no hierarchy). |
+| `extent_refs` | partial | Returns an empty Region (hidden DRC helper; flat kernel has no hierarchy). |
 | `extent_refs_edges` | partial | Returns an empty Edges collection (hidden DRC helper). |
 | `extents` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `fill` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
@@ -204,7 +204,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `strange_polygon_check` | partial | Valid polygons return empty; invalid-polygon detail markers are approximate (to improve). |
 | `strict_handling` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `swap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `texts` | partial | Returns empty (Texts are not modelled in the kernel). |
+| `texts` | partial | Returns an empty Region (Texts are not modelled in the kernel). |
 | `texts_dots` | partial | Returns empty (Texts are not modelled in the kernel). |
 | `to_s` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `transform` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |

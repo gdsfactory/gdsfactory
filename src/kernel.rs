@@ -3428,19 +3428,19 @@ impl PyRegion {
     }
 
     #[pyo3(signature = (*args))]
-    fn extent_refs(&self, args: &Bound<'_, PyTuple>) -> PyEdges {
+    fn extent_refs(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
         let _ = args;
-        PyEdges(ModelEdges::default())
+        Ok(Self(ModelRegion::empty()))
     }
 
     #[pyo3(signature = (*args))]
-    fn extent_refs_edges(&self, args: &Bound<'_, PyTuple>) -> PyEdges {
+    fn extent_refs_edges(&self, args: &Bound<'_, PyTuple>) -> PyResult<PyEdges> {
         let _ = args;
-        PyEdges(ModelEdges::default())
+        Ok(PyEdges(ModelEdges::default()))
     }
 
-    fn texts(&self) -> PyEdges {
-        PyEdges(ModelEdges::default())
+    fn texts(&self) -> Self {
+        Self(ModelRegion::empty())
     }
     fn texts_dots(&self) -> PyEdges {
         PyEdges(ModelEdges::default())
