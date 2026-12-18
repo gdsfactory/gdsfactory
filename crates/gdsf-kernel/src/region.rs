@@ -550,10 +550,41 @@ impl Region {
 }
 
 /// Resolves raw polygons into their merged envelope.
+fn polygon_is_valid_fast(polygon: &Polygon) -> bool {
+    let points = polygon.outer.points();
+    if polygon.holes.is_empty() && points.len() <= 4 {
+        if points.len() < 3 {
+            return false;
+        }
+        // Triangles and convex quads cannot self-intersect when their signed
+        // area is non-zero; concave quads still need full validation.
+        let mut positive = false;
+        let mut negative = false;
+        for index in 0..points.len() {
+            let a = points[(index + points.len() - 1) % points.len()];
+            let b = points[index];
+            let c = points[(index + 1) % points.len()];
+            let cross = (i128::from(b.x) - i128::from(a.x)) * (i128::from(c.y) - i128::from(b.y))
+                - (i128::from(b.y) - i128::from(a.y)) * (i128::from(c.x) - i128::from(b.x));
+            if cross > 0 {
+                positive = true;
+            } else if cross < 0 {
+                negative = true;
+            }
+        }
+        if !(positive && negative) {
+            return polygon.signed_area2() != 0;
+        }
+    }
+    polygon.is_valid()
+}
+
 fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
-    let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
-    if normalized.len() == polygons.len() {
-        return union_all(normalized);
+    if polygons.iter().all(polygon_is_valid_fast) {
+        let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+        if normalized.len() == polygons.len() {
+            return union_all(normalized);
+        }
     }
     // KLayout keeps raw invalid (self-intersecting) polygons and resolves
     // them with winding fill on merge. Valid polygons normalize to CCW outer
@@ -561,9 +592,11 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
     // while giving self-crossing contours a non-empty resolved area.
     let mut walks = Vec::new();
     for polygon in polygons {
-        if let Some(normalized) = polygon.normalized() {
-            walks.push(normalized.outer);
-            walks.extend(normalized.holes);
+        if polygon_is_valid_fast(polygon) {
+            if let Some(normalized) = polygon.normalized() {
+                walks.push(normalized.outer);
+                walks.extend(normalized.holes);
+            }
         } else {
             walks.push(polygon.outer.clone());
             walks.extend(polygon.holes.iter().cloned());

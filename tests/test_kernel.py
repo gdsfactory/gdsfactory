@@ -177,6 +177,11 @@ def test_anisotropic_sizing_and_invalid_polygon_resolution() -> None:
     assert future_eq(bowtie.area(), 5000.0)
     assert future_eq(bowtie.merged().area(), 5000.0)
     assert future_eq(bowtie.strange_polygon_check().area(), 2500.0)
+    asymmetric = kernel.Region(
+        [kernel.Polygon([(311, 411), (341, 306), (235, 350), (313, 176)])]
+    )
+    assert future_eq(asymmetric.area(), 6793.0)
+    assert future_eq(asymmetric.strange_polygon_check().area(), 1342.0)
 
 
 def test_matrices_smoothing_breaking_and_drc_hull() -> None:

@@ -440,6 +440,24 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    asymmetric_points = [(311, 411), (341, 306), (235, 350), (313, 176)]
+    asymmetric_kl = db.Region(
+        db.Polygon([db.Point(x, y) for x, y in asymmetric_points])
+    )
+    asymmetric_my = K.Region([K.Polygon(asymmetric_points)])
+    if asymmetric_kl.area() != asymmetric_my.area():
+        mismatches.append(
+            ("asymmetric_invalid_area", (asymmetric_kl.area(), asymmetric_my.area()))
+        )
+    if (
+        xor_area(
+            asymmetric_kl.strange_polygon_check(),
+            to_kl_region(asymmetric_my.strange_polygon_check()),
+        )
+        != 0
+    ):
+        mismatches.append(("asymmetric_invalid_strange", 0))
+
     # Rounded corners, transforms, invalid polygon resolution.
     box_kl = db.Region(db.Box(0, 0, 20, 20))
     box_my = K.Region([K.Polygon([(0, 0), (20, 0), (20, 20), (0, 20)])])
