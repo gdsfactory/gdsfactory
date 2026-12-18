@@ -170,7 +170,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `select_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `select_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `separation_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
-| `size` | partial | Orthogonal/45° modes match KLayout; non-45° slope and anisotropic corner rounding can differ by 1 DBU (to improve). |
+| `size` | partial | Normalized anisotropic offsets, exact offset-line intersections and DBU-lattice raw contours; standard box/L/trap/para fixtures match KLayout. Sharp self-intersecting contours can differ slightly in overlay cleanup (to improve). |
 | `size_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
 | `size_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
 | `sized` | partial | Same as `size` (to improve). |
@@ -223,13 +223,13 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `with_holes` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_relative_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `write` | partial | Flat GDSII layer 0/0; holes are not yet preserved in the debug writer (to improve). |
+| `write` | partial | Flat GDSII layer 0/0; holes are decomposed into convex boundaries so read-back area is preserved. Hierarchy not modelled. |
 | `xor` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `xor_with` | partial | In-place XOR alias. |
 
 ## Known remaining gaps (to improve)
 
-- `size`/`sized_xy` non-45° slope rounding and anisotropic diagonal corners (1 DBU differences in the differential harness).
+- `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`) and `strange_polygon_check` invalid-polygon markers.
 - DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.

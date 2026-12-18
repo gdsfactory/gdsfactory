@@ -70,15 +70,24 @@ fn offset_contour(
     if count < 3 {
         return Vec::new();
     }
+    let sx = distance_x.abs().max(1.0);
+    let sy = distance_y.abs().max(1.0);
+    // Anisotropic sizing is isotropic sizing in coordinates normalized by
+    // (|dx|, |dy|), followed by scaling back. This yields the exact edge
+    // shift `(nx*dx^2, ny*dy^2) / hypot(nx*dx, ny*dy)`. A zero axis scale is
+    // clamped to one DBU, which approximates KLayout's one-axis degenerate
+    // sizing without dividing by zero.
+    let sign = if distance_x + distance_y >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
     let p: Vec<[f64; 2]> = points
         .iter()
-        .map(|point| [point.x as f64 * scale, point.y as f64 * scale])
+        .map(|point| [point.x as f64 * scale / sx, point.y as f64 * scale / sy])
         .collect();
-    let isotropic = distance_x == distance_y;
     let limit = limit_for(mode);
-    let dx = distance_x * scale;
-    let dy = distance_y * scale;
-    let d = if isotropic { dx } else { (dx + dy) / 2.0 };
+    let d = sign * scale;
     let mut out: Vec<[i64; 2]> = Vec::with_capacity(count * 3);
     for i in 0..count {
         let prev = p[(i + count - 1) % count];
@@ -88,24 +97,8 @@ fn offset_contour(
         let outgoing = unit(curr, next);
         let dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1];
         let cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0];
-        // KLayout offsets integer edges by the rounded normal vector, not by
-        // the exact perpendicular: a 45-degree edge moves by two integer
-        // units per DBU of bias.
-        let shift_in_dbu = [
-            (distance_x * incoming[1]).round(),
-            (-distance_y * incoming[0]).round(),
-        ];
-        let shift_out_dbu = [
-            (distance_x * outgoing[1]).round(),
-            (-distance_y * outgoing[0]).round(),
-        ];
-        let shift_in = [shift_in_dbu[0] * scale, shift_in_dbu[1] * scale];
-        let shift_out = [shift_out_dbu[0] * scale, shift_out_dbu[1] * scale];
-        let normal_in = [incoming[1], -incoming[0]];
-        let normal_out = [outgoing[1], -outgoing[0]];
-        let offset_in = (shift_in_dbu[0] * normal_in[0] + shift_in_dbu[1] * normal_in[1]).abs();
-        let offset_out =
-            (shift_out_dbu[0] * normal_out[0] + shift_out_dbu[1] * normal_out[1]).abs();
+        let shift_in = [d * incoming[1], -d * incoming[0]];
+        let shift_out = [d * outgoing[1], -d * outgoing[0]];
         let a = [curr[0] + shift_in[0], curr[1] + shift_in[1]];
         let b = [curr[0] + shift_out[0], curr[1] + shift_out[1]];
         let diff = [b[0] - a[0], b[1] - a[1]];
@@ -115,7 +108,7 @@ fn offset_contour(
             (diff[0] * outgoing[1] - diff[1] * outgoing[0]) / cross
         };
         let intersection = [a[0] + incoming[0] * extent, a[1] + incoming[1] * extent];
-        let outer = cross * (dx + dy) > 0.0;
+        let outer = cross * d > 0.0;
         let cutoff_degrees = match mode {
             0 => 0.0,
             1 => 45.0,
@@ -126,26 +119,88 @@ fn offset_contour(
         };
         let turn_degrees = dot.clamp(-1.0, 1.0).acos().to_degrees();
         let cut = outer && turn_degrees > cutoff_degrees;
-        if cut {
-            let cap_in = offset_in * limit * scale;
-            let cap_out = offset_out * limit * scale;
-            out.push(round_point([
-                a[0] + incoming[0] * cap_in,
-                a[1] + incoming[1] * cap_in,
-            ]));
-            out.push(round_point([
-                b[0] - outgoing[0] * cap_out,
-                b[1] - outgoing[1] * cap_out,
-            ]));
+        let emit =
+            |point: [f64; 2]| -> [i64; 2] { round_point([point[0] * sx, point[1] * sy], scale) };
+        if cut && distance_x == distance_y {
+            // Isotropic caps extend the exact shifted edge endpoint by the
+            // perpendicular offset times the miter limit before the final
+            // DBU snap.
+            let cap = d.abs() * limit;
+            let pa = [a[0] + incoming[0] * cap, a[1] + incoming[1] * cap];
+            let pb = [b[0] - outgoing[0] * cap, b[1] - outgoing[1] * cap];
+            out.push(emit(pa));
+            out.push(emit(pb));
+        } else if cut {
+            let prev_orig = points[(i + count - 1) % count];
+            let curr_orig = points[i];
+            let next_orig = points[(i + 1) % count];
+            let incoming_orig = unit(
+                [prev_orig.x as f64, prev_orig.y as f64],
+                [curr_orig.x as f64, curr_orig.y as f64],
+            );
+            let outgoing_orig = unit(
+                [curr_orig.x as f64, curr_orig.y as f64],
+                [next_orig.x as f64, next_orig.y as f64],
+            );
+            let normal_in_orig = [incoming_orig[1], -incoming_orig[0]];
+            let normal_out_orig = [outgoing_orig[1], -outgoing_orig[0]];
+            let a_int = emit(a);
+            let b_int = emit(b);
+            // Cap extension uses the exact perpendicular offset distance
+            // applied to the integer shifted edge endpoints (KLayout's raw
+            // contour is integer before the region overlay).
+            let curr_fixed = [curr_orig.x as f64 * scale, curr_orig.y as f64 * scale];
+            let shift_in_exact = [
+                (a[0] * sx - curr_fixed[0]) / scale,
+                (a[1] * sy - curr_fixed[1]) / scale,
+            ];
+            let shift_out_exact = [
+                (b[0] * sx - curr_fixed[0]) / scale,
+                (b[1] * sy - curr_fixed[1]) / scale,
+            ];
+            let offset_in = (shift_in_exact[0] * normal_in_orig[0]
+                + shift_in_exact[1] * normal_in_orig[1])
+                .abs();
+            let offset_out = (shift_out_exact[0] * normal_out_orig[0]
+                + shift_out_exact[1] * normal_out_orig[1])
+                .abs();
+            let a_dbu = [a_int[0] as f64 / scale, a_int[1] as f64 / scale];
+            let b_dbu = [b_int[0] as f64 / scale, b_int[1] as f64 / scale];
+            let pa = [
+                a_dbu[0] + incoming_orig[0] * offset_in * limit,
+                a_dbu[1] + incoming_orig[1] * offset_in * limit,
+            ];
+            let pb = [
+                b_dbu[0] - outgoing_orig[0] * offset_out * limit,
+                b_dbu[1] - outgoing_orig[1] * offset_out * limit,
+            ];
+            out.push(round_point([pa[0] * scale, pa[1] * scale], scale));
+            out.push(round_point([pb[0] * scale, pb[1] * scale], scale));
+        } else if outer || cross.abs() < 1e-12 {
+            out.push(emit(intersection));
         } else {
-            out.push(round_point(intersection));
+            // At a reflex corner the offset edges diverge. KLayout keeps the
+            // two shifted edge endpoints and the original corner in the raw
+            // offset contour; the positive overlay then resolves the
+            // self-overlap to the outer boundary.
+            out.push(emit(a));
+            out.push(emit(curr));
+            out.push(emit(b));
         }
     }
     out
 }
 
-fn round_point(point: [f64; 2]) -> [i64; 2] {
-    [point[0].round() as i64, point[1].round() as i64]
+/// Rounds a fixed-point contour point back to the integer DBU lattice (and
+/// returns it in fixed-point units). KLayout's raw `Polygon.sized` output is
+/// already integer DBU before the region overlay resolves self-overlaps.
+fn round_point(point: [f64; 2], scale: f64) -> [i64; 2] {
+    let scale_i = scale as i64;
+    let snap_coord = |value: f64| {
+        let fixed = value.round() as i64;
+        i64::from(snap(fixed, scale_i)).saturating_mul(scale_i)
+    };
+    [snap_coord(point[0]), snap_coord(point[1])]
 }
 
 fn positive(paths: &[Vec<[i64; 2]>]) -> Vec<Vec<Vec<[i64; 2]>>> {
@@ -380,6 +435,38 @@ mod tests {
         let shrunk = region.sized(-1, 2);
         assert_eq!(shrunk.bounding_box().min, Vec2::new(1, 1));
         assert_eq!(shrunk.bounding_box().max, Vec2::new(9, 9));
+    }
+
+    #[test]
+    fn anisotropic_sizing_uses_normalized_offsets() {
+        let triangle = Polygon::new(
+            Contour(vec![Vec2::new(0, 0), Vec2::new(100, 0), Vec2::new(0, 100)]),
+            Vec::new(),
+        );
+        let region = Region::from_shapes(vec![triangle]);
+        let grown = region.sized_xy(1, 2, 0);
+        // KLayout oracle fixture: triangle (0,0;100,0;0,100) sized(1,2,0).
+        assert_eq!(grown.bounding_box().min, Vec2::new(-1, -2));
+        assert_eq!(grown.bounding_box().max, Vec2::new(100, 102));
+        assert!((grown.area() - 5502.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn isotropic_sizing_corner_modes_match_klayout_fixtures() {
+        let trap = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(10, 0),
+                Vec2::new(8, 4),
+                Vec2::new(0, 4),
+            ]),
+            Vec::new(),
+        );
+        let region = Region::from_shapes(vec![trap]);
+        let sized = region.sized(1, 3);
+        assert_eq!(sized.bounding_box().min, Vec2::new(-1, -1));
+        assert_eq!(sized.bounding_box().max, Vec2::new(12, 5));
+        assert!((sized.area() - 69.0).abs() < 1e-9);
     }
 
     #[test]

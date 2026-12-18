@@ -244,10 +244,14 @@ polygons (row 0 at the bottom).
 `region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
 (six corner cutoff modes 0..5), plus the incremental
 `size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.
-Edge offsets quantize each edge's rounded integer normal like KLayout and run
-the per-owner positive fill at a fixed-point scale before snapping to DBU.
-Orthogonal and 45-degree shapes match KLayout; corners between non-45-degree
-sloped edges can differ by one DBU on half-unit rounding (to improve).
+Anisotropic sizing is performed in coordinates normalized by `(|dx|, |dy|)`
+and scaled back, which gives KLayout's edge shift vector; offset lines are
+intersected with exact perpendicular normals, raw contour vertices are snapped
+to the integer DBU lattice before the per-owner positive fill, and reflex
+corners carry a raw self-overlap loop through the overlay. Corner cutoff modes
+0..5 match KLayout on boxes, L-shapes and the standard 45-degree trap/para
+fixtures. Very sharp contours where the raw offset contour self-intersects can
+still differ by a few DBU around the self-overlap cleanup (to improve).
 
 The Python `Region` class exposes KLayout's class constants (`Region.All`,
 `Region.Euclidian`, `Region.NoOppositeFilter`, property constraints, etc.)
