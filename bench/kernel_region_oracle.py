@@ -612,6 +612,7 @@ def check_geometry_fixtures(mismatches, known_partial):
         ],
         "box": [(0, 0), (50, 0), (50, 50), (0, 50)],
         "tri": [(0, 0), (100, 0), (0, 100)],
+        "hex": [(100, 0), (50, 87), (-50, 87), (-100, 0), (-50, -87), (50, -87)],
     }
     for name, points in break_fixtures.items():
         kbreak = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))
@@ -621,7 +622,7 @@ def check_geometry_fixtures(mismatches, known_partial):
             kbreak_copy.break_polygons(*args)
             mbreak_copy.break_polygons(*args)
             if kbreak_copy.count() != mbreak_copy.count():
-                if name == "U" and args == (6, 0.0):
+                if name == "hex" and args == (10, 1.2):
                     known_partial.append(
                         (
                             f"break_{name}_{args}",

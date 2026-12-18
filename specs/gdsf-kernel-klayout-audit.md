@@ -57,7 +57,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `begin_merged_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over merged polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
 | `begin_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over raw polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
 | `break_` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle fixtures; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
-| `break_polygons` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle fixtures including `U vc=6`; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
+| `break_polygons` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle/hexagon vertex-count fixtures including `U vc=6` and hexagon `vc=3`; fine area-ratio decomposition can use different piece counts (to improve). |
 | `clear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `complex_op` | blocked | Needs `CompoundRegionOperationNode`; raises `NotImplementedError`. |
 | `corners` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -231,7 +231,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
-- `break_polygons` convex multipoint / fine area-ratio decompositions can use a different number of pieces than KLayout (orthogonal L/U/box/triangle fixtures match).
+- `break_polygons` fine area-ratio decompositions can use a different number of pieces than KLayout (L/U/box/triangle and hexagon vertex-count fixtures match).
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
 - `minkowski_sum` polygon-pen output can differ by small integer edge simplifications on acute triangles; edge/box/axis fixtures match.
 - DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-/two-layer negative pseudo markers on box fixtures are verified; clipped negative edges, overlap shielded containment/identical cases, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.

@@ -350,7 +350,10 @@ impl Region {
                     continue;
                 }
                 let stats = piece_stats(&pieces);
-                let improves_vertices = too_many && stats.0 < vertex_count;
+                let has_simpler_piece = pieces
+                    .iter()
+                    .any(|piece| piece.contours().map(Contour::len).sum::<usize>() < vertex_count);
+                let improves_vertices = too_many && stats.0 <= vertex_count && has_simpler_piece;
                 let improves_ratio = too_big_ratio && stats.2 + 1e-9 < ratio;
                 if !improves_vertices && !improves_ratio {
                     continue;
