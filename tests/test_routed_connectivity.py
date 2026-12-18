@@ -395,6 +395,31 @@ def test_route_astar_records_connections() -> None:
     assert c_astar.stale_circuit_nets() == []
 
 
+@pytest.mark.parametrize(
+    ("device", "options"),
+    [
+        ("ring_double", {}),
+        ("mmi2x2", {"route_width": 0.8, "fanout_length": 100}),
+        ("ring_double", {"grating_indices": [2, 0, 3, 1]}),
+        ("mmi1x2", {"waypoints": [(40, -40), (40, -70)], "fanout_length": 130}),
+        ("crossing", {"excluded_ports": ["o1"]}),
+        ("mzi", {}),
+    ],
+)
+def test_fiber_names_follow_connections(device: str, options: dict) -> None:
+    """Trace through the gratings and route cells, keeping the device opaque."""
+    child = gf.get_component(device)
+    c = gf.routing.add_fiber_array(child, with_loopback=False, **options)
+    ref = next(i for i in c.insts if i.cell.name == child.name)
+    expected = [
+        p.name for p in child.ports if p.name not in options.get("excluded_ports", ())
+    ]
+    assert [p.name for p in c.ports] == expected
+    for name in expected:
+        assert _are_connected(c, f"interface:{name}", f"{ref.name},{name}")
+    assert c.stale_circuit_nets() == []
+
+
 def test_higher_level_wrappers_record_connections() -> None:
     # add_fiber_array
     fa = gf.routing.add_fiber_array(gf.components.straight(length=20))

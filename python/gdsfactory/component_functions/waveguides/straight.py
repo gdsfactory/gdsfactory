@@ -138,10 +138,8 @@ def straight_array(
     ]
     # The clockwise order names the ports, but gdsfactory9 **adds** them in the
     # per-straight order the references produce (a straight's west then east
-    # port, straight by straight): `Ports` iteration follows insertion, and
-    # `route_fiber_array` pairs its fanned-out fibers with the component's
-    # ports in exactly that order, so re-adding clockwise would renumber
-    # `grating_coupler_tree`'s grating ports against gdsfactory9's.
+    # port, straight by straight). Preserve this iteration order for callers
+    # that select ports by position, including fiber arrays.
     named = {
         id(port): f"o{index + 1}"
         for index, (*_, port) in enumerate(
