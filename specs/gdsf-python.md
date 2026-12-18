@@ -1178,6 +1178,28 @@ alias of `metal3`.
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
 
+### `@validate` (Python)
+
+`gf.validate` opts an ordinary Python function into scalar argument checks.
+For example, `Annotated[float, "um 0 < . <= 10"]` declares a finite input in
+micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
+of at least two. Each parameter's string metadata is parsed once by
+[`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
+units and invalid defaults fail at decoration. Non-string metadata, including
+`gf.Range`, does not contribute constraints. Normal assignment aliases and
+Python `type` aliases compose. As with normal Python type introspection,
+postponed annotations must be resolvable when decorating trusted Python code;
+the predicate strings themselves are never Python expressions.
+
+The decorator uses the function signature to bind arguments. Checked inputs
+must be scalar `int` or `float` parameters, not variadics. A float parameter
+also accepts integers, but neither accepts booleans. Integers outside
+±2**53 are rejected rather than rounded by the floating-point engine.
+Type mismatches raise `TypeError`; invalid values raise `ValueError` naming
+the parameter before the function runs. Values already use the declared unit:
+no implicit rescaling, coercion or return validation occurs. The decorator
+preserves the signature and does not change existing factory decorators.
+
 ### `@cell` (Python)
 
 The decorator wraps a function whose keyword parameters are the pcell

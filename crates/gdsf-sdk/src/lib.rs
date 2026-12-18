@@ -41,6 +41,7 @@ pub use gdsf_scan;
 pub use gdsf_scene;
 pub use gdsf_schematic_adapters;
 pub use gdsf_types::{self, Element, ElementKind, Port};
+pub use gdsf_units;
 
 pub mod boolean;
 pub mod code;

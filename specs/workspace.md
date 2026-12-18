@@ -34,7 +34,7 @@ gdsf-rdb                 — (serde, roxmltree)
 gdsf-materials           — (serde, thiserror) — simulation material structure (no database)
 gdsf-sdk                 gdsf-db, gdsf-types, gdsf-scan, gdsf-project, gdsf-scene,
                          gdsf-render, gdsf-schematic-adapters, gdsf-picyml,
-                         gdsf-qr, gdsf-fonts
+                         gdsf-qr, gdsf-fonts, gdsf-units
 gdsf-python (root)      gdsf-sdk, gdsf-migrate
 ```
 

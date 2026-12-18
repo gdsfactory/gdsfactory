@@ -882,6 +882,7 @@ dependencies = [
  "gdsf-scene",
  "gdsf-schematic-adapters",
  "gdsf-types",
+ "gdsf-units",
  "heed",
  "serde",
  "serde_json",
