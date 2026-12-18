@@ -546,6 +546,21 @@ class _Leg:
     bend: tuple[gf.Component, tuple[float, float, float, bool]] | None = None
 
 
+@dataclass
+class _Plan:
+    """The bend pass's plan: the legs with the bends that fit, and the corners
+    it declines.
+
+    ``declined`` holds corner indices; a corner is a vertex of the spine, so
+    0 and ``len(points) - 1`` are its two ends. A corner is declined when its
+    bend is below the profile's minimum radius, when a bend's tangent reaches
+    past the leg it sits on, or when two bends overlap on a leg they share.
+    """
+
+    legs: list[_Leg]
+    declined: tuple[int, ...]
+
+
 def _plan_corners(
     points: np.ndarray,
     bend_for: Callable[[float], tuple[gf.Component, str, str]],
@@ -554,14 +569,16 @@ def _plan_corners(
     off_grid: bool,
     profile: gf.CrossSection | None,
     strict_radius: bool = False,
-) -> list[_Leg] | None:
+) -> _Plan:
     """Plan the bend pass without touching a component.
 
     The adapter chooses a cell and ordered ports for a signed turn. Each
-    transformed port bounds a straight remainder. A negative remainder
-    declines the whole spine (None), even for two bends sharing a short leg.
-    Keeping placement separate lets a terminal materializer preflight the
-    straights and other lanes before committing the same bend plan.
+    transformed port bounds a straight remainder. A corner whose bend does
+    not fit is *declined* on its own: the legs its neighbours bound go back
+    to their vertices, so the pass places every bend it can and hands back
+    only the stretch around the corner it cannot. Keeping placement separate
+    lets a terminal materializer preflight the straights and other lanes
+    before committing the same bend plan.
     """
     legs = [_Leg(a, b) for a, b in zip(points, points[1:])]
     segments = np.diff(points, axis=0)
@@ -569,6 +586,7 @@ def _plan_corners(
     if np.any(lengths < _EPS):
         raise ValueError("spine has a zero-length segment")
     directions = segments / lengths[:, None]
+    declined: set[int] = set()
     for i in range(1, len(points) - 1):
         corner = points[i]
         u, v = directions[i - 1], directions[i]
@@ -608,26 +626,61 @@ def _plan_corners(
                     from gdsfactory.cross_section.utils import validate_radius
 
                     validate_radius(profile, radius)
-                return None
+                declined.add(i)
+                continue
         transform = _bend_transform(bend, in_port, out_port, corner, u, v)
         pin, pout = bend.ports[in_port], bend.ports[out_port]
         legs[i - 1].bend = bend, transform
         legs[i - 1].end = _transformed_center(pin.center, *transform, off_grid)
         legs[i].start = _transformed_center(pout.center, *transform, off_grid)
 
-    for k, leg in enumerate(legs):
-        d, seg_len = directions[k], lengths[k]
-        # Project the two boundaries onto the segment to get their signed
-        # distance from its start. A correctly ordered pair satisfies
-        # 0 <= t_a <= t_b <= seg_len. Anything else means a bend's tangent
-        # reached past its leg, or two bends on the same leg overlap -- both
-        # are the same underlying problem: the legs are too short for the
-        # radius this pass was handed, so a later pass (or none) owns the span.
-        t_a = float(np.dot(leg.start - points[k], d))
-        t_b = float(np.dot(leg.end - points[k], d))
-        if t_a < -_EPS or t_b > seg_len + _EPS or t_b < t_a - _EPS:
-            return None
-    return legs
+    declined = {i for i in declined if 0 < i < len(points) - 1}
+
+    def drop(corner: int) -> None:
+        """Take the bend at `corner` out; its two legs run vertex to vertex."""
+        declined.add(corner)
+        legs[corner - 1].bend = None
+        legs[corner - 1].end = points[corner]
+        legs[corner].start = points[corner]
+
+    for i in sorted(declined):
+        drop(i)
+    # A leg is valid when the two boundaries project onto it in order:
+    # 0 <= t_a <= t_b <= seg_len. Anything else means one bend's tangent
+    # reached past this leg, or two bends overlap on it -- the legs are too
+    # short for the radius this pass was handed. Drop only the bend that cannot
+    # be honoured, so a neighbour that does fit stays placed: an overshoot names
+    # its own bend. Dropping a bend relaxes the bounds around it and never
+    # tightens another, so the scan restarts after every drop and settles in at
+    # most one pass per corner.
+    while True:
+        changed = False
+        for k, leg in enumerate(legs):
+            d, seg_len = directions[k], lengths[k]
+            t_a = float(np.dot(leg.start - points[k], d))
+            t_b = float(np.dot(leg.end - points[k], d))
+            if t_a < -_EPS:
+                candidates = (k,)
+            elif t_b > seg_len + _EPS:
+                candidates = (k + 1,)
+            elif t_b < t_a - _EPS:
+                # Both bends claim the leg; the one claiming more cannot be
+                # honoured, and the later one goes on a tie.
+                candidates = (k, k + 1) if t_a > seg_len - t_b else (k + 1, k)
+            else:
+                continue
+            # The preferred bend may already be out, and its leg then runs from
+            # the vertex instead: the other one bounds the violation.
+            for victim in candidates:
+                if 0 < victim < len(points) - 1 and legs[victim - 1].bend is not None:
+                    drop(victim)
+                    changed = True
+                    break
+            if changed:
+                break
+        if not changed:
+            break
+    return _Plan(legs, tuple(sorted(declined)))
 
 
 def _split_at_corners(
@@ -640,17 +693,20 @@ def _split_at_corners(
     in_port: str,
     out_port: str,
 ) -> list[Spine]:
-    """Commit a fitting plan, retaining collinear waypoints between bends."""
+    """Commit a fitting plan, retaining collinear waypoints between bends.
+
+    A corner the plan declines stays inside the piece handed on, so the
+    leftover is the stretch around that corner and not the whole spine.
+    """
     points = spine.points
-    legs = _plan_corners(
+    plan = _plan_corners(
         points,
         lambda turn: (bend_for(turn), in_port, out_port),
         only_90=only_90,
         off_grid=off_grid,
         profile=spine._radius_profile,
     )
-    if legs is None:
-        return [spine]
+    legs = plan.legs
 
     placed = {}
     for i, leg in enumerate(legs, 1):
@@ -660,6 +716,9 @@ def _split_at_corners(
         placed[i] = _add_ref(
             component, bend, x, y, angle=theta, reflection=reflection, off_grid=off_grid
         )
+    if not placed:
+        # No corner fits: hand the spine on as it came, ports and all.
+        return [spine]
     leftover: list[Spine] = []
     begin, begin_port = 0, spine.start
     for i in [*placed, len(legs)]:
@@ -740,8 +799,10 @@ def place_bends_at_corners(
     the references unrounded (for a route in an off-grid build). See
     :func:`place_bends` for the all-angle version.
 
-    A bend below the spine's minimum radius or too large for its legs
-    leaves the whole spine as a leftover: the pass declines what it cannot place.
+    A bend below the spine's minimum radius, too large for its legs, or
+    overlapping its neighbour leaves the stretch around that corner as a
+    leftover, while every corner that does fit is placed. The pass declines
+    what it cannot place.
     """
     # A single Spine and a list of them are both useful: the materializer
     # threads a work-list, but a quick check is nicer with one. Normalise and
@@ -788,8 +849,9 @@ def place_bends(
     rotated to the spine's turn, and the spine is split at its ports.
     ``off_grid`` places the reference unrounded.
 
-    A bend below the spine's minimum radius or too large for its legs leaves
-    the whole spine as a leftover, like the Manhattan pass. Returns the leftover straight spines.
+    A bend below the spine's minimum radius, too large for its legs, or
+    overlapping its neighbour leaves the stretch around that corner as a
+    leftover, like the Manhattan pass. Returns the leftover straight spines.
     """
     batch = [spine] if isinstance(spine, Spine) else list(spine)
     leftover: list[Spine] = []

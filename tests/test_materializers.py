@@ -311,15 +311,22 @@ def test_wire_bend_pass_uses_both_port_positions(fixed: bool) -> None:
         if fixed
         else partial(place_bends, bend=lambda turn: bend)
     )
-    # Two 5 um tangents share the middle leg. A late overlap must
-    # decline the entire spine, not leave the first corner behind.
+    # Two 5 um tangents cannot share a 9 um middle leg: the earlier bend goes
+    # in, and the stretch around the later one comes back instead of the whole
+    # spine -- a smaller pass can then claim it.
     tight = Spine([(0, 0), (20, 0), (20, 9), (40, 9)], xs, xs)
-    assert place_turns(c, tight, in_port="e1", out_port="e2") == [tight]
-    assert not list(c.insts)
+    leftover = place_turns(c, tight, in_port="e1", out_port="e2")
+    (placed,) = c.insts
+    assert placed.ports["e1"].center == (15, 0)
+    assert [one.points.tolist() for one in leftover] == [
+        [[0.0, 0.0], [15.0, 0.0]],
+        [[20.0, 5.0], [20.0, 9.0], [40.0, 9.0]],
+    ]
 
     exact = Spine([(0, 0), (20, 0), (20, 10), (40, 10)], xs, xs)
-    first, last = place_turns(c, exact, in_port="e1", out_port="e2")
-    left, right = c.insts
+    component = gf.Component("exact")
+    first, last = place_turns(component, exact, in_port="e1", out_port="e2")
+    left, right = component.insts
     assert first.end.center == left.ports["e1"].center == (15, 0)
     assert left.ports["e2"].center == right.ports["e1"].center == (20, 5)
     assert last.start.center == right.ports["e2"].center == (25, 10)
@@ -338,6 +345,74 @@ def test_bend_pass_rejects_wrong_exit_heading(fixed: bool) -> None:
         else:
             place_bends(c, spine, lambda turn: bend)
     assert not list(c.insts)
+
+
+def test_the_bend_pass_places_the_corners_that_fit() -> None:
+    """One corner too tight for the radius does not cost the whole spine: the
+    corners that fit are placed and only the tight stretch is handed on."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=10.0,
+        cross_section=xs,
+    )
+    # Two opposite corners 5 um apart: neither has room for the 10 um tangents,
+    # while the corner at (40, 0) has 40 um on both sides.
+    spine = Spine(
+        np.array([[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [45.0, 40.0], [45.0, 80.0]]),
+        xs,
+        xs,
+    )
+
+    component = gf.Component("granular")
+    leftover = place_bends_at_corners(component, spine, bend)
+
+    assert len(list(component.insts)) == 1
+    assert [one.points.tolist() for one in leftover] == [
+        [[0.0, 0.0], [30.0, 0.0]],
+        [[40.0, 10.0], [40.0, 40.0], [45.0, 40.0], [45.0, 80.0]],
+    ]
+
+
+def test_a_smaller_bend_claims_only_the_tight_stretch() -> None:
+    """The leftover of one bend pass is a work-list for the next: a second pass
+    with a radius that fits the tight jog claims that stretch alone, and nothing
+    is placed twice."""
+    _open_store()
+    # A radius minimum low enough that the second pass may use a 2 um bend.
+    xs = gf.cross_section.strip(radius_min=1.0)
+    big = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=10.0,
+        cross_section=xs,
+    )
+    small = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=2.0,
+        cross_section=xs,
+    )
+    small_right = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=2.0,
+        angle=-90.0,
+        cross_section=xs,
+    )
+    straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
+    spine = Spine(
+        np.array([[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [45.0, 40.0], [45.0, 80.0]]),
+        xs,
+        xs,
+    )
+
+    component = gf.Component("fallback")
+    leftover = place_bends_at_corners(component, spine, big)
+    assert len(list(component.insts)) == 1
+    leftover = place_bends_at_corners(component, leftover, small, small_right)
+    assert len(list(component.insts)) == 3  # the tight pair, and nothing twice
+    assert place_straights(component, leftover, straight) == []
+    # Three bends and four straights: every span is claimed exactly once.
+    assert len(list(component.insts)) == 7
 
 
 def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
@@ -361,6 +436,27 @@ def test_a_tight_transitioning_jog_declines_instead_of_raising() -> None:
     assert leftover == [spine]
     # Neither the straight pass claims it, either.
     assert place_straights(component, leftover, straight) == [spine]
+
+
+def test_a_bend_too_large_for_its_leg_keeps_the_neighbour_that_fits() -> None:
+    """Two bends of different sizes share a leg. The larger one cannot be
+    honoured there, so it goes; the smaller one fits and stays placed."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    big = gf.c.bend_euler(radius=15)
+    small = gf.c.bend_euler(radius=5, angle=-90)
+    # Opposite corners 12 um apart: the 15 um bend needs 15 of that leg, the
+    # 5 um bend needs 5.
+    spine = Spine([(0, 0), (40, 0), (40, 12), (80, 12)], xs, xs)
+
+    component = gf.Component("unequal_bends")
+    leftover = place_bends(component, spine, lambda turn: big if turn > 0 else small)
+
+    assert [inst.cell.settings["radius"] for inst in component.insts] == [5.0]
+    assert [one.points.tolist() for one in leftover] == [
+        [[0.0, 0.0], [40.0, 0.0], [40.0, 7.0]],
+        [[45.0, 12.0], [80.0, 12.0]],
+    ]
 
 
 def _merged(component: gf.Component) -> dict[tuple[int, int], int]:

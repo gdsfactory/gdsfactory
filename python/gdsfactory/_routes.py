@@ -391,7 +391,7 @@ def _plan_bends(
 
     if any(a[0] != b[0] and a[1] != b[1] for a, b in zip(spine, spine[1:])):
         raise ValueError("expected a Manhattan quarter turn")
-    legs = _plan_corners(
+    plan = _plan_corners(
         np.asarray(spine),
         bend_for,
         only_90=True,
@@ -399,14 +399,14 @@ def _plan_bends(
         profile=radius_profile,
         strict_radius=True,
     )
-    if legs is None:
+    if plan.declined:
         raise ValueError("the bend radius does not fit the polyline")
 
-    if any(leg.bend is None for leg in legs[:-1]):
+    if any(leg.bend is None for leg in plan.legs[:-1]):
         raise ValueError("expected a Manhattan quarter turn")
 
     placements: _Placements = []
-    for leg in legs:
+    for leg in plan.legs:
         start = (_snap(leg.start[0]), _snap(leg.start[1]))
         dx, dy = _snap(leg.end[0] - start[0]), _snap(leg.end[1] - start[1])
         run = _snap(abs(dx) + abs(dy))
