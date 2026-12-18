@@ -78,6 +78,33 @@ fn metadata_compose_in_the_declared_unit() {
 }
 
 #[test]
+fn an_omitted_input_is_a_separate_leading_operand() {
+    for (short, explicit, pass, fail) in [
+        ("um < 3", "um . < 3", 2., 3.),
+        (">= .5", ". >= .5", 0.5, 0.4),
+        ("!= 0", ". != 0", 2., 0.),
+        ("deg % 90 == 0", "deg . % 90 == 0", 180., 45.),
+        ("* 2 + 1 < 10", ". * 2 + 1 < 10", 4., 5.),
+        ("/ 2 >= 1", ". / 2 >= 1", 2., 1.),
+        ("+ 1 <= 10", ". + 1 <= 10", 9., 10.),
+        ("um -1 < 3", "um . - 1 < 3", 3., 4.),
+    ] {
+        for text in [short, explicit] {
+            assert!(accepts(text, pass), "{text}");
+            assert!(!accepts(text, fail), "{text}");
+        }
+    }
+    assert!(!accepts("um -1 < . < 3", -2.));
+    assert!(accepts("um -1 < . < 3", 0.));
+    assert!(Annotation::from_metadata(["um", ">= 0.2", "<= 0.8"])
+        .unwrap()
+        .accepts(0.5));
+    for text in ["< .", "* . < 10", "um 5 < 10", "um <"] {
+        assert!(text.parse::<Annotation>().is_err(), "{text}");
+    }
+}
+
+#[test]
 fn chains_compare_adjacent_values() {
     for text in ["um 1.0<.<3.0", " 1 < . < 3 ", "3. > . > 1", "0 < 1 < . < 3"] {
         assert!(accepts(text, 2.));

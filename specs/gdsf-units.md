@@ -47,7 +47,14 @@ atom       = number | "." | "-" atom | "+" atom | "(" sum ")"
 Whitespace between expression tokens is optional. Numbers are finite decimal
 literals with optional `e` or `E` exponent and exponent sign. A dot adjacent
 to digits belongs to the number (`.25`, `1.`); a standalone dot denotes
-the input. Every predicate must contain an input. Each trimmed predicate is
+the input. If a predicate contains no standalone dot, it is valid only if
+inserting an input token at the start makes it valid. For example, `um < 3`,
+`deg % 90 == 0` and `>= .5` mean `um . < 3`, `deg . % 90 == 0` and
+`. >= .5`. This includes signed expressions: `-1 < 3` reads as `. - 1 < 3`,
+but `-1 < . < 3` keeps its explicit input and negative lower bound.
+Neither `5 < 10` nor `< .` is valid.
+
+Each trimmed predicate is
 limited to 256 UTF-8 bytes to bound parsing and expression depth. Syntax error
 offsets count bytes from the start of that predicate. Names and calls are
 not expressions.

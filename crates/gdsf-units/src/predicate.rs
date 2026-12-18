@@ -51,10 +51,17 @@ impl Predicate {
     }
 
     pub(super) fn parse(text: &str) -> Result<Self, Error> {
+        // Prefer the literal reading, especially for signed bounds like `-1 < .`.
+        Self::parse_with_prefix(text, false)
+            .or_else(|original| Self::parse_with_prefix(text, true).map_err(|_| original))
+    }
+
+    fn parse_with_prefix(text: &str, implicit: bool) -> Result<Self, Error> {
         let mut parser = Parser {
             text,
             rest: text,
-            has_input: false,
+            prefix_pending: implicit,
+            explicit_input: false,
         };
         // Bound both parser recursion and the depth of the evaluated tree.
         if text.len() > 256 {
@@ -69,7 +76,10 @@ impl Predicate {
         if rest.is_empty() {
             return Err(parser.error("expected a comparison"));
         }
-        if !parser.has_input {
+        if implicit && parser.explicit_input {
+            return Err(parser.error("cannot mix implicit and explicit inputs"));
+        }
+        if !implicit && !parser.explicit_input {
             return Err(parser.error("expected the input placeholder '.'"));
         }
         Ok(Self { first, rest })
@@ -79,7 +89,8 @@ impl Predicate {
 struct Parser<'a> {
     text: &'a str,
     rest: &'a str,
-    has_input: bool,
+    prefix_pending: bool,
+    explicit_input: bool,
 }
 
 impl Parser<'_> {
@@ -149,6 +160,11 @@ impl Parser<'_> {
     }
 
     fn atom(&mut self) -> Result<Expr, Error> {
+        // Insert a token, not a character: preserve byte offsets and never
+        // turn a leading digit into the fractional part of a decimal.
+        if std::mem::take(&mut self.prefix_pending) {
+            return Ok(Expr::Input);
+        }
         if self.take("(") {
             let expr = self.sum()?;
             if !self.take(")") {
@@ -170,7 +186,7 @@ impl Parser<'_> {
             self.rest = fraction;
             self.digits();
             if start.len() - self.rest.len() == 1 {
-                self.has_input = true;
+                self.explicit_input = true;
                 return Ok(Expr::Input);
             }
         }

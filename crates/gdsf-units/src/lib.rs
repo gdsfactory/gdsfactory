@@ -11,7 +11,8 @@
 //! assert!(width.accepts(nm.convert(450.0, width.unit().unwrap())?));
 //! assert!(!width.accepts(450.0));
 //!
-//! let count = Annotation::from_metadata([". >= 2", ". % 2 == 0"])?;
+//! // Without a standalone dot the input is the implicit first operand.
+//! let count = Annotation::from_metadata([">= 2", "% 2 == 0"])?;
 //! assert!(count.accepts(64.0));
 //! assert!(!count.accepts(63.0));
 //! # Ok::<(), gdsf_units::Error>(())
