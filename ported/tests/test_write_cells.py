@@ -38,7 +38,5 @@ def test_write_cells_route_collision_preserves_cached_ports() -> None:
             ],
         )
 
-    mmi = gf.get_active_pdk().get_component(
-        component="mmi1x2", settings={"length_mmi": 10, "width_mmi": 4.5}
-    )
+    mmi = gf.get_component(gf.c.mmi1x2, length_mmi=10, width_mmi=4.5)
     assert [p.name for p in mmi.ports] == ["o1", "o2", "o3"]

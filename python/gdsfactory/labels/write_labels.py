@@ -109,7 +109,7 @@ def write_labels(
         c.add_label(text="opt-out", position=(10, 0), layer=(66, 0))
         gf.write_gds([c], "labeled2.gds")
         csv = write_labels("labeled2.gds", layer_label=(66, 0), filepath=pathlib.Path("labels.csv"))
-        csv.read_text()
+        csv.read_text(encoding="utf-8")
         ```
     """
     import logging
@@ -117,7 +117,7 @@ def write_labels(
     labels = list(_collect(gdspath, layer_label, prefixes))
     gdspath = pathlib.Path(gdspath)
     filepath = pathlib.Path(filepath or gdspath.with_suffix(".csv"))
-    with open(filepath, "w", newline="") as handle:
+    with open(filepath, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["text", "x", "y", "angle"])
         writer.writerows(labels)

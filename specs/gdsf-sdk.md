@@ -1,6 +1,11 @@
 # `gdsf-sdk` crate
 
-Path: `crates/gdsf-sdk`. A library crate.
+A session with no explicit context uses the store’s selected process for native lookups. Explicit builds supply their own context; the selected pointer is not a mutable input to an ongoing build.
+
+Path: `crates/gdsf-sdk`. A library crate. `python::project_python` starts the
+project interpreter in the project root with UTF-8 mode (`PYTHONUTF8=1` and
+`PYTHONIOENCODING=utf-8`), so piped Windows Python output is UTF-8 rather than
+the locale code page.
 
 The user-facing SDK: an ergonomic, session-style API over the store so callers
 never touch the substrate.
@@ -15,10 +20,11 @@ Python SDK, and `gdsf-python` binds it alone.
 - `gdsf-scan`, `gdsf-project` — Python-source scanning and project scanning.
 - `gdsf-scene`, `gdsf-render` — the retained layout scene and headless PNG.
 - `gdsf-schematic-adapters`, `gdsf-picyml` — `.pic.yml` / kfnetlist lowering.
+- `gdsf-units` — scalar unit conversion and annotation predicates.
 - `gdsf-qr`, `gdsf-fonts` and `thiserror`.
 
 It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`,
-`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_qr` and
+`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_units`, `gdsf_qr` and
 `gdsf_fonts`, plus `Element`, `ElementKind`, `Port`, `SpatialIndex`, and
 `StoredCell`.
 
@@ -275,8 +281,10 @@ units.
   pitches, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
+  `remembered_child(name)` shares the parent's in-memory hierarchy and
+  grid so the child can still resolve its own descendants.
   `reference_component(id)` returns a **new** component holding only that
-  reference (its element, placement and the component's remembered children),
+  reference (its element, placement, parent grid and remembered children),
   which is what `Instance.to_component` flattens. `remove_instance(id)`, and
   `absorb`, **tombstone** the reference: its `Placed` slot stays (marked
   `removed`) so every later `Instance` handle keeps its index, and

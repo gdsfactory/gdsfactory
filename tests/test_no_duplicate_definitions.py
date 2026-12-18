@@ -117,15 +117,14 @@ def test_get_cross_section_takes_cladding_whatever_imports_first() -> None:
 
 
 def test_one_get_component() -> None:
-    from gdsfactory.pdk import get_active_pdk
 
     assert gf.pdk.get_component is gf.get_component
     component = gf.components.straight(length=3)
     assert gf.get_component(component) is component
     assert gf.pdk.get_component(component) is component
-    assert get_active_pdk().get_component(component) is component
+    assert not hasattr(gf.get_technology(), "get_component")
     assert (
-        get_active_pdk().get_component("straight", length=3).name
+        gf.pdk.get_component("straight", length=3).name
         == gf.get_component("straight", length=3).name
     )
 

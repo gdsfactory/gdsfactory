@@ -101,7 +101,9 @@ from gdsfactory._session import _store
 gf.open_store("disk")
 from device import panel
 params = ast.literal_eval(Path("params.txt").read_text())
-hit = _store().lookup(panel.cell_name, panel.code_hash, params, 0)
+[(context, owner, _)] = _store().contexts()
+assert owner == "gdsfactory"
+hit = _store().lookup(panel.cell_name, panel.code_hash, params, context)
 print(hit.xsize if hit is not None else "stale")
 """
     driver = (

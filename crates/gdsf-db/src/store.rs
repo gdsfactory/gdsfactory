@@ -108,7 +108,8 @@ const KEY_UNITS_METERS: &[u8] = b"units.db_in_meters";
 /// 68: artifacts record PDK-scoped profile choices.
 /// 70: boundaries own exterior and interior contours, with sparse exact samples.
 /// 71: symbolic factory bindings replay in the inherited build context.
-const FORMAT_VERSION: u32 = 71;
+const FORMAT_VERSION: u32 = 72;
+const KEY_PROCESS: &[u8] = b"process";
 /// Stream version written when a store has never recorded one.
 const DEFAULT_LIBRARY_VERSION: i16 = 600;
 
@@ -934,6 +935,17 @@ impl Session<'_> {
         Ok(out)
     }
 
+    /// The process selected by the last publication, for native readers.
+    ///
+    /// # Errors
+    /// Returns a database error on a failed metadata read.
+    pub fn selected_context(&self) -> Result<Option<u64>, DbError> {
+        Ok(self
+            .view
+            .get(Table::Meta, KEY_PROCESS)?
+            .map(|bytes| be_u64(bytes.as_ref())))
+    }
+
     /// The library units recorded in the store.
     ///
     /// # Errors
@@ -1366,6 +1378,7 @@ impl WriteTxn<'_> {
     pub fn put_context(&mut self, id: u64, record: &ContextRecord) -> Result<(), DbError> {
         let bytes = postcard::to_allocvec(record)
             .map_err(|error| DbError::Encode(EncodeError::Definition(error.to_string())))?;
+        self.put(Table::Meta, KEY_PROCESS, &id.to_be_bytes())?;
         self.put(Table::Contexts, &id.to_be_bytes(), &bytes)
     }
 

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from gdsfactory._fingerprints import _refresh_project
 from gdsfactory._gdsf import CrossSection, leaf_of, module_of
 from gdsfactory._materializer import ConfiguredMaterializer
-from gdsfactory._session import _flush, _store, build, open_store
+from gdsfactory._session import _build_scope, _flush, _store, open_store
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -37,6 +37,19 @@ def _accepted[T](function: Callable[..., object], params: dict[str, T]) -> dict[
     }
 
 
+def _prepare_project(root: str) -> None:
+    """Make source-only projects importable before selecting a technology."""
+    absolute = os.path.abspath(root)
+    for directory in (os.path.join(absolute, "src"), absolute):
+        if os.path.isdir(directory) and not any(
+            isinstance(entry, str)
+            and os.path.normcase(os.path.abspath(entry)) == os.path.normcase(directory)
+            for entry in sys.path
+        ):
+            sys.path.insert(0, directory)
+    _refresh_project(absolute)
+
+
 def realize(
     root: str,
     store: str,
@@ -56,21 +69,13 @@ def realize(
     materializer's definition. This is the
     open SDK operation the command line's `realize` wraps.
     """
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    _refresh_project(root)
-    open_store(store)
+    _prepare_project(root)
     module_name, attr = module_of(definition), leaf_of(definition)
     if not module_name:
         raise ValueError(f"definition {definition!r} has no module path")
-    # When no explicit `--library` is supplied, strictly validate that the
-    # target's context is unambiguous.
-    resolved_library = library
-    if resolved_library is None:
-        from gdsfactory import _gdsf
-
-        resolved_library = _gdsf.project_resolve_context(root, definition)
-    with build(library=resolved_library, _switch_store=False):
+    # Resolve from the target before opening (or resetting) the destination.
+    # A packaged dependency may be outside the host's project catalog.
+    with _build_scope(module_name, library=library, destination=store):
         module = importlib.import_module(module_name)
         function = getattr(module, attr, None)
         if function is None:
@@ -119,7 +124,9 @@ def compact(store: str, destination: str) -> tuple[int, int]:
         raise ValueError(f"{store} is not a store")
     if os.path.exists(destination):
         raise ValueError(f"{destination} exists; give a new directory")
-    if os.path.abspath(destination).startswith(os.path.abspath(store) + os.sep):
+    if os.path.normcase(os.path.abspath(destination)).startswith(
+        os.path.normcase(os.path.abspath(store)) + os.sep
+    ):
         raise ValueError("the copy cannot go inside the store")
     open_store(store)
     _store().compact_to(destination)

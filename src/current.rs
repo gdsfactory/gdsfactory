@@ -16,13 +16,9 @@ use std::sync::Mutex;
 use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 
-use gdsf_sdk::gdsf_types::{
-    ContextId, FactoryKind, LayerKey, LayerMap, NameBinding, ProcessEntry, ProcessKind,
-};
+use gdsf_sdk::gdsf_types::{FactoryKind, LayerKey, NameBinding};
 
-use super::{
-    builtin_cross_section, extract_pair, Component, PyLayerMap, ReferenceInput, Session, GRID,
-};
+use super::{builtin_cross_section, extract_pair, Component, ReferenceInput, Session, GRID};
 
 /// The open session and the project root it was opened for (`None` when the
 /// store was opened lazily, with no `open_store`).
@@ -35,13 +31,46 @@ struct CurrentSession {
 /// constructed directly is not current until it is made so.
 static CURRENT: Mutex<Option<CurrentSession>> = Mutex::new(None);
 
+thread_local! {
+    // Outermost Python builds may overlap when a factory releases the GIL.
+    // Share the pool, never the temporary routing pointer or the conversion grid.
+    static BUILD: std::cell::RefCell<Option<CurrentSession>> = const { std::cell::RefCell::new(None) };
+    pub(super) static BUILD_GRID: std::cell::Cell<Option<gdsf_sdk::gdsf_types::Units>> = const { std::cell::Cell::new(None) };
+}
+
+#[pyfunction]
+pub(crate) fn clear_build_session() {
+    BUILD.with_borrow_mut(|slot| slot.take());
+    BUILD_GRID.set(None);
+}
+
 /// Pool of open sessions keyed by normalized store path, so
 /// switching libraries in one Python process reuses each library's LMDB
 /// environment without double-opening it.
 static SESSIONS: Mutex<Option<HashMap<String, Py<Session>>>> = Mutex::new(None);
 
-/// The callable returning the current build's context id, registered by `gdsfactory._context`.
-static CONTEXT_PROVIDER: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+/// The callable returning a component's construction technology.
+static RESTORE_TECH: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+
+pub(crate) fn restore_technology(entries: BTreeMap<String, String>) -> PyResult<Py<PyAny>> {
+    Python::attach(|py| {
+        let restore = lock(&RESTORE_TECH)
+            .as_ref()
+            .map(|f| f.clone_ref(py))
+            .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("no process reader"))?;
+        restore.call1(py, (entries,))
+    })
+}
+
+static COMPONENT_TECH: Mutex<Option<Py<PyAny>>> = Mutex::new(None);
+
+pub(crate) fn component_technology(py: Python<'_>, tech: Option<Py<PyAny>>) -> PyResult<Py<PyAny>> {
+    let provider = lock(&COMPONENT_TECH)
+        .as_ref()
+        .map(|f| f.clone_ref(py))
+        .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("no technology provider"))?;
+    provider.call1(py, (tech,))
+}
 
 // The Python build driver owns the thread-local consumption stack. Register
 // its hook in the same direction as the context provider (no package imports).
@@ -123,29 +152,6 @@ static MODEL_ENGINES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new
 /// declaration under the same name replaces the wrapper.
 static FACTORIES: Mutex<BTreeMap<String, (String, Py<PyAny>)>> = Mutex::new(BTreeMap::new());
 
-/// gdsfactory10's generic layer map, the map of context zero.
-static GENERIC_LAYERS: Mutex<Option<LayerMap>> = Mutex::new(None);
-
-/// The layer map of each stored context, by id. An id is the content hash of
-/// its binding, so one id is one map in every store.
-static CONTEXT_LAYERS: Mutex<Option<HashMap<u64, LayerMap>>> = Mutex::new(None);
-
-/// Remembers the layer map of a context this process declared, so names
-/// resolve in it before its binding is written: a declaration is written with
-/// the build that uses it.
-pub(crate) fn remember_context_layers(id: u64, map: LayerMap) {
-    lock(&CONTEXT_LAYERS)
-        .get_or_insert_with(HashMap::new)
-        .entry(id)
-        .or_insert(map);
-}
-
-thread_local! {
-    /// Whether this thread is inside the context provider, so a layer name
-    /// resolved while the provider declares a context does not re-enter it.
-    static IN_PROVIDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
@@ -189,12 +195,14 @@ pub(crate) fn set_current_session(
 /// stores in a script, test suite, or benchmark releases the previous LMDB
 /// environments instead of leaking file descriptors and virtual address space.
 #[pyfunction]
-#[pyo3(signature = (path, project_root = None, replace = false))]
+#[pyo3(signature = (path, project_root = None, replace = false, *, dbu=None, scoped=false))]
 pub(crate) fn open_pooled_session(
     py: Python<'_>,
     path: &str,
     project_root: Option<String>,
     replace: bool,
+    dbu: Option<f64>,
+    scoped: bool,
 ) -> PyResult<Py<Session>> {
     let normalized = std::fs::canonicalize(path)
         .unwrap_or_else(|_| std::path::PathBuf::from(path))
@@ -216,8 +224,16 @@ pub(crate) fn open_pooled_session(
             kept
         };
         let session = match kept {
+            Some(session)
+                if dbu.is_some_and(|value| value != session.borrow(py).units.db_in_user) =>
+            {
+                // The CLI owns this destination; discard incompatible derived
+                // data only after releasing the old handle.
+                drop(session);
+                Py::new(py, Session::new(path, dbu)?)?
+            }
             Some(session) => session,
-            None => Py::new(py, Session::new(path)?)?,
+            None => Py::new(py, Session::new(path, dbu)?)?,
         };
         set_current_session(py, session.clone_ref(py), project_root);
         return Ok(session);
@@ -229,7 +245,7 @@ pub(crate) fn open_pooled_session(
     let session = match existing {
         Some(session) => session,
         None => {
-            let created = Session::new(path)?;
+            let created = Session::new(path, dbu)?;
             let py_session = Py::new(py, created)?;
             let canonical = std::fs::canonicalize(path)
                 .unwrap_or_else(|_| std::path::PathBuf::from(path))
@@ -241,7 +257,21 @@ pub(crate) fn open_pooled_session(
             py_session
         }
     };
-    set_current_session(py, session.clone_ref(py), project_root);
+    if dbu.is_some_and(|value| value != session.borrow(py).units.db_in_user) {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "technology grid conflicts with an already open library store",
+        ));
+    }
+    if scoped {
+        BUILD.with_borrow_mut(|slot| {
+            *slot = Some(CurrentSession {
+                session: session.clone_ref(py),
+                project_root,
+            })
+        });
+    } else {
+        set_current_session(py, session.clone_ref(py), project_root);
+    }
     Ok(session)
 }
 
@@ -269,77 +299,78 @@ pub(crate) fn flush_all_sessions(py: Python<'_>) -> PyResult<()> {
     Ok(())
 }
 
+/// Drop the active pointer while keeping store handles for escaped values.
+#[pyfunction]
+pub(crate) fn clear_current_session() {
+    lock(&CURRENT).take();
+}
+
 /// The current session, if one is open.
 #[pyfunction]
 pub(crate) fn current_session(py: Python<'_>) -> Option<Py<Session>> {
-    lock(&CURRENT)
-        .as_ref()
-        .map(|current| current.session.clone_ref(py))
+    BUILD
+        .with_borrow(|slot| slot.as_ref().map(|current| current.session.clone_ref(py)))
+        .or_else(|| {
+            lock(&CURRENT)
+                .as_ref()
+                .map(|current| current.session.clone_ref(py))
+        })
 }
 
 /// The store path of the current session, if one is open.
 pub(crate) fn current_store_path() -> Option<String> {
-    Python::attach(|py| {
-        lock(&CURRENT)
-            .as_ref()
-            .map(|current| current.session.borrow(py).path.clone())
-    })
+    Python::attach(|py| current_session(py).map(|session| session.borrow(py).path.clone()))
 }
 
-/// Returns the pooled session for `path` when known, else the current session: lets a `Component` created in library store B flatten,
-/// boolean, or show its child references even after the process moves on to
-/// library store A.
-pub(crate) fn session_for_path(py: Python<'_>, path: Option<&str>) -> Option<Py<Session>> {
-    if let Some(path) = path {
-        if let Some(pool) = lock(&SESSIONS).as_ref() {
-            if let Some(session) = pool.get(path) {
-                return Some(session.clone_ref(py));
-            }
-            if let Ok(canon) = std::fs::canonicalize(path) {
-                let canon_str = canon.to_string_lossy();
-                if let Some(session) = pool.get(canon_str.as_ref()) {
-                    return Some(session.clone_ref(py));
-                }
-            }
+/// A detached hierarchy must not resolve its references against unrelated
+/// cells in the active store. Explicit open_store releases pooled handles;
+/// if needed, borrow the old store again only for the duration of the read.
+pub(crate) fn session_for_path(
+    py: Python<'_>,
+    path: Option<&str>,
+    units: gdsf_sdk::gdsf_types::Units,
+) -> PyResult<Option<Py<Session>>> {
+    let Some(path) = path else {
+        return Ok(
+            current_session(py).filter(|s| s.borrow(py).units.db_in_user == units.db_in_user)
+        );
+    };
+    let session = lock(&SESSIONS).as_ref().and_then(|pool| {
+        pool.get(path)
+            .or_else(|| {
+                let canonical = std::fs::canonicalize(path).ok()?;
+                pool.get(canonical.to_string_lossy().as_ref())
+            })
+            .map(|s| s.clone_ref(py))
+    });
+    let session = match session {
+        Some(session) => session,
+        None if std::path::Path::new(path).join("data.mdb").is_file() => {
+            Py::new(py, Session::reader(path)?)?
         }
-    }
-    current_session(py)
+        None => return Ok(None),
+    };
+    super::same_grid(units, session.borrow(py).units)?;
+    Ok(Some(session))
 }
 
 /// The project root the current session was opened for, if any.
 pub(crate) fn current_project_root() -> Option<String> {
-    lock(&CURRENT)
-        .as_ref()
-        .and_then(|current| current.project_root.clone())
+    BUILD
+        .with_borrow(|slot| slot.as_ref().map(|current| current.project_root.clone()))
+        .unwrap_or_else(|| {
+            lock(&CURRENT)
+                .as_ref()
+                .and_then(|current| current.project_root.clone())
+        })
 }
 
-/// Registers the callable that returns the current build's context id.
+/// Register callbacks for the active factory scope and immutable process.
 #[pyfunction]
-pub(crate) fn set_context_provider(provider: Py<PyAny>, origin: Py<PyAny>) {
+pub(crate) fn set_context_provider(origin: Py<PyAny>, technology: Py<PyAny>, restore: Py<PyAny>) {
+    *lock(&RESTORE_TECH) = Some(restore);
+    *lock(&COMPONENT_TECH) = Some(technology);
     *lock(&BUILD_ORIGIN) = Some(origin);
-    *lock(&CONTEXT_PROVIDER) = Some(provider);
-}
-
-/// The current build's context id, through the registered provider; zero (gdsfactory10's
-/// generic process) when there is none, when it fails, or when the provider is
-/// itself running on this thread.
-pub(crate) fn context_id(py: Python<'_>) -> u64 {
-    if IN_PROVIDER.with(std::cell::Cell::get) {
-        return 0;
-    }
-    let Some(provider) = lock(&CONTEXT_PROVIDER)
-        .as_ref()
-        .map(|provider| provider.clone_ref(py))
-    else {
-        return 0;
-    };
-    IN_PROVIDER.with(|flag| flag.set(true));
-    let id = provider
-        .call0(py)
-        .and_then(|id| id.extract::<u64>(py))
-        .unwrap_or(0);
-    IN_PROVIDER.with(|flag| flag.set(false));
-    id
 }
 
 fn build_origin() -> PyResult<String> {
@@ -711,7 +742,7 @@ pub(crate) fn rehydrate<'py>(
         if dbu_m != super::grid().db_in_meters {
             return Err(PyValueError::new_err("incompatible profile grid"));
         }
-        return Ok(Bound::new(py, super::CrossSection::frozen(profile))?.into_any());
+        return Ok(Bound::new(py, super::CrossSection::frozen(super::grid(), profile))?.into_any());
     }
     if kind == "map" {
         let entries = dict
@@ -791,61 +822,13 @@ pub(crate) fn build_named_cell<'py>(py: Python<'py>, name: &str) -> PyResult<Bou
     wrapper.bind(py).call0()
 }
 
-/// Registers gdsfactory10's generic layer map, the map context zero resolves names in.
-#[pyfunction]
-pub(crate) fn set_generic_layers(layers: PyRef<'_, PyLayerMap>) {
-    *lock(&GENERIC_LAYERS) = Some(layers.inner.clone());
-}
-
-/// The layer map the current build's context resolves names in: its stored record's, else gdsfactory10's generic map.
-fn context_layers(py: Python<'_>) -> Option<LayerMap> {
-    let id = context_id(py);
-    if id != 0 {
-        if let Some(map) = lock(&CONTEXT_LAYERS)
-            .get_or_insert_with(HashMap::new)
-            .get(&id)
-        {
-            return Some(map.clone());
-        }
-        let stored = session_call(py, |session| {
-            let store = session.project.session().map_err(super::to_py)?;
-            let Some(record) = store.context(ContextId(id)).map_err(super::to_py)? else {
-                return Ok(None);
-            };
-            let Some(fingerprint) = record.entries.get(&ProcessKind::LayerMap) else {
-                return Ok(None);
-            };
-            let bytes = store
-                .process(ProcessKind::LayerMap, *fingerprint)
-                .map_err(super::to_py)?;
-            Ok(bytes.and_then(|bytes| match ProcessEntry::decode(&bytes) {
-                Some(ProcessEntry::LayerMap(map)) => Some(map),
-                _ => None,
-            }))
-        })
-        .ok()
-        .flatten()
-        .flatten();
-        if let Some(map) = stored {
-            lock(&CONTEXT_LAYERS)
-                .get_or_insert_with(HashMap::new)
-                .insert(id, map.clone());
-            return Some(map);
-        }
-    }
-    lock(&GENERIC_LAYERS).clone()
-}
-
 /// A layer spec as a `(layer, datatype)` pair: a name through the current
 /// context's layer map, else a pair, a `LayerValue` or a bare number.
 pub(crate) fn resolve_layer_spec(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<(i16, i16)> {
     if let Ok(name) = value.extract::<String>() {
-        let map = context_layers(py);
-        return map
-            .as_ref()
-            .and_then(|map| map.get(&name))
-            .map(|key| (key.layer, key.datatype))
-            .ok_or_else(|| PyKeyError::new_err(format!("unknown layer name {name:?}")));
+        return component_technology(py, None)?
+            .call_method1(py, "get_layer", (name,))?
+            .extract(py);
     }
     extract_pair(value)
         .map(|key: LayerKey| (key.layer, key.datatype))
@@ -868,16 +851,7 @@ pub(crate) fn get_layer(py: Python<'_>, spec: &Bound<'_, PyAny>) -> PyResult<(i1
 /// The name the current context's layer map binds to a layer spec, or `""`.
 #[pyfunction]
 pub(crate) fn get_layer_name(py: Python<'_>, spec: &Bound<'_, PyAny>) -> PyResult<String> {
-    Ok(layer_name(py, resolve_layer_spec(py, spec)?))
-}
-
-/// The first name the current context's layer map binds to `pair`, or `""`.
-pub(crate) fn layer_name(py: Python<'_>, pair: (i16, i16)) -> String {
-    context_layers(py)
-        .and_then(|map| {
-            map.iter()
-                .find(|(_, key)| key.layer == pair.0 && key.datatype == pair.1)
-                .map(|(name, _)| name.to_owned())
-        })
-        .unwrap_or_default()
+    component_technology(py, None)?
+        .call_method1(py, "get_layer_name", (spec,))?
+        .extract(py)
 }

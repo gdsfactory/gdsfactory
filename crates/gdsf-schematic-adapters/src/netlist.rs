@@ -15,9 +15,43 @@ use gdsf_netlist::{
     HIERARCHY_SEPARATOR,
 };
 use gdsf_types::{
-    parse_cell_name, CircuitFile, DefinitionId, Params, Placement, RecordedCircuit, Strans,
-    Terminal, Transform, Units,
+    parse_cell_name, CircuitFile, DefinitionId, Params, RecordedCircuit, Terminal, Transform, Units,
 };
+
+// A physical array is one reference in the circuit but one comparison
+// instance per placement. Its terminal suffix is one-based row/column;
+// layout extraction names instances by zero-based column/row.
+fn element_name(base: &str, array: gdsf_types::Array, column: i16, row: i16) -> String {
+    if array.is_single() {
+        base.to_owned()
+    } else {
+        format!("{base}<{}.{}>", column - 1, row - 1)
+    }
+}
+
+fn element_transforms(circuit: &CircuitFile, scale: f64) -> BTreeMap<String, Transform> {
+    let mut transforms = BTreeMap::new();
+    for instance in &circuit.instances {
+        let Some(place) = instance
+            .layout
+            .as_ref()
+            .or_else(|| instance.schematic.as_ref()?.placement.as_ref())
+        else {
+            continue;
+        };
+        let base = Transform::from_strans(&place.strans.unwrap_or_default(), place.origin);
+        let array = instance.array;
+        let [dx, dy] = array.pitch_in_dbu(scale);
+        for (row, column) in array.elements() {
+            let at = base.apply_f([f64::from(column - 1) * dx, f64::from(row - 1) * dy]);
+            transforms.insert(
+                element_name(&instance.name, array, column, row),
+                Transform { t: at, ..base },
+            );
+        }
+    }
+    transforms
+}
 
 /// The comparison netlist for a circuit.
 ///
@@ -33,11 +67,13 @@ pub fn circuit_netlist(circuit: &CircuitFile) -> ExtractedNetlist {
     let instances: IndexMap<String, String> = circuit
         .instances
         .iter()
-        .map(|instance| {
-            (
-                instance.name.clone(),
-                simplify_cell_name(&instance.definition),
-            )
+        .flat_map(|instance| {
+            instance.array.elements().map(move |(row, column)| {
+                (
+                    element_name(&instance.name, instance.array, column, row),
+                    simplify_cell_name(&instance.definition),
+                )
+            })
         })
         .collect();
 
@@ -50,7 +86,15 @@ pub fn circuit_netlist(circuit: &CircuitFile) -> ExtractedNetlist {
         for terminal in &net.terminals {
             match terminal {
                 Terminal::Port { instance, port } => {
-                    members.push(InstancePort::new(instance.clone(), port.clone()));
+                    let array = circuit
+                        .instance(instance)
+                        .map(|i| i.array)
+                        .unwrap_or_default();
+                    let (child, column, row) = array.element_port(port).unwrap_or((port, 1, 1));
+                    members.push(InstancePort::new(
+                        element_name(instance, array, column, row),
+                        child,
+                    ));
                 }
                 Terminal::Interface(name) if interface.is_none() => {
                     interface = Some(name.clone());
@@ -102,29 +146,10 @@ pub fn circuit_placements(circuit: &CircuitFile, units: Units) -> SchematicPlace
     let blasted = circuit.with_iterated_copies();
     let circuit = &blasted;
     let dbu_per_um = units.dbu_per_um();
-    circuit
-        .instances
-        .iter()
-        .filter_map(|instance| {
-            let placement = placement_of(circuit, &instance.name)?;
-            Some((
-                instance.name.clone(),
-                (
-                    f64::from(placement.origin[0]) / dbu_per_um,
-                    f64::from(placement.origin[1]) / dbu_per_um,
-                ),
-            ))
-        })
+    element_transforms(circuit, dbu_per_um)
+        .into_iter()
+        .map(|(name, at)| (name, (at.t[0] / dbu_per_um, at.t[1] / dbu_per_um)))
         .collect()
-}
-
-/// The placement of `name`: the layout facet first, else the schematic one.
-fn placement_of<'a>(circuit: &'a CircuitFile, name: &str) -> Option<&'a Placement> {
-    let instance = circuit.instance(name)?;
-    instance
-        .layout
-        .as_ref()
-        .or_else(|| instance.schematic.as_ref()?.placement.as_ref())
 }
 
 /// The schematic a flat LVS run compares: the circuit's netlist and
@@ -198,13 +223,12 @@ impl Flat {
         if depth > 32 {
             return;
         }
+        let placements = element_transforms(circuit, dbu_per_um);
         for (name, component) in &netlist.instances {
             let full = format!("{prefix}{name}");
-            let (origin, strans) = placement_of(circuit, name)
-                .map_or(([0, 0], Strans::default()), |placement| {
-                    (placement.origin, placement.strans.unwrap_or_default())
-                });
-            let global = parent.apply(origin);
+            let child_transform =
+                parent.compose(placements.get(name).unwrap_or(&Transform::IDENTITY));
+            let global = child_transform.t;
             self.placements.insert(
                 full.clone(),
                 (global[0] / dbu_per_um, global[1] / dbu_per_um),
@@ -215,7 +239,6 @@ impl Flat {
                 (circuits.get(child), netlists.get(child))
             {
                 self.cells_to_expand.insert(component.clone());
-                let child_transform = parent.compose(&Transform::from_strans(&strans, origin));
                 self.add(
                     child_netlist,
                     child_circuit,
@@ -384,6 +407,32 @@ mod tests {
     }
 
     /// The child places two straights; the top places the child.
+    #[test]
+    fn comparison_expands_array_positions_and_element_ports() {
+        let mut file = circuit("pad", [1000, 2000]);
+        file.instances[0].array = gdsf_types::Array {
+            columns: 3,
+            rows: 2,
+            column_pitch: 10.0,
+            row_pitch: 30.0,
+        };
+        file.nets.push(ModuleNet {
+            name: "out".into(),
+            terminals: vec![
+                Terminal::Interface("out".into()),
+                Terminal::Port {
+                    instance: "a".into(),
+                    port: "e3_2_3".into(),
+                },
+            ],
+        });
+        let flat = flatten_circuits(&file, &BTreeMap::new(), &resolve, Units::default());
+        assert_eq!(flat.netlist.instances.len(), 6);
+        assert_eq!(flat.netlist.ports["out"], InstancePort::new("a<2.1>", "e3"));
+        assert_eq!(flat.placements["a<2.1>"], (21.0, 32.0));
+        assert_eq!(flat.placements, circuit_placements(&file, Units::default()));
+    }
+
     fn top_and_child() -> (CircuitFile, BTreeMap<String, CircuitFile>) {
         let leaf = |name: &str, at: [i32; 2]| {
             (
@@ -650,6 +699,7 @@ mod tests {
 #[cfg(test)]
 mod placement_tests {
     use super::*;
+    use gdsf_types::Placement;
 
     #[test]
     fn the_layout_facet_placement_wins() {

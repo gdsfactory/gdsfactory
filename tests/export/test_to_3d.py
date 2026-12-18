@@ -81,7 +81,7 @@ def test_background_layer() -> None:
 
 def test_background_layer_invisible_view() -> None:
     """A background level renders even if its layer view is not visible."""
-    layer_views = gf.get_active_pdk().get_layer_views()
+    layer_views = gf.get_technology().layer_views
     assert layer_views is not None
     assert not layer_views.get_from_tuple(tuple(LAYER.WAFER)).visible
 

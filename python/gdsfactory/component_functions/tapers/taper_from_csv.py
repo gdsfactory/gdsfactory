@@ -37,7 +37,7 @@ def taper_from_csv(
     if filepath is not None:
         import csv
 
-        with open(filepath) as handle:
+        with open(filepath, encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
         xs = [float(row["x"]) * 1e6 for row in rows]
         ys = [round(float(row["width"]) * 1e6 / 2, 3) for row in rows]

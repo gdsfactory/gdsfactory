@@ -12,14 +12,15 @@
 pub mod author;
 pub mod libraries;
 pub mod symbols;
+pub mod technology;
 pub mod testbenches;
 pub mod workspace;
 pub use libraries::{
     all_packages, declared_dependencies, declared_dependencies_of, default_active_library,
-    default_library_hint, ensure_generic_library, generic_library, library_for_definition,
-    list_store_dirs, resolve_context, sanitize_store_id, scan_package, set_library_hint_fallback,
-    source_dirs, store_dir, stores_root, AmbiguityReason, ContextResolution, DependencyDefinitions,
-    Library, LibraryHintFallback, LibraryKind, LibrarySource, GENERIC_LIBRARY_ID,
+    ensure_generic_library, generic_library, library_for_definition, list_store_dirs,
+    resolve_context, sanitize_store_id, scan_package, source_dirs, store_dir, stores_root,
+    AmbiguityReason, ContextResolution, DependencyDefinitions, Library, LibraryKind, LibrarySource,
+    GENERIC_LIBRARY_ID,
 };
 pub use testbenches::Testbench;
 pub use workspace::{default_projects_path, WorkspaceProject, WorkspaceProjects};
@@ -462,7 +463,8 @@ impl Python {
         self.files.push(file.clone());
         with_cache(|cache| match cache.analysis(root, path) {
             Ok(analysis) => {
-                self.imports.extend(analysis.imports.iter().cloned());
+                self.imports
+                    .extend(analysis.technology_imports.iter().cloned());
                 self.pcells.extend(analysis.pcells.iter().cloned());
                 self.cross_sections
                     .extend(analysis.cross_sections.iter().cloned());
@@ -940,26 +942,6 @@ pub fn project_name(root: &Path) -> Option<String> {
         .get("name")?
         .as_str()
         .map(str::to_owned)
-}
-
-/// `[tool.gdsfactory.units] dbu` from `pyproject.toml`, if present and
-/// parseable: the project's database unit in microns. `None`
-/// when the file, the table or a positive value is absent, so the caller keeps
-/// the default 1 nm grid.
-///
-#[must_use]
-pub fn project_dbu(root: &Path) -> Option<f64> {
-    let text = fs::read_to_string(root.join("pyproject.toml")).ok()?;
-    let value: toml::Value = text.parse().ok()?;
-    let dbu = value
-        .get("tool")?
-        .get("gdsfactory")?
-        .get("units")?
-        .get("dbu")?;
-    let dbu = dbu
-        .as_float()
-        .or_else(|| dbu.as_integer().map(|n| n as f64))?;
-    (dbu.is_finite() && dbu > 0.0).then_some(dbu)
 }
 
 /// The top-level import names a project's `pyproject.toml` declares it ships,

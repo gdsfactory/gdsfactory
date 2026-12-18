@@ -10,7 +10,7 @@ description: >-
 gdsfactory10 is a re-implementation of gdsfactory9 on a Rust core. It keeps
 gdsfactory9's package tree, names and import paths as its compatibility target,
 so most code runs unchanged. What changed is the model underneath: results live
-in a content-addressed **store**, a PDK is a **value** rather than a global, and
+in a content-addressed **store**, a technology is a **value** rather than a global, and
 there is no KLayout or kfactory. This page is the whole migration at a glance;
 each section links to the page with the details.
 
@@ -26,7 +26,7 @@ each section links to the page with the details.
 ## What stays the same
 
 - **The import.** `import gdsfactory as gf`, `gf.components`, `gf.Component`,
-  `gf.Path`, `gf.CrossSection`, `gf.routing`, `gf.Pdk` and the submodule paths
+  `gf.Path`, `gf.CrossSection`, `gf.routing` and the submodule paths
   (`gdsfactory.components.…`, `gdsfactory.routing.…`) are where they were.
 - **Writing cells.** A parametric cell is still a function decorated with
   `@gf.cell` that returns a `Component`. `<<`/`add_ref`, `connect`,
@@ -83,7 +83,7 @@ uv pip install dist/gdsfactory-*.whl     # into your project's venv
 5. **Lift nested cells** to module-level `@gf.cell` functions, and stop
    mutating components you got back from a cell call (see
    [Cells and the store](#cells-and-the-store)).
-6. **Port the PDK:** give the `Pdk` a `prefix`, declare models with
+6. **Port the PDK:** declare `TECH = gf.Technology(layers=LAYER)`, declare models with
    `@gf.model`, give cross-sections a `domain`, and replace `radius=` and
    `bbox_layers` (see [PDKs](#pdks)).
 7. **Compare outputs.** Diff the GDS and netlists against gdsfactory9. Expect
@@ -122,33 +122,32 @@ its store.
   it back with a one-time warning per name, but gdsfactory10 never reads it.
   An unset name reads back as `None`, so `getattr(gf.CONF, "x", default)`
   returns `None`, not `default`. Move such settings into the PDK (a constant
-  read with `pdk.get_constant`, a module constant, or a function parameter).
+  read with `tech.get_constant`, a module constant, or a function parameter).
   [Details](divergences/conf-namespace.md)
 - **`gf.config.PATH`**, `GDSDIR_TEMP`, `home`, `cwd`, `module_path`,
   `Config`, `logpath` and the plugin registry are removed and raise
   `MigrationError`. Use project-relative paths, and `gf.store_path()` /
   `gf.open_store()` for the store.
-- **`PDK.activate()`** is a warning no-op, and there is no
+- **`PDK.activate()`** is removed, and there is no
   `get_active_pdk()` registry to switch (see [PDKs](#pdks)).
 
 ## PDKs
 
 A gdsfactory9 PDK is activated into a global registry, and code resolves
 layers, cross-sections and cells through whichever PDK is active. In
-gdsfactory10 a `Pdk` is a **value** the project holds. Its `cells` and
-`cross_sections` are views over the store, filtered by the PDK's `prefix`.
+gdsfactory10 a kit declares a `Technology` value; its factories are discovered independently.
 
 | gdsfactory9 | gdsfactory10 |
 | --- | --- |
-| `PDK.activate()` at import | Harmless warning; nothing to activate. Names resolve in the build's project. [Details](divergences/pdk-is-a-value.md) |
-| `Pdk(name=…)` found by name | Spell the prefix: `Pdk(prefix="mypdk.tech", …)`. A cell is visible once its module is declared. |
+| `PDK.activate()` at import | Remove the call. Names resolve in the build's project. [Details](divergences/pdk-is-a-value.md) |
+| `Pdk(name=…)` found by name | Declare `TECH` in `tech.py`. A cell is visible once its module is declared. |
 | `get_component("name")` searches the active PDK | Resolves against the store's factories: a dotted name is fully qualified, a bare name must be unique among the project's factories (none or several is an error). Callables, `Component`s and dict specs still work. [Details](divergences/get-component-store.md) |
 | `Pdk.models = {"name": fn}`, `sax_model_for`, `model_for` | Decorate every model with `@gf.model(engine=…, cells=[…])`. The scanner finds it in source; there is no `Pdk.models`. [Details](divergences/models-are-declarations.md) |
 | `CrossSection(radius=…)` default bend radius | A cross-section has only `radius_min`. A bend has its own default `radius`, and routers choose theirs. `radius=` is dropped with a warning. [Details](divergences/min-bend-radius.md) |
 | `bbox_layers` / `bbox_offsets` on a cross-section | Sections only. Use `gf.add_padding(layers=…, default=…)` or draw the slab as a second section. [Details](divergences/bbox-slab.md) |
 | `port_names=` on a cross-section | `gf.path.extrude(ports=…)`. |
 | Free-form `port_type` string; `Pdk.port_types`, `gf.port_type_of` | A cross-section has a `domain` (`optical`, `electrical`, `unspecified`) and its ports inherit it. `port.port_type` still reads; compare against `"unspecified"` too. `Pdk.port_types` is gone: read `cross_section.domain` or `port.domain`. [Details](divergences/port-domain.md) |
-| `LayerEnum`, `Constants` | The layer map / `technology.Layer`, and `Pdk` constants (`pdk.get_constant`). |
+| `LayerEnum`, `Constants` | The layer map / `technology.Layer`, and `Technology` constants (`tech.get_constant`). |
 
 Importing foundry GDS and wrapping it as cells: [Importing a PDK](../guide/pdk-import.md).
 The PDK model in full: [PDKs](../guide/pdk.md).
@@ -246,9 +245,9 @@ For examples covering units, regions, transforms and layer access, see
 | Area | gdsfactory9 | Use instead |
 | --- | --- | --- |
 | KLayout | `Region`, engine-backed `kdb` objects, `KLayoutTechnology`, KLayout DRC/LVS runners, KLayout installers | Region operations on `Component` (`gf.boolean`, `offset`, `over_under`). Run DRC/LVS in KLayout itself. |
-| kfactory types | `Pin`/`DPin`/`Pins`, `Symmetric`/`AsymmetricCrossSection`, `LayerEnum`, `Constants`, `Schematic`, `kcell_to_component` | `Port`, `CrossSection`, the layer map, `Pdk`, `get_circuit()`; `import_gds` returns gdsfactory10 components |
+| kfactory types | `Pin`/`DPin`/`Pins`, `Symmetric`/`AsymmetricCrossSection`, `LayerEnum`, `Constants`, `Schematic`, `kcell_to_component` | `Port`, `CrossSection`, the layer map, `Technology`, `get_circuit()`; `import_gds` returns gdsfactory10 components |
 | CLI and tooling | `gdsfactory.cli` (`gf watch`, `gf show`, …), the file watcher, the git diff driver | The separate `gdsf` command line and app, which watch the project themselves |
-| Global state | `CONF` (as a real config), `PATH`, `Config`, temp/home/log paths, plugins | Project, store and `Pdk` (see [Globals](#globals-config-and-paths)) |
+| Global state | `CONF` (as a real config), `PATH`, `Config`, temp/home/log paths, plugins | Project, store and `Technology` (see [Globals](#globals-config-and-paths)) |
 | Python YAML stack | YAML representers, `cell_from_yaml_template`, `from_yaml_to_code`, `from_updk` | `gf.read.from_yaml` for `.pic.yml` |
 | Routing helper types | `LoopPosition`, `LoopSide`, `PathLengthConfig` | Explicit router arguments |
 

@@ -31,6 +31,7 @@ pyo3 = { version = "0.28", features = ["extension-module", "abi3-py312"] }
 members = [
     "crates/gdsii",
     "crates/gdsf-types",
+    "crates/gdsf-units",
     "crates/gdsf-db",
     "crates/gdsf-sdk",
     "crates/gdsf-scan",

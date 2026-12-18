@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Protocol, cast
@@ -16,6 +18,20 @@ from gdsfactory.gpdk import LAYER
 from gdsfactory.technology import LayerMap
 
 
+class _RegistryPdk(Protocol):
+    """The gdsfactory9 contract exercised by these registry-only cases."""
+
+    name: str
+    cross_sections: dict[str, object]
+    __pydantic_fields_set__: set[str]
+    __pydantic_private__: object
+    __pydantic_extra__: object
+
+    def get_component(self, *args: object, **kwargs: object) -> gf.Component: ...
+    def get_layer_name(self, layer: tuple[int, int]) -> str: ...
+    def model_dump(self) -> dict[str, object]: ...
+
+
 class _LegacyPdkFactory(Protocol):
     def __call__(
         self,
@@ -25,12 +41,12 @@ class _LegacyPdkFactory(Protocol):
         cross_sections: dict[str, Callable[..., gf.CrossSection]],
         cells: dict[str, Callable[..., gf.Component]],
         containers: dict[str, Callable[..., gf.Component]],
-    ) -> gf.Pdk: ...
+    ) -> _RegistryPdk: ...
 
 
-def _legacy_conflict_pdk() -> gf.Pdk:
+def _legacy_conflict_pdk() -> _RegistryPdk:
     # Only the gdsfactory9 constructor takes a separate containers registry.
-    factory = cast(_LegacyPdkFactory, gf.Pdk)
+    factory = cast(_LegacyPdkFactory, vars(gf)["Pdk"])
     containers = gf.containers
     assert hasattr(containers, "add_pads_top") and callable(containers.add_pads_top)
     add_pads_top = cast(Callable[..., gf.Component], containers.add_pads_top)
@@ -68,8 +84,8 @@ def test_container_cell_conflict_raises_for_string_fast_path() -> None:
         pdk.get_component("straight")
 
 
-def _make_pdk() -> gf.Pdk:
-    return gf.Pdk(
+def _make_pdk() -> _RegistryPdk:
+    return vars(gf)["Pdk"](
         name="test",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -132,7 +148,7 @@ def test_pdk_model_dump() -> None:
 
 @pytest.fixture
 def restore_kcl_state() -> Iterator[None]:
-    from gdsfactory.gpdk import PDK
+    PDK = vars(gf.gpdk)["PDK"]
 
     original_dbu = gf.kcl.dbu
     gf.clear_cache()
@@ -148,7 +164,7 @@ def restore_kcl_state() -> Iterator[None]:
     "the gdsfactory PDK registry is kfactory/klayout-backed; gdsfactory10's PDK is a project object with no global registry"
 )
 def test_pdk_sets_dbu(restore_kcl_state: None) -> None:
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="dbu_test",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -169,7 +185,7 @@ def test_pdk_dbu_change_on_reactivation_after_cells_raises(
     Switching to a *different* Pdk instance empties the layout first, so only a
     same-instance re-activation can reach this guard.
     """
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="dbu_blocked",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -190,7 +206,7 @@ def test_pdk_switch_clears_cells(restore_kcl_state: None) -> None:
     gf.components.straight()
     assert len(gf.kcl.kcells) > 0
 
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="dbu_switch",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -214,7 +230,7 @@ def test_pdk_switch_does_not_reserve_cells_by_name(restore_kcl_state: None) -> N
     the computed name. Activating a PDK must therefore drop the previous PDK's
     cells, or the second factory silently returns the first one's geometry.
     """
-    from gdsfactory.gpdk import PDK
+    PDK = vars(gf.gpdk)["PDK"]
 
     @gf.cell(basename="pdk_scoped_cell", register_factory=False)
     def narrow() -> gf.Component:
@@ -231,7 +247,7 @@ def test_pdk_switch_does_not_reserve_cells_by_name(restore_kcl_state: None) -> N
     PDK.activate(force=True)
     assert narrow().dbbox().height() == 1.0
 
-    other = gf.Pdk(
+    other = vars(gf)["Pdk"](
         name="pdk_scoped_other",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -254,7 +270,7 @@ def test_pdk_switch_rebuilds_vcell(restore_kcl_state: None) -> None:
     dropping the virtual factory caches can force the rebuild. They share a name
     too, which must not stop the switch from doing it.
     """
-    narrow = gf.Pdk(
+    narrow = vars(gf)["Pdk"](
         name="vcell_cache",
         layers=LAYER,
         cross_sections={"strip": partial(gf.cross_section.strip, width=0.5)},
@@ -262,7 +278,7 @@ def test_pdk_switch_rebuilds_vcell(restore_kcl_state: None) -> None:
     narrow.activate(force=True)
     assert gf.components.straight_all_angle(length=10).dbbox().height() == 0.5
 
-    wide = gf.Pdk(
+    wide = vars(gf)["Pdk"](
         name="vcell_cache",
         layers=LAYER,
         cross_sections={"strip": partial(gf.cross_section.strip, width=2.0)},
@@ -281,7 +297,7 @@ def test_pdk_same_dbu_with_existing_cells_allowed(restore_kcl_state: None) -> No
     Switching to a *different* Pdk instance clears the caches first, so only a
     same-instance re-activation can reach the guard with cells present.
     """
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="dbu_same",
         layers=LAYER,
         cross_sections={"strip": gf.cross_section.strip},
@@ -319,7 +335,7 @@ def test_activate_custom_pdk_prunes_generic_layers(
         MY_WG = (10, 0)
         MY_SLAB = (11, 0)
 
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="prune_fab",
         layers=MyFabLayers,
         cross_sections={"strip": gf.cross_section.strip},
@@ -363,7 +379,7 @@ def test_activate_custom_pdk_keeps_layers_with_geometry(
     class MyFabLayers(LayerMap):
         MY_WG = (10, 0)
 
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="keep_fab",
         layers=MyFabLayers,
         cross_sections={"strip": gf.cross_section.strip},
@@ -393,7 +409,7 @@ def test_activate_custom_pdk_preserves_error_layer(
     """
     import klayout.db as kdb
 
-    gf.gpdk.PDK.activate(force=True)
+    vars(gf.gpdk)["PDK"].activate(force=True)
     assert CONF is not None
     layer = CONF.layer_error_path
     assert isinstance(layer, (list, tuple))
@@ -406,7 +422,7 @@ def test_activate_custom_pdk_preserves_error_layer(
     class MyFabLayers(LayerMap):
         MY_WG = (10, 0)
 
-    pdk = gf.Pdk(
+    pdk = vars(gf)["Pdk"](
         name="error_layer_fab",
         layers=MyFabLayers,
         cross_sections={"strip": gf.cross_section.strip},
@@ -429,7 +445,7 @@ def test_reactivate_pdk_moves_wrong_index_layer_with_geometry(
     under a PDK that does not declare it; here it is set up directly, because
     switching PDK now empties the layout before the layers are restored.
     """
-    gf.gpdk.PDK.activate(force=True)
+    vars(gf.gpdk)["PDK"].activate(force=True)
 
     layout = gf.kcl.layout
     info = kf.kdb.LayerInfo(1, 0)
@@ -443,7 +459,7 @@ def test_reactivate_pdk_moves_wrong_index_layer_with_geometry(
     c.add_polygon([(0, 0), (5, 0), (5, 5), (0, 5)], layer=(1, 0))
     assert not c.shapes(wrong_index).is_empty()
 
-    gf.gpdk.PDK.activate(force=True)  # same PDK, so the layout is not cleared
+    vars(gf.gpdk)["PDK"].activate(force=True)  # same PDK, so the layout is not cleared
 
     assert layout.find_layer(info) == int(LAYER.WG)
     assert not c.shapes(int(LAYER.WG)).is_empty()
@@ -516,7 +532,7 @@ def test_get_cross_section_kfactory_applies_kwargs() -> None:
 def test_get_cross_section_unnamed_profile_keeps_absolute_bounds() -> None:
     """A profile without a recoverable factory falls back to with_width."""
     xs = gf.get_cross_section("rib", width=0.7)
-    assert xs.name not in gf.get_active_pdk().cross_sections
+    assert xs.name not in vars(gf)["get_active_pdk"]().cross_sections
 
     wide = gf.get_cross_section(xs, width=2)
     assert wide == gf.cross_section.with_width(xs, 2)
@@ -530,7 +546,7 @@ def test_get_cross_section_unnamed_profile_keeps_absolute_bounds() -> None:
 def test_get_cross_section_name_applies_kwargs() -> None:
     """A persisted profile name takes the same overrides as the profile itself."""
     xs = gf.get_cross_section("strip", width=0.7)
-    assert xs.name not in gf.get_active_pdk().cross_sections
+    assert xs.name not in vars(gf)["get_active_pdk"]().cross_sections
 
     assert gf.get_cross_section(xs.name, width=2.0) == gf.get_cross_section(
         xs, width=2.0

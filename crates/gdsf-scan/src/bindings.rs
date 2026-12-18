@@ -106,6 +106,54 @@ pub fn bindings(relative: &str, source: &str) -> Bindings {
             out.docstring_end = Some(expression.end().to_usize());
         }
     }
+    collect_bindings(suite, relative, &mut out);
+    out
+}
+
+pub(crate) fn technology_binding(suite: &[Stmt], relative: &str) -> Option<Bound> {
+    let mut out = Bindings::default();
+    for stmt in suite {
+        // Capture the RHS before the assignment shadows an import. Only an
+        // identity expression is transparent: even BASE.copy() is a new owner.
+        let assignment = match stmt {
+            Stmt::Assign(a) if a.targets.len() == 1 => Some((&a.targets[0], a.value.as_ref())),
+            Stmt::AnnAssign(a) => a.value.as_deref().map(|v| (a.target.as_ref(), v)),
+            _ => None,
+        };
+        if let Some((Expr::Name(target), value)) = assignment {
+            let source = match value {
+                Expr::Name(n) => out.names.get(n.id.as_str()).cloned(),
+                Expr::Attribute(attr) if attr.attr.as_str() == "TECH" => {
+                    imported_path(&attr.value, &out.names).map(|module| Bound::Name {
+                        module,
+                        name: "TECH".into(),
+                    })
+                }
+                _ => None,
+            };
+            if let Some(binding) = source {
+                out.names.insert(target.id.to_string(), binding);
+                continue;
+            }
+        }
+        collect_bindings(std::slice::from_ref(stmt), relative, &mut out);
+    }
+    out.names.remove("TECH")
+}
+
+fn imported_path(expr: &Expr, names: &BTreeMap<String, Bound>) -> Option<String> {
+    match expr {
+        Expr::Name(n) => match names.get(n.id.as_str())? {
+            Bound::Module(module) => Some(module.clone()),
+            Bound::Name { module, name } => Some(format!("{module}.{name}")),
+            Bound::Other => None,
+        },
+        Expr::Attribute(a) => Some(format!("{}.{}", imported_path(&a.value, names)?, a.attr)),
+        _ => None,
+    }
+}
+
+fn collect_bindings(suite: &[Stmt], relative: &str, out: &mut Bindings) {
     for stmt in suite {
         match stmt {
             Stmt::Import(import) => {
@@ -151,7 +199,6 @@ pub fn bindings(relative: &str, source: &str) -> Bindings {
             other => bind_other(other, &mut out.names),
         }
     }
-    out
 }
 
 /// The absolute module a `from … import` reads, or `None` when a relative one

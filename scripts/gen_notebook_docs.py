@@ -42,6 +42,7 @@ NOTEBOOK_GROUPS: list[tuple[str, str, list[str]]] = [
             "getting-started",
             "compose-and-route",
             "quickstart",
+            "validate",
         ],
     ),
     (
@@ -72,6 +73,7 @@ NOTEBOOK_TITLES: dict[str, str] = {
     "getting-started": "Getting started",
     "compose-and-route": "Compose and route",
     "quickstart": "gdsfactory10 quickstart",
+    "validate": "Validate scalars, containers and arrays",
     "routing-materializers-vs-route-bundle": "Routing: materializers versus `route_bundle*`",
     "routing_tour": "Routing: the single-instance placers",
     "manhattan": "Manhattan routing",
@@ -88,6 +90,7 @@ NOTEBOOK_SUMMARIES: dict[str, str] = {
     "getting-started": "Declare cells, inspect caching, extrude cross-sections, use `gf.components`, render layouts, and write GDS.",
     "compose-and-route": "Compose hierarchies with references and ports, route waveguides, add pins/padding, run booleans, and inspect netlists.",
     "quickstart": "End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering, and GDS I/O.",
+    "validate": "Check factory parameters, nested containers, NumPy sweeps and optional JAX inputs.",
     "routing-materializers-vs-route-bundle": "Compare the one-call `route_bundle*` routers with spine planners plus `@gf.materializer` passes.",
     "routing_tour": "Single-instance spine materializer passes: bends, tapers, straights, crossings, non-Manhattan turns, and handed cells.",
     "manhattan": "Compose spine materializer passes over a catalogue of Manhattan spines (`spine_catalogue.json`).",

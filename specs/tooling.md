@@ -60,8 +60,8 @@ of Pages, so a docs deployment failure cannot prevent a release.
 314.0.7 under Node, checks the platform tag and version, builds a straight
 and verifies the GDS header before the artifact is uploaded.
 
-The release workflow assembles the six wheels and runs `twine check --strict`
-even on PRs. The PyPI and GitHub publishers download the same immutable
+Off pull requests, the release workflow assembles the six wheels and runs
+`twine check --strict`. The PyPI and GitHub publishers download the same immutable
 artifacts and require all six; neither rebuilds them. No sdist is published.
 
 Publication requires successful verification, correctness, all wheel builds,

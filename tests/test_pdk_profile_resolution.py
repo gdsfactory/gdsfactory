@@ -8,17 +8,17 @@ import gdsfactory as gf
 import pytest
 
 
-def test_explicit_mapping_takes_precedence_over_a_library_preset() -> None:
+def test_explicit_factory_takes_precedence_over_a_library_preset() -> None:
     def guide(width: float = 0.7) -> gf.CrossSection:
         return gf.rect((64, 1), width)
 
-    pdk = gf.Pdk(name="example", cross_sections={"strip": guide})
-    assert pdk.cross_section_factory("strip") is guide
-    assert pdk.get_cross_section("strip").width == pytest.approx(0.7)
-    spec = {"cross_section": "strip", "settings": {"width": 2}}
-    assert pdk.get_cross_section(spec).layer == (64, 1)
-    assert pdk.get_cross_section(spec).width == 2
-    assert pdk.get_cross_section("rib").layer == (1, 0)
+    with pytest.raises(TypeError):
+        gf.gpdk.TECH.copy(cross_sections={"strip": guide})
+    assert gf.get_cross_section(guide).width == pytest.approx(0.7)
+    spec = {"cross_section": guide, "settings": {"width": 2}}
+    assert gf.get_cross_section(spec).layer == (64, 1)
+    assert gf.get_cross_section(spec).width == 2
+    assert gf.get_cross_section("rib").layer == (1, 0)
 
 
 def test_generic_view_keeps_project_profiles_without_a_layer_map(
@@ -36,7 +36,7 @@ import gdsfactory as gf
 gf.open_store("cache")
 import example
 assert gf.get_cross_section("strip").layer == (71, 2)
-assert gf.Pdk(name="other", prefix="other").get_cross_section("strip").layer == (1, 0)
+assert gf.pdk.cross_section_factory("strip",prefix="other")().layer == (1, 0)
 """
     subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)
 
@@ -60,14 +60,14 @@ def test_scoped_profile_choices_in_cached_parents(
             )
     (tmp_path / "design.py").write_text("""
 import gdsfactory as gf
-pdk = gf.Pdk(name="demo", prefix="fabric")
+from gdsfactory.pdk import cross_section_factory
 runs = []
 
 @gf.cell
 def child():
     runs.append("child")
     try:
-        fn = pdk.cross_section_factory("strip")
+        fn = cross_section_factory("strip", prefix="fabric")
     except ValueError as error:
         width = 4 if "fabric.three.strip" in str(error) else 3
     else:
@@ -124,19 +124,17 @@ def test_bare_profiles_use_live_and_reopened_prefixes(
     script = """
 import importlib,sys
 import gdsfactory as gf
-first = gf.Pdk(name='one',prefix='alpha')
-second = gf.Pdk(name='two',prefix='zed')
-other = gf.Pdk(name='empty',prefix='ze')
+from gdsfactory.pdk import cross_section_factory
 if sys.argv[1]:
     for name in sys.argv[1].split(','):
         importlib.import_module(name+'.profiles')
-    assert second.cross_section_factory('rail').__module__ == 'zed.profiles'
+    assert cross_section_factory('rail',prefix='zed').__module__ == 'zed.profiles'
 gf.open_store('cache')
-for pdk, layer in [(second,63), (first,41), (second,63)]:
-    assert pdk.get_cross_section('rail').layer == (layer,0)
-assert other.cross_section_factory('rail') is None
-assert other.get_cross_section('strip').layer == (1,0)
-assert first.get_cross_section('zed.profiles.rail').layer == (63,0)
+for prefix, layer in [('zed',63), ('alpha',41), ('zed',63)]:
+    assert cross_section_factory('rail',prefix=prefix)().layer == (layer,0)
+assert cross_section_factory('rail',prefix='ze') is None
+assert cross_section_factory('strip',prefix='ze')().layer == (1,0)
+assert cross_section_factory('zed.profiles.rail',prefix='alpha')().layer == (63,0)
 """
     for imports in (order, ""):
         subprocess.run(
@@ -160,13 +158,13 @@ def test_an_ambiguous_prefix_does_not_choose_a_layer_alphabetically(
     script = """
 import gdsfactory as gf
 from processes import two, one
-pdk = gf.Pdk(name='demo', prefix='processes')
+from gdsfactory.pdk import cross_section_factory
 try:
-    pdk.get_cross_section('core')
+    cross_section_factory('core',prefix='processes')
 except ValueError as error:
     assert "processes.one.core" in str(error) and "processes.two.core" in str(error)
 else:
     raise AssertionError("ambiguous profile picked a layer")
-assert pdk.get_cross_section('processes.two.core').layer == (23, 0)
+assert cross_section_factory('processes.two.core',prefix='processes')().layer == (23, 0)
 """
     subprocess.run([sys.executable, "-c", script], cwd=tmp_path, check=True)

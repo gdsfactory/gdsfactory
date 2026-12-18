@@ -73,7 +73,7 @@ def write_test_manifest(
     instances = netlist.get("instances", {})
     references = dict(component.insts)
 
-    with open(csvpath, "w", newline="") as handle:
+    with open(csvpath, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["cell", "x", "y", "info", "ports", "settings"] + parameters)
         for name, instance in instances.items():

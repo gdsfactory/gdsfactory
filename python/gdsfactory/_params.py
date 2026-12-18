@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, overload
 from gdsfactory import _gdsf, kdb
 from gdsfactory._gdsf import Component, CrossSection
 from gdsfactory._session import _store
+from gdsfactory._validate import _factory_annotation
 from gdsfactory.cross_section import CrossSectionSpec as _CrossSectionSpec
 from gdsfactory.typings import LayerSpec as _LayerSpec
 
@@ -136,6 +137,8 @@ def _factory_signature(
 ) -> inspect.Signature:
     """Bind only inputs the store can name, before looking up a realization."""
     signature = inspect.signature(func)
+    namespace = getattr(inspect.unwrap(func), "__globals__", {})
+    resolved = []
     for parameter in signature.parameters.values():
         if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
             spelling = f"*{parameter.name}"
@@ -145,17 +148,20 @@ def _factory_signature(
                 # the public declaration, but until the schema represents them
                 # bind only the explicit arguments. This also keeps an empty
                 # bag out of apply_defaults() and hence out of the body call.
-                return signature.replace(
-                    parameters=list(signature.parameters.values())[:-1]
-                )
+                break
             spelling = f"**{parameter.name}"
         else:
+            if isinstance(parameter.annotation, str):
+                hint = _factory_annotation(parameter.annotation, namespace)
+                if hint is not None:
+                    parameter = parameter.replace(annotation=hint)
+            resolved.append(parameter)
             continue
         raise TypeError(
             f"Factory {qualified!r} cannot use {spelling}: variadic inputs are not "
             "part of the cache key. Declare explicit parameters instead."
         )
-    return signature
+    return signature.replace(parameters=resolved)
 
 
 def _require_defaults(signature: inspect.Signature, kind: str, qualified: str) -> None:

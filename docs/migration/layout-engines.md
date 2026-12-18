@@ -112,7 +112,7 @@ assert ref.ports["o2"].orientation == 90
 | Old operation | What to use |
 | --- | --- |
 | `gf.kcl.layer(...)`, `gf.kdb.LayerInfo` | Pass a pair `(layer, datatype)` directly. Use `gf.get_layer` to resolve a process name, or `gf.get_layer_info` for the descriptive record. Do not reuse an engine's layer index. |
-| `gf.kcl.layers`, `gf.kcl.infos`, `gf.kf.LayerInfos` | Inspect the PDK's layer map, for example `gf.gpdk.PDK.layers.items()` in the generic PDK. This is different from `c.layers`, the layers of a component’s own boundaries and paths. |
+| `gf.kcl.layers`, `gf.kcl.infos`, `gf.kf.LayerInfos` | Inspect the PDK's layer map, for example `gf.gpdk.TECH.layers.items()` in the generic PDK. This is different from `c.layers`, the layers of a component’s own boundaries and paths. |
 | `gf.LayerEnum`, `gf.typings.LayerEnum` | Importable compatibility names, not a layer declaration API. Define layers with `gf.technology.LayerMap`; for a layer argument use `gf.typings.LayerSpec`. |
 | `gf.kcl.factories` | Inspect `pdk.cells` for a particular PDK. Use `gf.get_cell` for a factory or `gf.get_component` for a realized component. |
 | `gf.kf.kdb`, `gf.kf.routing` | Use plain values or the small `gf.kdb` value namespace above. Route with `gf.routing`, for example `route_single` or `route_bundle`. |

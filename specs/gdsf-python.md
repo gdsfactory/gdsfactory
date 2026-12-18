@@ -36,7 +36,7 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   mirrors gdsfactory's
   `__init__`: every public name of `gdsfactory/__init__.py` is bound here,
   re-exported from its mirror module, so `gf.Component`, `gf.CONF`,
-  `gf.Pdk`, `gf.kf`, … sit where gdsfactory's do. The only
+  `gf.Technology`, `gf.kf`, … sit where gdsfactory's do. The only
   exceptions are `components`, `component_functions`, `containers` and the
   `c = components` alias: they are not re-exported at the root, but their
   modules are mirrored and checked like any other tree, and the library lives in
@@ -114,12 +114,10 @@ reference origins, routing points and a routing config's radius, in and out. Pyt
 floats and ints are accepted. Angles are degrees, magnification is unitless and
 a layer is a `(layer, datatype)` pair. The Rust model is `i32` database units;
 the extension converts once at the boundary with `gdsf-types`' `Units::um_to_dbu`
-/ `dbu_to_um`, on the project's grid: `[tool.gdsfactory.units] dbu` in the
-project's `pyproject.toml` (microns per database unit, default 1 nm), recorded
-into the open store and read back from it. A store
-that recorded units is authoritative, and a declaration that differs is an
-error; a store with none records the declared grid, and the process before any
-store is open uses the declaration (else the 1 nm default). A length snaps to
+/ `dbu_to_um`, on the receiving component's technology grid. A build selects
+the grid before opening a destination. The default is 0.001 µm per database unit;
+a different DBU requires a fresh derived store. Incompatible operands cannot
+share raw coordinates. A length snaps to
 the nearest database unit,
 ties away from zero, so it reads back on the grid. A length that is not finite,
 or does not fit in `i32` units, is a `ValueError` naming the argument (`width:
@@ -577,7 +575,8 @@ converts microns to database units and back, and holds no geometry logic:
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
   `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
-  and writes go to the component; lists read as plain copies and a nested
+  and writes go to the component (a write to a keyed component raises
+  `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
   `c.info["a"]["b"] = 1` sticks. A value is a null, bool, number, string, list
   or dict of those; anything else is a `TypeError`, and a non-finite float is a
@@ -640,7 +639,8 @@ including unmatched right layers for unfiltered union and XOR.
 
 `gf.select(a, b, relation="overlapping", layer=None, layer1=None,
 layer2=None, invert=False)` returns a flat `Component` of whole merged
-islands from `a`. It reads placed geometry and pairs layers like `gf.boolean`
+islands from `a`. Operands are resolved and flattened as for `gf.boolean`, so a
+reference that cannot be resolved is an error. It reads placed geometry and pairs layers like `gf.boolean`
 but never clips an island to the mask or outputs a mask-only layer.
 `overlapping` requires shared area, `interacting` includes edge and point
 contact, and `inside` requires full coverage, including equality. Corner
@@ -1011,8 +1011,9 @@ the module the reference's qualified name names (the reference is data).
   fallback as process selection applies. Nested calls, lazy defaults, forwarded
   arguments and implementation bodies do not change the namespace. Model
   engine filters narrow the candidates before ranking; a missing or ambiguous
-  model returns `None`. Explicit PDK mappings and prefix views stay scoped;
-  the ambient PDK view does not override build selection. Use a callable for
+  model returns `None`. An explicit package prefix
+  (`gf.pdk.cross_section_factory(name, prefix=...)`) stays scoped to that
+  package and its submodules. Use a callable for
   a fixed dependency, as the SDK pad does for its compass. Frozen profile
   labels are data, not names to resolve.
 - **The context id comes through one provider.** `gdsfactory._context`, which
@@ -1058,7 +1059,10 @@ declaring file under it is gone or its fingerprint moved — never `gdsfactory`,
 `__main__`, a file under a hidden or ignored directory, or an installed
 package (`site-packages`/`dist-packages`, or under `sys.prefix` /
 `sys.base_prefix` unless that prefix contains the project); a namespace
-package (no file) goes when all its directories are in the project. The next
+package (no file) goes when all its directories are in the project. Path
+containment and library/project frame checks normalize separators and case on
+Windows, so a root or frame path spelled in another case still refreshes,
+classifies and finds the live modules of its closure correctly. The next
 import loads them as they are. On a store switch, a declaration-time build
 made before its module was forgotten (by declaration counter) is skipped. The
 commands call it before opening the store, so no forgotten code is replayed
@@ -1179,6 +1183,81 @@ alias of `metal3`.
 
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
+
+### Scalar, container and array validation (Python)
+
+`@gf.cell`, `@gf.xsection` and `@gf.materializer` check scalar parameters
+and annotated elements of stored sequences and maps automatically. `@gf.validate` opts ordinary functions into the same checks.
+For example, `Annotated[float, "um", "0 < . <= 10"]` declares a finite input in
+micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
+of at least two. Each string is either a unit or a predicate, in any order.
+A unit alone is checked for validity at decoration but adds no runtime
+checks. When no parameter has a predicate, `@gf.validate` returns the original function.
+Each parameter's string metadata is parsed once by
+[`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
+units and invalid defaults fail at decoration. Non-string metadata, including
+`gf.Range`, does not contribute constraints. Normal assignment aliases and
+Python `type` aliases compose. As with normal Python type introspection,
+postponed annotations must be resolvable when decorating trusted Python code;
+the predicate strings themselves are never Python expressions.
+
+The decorator uses the function signature to bind arguments. Variadics are
+not supported. For scalar `int` and `float` parameters, a float parameter
+also accepts integers, but neither accepts booleans. Integers outside
+±2**53 are rejected rather than rounded by the floating-point engine.
+Type mismatches raise `TypeError`; invalid values raise `ValueError` naming
+the parameter before the function runs. Values already use the declared unit:
+validation does not rescale or coerce values, or check returns.
+
+The decorator compiles checks recursively through `list`, `tuple`, `Sequence`,
+`dict` and `Mapping`. With `Width = Annotated[float, "um", "> 0"]`,
+`list[Width]` and `Annotated[list[float], "um", "> 0"]` check the same values.
+Outer constraints combine with inner ones at each leaf. Mappings check values,
+not keys. Errors name the path, e.g. `widths['output'][1]`. A fixed tuple
+with constrained fields checks its length and validates each constrained
+position independently. `tuple[Width, ...]` checks any number of widths.
+Branches with no predicates require no traversal. Empty variable-length
+containers pass. Text and byte strings are not numeric sequences, and checks
+do not consume arbitrary iterators. Defaults are rechecked on use because
+containers may mutate. Validation does not copy or convert the containers.
+
+For ordinary functions, `@gf.validate` also accepts real NumPy scalars,
+`np.ndarray`, `numpy.typing.NDArray[T]` and scalar-or-array unions such as
+`Annotated[float | np.ndarray, "um", "> 0"]`. A typed array requires its
+declared element type. The dot means one element: every predicate must hold
+for every element. Empty arrays pass; zero-dimensional arrays have one
+element. The Rust binding returns the first failing flat index in logical
+row-major order, which Python reports as a multidimensional index. A
+validation view may convert to aligned native float64, but the function
+receives the original object. Integer precision limits apply elementwise.
+Masked arrays, complex, boolean, object and wider-than-64-bit dtypes are not
+supported. Array defaults are checked again when used because they can mutate.
+There is no shape checking or implicit conversion of arbitrary array-like objects.
+
+`@gf.validate` accepts concrete JAX arrays only with an explicit `jax.Array`
+annotation (including unions). JAX is optional and is never imported by the
+validator. Value checks use a NumPy host view or copy and can synchronize the
+device. The original JAX object is passed through. Integer precision limits
+are unchanged; non-native floating formats such as bfloat16 are widened for
+the check. Unit-only metadata does not cause device transfers.
+
+Under JAX transformations, the validator checks real tracer dtypes and
+requires rank zero for scalar annotations. It skips value predicates **per
+tracer** without staging callbacks; concrete arguments are still checked.
+With `@jax.jit` outside `@gf.validate`, dynamic inputs therefore receive no
+value checks in compiled execution. Reversing the decorators validates
+concrete arguments before each ordinary call into the compiled function,
+including cache hits. Neither ordering forces a tracer to become concrete.
+
+Factory validation does not extend the store's parameter types. NumPy and
+JAX array checks, including arrays nested in containers, are for ordinary
+functions only.
+Factories reuse their bound arguments and check them before numeric
+canonicalization and cache lookup. This prevents a cache hit from bypassing
+a constraint. Materializers check configuration parameters only, both when
+configuring and placing, not the component or spines. `@gf.model` is registration-only:
+it does not wrap numerical execution, which can involve arrays and tracers
+that cannot be converted to concrete Python scalars.
 
 ### `@cell` (Python)
 
@@ -1501,11 +1580,9 @@ then a unique SDK library match. No match or a remaining ambiguity raises
 does not), a store must be open, and the definition's module is imported the
 way `gdsf realize` imports it. A dotted name resolves in full, and a name that
 does not resolve — a `gdsfactory.`-namespaced one, say — falls back to its leaf,
-which is all gdsfactory keeps of a dotted path. Resolution does not consult the
-PDK — a
-deliberate divergence (recorded as known divergences); the PDK exists for layers,
-cross-sections and settings; its `.activate()` only warns that it does nothing
-(see *The PDK* below).
+which is all gdsfactory keeps of a dotted path. Resolution follows the build
+namespace (see *One build namespace*), not a process-global registry:
+gdsfactory's `Pdk` is removed (see *Technology (Python)*).
 
 `component` may also be gdsfactory's dict `ComponentSpec`:
 `{"component": "straight", "settings": {"length": 5}}` — the name under
@@ -1521,9 +1598,7 @@ definition is resolved at the recorded parameters, which `kwargs` and
 `settings=` override in turn. An anonymous, content-addressed cell is its
 parameters, so an override, or non-empty recorded params, is a `ValueError`
 rather than a silent drop. There is one `get_component`:
-`gf.pdk.get_component` is `gf.get_component`, and `gf.pdk.Pdk.get_component`
-delegates to it, so every spelling accepts the reference and passes a
-`Component` through unchanged.
+`gf.get_component` accepts the reference and passes a `Component` through unchanged.
 `gf.get_cell(spec)` takes the same shape but reads only `function` for the
 name — a `component` key resolves to nothing, as gdsfactory's does — and returns
 the factory with those settings bound (`functools.partial`), not a `Component`.
@@ -1563,56 +1638,31 @@ anchor dots and outward stubs, plus the built-in cells declaring each glyph.
 Each drawing can be enlarged for inspecting dense contact labels.
 With no paths it previews the whole bundle; `--output` chooses the HTML path.
 
-### The PDK (Python)
+### Technology (Python)
 
-`gf.pdk` is a gdsfactory10-native process design kit. A `Pdk` holds a `LayerMap`
-(`gf.technology.layer_map`, a dict-backed `name -> (layer, datatype)` map),
-cross-sections, a layer stack and views, constants, materials and routing
-strategies. Its `.activate()` is a warning no-op, and **gdsfactory10 has no active PDK**:
-a `Pdk` is a value a project holds, nothing resolves *through* one, and there is
-no registry and no `_set_active_pdk`. `get_active_pdk()`
-survives as the **legacy view** of the current build's context, and
-`gf.gpdk.PDK` is the generic `@cache`d instance, resolved lazily by the
-module's `__getattr__` (as gdsfactory's), so `isinstance(gf.gpdk.PDK, Pdk)`
-holds. The generic stack includes the pn doping levels `n`, `p`, `np`, `pp`,
-`npp` and `ppp` on GDS layers 20-25, the same thickness and height as the
-waveguide silicon, with a mesh order above the core so the core still wins an
-overlap.
+A kit supplies Python factories and immutable process data. A module-level
+`TECH` binds a `gf.Technology`; a layer map is just one input. The value
+snapshots its layer map, optional stack and views, material data, constants,
+connectivity and policy. It has no registry or activation method. `copy`
+creates a distinct value and no store is needed to inspect it. The removed
+`Pdk`, `get_active_pdk` and `get_generic_pdk` imports raise `MigrationError`
+with the replacement; none is a compatibility alias.
 
 #### The build's context
 
-A build resolves names in **one context**, and it is a **process**, not just a
-project: a PDK project may
-ship several flavors (cspdk's `si220`, `si500`, …), each its own process with
-its own layer map, so the context is the **nearest module declaring a
-`*LayerMap*(...)` in the declaring module's package ancestry** —
-`cspdk.si220.cells.mzi` resolves in `cspdk.si220`, not in whichever flavor's map
-is shallowest project-wide. The project is found by walking up from the
-declaring module's file to the nearest `pyproject.toml`, falling back to gdsfactory10's
-own project (the repository root); gdsfactory10's own project is the nearest
-`pyproject.toml` above the `gdsfactory` package **within its install environment**, so
-a `gdsfactory` wheel installed into a project's own `.venv` is not mistaken for that
-project. A module whose ancestry declares no map
-falls back to the project's shallowest, then to gdsfactory10's generic process. The
-context is a `contextvars.ContextVar` (`gf._context`), entered once by the
-outermost `@cell`/`@xsection` wrapper of a build and never reassigned inside it,
-so a library cell called from a foundry project builds *that* project's layers
-and profiles — and is **staged and keyed in that project's process**, not its
-founding module's, so `context = context_id()` after `enter` (a nested cell does
-not re-key itself). A **circuit compose** is a build too — a
-circuit is a parameter-less pcell — so it enters the **placing** project's
-context, never the circuit file's own; with no
-build it uses the project at the composed file's root, and a compose resolves
-against the build's **staged** cells as well as the store, so a
-netlist read inside a cell build finds the instances it just realized. Nothing is
-registered: a project's layer map is a `LayerMap` (or a
-plain `LAYERS` mapping) in one of the modules of its package — read from the
-modules the process imported, else the **nearest module of its flavor that
-declares a `*LayerMap*` — a call, or gdsfactory9's class body** — found by
-`gdsf-scan` (`_gdsf.declaration_module`)
-and imported alone, so no filename is special and a package need not import its
-own map — and its cells and cross-sections are its declarations in the store,
-filtered by its package. What kind of port a profile makes is not a PDK map:
+The outermost call selects once, before evaluating defaults or probing the
+cache. Nested calls inherit the selection, including when the caller deliberately
+re-hosts a factory via `gf.build(tech=...)`. Symbolic layers use this process;
+explicit pairs remain physical. Circuit composition can read staged cells.
+`gf.get_technology()` reads the current selection; `gf.Component(tech=...)`
+also binds a standalone receiver before its first coordinate conversion.
+Stored components recover the artifact's recorded process, not today's selection.
+Symbolic layer filters and edits resolve against the receiver even outside its
+build. Concurrent build threads share pooled handles but keep their own store
+selection and grid. Outside a project, non-generic builds use temporary
+per-owner stores; leaving the build restores the default even after an error.
+
+What kind of port a profile makes is not a technology map:
 it is the cross-section's own `domain` (`gf.CrossSection(..., domain=)`,
 `cross_section(..., domain=)`), so a project profile like QPDK's `cpw` declares
 `optical` while the generic `cpw` is `electrical` (issue 434).
@@ -1633,32 +1683,18 @@ profile for an undercut heater. The via stack is a separate cell spec.
 `Context` — a content hash of the process binding — handed to the store as
 the **implicit argument** of every `lookup`/`stage`, so the artifact's
 `content_key`/`call_key` carries it and a call in
-one process is not served in another. `_context.declare_context` also writes
-the process to each store the process builds in, as content-addressed entries
-(the layer map, stack and views — the flavor's own declarations where it has
-them — plus the generic constants, materials and routing strategies) and a
-`Context` binding, so a host can render the tech from the store. The process is encoded once per process; a binding the store already
-holds is not written again, and a new one is written with the next publish, in
-the build's own transaction (no commit of its own). Until then it reads as held:
-its layer map resolves names at once, and `Session.contexts`/`Session.process`
-include it. A
-value JSON cannot hold is **canonicalized** for the fingerprint — a callable by
-`module.qualname`, a `set` as a sorted list, bytes as hex — so a process hashes
-the same in every build (a plain `repr` of a material's function carried its
-address, which made every build a new context).
-
-A project with no layer map of its own (the repository's comparison workspace, a
-script's directory) gets gdsfactory10's generic PDK. gdsfactory10's own layer map is the union of
-the generic PDK's (`gf.gpdk.layer_map.LAYER`) and the component library's
-(`gf.component_functions.layers.LAYERS`, which its 84 files resolve layers in).
+one process is not served in another. The session declares a content-addressed
+record for the owning library with individual fingerprints for layers, stack,
+views, materials, material library, constants, routing strategies and policy.
+Entries are visible while staged and published with the build. The identity
+covers the full binding; equal structures share storage across revisions.
+Policy keys encode native layer values as physical pairs. Layer-level bias
+and z-dependent bias use the same floating-point fields on construction and
+reload so integer inputs do not change the process fingerprint on reopen.
 
 #### A project's tech
 
-A project declares its tech in Python too: `LAYER`,
-`LAYER_STACK` and `LAYER_VIEWS` in one of its package's modules, found by the
-same structural rule — the shallowest module declaring a call named for the kind
-or a class whose base names it (`_gdsf.declaration_module`) — so no filename is
-special. The map is the only
+The selected declaration supplies the data. The map is the only
 place a layer's **name** is defined; a view's colours and a stack level's height
 **reference** it. The data model
 is gdsfactory's:
@@ -1713,15 +1749,9 @@ gdsfactory's dict spec `{"cross_section": "strip", "settings": {"width": 2}}` �
 the name is required and the settings are nested, and `function` is **not** an
 alias here, as gdsfactory9's — or gdsfactory10's own serialized reference
 `{"kind": "cross_section", "definition": …, "params": {…}}`, the shape a cell
-setting or a port records. A name resolves to the PDK's **own** factories first
-— a project's declared ones, a view over the store, or an explicitly
-supplied `cross_sections` mapping. A prefix-scoped PDK resolves bare
-names within that package across live and stored declarations; multiple
-matches there raise `ValueError` listing the candidates. Cached parents
-recheck the same scoped choice, including fallback and caught ambiguity.
-A dotted name
-still selects a module directly. The generic context's preset mapping
-remains a fallback for projects without their own layer map.
+setting or a port records. A bare name resolves within the build's factory
+scope, with a generic fallback; ambiguity raises with candidates. Cached
+parents recheck the scoped choice. A dotted name selects a module directly.
 Missing bare names fall back to gdsfactory10's generic library, so `strip_cband` is
 cspdk's profile and `strip` the library's. A profile replaces its `width` and
 nothing else (`Only width can be replaced on a profile; use a factory for other
@@ -1729,7 +1759,7 @@ settings.`); anything else is
 `get_cross_section expects a CrossSectionSpec`. `get_layer_stack`,
 `get_layer_views`,
 `get_material_index`, `get_constant` and `get_routing_strategies` read the
-context's PDK view. `get_component`/`get_cell` still resolve through the store,
+context's technology. `get_component`/`get_cell` still resolve through the store,
 not the PDK (see [Resolving a factory by name](#resolving-a-factory-by-name-python)).
 The generic layer map is gdsfactory's GPDK map
 (`gf.gpdk.layer_map.LAYER`).
@@ -1770,9 +1800,9 @@ outright. `get(name)` finds an entry by name or alias, case-insensitively;
 
 A `@gf.cell` parameter may be a **tuple** of scalars: a `(0.2, 0.3)` default
 makes it a `sequence` parameter, passed to Rust as `ParamInput::Sequence` and
-stored as `ParamValue::Sequence`. A call must pass a tuple; a
-`list`, `set`, `dict`, numpy array or anything else is a `TypeError` (a
-parameter must be hashable and comparable). Elements follow the same
+stored as `ParamValue::Sequence`. Calls accept tuples or lists; the factory
+canonicalizes a list to a tuple before lookup. Sets, dicts and NumPy arrays
+are not valid sequence arguments. Elements follow the same
 canonicalization as scalar parameters (an `int` for a `float` element becomes
 that `float`), and a sequence parameter is read-only in the UI.
 
@@ -1803,11 +1833,21 @@ An instance's **ports are per parameter set**: the circuit editor resolves them
 with `contract(definition, instance.params)` and the store answers from the
 realized cell, so nothing caches a definition's port count. An array is one
 placement whose interface has one port per element, named by the element.
-A port promoted off an **array reference** (`array()`, `pad_array`) is named by
+The host realization entry point includes the project root and its existing
+`src/` directory on the import path before technology resolution. A source
+checkout does not need an editable install to select its local process.
+
+A pad array promotes the actual element port rather than translating the
+first pad's port: a translation changes position, not circuit identity.
+A port promoted off an **array reference** (`array()`, `pad_array`) is linked by
 its element (`o1_1_1`): `Port.moved` keeps the reference it came from, and
-`add_port(port=)` records the interface link under that name, so the netlist
-keeps one entry per element rather than one per repeated child port. The
-exported netlist writes gdsfactory's spelling of that element
+`add_port(port=)` records the interface link under the origin port's own name,
+so an element view (`ports[name, ia, ib]`) or `array(add_ports=True)` names its
+element whatever the new port is called (`tap_0`, or the child's `o1`), and the
+netlist keeps one entry per element rather than one per repeated child port. A
+bare child port (`ports["o1"]`) is the array's `(1, 1)` element and records as
+`{instance},o1`, as a plain reference does. The
+exported netlist writes gdsfactory's spelling of an element
 (`{instance}<{column}.{row}>,{port}`), and the reader turns it back.
 A `.pic.yml` terminal's port part may be an **inclusive, directional range** —
 `o1-3` is `o1, o2, o3`, `o3-1` is `o3, o2, o1` — which resolves into a bundle of
@@ -1963,9 +2003,11 @@ port lines: how much of the leg the bend consumes, and the only number a
 Manhattan corner needs. For a circular arc that distance is `R·tan(angle/2)`,
 the geometric tangent length, which is why the radius looked like the quantity to
 plan with, while `wire_corner` consumes half its width and has no tangent to
-anything. `radius` is therefore a construction argument and nothing else: it is
-forwarded to a bend factory and enters no computation, so a fixed cell that takes
-none plans with its own ports whatever radius the caller passes. A built bend (a
+anything. `radius` is therefore a construction argument: when the route places
+its own bend, it is forwarded to the bend factory and enters no computation, so a
+fixed cell that takes none plans with its own ports whatever radius the caller
+passes (with an opaque `config` there is no bend cell to measure, so the route's
+`radius` is the plan). A built bend (a
 `Component`, not a factory) is placed as built: the materializer takes that cell
 itself, so a caller may hand in a bend built at a different radius than the
 route's without it being rebuilt. A factory is still built at the route's
@@ -2215,7 +2257,7 @@ helpers) reject GDS and OASIS files with a different physical database
 unit before exposing any component or running post-processing. Coordinates
 are integers on the active project grid; the readers neither change that
 grid nor rescale foreign coordinates. Use a project with matching
-`[tool.gdsfactory.units] dbu` or rescale the file before importing it.
+`Technology.dbu` or rescale the file before importing it.
 The GDS user-unit display convention does not change the physical grid.
 
 `rename_duplicated_cells` and `skip_new_cells` select KLayout's conflict
@@ -2653,14 +2695,13 @@ The refused kfactory class stubs keep
 gdsfactory's identities: `gf.Pin`, `gf.DPin`, `gf.kf.DPin` and
 `gdsfactory.typings.Pin` are one object (kfactory's `DPin`), and `gf.kf.Pin`
 (kfactory's integer `Pin`) is a separate one;
-`gf.kcl` is the `KCLayout` stand-in object (not a module), carrying the
-project's grid — `dbu`, `to_dbu`, `to_um`, the same object `Component.kcl` is —
-as a read-only view of `[tool.gdsfactory.units] dbu`, and
+`gf.kcl` provides read-only `dbu`, `to_dbu` and `to_um` for the build.
+`Component.kcl` stays bound to the component's own grid. The facade also has
 `metadata_for(name)`, which extracts
 the `tags` a kfactory provider carries onto the definition and warns, once per
 provider, with the gdsfactory10 spelling (`@gf.cell(tags=...)`, `@gf.model(cells=...)`,
 a native anchored symbol, ports from the layout) for every other field;
-assigning `gf.kcl.dbu` (or `Pdk.dbu`) raises and names the `pyproject.toml` key.
+assigning `gf.kcl.dbu` raises and points to `Technology.dbu`.
 The
 mirrored tree is scaffolded: each gdsfactory module has a `gdsfactory` module that
 re-exports the name from `_gdsf` where one exists and marks the rest `@stub`. The subpackage `__init__.py` files re-export from their siblings. The root `__init__.py`
@@ -2670,7 +2711,7 @@ gdsfactory defines it, and the gdsfactory10-only machinery in one-concern privat
 modules that import downward only — `_fingerprints` (the import hook),
 `_session` (the store), `_params`, `_resolve`, `_xsection`, `_materializer`,
 `_routes`, `_realize`, `_write`, `_show`, `_circuit` and `_component` (the
-methods attached to `Component`); the generic PDK is `gpdk/_generic.py`.
+methods attached to `Component`); the generic technology is `gpdk/tech.py`.
 
 ## Argument divergence (`gf._migration`)
 
@@ -2723,47 +2764,27 @@ immutable descriptor or execute a numerical callback.
 
 ## Multi-library session pool and context store routing
 
-Implemented:
+Static selection uses the same graph as project discovery. A package's
+`tech.py` takes priority if it binds `TECH`; otherwise immediate modules
+including the initializer participate. A direct re-export retains the original
+owner. Nearest declarations terminate traversal. Without one, follow reachable
+imports transitively, deduplicate owners, report competing paths and use
+`gdsfactory` only if none is reachable. Only the selected module is imported
+for its value. Before its first import the finder caches are invalidated so
+an already imported package can acquire a new declaration within one
+directory timestamp tick. Errors are not retried or treated as fallback signals.
 
-- **Default store path:** Inside a project root, the default store lives at
-  `<project>/.gdsf/stores/<default_library>/` rather than `<project>/.gdsf/`.
-  It is resolved on first use, not at import (`import gdsfactory` picks no
-  store, and a script that calls `open_store` never resolves one). The default
-  library is the `pyproject.toml` default (`[tool.gdsfactory].default_library`),
-  else the library of the
-  project's own package — its layer-map declaration, or the tech it imports —
-  else `gdsfactory`.
-- **The SDK never scans the project.** Store routing reads only the module
-  being built, its package, and the packages it imports; the full project and
-  `.venv` discovery (`gdsf_project::open`) is the host's. The one exception is
-  CLI `realize` without `--library`, which validates the target's context
-  against the full discovery (`project_resolve_context`); a host always passes
-  `--library`.
-- **Session pool & strict resolution:** The extension maintains a pool of open
-  `Session`s keyed by store path (`open_pooled_session`, `flush_all_sessions`),
-  alongside library discovery and strict context-resolution helpers
-  (`project_libraries`, `project_library_hint`, `package_imports`,
-  `library_store_dir`, `project_store_library_for_module`,
-  `project_resolve_context`).
-- **Automatic context routing:** Outermost `@cell`, `@xsection`,
-  `@materializer`, and circuit calls enter the calling module's owning
-  tech-owning library and route to `<project>/.gdsf/stores/<library-id>/`. A
-  module whose package declares a layer map builds in that library (including
-  installed `.venv` PDKs). A module of a tech-inheriting package builds in the
-  tech-owning library its package statically imports (`package_imports`, which
-  leaves out the package's own tech-owning subdirectories): exactly one wins;
-  several pick the `pyproject.toml` default or fail with a `ValueError` naming
-  them; none builds in the `pyproject.toml` default, else `gdsfactory`. Nested
-  calls inherit both context and store so every store remains self-contained.
-  CLI `realize` calls without `--library` or a `pyproject.toml` default fail
-  strictly on an ambiguous target with `ValueError` listing the candidate
-  libraries and actionable guidance.
-- **Explicit override:** `with gf.build(library="<id>"):` pins both build
-  context and target store for the block; `gf.open_store(path)` continues to
-  pin an explicit store path.
+- Store paths are `<project>/.gdsf/stores/<owner>/`. Factory decorators
+  register metadata without opening a store. Sessions are pooled by path.
+- `gf.build(library=...)` resolves an explicit owner. A CLI destination
+  or `gf.open_store(path)` pins a location, not a process. Nested builds
+  publish into one store so references remain self-contained.
 - **Component origin store:** `Component.store_path` records the store that
-  created the component so `flatten`, `boolean`, and `gdsfactory.show` resolve child
-  references in the originating store; `gdsfactory.show` sends `{library, realization}`
+  created the component so `flatten`, `boolean`, `select` and `gdsfactory.show` resolve child
+  references in the originating store. After an explicit store switch, a
+  hierarchy read reopens the recorded store for that operation only, checks
+  its grid and leaves the active destination and factory registrations alone.
+  `gdsfactory.show` sends `{library, realization}`
   over the show channel.
 
 Factory dictionary parameters declare `ParamType::Map`, independently of ordered

@@ -125,5 +125,5 @@ def to_svg(
             lines.append(f'<path d="{points} Z" fill="{color}" stroke="none"/>')
         lines.append("</g>")
     lines.append("</svg>")
-    filename.write_text("\n".join(lines) + "\n")
+    filename.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return None

@@ -41,6 +41,12 @@ project scan on it, and `gdsf-sdk` the Python SDK's fingerprints (`code`).
   - `pcells`, `cross_sections`, `materializers` and `models`: the definitions
     the parser recovered;
   - `imports`: the dotted names its import statements name;
+  - `technology` is the static top-level `TECH` binding. Local construction is
+    opaque, but direct named imports and identity assignments such as
+    `TECH = BASE` or `TECH = kit.TECH` retain the imported binding.
+    `technology_imports` records syntactic dependency targets (including
+    relative and aliased imports) separately from fingerprint reads, so
+    an import does not introduce artificial parent-package candidates.
   - `has_layer_map` and `has_tech`: whether the module declares a `LayerMap`
     subclass or any tech declaration (`LayerMap`, `LayerStack`, `LayerViews`),
     used by `gdsf-project`'s zero-config library discovery;

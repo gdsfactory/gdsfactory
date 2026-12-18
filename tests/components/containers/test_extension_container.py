@@ -176,7 +176,7 @@ def test_extend_ports_auto_taper_port_locations() -> None:
     c = extend_ports(component=c0, cross_section="strip", length=5)
 
     taper = gf.get_component(
-        gf.get_active_pdk().layer_transitions[gf.get_layer("WG")],
+        gf.get_technology().layer_transitions[gf.get_layer("WG")],
         width1=2.0,
         width2=0.5,
     )
