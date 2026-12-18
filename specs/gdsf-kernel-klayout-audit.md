@@ -6,7 +6,7 @@ The table maps every public name in KLayout 0.30.14's `klayout.db.Region` (216 n
 - **partial** — implemented with a named remaining difference (to improve).
 - **blocked** — exposed but raises `NotImplementedError` because it requires a non-kernel model (hierarchy, layout, netlist, compound-operation node).
 
-Oracle harnesses live outside the repository (never reading KLayout source); results: randomized rectangle Region differential 0 mismatches, random DRC 360/360 matched after spatial filtering, rounded_corners 126/126 matched, transforms/scale-snap/decompose/break/drc_hull fixtures matched. Benchmark comparison is in `scratch`/local harness output referenced in commits.
+The reproducible public-API differential harness is `bench/kernel_region_oracle.py` (never reads KLayout source); current result: 0 mismatches across randomized rectangle booleans/selectors, DRC fixtures (including zero-distance, two-layer opposite and rectangle filters), rounded corners, matrices and invalid self-intersecting polygons, with 10 documented sharp-triangle/diamond sizing partial differences. The benchmark harness is `bench/kernel_region_bench.py`; `bench/` scripts are run manually in an environment with KLayout installed.
 
 | Operation | Status | Evidence / note |
 | --- | --- | --- |
