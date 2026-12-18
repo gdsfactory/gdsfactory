@@ -267,10 +267,11 @@ backed by the kernel enums, the alias/lifecycle methods (`and_`/`or_`/`not_`,
 `and_with`/`or_with`/`not_with`/`xor_with`/`join_with`, `andnot`,
 `minkowsky_sum`, `transform_icplx`), `__getitem__`/`__iter__`, callable
 `filter`/`filtered`/`process`/`processed`/`split_filter`, flat `peel`, GDSII
-`write` (holes decomposed to convex boundaries), and explicit
-`NotImplementedError` stubs for layout/hierarchy/netlist operations
-(`begin_shapes_rec`, `begin_merged_shapes_rec`, `complex_op`, `fill`,
-`fill_multi`, `insert_into`, `nets`). Every public KLayout 0.30 `Region`
+`write` (holes decomposed to convex boundaries), flat `Shape` /
+`RecursiveShapeIterator` objects returned by `begin_shapes_rec` and
+`begin_merged_shapes_rec`, and explicit `NotImplementedError` stubs for
+layout/netlist operations (`complex_op`, `fill`, `fill_multi`, `insert_into`,
+`nets`). Every public KLayout 0.30 `Region`
 name is mapped in [`gdsf-kernel-klayout-audit.md`](gdsf-kernel-klayout-audit.md),
 which also records the remaining partial items and the local benchmark
 snapshot.

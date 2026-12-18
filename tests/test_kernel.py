@@ -184,3 +184,21 @@ def test_matrices_smoothing_breaking_and_drc_hull() -> None:
     hull = l_shape.drc_hull(kernel.Metrics.Square, 5, 8)
     assert hull.count() >= 1
     assert hull.merged().area() > l_shape.merged().area()
+
+
+def test_flat_recursive_shape_iterator() -> None:
+    region = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
+    iterator, trans = region.begin_shapes_rec()
+    assert trans == kernel.ICplxTrans()
+    assert not iterator.at_end()
+    assert iterator.shape().polygon.bbox() == kernel.Bbox((0, 0), (10, 10))
+    assert iterator.trans() == kernel.ICplxTrans()
+    iterator.next()
+    assert iterator.shape().polygon.bbox() == kernel.Bbox((20, 0), (30, 10))
+    iterator.next()
+    assert iterator.at_end()
+
+    merged_iterator, _ = region.begin_merged_shapes_rec()
+    polygons = [item.shape().polygon for item in merged_iterator.each()]
+    assert len(polygons) == 2
+    assert merged_iterator.at_end()

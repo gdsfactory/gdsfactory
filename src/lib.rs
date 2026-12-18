@@ -9956,8 +9956,8 @@ mod _gdsf {
             boolean, difference, intersection, orient2d, union, xor, PyBbox, PyBooleanRule,
             PyContour, PyCplxTrans, PyEdge, PyEdgeMode, PyEdgePair, PyEdgePairs, PyEdges,
             PyFillRule, PyMatrix2d, PyMatrix3d, PyMetrics, PyOppositeFilter, PyOrientation,
-            PyPointLocation, PyPolygon, PyRectFilter, PyRegion, PyRegionBuilder, PyTrans,
-            PyZeroDistanceMode,
+            PyPointLocation, PyPolygon, PyRectFilter, PyRecursiveShapeIterator, PyRegion,
+            PyRegionBuilder, PyShape, PyTrans, PyZeroDistanceMode,
         };
 
         #[pymodule_export]

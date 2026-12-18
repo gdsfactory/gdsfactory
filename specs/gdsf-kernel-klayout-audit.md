@@ -54,8 +54,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `assign` | partial | Replaces contents with a copy. |
 | `base_verbosity` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `bbox` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `begin_merged_shapes_rec` | blocked | Needs hierarchical `RecursiveShapeIterator`; raises `NotImplementedError`. |
-| `begin_shapes_rec` | blocked | Needs hierarchical `RecursiveShapeIterator`; raises `NotImplementedError`. |
+| `begin_merged_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over merged polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
+| `begin_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over raw polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
 | `break_` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `break_polygons` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `clear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -234,7 +234,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - DRC option matrix: two-layer `opposite_filter` and `rect_filter` and `zero_distance_mode` touching/overlapping/collinear/coincident edges are verified; single-layer filter marker output, full `negative` clipped-edge output, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
-- The blocked layout/hierarchy/netlist/fill/compound APIs above raise `NotImplementedError`.
+- The blocked layout/netlist/fill/compound APIs above (`complex_op`, `fill`, `fill_multi`, `insert_into`, `nets`) require external Layout/Cell/CompoundOperation models and raise `NotImplementedError`; flat `begin_shapes_rec`/`begin_merged_shapes_rec` iteration is implemented.
 
 ## Benchmark snapshot (local oracle venv, 2026-12-18)
 

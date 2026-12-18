@@ -750,6 +750,116 @@ impl PyCplxTrans {
     }
 }
 
+impl PyCplxTrans {
+    pub(crate) fn identity() -> Self {
+        Self {
+            mag: 1.0,
+            angle: 0.0,
+            mirror: false,
+            dx: 0.0,
+            dy: 0.0,
+        }
+    }
+}
+
+/// A flat shape exposed by `RecursiveShapeIterator` for a kernel Region.
+///
+/// Regions have no cell hierarchy in this kernel, so the iterator yields one
+/// shape per raw or merged polygon with an identity transformation.
+#[pyclass(name = "Shape", module = "gdsfactory._gdsf.kernel", from_py_object)]
+#[derive(Clone)]
+pub struct PyShape {
+    polygon: ModelPolygon,
+}
+
+#[pymethods]
+impl PyShape {
+    #[getter]
+    fn polygon(&self) -> PyPolygon {
+        PyPolygon(self.polygon.clone())
+    }
+    fn shape(&self) -> Self {
+        self.clone()
+    }
+    fn trans(&self) -> PyCplxTrans {
+        PyCplxTrans::identity()
+    }
+    fn bbox(&self) -> PyBbox {
+        PyBbox(self.polygon.bounding_box())
+    }
+    fn area(&self) -> f64 {
+        self.polygon.area()
+    }
+}
+
+/// Flat recursive-shape iterator over a Region's polygons.
+#[pyclass(
+    name = "RecursiveShapeIterator",
+    module = "gdsfactory._gdsf.kernel",
+    from_py_object
+)]
+#[derive(Clone)]
+pub struct PyRecursiveShapeIterator {
+    polygons: Vec<ModelPolygon>,
+    index: usize,
+}
+
+impl PyRecursiveShapeIterator {
+    fn new(polygons: Vec<ModelPolygon>) -> Self {
+        Self { polygons, index: 0 }
+    }
+    fn current_shape(&self) -> PyShape {
+        let polygon = self.polygons.get(self.index).cloned().unwrap_or_default();
+        PyShape { polygon }
+    }
+}
+
+#[pymethods]
+impl PyRecursiveShapeIterator {
+    fn at_end(&self) -> bool {
+        self.index >= self.polygons.len()
+    }
+    fn shape(&self) -> PyShape {
+        self.current_shape()
+    }
+    fn trans(&self) -> PyCplxTrans {
+        PyCplxTrans::identity()
+    }
+    fn next(&mut self) -> Self {
+        if self.index < self.polygons.len() {
+            self.index += 1;
+        }
+        self.clone()
+    }
+    fn reset(&mut self) {
+        self.index = 0;
+    }
+    fn dup(&self) -> Self {
+        self.clone()
+    }
+    fn each(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.index = self.polygons.len();
+        let items: Vec<PyShape> = self
+            .polygons
+            .iter()
+            .cloned()
+            .map(|polygon| PyShape { polygon })
+            .collect();
+        let list = PyList::new(py, items)?;
+        Ok(list.call_method0("__iter__")?.unbind())
+    }
+    fn __iter__(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let items: Vec<PyShape> = slf
+            .polygons
+            .iter()
+            .cloned()
+            .map(|polygon| PyShape { polygon })
+            .collect();
+        let list = PyList::new(py, items)?;
+        Ok(list.call_method0("__iter__")?.unbind())
+    }
+}
+
 /// Property-relation constraint (property maps are not modelled yet, so the
 /// DRC and Boolean checks ignore this setting).
 #[pyclass(
@@ -3552,28 +3662,25 @@ impl PyRegion {
         self.clone()
     }
 
-    #[pyo3(signature = (*args, **kwargs))]
-    fn begin_shapes_rec(
-        &self,
-        args: &Bound<'_, PyTuple>,
-        kwargs: Option<&Bound<'_, PyDict>>,
-    ) -> PyResult<()> {
-        let _ = (args, kwargs);
-        Err(PyNotImplementedError::new_err(
-            "begin_shapes_rec needs the hierarchical RecursiveShapeIterator model, which gdsf-kernel does not provide",
-        ))
+    fn begin_shapes_rec(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let iterator = Py::new(py, PyRecursiveShapeIterator::new(self.0.each().to_vec()))?;
+        let trans = Py::new(py, PyCplxTrans::identity())?;
+        let result = PyList::empty(py);
+        result.append(iterator)?;
+        result.append(trans)?;
+        Ok(result.unbind().into_any())
     }
 
-    #[pyo3(signature = (*args, **kwargs))]
-    fn begin_merged_shapes_rec(
-        &self,
-        args: &Bound<'_, PyTuple>,
-        kwargs: Option<&Bound<'_, PyDict>>,
-    ) -> PyResult<()> {
-        let _ = (args, kwargs);
-        Err(PyNotImplementedError::new_err(
-            "begin_merged_shapes_rec needs the hierarchical RecursiveShapeIterator model, which gdsf-kernel does not provide",
-        ))
+    fn begin_merged_shapes_rec(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let iterator = Py::new(
+            py,
+            PyRecursiveShapeIterator::new(self.0.each_merged().to_vec()),
+        )?;
+        let trans = Py::new(py, PyCplxTrans::identity())?;
+        let result = PyList::empty(py);
+        result.append(iterator)?;
+        result.append(trans)?;
+        Ok(result.unbind().into_any())
     }
 
     #[pyo3(signature = (*args, **kwargs))]
