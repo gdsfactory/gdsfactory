@@ -475,12 +475,10 @@ pub fn to_gds_with_options(
         return Ok(writer.into_inner());
     }
     let chunks = element_chunks(cells);
-    let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
+    let encoded: Vec<Vec<u8>> = chunks
         .par_iter()
         .map(|chunk| chunk.write(options.max_points))
-        .collect();
-    // Collect in chunk order so the first error wins, as in the serial path.
-    let encoded: Vec<Vec<u8>> = results.into_iter().collect::<Result<_, _>>()?;
+        .collect::<Result<_, _>>()?;
     let header = writer.into_inner();
     let mut trailer_writer = GdsWriter::new(Vec::new());
     trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
