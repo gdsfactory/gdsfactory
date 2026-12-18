@@ -606,7 +606,7 @@ impl Region {
 
     fn area_ratio(polygon: &Polygon) -> f64 {
         let bbox = polygon.bounding_box();
-        let bbox_area = f64::from(bbox.width()) * f64::from(bbox.height());
+        let bbox_area = bbox.width() as f64 * bbox.height() as f64;
         let area = polygon.area();
         if area == 0.0 {
             0.0
@@ -617,8 +617,8 @@ impl Region {
 
     pub fn bbox_aspect_ratio(polygon: &Polygon) -> f64 {
         let bbox = polygon.bounding_box();
-        let w = f64::from(bbox.width());
-        let h = f64::from(bbox.height());
+        let w = bbox.width() as f64;
+        let h = bbox.height() as f64;
         if w == 0.0 && h == 0.0 {
             0.0
         } else {
@@ -628,11 +628,11 @@ impl Region {
 
     pub fn relative_height(polygon: &Polygon) -> f64 {
         let bbox = polygon.bounding_box();
-        let w = f64::from(bbox.width());
+        let w = bbox.width() as f64;
         if w == 0.0 {
             0.0
         } else {
-            f64::from(bbox.height()) / w
+            bbox.height() as f64 / w
         }
     }
 
