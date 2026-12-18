@@ -164,6 +164,9 @@ A component with a south fiber array, as `gf.routing.add_fiber_array`.
 `route_fiber_array` ones, forwarded as gdsfactory9 forwards its `**kwargs`
 — including `excluded_ports`, which leaves those ports unrouted.
 
+Each fiber port takes the name of the device port its waveguide reaches.
+For example, `o1` can be on the second grating from the left.
+
 Args:
     component: component spec to connect to grating couplers.
     grating_coupler: spec for route terminations.
@@ -1382,12 +1385,14 @@ c.plot()
 def route_fiber_array(component: Component, component_to_route: Annotated[Component | Instance, MirrorTypeDivergence("gdsfactory10 uses Instance instead of gdsfactory9's ComponentReference")], pitch: float = 127.0, grating_coupler: ComponentSpecOrList = 'grating_coupler_te', bend: ComponentSpec = 'bend_euler', straight: ComponentSpec = 'straight', fanout_length: float | None = None, max_y0_optical: None = None, with_loopback: bool = True, with_loopback_inside: bool = True, straight_separation: float = 6.0, straight_to_grating_spacing: float = 5.0, nb_optical_ports_lines: int = 1, force_manhattan: bool = False, excluded_ports: list[str] | None = None, grating_indices: list[int] | None = None, gc_port_name: str = 'o1', gc_port_name_fiber: str = 'o2', gc_rotation: int = -90, x_grating_offset: float = 0.0, port_names: Strs | None = None, select_ports: PortsFactory | None = None, radius: float | None = None, radius_loopback: float | None = None, cross_section: CrossSectionSpec | None = None, port_type: str = 'optical', route_width: float | None = None, start_straight_length: float = 0.0, end_straight_length: float = 0.0, auto_taper: bool = True, waypoints: Coordinates | None = None, steps: Sequence[Step] | None = None, bboxes: BoundingBoxes | None = None, avoid_component_bbox: bool = True, start_angles: float | Sequence[float] | None = None, end_angles: float | Sequence[float] | None = None, layer_label: LayerSpec | None = None, show_waypoints: bool = False, layer_marker: LayerSpec | None = None) -> Component
 ```
 
-*Source: [`python/gdsfactory/routing/route_fiber_array.py:180`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_fiber_array.py#L180)*
+*Source: [`python/gdsfactory/routing/route_fiber_array.py:196`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/routing/route_fiber_array.py#L196)*
 
-Place a fiber array under `component_to_route` and route to it, as gdsfactory9's.
+Place a fiber array under `component_to_route` and route to it.
 
 Returns `component` with the grating couplers placed, the routes drawn and the
-fiber-side ports added.
+fiber-side ports added. Optical ports follow the selected device order
+after exclusions, even when the bundle connects them to the gratings in
+a different order.
 
 Args:
     component: top level component.

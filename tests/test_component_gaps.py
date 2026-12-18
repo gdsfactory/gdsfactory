@@ -86,11 +86,9 @@ def test_straight_array_keeps_the_reference_port_order() -> None:
     """`straight_array` names its ports clockwise but **adds** them straight by
     straight, as gdsfactory does.
 
-    A `Ports` view iterates in insertion order, and `route_fiber_array` pairs
-    its fanned-out fibers with the routed component's ports in exactly that
-    order, so re-adding in the naming order renumbers `grating_coupler_tree`'s
-    grating ports away from gdsfactory9's (its `identical` parity check is what
-    caught it). The names themselves must still follow the clockwise
+    A `Ports` view iterates in insertion order. The fiber array preserves
+    that order even when its routes permute the grating positions.
+    The names themselves must still follow the clockwise
     convention: `o1` bottom-left, up the west side, down the east side.
     """
     store = os.path.join(tempfile.mkdtemp(), "straight_array.gdsf")

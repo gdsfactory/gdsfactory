@@ -127,6 +127,7 @@ def _route(
     ports1: list[gf.Port],
     ports2: list[gf.Port],
     *,
+    match_fibers: bool,
     cross_section: gf.cross_section.CrossSectionSpec,
     bend: gt.ComponentSpecOrComponent,
     straight: gt.ComponentSpecOrComponent,
@@ -138,8 +139,8 @@ def _route(
     sort_ports: bool = False,
     auto_taper: bool = False,
     **bundle: Unpack[_BundleOptions],
-) -> None:
-    """Route the pairs as one `route_bundle`, as gdsfactory9's.
+) -> list[int] | None:
+    """Route the bundle, returning the grating index per source for fiber arrays.
 
     `auto_taper` tapers a port whose width differs from the route's to the
     route's profile first, as gdsfactory9's `route_bundle(auto_taper=True)` does. `bundle` is the rest of gdsfactory9's `**kwargs` for
@@ -160,7 +161,7 @@ def _route(
     # degree fanout with a radius makes the route take a dogleg where a
     # two-corner Z fits.
     planning_radius = radius if _takes_radius(bend) else 0.0
-    route_bundle(
+    routes = route_bundle(
         component,
         list(ports1),
         list(ports2),
@@ -175,6 +176,21 @@ def _route(
         sort_ports=sort_ports,
         **bundle,
     )
+    if not match_fibers:
+        return None
+
+    # A sorted bundle may permute both banks. The route retains the exact
+    # ports it reached, in either direction. Match the post-taper objects:
+    # taper outputs can all have the same name and sit away from the device.
+    peers = {route.start: route.end for route in routes}
+    peers.update((route.end, route.start) for route in routes)
+    slots = {port: index for index, port in enumerate(ports2)}
+    try:
+        return [slots.pop(peers[port]) for port in ports1]
+    except KeyError as exc:
+        raise ValueError(
+            "Could not match each routed port to a distinct grating"
+        ) from exc
 
 
 @mirrors(
@@ -248,10 +264,12 @@ def route_fiber_array(
     show_waypoints: bool = False,
     layer_marker: LayerSpec | None = None,
 ) -> Component:
-    """Place a fiber array under `component_to_route` and route to it, as gdsfactory9's.
+    """Place a fiber array under `component_to_route` and route to it.
 
     Returns `component` with the grating couplers placed, the routes drawn and the
-    fiber-side ports added.
+    fiber-side ports added. Optical ports follow the selected device order
+    after exclusions, even when the bundle connects them to the gratings in
+    a different order.
 
     Args:
         component: top level component.
@@ -505,10 +523,11 @@ def route_fiber_array(
                 round(x0 * 1000), round(y0 * 1000), round(x1 * 1000), round(y1 * 1000)
             )
         )
-    _route(
+    fiber_indices = _route(
         component,
         to_route,
         gc_ports,
+        match_fibers=port_type != "electrical",
         cross_section=xs,
         bend=bend,
         straight=straight,
@@ -535,6 +554,11 @@ def route_fiber_array(
                 f"{gc_port_name_fiber!r} not in {grating_coupler_port_names}"
             )
 
+    if fiber_indices is not None:
+        # Keep the selected device order. Only the ports left after exclusions
+        # took part in the bundle, and each has a grating at its other end.
+        port_names = [port.name for port in to_route]
+        io_gratings = [io_gratings[i] for i in fiber_indices]
     fiber_ports = [gc.ports[gc_port_name_fiber] for gc in io_gratings]
 
     component.clear_ports()

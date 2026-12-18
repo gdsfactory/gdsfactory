@@ -156,10 +156,9 @@ sweep reports.
   renames ports keeps gdsfactory9's order rather than the renaming's.
   `straight_array` names its ports clockwise (the port
   orientation convention)
-  but adds them straight by straight, because `route_fiber_array` pairs its
-  fanned-out fibers with the routed component's ports in exactly that order —
-  re-adding clockwise renumbers `grating_coupler_tree`'s grating ports away
-  from gdsfactory's. `nxn` exposes west, east, north and south in
+  but adds them straight by straight. The fiber array preserves this
+  iteration order while matching each name to its actual grating.
+  `nxn` exposes west, east, north and south in
   construction order and `mmi` exposes the supplied input and output
   positions in order, independently of their clockwise names. The MZI
   and its lattice promote child ports in insertion order, including
@@ -2116,8 +2115,19 @@ forward `waypoints`, `steps`, `start_angles`, `end_angles`, `layer_label`,
 gdsfactory forwards its `**kwargs`, so `steps` start from each port's own
 centre; `route_fiber_array`/`add_fiber_array` place a south row of
 grating couplers and route the optical ports to them through one sorted
-`route_bundle` call (with an optional loopback), as gdsfactory's
-`routing/route_fiber_array.py` does: `force_manhattan` shifts a grating row
+`route_bundle` call (with an optional loopback). Each fiber port takes the
+name of the device port its route reaches. The routed names retain the
+selected device order after exclusions. Sorting can reorder either end of
+the bundle, so gdsfactory10 matches the actual route endpoints after any
+tapers and uses their indices to recover the original ports. A fiber
+route without a unique grating match raises `ValueError`. This corrects
+gdsfactory9's list-order pairing in optical arrays, including
+`grating_coupler_tree`. On the default tree, the symbol and layout both
+label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
+Electrical fanout retains its positional pairing.
+The built-in fiber containers import the routing module directly so their
+factory fingerprints include the code that determines their interfaces.
+`force_manhattan` shifts a grating row
 that sits closer to a port than a bend pair fits, `route_width` routes in the
 cross-section at that width, bends included (gdsfactory keeps its bends at the
 port width), auto-tapered at the ports, a `grating_indices`

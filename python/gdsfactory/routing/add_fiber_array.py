@@ -133,6 +133,9 @@ def add_fiber_array(
     `route_fiber_array` ones, forwarded as gdsfactory9 forwards its `**kwargs`
     — including `excluded_ports`, which leaves those ports unrouted.
 
+    Each fiber port takes the name of the device port its waveguide reaches.
+    For example, `o1` can be on the second grating from the left.
+
     Args:
         component: component spec to connect to grating couplers.
         grating_coupler: spec for route terminations.

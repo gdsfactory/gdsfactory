@@ -3,8 +3,8 @@
 from typing import TypedDict, Unpack
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions.layers import get_layer
 from gdsfactory.component_functions.xsections import strip
 
