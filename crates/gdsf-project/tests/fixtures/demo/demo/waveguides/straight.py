@@ -6,7 +6,7 @@ import gdsfactory.component_functions as cf
 
 @gf.cell(symbol="straight")
 def straight(
-    length: Annotated[float, gf.Range(1.0, 1000.0)] = 10.0,
+    length: Annotated[float, "um"] = 10.0,
     npoints: int = 2,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
     width: float | None = None,

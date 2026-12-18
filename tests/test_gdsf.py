@@ -5510,7 +5510,7 @@ def test_mapping_parameter_declarations_are_distinct_from_sequences() -> None:
             inspect.Parameter(
                 "settings",
                 inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                annotation=Annotated[dict[str, float], gf.Range(0, 1)],
+                annotation=Annotated[dict[str, float], (0, 1)],
             )
         ]
     )

@@ -18,7 +18,7 @@ gdsf-types               gdsii
 gdsf-units               —
 gdsf-kernel              — (i_overlay)
 gdsf-db                  gdsf-types
-gdsf-scan                gdsf-types
+gdsf-scan                gdsf-types, gdsf-units
 gdsf-project             gdsf-types, gdsf-scan
 gdsf-migrate             gdsf-project, gdsf-scan
 gdsf-mirror              — (ruff parser, walkdir)

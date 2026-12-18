@@ -46,7 +46,7 @@ def test_aliases_defaults_and_call_shape() -> None:
 
 def test_validation_preserves_values_and_ignores_other_metadata() -> None:
     @gf.validate
-    def angle(x: Annotated[float, "deg", "% 90 == 0", gf.Range(0, 90)]) -> float:
+    def angle(x: Annotated[float, "deg", "% 90 == 0", (0, 90)]) -> float:
         return x
 
     assert type(angle(180)) is int
@@ -57,7 +57,7 @@ def test_validation_preserves_values_and_ignores_other_metadata() -> None:
     with pytest.raises(TypeError, match="angle.x"):
         angle(False)
 
-    def plain(x: Annotated[float, gf.Range(1, 2)]) -> float:
+    def plain(x: Annotated[float, (1, 2)]) -> float:
         return x
 
     assert gf.validate(plain) is plain

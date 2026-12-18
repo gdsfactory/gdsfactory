@@ -162,7 +162,7 @@ fn finds_the_demo_pcells_with_locations_and_params() {
         vec![
             Param {
                 name: "length".to_owned(),
-                annotation: Some("Annotated[float, gf.Range(1.0, 1000.0)]".to_owned()),
+                annotation: Some("Annotated[float, \"um\"]".to_owned()),
                 default: Some("10.0".to_owned()),
                 variadic: false,
             },

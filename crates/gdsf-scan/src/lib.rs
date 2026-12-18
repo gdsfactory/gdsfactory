@@ -8,6 +8,9 @@
 //! project scan on it, and `gdsf-sdk` the Python SDK's fingerprints.
 
 pub mod analysis;
+mod contract;
+pub use analysis::{contract_diagnostics, ContractDiagnostic};
+pub use contract::Contract;
 pub mod bindings;
 pub mod fingerprint;
 

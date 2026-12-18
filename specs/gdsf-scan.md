@@ -91,6 +91,19 @@ project scan on it, and `gdsf-sdk` the Python SDK's fingerprints (`code`).
   - `end_line` is the 1-based line of the function's last statement, so a
     line in `line..=end_line` is inside the definition (a pcell or a
     cross-section factory).
+- **Numerical contracts.** `Contract::compile` reads a managed factory's
+  scanned parameters without importing the module. Numeric Annotated strings,
+  literal scalar and container defaults and literal `gf.expr` defaults use the
+  shared gdsf-units grammar. Local simple Annotated aliases are expanded in
+  managed parameter annotations; imported aliases and dynamic Python values
+  remain runtime concerns. `resolve` checks a proposed set of overrides as a
+  whole, evaluates omitted targets in dependency order, defers unresolved
+  inputs, and returns known values without modifying the overrides. Field
+  labels preserve predicates rather than approximating them as intervals.
+  `contract_diagnostics` checks module-level managed declarations (also
+  `@gf.validate`) and simple direct literal calls to those local definitions.
+  It reports byte offsets in the supplied text. It skips dynamic arguments,
+  variadic calls and unknown callees rather than guessing their values.
 - **Parameters.** In signature order: positional-only, positional, `*args`,
   keyword-only, `**kwargs`. Annotation and default are kept as source text, and
   a `*args`/`**kwargs` name is flagged `variadic` so a consumer's union schema
