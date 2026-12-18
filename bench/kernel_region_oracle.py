@@ -266,6 +266,44 @@ def check_drc_fixtures(mismatches):
         )
         if kp.count() != mp.count():
             mismatches.append((f"rect_left_{rect}", (kp.count(), mp.count())))
+        for region_name, boxes in (
+            ("two", [(0, 0, 100, 100), (130, 0, 230, 100)]),
+            ("three", [(0, 0, 100, 100), (-120, 0, -20, 100), (120, 0, 220, 100)]),
+        ):
+            ksingle = kl_region([box(*b) for b in boxes])
+            msingle = my_region([box(*b) for b in boxes])
+            kp = ksingle.space_check(
+                50, whole_edges=True, rect_filter=getattr(db.Region, rect)
+            )
+            mp = msingle.space_check(
+                50, whole_edges=True, rect_filter=getattr(K.RectFilter, rect)
+            )
+            if kp.count() != mp.count():
+                mismatches.append(
+                    (f"single_rect_{region_name}_{rect}", (kp.count(), mp.count()))
+                )
+    for region_name, boxes in (
+        ("two", [(0, 0, 100, 100), (130, 0, 230, 100)]),
+        ("three", [(0, 0, 100, 100), (-120, 0, -20, 100), (120, 0, 220, 100)]),
+    ):
+        ksingle = kl_region([box(*b) for b in boxes])
+        msingle = my_region([box(*b) for b in boxes])
+        for opposite in ("NoOppositeFilter", "OnlyOpposite", "NotOpposite"):
+            kp = ksingle.space_check(
+                50, whole_edges=True, opposite_filter=getattr(db.Region, opposite)
+            )
+            mp = msingle.space_check(
+                50,
+                whole_edges=True,
+                opposite_filter=getattr(K.OppositeFilter, opposite),
+            )
+            if kp.count() != mp.count():
+                mismatches.append(
+                    (
+                        f"single_opposite_{region_name}_{opposite}",
+                        (kp.count(), mp.count()),
+                    )
+                )
 
 
 def check_geometry_fixtures(mismatches, known_partial):

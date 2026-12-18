@@ -1353,19 +1353,87 @@ impl Region {
                     }
                 }
             }
-            let suppressed: Vec<bool> = masks
-                .iter()
-                .map(|mask| rect_mask_matches(*mask, options.rect_filter))
-                .collect();
-            for (first, second, clipped) in violations {
-                let a = edges[first].polygon;
-                let b = edges[second].polygon;
-                if suppressed.get(a).copied().unwrap_or(false)
-                    || suppressed.get(b).copied().unwrap_or(false)
-                {
-                    continue;
+            let filter_active = options.rect_filter != RectFilter::NoRectFilter
+                || options.opposite_filter != OppositeFilter::NoOppositeFilter;
+            if filter_active {
+                // KLayout's single-region checker applies the rectangle and
+                // opposite filters per violating edge and reports surviving
+                // edges as pseudo pairs `(edge, reverse(edge))`, matching the
+                // public Region.space_check output.
+                let unit_direction = |edge: Edge| -> [f64; 2] {
+                    let dx = edge.end.x as f64 - edge.start.x as f64;
+                    let dy = edge.end.y as f64 - edge.start.y as f64;
+                    let length = dx.hypot(dy);
+                    if length == 0.0 {
+                        [0.0, 0.0]
+                    } else {
+                        [dx / length, dy / length]
+                    }
+                };
+                let directions: Vec<[f64; 2]> =
+                    edges.iter().map(|edge| unit_direction(edge.edge)).collect();
+                let mut polygon_edges: Vec<Vec<usize>> = vec![Vec::new(); polygon_count];
+                for (first, second, _) in &violations {
+                    for index in [*first, *second] {
+                        let list = &mut polygon_edges[edges[index].polygon];
+                        if !list.contains(&index) {
+                            list.push(index);
+                        }
+                    }
                 }
-                pairs.push(clipped);
+                let mut opposite = vec![false; edges.len()];
+                for indices in &polygon_edges {
+                    for (position, &first) in indices.iter().enumerate() {
+                        let a = directions[first];
+                        opposite[first] =
+                            indices.iter().enumerate().any(|(other_position, &second)| {
+                                if other_position == position {
+                                    return false;
+                                }
+                                let b = directions[second];
+                                a[0] * b[0] + a[1] * b[1] < -0.999
+                            });
+                    }
+                }
+                let mut kept = Vec::new();
+                let mut seen = vec![false; edges.len()];
+                for (first, second, _) in &violations {
+                    for index in [*first, *second] {
+                        if seen[index] {
+                            continue;
+                        }
+                        seen[index] = true;
+                        if options.rect_filter != RectFilter::NoRectFilter
+                            && rect_mask_matches(masks[edges[index].polygon], options.rect_filter)
+                        {
+                            continue;
+                        }
+                        match options.opposite_filter {
+                            OppositeFilter::NoOppositeFilter => {}
+                            OppositeFilter::OnlyOpposite => {
+                                if !opposite[index] {
+                                    continue;
+                                }
+                            }
+                            OppositeFilter::NotOpposite => {
+                                if opposite[index] {
+                                    continue;
+                                }
+                            }
+                        }
+                        kept.push(index);
+                    }
+                }
+                for index in kept {
+                    pairs.push(EdgePair::new(
+                        edges[index].edge,
+                        edges[index].edge.reversed(),
+                    ));
+                }
+            } else {
+                for (_, _, clipped) in violations {
+                    pairs.push(clipped);
+                }
             }
         }
         EdgePairs::new(pairs)
@@ -1741,5 +1809,41 @@ mod tests {
         assert_eq!(center.separation_check(&both, 50, not_opposite).len(), 0);
         assert_eq!(center.separation_check(&left, 50, only_opposite).len(), 0);
         assert_eq!(center.separation_check(&left, 50, not_opposite).len(), 1);
+    }
+
+    #[test]
+    fn single_layer_filters_emit_filtered_edge_markers() {
+        let two = region(vec![rect(0, 0, 100, 100), rect(130, 0, 230, 100)]);
+        let default = CheckOptions::default();
+        assert_eq!(two.space_check(50, default).len(), 1);
+        let one_side = CheckOptions {
+            rect_filter: RectFilter::OneSideAllowed,
+            ..default
+        };
+        assert_eq!(two.space_check(50, one_side).len(), 0);
+        let two_connected = CheckOptions {
+            rect_filter: RectFilter::TwoConnectedSidesAllowed,
+            ..default
+        };
+        assert_eq!(two.space_check(50, two_connected).len(), 2);
+        let not_opposite = CheckOptions {
+            opposite_filter: OppositeFilter::NotOpposite,
+            ..default
+        };
+        assert_eq!(two.space_check(50, not_opposite).len(), 2);
+        let only_opposite = CheckOptions {
+            opposite_filter: OppositeFilter::OnlyOpposite,
+            ..default
+        };
+        assert_eq!(two.space_check(50, only_opposite).len(), 0);
+        let three = region(vec![
+            rect(0, 0, 100, 100),
+            rect(-120, 0, -20, 100),
+            rect(120, 0, 220, 100),
+        ]);
+        assert_eq!(three.space_check(50, one_side).len(), 2);
+        assert_eq!(three.space_check(50, two_connected).len(), 4);
+        assert_eq!(three.space_check(50, only_opposite).len(), 2);
+        assert_eq!(three.space_check(50, not_opposite).len(), 2);
     }
 }

@@ -1345,7 +1345,7 @@ impl PyEdgePair {
     }
     fn to_s(&self) -> String {
         format!(
-            "{}|{}",
+            "{}/{}",
             PyEdge(self.0.first).to_s(),
             PyEdge(self.0.second).to_s()
         )
