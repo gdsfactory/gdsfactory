@@ -91,7 +91,9 @@ def test_two_parameter_sets_over_the_cap_stay_distinct() -> None:
 def test_the_store_name_keeps_the_definition() -> None:
     """Only the display name is capped: the store name still names the factory."""
     component = gf.components.taper_adiabatic(neff_w=_neff_w)
-    factory, key = gf.parse_cell_name(component.cell_name())
+    parsed = gf.parse_cell_name(component.cell_name())
+    assert parsed is not None
+    factory, key = parsed
     assert factory.endswith("taper_adiabatic"), factory
     assert isinstance(key, int)
 
