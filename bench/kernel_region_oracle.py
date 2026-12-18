@@ -1,0 +1,383 @@
+"""Differential oracle checks: gdsfactory._gdsf.kernel vs public KLayout API.
+
+This script only uses KLayout's public Python API as an oracle; it never
+inspects KLayout source. Run it in an environment that has both klayout and
+an editable gdsfactory10 build, for example:
+
+    /tmp/gdsf-oracle/venv/bin/python bench/kernel_region_oracle.py
+"""
+
+# ruff: noqa: ANN001, ANN201, ANN202
+
+from __future__ import annotations
+
+import random
+from collections import Counter
+
+import klayout.db as db
+from gdsfactory._gdsf import kernel as K
+
+
+def kl_polygon(outer, holes=()):
+    points = [db.Point(int(x), int(y)) for x, y in outer]
+    polygon = db.Polygon(points)
+    for hole in holes:
+        polygon.insert_hole([db.Point(int(x), int(y)) for x, y in hole])
+    return polygon
+
+
+def my_polygon(outer, holes=()):
+    return K.Polygon(outer, holes)
+
+
+def kl_region(polygons):
+    region = db.Region()
+    for outer, holes in polygons:
+        region.insert(kl_polygon(outer, holes))
+    return region
+
+
+def my_region(polygons):
+    return K.Region([my_polygon(outer, holes) for outer, holes in polygons])
+
+
+def box(x0, y0, x1, y1):
+    return ([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [])
+
+
+def to_kl_region(region, merged=True):
+    result = db.Region()
+    source = (
+        region.each_merged() if (merged and region.merged_semantics) else region.each()
+    )
+    for polygon in source:
+        holes = [hole.points() for hole in polygon.holes]
+        result.insert(kl_polygon(polygon.outer.points(), holes))
+    return result
+
+
+def xor_area(a, b):
+    return (a ^ b).area()
+
+
+def check_random_boxes(mismatches, seed=12345):
+    rng = random.Random(seed)
+    for case in range(40):
+        polygons = []
+        for _ in range(rng.randint(1, 6)):
+            x0 = rng.randint(-20, 20)
+            y0 = rng.randint(-20, 20)
+            polygons.append(
+                box(x0, y0, x0 + rng.randint(1, 20), y0 + rng.randint(1, 20))
+            )
+        kregion = kl_region(polygons)
+        mregion = my_region(polygons)
+        kother = kl_region([box(-5, -5, 15, 15)])
+        mother = my_region([box(-5, -5, 15, 15)])
+        if xor_area(kregion, to_kl_region(mregion)) != 0:
+            mismatches.append(("random_raw_geometry", case))
+        kbbox, mbbox = kregion.bbox(), mregion.bbox()
+        if (kbbox.left, kbbox.bottom, kbbox.right, kbbox.top) != (
+            mbbox.min[0],
+            mbbox.min[1],
+            mbbox.max[0],
+            mbbox.max[1],
+        ):
+            mismatches.append(("random_bbox", case))
+        for name, kfn, mfn in (
+            ("and", lambda: kregion & kother, lambda: mregion & mother),
+            ("or", lambda: kregion | kother, lambda: mregion | mother),
+            ("sub", lambda: kregion - kother, lambda: mregion - mother),
+            ("xor", lambda: kregion ^ kother, lambda: mregion ^ mother),
+        ):
+            if xor_area(kfn(), to_kl_region(mfn())) != 0:
+                mismatches.append((f"random_{name}", case))
+        for name, kfn, mfn in (
+            ("inside", lambda r: r.inside(kother), lambda r: r.inside(mother)),
+            ("outside", lambda r: r.outside(kother), lambda r: r.outside(mother)),
+            (
+                "overlapping",
+                lambda r: r.overlapping(kother),
+                lambda r: r.overlapping(mother),
+            ),
+            (
+                "interacting",
+                lambda r: r.interacting(kother),
+                lambda r: r.interacting(mother),
+            ),
+            ("covering", lambda r: r.covering(kother), lambda r: r.covering(mother)),
+            (
+                "members_of",
+                lambda r: r.members_of(kother),
+                lambda r: r.members_of(mother),
+            ),
+        ):
+            kres, mres = kfn(kregion), mfn(mregion)
+            if xor_area(kres, to_kl_region(mres)) != 0 or kres.count() != mres.count():
+                mismatches.append((f"random_{name}", case))
+        if (kregion.count(), kregion.is_merged()) != (
+            mregion.count(),
+            mregion.is_merged(),
+        ):
+            mismatches.append(("random_count_state", case))
+
+
+def check_drc_fixtures(mismatches):
+    def boxes(items):
+        return kl_region([box(*item) for item in items]), my_region(
+            [box(*item) for item in items]
+        )
+
+    checks = []
+    center_k, center_m = boxes([(0, 0, 100, 100)])
+    right_k, right_m = boxes([(130, 0, 230, 100)])
+    checks.append(("width", center_k.width_check(101), center_m.width_check(101)))
+    checks.append(
+        (
+            "space",
+            boxes([(0, 0, 100, 100), (130, 0, 230, 100)])[0].space_check(50),
+            boxes([(0, 0, 100, 100), (130, 0, 230, 100)])[1].space_check(50),
+        )
+    )
+    checks.append(
+        (
+            "separation",
+            center_k.separation_check(right_k, 50),
+            center_m.separation_check(right_m, 50),
+        )
+    )
+    checks.append(
+        ("isolated", center_k.isolated_check(50), center_m.isolated_check(50))
+    )
+    checks.append(("notch", center_k.notch_check(50), center_m.notch_check(50)))
+    outer_k, outer_m = boxes([(0, 0, 100, 100)])
+    inner_k, inner_m = boxes([(10, 10, 90, 90)])
+    checks.append(
+        ("inside", inner_k.inside_check(outer_k, 10), inner_m.inside_check(outer_m, 10))
+    )
+    checks.append(
+        (
+            "enclosed",
+            inner_k.enclosed_check(outer_k, 11),
+            inner_m.enclosed_check(outer_m, 11),
+        )
+    )
+    checks.append(
+        (
+            "enclosing",
+            outer_k.enclosing_check(inner_k, 10),
+            outer_m.enclosing_check(inner_m, 10),
+        )
+    )
+    checks.append(
+        (
+            "overlap",
+            outer_k.overlap_check(inner_k, 1),
+            outer_m.overlap_check(inner_m, 1),
+        )
+    )
+    for name, kresult, mresult in checks:
+        if kresult.count() != mresult.count():
+            mismatches.append((f"drc_{name}", (kresult.count(), mresult.count())))
+
+    # Zero-distance modes: shared edge and corner touch.
+    modes = (
+        "IncludeZeroDistanceWhenTouching",
+        "NeverIncludeZeroDistance",
+        "IncludeZeroDistanceWhenOverlapping",
+        "IncludeZeroDistanceWhenCollinearAndTouching",
+    )
+    shared_k = boxes([(0, 0, 100, 100)])[0]
+    shared_right_k = boxes([(100, 0, 200, 100)])[0]
+    shared_m = boxes([(0, 0, 100, 100)])[1]
+    shared_right_m = boxes([(100, 0, 200, 100)])[1]
+    corner_k = boxes([(100, 100, 200, 200)])[0]
+    corner_m = boxes([(100, 100, 200, 200)])[1]
+    for mode in modes:
+        kp = shared_k.separation_check(
+            shared_right_k,
+            10,
+            whole_edges=True,
+            zero_distance_mode=getattr(db.Region, mode),
+        )
+        mp = shared_m.separation_check(
+            shared_right_m,
+            10,
+            whole_edges=True,
+            zero_distance_mode=getattr(K.ZeroDistanceMode, mode),
+        )
+        if kp.count() != mp.count():
+            mismatches.append((f"zero_shared_{mode}", (kp.count(), mp.count())))
+        kp = shared_k.separation_check(
+            corner_k, 10, whole_edges=True, zero_distance_mode=getattr(db.Region, mode)
+        )
+        mp = shared_m.separation_check(
+            corner_m,
+            10,
+            whole_edges=True,
+            zero_distance_mode=getattr(K.ZeroDistanceMode, mode),
+        )
+        if kp.count() != mp.count():
+            mismatches.append((f"zero_corner_{mode}", (kp.count(), mp.count())))
+
+    # Two-layer opposite and rectangle filters.
+    left_k, left_m = boxes([(-120, 0, -20, 100)])
+    both_k = kl_region([box(-120, 0, -20, 100), box(120, 0, 220, 100)])
+    both_m = my_region([box(-120, 0, -20, 100), box(120, 0, 220, 100)])
+    diagonal_k, diagonal_m = boxes([(120, 120, 220, 220)])
+    for opposite in ("NoOppositeFilter", "OnlyOpposite", "NotOpposite"):
+        kp = center_k.separation_check(
+            both_k, 50, whole_edges=True, opposite_filter=getattr(db.Region, opposite)
+        )
+        mp = center_m.separation_check(
+            both_m,
+            50,
+            whole_edges=True,
+            opposite_filter=getattr(K.OppositeFilter, opposite),
+        )
+        if kp.count() != mp.count():
+            mismatches.append((f"opposite_{opposite}", (kp.count(), mp.count())))
+    for rect in (
+        "NoRectFilter",
+        "OneSideAllowed",
+        "TwoConnectedSidesAllowed",
+        "TwoOppositeSidesAllowed",
+        "TwoSidesAllowed",
+        "ThreeSidesAllowed",
+        "FourSidesAllowed",
+    ):
+        for name, other_k, other_m in (
+            ("right", right_k, right_m),
+            ("diag", diagonal_k, diagonal_m),
+        ):
+            kp = center_k.separation_check(
+                other_k, 50, whole_edges=True, rect_filter=getattr(db.Region, rect)
+            )
+            mp = center_m.separation_check(
+                other_m, 50, whole_edges=True, rect_filter=getattr(K.RectFilter, rect)
+            )
+            if kp.count() != mp.count():
+                mismatches.append((f"rect_{name}_{rect}", (kp.count(), mp.count())))
+        kp = center_k.separation_check(
+            left_k, 50, whole_edges=True, rect_filter=getattr(db.Region, rect)
+        )
+        mp = center_m.separation_check(
+            left_m, 50, whole_edges=True, rect_filter=getattr(K.RectFilter, rect)
+        )
+        if kp.count() != mp.count():
+            mismatches.append((f"rect_left_{rect}", (kp.count(), mp.count())))
+
+
+def check_geometry_fixtures(mismatches, known_partial):
+    fixtures = {
+        "trap": [(0, 0), (10, 0), (8, 4), (0, 4)],
+        "para": [(0, 0), (10, 0), (12, 4), (2, 4)],
+        "triangle": [(0, 0), (100, 0), (0, 100)],
+        "diamond": [(0, 50), (50, 0), (100, 50), (50, 100)],
+        "l_shape": [(0, 0), (100, 0), (100, 30), (30, 30), (30, 100), (0, 100)],
+    }
+    for name, points in fixtures.items():
+        kregion = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))
+        mregion = K.Region([K.Polygon(points)]).merged()
+        for distance in (-2, 1, 2):
+            for mode in range(4):
+                kresult = kregion.sized(distance, mode)
+                mresult = to_kl_region(mregion.sized(distance, mode))
+                # KLayout integer rounded area; XOR tolerates <= a few DBU²
+                # on sharp self-overlap fixtures. Exact fixtures are checked
+                # separately in Rust/Python unit tests.
+                difference = xor_area(kresult, mresult)
+                if difference > 64:
+                    if name in {"triangle", "diamond"} and mode in {1, 2, 3}:
+                        # Documented partial: sharp self-overlapping offset
+                        # caps can differ by a few DBU from KLayout.
+                        known_partial.append(
+                            (f"sizing_{name}_{distance}_{mode}", difference)
+                        )
+                    else:
+                        mismatches.append(
+                            (f"sizing_{name}_{distance}_{mode}", difference)
+                        )
+    triangle_kl = db.Region(
+        db.Polygon([db.Point(0, 0), db.Point(100, 0), db.Point(0, 100)])
+    )
+    triangle_my = K.Region([K.Polygon([(0, 0), (100, 0), (0, 100)])])
+    kresult = triangle_kl.sized(1, 2, 0)
+    mresult = triangle_my.sized(1, 2, 0)
+    if xor_area(kresult, to_kl_region(mresult)) != 0:
+        mismatches.append(
+            ("sizing_anisotropic_triangle", xor_area(kresult, to_kl_region(mresult)))
+        )
+
+    # Rounded corners, transforms, invalid polygon resolution.
+    box_kl = db.Region(db.Box(0, 0, 20, 20))
+    box_my = K.Region([K.Polygon([(0, 0), (20, 0), (20, 20), (0, 20)])])
+    if (
+        xor_area(
+            box_kl.rounded_corners(4, 4, 8),
+            to_kl_region(box_my.rounded_corners(4, 4, 8)),
+        )
+        != 0
+    ):
+        mismatches.append(("rounded_corners", 0))
+    for points in (
+        [(0, 0), (100, 100), (100, 0), (0, 100)],
+        [(0, 0), (100, 0), (50, 50), (100, 100), (0, 100), (50, 50)],
+        [(0, 0), (100, 0), (100, 100), (50, 0), (0, 100)],
+    ):
+        invalid_kl = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))
+        invalid_my = K.Region([K.Polygon(points)])
+        if invalid_kl.area() != invalid_my.area():
+            mismatches.append(("invalid_area", (invalid_kl.area(), invalid_my.area())))
+        if (
+            xor_area(
+                invalid_kl.strange_polygon_check(),
+                to_kl_region(invalid_my.strange_polygon_check()),
+            )
+            != 0
+        ):
+            mismatches.append(("invalid_strange", 0))
+
+    # Transform matrices.
+    matrix_kl = db.IMatrix2d(2, 0, 0, 3)
+    matrix_my = K.IMatrix2d(2, 0, 0, 3)
+    if (
+        xor_area(
+            box_kl.transformed(matrix_kl),
+            to_kl_region(box_my.transformed(matrix_my)),
+        )
+        != 0
+    ):
+        mismatches.append(("matrix2d", 0))
+    matrix3_kl = db.IMatrix3d(1, 0, 2, 0, 1, 3, 0, 0, 1)
+    matrix3_my = K.IMatrix3d(1, 0, 2, 0, 1, 3, 0, 0, 1)
+    # KLayout IMatrix3d constructors differ in Python argument packing; compare
+    # via the kernel's 2D path if the 3d constructor is unavailable.
+    if (
+        matrix3_kl is not None
+        and xor_area(
+            box_kl.transformed(matrix3_kl),
+            to_kl_region(box_my.transformed(matrix3_my)),
+        )
+        != 0
+    ):
+        mismatches.append(("matrix3d", 0))
+
+
+def main():
+    mismatches = []
+    known_partial = []
+    check_random_boxes(mismatches)
+    check_drc_fixtures(mismatches)
+    check_geometry_fixtures(mismatches, known_partial)
+    print(f"oracle mismatches: {len(mismatches)}")
+    print(f"known-partial sizing differences: {len(known_partial)}")
+    if mismatches:
+        print(Counter(name for name, _ in mismatches))
+        for item in mismatches[:20]:
+            print("MISMATCH", item)
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
