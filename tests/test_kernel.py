@@ -191,10 +191,10 @@ def test_flat_recursive_shape_iterator() -> None:
     iterator, trans = region.begin_shapes_rec()
     assert trans == kernel.ICplxTrans()
     assert not iterator.at_end()
-    assert iterator.shape().polygon.bbox() == kernel.Bbox((0, 0), (10, 10))
+    assert iterator.shape().polygon.bounding_box() == kernel.Bbox((0, 0), (10, 10))
     assert iterator.trans() == kernel.ICplxTrans()
     iterator.next()
-    assert iterator.shape().polygon.bbox() == kernel.Bbox((20, 0), (30, 10))
+    assert iterator.shape().polygon.bounding_box() == kernel.Bbox((20, 0), (30, 10))
     iterator.next()
     assert iterator.at_end()
 
