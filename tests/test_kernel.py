@@ -77,6 +77,10 @@ def test_filters_selectors_and_transforms() -> None:
         kernel.Region([box(0, 0, 10, 10)]).snapped(-2, 2)
     with pytest.raises(ValueError):
         kernel.Region([box(0, 0, 10, 10)]).scaled_and_snapped(-2, 1, 1, 2, 1, 1)
+    with pytest.raises(ValueError):
+        kernel.ICplxTrans(-1, 0, False, 0, 0)
+    with pytest.raises(ValueError):
+        kernel.ICplxTrans(0, 0, False, 0, 0)
 
 
 def test_edges_and_drc_checks() -> None:

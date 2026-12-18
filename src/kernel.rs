@@ -687,13 +687,21 @@ impl PyCplxTrans {
                 dx: args.get_item(0)?.extract::<f64>()?,
                 dy: args.get_item(1)?.extract::<f64>()?,
             }),
-            5 => Ok(Self {
-                mag: args.get_item(0)?.extract::<f64>()?,
-                angle: args.get_item(1)?.extract::<f64>()?,
-                mirror: args.get_item(2)?.is_truthy()?,
-                dx: args.get_item(3)?.extract::<f64>()?,
-                dy: args.get_item(4)?.extract::<f64>()?,
-            }),
+            5 => {
+                let mag = args.get_item(0)?.extract::<f64>()?;
+                if !(mag > 0.0) || !mag.is_finite() {
+                    return Err(PyValueError::new_err(
+                        "ICplxTrans magnification must be positive",
+                    ));
+                }
+                Ok(Self {
+                    mag,
+                    angle: args.get_item(1)?.extract::<f64>()?,
+                    mirror: args.get_item(2)?.is_truthy()?,
+                    dx: args.get_item(3)?.extract::<f64>()?,
+                    dy: args.get_item(4)?.extract::<f64>()?,
+                })
+            }
             _ => Err(PyValueError::new_err(
                 "ICplxTrans requires (), (dx, dy) or (mag, angle, mirror, dx, dy)",
             )),
