@@ -711,11 +711,21 @@ fn clip_near_square(edge: Edge, other: Edge, d: f64) -> Option<Edge> {
     Some(Edge::new(start, end))
 }
 
+fn is_axis_aligned(edge: Edge) -> bool {
+    edge.start.x == edge.end.x || edge.start.y == edge.end.y
+}
+
 fn clip_near_metric(edge: Edge, other: Edge, d: f64, metrics: Metrics) -> Option<Edge> {
     match metrics {
         Metrics::Euclidian => clip_near(edge, other, d),
         Metrics::Projection => clip_near_projection(edge, other, d),
-        Metrics::Square => clip_near_square(edge, other, d),
+        Metrics::Square => {
+            if is_axis_aligned(edge) && is_axis_aligned(other) {
+                clip_near_square(edge, other, d)
+            } else {
+                clip_near(edge, other, d)
+            }
+        }
     }
 }
 

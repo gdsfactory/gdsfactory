@@ -140,39 +140,28 @@ fn polygon_inside_single(a: &Polygon, b: &Polygon) -> bool {
     true
 }
 
-/// Whether polygon `a` is completely inside the union of `others`.
+/// Whether polygon `a` is completely inside one of `others`.
+///
+/// Resolved region components have disjoint interiors and share no edge, so
+/// a positive-area polygon contained in their union is contained in a single
+/// component.
 fn polygon_inside(a: &Polygon, others: &[Polygon]) -> bool {
-    if others.is_empty() {
-        return false;
-    }
-    if others.len() == 1 {
-        return polygon_inside_single(a, &others[0]);
-    }
-    if others.iter().any(|other| polygon_inside_single(a, other)) {
-        return true;
-    }
-    let abox = polygon_bbox(a);
-    let mut bounds = Bbox::EMPTY;
-    for other in others {
-        bounds = bounds.union(polygon_bbox(other));
-    }
-    if !bounds.contains(abox.min) || !bounds.contains(abox.max) {
-        return false;
-    }
-    let diff = boolean::boolean(
-        std::slice::from_ref(a),
-        others,
-        BooleanRule::Difference,
-        FillRule::NonZero,
-    );
-    diff.iter().all(|polygon| polygon.signed_area2() == 0)
+    others.iter().any(|other| polygon_inside_single(a, other))
 }
 
-fn polygon_covers(a: &Polygon, others: &[Polygon]) -> usize {
-    others
-        .iter()
-        .filter(|other| polygon_inside(other, std::slice::from_ref(a)))
-        .count()
+/// Counts polygons of `others` completely covered by `a`, or `None` if a
+/// polygon only partially overlaps `a` (KLayout's `covering` excludes an
+/// operand that overlaps another polygon without covering it).
+fn polygon_covers(a: &Polygon, others: &[Polygon]) -> Option<usize> {
+    let mut count = 0;
+    for other in others {
+        if polygon_inside(other, std::slice::from_ref(a)) {
+            count += 1;
+        } else if polygons_overlap(a, other) {
+            return None;
+        }
+    }
+    Some(count)
 }
 
 fn polygon_overlapping_count(a: &Polygon, others: &[Polygon]) -> usize {
@@ -1066,8 +1055,8 @@ impl Region {
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_covers(polygon, &others);
-                    n >= min_count && n <= max_count
+                    polygon_covers(polygon, &others)
+                        .is_some_and(|n| n >= min_count && n <= max_count)
                 })
                 .collect(),
         )
@@ -1080,8 +1069,8 @@ impl Region {
             self.selected_effective()
                 .into_iter()
                 .filter(|polygon| {
-                    let n = polygon_covers(polygon, &others);
-                    !(n >= min_count && n <= max_count)
+                    polygon_covers(polygon, &others)
+                        .is_none_or(|n| !(n >= min_count && n <= max_count))
                 })
                 .collect(),
         )
@@ -1098,8 +1087,9 @@ impl Region {
         let mut yes = Vec::new();
         let mut no = Vec::new();
         for polygon in self.selected_effective() {
-            let n = polygon_covers(&polygon, &others);
-            if n >= min_count && n <= max_count {
+            let covered =
+                polygon_covers(&polygon, &others).is_some_and(|n| n >= min_count && n <= max_count);
+            if covered {
                 yes.push(polygon);
             } else {
                 no.push(polygon);

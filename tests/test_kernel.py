@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
 
+import pytest
 from gdsfactory._gdsf import kernel
 
 
@@ -85,9 +86,7 @@ def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:
     assert future_eq(rounded.area(), 392.0)
     assert rounded.count() == 1
 
-    diamond = kernel.Region(
-        [kernel.Polygon([(0, 5), (5, 0), (10, 5), (5, 10)])]
-    )
+    diamond = kernel.Region([kernel.Polygon([(0, 5), (5, 0), (10, 5), (5, 10)])])
     assert future_eq(diamond.decompose_trapezoids_to_region().area(), 50.0)
     assert future_eq(diamond.decompose_convex_to_region().area(), 50.0)
     assert future_eq(diamond.delaunay().area(), 50.0)
@@ -104,7 +103,7 @@ def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:
     assert corners.with_angle(90, False).count() == 5
 
 
-def test_merge_wrap_count_and_write(tmp_path) -> None:
+def test_merge_wrap_count_and_write(tmp_path: Path) -> None:
     raw = kernel.Region()
     raw.insert(box(0, 0, 10, 10))
     raw.insert(box(0, 0, 10, 10))

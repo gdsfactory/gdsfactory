@@ -831,7 +831,16 @@ fn region_gds(region: &ModelRegion) -> Vec<u8> {
     out.extend(gds_record(0x03, 0x05, &units));
     out.extend(gds_record(0x05, 0x02, &[0_u8; 24]));
     out.extend(gds_string(0x06, "REGION"));
-    for polygon in region.each_merged() {
+    let polygons = if region
+        .each_merged()
+        .iter()
+        .any(|polygon| !polygon.holes.is_empty())
+    {
+        region.decompose_convex_to_region().each().to_vec()
+    } else {
+        region.each_merged().to_vec()
+    };
+    for polygon in polygons {
         out.extend(gds_record(0x08, 0x00, &[]));
         out.extend(gds_int2(0x0d, 0));
         out.extend(gds_int2(0x0e, 0));

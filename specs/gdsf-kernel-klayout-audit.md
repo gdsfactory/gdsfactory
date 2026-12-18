@@ -180,7 +180,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `smoothed` | partial | Same as `smooth` (to improve). |
 | `snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `snapped` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `space_check` | partial | Euclidean/Projection verified; Square clipping and negative/opposite/rect filters limited (to improve). |
+| `space_check` | partial | Euclidean/Projection/Square verified on the local fixture suite; negative/opposite/rect filters limited (to improve). |
 | `split_covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_filter` | partial | Accepts a Python callable `(Polygon)->bool`. |
 | `split_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -211,7 +211,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `transform_icplx` | partial | Deprecated alias of `transform` with ICplxTrans. |
 | `transformed` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `transformed_icplx` | partial | Deprecated alias of `transformed` with ICplxTrans. |
-| `width_check` | partial | Euclidean/Projection verified; Square clipping on non-orthogonal wedges differs; negative/opposite/rect filters limited (to improve). |
+| `width_check` | partial | Euclidean/Projection/Square verified on the local fixture suite; negative/opposite/rect filters limited (to improve). |
 | `with_angle` | partial | Interior-angle corner pairs verified on tested fixtures. |
 | `with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -233,4 +233,27 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 - `smooth` vertex selection/global guarantee and `strange_polygon_check` invalid-polygon markers.
 - DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation.
-- `write` hole preservation and the blocked layout/hierarchy/netlist/fill/compound APIs above.
+- `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
+- The blocked layout/hierarchy/netlist/fill/compound APIs above raise `NotImplementedError`.
+
+## Benchmark snapshot (local oracle venv, 2026-12-18)
+
+Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 random boxes (100 for the smaller checks), median of repeated runs:
+
+| Operation | KLayout | gdsf-kernel | Ratio |
+| --- | ---: | ---: | ---: |
+| construct 500 boxes | 0.92 ms | 0.22 ms | 0.24x |
+| merge 500 raw boxes | 0.03 ms | 0.76 ms | 24x (copy/fast-path target) |
+| union 500+500 | 2.92 ms | 1.73 ms | 0.59x |
+| intersection 500+500 | 2.72 ms | 1.31 ms | 0.48x |
+| difference 500+500 | 2.90 ms | 1.52 ms | 0.53x |
+| xor 500+500 | 3.63 ms | 2.29 ms | 0.63x |
+| sized +20 500 | 1.05 ms | 0.60 ms | 0.57x |
+| rounded_corners n16 | 0.58 ms | 0.57 ms | 0.97x |
+| width_check 500 | 0.12 ms | 0.32 ms | 2.6x (small absolute) |
+| space_check 500 | 2.53 ms | 2.47 ms | 0.97x |
+| inside 100 boxes | 0.49 ms | 0.23 ms | 0.48x |
+| rasterize 100x100 | 0.45 ms | 0.24 ms | 0.52x |
+| minkowski edge 100 | 0.19 ms | 0.09 ms | 0.49x |
+
+The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` and the following commit. Remaining performance item: raw `merge` is still slower than KLayout's optimized copy/merge path (to improve).

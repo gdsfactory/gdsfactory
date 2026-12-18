@@ -631,26 +631,9 @@ fn union_all(polygons: Vec<Polygon>) -> Vec<Polygon> {
     if polygons.len() <= 1 {
         return polygons;
     }
-    let axis_aligned = polygons
-        .iter()
-        .flat_map(Polygon::contours)
-        .flat_map(Contour::edges)
-        .all(|e| e.start.x == e.end.x || e.start.y == e.end.y);
-    if axis_aligned {
-        union_axis_aligned(polygons)
-    } else {
-        boolean::overlay_normalized(&polygons, &[], BooleanRule::Union, FillRule::NonZero)
-    }
-}
-
-fn union_axis_aligned(mut polygons: Vec<Polygon>) -> Vec<Polygon> {
-    if polygons.len() <= 1 {
-        return polygons;
-    }
-    let right = polygons.split_off(polygons.len() / 2);
-    let left = union_axis_aligned(polygons);
-    let right = union_axis_aligned(right);
-    boolean::overlay_normalized(&left, &right, BooleanRule::Union, FillRule::NonZero)
+    // One overlay sweep is substantially faster than a balanced fold and is
+    // deterministic for both axis-aligned and diagonal edges.
+    boolean::overlay_normalized(&polygons, &[], BooleanRule::Union, FillRule::NonZero)
 }
 
 /// An editable accumulator for polygons that will become a [`Region`].
