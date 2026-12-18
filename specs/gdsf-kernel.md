@@ -203,9 +203,11 @@ and the flat DRC checks `width_check`, `space_check`, `isolated_check`,
 `enclosing_check`, `overlap_check` and `grid_check`. Checks support the
 `whole_edges`, `metrics`, `ignore_angle`, `min_projection`, `max_projection`,
 `shielded` and `negative` options in `CheckOptions`. Euclidean, Square
-(L-infinity) and Projection metrics are implemented with metric clipping;
-Square-metric wedge clipping and the `opposite_filter`/`rect_filter` controls
-are stored but still limited (to improve). All four `zero_distance_mode`
+(L-infinity) and Projection metrics are implemented with metric clipping. The two-layer
+`opposite_filter` and `rect_filter` classify the first-region rectangular
+figure sides and opposing edge directions (verified against KLayout on
+separation/inside fixtures); single-layer space-check filter marker output and
+Square-metric wedge clipping remain limited (to improve). All four `zero_distance_mode`
 behaviours (touching, never, overlapping, collinear-and-touching) are
 verified for shared-edge, corner-touch and coincident inside/enclosing
 fixtures. Shielding uses a midpoint material test, which matches KLayout

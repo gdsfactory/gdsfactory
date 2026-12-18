@@ -84,13 +84,27 @@ def test_edges_and_drc_checks() -> None:
     left = kernel.Region([box(0, 0, 100, 100)])
     right = kernel.Region([box(100, 0, 200, 100)])
     assert left.separation_check(right, 10).count() == 1
-    never = kernel.Region and left.separation_check(
+    never = left.separation_check(
         right, 10, zero_distance_mode=kernel.ZeroDistanceMode.NeverIncludeZeroDistance
     )
     assert never.count() == 0
     corner = kernel.Region([box(100, 100, 200, 200)])
     assert left.separation_check(corner, 10).count() == 2
     assert left.inside_check(left, 10).count() == 4
+    assert (
+        left.separation_check(
+            right, 50, rect_filter=kernel.RectFilter.OneSideAllowed
+        ).count()
+        == 0
+    )
+    diagonal = kernel.Region([box(120, 120, 220, 220)])
+    assert left.separation_check(diagonal, 50).count() == 2
+    assert (
+        left.separation_check(
+            diagonal, 50, rect_filter=kernel.RectFilter.TwoConnectedSidesAllowed
+        ).count()
+        == 0
+    )
 
 
 def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:

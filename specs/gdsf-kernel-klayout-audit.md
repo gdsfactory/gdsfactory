@@ -82,8 +82,8 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `edges` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `enable_progress` | partial | No-op. |
 | `enable_properties` | partial | No property map in the kernel; no-op. |
-| `enclosed_check` | partial | Euclidean verified including zero-distance touching/coincident modes; remaining metric/filter caveats as `space_check`. |
-| `enclosing_check` | partial | Euclidean verified including zero-distance touching/coincident modes; remaining metric/filter caveats as `space_check`. |
+| `enclosed_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
+| `enclosing_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
 | `extent_refs` | partial | Returns an empty Region (hidden DRC helper; flat kernel has no hierarchy). |
 | `extent_refs_edges` | partial | Returns an empty Edges collection (hidden DRC helper). |
 | `extents` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -103,7 +103,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `insert` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `insert_into` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
 | `inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `inside_check` | partial | Euclidean verified including zero-distance touching/coincident modes; remaining metric/filter caveats as `space_check`. |
+| `inside_check` | partial | Euclidean verified including zero-distance and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
 | `interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_box` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_const_object` | partial | Always false. |
@@ -169,7 +169,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `select_not_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `select_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `select_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `separation_check` | partial | Euclidean verified including all zero-distance modes on shared-edge/corner-touch fixtures; remaining metric/filter caveats as `space_check`. |
+| `separation_check` | partial | Euclidean verified including all zero-distance modes and two-layer opposite/rect filters; remaining metric/negative caveats as `space_check`. |
 | `size` | partial | Normalized anisotropic offsets, exact offset-line intersections and DBU-lattice raw contours; standard box/L/trap/para fixtures match KLayout. Sharp self-intersecting contours can differ slightly in overlay cleanup (to improve). |
 | `size_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
 | `size_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
@@ -231,7 +231,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
-- DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; `zero_distance_mode` touching/overlapping/collinear modes and coincident inside/enclosing edges are verified; projection/extent helpers for hierarchy remain.
+- DRC option matrix: two-layer `opposite_filter` and `rect_filter` and `zero_distance_mode` touching/overlapping/collinear/coincident edges are verified; single-layer filter marker output, full `negative` clipped-edge output, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
 - The blocked layout/hierarchy/netlist/fill/compound APIs above raise `NotImplementedError`.

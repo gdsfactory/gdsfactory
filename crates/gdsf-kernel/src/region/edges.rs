@@ -307,6 +307,46 @@ struct DrcEdge {
     polygon: usize,
     inward: [f64; 2],
     bbox: Bbox,
+    side: Option<u8>,
+}
+
+fn is_rectangle_contour(contour: &crate::geometry::Contour) -> bool {
+    let points = contour.points();
+    if points.len() != 4 {
+        return false;
+    }
+    for index in 0..4 {
+        let prev = points[(index + 3) % 4];
+        let curr = points[index];
+        let next = points[(index + 1) % 4];
+        let ax = i128::from(curr.x) - i128::from(prev.x);
+        let ay = i128::from(curr.y) - i128::from(prev.y);
+        let bx = i128::from(next.x) - i128::from(curr.x);
+        let by = i128::from(next.y) - i128::from(curr.y);
+        if ax * bx + ay * by != 0 {
+            return false;
+        }
+    }
+    true
+}
+
+fn rect_mask_matches(mask: u8, filter: RectFilter) -> bool {
+    let sides = mask.count_ones();
+    match filter {
+        RectFilter::NoRectFilter => false,
+        RectFilter::OneSideAllowed => sides == 1,
+        RectFilter::TwoConnectedSidesAllowed => {
+            sides == 2
+                && (0..4).any(|side| mask & (1 << side) != 0 && mask & (1 << ((side + 1) % 4)) != 0)
+        }
+        RectFilter::TwoOppositeSidesAllowed => {
+            sides == 2
+                && (0..2).any(|side| mask & (1 << side) != 0 && mask & (1 << ((side + 2) % 4)) != 0)
+        }
+        RectFilter::TwoSidesAllowed => sides == 2,
+        RectFilter::ThreeSidesAllowed => sides == 3,
+        RectFilter::FourSidesAllowed => sides == 4,
+    }
 }
 
 fn inward_normal(edge: Edge) -> [f64; 2] {
@@ -781,13 +821,20 @@ fn facing_enclosing(self_edge: &DrcEdge, other_edge: &DrcEdge) -> bool {
 fn drc_edges(region: &Region) -> Vec<DrcEdge> {
     let mut result = Vec::new();
     for (polygon_index, polygon) in region.each_merged().iter().enumerate() {
-        for contour in polygon.contours() {
-            for (edge, _) in contour_edges(contour) {
+        let is_rectangle = polygon.holes.is_empty() && is_rectangle_contour(&polygon.outer);
+        for (contour_index, contour) in polygon.contours().enumerate() {
+            for (edge_index, (edge, _)) in contour_edges(contour).into_iter().enumerate() {
+                let side = if is_rectangle && contour_index == 0 {
+                    Some(edge_index as u8)
+                } else {
+                    None
+                };
                 result.push(DrcEdge {
                     edge,
                     polygon: polygon_index,
                     inward: inward_normal(edge),
                     bbox: edge.bounding_box(),
+                    side,
                 });
             }
         }
@@ -1205,6 +1252,7 @@ impl Region {
         let d_f = d as f64;
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
+        let mut violations: Vec<(usize, usize, EdgePair)> = Vec::new();
         let mut violated = vec![false; edges.len()];
         let order = sorted_indices(&edges);
         let mut candidate_indices = Vec::new();
@@ -1285,7 +1333,7 @@ impl Region {
                     violated[i] = true;
                     violated[j] = true;
                 } else {
-                    pairs.push(clipped);
+                    violations.push((i, j, clipped));
                 }
             }
         }
@@ -1294,6 +1342,30 @@ impl Region {
                 if !violated[index] {
                     pairs.push(EdgePair::new(edge.edge, edge.edge.reversed()));
                 }
+            }
+        } else {
+            let polygon_count = edges.iter().map(|edge| edge.polygon + 1).max().unwrap_or(0);
+            let mut masks = vec![0_u8; polygon_count];
+            for (first, second, _) in &violations {
+                for index in [*first, *second] {
+                    if let Some(side) = edges[index].side {
+                        masks[edges[index].polygon] |= 1 << (side % 4);
+                    }
+                }
+            }
+            let suppressed: Vec<bool> = masks
+                .iter()
+                .map(|mask| rect_mask_matches(*mask, options.rect_filter))
+                .collect();
+            for (first, second, clipped) in violations {
+                let a = edges[first].polygon;
+                let b = edges[second].polygon;
+                if suppressed.get(a).copied().unwrap_or(false)
+                    || suppressed.get(b).copied().unwrap_or(false)
+                {
+                    continue;
+                }
+                pairs.push(clipped);
             }
         }
         EdgePairs::new(pairs)
@@ -1331,8 +1403,9 @@ impl Region {
         let d_f = d as f64;
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
+        let mut violations: Vec<(usize, usize, EdgePair)> = Vec::new();
         let order_b = sorted_indices(&second_edges);
-        for e1 in &first_edges {
+        for (first_index, e1) in first_edges.iter().enumerate() {
             for &j in &order_b {
                 let e2 = &second_edges[j];
                 if e2.bbox.min.x as f64 - e1.bbox.max.x as f64 >= d_f {
@@ -1401,9 +1474,82 @@ impl Region {
                 let pair = EdgePair::new(e1.edge, e2.edge);
                 if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges, options.metrics) {
                     if !options.negative {
-                        pairs.push(clipped);
+                        violations.push((first_index, j, clipped));
                     }
                 }
+            }
+        }
+        if !options.negative {
+            // KLayout's rectangle filter classifies the sides of rectangular
+            // figures in the first input region only; the second input is
+            // opposing geometry checked against it.
+            let first_count = first_edges
+                .iter()
+                .map(|edge| edge.polygon + 1)
+                .max()
+                .unwrap_or(0);
+            let mut first_masks = vec![0_u8; first_count];
+            for (first, _, _) in &violations {
+                let e1 = &first_edges[*first];
+                if let Some(side) = e1.side {
+                    first_masks[e1.polygon] |= 1 << (side % 4);
+                }
+            }
+            let first_suppressed: Vec<bool> = first_masks
+                .iter()
+                .map(|mask| rect_mask_matches(*mask, options.rect_filter))
+                .collect();
+            let unit_direction = |edge: Edge| -> [f64; 2] {
+                let dx = edge.end.x as f64 - edge.start.x as f64;
+                let dy = edge.end.y as f64 - edge.start.y as f64;
+                let length = dx.hypot(dy);
+                if length == 0.0 {
+                    [0.0, 0.0]
+                } else {
+                    [dx / length, dy / length]
+                }
+            };
+            let directions: Vec<[f64; 2]> = first_edges
+                .iter()
+                .map(|edge| unit_direction(edge.edge))
+                .collect();
+            let mut polygon_violations: Vec<Vec<usize>> = vec![Vec::new(); first_count];
+            for (first, _, _) in &violations {
+                let polygon = first_edges[*first].polygon;
+                polygon_violations[polygon].push(*first);
+            }
+            let mut opposite = vec![false; first_edges.len()];
+            for indices in &polygon_violations {
+                for (position, &first) in indices.iter().enumerate() {
+                    let a = directions[first];
+                    opposite[first] = indices.iter().enumerate().any(|(other_pos, &second)| {
+                        if other_pos == position {
+                            return false;
+                        }
+                        let b = directions[second];
+                        a[0] * b[0] + a[1] * b[1] < -0.999
+                    });
+                }
+            }
+            for (first, _second, clipped) in violations {
+                let e1 = &first_edges[first];
+                if first_suppressed.get(e1.polygon).copied().unwrap_or(false) {
+                    continue;
+                }
+                match options.opposite_filter {
+                    OppositeFilter::NoOppositeFilter => {}
+                    OppositeFilter::OnlyOpposite => {
+                        if !opposite[first] {
+                            continue;
+                        }
+                    }
+                    OppositeFilter::NotOpposite => {
+                        if opposite[first] {
+                            continue;
+                        }
+                    }
+                }
+                pairs.push(clipped);
             }
         }
         EdgePairs::new(pairs)
@@ -1561,5 +1707,39 @@ mod tests {
         assert_eq!(left.separation_check(&corner, 10, overlapping).len(), 0);
         assert_eq!(left.inside_check(&left, 10, default).len(), 4);
         assert_eq!(left.inside_check(&left, 10, never).len(), 0);
+    }
+
+    #[test]
+    fn two_layer_rect_and_opposite_filters_match_klayout_rules() {
+        let center = region(vec![rect(0, 0, 100, 100)]);
+        let right = region(vec![rect(120, 0, 220, 100)]);
+        let left = region(vec![rect(-120, 0, -20, 100)]);
+        let default = CheckOptions::default();
+        let one_side = CheckOptions {
+            rect_filter: RectFilter::OneSideAllowed,
+            ..default
+        };
+        assert_eq!(center.separation_check(&right, 50, default).len(), 1);
+        assert_eq!(center.separation_check(&right, 50, one_side).len(), 0);
+        let diagonal = region(vec![rect(120, 120, 220, 220)]);
+        let connected = CheckOptions {
+            rect_filter: RectFilter::TwoConnectedSidesAllowed,
+            ..default
+        };
+        assert_eq!(center.separation_check(&diagonal, 50, default).len(), 2);
+        assert_eq!(center.separation_check(&diagonal, 50, connected).len(), 0);
+        let both = region(vec![rect(-120, 0, -20, 100), rect(120, 0, 220, 100)]);
+        let only_opposite = CheckOptions {
+            opposite_filter: OppositeFilter::OnlyOpposite,
+            ..default
+        };
+        let not_opposite = CheckOptions {
+            opposite_filter: OppositeFilter::NotOpposite,
+            ..default
+        };
+        assert_eq!(center.separation_check(&both, 50, only_opposite).len(), 2);
+        assert_eq!(center.separation_check(&both, 50, not_opposite).len(), 0);
+        assert_eq!(center.separation_check(&left, 50, only_opposite).len(), 0);
+        assert_eq!(center.separation_check(&left, 50, not_opposite).len(), 1);
     }
 }
