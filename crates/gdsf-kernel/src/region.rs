@@ -307,7 +307,7 @@ impl Region {
             return self.clone();
         }
         Self {
-            polygons: merge_polygons(&self.polygons),
+            polygons: self.merged_components().to_vec(),
             merged_cache: OnceLock::new(),
             metrics_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
@@ -551,8 +551,8 @@ impl Region {
 
 /// Resolves raw polygons into their merged envelope.
 fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
-    if polygons.iter().all(Polygon::is_valid) {
-        let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+    let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+    if normalized.len() == polygons.len() {
         return union_all(normalized);
     }
     // KLayout keeps raw invalid (self-intersecting) polygons and resolves

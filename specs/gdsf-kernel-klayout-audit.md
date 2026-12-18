@@ -242,18 +242,18 @@ Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 
 
 | Operation | KLayout | gdsf-kernel | Ratio |
 | --- | ---: | ---: | ---: |
-| construct 500 boxes | 0.92 ms | 0.22 ms | 0.24x |
-| merge 500 raw boxes (eager count+area) | 0.18 ms | 1.07 ms | 6x (further fast path possible) |
-| union 500+500 | 2.92 ms | 1.73 ms | 0.59x |
-| intersection 500+500 | 2.72 ms | 1.31 ms | 0.48x |
-| difference 500+500 | 2.90 ms | 1.52 ms | 0.53x |
-| xor 500+500 | 3.63 ms | 2.29 ms | 0.63x |
-| sized +20 500 | 1.05 ms | 0.60 ms | 0.57x |
-| rounded_corners n16 | 0.58 ms | 0.57 ms | 0.97x |
-| width_check 500 | 0.12 ms | 0.32 ms | 2.6x (small absolute) |
-| space_check 500 | 2.53 ms | 2.47 ms | 0.97x |
-| inside 100 boxes | 0.49 ms | 0.23 ms | 0.48x |
-| rasterize 100x100 | 0.45 ms | 0.24 ms | 0.52x |
-| minkowski edge 100 | 0.19 ms | 0.09 ms | 0.49x |
+| construct 500 boxes | 0.82 ms | 0.18 ms | 0.23x |
+| merge 500 raw boxes | 0.10 ms | 0.54 ms | 5.6x (clone-bound; further Arc sharing possible) |
+| union 500+500 | 2.52 ms | 1.52 ms | 0.60x |
+| intersection 500+500 | 2.40 ms | 1.13 ms | 0.47x |
+| difference 500+500 | 2.50 ms | 1.21 ms | 0.48x |
+| xor 500+500 | 2.82 ms | 1.49 ms | 0.53x |
+| sized +20 500 | 0.75 ms | 0.65 ms | 0.87x |
+| rounded_corners n16 | 0.43 ms | 0.42 ms | 0.96x |
+| width_check 500 d=10 | 0.11 ms | 0.31 ms | 2.86x (small absolute) |
+| space_check 500 d=10 | 2.49 ms | 2.13 ms | 0.85x |
+| inside 100 boxes | 0.50 ms | 0.25 ms | 0.50x |
+| rasterize 100x100 | 0.45 ms | 0.23 ms | 0.52x |
+| minkowski edge 100 | 0.18 ms | 0.09 ms | 0.48x |
 
-The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` and the following commit. Remaining performance item: raw `merge` is still slower than KLayout's optimized merge path (to improve); the merge benchmark forces `count()`/`area()` so a lazy KLayout result does not inflate the gap.
+The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` onward. `Region::merged` now reuses the lazy merged-components cache and `merge_polygons` validates each raw polygon once; repeated merge calls are clone-bound (further improvement could share polygon buffers behind an `Arc`). The merge benchmark forces `count()`/`area()` so KLayout's lazy result does not inflate the gap; KLayout also reuses internal merged data between repeated calls.
