@@ -1580,7 +1580,7 @@ def topic(
         path.info["Rmin"] = radius
         return path
 
-    theta_t = np.radians(angle)
+    theta_t = np.radians(abs(angle))
     theta_p = p * theta_t
 
     def constraint(Rc: float) -> float:
@@ -1614,6 +1614,9 @@ def topic(
             np.concatenate([y_top, y_arc, y_top_prime]),
         )
     )
+    if angle < 0:
+        # A negative angle mirrors the path about the x axis, as in euler.
+        points[:, 1] *= -1
     path = Path()
     path.points = points
     path.end_angle = angle

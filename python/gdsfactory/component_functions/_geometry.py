@@ -802,7 +802,7 @@ def topic(
     if p < 1e-4:
         return arc(radius, angle, npoints), radius
 
-    theta_t = math.radians(angle)
+    theta_t = math.radians(abs(angle))
     theta_p = p * theta_t
 
     def theta_of_s(s: float | np.ndarray, Rc: float) -> np.ndarray:
@@ -857,10 +857,12 @@ def topic(
     x_top_prime = (dist * np.sin(theta_t - thetas))[::-1]
     y_top_prime = (radius - dist * np.cos(theta_t - thetas))[::-1]
 
+    # A negative angle mirrors the bend about the x axis, as in euler.
+    sign = -1 if angle < 0 else 1
     points = list(
         zip(
             np.concatenate([x_top, x_arc, x_top_prime]).tolist(),
-            np.concatenate([y_top, y_arc, y_top_prime]).tolist(),
+            (sign * np.concatenate([y_top, y_arc, y_top_prime])).tolist(),
         )
     )
     return points, Rc
