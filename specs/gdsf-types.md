@@ -13,6 +13,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `usvg` (normalizing imported SVG transforms, paths and text).
 - `include_dir` (to embed the crate's `symbols/` library into the binary).
 - `miniz_oxide` (inflating `CBLOCK`-compressed OASIS streams).
+- `rayon` (parallel GDS element encoding, polygon unions and import validation; single-threaded fallback on wasm).
 
 ## Modules
 
@@ -36,6 +37,11 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
+  Above 2048 elements, import checks run in ordered Rayon chunks. Only changed
+  elements need resolutions, so untouched cells skip rebuilding. The first
+  error in file order leaves the cell unchanged. Up to 16 edges, exact integer
+  orientations use i64 for spans up to 10^9 DBU on both axes and i128 otherwise.
+  Axis-aligned rectangles bypass the intersection checks; other quads do not.
 - `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
   `fix_width_polygons` retain ownership. For each merged orthogonal island,
   `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
@@ -58,6 +64,10 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   coalesced and disagree, the working vertex keeps the lower tie. This
   is not exact rational overlay. Grid operations omit snapped outlines
   with fewer than three vertices; a collapsed shell never promotes a hole.
+  On native targets, independent layers with at least 128 shapes in total
+  and balanced union folds of at least 64 shapes can run in parallel.
+  Grid unions of three or more rectangles with normalized winding use one
+  non-zero overlay. Replacements stay at each layer's first merged element.
   Authored coordinates, fractional unions before placement and miter
   offsets retain their own rounding. Unrounded
   unions and outlines use the floating interface with an i64 working grid.
@@ -947,6 +957,14 @@ them with `gdsii::writer::GdsWriter`:
   original name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
+- When the library has at least 4096 elements, `to_gds_with_options` splits
+  cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
+  work-stealing pool. The first chunk writes the structure header, the last
+  writes `ENDSTR`. The writer flushes pending `ENDEL` after properties,
+  batches fixed records and ordinary boundary headers, and concatenates
+  chunks in bounded waves in file order after
+  the serial header and context structure. Smaller libraries and one-thread
+  pools use the serial loop; both paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured
 boundary reads back as its pieces: `tests/export.rs` asserts the two libraries
