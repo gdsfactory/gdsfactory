@@ -11,10 +11,18 @@ investigation, not a claim of complete platform coverage.
 
 ## Confirmed checks
 
-- Native `cargo test -p gdsf-project` passes on Windows (25 library and 7 + 7 +
-  4 integration tests).
-- Native `cargo test -p gdsf-scan` passes on Windows (30 library and 1 + 2
-  integration tests).
+- Native `cargo test --manifest-path vendor/gdsfactory/Cargo.toml -p gdsf-project`
+  passes 78 tests (26 lib, 1 fingerprint, 7 libraries, 25 scan, 7 sources, 8
+  symbols, 4 technology).
+- Native `cargo test -p gdsf-scan` passes (30 library + integration).
+- Native `cargo test -p gdsf-sdk --lib` passes 78 tests after the UTF-8
+  project-interpreter change; earlier full SDK runs covered lib, concurrency,
+  invariants and sdk suites.
+- Native `cargo test -p gdsf-db --lib` passes 19 tests (1 Windows-ignored).
+- Native Python `tests/test_gdsf.py` passes 159 tests with an isolated worker
+  store; `tests/components` passes 1263 tests (94 skipped, 51 xfailed);
+  `tests/technology` passes 9; `tests/read` passes 35 excluding the optional
+  `skimage` test.
 
 ## Fixed issues
 
@@ -50,6 +58,16 @@ investigation, not a claim of complete platform coverage.
   Native `test_gdsf.py -k windows_path_case` passes; the full
   `test_gdsf.py` suite passes 159 tests with an isolated worker store.
 
+- Python project resolution, `sys.path` insertion, `compact` destination
+  checks, frame/dependency containment, ignored-directory matching and closure
+  live-run lookup now use host case rules on Windows via `os.path.normcase`;
+  lower-case roots refresh changed modules and find loaded closure code.
+  Native `tests/test_gdsf.py -k windows_path_case` passes, as does the full
+  `test_gdsf.py` suite with an isolated worker store.
+- `gdsf-sdk::python::project_python` sets `PYTHONUTF8=1` and
+  `PYTHONIOENCODING=utf-8`, so Windows piped Python output is UTF-8 rather than
+  cp1252; the native unit regression checks the child environment.
+
 ## Next leads
 
 - Exercise `.pth`-based editable installs and Python setup with the current
@@ -57,3 +75,5 @@ investigation, not a claim of complete platform coverage.
 - Exercise Python setup and store-backed SDK flows with a rebuilt extension
   when Rust changes affect the SDK.
 - Keep regression evidence and environmental blockers separate.
+- Visual/UI caption work (#1223) and the closed Python test environment remain
+  outside this branch's verified scope.
