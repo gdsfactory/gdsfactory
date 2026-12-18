@@ -29,7 +29,7 @@ from gdsfactory._migration import MirrorTypeDivergence, mirrors
 if TYPE_CHECKING:
     import gdsfactory as gf
     import gdsfactory.typings as gt
-    from gdsfactory._materializers import Spine
+    from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import (
         CellAllAngleSpec,
         ComponentSpec,
@@ -433,7 +433,7 @@ def route_bundle_all_angle(
     straight_ports: tuple[str, str] = ("o1", "o2"),
     cross_section: CrossSectionSpec | None = None,
 ) -> Annotated[
-    list[Spine],
+    list[PlacedRoute],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]"
     ),
@@ -464,7 +464,7 @@ def route_bundle_all_angle(
         cross_section: cross_section to use. Overrides the cross_section.
 
     Returns:
-        [type_divergence: gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]] Result of type `list[Spine]`.
+        [type_divergence: gdsfactory10 returns list[Spine] routes instead of gdsfactory9's list[OpticalAllAngleRoute]] Result of type `list[Route]`.
 
     Example:
         ```gdsf

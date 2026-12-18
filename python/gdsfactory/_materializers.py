@@ -56,10 +56,10 @@ from __future__ import annotations
 
 import math
 import weakref
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
 from hashlib import md5
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import numpy.typing
@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     from typing_extensions import TypeIs
 
     import gdsfactory.typings as gt
+    from gdsfactory.routing.route_bundle import Route
 
 
 __all__ = [
@@ -174,12 +175,21 @@ class Spine:
     A spine owns a read-only copy of ``points``. The endpoint check below runs
     once, at construction; writing to the caller's array or to
     ``spine.points`` afterwards could otherwise move an endpoint away from its
-    port without anything noticing.
+    port without anything noticing. To change a spine, build a new one from
+    an edited copy, which runs the check again::
+
+        points = spine.points.copy()
+        points[1:3, 0] = 30.0
+        edited = dataclasses.replace(spine, points=points)
     """
 
     points: np.ndarray
     start: gf.Port
     end: gf.Port
+    # Whether the caller gave a profile, carried by `dataclasses.replace` so an
+    # edited copy of a profile-less spine stays profile-less. None until
+    # __post_init__ reads it off the constructor's `start`.
+    _has_start_profile: bool | None = field(default=None, repr=False)
 
     if TYPE_CHECKING:
         # Construction also accepts array-like points and profile shorthand;
@@ -200,8 +210,12 @@ class Spine:
             points = np.vstack([points, points])
         points.flags.writeable = False
         # Raw points with no profile get synthetic strip ports for linking.
-        # That fallback must not impose strip's minimum on a custom bend.
-        self._has_start_profile = self.start is not None
+        # That fallback must not impose strip's minimum on a custom bend, so a
+        # spine remembers whether its caller gave a profile. `replace` passes
+        # that answer back and re-passes a port instead of a profile, so only a
+        # spine that has not answered yet reads it off `start`.
+        if self._has_start_profile is None:
+            self._has_start_profile = self.start is not None
         self.points = points
         self.start = _end_port(self.start, points, at_start=True)
         self.end = _end_port(self.end, points, at_start=False)
@@ -236,6 +250,41 @@ class Spine:
             "start": self.start,
             "end": self.end,
         }
+
+
+def _placed_hint(value: object) -> str:
+    """Why `value` is not a spine, naming a placed route's `.spine`."""
+    if isinstance(getattr(value, "spine", None), Spine):
+        return (
+            f"a {type(value).__name__} is already placed; pass its `.spine` "
+            "to place the same polyline again"
+        )
+    return f"got {type(value).__name__}"
+
+
+def _work_list(spines: Spine | Iterable[Spine]) -> list[Spine]:
+    """`spines` as a list of `Spine`s, a single one included.
+
+    A pass, `chain` and `place` normalise their input here so they have one
+    shape to reason about. Anything that is not a `Spine` raises `TypeError`:
+    in particular a placed route, which holds a spine but is not one, so the
+    same geometry is never placed twice without anyone asking for it.
+    """
+    if isinstance(spines, Spine):
+        return [spines]
+    if not isinstance(spines, Iterable) or isinstance(
+        getattr(spines, "spine", None), Spine
+    ):
+        raise TypeError(
+            f"expected a gf.Spine or a list of them: {_placed_hint(spines)}"
+        )
+    batch = list(spines)
+    for one in batch:
+        if not isinstance(one, Spine):
+            raise TypeError(
+                f"expected a gf.Spine or a list of them: {_placed_hint(one)}"
+            )
+    return batch
 
 
 # ---------------------------------------------------------------------------
@@ -746,7 +795,7 @@ def place_bends_at_corners(
     # A single Spine and a list of them are both useful: the materializer
     # threads a work-list, but a quick check is nicer with one. Normalise and
     # always return a list, so callers have one shape to reason about.
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     adapt = _handed(bend, bend_reflected)
     leftover: list[Spine] = []
     for one in batch:
@@ -791,7 +840,7 @@ def place_bends(
     A bend below the spine's minimum radius or too large for its legs leaves
     the whole spine as a leftover, like the Manhattan pass. Returns the leftover straight spines.
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         leftover.extend(
@@ -844,7 +893,7 @@ def place_straights(
     Each placed straight is linked between the span's two end ports
     (``in_port`` to the start, ``out_port`` to the end).
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -969,7 +1018,7 @@ def place_tapers(
     """
     if at not in ("start", "end", "center"):
         raise ValueError("at must be 'start', 'end' or 'center'")
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -1302,7 +1351,7 @@ def place_sbends(
     returned as a leftover for a later pass. It runs before the bend pass,
     because a bend would otherwise consume one corner of the pair.
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         leftover.extend(
@@ -1414,7 +1463,7 @@ def place_crossings(
     two routes to be materialized independently (which would place crossing
     waveguides with no crossing between them).
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     info = [_segments(one.points) for one in batch]
     consumed = [[] for _ in batch]  # per spine: (s0, s1, port_in, port_out)
 
@@ -1579,7 +1628,7 @@ def place_extrude(
     sweep handles the join and the vertices are integers. A sweep places no
     cell, so it links the span's two ends to each other.
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         if not one.uniform:
@@ -1660,7 +1709,7 @@ def place_taper_polygon(
     free ``gf.Port`` that ends the one piece and starts the other, so the
     links either side join up.
     """
-    batch = [spine] if isinstance(spine, Spine) else list(spine)
+    batch = _work_list(spine)
     leftover: list[Spine] = []
     for one in batch:
         points = np.asarray(one.points, dtype=float)
@@ -1752,7 +1801,7 @@ def chain(
     ) -> list[Spine]:
         # Start from the work-list and let every pass reduce it. A pass that
         # empties it stops the chain: there is nothing left for later passes.
-        leftover: list[Spine] = [spines] if isinstance(spines, Spine) else list(spines)
+        leftover = _work_list(spines)
         for materializer in materializers:
             # A body that places everything may `return None`, as `place`
             # allows; that is no leftovers.
@@ -1777,7 +1826,7 @@ def place(
     (``place_straights``): place what you can, return the rest.
 
     """
-    batch = [spines] if isinstance(spines, Spine) else list(spines)
+    batch = _work_list(spines)
     # A body that places everything may `return None`; treat that as no
     # leftovers.
     return list(materializer(component, batch) or ())
@@ -1825,7 +1874,8 @@ def require_placed(leftover: list[Spine] | None) -> None:
 
 
 def plot_spines(
-    spines: Spine | list[Spine] | np.ndarray, materialized: gf.Component | None = None
+    spines: Spine | Route | Sequence[Spine | Route] | np.ndarray,
+    materialized: gf.Component | None = None,
 ) -> bytes:
     """Render one or more spines, and optionally the component on them.
 
@@ -1834,9 +1884,12 @@ def plot_spines(
     geometry in gdsfactory10's renderer, every spine as a thin path, and each spine's
     two ends marked and coloured by their own cross-section. ``spines`` is a
     :class:`Spine` or an iterable; returns what ``Component.plot()`` returns.
+    A placed route draws as the spine it covers.
     """
-    if isinstance(spines, Spine):
-        spines = [spines]
+    if isinstance(spines, Spine) or isinstance(getattr(spines, "spine", None), Spine):
+        items: Sequence[Spine | Route] = [cast("Spine | Route", spines)]
+    else:
+        items = cast("Sequence[Spine | Route]", spines)
     view = gf.Component("plot_spines")
     if materialized is not None:
         # Bake the realized route in: it is usually an unstored scratch
@@ -1846,7 +1899,7 @@ def plot_spines(
         view << materialized
         view.flatten(merge=False)
     width = 0.05
-    for one in spines:
+    for one in items:
         view.add_path((0, 0), width, np.asarray(one.points, dtype=float))
         for point, cross_section in (
             (one.points[0], one.start.cross_section),

@@ -332,7 +332,7 @@ def route_dubins(
         radius: Bend radius in um.
 
     Returns:
-        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute] Result of type `Spine`.
+        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's OpticalAllAngleRoute] Result of type `Route`.
 
     Example:
         ```gdsf

@@ -255,17 +255,17 @@ ConnectivitySpec = ConductorConductorName | ConductorViaConductorName
 
 Sparameters = dict[str, np.ndarray]
 
-# gdsfactory9 names kfactory's manhattan/all-angle route classes; gdsfactory10 has no
-# route type, so the element is left open.
+# gdsfactory9 names kfactory's manhattan/all-angle route classes; gdsfactory10's
+# routers return one placed `Route`, which holds the `gf.Spine` it covers.
 if TYPE_CHECKING:
-    from gdsfactory._materializers import Spine as Route
+    from gdsfactory.routing.route_bundle import Route
 else:
-    # Importing materializers here would cycle through the component factories.
+    # Importing the routers here would cycle through the component factories.
     def __getattr__(name: str) -> type[Route]:
         if name == "Route":
-            from gdsfactory._materializers import Spine
+            from gdsfactory.routing.route_bundle import Route
 
-            return Spine
+            return Route
         raise AttributeError(name)
 
 
