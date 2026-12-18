@@ -18,6 +18,11 @@ investigation, not a claim of complete platform coverage.
 
 ## Fixed issues
 
+- The Python SDK's text file I/O (technology source/materials/layer views,
+  `from_yaml`, `schematic`, `difftest`, CSV/table writers, Gerber/STL/SVG
+  exports, `pack`, and port helpers) now explicitly uses UTF-8 instead of the
+  Windows locale code page (cp1252), preventing Unicode decode/encode failures
+  on non-ASCII paths or data. `py_compile` passes on every changed file.
 - `gdsf-project::symbols` now validates saved SVG basenames against Windows
   rules on every host: reserved device stems (`CON`, `NUL`, `COM1`, ...),
   invalid characters and trailing dots/spaces are refused before any files are
