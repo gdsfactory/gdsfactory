@@ -739,6 +739,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gdsf-kernel"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "i_overlay",
+]
+
+[[package]]
 name = "gdsf-materials"
 version = "0.0.0"
 dependencies = [

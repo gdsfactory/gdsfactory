@@ -1,0 +1,189 @@
+# `gdsf-kernel` crate
+
+Path: `crates/gdsf-kernel`. Library name `gdsf_kernel`.
+
+An integer geometry kernel: planar value types, exact predicates, contour
+normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
+segment relations, `i_overlay`-backed Boolean operations, and planar regions.
+It is a
+standalone leaf crate: no workspace crate depends on it, and its dependencies
+are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
+`gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
+
+## Coordinate scalar and width feature
+
+`geometry::Scalar` is `i32` by default and `i64` when the `64bit` Cargo feature
+is enabled. This is the only public scalar alias: there are no `Wide` or `Area`
+aliases, and widening for exact arithmetic is private. Cargo features are
+additive and unified, so enabling `64bit` for one consumer changes `Scalar` for
+the whole build; one build has exactly one width.
+
+The shared arithmetic contract is `COORD_MIN..=COORD_MAX`, where
+`COORD_MIN = Scalar::MIN / 2` and `COORD_MAX = Scalar::MAX / 2` (i32 build:
+`-1_073_741_824..=1_073_741_823`; i64 build:
+`-4_611_686_018_427_387_904..=4_611_686_018_427_387_903`). Inside the contract
+a coordinate difference and the sum or difference of two products fit the next
+integer width; `Orientation::orient2d` and the `Edge` segment methods use that
+widened type and are exact. `Polygon::validate` rejects coordinates outside the
+contract. All other
+operations expect contract-compatible coordinates.
+
+## Value types
+
+- `Vec2` is both the point and the vector type and is a transparent wrapper
+  around i_overlay's `IntPoint<Scalar>` whose `x` and `y` fields are available
+  through `Deref`. It has `new`, `from_array`, `to_array`, `dot`, `cross` (both
+  `i128`), `length` (`f64`), `is_collinear` and `point_on_segment`, plus `Add`,
+  `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar; 2]`/tuple
+  conversions.
+- `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
+  with inverted bounds. Inversion on either axis makes a box empty: it
+  overlaps nothing and including a point resets both corners to that point.
+  `is_empty`, `from_points`, `include`, `union`, `contains`,
+  `overlaps`, `width`, `height` cover construction and queries. Its `Default`
+  is `EMPTY`.
+- `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
+  `length` and `segments_relation`.
+- `Contour(pub Vec<Vec2>)` is a boundary cycle. The closing edge from the last
+  vertex to the first is implicit. It has `new`, `from_points`, `points`,
+  `points_mut`, `len`, `is_empty`, `iter`, `edges`, `signed_area2`, `area`,
+  `perimeter`, `bounding_box`, `orientation` and `normalized`.
+- `Polygon { outer, holes }` is one outer contour plus a list of hole contours
+  (not a multipolygon). It has `new`, `contours` (outer then holes),
+  `signed_area2`, `area`, `perimeter`, `bounding_box`, `normalized`, `validate`,
+  `is_valid`, `point_in_polygon` and `contains`.
+
+`Contour::signed_area2` is the exact shoelace sum (twice the signed area) in
+`i128`: counter-clockwise positive, clockwise negative. The sum uses wrapping
+`i128` addition so partial sums cannot overflow on valid inputs. `area` is the
+unsigned area as `f64`; `perimeter` is the Euclidean boundary length as `f64`;
+`bounding_box` includes every vertex. `Polygon` subtracts hole magnitudes
+regardless of stored hole winding and follows the outer contour's sign; its
+perimeter adds the holes' perimeters.
+
+## Predicates and segment relations
+
+`Orientation::orient2d(a, b, c) -> Orientation` returns `Clockwise`, `Collinear`,
+or `CounterClockwise` from the sign of the cross product. The accompanying
+predicates are `Vec2::is_collinear(self, b, c)` and
+`Vec2::point_on_segment(self, edge)`. There is no incircle predicate.
+
+`Edge::segments_relation(self, other) -> SegmentRelation` is exact for contract
+coordinates and returns:
+
+- `Disjoint` — no shared point;
+- `Touch(Vec2)` — one shared point (common endpoint or T-junction; the point is
+  a segment endpoint);
+- `Cross` — one point interior to both segments (the point is not returned
+  because it need not be integral);
+- `Overlap(Edge)` — a collinear positive-length interval, endpoints in
+  increasing lexicographic order.
+
+A zero-length edge is treated as a point and is `Touch` when that point is on
+the other segment.
+
+## Normalization and validation
+
+`Contour::normalized() -> Option<Contour>` removes a repeated closing point,
+consecutive duplicate vertices and collinear interior vertices, makes the ring
+counter-clockwise, rotates it to start at its lexicographically smallest
+vertex (smallest x, then y), and returns `None` when fewer than three vertices
+or zero area remain. `Polygon::normalized() -> Option<Polygon>` does the same
+for the outer contour (CCW) and every hole (CW), returning `None` if any
+contour collapses. Both return new values.
+
+`Polygon::validate(&self) -> Result<(), ValidationError>` checks, after that same
+cleanup: coordinates are in the contract; each contour is non-degenerate; no
+contour self-intersects or has adjacent overlap; every hole is strictly inside
+the outer contour and does not intersect it; holes are disjoint and not
+nested. Orientation is not an error. Repeated and collinear vertices are
+tolerated. `ValidationError` is `CoordinateOutOfRange`, `DegenerateContour`,
+`SelfIntersection`, `HoleNotInsideOuter`, `HoleIntersectsOuter`,
+`HolesIntersect`, or `HoleInsideHole`, and implements `Display` and
+`std::error::Error`. `Polygon::is_valid(&self) -> bool` is the predicate form.
+
+## Point location
+
+`Polygon::point_in_polygon(&self, Vec2) -> PointLocation` returns `Inside`,
+`Outside`, or `Boundary`. A point inside a hole is `Outside`; a point on a
+hole or outer boundary is `Boundary`, and boundary wins. The ring test is an
+exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
+`Inside` and `Boundary`.
+
+## Boolean operations
+
+`geometry::boolean` is the raw polygon Boolean API and wraps `i_overlay` 9.3.
+It exposes `BooleanRule` (`Union`, `Intersection`, `Difference`, `Xor`),
+`FillRule` (`EvenOdd`, `NonZero` default, `Positive`, `Negative`),
+`boolean(subject, clip, rule, fill_rule) -> Vec<Polygon>`, and the convenience
+functions `union`, `intersection`, `difference` and `xor`. These items are not
+re-exported from the geometry root. The conversions to and from i_overlay's
+`IntShape` are private.
+
+`Vec2` is `#[repr(transparent)]` around `IntPoint<Scalar>` and implements
+`bytemuck::TransparentWrapper`. The overlay borrows point slices and converts
+each returned point buffer separately with `Vec2::wrap_vec`, without assuming
+that vectors of different element types have identical layouts. Before the
+engine call, every polygon is normalized so outers are CCW and holes CW.
+Callers must pass valid polygons (see `Polygon::validate`): the Boolean
+operations do not revalidate inputs. Output shapes are normalized
+before return and extracted with i_overlay's OGC-valid mode so that its output
+does not contain self-touching contours. A result may still have a hole vertex
+touching its outer contour or another hole; `Region` admits that contact.
+The engine rounds off-grid intersections to integer coordinates. Successive
+Boolean operations can therefore differ from resolving all inputs at once.
+
+## Regions
+
+`gdsf_kernel::region::Region` is an opaque planar area backed by one
+private `Vec<Polygon>`. Its component contours are simple and normalized, and
+their interiors are pairwise disjoint and share no boundary edge. Boundaries
+may touch at vertices. A hole lies inside its outer contour and may touch that
+contour or another hole at vertices. `Polygon::validate` is stricter (it
+requires holes to be strictly contained), so a region component need not pass
+that predicate. Component order follows the overlay output and is not a
+stability guarantee; callers that need an order should impose one themselves.
+
+`Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
+the boundary-walk constructor. All walks are resolved together under the
+requested fill rule using their stored winding, so overlapping walks,
+self-intersections and holes written by winding are accepted. Walks with fewer
+than three vertices contribute no area. Coordinates outside the arithmetic
+contract are rejected. The fill rule is not stored.
+
+`Region::new(Vec<Polygon>) -> Result<Region, ValidationError>`
+validates and normalizes the inputs, then unions them under non-zero fill.
+Polygons may overlap or share an edge. If any outer or hole edge is diagonal,
+a single overlay avoids insertion-order-dependent rounding of intermediate
+intersections. For axis-aligned inputs all crossings are integral, so the
+union uses a balanced fold to limit peak memory on dense layouts.
+
+`Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
+`iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
+`point_in_region` and `contains`. Point classification is boundary-first across
+all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
+a polygon or polygon vector, `Default`, `Clone` and `Debug`.
+
+`gdsf_kernel::region::RegionBuilder` is the editable accumulator.
+`insert(Polygon)` and `extend` are infallible and do not validate, merge or
+normalize. `build()` passes the accumulated polygons to `Region::new`.
+The builder also implements `Extend<Polygon>` and `FromIterator<Polygon>`
+and has `new`, `with_capacity`, `len` and `is_empty`.
+
+`Region::boolean(&Region, BooleanRule) -> Region` applies an overlay to two
+resolved regions. Because both operands are already resolved areas, the
+operation borrows their contours directly and uses the non-zero fill rule.
+`union`, `intersection`, `difference` and `xor` are the four convenience methods;
+every result is normalized.
+
+## Tests
+
+Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
+cover exact orientation at the contract limits, every segment relation,
+normalization, validation failures, measures (including holes and a
+contract-sized rectangle), point location, zero-copy conversion round-trips,
+all four Boolean rules, holes with unnormalized winding, region invariants,
+winding-based fills, point-touching components, region queries, the builder,
+and every Region Boolean operation.
+Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
+--features 64bit`.

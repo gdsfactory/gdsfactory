@@ -1,0 +1,20 @@
+[package]
+name = "gdsf-kernel"
+version = "0.0.0"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[lib]
+name = "gdsf_kernel"
+path = "src/lib.rs"
+
+[features]
+# Switch the coordinate scalar from i32 to i64. This changes the type of every
+# `Scalar` in the public API: Cargo feature unification makes that choice
+# process-wide, so a build uses exactly one width.
+64bit = []
+
+[dependencies]
+bytemuck = { version = "1.25.2", features = ["derive", "extern_crate_alloc"] }
+i_overlay = "9.3"

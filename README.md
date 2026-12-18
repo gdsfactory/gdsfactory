@@ -94,6 +94,8 @@ See [Contributing](docs/contributing.md) for setup and the [Code of Conduct](doc
 - `crates/gdsf-types` — the storage-independent domain model: cells,
   elements, ports, cross-sections, definitions, circuits, routing spines, tech
   (layer map, layer stack, layer views) and the SVG symbol library.
+- `crates/gdsf-kernel` — integer geometry: exact predicates, normalization,
+  validation and `i_overlay` Boolean operations.
 - `crates/gdsf-db` — the store: LMDB natively, a table host elsewhere.
 - `crates/gdsf-sdk` — the session/transaction SDK over the store, and the
   facade re-exporting the stack below.

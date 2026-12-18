@@ -20,6 +20,7 @@ aspirational; it changes in the same commit as the behaviour it describes.
 ## Crates
 
 - [`gdsf-types.md`](gdsf-types.md) — the storage-independent domain model.
+- [`gdsf-kernel.md`](gdsf-kernel.md) — the integer geometry kernel.
 - [`gdsf-db.md`](gdsf-db.md) — the store.
 - [`gdsf-sdk.md`](gdsf-sdk.md) — the session/transaction SDK over the store, and the facade.
 - [`gdsf-scan.md`](gdsf-scan.md) — reading Python source.
