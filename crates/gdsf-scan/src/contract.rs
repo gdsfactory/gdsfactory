@@ -197,7 +197,7 @@ fn number(v: &ParamValue) -> Option<f64> {
     v.as_f64().filter(|v| v.is_finite())
 }
 
-fn literal(expr: &Expr) -> Option<ParamValue> {
+pub(crate) fn literal(expr: &Expr) -> Option<ParamValue> {
     match expr {
         Expr::NumberLiteral(n) => match &n.value {
             ruff_python_ast::Number::Int(i) => i.as_i64().map(ParamValue::Int),
@@ -391,6 +391,20 @@ impl Contract {
     pub fn derived(&self) -> impl Iterator<Item = &str> {
         self.formulas.iter().map(|f| f.target.as_str())
     }
+    /// A partial call for a typed consumer: keep explicit arguments and
+    /// resolved formula targets, but do not inject ordinary Python defaults
+    /// (a source string might denote a typed reference in the consumer).
+    pub fn effective(&self, provided: &Params) -> Result<Params, String> {
+        let resolved = self.resolve(provided)?;
+        let mut out = provided.clone();
+        for key in self.derived() {
+            if let Some(value) = resolved.get(key) {
+                out.set(key, value.clone());
+            }
+        }
+        Ok(out)
+    }
+
     /// Whether any field has numerical metadata or an expression.
     pub fn is_empty(&self) -> bool {
         self.labels.is_empty() && self.checks.is_empty()

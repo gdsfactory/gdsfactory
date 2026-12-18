@@ -44,6 +44,24 @@ def pair(width: Positive = 2, span: Positive = gf.expr('pitch + width'), pitch: 
 }
 
 #[test]
+fn diagnostics_use_real_source_locations_and_skip_unknown_calls() {
+    let source = r#"@gf.validate
+def pair(n: Annotated[int, "% 2 == 0"]=2, width: Annotated[float, "> 0"]=gf.expr("n*2")): pass
+a = pair(3)
+pair(n=-2)
+pair(-2, width=4)
+pair(dynamic())
+@gf.model
+def model(y: Annotated[int, "> 0"]=0): pass
+@gf.materializer
+def route(c, spines, gap=gf.expr("missing")): pass
+"#;
+    let issues = gdsf_scan::contract_diagnostics(source);
+    let spans: Vec<_> = issues.iter().map(|d| &source[d.offsets.clone()]).collect();
+    assert_eq!(spans, ["pair(3)", "pair(n=-2)", "route"]);
+}
+
+#[test]
 fn invalid_declarations_and_dynamic_inputs() {
     for (signature, reason) in [
         ("x=gf.expr('x')", "circular"),

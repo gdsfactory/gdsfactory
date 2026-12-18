@@ -938,6 +938,110 @@ fn is_cross_section_decorated(decorators: &[Decorator]) -> bool {
         .any(|decorator| callable_name(&decorator.expression).as_deref() == Some("xsection"))
 }
 
+/// A declaration or literal call rejected by a managed numeric signature.
+/// Offsets index the supplied (possibly unsaved) UTF-8 source, not a disk file.
+#[derive(Debug)]
+pub struct ContractDiagnostic {
+    /// Byte range of the function name or call.
+    pub offsets: std::ops::Range<usize>,
+    /// Qualified by the local function name.
+    pub message: String,
+}
+
+/// Check managed definitions and direct module-level calls without executing
+/// Python. Leave dynamic arguments, star-unpacking and unknown callees to Python.
+pub fn contract_diagnostics(source: &str) -> Vec<ContractDiagnostic> {
+    use crate::{contract::literal, Contract};
+    let mut diagnostics = Vec::new();
+    if !source.contains("Annotated") && !source.contains("expr") {
+        return diagnostics;
+    }
+    let parsed = parse_unchecked_source(source, PySourceType::Python);
+    if !parsed.errors().is_empty() {
+        return diagnostics;
+    }
+    let mut signatures = BTreeMap::new();
+    let mut report = |range: TextRange, name: &str, error: String| {
+        diagnostics.push(ContractDiagnostic {
+            offsets: range.start().to_usize()..range.end().to_usize(),
+            message: format!("{name}: {error}"),
+        });
+    };
+    for stmt in parsed.suite() {
+        let expr = match stmt {
+            Stmt::FunctionDef(f) => {
+                let name = f.name.as_str();
+                signatures.remove(name);
+                let decorators = &f.decorator_list;
+                let params = if is_materializer_decorated(decorators) {
+                    materializer_parameters(source, parsed.suite(), f)
+                } else if is_cell_decorated(decorators)
+                    || is_cross_section_decorated(decorators)
+                    || decorators.iter().any(|d| {
+                        matches!(
+                            source_text(source, d.expression.range()).as_str(),
+                            "gf.validate" | "gdsfactory.validate"
+                        )
+                    })
+                {
+                    managed_parameters(source, parsed.suite(), f)
+                } else {
+                    continue;
+                };
+                match Contract::compile(&params) {
+                    Err(e) => report(f.name.range(), name, e),
+                    Ok(contract) if !contract.is_empty() => {
+                        signatures.insert(name, (params, contract));
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            Stmt::Expr(e) => e.value.as_ref(),
+            Stmt::Assign(a) => {
+                for target in &a.targets {
+                    if let Expr::Name(n) = target {
+                        signatures.remove(n.id.as_str());
+                    }
+                }
+                a.value.as_ref()
+            }
+            _ => continue,
+        };
+        let Expr::Call(call) = expr else { continue };
+        let Expr::Name(n) = call.func.as_ref() else {
+            continue;
+        };
+        let Some((params, contract)) = signatures.get(n.id.as_str()) else {
+            continue;
+        };
+        let arguments = &call.arguments;
+        if arguments.args.len() > params.len() || params.iter().any(|p| p.variadic) {
+            continue;
+        }
+        let positional = arguments
+            .args
+            .iter()
+            .zip(params)
+            .map(|(v, p)| Some((p.name.as_str(), literal(v)?)));
+        let keywords = arguments
+            .keywords
+            .iter()
+            .map(|kw| Some((kw.arg.as_ref()?.as_str(), literal(&kw.value)?)));
+        let Some(values) = positional.chain(keywords).collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        let mut provided = gdsf_types::Params::new();
+        for (key, value) in values {
+            provided.set(key, value);
+        }
+        if let Err(e) = contract.resolve(&provided) {
+            report(call.range(), n.id.as_str(), e);
+        }
+    }
+    diagnostics
+}
+
 fn managed_parameters(
     source: &str,
     stmts: &[Stmt],
