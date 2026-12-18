@@ -214,7 +214,9 @@ behaviours (touching, never, overlapping, collinear-and-touching) are
 verified for shared-edge, corner-touch and coincident inside/enclosing
 fixtures. Single-layer negative mode emits pseudo pairs for non-violating
 edges (isolated returns empty when there is no violation), matching KLayout on
-box/two/notch fixtures; two-layer clipped negative output remains partial. Shielding uses a midpoint material test, which matches KLayout
+box/two/notch fixtures; two-layer separation negative markers match on
+disjoint/nested/identical fixtures, while clipped negative edges remain
+partial. Shielding uses a midpoint material test, which matches KLayout
 except for rare midpoint-on-boundary arrangements (to improve).
 
 `region::finish` adds `rounded_corners`/`round_corners` (KLayout's

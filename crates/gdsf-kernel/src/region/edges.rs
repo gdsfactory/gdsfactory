@@ -1485,6 +1485,8 @@ impl Region {
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
         let mut violations: Vec<(usize, usize, EdgePair)> = Vec::new();
+        let mut violated_first = vec![false; first_edges.len()];
+        let mut had_violation = false;
         let order_b = sorted_indices(&second_edges);
         for (first_index, e1) in first_edges.iter().enumerate() {
             for &j in &order_b {
@@ -1553,13 +1555,29 @@ impl Region {
                 }
                 let pair = EdgePair::new(e1.edge, e2.edge);
                 if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges, options.metrics) {
-                    if !options.negative {
+                    if options.negative {
+                        violated_first[first_index] = true;
+                        had_violation = true;
+                    } else {
                         violations.push((first_index, j, clipped));
                     }
                 }
             }
         }
-        if !options.negative {
+        if options.negative {
+            if matches!(kind, TwoLayerKind::Separation) {
+                let overlap =
+                    self.boolean(other, crate::geometry::boolean::BooleanRule::Intersection);
+                if !had_violation && overlap.is_empty() {
+                    return EdgePairs::new(pairs);
+                }
+                for (index, edge) in first_edges.iter().enumerate() {
+                    if !violated_first[index] {
+                        pairs.push(EdgePair::new(edge.edge, edge.edge.reversed()));
+                    }
+                }
+            }
+        } else {
             // KLayout's rectangle filter classifies the sides of rectangular
             // figures in the first input region only; the second input is
             // opposing geometry checked against it.

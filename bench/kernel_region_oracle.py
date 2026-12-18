@@ -254,6 +254,18 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"zero_corner_{mode}", (kp.count(), mp.count())))
 
+    # Negative two-layer separation markers.
+    for name, other_boxes, distance in (
+        ("variation", [(130, 0, 230, 100)], 50),
+        ("none", [(130, 0, 230, 100)], 10),
+        ("nested", [(20, 20, 80, 80)], 20),
+    ):
+        other_k, other_m = boxes(other_boxes)
+        kp = center_k.separation_check(other_k, distance, negative=True)
+        mp = center_m.separation_check(other_m, distance, negative=True)
+        if kp.count() != mp.count():
+            mismatches.append((f"negative_separation_{name}", (kp.count(), mp.count())))
+
     # Overlap check facing-width fixtures.
     inner_k, inner_m = boxes([(20, 20, 80, 80)])
     partial_k, partial_m = boxes([(50, 50, 150, 150)])

@@ -91,6 +91,10 @@ def test_edges_and_drc_checks() -> None:
     left = kernel.Region([box(0, 0, 100, 100)])
     right = kernel.Region([box(100, 0, 200, 100)])
     assert left.separation_check(right, 10).count() == 1
+    far = kernel.Region([box(130, 0, 230, 100)])
+    assert left.separation_check(far, 50, negative=True).count() == 3
+    assert left.separation_check(far, 10, negative=True).count() == 0
+    assert left.separation_check(inner, 10).count() == 0
     never = left.separation_check(
         right, 10, zero_distance_mode=kernel.ZeroDistanceMode.NeverIncludeZeroDistance
     )
