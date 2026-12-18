@@ -210,6 +210,25 @@ and have limited effect so far (to improve). Shielding uses a midpoint
 material test, which matches KLayout except for rare midpoint-on-boundary
 arrangements (to improve).
 
+`region::finish` adds `rounded_corners`/`round_corners` (KLayout's
+circumscribed tangent-line corner approximation, including the per-corner
+point count `round(n * angle / 360)` and the minimum of two points) and
+`smooth`/`smoothed` (vertex simplification with deviation tolerance `d`;
+vertex choice among equivalent simplifications can differ from KLayout, and
+the current greedy pass does not yet guarantee a global Hausdorff bound — to
+improve). `region::advanced` adds `decompose_convex_to_region` (merged convex
+pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
+(horizontal slabs), `delaunay` (Lawson edge-flipped triangulation of the
+resolved polygons; Chew refinement is not implemented yet — to improve),
+`break_polygons`/`break_`, `drc_hull` for the three metrics,
+`strange_polygon_check` (valid polygons return empty; invalid-polygon detail
+markers are still approximate — to improve), corner queries
+(`corners`, `corners_dots`, `corners_edge_pairs`, `with_angle`) and
+`merged_with(min_wc)` for wrap-count merging. Region flags `min_coherence`,
+`strict_handling`, `join_properties_on_merge` and `base_verbosity` are stored;
+`min_coherence` does not yet change corner-touching merge output, which
+currently follows the OGC separate-component behaviour (to improve).
+
 `region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
 translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
 rotation/displacement with DBU rounding), `scaled_and_snapped`,

@@ -4,7 +4,7 @@ use crate::geometry::{Bbox, Contour, Edge, Polygon, Scalar, Vec2};
 
 use super::Region;
 
-fn triangulate(polygon: &Polygon) -> Vec<[Vec2; 3]> {
+pub(crate) fn triangulate(polygon: &Polygon) -> Vec<[Vec2; 3]> {
     let Some(polygon) = polygon.normalized() else {
         return Vec::new();
     };

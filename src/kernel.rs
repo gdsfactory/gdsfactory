@@ -1303,9 +1303,40 @@ impl PyRegion {
         self.clone()
     }
 
-    /// Inserts a raw polygon, as KLayout `Region.insert`.
-    fn insert(&mut self, polygon: &PyPolygon) {
-        self.0.insert(polygon.0.clone());
+    /// Inserts a polygon, contour, box, region or point sequence.
+    fn insert(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()> {
+        if let Ok(polygon) = value.extract::<PyRef<'_, PyPolygon>>() {
+            self.0.insert(polygon.0.clone());
+            return Ok(());
+        }
+        if let Ok(contour) = value.extract::<PyRef<'_, PyContour>>() {
+            self.0.insert(ModelPolygon::from(contour.0.clone()));
+            return Ok(());
+        }
+        if let Ok(bbox) = value.extract::<PyRef<'_, PyBbox>>() {
+            if let Some(polygon) = bbox_rectangle(bbox.0) {
+                self.0.insert(polygon);
+            }
+            return Ok(());
+        }
+        if let Ok(region) = value.extract::<PyRef<'_, PyRegion>>() {
+            self.0.join_with(&region.0);
+            return Ok(());
+        }
+        if let Ok(polygons) = value.extract::<Vec<PyPolygon>>() {
+            for polygon in polygons {
+                self.0.insert(polygon.0);
+            }
+            return Ok(());
+        }
+        if let Ok(points) = value.extract::<Vec<(Scalar, Scalar)>>() {
+            self.0
+                .insert(ModelPolygon::from(ModelContour::new(self::points(points))));
+            return Ok(());
+        }
+        Err(PyValueError::new_err(
+            "insert expects a Polygon, Contour, Bbox, Region, polygon list or point list",
+        ))
     }
 
     /// Inserts all polygons of another region (raw join).
@@ -1371,15 +1402,32 @@ impl PyRegion {
         self.0.set_merged_semantics(enabled);
     }
 
-    /// Merges the region in place.
-    fn merge<'py>(mut slf: PyRefMut<'py, Self>) -> PyRefMut<'py, Self> {
-        slf.0.merge();
-        slf
+    /// Merges the region in place; optional `min_wc` selects wraps covered by
+    /// at least that many polygons.
+    #[pyo3(signature = (*args))]
+    fn merge<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        args: &Bound<'_, PyTuple>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let min_wc = parse_merge_args(args)?;
+        if min_wc <= 1 {
+            slf.0.merge();
+        } else {
+            let result = slf.0.merged_with(min_wc);
+            slf.0 = result;
+        }
+        Ok(slf)
     }
 
-    /// Returns a merged copy.
-    fn merged(&self) -> Self {
-        Self(self.0.merged())
+    /// Returns a merged copy; optional `min_wc` selects overlap wraps.
+    #[pyo3(signature = (*args))]
+    fn merged(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let min_wc = parse_merge_args(args)?;
+        if min_wc <= 1 {
+            Ok(Self(self.0.merged()))
+        } else {
+            Ok(Self(self.0.merged_with(min_wc)))
+        }
     }
 
     /// Twice the signed area.
@@ -1795,11 +1843,43 @@ impl PyRegion {
                 .overlapping_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
         )
     }
-    fn interacting(&self, other: &PyRegion) -> Self {
-        Self(self.0.interacting(&other.0))
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn interacting(
+        &self,
+        other: &Bound<'_, PyAny>,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> PyResult<Self> {
+        let max = max_count.unwrap_or(usize::MAX);
+        if let Ok(region) = other.extract::<PyRef<'_, PyRegion>>() {
+            return Ok(Self(self.0.interacting_range(&region.0, min_count, max)));
+        }
+        if let Ok(edges) = other.extract::<PyRef<'_, PyEdges>>() {
+            return Ok(Self(self.0.interacting_edges(&edges.0, min_count, max)));
+        }
+        Err(PyValueError::new_err(
+            "interacting expects a Region or Edges",
+        ))
     }
-    fn not_interacting(&self, other: &PyRegion) -> Self {
-        Self(self.0.not_interacting(&other.0))
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn not_interacting(
+        &self,
+        other: &Bound<'_, PyAny>,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> PyResult<Self> {
+        let max = max_count.unwrap_or(usize::MAX);
+        if let Ok(region) = other.extract::<PyRef<'_, PyRegion>>() {
+            return Ok(Self(
+                self.0.not_interacting_range(&region.0, min_count, max),
+            ));
+        }
+        if let Ok(edges) = other.extract::<PyRef<'_, PyEdges>>() {
+            return Ok(Self(self.0.not_interacting_edges(&edges.0, min_count, max)));
+        }
+        Err(PyValueError::new_err(
+            "not_interacting expects a Region or Edges",
+        ))
     }
     #[pyo3(signature = (other, min_count=1, max_count=None))]
     fn interacting_range(
@@ -1866,14 +1946,22 @@ impl PyRegion {
     #[pyo3(signature = (other, min_count=1, max_count=None))]
     fn split_interacting(
         &self,
-        other: &PyRegion,
+        other: &Bound<'_, PyAny>,
         min_count: usize,
         max_count: Option<usize>,
-    ) -> (Self, Self) {
-        let (a, b) = self
-            .0
-            .split_interacting(&other.0, min_count, max_count.unwrap_or(usize::MAX));
-        (Self(a), Self(b))
+    ) -> PyResult<(Self, Self)> {
+        let max = max_count.unwrap_or(usize::MAX);
+        if let Ok(region) = other.extract::<PyRef<'_, PyRegion>>() {
+            let (a, b) = self.0.split_interacting(&region.0, min_count, max);
+            return Ok((Self(a), Self(b)));
+        }
+        if let Ok(edges) = other.extract::<PyRef<'_, PyEdges>>() {
+            let (a, b) = self.0.split_interacting_edges(&edges.0, min_count, max);
+            return Ok((Self(a), Self(b)));
+        }
+        Err(PyValueError::new_err(
+            "split_interacting expects a Region or Edges",
+        ))
     }
     #[pyo3(signature = (other, min_count=1, max_count=None))]
     fn split_covering(
@@ -1890,8 +1978,18 @@ impl PyRegion {
     fn pull_inside(&self, other: &PyRegion) -> Self {
         Self(self.0.pull_inside(&other.0))
     }
-    fn pull_interacting(&self, other: &PyRegion) -> Self {
-        Self(self.0.pull_interacting(&other.0))
+    fn pull_interacting(&self, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if let Ok(region) = other.extract::<PyRef<'_, PyRegion>>() {
+            return Ok(Py::new(other.py(), Self(self.0.pull_interacting(&region.0)))?.into_any());
+        }
+        if let Ok(edges) = other.extract::<PyRef<'_, PyEdges>>() {
+            return Ok(
+                Py::new(other.py(), PyEdges(self.0.pull_interacting_edges(&edges.0)))?.into_any(),
+            );
+        }
+        Err(PyValueError::new_err(
+            "pull_interacting expects a Region or Edges",
+        ))
     }
     fn pull_overlapping(&self, other: &PyRegion) -> Self {
         Self(self.0.pull_overlapping(&other.0))
@@ -2508,6 +2606,22 @@ impl PyRegion {
         self.0.swap(&mut other.0);
     }
 
+    /// Rounds inner and outer corners in place.
+    fn round_corners<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        r_inner: f64,
+        r_outer: f64,
+        n: u32,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.round_corners(r_inner, r_outer, n);
+        slf
+    }
+
+    /// Returns a corner-rounded copy.
+    fn rounded_corners(&self, r_inner: f64, r_outer: f64, n: u32) -> Self {
+        Self(self.0.rounded_corners(r_inner, r_outer, n))
+    }
+
     /// A `ny x nx` area-coverage map, row 0 at the bottom.
     ///
     /// `rasterize(origin, pixel_size, nx, ny)` or
@@ -2538,6 +2652,94 @@ impl PyRegion {
         }
     }
 
+    /// Boxes around corners matching a signed angle range.
+    #[pyo3(signature = (angle_min=-180.0, angle_max=180.0, dim=1, include_min_angle=true, include_max_angle=true, inverse=false, absolute=false))]
+    fn corners(
+        &self,
+        angle_min: f64,
+        angle_max: f64,
+        dim: Scalar,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> Self {
+        Self(self.0.corners(
+            angle_min,
+            angle_max,
+            dim,
+            include_min_angle,
+            include_max_angle,
+            inverse,
+            absolute,
+        ))
+    }
+
+    #[pyo3(signature = (angle_start=-180.0, angle_end=180.0, include_min_angle=true, include_max_angle=true, inverse=false, absolute=false))]
+    fn corners_dots(
+        &self,
+        angle_start: f64,
+        angle_end: f64,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> PyEdges {
+        PyEdges(self.0.corners_dots(
+            angle_start,
+            angle_end,
+            include_min_angle,
+            include_max_angle,
+            inverse,
+            absolute,
+        ))
+    }
+
+    #[pyo3(signature = (angle_start=-180.0, angle_end=180.0, include_min_angle=true, include_max_angle=true, inverse=false, absolute=false))]
+    fn corners_edge_pairs(
+        &self,
+        angle_start: f64,
+        angle_end: f64,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> PyEdgePairs {
+        PyEdgePairs(self.0.corners_edge_pairs(
+            angle_start,
+            angle_end,
+            include_min_angle,
+            include_max_angle,
+            inverse,
+            absolute,
+        ))
+    }
+
+    /// Edge pairs at corners with the given interior angle or range.
+    #[pyo3(signature = (*args))]
+    fn with_angle(&self, args: &Bound<'_, PyTuple>) -> PyResult<PyEdgePairs> {
+        match args.len() {
+            1 => {
+                let angle = args.get_item(0)?.extract::<f64>()?;
+                Ok(PyEdgePairs(self.0.with_angle(angle, false)))
+            }
+            2 => {
+                let angle = args.get_item(0)?.extract::<f64>()?;
+                let inverse = args.get_item(1)?.is_truthy()?;
+                Ok(PyEdgePairs(self.0.with_angle(angle, inverse)))
+            }
+            n if n >= 3 => {
+                let min = args.get_item(0)?.extract::<f64>()?;
+                let max = args.get_item(1)?.extract::<f64>()?;
+                let inverse = args.get_item(2)?.is_truthy()?;
+                Ok(PyEdgePairs(self.0.with_angle_range(min, max, inverse)))
+            }
+            _ => Err(PyValueError::new_err(
+                "with_angle expects (angle, inverse) or (min, max, inverse)",
+            )),
+        }
+    }
+
     /// Minkowski sum with an Edge, Polygon, Bbox or point trace.
     fn minkowski_sum(&self, operand: &Bound<'_, PyAny>) -> PyResult<Self> {
         if let Ok(edge) = operand.extract::<PyRef<'_, PyEdge>>() {
@@ -2556,6 +2758,138 @@ impl PyRegion {
         Err(PyValueError::new_err(
             "minkowski_sum expects an Edge, Polygon, Bbox or sequence of points",
         ))
+    }
+
+    /// Simplifies polygons in place with deviation tolerance `d`.
+    #[pyo3(signature = (d, keep_hv=false))]
+    fn smooth<'py>(mut slf: PyRefMut<'py, Self>, d: f64, keep_hv: bool) -> PyRefMut<'py, Self> {
+        slf.0.smooth(d, keep_hv);
+        slf
+    }
+
+    /// Returns a smoothed copy.
+    #[pyo3(signature = (d, keep_hv=false))]
+    fn smoothed(&self, d: f64, keep_hv: bool) -> Self {
+        Self(self.0.smoothed(d, keep_hv))
+    }
+
+    /// Convex decomposition of the region.
+    fn decompose_convex_to_region(&self) -> Self {
+        Self(self.0.decompose_convex_to_region())
+    }
+
+    /// Convex decomposition (Region form).
+    fn decompose_convex(&self) -> Self {
+        Self(self.0.decompose_convex_to_region())
+    }
+
+    /// Horizontal trapezoid decomposition of the region.
+    fn decompose_trapezoids_to_region(&self) -> Self {
+        Self(self.0.decompose_trapezoids_to_region())
+    }
+
+    /// Horizontal trapezoid decomposition (Region form).
+    fn decompose_trapezoids(&self) -> Self {
+        Self(self.0.decompose_trapezoids_to_region())
+    }
+
+    /// Constrained Delaunay triangulation.
+    fn delaunay(&self) -> Self {
+        Self(self.0.delaunay())
+    }
+
+    /// Breaks polygons into smaller pieces in place.
+    #[pyo3(signature = (max_vertex_count, max_area_ratio=0.0))]
+    fn break_polygons<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        max_vertex_count: usize,
+        max_area_ratio: f64,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.break_polygons(max_vertex_count, max_area_ratio);
+        slf
+    }
+
+    /// KLayout's Python alias for `break_polygons`.
+    #[pyo3(name = "break_", signature = (max_vertex_count, max_area_ratio=0.0))]
+    fn break_alias<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        max_vertex_count: usize,
+        max_area_ratio: f64,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.break_polygons(max_vertex_count, max_area_ratio);
+        slf
+    }
+
+    /// Returns the non-simple (strange) parts of raw polygons.
+    fn strange_polygon_check(&self) -> Self {
+        Self(self.0.strange_polygon_check())
+    }
+
+    /// Forbidden-region hull for a space DRC check.
+    #[pyo3(signature = (metrics, space, n_circle=64))]
+    fn drc_hull(&self, metrics: PyMetrics, space: Scalar, n_circle: u32) -> Self {
+        Self(self.0.drc_hull(metrics.into(), space, n_circle))
+    }
+
+    #[getter]
+    fn min_coherence(&self) -> bool {
+        self.0.min_coherence()
+    }
+    #[setter]
+    fn set_min_coherence(&mut self, enabled: bool) {
+        self.0.set_min_coherence(enabled);
+    }
+    #[getter]
+    fn strict_handling(&self) -> bool {
+        self.0.strict_handling()
+    }
+    #[setter]
+    fn set_strict_handling(&mut self, enabled: bool) {
+        self.0.set_strict_handling(enabled);
+    }
+    #[getter]
+    fn join_properties_on_merge(&self) -> bool {
+        self.0.join_properties_on_merge()
+    }
+    #[setter]
+    fn set_join_properties_on_merge(&mut self, enabled: bool) {
+        self.0.set_join_properties_on_merge(enabled);
+    }
+    #[getter]
+    fn base_verbosity(&self) -> i32 {
+        self.0.base_verbosity()
+    }
+    #[setter]
+    fn set_base_verbosity(&mut self, verbosity: i32) {
+        self.0.set_base_verbosity(verbosity);
+    }
+    fn is_deep(&self) -> bool {
+        self.0.is_deep()
+    }
+    fn hier_count(&self) -> usize {
+        self.0.hier_count()
+    }
+    fn has_valid_polygons(&self) -> bool {
+        self.0.has_valid_polygons()
+    }
+    fn flatten<'py>(mut slf: PyRefMut<'py, Self>) -> PyRefMut<'py, Self> {
+        slf.0.flatten();
+        slf
+    }
+    fn enable_progress(&self, label: &str) {
+        self.0.enable_progress(label);
+    }
+    fn disable_progress(&self) {
+        self.0.disable_progress();
+    }
+    fn enable_properties(&self) {}
+    fn remove_properties(&self) {}
+    fn filter_properties(&self, _keys: Vec<String>) {}
+    fn map_properties(&self, _keys: Bound<'_, PyAny>) -> PyResult<()> {
+        Ok(())
+    }
+    fn data_id(&self) -> usize {
+        self as *const Self as usize
     }
 
     /// A KLayout-style string of the effective polygons.
@@ -2591,6 +2925,48 @@ impl PyRegion {
             })
             .collect::<Vec<_>>()
             .join(";")
+    }
+}
+
+fn bbox_rectangle(bbox: ModelBbox) -> Option<ModelPolygon> {
+    if bbox.is_empty() {
+        return None;
+    }
+    Some(ModelPolygon::new(
+        ModelContour(vec![
+            Vec2::new(bbox.min.x, bbox.min.y),
+            Vec2::new(bbox.max.x, bbox.min.y),
+            Vec2::new(bbox.max.x, bbox.max.y),
+            Vec2::new(bbox.min.x, bbox.max.y),
+        ]),
+        Vec::new(),
+    ))
+}
+
+fn parse_merge_args(args: &Bound<'_, PyTuple>) -> PyResult<usize> {
+    match args.len() {
+        0 => Ok(1),
+        1 => {
+            let item = args.get_item(0)?;
+            if item.is_instance_of::<pyo3::types::PyBool>() {
+                Ok(1)
+            } else {
+                item.extract::<usize>().map_err(|_| {
+                    PyValueError::new_err(
+                        "merged expects a minimum wrap count or min_coherence flag",
+                    )
+                })
+            }
+        }
+        n if n >= 2 => {
+            let second = args.get_item(1)?;
+            if second.is_none() {
+                Ok(1)
+            } else {
+                second.extract::<usize>()
+            }
+        }
+        _ => Err(PyValueError::new_err("invalid merged arguments")),
     }
 }
 

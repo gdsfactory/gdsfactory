@@ -10,7 +10,9 @@
 use std::fmt;
 use std::sync::OnceLock;
 
+mod advanced;
 pub mod edges;
+mod finish;
 mod minkowski;
 mod ops;
 mod raster;
@@ -36,6 +38,10 @@ pub struct Region {
     /// Whether the stored polygons are in a merged state (the KLayout state
     /// flag, not a recomputation of geometry).
     merged_state: bool,
+    min_coherence: bool,
+    strict_handling: bool,
+    join_properties_on_merge: bool,
+    base_verbosity: i32,
 }
 
 impl Clone for Region {
@@ -45,6 +51,10 @@ impl Clone for Region {
             merged_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: self.merged_state,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
         }
     }
 }
@@ -66,6 +76,10 @@ impl Default for Region {
             merged_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state: true,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
         }
     }
 }
@@ -126,6 +140,10 @@ impl Region {
             merged_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
         }
     }
 
@@ -176,6 +194,46 @@ impl Region {
         self.effective()
     }
 
+    pub fn min_coherence(&self) -> bool {
+        self.min_coherence
+    }
+    pub fn set_min_coherence(&mut self, enabled: bool) {
+        self.min_coherence = enabled;
+    }
+    pub fn strict_handling(&self) -> bool {
+        self.strict_handling
+    }
+    pub fn set_strict_handling(&mut self, enabled: bool) {
+        self.strict_handling = enabled;
+    }
+    pub fn join_properties_on_merge(&self) -> bool {
+        self.join_properties_on_merge
+    }
+    pub fn set_join_properties_on_merge(&mut self, enabled: bool) {
+        self.join_properties_on_merge = enabled;
+    }
+    pub fn base_verbosity(&self) -> i32 {
+        self.base_verbosity
+    }
+    pub fn set_base_verbosity(&mut self, verbosity: i32) {
+        self.base_verbosity = verbosity;
+    }
+    /// The region is always flat in this kernel.
+    pub fn is_deep(&self) -> bool {
+        false
+    }
+    pub fn hier_count(&self) -> usize {
+        self.count()
+    }
+    pub fn has_valid_polygons(&self) -> bool {
+        true
+    }
+    pub fn flatten(&mut self) -> &mut Self {
+        self
+    }
+    pub fn enable_progress(&self, _label: &str) {}
+    pub fn disable_progress(&self) {}
+
     /// Whether merged semantics is enabled.
     pub fn merged_semantics(&self) -> bool {
         self.merged_semantics
@@ -207,6 +265,10 @@ impl Region {
             merged_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: true,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
         }
     }
 
@@ -331,6 +393,45 @@ impl Region {
         self.boolean(other, BooleanRule::Xor)
     }
 
+    /// Returns the region covered by at least `min_wc` raw polygons.
+    ///
+    /// `min_wc = 1` is the ordinary union. Larger values keep only wraps with
+    /// that much overlap; the implementation maintains the thresholded
+    /// coverage incrementally with boolean operations.
+    pub fn merged_with(&self, min_wc: usize) -> Region {
+        if min_wc <= 1 {
+            return self.merged();
+        }
+        let raw: Vec<Polygon> = self.each().iter().filter_map(Polygon::normalized).collect();
+        if raw.len() < min_wc {
+            let mut empty = Region::empty();
+            empty.set_merged_semantics(self.merged_semantics());
+            return empty;
+        }
+        let mut thresholds: Vec<Option<Region>> = vec![None; min_wc + 1];
+        for polygon in raw {
+            let single = Region::from_shapes(vec![polygon]);
+            for j in (2..=min_wc).rev() {
+                let intersection = match &thresholds[j - 1] {
+                    Some(previous) => previous.intersection(&single),
+                    None => Region::empty(),
+                };
+                let combined = match thresholds[j].take() {
+                    Some(previous) => previous.union(&intersection),
+                    None => intersection,
+                };
+                thresholds[j] = Some(combined);
+            }
+            thresholds[1] = Some(match thresholds[1].take() {
+                Some(previous) => previous.union(&single),
+                None => single,
+            });
+        }
+        let mut result = thresholds[min_wc].take().unwrap_or_default();
+        result.set_merged_semantics(self.merged_semantics());
+        result
+    }
+
     /// `join` / `+`: combines the raw polygons of both regions without merging.
     pub fn join(&self, other: &Region) -> Self {
         let mut polygons = self.effective().to_vec();
@@ -341,6 +442,10 @@ impl Region {
             merged_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: !mutated,
+            min_coherence: self.min_coherence,
+            strict_handling: self.strict_handling,
+            join_properties_on_merge: self.join_properties_on_merge,
+            base_verbosity: self.base_verbosity,
         }
     }
 
@@ -388,6 +493,10 @@ impl Region {
             merged_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state: true,
+            min_coherence: false,
+            strict_handling: false,
+            join_properties_on_merge: false,
+            base_verbosity: 30,
         }
     }
 }

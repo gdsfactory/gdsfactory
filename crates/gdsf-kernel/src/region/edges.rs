@@ -607,7 +607,286 @@ fn projection_ok(e1: Edge, e2: Edge, options: &CheckOptions) -> bool {
     matches(p1) || matches(p2)
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Corner {
+    vertex: Vec2,
+    incoming: Edge,
+    outgoing: Edge,
+    signed_angle: f64,
+    interior_angle: f64,
+}
+
+fn region_corners(region: &Region) -> Vec<Corner> {
+    let mut corners = Vec::new();
+    for polygon in region.each_merged() {
+        for contour in polygon.contours() {
+            let edges = contour_edges(contour);
+            if edges.len() < 3 {
+                continue;
+            }
+            let count = edges.len();
+            for i in 0..count {
+                let incoming = edges[(i + count - 1) % count].0;
+                let outgoing = edges[i].0;
+                let u = unit_f64(Vec2::new(
+                    incoming.end.x - incoming.start.x,
+                    incoming.end.y - incoming.start.y,
+                ));
+                let v = unit_f64(Vec2::new(
+                    outgoing.end.x - outgoing.start.x,
+                    outgoing.end.y - outgoing.start.y,
+                ));
+                let cross = u[0] * v[1] - u[1] * v[0];
+                let dot = u[0] * v[0] + u[1] * v[1];
+                let signed_angle = cross.atan2(dot).to_degrees();
+                corners.push(Corner {
+                    vertex: outgoing.start,
+                    incoming,
+                    outgoing,
+                    signed_angle,
+                    interior_angle: 180.0 + signed_angle,
+                });
+            }
+        }
+    }
+    corners
+}
+
+fn angle_matches(
+    angle: f64,
+    min: f64,
+    max: f64,
+    min_included: bool,
+    max_included: bool,
+    inverse: bool,
+    absolute: bool,
+) -> bool {
+    let angle = if absolute { angle.abs() } else { angle };
+    let within = if min_included {
+        angle >= min
+    } else {
+        angle > min
+    } && if max_included {
+        angle <= max
+    } else {
+        angle < max
+    };
+    within != inverse
+}
+
 impl Region {
+    /// Boxes (2*dim x 2*dim) around corners whose attached edges satisfy the
+    /// signed angle range.
+    pub fn corners(
+        &self,
+        angle_min: f64,
+        angle_max: f64,
+        dim: Scalar,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> Region {
+        let mut polygons = Vec::new();
+        for corner in region_corners(self) {
+            if !angle_matches(
+                corner.signed_angle,
+                angle_min,
+                angle_max,
+                include_min_angle,
+                include_max_angle,
+                inverse,
+                absolute,
+            ) {
+                continue;
+            }
+            let x = corner.vertex.x;
+            let y = corner.vertex.y;
+            polygons.push(crate::geometry::Polygon::new(
+                crate::geometry::Contour(vec![
+                    Vec2::new(x - dim, y - dim),
+                    Vec2::new(x + dim, y - dim),
+                    Vec2::new(x + dim, y + dim),
+                    Vec2::new(x - dim, y + dim),
+                ]),
+                Vec::new(),
+            ));
+        }
+        Region::from_raw(polygons)
+    }
+
+    /// Degenerate edges at corners whose attached edges satisfy the angle
+    /// range.
+    pub fn corners_dots(
+        &self,
+        angle_start: f64,
+        angle_end: f64,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> Edges {
+        let edges = region_corners(self)
+            .into_iter()
+            .filter(|corner| {
+                angle_matches(
+                    corner.signed_angle,
+                    angle_start,
+                    angle_end,
+                    include_min_angle,
+                    include_max_angle,
+                    inverse,
+                    absolute,
+                )
+            })
+            .map(|corner| Edge::new(corner.vertex, corner.vertex))
+            .collect();
+        Edges::new(edges)
+    }
+
+    /// Adjacent edge pairs at corners whose attached edges satisfy the angle
+    /// range.
+    pub fn corners_edge_pairs(
+        &self,
+        angle_start: f64,
+        angle_end: f64,
+        include_min_angle: bool,
+        include_max_angle: bool,
+        inverse: bool,
+        absolute: bool,
+    ) -> EdgePairs {
+        let pairs = region_corners(self)
+            .into_iter()
+            .filter(|corner| {
+                angle_matches(
+                    corner.signed_angle,
+                    angle_start,
+                    angle_end,
+                    include_min_angle,
+                    include_max_angle,
+                    inverse,
+                    absolute,
+                )
+            })
+            .map(|corner| EdgePair::new(corner.incoming, corner.outgoing))
+            .collect();
+        EdgePairs::new(pairs)
+    }
+
+    /// Edge pairs at corners with the given interior angle (or range).
+    pub fn with_angle_range(&self, angle_min: f64, angle_max: f64, inverse: bool) -> EdgePairs {
+        let pairs = region_corners(self)
+            .into_iter()
+            .filter(|corner| {
+                let angle = corner.interior_angle;
+                let within = angle >= angle_min && angle <= angle_max;
+                within != inverse
+            })
+            .map(|corner| EdgePair::new(corner.incoming, corner.outgoing))
+            .collect();
+        EdgePairs::new(pairs)
+    }
+
+    /// Edge pairs at corners with the given interior angle.
+    pub fn with_angle(&self, angle: f64, inverse: bool) -> EdgePairs {
+        self.with_angle_range(angle, angle, inverse)
+    }
+
+    fn polygon_interacts_edge(polygon: &crate::geometry::Polygon, edge: Edge) -> bool {
+        let bbox = polygon.bounding_box();
+        if !bbox.overlaps(&edge.bounding_box()) {
+            return false;
+        }
+        for contour in polygon.contours() {
+            for contour_edge in contour.edges() {
+                if contour_edge.segments_relation(edge)
+                    != crate::geometry::SegmentRelation::Disjoint
+                {
+                    return true;
+                }
+            }
+        }
+        let mid = Vec2::new(
+            ((edge.start.x + edge.end.x) as f64 / 2.0).round() as Scalar,
+            ((edge.start.y + edge.end.y) as f64 / 2.0).round() as Scalar,
+        );
+        polygon.contains(mid)
+    }
+
+    /// Polygons interacting with an edge collection.
+    pub fn interacting_edges(&self, edges: &Edges, min_count: usize, max_count: usize) -> Region {
+        let mut result = Vec::new();
+        for polygon in self.each_merged() {
+            let count = edges
+                .iter()
+                .filter(|edge| Self::polygon_interacts_edge(polygon, **edge))
+                .count();
+            if count >= min_count && count <= max_count {
+                result.push(polygon.clone());
+            }
+        }
+        let mut region = Region::from_raw(result);
+        region.set_merged_semantics(true);
+        region
+    }
+
+    /// Polygons not interacting with an edge collection.
+    pub fn not_interacting_edges(
+        &self,
+        edges: &Edges,
+        min_count: usize,
+        max_count: usize,
+    ) -> Region {
+        let mut result = Vec::new();
+        for polygon in self.each_merged() {
+            let count = edges
+                .iter()
+                .filter(|edge| Self::polygon_interacts_edge(polygon, **edge))
+                .count();
+            if !(count >= min_count && count <= max_count) {
+                result.push(polygon.clone());
+            }
+        }
+        Region::from_raw(result)
+    }
+
+    /// Split by interaction with an edge collection.
+    pub fn split_interacting_edges(
+        &self,
+        edges: &Edges,
+        min_count: usize,
+        max_count: usize,
+    ) -> (Region, Region) {
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.each_merged() {
+            let count = edges
+                .iter()
+                .filter(|edge| Self::polygon_interacts_edge(polygon, **edge))
+                .count();
+            if count >= min_count && count <= max_count {
+                yes.push(polygon.clone());
+            } else {
+                no.push(polygon.clone());
+            }
+        }
+        (Region::from_raw(yes), Region::from_raw(no))
+    }
+
+    /// Edges of `edges` interacting with any polygon of this region.
+    pub fn pull_interacting_edges(&self, edges: &Edges) -> Edges {
+        let selected = edges
+            .iter()
+            .copied()
+            .filter(|edge| {
+                self.each_merged()
+                    .iter()
+                    .any(|polygon| Self::polygon_interacts_edge(polygon, *edge))
+            })
+            .collect();
+        Edges::new(selected)
+    }
+
     /// Returns the region's edges, optionally filtered by edge mode.
     pub fn edges(&self, mode: EdgeMode) -> Edges {
         let mut edges = Vec::new();

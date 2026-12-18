@@ -1,0 +1,259 @@
+//! Corner rounding and polygon smoothing.
+
+use crate::geometry::{Contour, Polygon, Scalar, Vec2};
+
+use super::Region;
+
+fn unit(a: Vec2, b: Vec2) -> (f64, f64) {
+    let dx = b.x as f64 - a.x as f64;
+    let dy = b.y as f64 - a.y as f64;
+    let len = dx.hypot(dy);
+    if len == 0.0 {
+        (0.0, 0.0)
+    } else {
+        (dx / len, dy / len)
+    }
+}
+
+fn round_contour(
+    contour: &Contour,
+    r_inner: f64,
+    r_outer: f64,
+    n: u32,
+    out: &mut Vec<Vec2>,
+) -> bool {
+    let points = contour.points();
+    let count = points.len();
+    if count < 3 {
+        return false;
+    }
+    let mut any = false;
+    for i in 0..count {
+        let prev = points[(i + count - 1) % count];
+        let curr = points[i];
+        let next = points[(i + 1) % count];
+        let (ux, uy) = unit(prev, curr);
+        let (vx, vy) = unit(curr, next);
+        let cross = ux * vy - uy * vx;
+        if cross.abs() < 1e-12 {
+            out.push(curr);
+            continue;
+        }
+        let radius = if cross > 0.0 { r_outer } else { r_inner };
+        if radius <= 0.0 {
+            out.push(curr);
+            continue;
+        }
+        // Left normals of the incoming and outgoing unit directions.
+        let n_in = (-uy, ux);
+        let n_out = (-vy, vx);
+        let sign = if cross > 0.0 { 1.0 } else { -1.0 };
+        // Intersect the two offset lines to find the fillet centre.
+        let px = curr.x as f64 + sign * radius * n_in.0;
+        let py = curr.y as f64 + sign * radius * n_in.1;
+        let qx = curr.x as f64 + sign * radius * n_out.0;
+        let qy = curr.y as f64 + sign * radius * n_out.1;
+        let det = ux * vy - uy * vx;
+        if det.abs() < 1e-12 {
+            out.push(curr);
+            continue;
+        }
+        let dx = qx - px;
+        let dy = qy - py;
+        let t = (dx * vy - dy * vx) / det;
+        let cx = px + ux * t;
+        let cy = py + uy * t;
+        // Normals pointing from the centre to the two adjacent edge tangents.
+        let start_n = (-sign * n_in.0, -sign * n_in.1);
+        let end_n = (-sign * n_out.0, -sign * n_out.1);
+        let start = start_n.1.atan2(start_n.0);
+        let end = end_n.1.atan2(end_n.0);
+        let mut delta = end - start;
+        while delta > std::f64::consts::PI {
+            delta -= 2.0 * std::f64::consts::PI;
+        }
+        while delta < -std::f64::consts::PI {
+            delta += 2.0 * std::f64::consts::PI;
+        }
+        let m = (n as f64 * delta.abs() / (2.0 * std::f64::consts::PI)).round() as usize;
+        if m < 2 {
+            out.push(curr);
+            continue;
+        }
+        // Intersection of consecutive tangent lines to the fillet circle.
+        let tangent_line = |angle: f64| -> (f64, f64, f64) {
+            let nx = angle.cos();
+            let ny = angle.sin();
+            (nx, ny, nx * cx + ny * cy + radius)
+        };
+        let mut lines = Vec::with_capacity(m + 1);
+        for k in 0..=m {
+            let angle = start + delta * (k as f64 / m as f64);
+            lines.push(tangent_line(angle));
+        }
+        for pair in lines.windows(2) {
+            let (a1, b1, c1) = pair[0];
+            let (a2, b2, c2) = pair[1];
+            let det = a1 * b2 - a2 * b1;
+            if det.abs() < 1e-12 {
+                out.push(curr);
+                continue;
+            }
+            let x = (c1 * b2 - c2 * b1) / det;
+            let y = (a1 * c2 - a2 * c1) / det;
+            out.push(Vec2::new(
+                (x + x.signum() * 1e-9).round() as Scalar,
+                (y + y.signum() * 1e-9).round() as Scalar,
+            ));
+        }
+        any = true;
+    }
+    any
+}
+
+fn round_polygon(polygon: &Polygon, r_inner: f64, r_outer: f64, n: u32) -> Option<Polygon> {
+    let mut outer = Vec::new();
+    round_contour(&polygon.outer, r_inner, r_outer, n, &mut outer);
+    let mut holes = Vec::new();
+    for hole in &polygon.holes {
+        let mut rounded = Vec::new();
+        round_contour(hole, r_inner, r_outer, n, &mut rounded);
+        if rounded.len() >= 3 {
+            holes.push(Contour(rounded));
+        }
+    }
+    Polygon::new(Contour(outer), holes).normalized()
+}
+
+impl Region {
+    /// Rounds inner and outer corners, returning a new region.
+    pub fn rounded_corners(&self, r_inner: f64, r_outer: f64, n: u32) -> Region {
+        let mut polygons = Vec::new();
+        for polygon in self.each_merged() {
+            if let Some(rounded) = round_polygon(polygon, r_inner, r_outer, n) {
+                polygons.push(rounded);
+            }
+        }
+        Region::from_raw(polygons)
+    }
+
+    /// Rounds corners in place.
+    pub fn round_corners(&mut self, r_inner: f64, r_outer: f64, n: u32) -> &mut Self {
+        let result = self.rounded_corners(r_inner, r_outer, n);
+        *self = result;
+        self
+    }
+}
+
+fn distance_to_segment(point: Vec2, a: Vec2, b: Vec2) -> f64 {
+    let px = point.x as f64;
+    let py = point.y as f64;
+    let ax = a.x as f64;
+    let ay = a.y as f64;
+    let bx = b.x as f64;
+    let by = b.y as f64;
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len2 = dx * dx + dy * dy;
+    if len2 == 0.0 {
+        return (px - ax).hypot(py - ay);
+    }
+    let t = (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0);
+    (px - (ax + t * dx)).hypot(py - (ay + t * dy))
+}
+
+fn is_hv(a: Vec2, b: Vec2) -> bool {
+    a.x == b.x || a.y == b.y
+}
+
+fn smooth_points(points: &[Vec2], d: f64, keep_hv: bool) -> Vec<Vec2> {
+    let mut points: Vec<Vec2> = points.to_vec();
+    loop {
+        // dedup
+        let mut deduped: Vec<Vec2> = Vec::with_capacity(points.len());
+        for &point in &points {
+            if deduped.last() != Some(&point) {
+                deduped.push(point);
+            }
+        }
+        while deduped.len() > 1 && deduped.first() == deduped.last() {
+            deduped.pop();
+        }
+        points = deduped;
+        if points.len() <= 4 {
+            break;
+        }
+        let count = points.len();
+        let mut best: Option<(f64, usize)> = None;
+        for i in 0..count {
+            let prev = points[(i + count - 1) % count];
+            let curr = points[i];
+            let next = points[(i + 1) % count];
+            if keep_hv && (is_hv(prev, curr) || is_hv(curr, next)) {
+                continue;
+            }
+            let deviation = distance_to_segment(curr, prev, next);
+            if deviation <= d {
+                if best.map_or(true, |(best_dev, _)| deviation < best_dev) {
+                    best = Some((deviation, i));
+                }
+            }
+        }
+        match best {
+            Some((_, index)) => {
+                points.remove(index);
+            }
+            None => break,
+        }
+    }
+    points
+}
+
+impl Region {
+    /// Simplifies effective polygons, removing vertices whose deviation from
+    /// their neighbours' chord is at most `d`.
+    pub fn smoothed(&self, d: f64, keep_hv: bool) -> Region {
+        let mut polygons = Vec::new();
+        for polygon in self.each_merged() {
+            let outer = Contour(smooth_points(polygon.outer.points(), d, keep_hv));
+            let holes: Vec<Contour> = polygon
+                .holes
+                .iter()
+                .map(|hole| Contour(smooth_points(hole.points(), d, keep_hv)))
+                .collect();
+            if let Some(normalized) = Polygon::new(outer, holes).normalized() {
+                polygons.push(normalized);
+            }
+        }
+        Region::from_raw(polygons)
+    }
+
+    /// Simplifies the region in place.
+    pub fn smooth(&mut self, d: f64, keep_hv: bool) -> &mut Self {
+        let result = self.smoothed(d, keep_hv);
+        *self = result;
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounded_corners_produce_expected_box_arcs() {
+        let box_region = Region::from_shapes(vec![Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(20, 0),
+                Vec2::new(20, 20),
+                Vec2::new(0, 20),
+            ]),
+            Vec::new(),
+        )]);
+        let rounded = box_region.rounded_corners(4.0, 4.0, 8);
+        assert_eq!(rounded.count(), 1);
+        assert_eq!(rounded.area(), 392.0);
+        assert_eq!(box_region.rounded_corners(4.0, 4.0, 4).area(), 400.0);
+    }
+}

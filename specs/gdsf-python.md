@@ -31,8 +31,11 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   raw/merged views, selectors/filters, extents/holes/hulls, translation,
   snapping, sizing (`size`, `sized`, `size_inside`, `size_outside` and their
   `sized_*` forms), `Trans`/`ICplxTrans` transforms, `scale_and_snap`,
-  `minkowski_sum`, `rasterize`, directed `Edge`/`Edges`/`EdgePair`/`EdgePairs`
-  and DRC checks, and operators (`+`, `|`, `&`, `-`, `^` and in-place forms).
+  `minkowski_sum`, `rasterize`, `corners`/`with_angle`, corner rounding and
+  smoothing, convex/trapezoid decomposition, `delaunay`, `break_polygons`,
+  `drc_hull`, `strange_polygon_check`, wrap-count `merged(min_wc)`, the DRC
+  flags and the full `Edge`/`Edges`/`EdgePair`/`EdgePairs` DRC surface, plus
+  operators (`+`, `|`, `&`, `-`, `^` and in-place forms).
   `src/current.rs` holds what the extension owns for the process (the current
   session, the factory registry, the context provider,
   layer and name resolution) and `src/views.rs` the gdsfactory-shaped
