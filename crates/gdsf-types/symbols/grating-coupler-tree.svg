@@ -41,13 +41,13 @@
   <path stroke-width="1" stroke="black" fill="none" d="M210.5 60 H219.5"/>
   <path stroke-width="1" stroke="black" fill="none" d="M209 64 H221"/>
   <g class="ports">
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="5" y1="80" x2="5" y2="88"/>
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o8" x1="35" y1="80" x2="35" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="5" y1="80" x2="5" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="35" y1="80" x2="35" y2="88"/>
     <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o2" x1="65" y1="80" x2="65" y2="88"/>
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o7" x1="95" y1="80" x2="95" y2="88"/>
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o3" x1="125" y1="80" x2="125" y2="88"/>
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o6" x1="155" y1="80" x2="155" y2="88"/>
-    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o4" x1="185" y1="80" x2="185" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o1" x1="95" y1="80" x2="95" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o8" x1="125" y1="80" x2="125" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o7" x1="155" y1="80" x2="155" y2="88"/>
+    <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o6" x1="185" y1="80" x2="185" y2="88"/>
     <line stroke-width="1" stroke="black" fill="none" class="port" data-name="o5" x1="215" y1="80" x2="215" y2="88"/>
   </g>
 </svg>

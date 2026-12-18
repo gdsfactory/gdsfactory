@@ -420,6 +420,17 @@ def test_fiber_names_follow_connections(device: str, options: dict) -> None:
     assert c.stale_circuit_nets() == []
 
 
+def test_fiber_array_rejects_the_same_port_selected_twice() -> None:
+    with pytest.raises(
+        ValueError, match="Could not match each routed port to a distinct grating"
+    ):
+        gf.routing.add_fiber_array(
+            gf.c.straight(),
+            select_ports=lambda ports: [ports["o1"]] * 2,
+            with_loopback=False,
+        )
+
+
 def test_higher_level_wrappers_record_connections() -> None:
     # add_fiber_array
     fa = gf.routing.add_fiber_array(gf.components.straight(length=20))

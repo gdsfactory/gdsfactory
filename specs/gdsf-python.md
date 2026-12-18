@@ -2018,7 +2018,9 @@ the bundle, so gdsfactory10 matches the actual route endpoints after any
 tapers and uses their indices to recover the original ports. A fiber
 route without a unique grating match raises `ValueError`. This corrects
 gdsfactory9's list-order pairing in optical arrays, including
-`grating_coupler_tree`. Electrical fanout retains its positional pairing.
+`grating_coupler_tree`. On the default tree, the symbol and layout both
+label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
+Electrical fanout retains its positional pairing.
 The built-in fiber containers import the routing module directly so their
 factory fingerprints include the code that determines their interfaces.
 `force_manhattan` shifts a grating row
