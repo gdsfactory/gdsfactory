@@ -1252,6 +1252,10 @@ impl Component {
     /// geometry is copied into this cell. A repair that changes nothing writes
     /// nothing. Without it, only the component's own shapes are read, so a gap
     /// that exists only inside a placed child stays open.
+    ///
+    /// What was added is read back through the placements before the write is
+    /// kept, so a call that returns closed the gap it found; see
+    /// `spacing_write_back`.
     #[pyo3(signature = (layer, min_space, size_bias = 0.0, smooth_factor = 0.05, recursive = true))]
     fn fix_spacing(
         &mut self,
@@ -1278,11 +1282,9 @@ impl Component {
             ));
         }
         let rings = region_rings(py, self, key, recursive)?;
-        let repaired = gdsf_sdk::gdsf_types::boolean::fix_spacing(
-            &rings,
-            (min_space * self.inner.units().dbu_per_um()).round(),
-        )
-        .map_err(PyValueError::new_err)?;
+        let minimum = (min_space * self.inner.units().dbu_per_um()).round();
+        let repaired = gdsf_sdk::gdsf_types::boolean::fix_spacing(&rings, minimum)
+            .map_err(PyValueError::new_err)?;
         if repaired == rings {
             return Ok(());
         }
@@ -1290,10 +1292,7 @@ impl Component {
             // Add only what the repair adds: the region read through the
             // placements is not this cell's geometry, so writing it back would
             // flatten a child's shapes into this cell.
-            let added =
-                gdsf_sdk::boolean::combine_polygons(&repaired, &rings, gdsf_sdk::boolean::Op::Not);
-            let local = gdsf_sdk::boolean::polygons_on(&self.inner, key);
-            gdsf_sdk::boolean::combine_polygons(&local, &added, gdsf_sdk::boolean::Op::Or)
+            spacing_write_back(py, &self.inner, key, &rings, &repaired, minimum)?
         } else {
             repaired
         };
@@ -8244,8 +8243,75 @@ fn region_rings(
     if !recursive {
         return Ok(gdsf_sdk::boolean::polygons_on(&component.inner, layer));
     }
-    let flat = flatten_copy(py, &component.inner, true)?;
+    flat_region(py, &component.inner, layer)
+}
+
+/// The region `layer` holds once the placements are read through, which is the
+/// region a reader of this component sees.
+fn flat_region(
+    py: Python<'_>,
+    inner: &gdsf_sdk::Component,
+    layer: (i16, i16),
+) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
+    let flat = flatten_copy(py, inner, true)?;
     Ok(gdsf_sdk::boolean::polygons_on(&flat, layer))
+}
+
+/// Rounds allowed for the write-back to land as closed as the repair it carries.
+const WRITE_BACK_ROUNDS: usize = 4;
+
+/// The material a spacing repair adds, unioned onto the cell's own shapes and
+/// checked on the region that write leaves behind.
+///
+/// The repair is computed over the region read through the placements, so only
+/// `repaired - rings` belongs to this cell. Taking it out and unioning it back
+/// rounds to the database grid twice, and a patch thinner than those rounds
+/// comes out as a zero-width spike: the call then reports success while the gap
+/// it was meant to fill is still open in the exported layout. So read the write
+/// back the way the next reader will, and add what is still missing until that
+/// region is closed.
+fn spacing_write_back(
+    py: Python<'_>,
+    inner: &gdsf_sdk::Component,
+    layer: (i16, i16),
+    rings: &[gdsf_sdk::boolean::Contours],
+    repaired: &[gdsf_sdk::boolean::Contours],
+    minimum: f64,
+) -> PyResult<Vec<gdsf_sdk::boolean::Contours>> {
+    use gdsf_sdk::boolean::{buffer_polygons, combine_polygons, Contours, Op};
+    let local = gdsf_sdk::boolean::polygons_on(inner, layer);
+    let patch = combine_polygons(repaired, rings, Op::Not);
+    let mut written: Vec<Contours> = combine_polygons(&local, &patch, Op::Or);
+    // Read back from a copy: a candidate that never lands must leave the
+    // component, and its revision, untouched.
+    let mut probe = inner.clone();
+    for round in 0..WRITE_BACK_ROUNDS {
+        probe.replace_region(layer, written.clone());
+        let read = flat_region(py, &probe, layer)?;
+        let closed = gdsf_sdk::gdsf_types::boolean::fix_spacing(&read, minimum)
+            .map_err(PyValueError::new_err)?;
+        // The repair hands its input back unchanged when nothing is left to
+        // fill, and re-snaps what it touches otherwise, so compare the regions
+        // rather than the walks that spell them.
+        if closed == read || combine_polygons(&closed, &read, Op::Xor).is_empty() {
+            return Ok(written);
+        }
+        let missing = combine_polygons(&closed, &read, Op::Not);
+        // A patch that meets its neighbours only along a shared boundary
+        // cancels against them when the region is merged again, and the gap
+        // comes back as a hole. After the first attempt, widen what is still
+        // missing one database unit into the material it joins, clipped back
+        // to the repair so nothing lands outside it.
+        let missing = if round == 0 {
+            missing
+        } else {
+            combine_polygons(&buffer_polygons(&missing, 1.0), repaired, Op::And)
+        };
+        written = combine_polygons(&written, &missing, Op::Or);
+    }
+    Err(PyValueError::new_err(
+        "fix_spacing could not write the repaired region back without leaving the gap open",
+    ))
 }
 
 fn write_region(
