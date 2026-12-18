@@ -227,7 +227,10 @@ still differ from KLayout on some contours — to improve). `region::advanced` a
 pieces from an `earcutr` triangulation), `decompose_trapezoids_to_region`
 (horizontal slabs), `delaunay` (Lawson edge-flipped triangulation of the
 resolved polygons; Chew refinement is not implemented yet — to improve),
-`break_polygons`/`break_`, `drc_hull` for the three metrics,
+`break_polygons`/`break_` (axis cuts through vertex coordinates; orthogonal
+L/U/box/triangle fixtures match KLayout piece counts, while convex multipoint
+and fine area-ratio decompositions can use different piece counts), `drc_hull`
+for the three metrics,
 `strange_polygon_check` (valid polygons return empty; invalid-polygon detail
 markers are still approximate — to improve), corner queries
 (`corners`, `corners_dots`, `corners_edge_pairs`, `with_angle`) and

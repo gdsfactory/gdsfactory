@@ -226,79 +226,23 @@ impl Region {
             .map(|polygon| (polygon, 0_usize))
             .collect();
         while let Some((polygon, depth)) = queue.pop() {
-            let vertices: usize = polygon.contours().map(Contour::len).sum();
+            let vertex_count: usize = polygon.contours().map(Contour::len).sum();
             let bbox = polygon.bounding_box();
             let bbox_area = (bbox.width() as f64) * (bbox.height() as f64);
             let area = polygon.area();
             let ratio = if area > 0.0 { bbox_area / area } else { 0.0 };
-            let too_many = max_vertex_count > 0 && vertices > max_vertex_count;
+            let too_many = max_vertex_count > 0 && vertex_count > max_vertex_count;
             let too_big_ratio = max_area_ratio > 0.0 && ratio > max_area_ratio;
-            if (!too_many && !too_big_ratio) || depth >= 20 {
+            if (!too_many && !too_big_ratio) || depth >= 20 || bbox.is_empty() {
                 output.push(polygon);
                 continue;
-            }
-            if too_many && max_vertex_count > 0 && max_vertex_count < 4 {
-                let triangles: Vec<Polygon> = triangulate(&polygon)
-                    .into_iter()
-                    .filter_map(|triangle| {
-                        Polygon::new(Contour(triangle.to_vec()), Vec::new()).normalized()
-                    })
-                    .collect();
-                if triangles.len() > 1
-                    || triangles
-                        .first()
-                        .map(|t| polygon_area2(t.outer.points()).abs())
-                        != Some(polygon_area2(polygon.outer.points()).abs())
-                {
-                    queue.extend(triangles.into_iter().map(|triangle| (triangle, depth + 1)));
-                    continue;
-                }
             }
             let width = bbox.width();
             let height = bbox.height();
-            if width == 0 && height == 0 {
+            if width == 0 || height == 0 {
                 output.push(polygon);
                 continue;
             }
-            // Split the polygon in half along its longer bounding-box axis
-            // using a boolean clip against an axis-aligned half plane.
-            let (axis_x, cut) = if width >= height {
-                (true, bbox.min.x + width / 2)
-            } else {
-                (false, bbox.min.y + height / 2)
-            };
-            if axis_x && (cut <= bbox.min.x || cut >= bbox.max.x) {
-                output.push(polygon);
-                continue;
-            }
-            if !axis_x && (cut <= bbox.min.y || cut >= bbox.max.y) {
-                output.push(polygon);
-                continue;
-            }
-            let big = 1_000_000_000_i64;
-            let low = if axis_x {
-                Bbox {
-                    min: Vec2::new(bbox.min.x, bbox.min.y),
-                    max: Vec2::new(cut, bbox.max.y),
-                }
-            } else {
-                Bbox {
-                    min: Vec2::new(bbox.min.x, bbox.min.y),
-                    max: Vec2::new(bbox.max.x, cut),
-                }
-            };
-            let high = if axis_x {
-                Bbox {
-                    min: Vec2::new(cut, bbox.min.y),
-                    max: Vec2::new(bbox.max.x, bbox.max.y),
-                }
-            } else {
-                Bbox {
-                    min: Vec2::new(bbox.min.x, cut),
-                    max: Vec2::new(bbox.max.x, bbox.max.y),
-                }
-            };
-            let _ = big;
             let clip = |box_: Bbox| -> Vec<Polygon> {
                 let rect = Polygon::new(
                     Contour(vec![
@@ -316,12 +260,117 @@ impl Region {
                     FillRule::NonZero,
                 )
             };
-            let mut pieces = clip(low);
-            pieces.extend(clip(high));
-            if pieces.len() <= 1 {
-                output.push(polygon);
-            } else {
+            let piece_stats = |pieces: &[Polygon]| -> (usize, usize, f64) {
+                let max_vertices = pieces
+                    .iter()
+                    .map(|piece| piece.contours().map(Contour::len).sum::<usize>())
+                    .max()
+                    .unwrap_or(0);
+                let sum_vertices: usize = pieces
+                    .iter()
+                    .map(|piece| piece.contours().map(Contour::len).sum::<usize>())
+                    .sum();
+                let max_ratio = pieces
+                    .iter()
+                    .map(|piece| {
+                        let b = piece.bounding_box();
+                        let ba = (b.width() as f64) * (b.height() as f64);
+                        let a = piece.area();
+                        if a > 0.0 {
+                            ba / a
+                        } else {
+                            0.0
+                        }
+                    })
+                    .fold(0.0_f64, f64::max);
+                (max_vertices, sum_vertices, max_ratio)
+            };
+            // Candidate cuts follow KLayout's good-location idea: axis cuts
+            // through existing vertex coordinates (plus the bounding-box
+            // midpoint as a fallback). Pick the cut that best reduces the
+            // active limit; stop when no cut improves the polygon.
+            let mut cuts_x: Vec<Scalar> = polygon
+                .outer
+                .points()
+                .iter()
+                .filter_map(|point| {
+                    (point.x > bbox.min.x && point.x < bbox.max.x).then_some(point.x)
+                })
+                .collect();
+            let mut cuts_y: Vec<Scalar> = polygon
+                .outer
+                .points()
+                .iter()
+                .filter_map(|point| {
+                    (point.y > bbox.min.y && point.y < bbox.max.y).then_some(point.y)
+                })
+                .collect();
+            cuts_x.sort_unstable();
+            cuts_x.dedup();
+            cuts_y.sort_unstable();
+            cuts_y.dedup();
+            if two_way_midpoint(bbox.min.x, bbox.max.x).is_some() {
+                cuts_x.push(bbox.min.x + width / 2);
+            }
+            if two_way_midpoint(bbox.min.y, bbox.max.y).is_some() {
+                cuts_y.push(bbox.min.y + height / 2);
+            }
+            let mut best: Option<((usize, usize, f64), Vec<Polygon>)> = None;
+            for (axis_x, cut) in cuts_x
+                .into_iter()
+                .map(|cut| (true, cut))
+                .chain(cuts_y.into_iter().map(|cut| (false, cut)))
+            {
+                let (low, high) = if axis_x {
+                    (
+                        Bbox {
+                            min: Vec2::new(bbox.min.x, bbox.min.y),
+                            max: Vec2::new(cut, bbox.max.y),
+                        },
+                        Bbox {
+                            min: Vec2::new(cut, bbox.min.y),
+                            max: Vec2::new(bbox.max.x, bbox.max.y),
+                        },
+                    )
+                } else {
+                    (
+                        Bbox {
+                            min: Vec2::new(bbox.min.x, bbox.min.y),
+                            max: Vec2::new(bbox.max.x, cut),
+                        },
+                        Bbox {
+                            min: Vec2::new(bbox.min.x, cut),
+                            max: Vec2::new(bbox.max.x, bbox.max.y),
+                        },
+                    )
+                };
+                let mut pieces = clip(low);
+                pieces.extend(clip(high));
+                if pieces.len() <= 1 {
+                    continue;
+                }
+                let stats = piece_stats(&pieces);
+                let improves_vertices = too_many && stats.0 < vertex_count;
+                let improves_ratio = too_big_ratio && stats.2 + 1e-9 < ratio;
+                if !improves_vertices && !improves_ratio {
+                    continue;
+                }
+                let score = if too_many {
+                    (stats.0, stats.1, stats.2)
+                } else {
+                    ((stats.2 * 1_000_000.0) as usize, stats.0, stats.1 as f64)
+                };
+                if best
+                    .as_ref()
+                    .map_or(true, |(best_score, _)| score < *best_score)
+                {
+                    best = Some((score, pieces));
+                }
+            }
+            if let Some((_, pieces)) = best {
                 queue.extend(pieces.into_iter().map(|piece| (piece, depth + 1)));
+            } else {
+                output.push(polygon);
             }
         }
         self.clear();
@@ -502,6 +551,13 @@ fn in_circle(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
     alift * bc + blift * ca + clift * ab > 0.0
 }
 
+fn two_way_midpoint(min: Scalar, max: Scalar) -> Option<Scalar> {
+    if min >= max {
+        return None;
+    }
+    Some(min + (max - min) / 2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -537,13 +593,33 @@ mod tests {
 
     #[test]
     fn break_polygons_respects_limits() {
-        let mut region = Region::from_shapes(vec![rect(0, 0, 50, 50)]);
+        // Axis-aligned boxes are not split further by KLayout's good-location
+        // algorithm when splitting cannot reduce vertex complexity.
+        let mut box_region = Region::from_shapes(vec![rect(0, 0, 50, 50)]);
+        box_region.break_polygons(3, 0.0);
+        assert_eq!(box_region.count(), 1);
+        assert_eq!(box_region.area(), 2500.0);
+
+        let l_shape = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(50, 0),
+                Vec2::new(50, 30),
+                Vec2::new(30, 30),
+                Vec2::new(30, 10),
+                Vec2::new(0, 10),
+            ]),
+            Vec::new(),
+        );
+        let mut region = Region::from_shapes(vec![l_shape]);
         region.break_polygons(3, 0.0);
-        for polygon in region.each() {
-            let vertices: usize = polygon.contours().map(Contour::len).sum();
-            assert!(vertices <= 3);
-        }
-        assert_eq!(region.area(), 2500.0);
+        assert_eq!(region.count(), 2);
+        assert!(region.each().iter().all(|polygon| polygon
+            .contours()
+            .map(Contour::len)
+            .sum::<usize>()
+            == 4));
+        assert_eq!(region.area(), 900.0);
     }
 
     #[test]

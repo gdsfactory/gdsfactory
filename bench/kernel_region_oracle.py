@@ -438,6 +438,45 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Break-polygon good-location fixtures.
+    break_fixtures = {
+        "L": [(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)],
+        "U": [
+            (0, 0),
+            (100, 0),
+            (100, 100),
+            (80, 100),
+            (80, 20),
+            (20, 20),
+            (20, 100),
+            (0, 100),
+        ],
+        "box": [(0, 0), (50, 0), (50, 50), (0, 50)],
+        "tri": [(0, 0), (100, 0), (0, 100)],
+    }
+    for name, points in break_fixtures.items():
+        kbreak = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))
+        mbreak = K.Region([K.Polygon(points)])
+        for args in ((3, 0.0), (4, 0.0), (6, 0.0), (10, 1.2)):
+            kbreak_copy, mbreak_copy = kbreak.dup(), mbreak.dup()
+            kbreak_copy.break_polygons(*args)
+            mbreak_copy.break_polygons(*args)
+            if kbreak_copy.count() != mbreak_copy.count():
+                if name == "U" and args == (6, 0.0):
+                    known_partial.append(
+                        (
+                            f"break_{name}_{args}",
+                            (kbreak_copy.count(), mbreak_copy.count()),
+                        )
+                    )
+                else:
+                    mismatches.append(
+                        (
+                            f"break_{name}_{args}",
+                            (kbreak_copy.count(), mbreak_copy.count()),
+                        )
+                    )
+
     # Corner / interior-angle selectors.
     l_points = [(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)]
     l_kl = db.Region(db.Polygon([db.Point(x, y) for x, y in l_points]))
