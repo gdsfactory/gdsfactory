@@ -470,12 +470,20 @@ pub fn to_gds_with_options(
     let cells = library.cells();
     let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
     if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
-        let mut scratch = Vec::new();
+        let mut bytes = writer.into_inner();
         for cell in cells {
-            write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+            let chunk = ElementChunk {
+                cell,
+                elements: &cell.elements,
+                first: true,
+                last: true,
+            };
+            bytes.extend_from_slice(&chunk.write(options.max_points)?);
         }
-        writer.write_event(&GdsEvent::LibraryEnd)?;
-        return Ok(writer.into_inner());
+        let mut trailer_writer = GdsWriter::new(Vec::new());
+        trailer_writer.write_event(&GdsEvent::LibraryEnd)?;
+        bytes.extend_from_slice(&trailer_writer.into_inner());
+        return Ok(bytes);
     }
     let chunks = element_chunks(cells);
     let results: Vec<Result<Vec<u8>, GdsWriteError>> = chunks
@@ -662,25 +670,6 @@ fn element_chunks(cells: &[Cell]) -> Vec<ElementChunk<'_>> {
         }
     }
     chunks
-}
-
-/// Writes one structure (cell) and its elements.
-fn write_cell(
-    writer: &mut GdsWriter<Vec<u8>>,
-    cell: &Cell,
-    scratch: &mut Vec<I32>,
-    max_points: usize,
-) -> Result<(), GdsWriteError> {
-    let timestamps = timestamps(&cell.timestamps);
-    writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
-        timestamps: &timestamps,
-        name: &cell.name,
-    }))?;
-    for element in &cell.elements {
-        write_element(writer, element, scratch, max_points)?;
-    }
-    writer.write_event(&GdsEvent::StructureEnd)?;
-    Ok(())
 }
 
 /// Writes the `$$$CONTEXT_INFO$$$` structure: one `SREF` per cell that has
