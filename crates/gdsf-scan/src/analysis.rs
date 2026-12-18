@@ -316,7 +316,7 @@ pub struct ModuleFacts {
 #[must_use]
 pub fn facts(body: &[Stmt], relative: &str) -> ModuleFacts {
     let reads = read_names(body);
-    let aliases = module_aliases(body);
+    let aliases = module_aliases(body, relative);
     let symbol_reads = attribute_reads(body, &aliases);
     let mut facts = ModuleFacts {
         symbol_reads: symbol_reads.clone(),
@@ -361,10 +361,12 @@ fn defined_names(body: &[Stmt]) -> BTreeSet<String> {
     out
 }
 
-/// `import <module> as <alias>`, anywhere in the file: `<alias> -> <module>`.
-fn module_aliases(body: &[Stmt]) -> BTreeMap<String, String> {
-    struct Aliases(BTreeMap<String, String>);
-    impl<'a> Visitor<'a> for Aliases {
+/// Imported handles, anywhere in the file: bound name -> absolute import target.
+/// A `from` target can be a module or an object; symbol resolution determines
+/// which, so attribute reads work without expanding a package's re-exports.
+fn module_aliases(body: &[Stmt], relative: &str) -> BTreeMap<String, String> {
+    struct Aliases<'a>(BTreeMap<String, String>, &'a str);
+    impl<'a> Visitor<'a> for Aliases<'_> {
         fn visit_stmt(&mut self, stmt: &'a Stmt) {
             if let Stmt::Import(import) = stmt {
                 for alias in &import.names {
@@ -380,10 +382,25 @@ fn module_aliases(body: &[Stmt]) -> BTreeMap<String, String> {
                     }
                 }
             }
+            if let Stmt::ImportFrom(import) = stmt {
+                if let Some(base) = from_import_base(import, self.1) {
+                    for alias in &import.names {
+                        if alias.name.as_str() != "*" {
+                            let bound = alias.asname.as_ref().unwrap_or(&alias.name);
+                            let target = if base.is_empty() {
+                                alias.name.to_string()
+                            } else {
+                                format!("{base}.{}", alias.name)
+                            };
+                            self.0.insert(bound.to_string(), target);
+                        }
+                    }
+                }
+            }
             visitor::walk_stmt(self, stmt);
         }
     }
-    let mut aliases = Aliases(BTreeMap::new());
+    let mut aliases = Aliases(BTreeMap::new(), relative);
     for stmt in body {
         aliases.visit_stmt(stmt);
     }
@@ -1484,19 +1501,14 @@ fn collect_imports(
     }
 }
 
-/// `from <module> import <names>`: each name the code imports, as the file it
-/// resolves to — `a.b.c` (a submodule) or, by the resolver, the module that
-/// defines the symbol. Every name is followed, read or not: an explicit import
-/// is executed, and a package `__init__` that only re-exports
-/// (`from .pad import pad`) names the module it re-exports.
-/// A relative module is resolved against the importing module's package; one
-/// that climbs above the root names nothing.
-fn from_import(import: &StmtImportFrom, path: &str, facts: &mut ModuleFacts) {
+/// Resolve a `from` module against the importing file's package; a relative
+/// import that climbs above the root names nothing.
+fn from_import_base(import: &StmtImportFrom, path: &str) -> Option<String> {
     let mut base: Vec<String> = if import.level > 0 {
         let mut package = package_of(path);
         let up = (import.level - 1) as usize;
         if up > package.len() {
-            return;
+            return None;
         }
         package.truncate(package.len() - up);
         package
@@ -1506,7 +1518,16 @@ fn from_import(import: &StmtImportFrom, path: &str, facts: &mut ModuleFacts) {
     if let Some(module) = &import.module {
         base.extend(module.as_str().split('.').map(str::to_owned));
     }
-    let base = base.join(".");
+    Some(base.join("."))
+}
+
+/// Record every explicit `from` target, read or not. Attribute reads add
+/// dependencies, but do not remove this edge: an imported object can itself
+/// be re-exported and must still track its defining module.
+fn from_import(import: &StmtImportFrom, path: &str, facts: &mut ModuleFacts) {
+    let Some(base) = from_import_base(import, path) else {
+        return;
+    };
     for alias in &import.names {
         let name = alias.name.as_str();
         if name == "*" {
@@ -1600,6 +1621,41 @@ def undocumented(width=1):
                 "math.pi"
             ]
         );
+    }
+
+    #[test]
+    fn from_handles_preserve_technology_targets_and_unread_imports() {
+        let facts = content_facts(
+            "pkg/cells.py",
+            b"from . import routing as rt, unused\nfrom .defaults import DEFAULT\nfrom .more import *\nUSES = (rt.route_bundle, DEFAULT.width)\n",
+        );
+        assert_eq!(
+            facts.technology_imports,
+            [
+                "pkg.routing",
+                "pkg.unused",
+                "pkg.defaults.DEFAULT",
+                "pkg.more"
+            ]
+        );
+        assert_eq!(
+            facts.imports,
+            [
+                "pkg.routing",
+                "pkg.unused",
+                "pkg.defaults.DEFAULT",
+                "pkg.more",
+                "pkg.defaults.DEFAULT.width",
+                "pkg.routing.route_bundle"
+            ]
+        );
+        assert_eq!(facts.star_exports, ["pkg.more"]);
+        assert!(content_facts(
+            "pkg/cells.py",
+            b"from ... import routing\nUSES = routing.route_bundle\n"
+        )
+        .imports
+        .is_empty());
     }
 
     #[test]

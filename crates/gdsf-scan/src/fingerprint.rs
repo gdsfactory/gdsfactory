@@ -1499,6 +1499,106 @@ mod tests {
         );
     }
 
+    #[test]
+    fn imported_module_handles_follow_used_symbols_in_both_import_forms() {
+        for import in [
+            "import pkg.routing as routing",
+            "from pkg import routing",
+            "from pkg import routing as rt",
+            "from . import routing",
+            "from . import routing as rt",
+            "from ..pkg import routing as rt",
+        ] {
+            let handle = if import.ends_with(" as rt") {
+                "rt"
+            } else {
+                "routing"
+            };
+            let source = format!("def cell():\n    {import}\n    return {handle}.route_bundle()\n");
+            let mut files = modules(&[
+                ("pkg/__init__.py", ""),
+                (
+                    "pkg/routing/__init__.py",
+                    "from .bundle import route_bundle\nfrom .other import other\n",
+                ),
+                (
+                    "pkg/routing/bundle.py",
+                    "def route_bundle():\n    return 1\n",
+                ),
+                ("pkg/routing/other.py", "def other():\n    return 1\n"),
+                ("pkg/cell.py", &source),
+            ]);
+            let dir = tempfile::tempdir().unwrap();
+            for (path, content) in &files {
+                let file = dir.path().join(path);
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, content).unwrap();
+            }
+            let check = |files: &Modules| {
+                let disk = disk_closure(dir.path(), "pkg/cell.py", true).unwrap();
+                let mut expected = vec!["pkg/cell.py"];
+                // Explicit `from` targets remain dependencies, but the package
+                // stays a junction: unrelated re-exports are not expanded.
+                if import.starts_with("from ") {
+                    expected.push("pkg/routing/__init__.py");
+                }
+                expected.push("pkg/routing/bundle.py");
+                assert_eq!(
+                    closure_names("pkg/cell.py", files),
+                    expected,
+                    "{import}: the used implementation is followed, not unrelated exports"
+                );
+                assert_eq!(
+                    disk.files
+                        .iter()
+                        .map(|file| file.path.as_str())
+                        .collect::<Vec<_>>(),
+                    closure_names("pkg/cell.py", files),
+                    "{import}: disk and in-memory closures agree"
+                );
+                let hash = fingerprint("pkg/cell.py", files).unwrap();
+                assert_eq!(disk.fingerprint, hash, "{import}");
+                hash
+            };
+            let before = check(&files);
+            let edited = b"def route_bundle():\n    return 2\n";
+            files.insert("pkg/routing/bundle.py".to_owned(), edited.to_vec());
+            std::fs::write(dir.path().join("pkg/routing/bundle.py"), edited).unwrap();
+            let after = check(&files);
+            assert_ne!(
+                before, after,
+                "{import}: implementation edits invalidate the cell"
+            );
+            let unrelated = b"def other():\n    return 2\n";
+            files.insert("pkg/routing/other.py".to_owned(), unrelated.to_vec());
+            std::fs::write(dir.path().join("pkg/routing/other.py"), unrelated).unwrap();
+            assert_eq!(
+                after,
+                check(&files),
+                "{import}: unrelated exports do not invalidate the cell"
+            );
+        }
+    }
+
+    #[test]
+    fn an_attribute_read_on_a_reexported_object_keeps_its_defining_module() {
+        let mut files = modules(&[
+            ("pkg/__init__.py", "from .defaults import DEFAULT\n"),
+            ("pkg/defaults.py", "DEFAULT = object()\n"),
+            (
+                "app.py",
+                "from pkg import DEFAULT as settings\nUSES = settings.width\n",
+            ),
+        ]);
+        assert_eq!(
+            closure_names("app.py", &files),
+            vec!["app.py", "pkg/defaults.py"]
+        );
+        let before = fingerprint("app.py", &files);
+        files.insert("pkg/defaults.py".to_owned(), b"DEFAULT = None\n".to_vec());
+        assert_ne!(before, fingerprint("app.py", &files));
+    }
+
     fn closure_names(path: &str, files: &Modules) -> Vec<String> {
         closure(path, files, true).unwrap().into_iter().collect()
     }

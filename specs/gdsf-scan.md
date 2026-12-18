@@ -158,13 +158,18 @@ so new code can be written in the module's own terms:
     whether or not `name` is **read**: an explicit import is executed, and a
     package `__init__`'s re-export (`from .pad import pad`) names the module it
     re-exports. A plain `import x` (or `import x as y`) whose attributes are
-    read follows the symbols read, not the module.
+    read follows the symbols read, not the module. Attribute reads through
+    `from package import x` (also aliased or relative) additionally follow
+    the used symbols, so this import spelling cannot hide implementation edits.
+    Explicit `from` targets remain dependencies and technology-import facts;
+    a package target stays a junction and does not expand unrelated re-exports.
   - An `importlib.import_module("a.b.c")` call with a literal argument names a
     module where it runs at import time (module level, or a conditional/loop/try
     block at module level); inside a function body it is a lazy call and names
     nothing.
-  - A **symbol read** on a module handle (`import X as handle`, then
-    `handle.name`, or a chain `handle.a.name`) names the deepest symbol on its
+  - A **symbol read** on an imported handle (`import X as handle` or
+    `from package import X as handle`, then `handle.name`, or a chain
+    `handle.a.name`) names the deepest symbol on its
     module path: `handle.a.name` names `name` on `X.a`, not `a` on `X`, and an
     intermediate read is dropped. The symbol resolves to the module that
     **defines** it: the submodule `X.a.name`, else the module `X.a` when its
