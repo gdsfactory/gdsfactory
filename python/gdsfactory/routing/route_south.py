@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory._gdsf import Component
-    from gdsfactory._materializers import Spine
     from gdsfactory.component import Instance
+    from gdsfactory.routing.route_bundle import Route as PlacedRoute
     from gdsfactory.typings import ComponentSpec, CrossSectionSpec, SelectPorts, Strs
 
 
@@ -73,7 +73,7 @@ def route_south(
     allow_width_mismatch: bool = False,
     auto_taper: bool = True,
 ) -> Annotated[
-    list[Spine],
+    list[PlacedRoute],
     MirrorTypeDivergence(
         "gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]"
     ),
@@ -107,7 +107,7 @@ def route_south(
         auto_taper: auto taper. Works well if the component looks roughly like a rectangular box with: north ports on the north of the box. south ports on the south of the box. east ports on the east of the box. west ports on the west of the box.
 
     Returns:
-        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `list[Spine]`.
+        [type_divergence: gdsfactory10 returns list[Spine] routes (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's list[ManhattanRoute]] Result of type `list[Route]`.
 
     Example:
         ```gdsf

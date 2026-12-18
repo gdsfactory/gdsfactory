@@ -76,7 +76,7 @@ def port(
 
 def overlay(
     c: gf.Component,
-    spines: "Sequence[gf.Spine | np.ndarray]" = (),
+    spines: "Sequence[gf.Spine | np.typing.ArrayLike]" = (),
     leftovers: "Sequence[gf.Spine]" = (),
     width: float = 0.3,
 ) -> "gf.Component":

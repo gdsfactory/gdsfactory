@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     import gdsfactory as gf
+    from gdsfactory.routing.route_bundle import Route
     from gdsfactory.typings import RoutingStrategy
 
 
@@ -52,7 +53,7 @@ def support_nets(func: RoutingStrategy) -> RoutingStrategy:
         ports1: list[_gdsf.Port] | None = None,
         ports2: list[_gdsf.Port] | None = None,
         **kwargs: object,
-    ) -> Sequence[gf.Spine]:
+    ) -> Sequence[Route]:
         if nets is not None:
             ports1 = [net[0] for net in nets]
             ports2 = [net[1] for net in nets]

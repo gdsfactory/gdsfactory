@@ -988,6 +988,12 @@ def route(
     if not isinstance(batch, (list, tuple)) or not all(
         isinstance(one, Spine) for one in batch
     ):
+        placed = [spines] if not isinstance(spines, (list, tuple)) else spines
+        if any(isinstance(getattr(one, "spine", None), Spine) for one in placed):
+            raise TypeError(
+                "gf.route takes a gf.Spine or a list of them, and a Route is "
+                "already placed; pass its `.spine` to place the same polyline again"
+            )
         raise TypeError(
             "gf.route takes a gf.Spine or a list of them; build one with "
             "gf.Spine(points, from_, to)"

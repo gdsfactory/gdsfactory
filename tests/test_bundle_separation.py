@@ -6,9 +6,10 @@ from __future__ import annotations
 import gdsfactory as gf
 import numpy as np
 import pytest
+from gdsfactory.routing.route_bundle import Route
 
 
-def _segments(spine: gf.Spine) -> list[tuple[np.ndarray, np.ndarray]]:
+def _segments(spine: gf.Spine | Route) -> list[tuple[np.ndarray, np.ndarray]]:
     points = np.asarray(spine, dtype=float)
     return list(zip(points, points[1:]))
 
@@ -34,7 +35,7 @@ def _distance(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> flo
     )
 
 
-def _gap(spine1: gf.Spine, spine2: gf.Spine) -> float:
+def _gap(spine1: gf.Spine | Route, spine2: gf.Spine | Route) -> float:
     return min(
         _distance(a, b, c, d)
         for a, b in _segments(spine1)
@@ -44,7 +45,7 @@ def _gap(spine1: gf.Spine, spine2: gf.Spine) -> float:
 
 def _all_angle_bundle(
     separation: float,
-) -> tuple[list[gf.Spine], list[gf.Port], list[gf.Port]]:
+) -> tuple[list[Route], list[gf.Port], list[gf.Port]]:
     c = gf.Component(f"all_angle_{separation}")
     w1 = c << gf.components.array(
         gf.components.straight, rows=3, columns=1, row_pitch=10

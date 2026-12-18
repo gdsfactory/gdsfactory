@@ -1911,7 +1911,11 @@ polyline is a spine of no length. Construction raises `ValueError` when an
 end's centre is more than 2 nm from its endpoint; it does not check direction.
 That check runs once, so a spine keeps a read-only copy of its points: a write
 to the array it was built from does not reach it, and a write to
-`spine.points` raises `ValueError`.
+`spine.points` raises `ValueError`. A changed spine is a new one,
+`dataclasses.replace(spine, points=edited_copy)`, which is checked again and
+keeps whether the spine was built from a profile: a spine of raw points whose
+ends became synthetic ports stays profile-less, so a smaller bend is still
+legal on it.
 `spine.uniform` is whether the two ends' cross-sections are equal,
 `spine.length` the polyline's length. A pass's leftovers end at the ports of
 the cells it placed (the bend pass hands on the pieces between one boundary
@@ -1959,7 +1963,9 @@ them, checked (`UnplacedError` otherwise), so a pass that reads across spines
 sweep of each spine's own profile, which links its two ends), a serializable
 config dict, a configured or declared materializer (run through its `.place`),
 or any `(c, spines) -> leftovers` callable such as a `chain` of passes; anything
-else, or a `spines` argument that is not spines, is a `TypeError`. A spine of no
+else, or a `spines` argument that is not spines, is a `TypeError` (a placed
+`Route` included: the error names its `.spine`, the way to place the same
+polyline again). The passes, `chain` and `place` refuse it the same way. A spine of no
 length is not materialized: its two ends are linked. When the materializer
 records no links at all (one that calls `gf.extrude` or `add_ref` itself), the
 driver records each route from geometry instead: coincident ports among the
@@ -1989,9 +1995,12 @@ name resolution. With
 takes a taper (`add_auto_tapers`) once the route's bend checks pass, and the
 route runs from the taper's far port (an end of caller `waypoints` on that port
 moves with it); `route_bundle`, `route_astar` and `route_fiber_array`, which
-plan their own spines, call it with `auto_taper=False`. The `Route` is a
-`gf.Spine` subclass carrying the placed `instances`, `n_bend90`, and
-gdsfactory's `backbone`/`start_port`/`end_port` names for `points`/`start`/`end`.
+plan their own spines, call it with `auto_taper=False`. The `Route` holds
+the `gf.Spine` it covers (`route.spine`) rather than being one, so a placed
+route is not mistaken for work still to place. It carries the placed
+`instances` and `n_bend90`, forwards the spine's `points`, `start`, `end`,
+`uniform` and `to_dict()`, and has gdsfactory's
+`backbone`/`start_port`/`end_port` names for `points`/`start`/`end`.
 Its `length` is the spine's, in microns; `route_length` is the length
 gdsfactory's route reports (kfactory's area/width length in database units for
 a manhattan route, microns for `route_dubins` and `route_bundle_all_angle`).

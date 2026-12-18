@@ -62,16 +62,23 @@ __all__ = [
 
 
 @dataclass(eq=False)
-class Route(Spine):
-    """A placed route: the `gf.Spine` it covers, carrying the `instances` and
-    `n_bend90` gdsfactory9's route exposes.
+class Route:
+    """A placed route: the `gf.Spine` it covers and what was placed on it.
 
-    `points`, `start` and `end` are the spine's; `backbone`, `start_port` and
-    `end_port` are gdsfactory9's names for them. `length` is the spine's
-    polyline length in microns, as every `Spine`'s; `route_length` is the
-    length gdsfactory9's route reports.
+    A route *holds* its spine instead of being one. A `gf.Spine` is work a
+    materializer still has to place; a `Route` is already in the component.
+    The passes and `gf.route` take spines only, so a finished route is never
+    placed a second time by mistake; `route.spine` places the same polyline
+    again on purpose.
+
+    `points`, `start`, `end`, `length` and `uniform` are the spine's;
+    `backbone`, `start_port` and `end_port` are gdsfactory9's names for them.
+    `length` is the polyline length in microns; `route_length` is the length
+    gdsfactory9's route reports. `instances` and `n_bend90` are what was
+    placed.
     """
 
+    spine: Spine
     instances: tuple[gf.Instance, ...] = ()
     n_bend90: int = 0
     # The layer and width `route_length` is measured on (kfactory's rule).
@@ -79,6 +86,31 @@ class Route(Spine):
     width: float | None = None
     # An explicit `route_length` (an all-angle or Dubins route, µm).
     _length: float | None = field(default=None, repr=False)
+
+    @property
+    def points(self) -> np.ndarray:
+        """The spine's points: an `(N, 2)` read-only array, in microns."""
+        return self.spine.points
+
+    @property
+    def start(self) -> gf.Port:
+        return self.spine.start
+
+    @property
+    def end(self) -> gf.Port:
+        return self.spine.end
+
+    @property
+    def length(self) -> float:
+        """The spine's polyline length, in microns."""
+        return self.spine.length
+
+    @property
+    def uniform(self) -> bool:
+        return self.spine.uniform
+
+    def to_dict(self) -> dict[str, object]:
+        return self.spine.to_dict()
 
     @property
     def backbone(self) -> NDArray[np.float64]:
@@ -146,11 +178,8 @@ def _route(
 ) -> Route:
     """The `Route` of one routed pair: its port-ended spine
     with what was placed on it."""
-    spine = _spine_between(port1, port2, points, cross_section)
     return Route(
-        spine.points,
-        spine.start,
-        spine.end,
+        _spine_between(port1, port2, points, cross_section),
         instances=instances,
         n_bend90=n_bend90,
         _length=_length,

@@ -2229,7 +2229,8 @@ def test_route_bundle_returns_spines() -> None:
     )
     assert len(spines) == 2
     assert all(
-        isinstance(spine, gf.Spine) and spine.points.shape[1] == 2 for spine in spines
+        isinstance(spine.spine, gf.Spine) and spine.points.shape[1] == 2
+        for spine in spines
     )
 
 

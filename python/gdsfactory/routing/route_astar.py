@@ -674,7 +674,7 @@ def route_astar_single(
         blocked_grid: Precomputed grid with blocked obstacle cells.
 
     Returns:
-        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route] Result of type `Spine`.
+        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route] Result of type `Route`.
 
     Example:
         ```gdsf
@@ -769,7 +769,7 @@ def route_astar(
         radius: [adds] Bend radius in um.
 
     Returns:
-        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route] Result of type `Spine`.
+        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's Route] Result of type `Route`.
 
     Example:
         ```gdsf

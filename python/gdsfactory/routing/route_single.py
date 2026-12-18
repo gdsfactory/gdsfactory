@@ -589,7 +589,7 @@ def route_single(
         route_width: [removed] the route width comes from the cross-section.
 
     Returns:
-        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute] Result of type `Spine`.
+        [type_divergence: gdsfactory10 returns a Spine route (length in um; gdsfactory9's length is route_length) instead of gdsfactory9's ManhattanRoute] Result of type `Route`.
 
     Example:
         ```gdsf
@@ -667,9 +667,7 @@ def route_single(
         gf.route(component, routed, config)
         placed = list(component.insts)[before:]
     return Route(
-        routed.points,
-        routed.start,
-        routed.end,
+        routed,
         instances=tuple(placed),
         layer=getattr(port1, "layer", None),
         width=getattr(port1, "width", None),
@@ -713,7 +711,7 @@ def route_single_electrical(
         radius: [adds] Bend radius in um.
 
     Returns:
-        Result of type `Spine`.
+        Result of type `Route`.
 
     Example:
         ```gdsf

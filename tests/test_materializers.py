@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 from functools import partial
+from typing import cast
 
 import gdsfactory as gf
 import numpy as np
@@ -496,6 +497,70 @@ def test_spine_points_cannot_move_after_the_endpoint_check() -> None:
         route.points[0] = (5.0, 5.0)
     with pytest.raises(ValueError, match="read-only"):
         route.backbone[0] = (5.0, 5.0)
+
+
+def test_an_edited_copy_keeps_a_profile_less_spine_profile_less() -> None:
+    """`dataclasses.replace` documents how to edit a spine. A spine built from
+    raw points has no profile, so its passes accept a bend below strip's
+    minimum; the copy must not gain the synthetic ports' profile and start
+    declining that bend."""
+    import dataclasses
+
+    _open_store()
+    bare = Spine(np.array([[0.0, 0.0], [40.0, 0.0], [40.0, 40.0]]), None, None)
+    edited = dataclasses.replace(bare, points=bare.points.copy())
+
+    assert bare._radius_profile is None
+    assert edited._radius_profile is None
+
+    bend = gf.c.bend_euler(radius=2, cross_section=gf.cross_section.strip(radius_min=1))
+    for spine in (bare, edited):
+        component = gf.Component("profile_less")
+        place_bends_at_corners(component, spine, bend)
+        assert len(list(component.insts)) == 1
+
+
+def test_a_placed_route_is_not_placed_again() -> None:
+    """A `Route` holds the spine it covers instead of being one: the passes,
+    `chain`, `place` and `gf.route` refuse it, so a finished route is never
+    placed a second time, and `route.spine` places the polyline on purpose."""
+    _open_store()
+    xs = gf.components.straight(length=1).ports["o1"].cross_section
+    bend = gf.components.bend_euler(radius=10)
+    component = gf.Component("placed_once")
+    port1 = gf.Port("a", center=(0, 0), orientation=180, cross_section=xs)
+    port2 = gf.Port("b", center=(60, 40), orientation=0, cross_section=xs)
+    route = gf.routing.route_single(component, port1, port2, cross_section=xs)
+    placed = len(list(component.insts))
+
+    assert not isinstance(route, Spine)
+    assert isinstance(route.spine, Spine)
+    assert route.points is route.spine.points
+    assert route.start is route.spine.start and route.end is route.spine.end
+    assert route.length == route.spine.length
+
+    bends_then_straights = chain(
+        partial(place_bends_at_corners, bend=bend),
+        partial(place_straights, straight=gf.components.straight),
+    )
+    # What a caller might pass by mistake; the type checker flags it too.
+    one = cast("Spine", route)
+    several = cast("list[Spine]", [route])
+    for attempt in (
+        lambda: place_bends_at_corners(component, one, bend),
+        lambda: place_bends_at_corners(component, several, bend),
+        lambda: bends_then_straights(component, one),
+        lambda: place(component, bends_then_straights, several),
+        lambda: gf.route(component, one),
+        lambda: gf.route(component, several),
+    ):
+        with pytest.raises(TypeError, match="already placed.*`.spine`"):
+            attempt()
+    assert len(list(component.insts)) == placed
+
+    again = gf.Component("placed_again")
+    assert place(again, bends_then_straights, route.spine) == []
+    assert len(list(again.insts)) == placed
 
 
 def test_free_port_preserves_anonymous_cross_section_and_off_grid_center() -> None:
