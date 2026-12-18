@@ -264,6 +264,35 @@ fn write_strans(
 // Element writers
 // ==============================================================================
 
+fn boundary_header(layer: i16, datatype: i16, coords: usize) -> [u8; 20] {
+    let mut fixed = [0_u8; 20];
+    fixed[0..4].copy_from_slice(&[
+        0,
+        4,
+        RecordType::Boundary as u8,
+        DataType::NoData as u8,
+    ]);
+    fixed[4..8].copy_from_slice(&[
+        0,
+        6,
+        RecordType::Layer as u8,
+        DataType::TwoByteSignedInt as u8,
+    ]);
+    fixed[8..10].copy_from_slice(&layer.to_be_bytes());
+    fixed[10..14].copy_from_slice(&[
+        0,
+        6,
+        RecordType::Datatype as u8,
+        DataType::TwoByteSignedInt as u8,
+    ]);
+    fixed[14..16].copy_from_slice(&datatype.to_be_bytes());
+    let length = u16::try_from(4 + coords * 4).expect("bounded XY record");
+    fixed[16..18].copy_from_slice(&length.to_be_bytes());
+    fixed[18] = RecordType::Xy as u8;
+    fixed[19] = DataType::FourByteSignedInt as u8;
+    fixed
+}
+
 fn write_boundary(
     sink: &mut impl Write,
     b: &Boundary<'_>,
@@ -274,34 +303,18 @@ fn write_boundary(
         && b.plex.is_none()
         && xy.len() <= MAX_XY_POINTS_PER_RECORD * 2
     {
-        let mut fixed = [0_u8; 20];
-        fixed[0..4].copy_from_slice(&[
-            0,
-            4,
-            RecordType::Boundary as u8,
-            DataType::NoData as u8,
-        ]);
-        fixed[4..8].copy_from_slice(&[
-            0,
-            6,
-            RecordType::Layer as u8,
-            DataType::TwoByteSignedInt as u8,
-        ]);
-        fixed[8..10].copy_from_slice(&b.layer.to_be_bytes());
-        fixed[10..14].copy_from_slice(&[
-            0,
-            6,
-            RecordType::Datatype as u8,
-            DataType::TwoByteSignedInt as u8,
-        ]);
-        fixed[14..16].copy_from_slice(&b.datatype.to_be_bytes());
-        let length =
-            u16::try_from(4 + xy.len() * 4).expect("bounded XY record");
-        fixed[16..18].copy_from_slice(&length.to_be_bytes());
-        fixed[18] = RecordType::Xy as u8;
-        fixed[19] = DataType::FourByteSignedInt as u8;
-        sink.write_all(&fixed)?;
-        sink.write_all(zerocopy::IntoBytes::as_bytes(xy))?;
+        let fixed = boundary_header(b.layer, b.datatype, xy.len());
+        let bytes = zerocopy::IntoBytes::as_bytes(xy);
+        const SMALL_XY: usize = 10;
+        if xy.len() <= SMALL_XY {
+            let mut buf = [0_u8; 20 + SMALL_XY * 4];
+            buf[..20].copy_from_slice(&fixed);
+            buf[20..20 + bytes.len()].copy_from_slice(bytes);
+            sink.write_all(&buf[..20 + bytes.len()])?;
+        } else {
+            sink.write_all(&fixed)?;
+            sink.write_all(bytes)?;
+        }
         return Ok(());
     }
     write_no_data(sink, RecordType::Boundary)?;
