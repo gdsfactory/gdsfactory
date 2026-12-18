@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::sync::OnceLock;
 
 use crate::geometry::boolean::{self, BooleanRule, FillRule};
-use crate::geometry::{Bbox, Contour, Edge, Polygon, Scalar, SegmentRelation, Vec2};
+use crate::geometry::{Bbox, Contour, Edge, PointLocation, Polygon, Scalar, SegmentRelation, Vec2};
 
 use super::Region;
 
@@ -39,7 +39,45 @@ fn overlap_area2(a: &Polygon, b: &Polygon) -> i128 {
 }
 
 fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
-    overlap_area2(a, b) > 0
+    if !bbox_overlap(polygon_bbox(a), polygon_bbox(b)) {
+        return false;
+    }
+    for contour in a.contours() {
+        for point in contour.iter() {
+            if b.point_in_polygon(*point) == PointLocation::Inside {
+                return true;
+            }
+        }
+    }
+    for contour in b.contours() {
+        for point in contour.iter() {
+            if a.point_in_polygon(*point) == PointLocation::Inside {
+                return true;
+            }
+        }
+    }
+    let mut boundary_overlap = false;
+    for ca in a.contours() {
+        for ea in ca.edges() {
+            let abox = ea.bounding_box();
+            for cb in b.contours() {
+                for eb in cb.edges() {
+                    if !abox.overlaps(&eb.bounding_box()) {
+                        continue;
+                    }
+                    match ea.segments_relation(eb) {
+                        SegmentRelation::Cross => return true,
+                        SegmentRelation::Overlap(_) => boundary_overlap = true,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    if boundary_overlap {
+        return overlap_area2(a, b) > 0;
+    }
+    false
 }
 
 fn edges_touch(a: &Polygon, b: &Polygon) -> bool {
@@ -71,10 +109,47 @@ fn polygons_interact(a: &Polygon, b: &Polygon) -> bool {
     edges_touch(a, b)
 }
 
+fn polygon_inside_single(a: &Polygon, b: &Polygon) -> bool {
+    let abox = polygon_bbox(a);
+    let bbox = polygon_bbox(b);
+    if !bbox.contains(abox.min) || !bbox.contains(abox.max) {
+        return false;
+    }
+    for contour in a.contours() {
+        for point in contour.iter() {
+            if b.point_in_polygon(*point) == PointLocation::Outside {
+                return false;
+            }
+        }
+    }
+    for ca in a.contours() {
+        for ea in ca.edges() {
+            let ab = ea.bounding_box();
+            for cb in b.contours() {
+                for eb in cb.edges() {
+                    if !ab.overlaps(&eb.bounding_box()) {
+                        continue;
+                    }
+                    if matches!(ea.segments_relation(eb), SegmentRelation::Cross) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
 /// Whether polygon `a` is completely inside the union of `others`.
 fn polygon_inside(a: &Polygon, others: &[Polygon]) -> bool {
     if others.is_empty() {
         return false;
+    }
+    if others.len() == 1 {
+        return polygon_inside_single(a, &others[0]);
+    }
+    if others.iter().any(|other| polygon_inside_single(a, other)) {
+        return true;
     }
     let abox = polygon_bbox(a);
     let mut bounds = Bbox::EMPTY;
@@ -1163,7 +1238,7 @@ impl Region {
         for polygon in &mut self.polygons {
             *polygon = transform_points(polygon, |point| Vec2::new(point.x + dx, point.y + dy));
         }
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self
     }
 
@@ -1190,7 +1265,7 @@ impl Region {
                 });
             }
         }
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self
     }
 
@@ -1219,7 +1294,7 @@ impl Region {
                 Vec2::new(nx + dx, ny + dy)
             });
         }
-        result.merged_cache = OnceLock::new();
+        result.invalidate();
         result
     }
 
@@ -1256,7 +1331,7 @@ impl Region {
                 Vec2::new(round_half(x), round_half(y))
             });
         }
-        result.merged_cache = OnceLock::new();
+        result.invalidate();
         result
     }
 
@@ -1286,7 +1361,7 @@ impl Region {
                 Vec2::new(x as Scalar, y as Scalar)
             });
         }
-        result.merged_cache = OnceLock::new();
+        result.invalidate();
         Ok(result)
     }
 

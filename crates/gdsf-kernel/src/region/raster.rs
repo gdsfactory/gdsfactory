@@ -1,6 +1,6 @@
 //! Area-coverage rasterizer.
 
-use crate::geometry::{Contour, Polygon, Scalar, Vec2};
+use crate::geometry::{Polygon, Vec2};
 
 use super::Region;
 
@@ -132,6 +132,7 @@ impl Region {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometry::Contour;
 
     #[test]
     fn rasterize_counts_half_open_pixels() {

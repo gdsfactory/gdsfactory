@@ -306,6 +306,7 @@ struct DrcEdge {
     edge: Edge,
     polygon: usize,
     inward: [f64; 2],
+    bbox: Bbox,
 }
 
 fn inward_normal(edge: Edge) -> [f64; 2] {
@@ -538,19 +539,50 @@ fn facing_enclosing(self_edge: &DrcEdge, other_edge: &DrcEdge) -> bool {
 fn drc_edges(region: &Region) -> Vec<DrcEdge> {
     let mut result = Vec::new();
     for (polygon_index, polygon) in region.each_merged().iter().enumerate() {
-        for (edge, _) in polygon
-            .contours()
-            .flat_map(contour_edges)
-            .map(|(edge, _)| (edge, ()))
-        {
-            result.push(DrcEdge {
-                edge,
-                polygon: polygon_index,
-                inward: inward_normal(edge),
-            });
+        for contour in polygon.contours() {
+            for (edge, _) in contour_edges(contour) {
+                result.push(DrcEdge {
+                    edge,
+                    polygon: polygon_index,
+                    inward: inward_normal(edge),
+                    bbox: edge.bounding_box(),
+                });
+            }
         }
     }
     result
+}
+
+fn bbox_gap(a: Bbox, b: Bbox) -> (f64, f64) {
+    let dx = if a.max.x < b.min.x {
+        b.min.x as f64 - a.max.x as f64
+    } else if b.max.x < a.min.x {
+        a.min.x as f64 - b.max.x as f64
+    } else {
+        0.0
+    };
+    let dy = if a.max.y < b.min.y {
+        b.min.y as f64 - a.max.y as f64
+    } else if b.max.y < a.min.y {
+        a.min.y as f64 - b.max.y as f64
+    } else {
+        0.0
+    };
+    (dx, dy)
+}
+
+fn bbox_within(a: Bbox, b: Bbox, d: f64, metrics: Metrics) -> bool {
+    let (dx, dy) = bbox_gap(a, b);
+    match metrics {
+        Metrics::Square => dx.max(dy) < d,
+        _ => dx * dx + dy * dy < d * d,
+    }
+}
+
+fn sorted_indices(edges: &[DrcEdge]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..edges.len()).collect();
+    order.sort_by_key(|&i| edges[i].bbox.min.x);
+    order
 }
 
 fn midpoint_inside(region: &Region, edge1: Edge, edge2: Edge, inside: bool) -> bool {
@@ -931,57 +963,79 @@ impl Region {
         let d_f = d as f64;
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
-        for i in 0..edges.len() {
-            for j in (i + 1)..edges.len() {
-                let e1 = &edges[i];
-                let e2 = &edges[j];
-                if kind != SingleLayerKind::Width
-                    && e1.polygon == e2.polygon
-                    && kind == SingleLayerKind::Isolated
-                {
+        let order = sorted_indices(&edges);
+        let mut candidate_indices = Vec::new();
+        for (position, &i) in order.iter().enumerate() {
+            for &j in &order[position + 1..] {
+                if edges[j].bbox.min.x as f64 - edges[i].bbox.max.x as f64 >= d_f {
+                    break;
+                }
+                if kind == SingleLayerKind::Width && edges[i].polygon != edges[j].polygon {
                     continue;
                 }
-                if kind == SingleLayerKind::Notch && e1.polygon != e2.polygon {
+                if kind == SingleLayerKind::Isolated && edges[i].polygon == edges[j].polygon {
                     continue;
                 }
-                if kind == SingleLayerKind::Width && e1.polygon != e2.polygon {
+                if kind == SingleLayerKind::Notch && edges[i].polygon != edges[j].polygon {
                     continue;
                 }
-                if direction_angle(e1.edge, e2.edge) >= ignore {
-                    continue;
+                candidate_indices.push((i.min(j), i.max(j)));
+            }
+        }
+        candidate_indices.sort_unstable();
+        candidate_indices.dedup();
+        for (i, j) in candidate_indices {
+            let e1 = &edges[i];
+            let e2 = &edges[j];
+            if !bbox_within(e1.bbox, e2.bbox, d_f, options.metrics) {
+                continue;
+            }
+            if kind != SingleLayerKind::Width
+                && e1.polygon == e2.polygon
+                && kind == SingleLayerKind::Isolated
+            {
+                continue;
+            }
+            if kind == SingleLayerKind::Notch && e1.polygon != e2.polygon {
+                continue;
+            }
+            if kind == SingleLayerKind::Width && e1.polygon != e2.polygon {
+                continue;
+            }
+            if direction_angle(e1.edge, e2.edge) >= ignore {
+                continue;
+            }
+            if !projection_ok(e1.edge, e2.edge, &options) {
+                continue;
+            }
+            let facing = match kind {
+                SingleLayerKind::Width => facing_width(e1, e2),
+                SingleLayerKind::Space | SingleLayerKind::Isolated | SingleLayerKind::Notch => {
+                    facing_space(e1, e2)
                 }
-                if !projection_ok(e1.edge, e2.edge, &options) {
-                    continue;
-                }
-                let facing = match kind {
-                    SingleLayerKind::Width => facing_width(e1, e2),
-                    SingleLayerKind::Space | SingleLayerKind::Isolated | SingleLayerKind::Notch => {
-                        facing_space(e1, e2)
-                    }
-                };
-                if !facing {
-                    continue;
-                }
-                let distance = segment_distance(e1.edge, e2.edge);
-                if distance >= d_f {
-                    continue;
-                }
-                if options.shielded {
-                    if kind == SingleLayerKind::Width {
-                        if !midpoint_inside(self, e1.edge, e2.edge, true) {
-                            continue;
-                        }
-                    } else if midpoint_has_material(self, e1.edge, e2.edge) {
-                        // A material feature between the two edges shields the
-                        // measured exterior gap.
+            };
+            if !facing {
+                continue;
+            }
+            let distance = segment_distance(e1.edge, e2.edge);
+            if distance >= d_f {
+                continue;
+            }
+            if options.shielded {
+                if kind == SingleLayerKind::Width {
+                    if !midpoint_inside(self, e1.edge, e2.edge, true) {
                         continue;
                     }
+                } else if midpoint_has_material(self, e1.edge, e2.edge) {
+                    // A material feature between the two edges shields the
+                    // measured exterior gap.
+                    continue;
                 }
-                let pair = EdgePair::new(e1.edge, e2.edge);
-                if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
-                    if !options.negative {
-                        pairs.push(clipped);
-                    }
+            }
+            let pair = EdgePair::new(e1.edge, e2.edge);
+            if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
+                if !options.negative {
+                    pairs.push(clipped);
                 }
             }
         }
@@ -1020,8 +1074,16 @@ impl Region {
         let d_f = d as f64;
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
+        let order_b = sorted_indices(&second_edges);
         for e1 in &first_edges {
-            for e2 in &second_edges {
+            for &j in &order_b {
+                let e2 = &second_edges[j];
+                if e2.bbox.min.x as f64 - e1.bbox.max.x as f64 >= d_f {
+                    break;
+                }
+                if !bbox_within(e1.bbox, e2.bbox, d_f, options.metrics) {
+                    continue;
+                }
                 if direction_angle(e1.edge, e2.edge) >= ignore {
                     continue;
                 }

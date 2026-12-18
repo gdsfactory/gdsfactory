@@ -31,9 +31,18 @@ use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Ve
 /// and geometry operations use the merged envelope; with it disabled they use
 /// the raw polygons directly and overlapping area is counted more than once.
 /// The merged form is cached until the next mutation.
+#[derive(Clone, Copy, Debug)]
+struct RegionMetrics {
+    signed_area2: i128,
+    area: f64,
+    perimeter: f64,
+    bbox: Bbox,
+}
+
 pub struct Region {
     polygons: Vec<Polygon>,
     merged_cache: OnceLock<Vec<Polygon>>,
+    metrics_cache: OnceLock<RegionMetrics>,
     merged_semantics: bool,
     /// Whether the stored polygons are in a merged state (the KLayout state
     /// flag, not a recomputation of geometry).
@@ -49,6 +58,7 @@ impl Clone for Region {
         Self {
             polygons: self.polygons.clone(),
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: self.merged_state,
             min_coherence: self.min_coherence,
@@ -74,6 +84,7 @@ impl Default for Region {
         Self {
             polygons: Vec::new(),
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state: true,
             min_coherence: false,
@@ -138,6 +149,7 @@ impl Region {
         Self {
             polygons,
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state,
             min_coherence: false,
@@ -151,14 +163,14 @@ impl Region {
     pub fn insert(&mut self, polygon: Polygon) {
         let was_empty = self.polygons.is_empty();
         self.polygons.push(polygon);
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self.merged_state = was_empty;
     }
 
     /// Removes every polygon.
     pub fn clear(&mut self) {
         self.polygons.clear();
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self.merged_state = true;
     }
 
@@ -182,6 +194,33 @@ impl Region {
         } else {
             &self.polygons
         }
+    }
+
+    fn invalidate(&mut self) {
+        self.merged_cache = OnceLock::new();
+        self.metrics_cache = OnceLock::new();
+    }
+
+    fn metrics(&self) -> &RegionMetrics {
+        self.metrics_cache.get_or_init(|| {
+            let effective = self.effective();
+            let mut signed_area2 = 0_i128;
+            let mut area = 0.0_f64;
+            let mut perimeter = 0.0_f64;
+            let mut bbox = Bbox::EMPTY;
+            for polygon in effective {
+                signed_area2 += polygon.signed_area2();
+                area += polygon.area();
+                perimeter += polygon.perimeter();
+                bbox = bbox.union(polygon.bounding_box());
+            }
+            RegionMetrics {
+                signed_area2,
+                area,
+                perimeter,
+                bbox,
+            }
+        })
     }
 
     /// The raw polygons, as inserted (KLayout `each()`).
@@ -242,6 +281,7 @@ impl Region {
     /// Enables or disables merged semantics.
     pub fn set_merged_semantics(&mut self, enabled: bool) {
         self.merged_semantics = enabled;
+        self.metrics_cache = OnceLock::new();
     }
 
     /// Whether the region is in the merged state.
@@ -251,18 +291,25 @@ impl Region {
 
     /// Merges the region in place and returns it.
     pub fn merge(&mut self) -> &mut Self {
+        if self.merged_state {
+            return self;
+        }
         let merged = merge_polygons(&self.polygons);
         self.polygons = merged;
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self.merged_state = true;
         self
     }
 
     /// Returns a merged copy without modifying self.
     pub fn merged(&self) -> Self {
+        if self.merged_state {
+            return self.clone();
+        }
         Self {
             polygons: merge_polygons(&self.polygons),
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: true,
             min_coherence: self.min_coherence,
@@ -299,12 +346,12 @@ impl Region {
 
     /// Twice the signed area, accumulated from the effective components.
     pub fn signed_area2(&self) -> i128 {
-        self.effective().iter().map(Polygon::signed_area2).sum()
+        self.metrics().signed_area2
     }
 
     /// The unsigned area as an `f64`.
     pub fn area(&self) -> f64 {
-        self.effective().iter().map(Polygon::area).sum()
+        self.metrics().area
     }
 
     /// The area restricted to a rectangle.
@@ -325,17 +372,13 @@ impl Region {
 
     /// The Euclidean boundary length of all effective components.
     pub fn perimeter(&self) -> f64 {
-        self.effective().iter().map(Polygon::perimeter).sum()
+        self.metrics().perimeter
     }
 
     /// The smallest box containing every effective component; empty for an
     /// empty region.
     pub fn bounding_box(&self) -> Bbox {
-        self.effective()
-            .iter()
-            .fold(Bbox::EMPTY, |bounds, polygon| {
-                bounds.union(polygon.bounding_box())
-            })
+        self.metrics().bbox
     }
 
     /// Classifies a point against the whole region.
@@ -343,6 +386,9 @@ impl Region {
     /// A point on any boundary is [`PointLocation::Boundary`]. Otherwise the
     /// point is inside when it is inside any component.
     pub fn point_in_region(&self, point: Vec2) -> PointLocation {
+        if !self.metrics().bbox.contains(point) {
+            return PointLocation::Outside;
+        }
         let mut inside = false;
         for polygon in self.effective() {
             match polygon.point_in_polygon(point) {
@@ -440,6 +486,7 @@ impl Region {
         Self {
             polygons,
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: self.merged_semantics,
             merged_state: !mutated,
             min_coherence: self.min_coherence,
@@ -453,7 +500,7 @@ impl Region {
     pub fn join_with(&mut self, other: &Region) -> &mut Self {
         let was_empty = self.polygons.is_empty();
         self.polygons.extend(other.effective().iter().cloned());
-        self.merged_cache = OnceLock::new();
+        self.invalidate();
         self.merged_state = was_empty && other.is_merged();
         self
     }
@@ -491,6 +538,7 @@ impl Region {
         Self {
             polygons,
             merged_cache: OnceLock::new(),
+            metrics_cache: OnceLock::new(),
             merged_semantics: true,
             merged_state: true,
             min_coherence: false,
