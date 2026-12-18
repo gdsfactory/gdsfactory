@@ -4804,8 +4804,10 @@ def test_a_plot_carries_its_layout_for_the_layer_selector(
     assert json.loads(layer_stack)["layers"]
     # So do its layer views, naming every layer its layer map names, so the
     # pane's chips read names rather than `L1/0`.
-    layer_views = json.loads(options.pop("layer_views"))["layer_views"]
-    named = {tuple(view["layer"]) for view in layer_views.values() if "layer" in view}
+    layer_views = options.pop("layer_views")
+    assert isinstance(layer_views, str)
+    views = json.loads(layer_views)["layer_views"]
+    named = {tuple(view["layer"]) for view in views.values() if "layer" in view}
     assert {(1, 0), (2, 0)} <= named
     assert options == {"theme": "light", "width": 320, "height": 200}
     gds = base64.b64decode(layout["gds"])
@@ -4828,12 +4830,16 @@ def test_plot_names_layers_from_the_layer_map() -> None:
             return [("WG", (1, 0)), ("SLAB", (2, 0)), ("CORE", (1, 0))]
 
     views = {"layer_views": {"Waveguide": {"layer": [1, 0], "fill_color": "red"}}}
-    doc = json.loads(_show._named_layer_views(json.dumps(views), Layers()))
+    named_views = _show._named_layer_views(json.dumps(views), Layers())
+    assert named_views is not None
+    doc = json.loads(named_views)
     assert doc["layer_views"] == {
         "Waveguide": {"layer": [1, 0], "fill_color": "red"},
         "SLAB": {"layer": [2, 0]},
     }, "a view's name wins, and an alias of a named layer adds nothing"
-    doc = json.loads(_show._named_layer_views(None, Layers()))
+    map_views = _show._named_layer_views(None, Layers())
+    assert map_views is not None
+    doc = json.loads(map_views)
     assert doc["layer_views"] == {"WG": {"layer": [1, 0]}, "SLAB": {"layer": [2, 0]}}
     assert _show._named_layer_views(None, None) is None
 
