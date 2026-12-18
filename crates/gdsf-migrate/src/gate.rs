@@ -79,14 +79,7 @@ pub fn run(
     definition: Option<&str>,
 ) -> Result<Gate, String> {
     let python = interpreter(root);
-    let output = Command::new(&python)
-        .arg("-c")
-        .arg(SNIPPET)
-        .arg(root)
-        .arg(package)
-        .arg(store)
-        .arg(definition.unwrap_or(""))
-        .current_dir(root)
+    let output = gate_command(&python, root, package, store, definition.unwrap_or(""))
         .output()
         .map_err(|error| format!("run {}: {error}", python.display()))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -106,6 +99,35 @@ pub fn run(
         serde_json::from_str(line).map_err(|error| format!("parse the gate result: {error}"))?;
     gate.realize_definition = definition.map(str::to_owned);
     Ok(gate)
+}
+
+/// The gate's child interpreter invocation: hidden on Windows, with UTF-8
+/// stdio so JSON and tracebacks survive beyond cp1252.
+fn gate_command(
+    python: &Path,
+    root: &Path,
+    package: &str,
+    store: &Path,
+    definition: &str,
+) -> Command {
+    let mut command = Command::new(python);
+    command
+        .arg("-c")
+        .arg(SNIPPET)
+        .arg(root)
+        .arg(package)
+        .arg(store)
+        .arg(definition)
+        .current_dir(root)
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
 }
 
 /// The project's interpreter: its venv, else the ambient python.
@@ -158,3 +180,34 @@ if definition:
         out["realize_traceback"] = traceback.format_exc()
 print(json.dumps(out))
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::gate_command;
+    use std::path::Path;
+
+    #[test]
+    fn gate_command_requests_utf8_output() {
+        let command = gate_command(
+            Path::new("python"),
+            Path::new("project"),
+            "kit",
+            Path::new("store"),
+            "kit.cell",
+        );
+        let env: std::collections::BTreeMap<_, _> = command
+            .get_envs()
+            .filter_map(|(name, value)| {
+                Some((
+                    name.to_string_lossy().into_owned(),
+                    value?.to_string_lossy().into_owned(),
+                ))
+            })
+            .collect();
+        assert_eq!(env.get("PYTHONUTF8").map(String::as_str), Some("1"));
+        assert_eq!(
+            env.get("PYTHONIOENCODING").map(String::as_str),
+            Some("utf-8")
+        );
+    }
+}

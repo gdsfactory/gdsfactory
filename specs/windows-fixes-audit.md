@@ -67,6 +67,10 @@ investigation, not a claim of complete platform coverage.
   lower-case roots refresh changed modules and find loaded closure code.
   Native `tests/test_gdsf.py -k windows_path_case` passes, as does the full
   `test_gdsf.py` suite with an isolated worker store.
+- `gdsf-migrate`'s stage-0 gate now starts its project Python hidden on
+  Windows with `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8`, avoiding console
+  flashes and cp1252 failures in JSON/traceback output; a native regression
+  checks the child environment.
 - `gdsf-sdk::python::project_python` sets `PYTHONUTF8=1` and
   `PYTHONIOENCODING=utf-8`, so Windows piped Python output is UTF-8 rather than
   cp1252; the native unit regression checks the child environment.

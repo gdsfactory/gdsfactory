@@ -99,8 +99,10 @@ Anything routed by neither is a `needs_judgement` entry: `{ file, line, reason }
 ## The gate (`gate`)
 
 `run` finishes with the three stage-0 checks, run in the project's interpreter
-(`<root>/.venv/bin/python`, else `python3`) as one Python snippet, because
-importing Python is the one thing Rust cannot do:
+(`<root>/.venv/Scripts/python.exe` / `python` on Windows,
+`<root>/.venv/bin/python` / `python3` elsewhere) as one Python snippet, because
+importing Python is the one thing Rust cannot do. On Windows the child starts
+hidden (`CREATE_NO_WINDOW`) with UTF-8 stdio so JSON/tracebacks survive cp1252:
 
 - **`import`** — `importlib.import_module(package)`; on failure the check is
   false, `import_error` is the one-line `type: message`, and `import_traceback`
