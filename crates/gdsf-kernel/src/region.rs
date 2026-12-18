@@ -561,8 +561,13 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
     // while giving self-crossing contours a non-empty resolved area.
     let mut walks = Vec::new();
     for polygon in polygons {
-        walks.push(polygon.outer.clone());
-        walks.extend(polygon.holes.iter().cloned());
+        if let Some(normalized) = polygon.normalized() {
+            walks.push(normalized.outer);
+            walks.extend(normalized.holes);
+        } else {
+            walks.push(polygon.outer.clone());
+            walks.extend(polygon.holes.iter().cloned());
+        }
     }
     boolean::fill_walks(&walks, FillRule::NonZero)
 }
