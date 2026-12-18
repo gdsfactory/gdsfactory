@@ -1,5 +1,5 @@
 info: {}
-name: coupler90bend_R10_G0p2_CSIstrip_CSOstrip_Bbend_euler
+name: coupler90bend_R10_G0p2__764e05ff
 settings:
   bend: bend_euler
   cross_section_inner: strip

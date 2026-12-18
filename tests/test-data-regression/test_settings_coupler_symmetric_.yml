@@ -1,7 +1,7 @@
 info:
   length: 10.187
   min_bend_radius: 11.851
-name: coupler_symmetric_Bbend_s_G0p234_D4_D10_CSstrip_AMRVFalse
+name: coupler_symmetric_Bbend_0f779dfa
 settings:
   allow_min_radius_violation: false
   bend: bend_s

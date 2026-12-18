@@ -4,7 +4,7 @@ info:
   row_pitch: 2
   xsize: 0.7
   ysize: 0.7
-name: via_S0p7_0p7_LVIAC_E1_P2_CP0_RP0_BLNone_BO0_BONone
+name: via_S0p7_0p7_LVIAC_E1_P_b4478efe
 settings:
   bbox_offset: 0
   column_pitch: 0

@@ -1,5 +1,5 @@
 info: {}
-name: die_frame_with_pads_DFdie_frame_N14_N31_GP250_PP300_GCgrating_coupler_te_CSstrip_Ppad_ETPD150_ETGD150_WLTrue_LR0_PPNTe4_PPNBe2
+name: die_frame_with_pads_DFd_ec259a05
 settings:
   cross_section: strip
   die_frame: die_frame

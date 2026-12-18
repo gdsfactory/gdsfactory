@@ -1,5 +1,5 @@
 info: {}
-name: coupler_asymmetric_G0p234_D2p5_D10_CSstrip
+name: coupler_asymmetric_G0p2_4a769800
 settings:
   cross_section: strip
   dx: 10

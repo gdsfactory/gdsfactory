@@ -5,7 +5,7 @@ info:
   row_pitch: 2
   xsize: 0.7
   ysize: 0.7
-name: via_circular_R0p35_LVIAC_E1_P2_CP0_RP0_AR2p5
+name: via_circular_R0p35_LVIA_deb226f4
 settings:
   angle_resolution: 2.5
   column_pitch: 0

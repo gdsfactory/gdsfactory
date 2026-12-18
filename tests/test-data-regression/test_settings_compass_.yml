@@ -1,5 +1,5 @@
 info: {}
-name: compass_S4_2_LWG_PTelectrical_PI0_PO180_90_0_-90_ARPTrue
+name: compass_S4_2_LWG_PTelec_f019920d
 settings:
   auto_rename_ports: true
   layer: WG

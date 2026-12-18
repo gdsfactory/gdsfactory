@@ -1,5 +1,5 @@
 info: {}
-name: straight_pn_L2000_VSvia_stack_slab_m3_VSW10_VSS2_Ttaper_strip_to_ridge
+name: straight_pn_L2000_VSvia_ff0c8b07
 settings:
   length: 2000
   taper: taper_strip_to_ridge

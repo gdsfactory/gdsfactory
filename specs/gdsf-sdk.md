@@ -232,7 +232,9 @@ units.
   that instance landed, with the interface name and cross-section; an unplaced interface port on no net, or whose instance is unplaced,
   is omitted.
 - **Identity:** `new(name)`; `name()` (the gdsfactory name, `<leaf>_<params>`,
-  when `display_name` is set, else the raw name), `factory_name()` (the
+  when `display_name` is set, else the raw name; a display name is a structure
+  name, encoded and capped at `gdsf_types::export::DEFAULT_NAME_LENGTH`,
+  see `Session::display_name`), `factory_name()` (the
   qualified factory), `function_name()` (its leaf, `None` for an anonymous
   cell), `display_name()`/`set_display_name`;
   `set_name`/`set_key` (the backend's setters: `name` is the identity half of

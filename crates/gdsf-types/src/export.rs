@@ -31,6 +31,14 @@ use crate::meta::{serialize_property, MetaValue, CONTEXT_CELL, INFO_KEY, SETTING
 use crate::model::{Boundary, Cell, CellId, Element, Library, LibraryParts, Property, Strans};
 use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
+/// The default cap on a **generated** structure name, in characters: the GDSII
+/// structure-name limit. A caller that needs the whole budget for something
+/// else passes [`GdsWriteOptions::max_name_length`].
+pub const DEFAULT_NAME_LENGTH: usize = 32;
+
+/// A shortened name keeps an underscore and eight hex digits of a hash.
+const NAME_HASH_LENGTH: usize = 9;
+
 /// Handling for distinct structures with the same requested export name.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NameCollision {
@@ -61,8 +69,12 @@ pub struct GdsWriteOptions {
     /// default. A cell with no settings keeps its name.
     ///
     pub parameterized_names: bool,
-    /// Restrict structure names to ASCII letters, digits and underscores,
-    /// shortening with a hash when necessary. At least 10 when specified.
+    /// The cap on a structure name, in characters; at least 10 when specified.
+    /// `None` (the default) leaves a cell that keeps its own name alone and
+    /// bounds a **generated** name, the `<project>.<leaf>_<P><value>…` one, at
+    /// [`DEFAULT_NAME_LENGTH`]. When set, it also restricts every structure
+    /// name to ASCII letters, digits and underscores, shortening with a hash
+    /// when necessary.
     pub max_name_length: Option<usize>,
     /// Resolve conflicts after spelling, sanitizing and shortening.
     pub on_name_collision: NameCollision,
@@ -120,22 +132,41 @@ fn param_label(name: &str) -> String {
 }
 
 /// gdsfactory's `clean_name`: the characters its map replaces, dropped or
-/// rewritten, so a value is representable in a cell name.
+/// rewritten, so a value is representable in a cell name. A character it has no
+/// rule for is dropped: the result is ASCII letters, digits and underscores.
 fn clean_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for ch in name.chars() {
         match ch {
-            '=' | '(' | ')' | '[' | ']' | '<' | '>' => {}
-            // Any whitespace, including a newline from a text parameter, is a
-            // separator: a cell name cannot carry one.
-            ',' | ':' => out.push('_'),
+            // A separator: a cell name cannot carry whitespace, and a comma or
+            // colon reads as one in a parameter list.
+            ',' | ':' | '#' | '%' | '*' | '/' | '@' => out.push('_'),
             _ if ch.is_whitespace() => out.push('_'),
             '-' => out.push('m'),
             '.' => out.push('p'),
-            _ => out.push(ch),
+            // Dropped, as gdsfactory's map drops them: punctuation that carries
+            // no meaning in a name.
+            '!' | '?' | '(' | ')' | '=' | '[' | ']' | '{' | '}' | '$' => {}
+            _ if ch.is_ascii_alphanumeric() || ch == '_' => out.push(ch),
+            _ => {}
         }
     }
     out
+}
+
+/// A definition name without the `@<16 hex>` code fingerprints a fingerprinted
+/// callback carries. The fingerprint is the store's identity for the callback
+/// — kept by the store key, and by the parameter the name spells — not
+/// something a structure name has to spell.
+fn without_fingerprint(name: &str) -> &str {
+    let mut name = name;
+    while let Some((head, tail)) = name.rsplit_once('@') {
+        if tail.len() != 16 || !tail.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            break;
+        }
+        name = head;
+    }
+    name
 }
 
 /// gdsfactory's `clean_value` for one [`ParamValue`].
@@ -150,8 +181,9 @@ fn value_label(value: &ParamValue) -> String {
                 "False".to_owned()
             }
         }
-        ParamValue::Int(value) => value.to_string(),
-        ParamValue::Float(value) => clean_float(*value),
+        // A negative number carries a minus, which a structure name spells `m`.
+        ParamValue::Int(value) => clean_name(&value.to_string()),
+        ParamValue::Float(value) => clean_name(&clean_float(*value)),
         ParamValue::Str(value) => clean_name(value),
         ParamValue::Sequence(values) => {
             values.iter().map(value_label).collect::<Vec<_>>().join("_")
@@ -159,12 +191,11 @@ fn value_label(value: &ParamValue) -> String {
         // A mapping reads as its **keys**, in key order: that is what the
         // name had before a dict was recorded as one (it recorded as a sequence
         // of its keys), and it is what gdsfactory's recorded names spell.
-        ParamValue::Map(map) => map.keys().cloned().collect::<Vec<_>>().join("_"),
+        ParamValue::Map(map) => clean_name(&map.keys().cloned().collect::<Vec<_>>().join("_")),
         // gdsfactory uses the referenced object's name; gdsfactory10 spells the
-        // definition's leaf.
-        //
+        // definition's leaf, without the code fingerprint that made it.
         ParamValue::Cell(reference) | ParamValue::CrossSection(reference) => {
-            clean_name(leaf(&reference.definition))
+            clean_name(without_fingerprint(leaf(&reference.definition)))
         }
     }
 }
@@ -192,8 +223,20 @@ fn python_float(value: f64) -> String {
 /// `<project>.<leaf>_<P><value>…`, in signature order (`order`), falling back
 /// to the settings' sorted order when the schema is unknown.
 ///
-/// With `project = None` this is also the component's **in-memory name**:
-/// one spelling, so `.name` and the exported name agree.
+/// With `project = None` this is also the component's **in-memory name**, at
+/// the default budget: `.name` and the exported name are then one spelling. A
+/// caller that passes `max_name_length` asks for the exported spelling only —
+/// the in-memory name keeps [`DEFAULT_NAME_LENGTH`].
+///
+/// A name this function makes is a **structure name**: every part of it is
+/// encoded through [`clean_name`], so no `-`, `@`, `.` or other punctuation a
+/// parameter happens to carry reaches a structure name (a minus reads `m`, a
+/// dot `p`), and the `@<16 hex>` fingerprint of a fingerprinted callback is
+/// dropped from its leaf. `max_name_length` caps the result, the default being
+/// [`DEFAULT_NAME_LENGTH`]; a name over it keeps a prefix and an eight-hex
+/// digest of the whole name, so two calls that share a prefix do not collide.
+/// The project prefix keeps its separating dot, and is dropped when it would
+/// leave no room for the name itself.
 ///
 #[must_use]
 pub fn parameterized_name(
@@ -201,6 +244,7 @@ pub fn parameterized_name(
     params: &Params,
     order: &[String],
     project: Option<&str>,
+    max_name_length: Option<usize>,
 ) -> String {
     if factory == crate::definition::BUILTIN_IMPORT_CELL {
         if let Some(ParamValue::Str(name)) = params.get("name") {
@@ -208,11 +252,8 @@ pub fn parameterized_name(
         }
     }
     let mut name = String::new();
-    if let Some(project) = project.filter(|project| !project.is_empty()) {
-        name.push_str(project);
-        name.push('.');
-    }
-    name.push_str(&clean_name(leaf(factory)));
+    let leaf = clean_name(without_fingerprint(leaf(factory)));
+    name.push_str(if leaf.is_empty() { "_" } else { &leaf });
     let declared: Vec<&str> = if order.is_empty() {
         params.iter().map(|(key, _)| key).collect()
     } else {
@@ -226,7 +267,39 @@ pub fn parameterized_name(
         name.push_str(&param_label(key));
         name.push_str(&value_label(value));
     }
-    name
+    let limit = max_name_length.unwrap_or(DEFAULT_NAME_LENGTH);
+    let Some(project) = project.filter(|project| !project.is_empty()) else {
+        return shortened(&name, limit);
+    };
+    // `<project>.<name>`, unless the project would leave no room for the name.
+    let prefix = format!("{project}.");
+    if prefix.chars().count() + NAME_HASH_LENGTH >= limit {
+        return shortened(&name, limit);
+    }
+    let room = limit - prefix.chars().count();
+    format!("{prefix}{}", shortened(&name, room))
+}
+
+/// `name` cut to at most `limit` characters, keeping a prefix and eight hex
+/// digits of the whole name's FNV-1a hash; unchanged when it already fits.
+fn shortened(name: &str, limit: usize) -> String {
+    if name.chars().count() <= limit {
+        return name.to_owned();
+    }
+    let keep = limit.saturating_sub(NAME_HASH_LENGTH);
+    let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
+    format!("{}_{hash:08x}", truncated(name, keep))
+}
+
+/// The longest prefix of `name` that fits `limit` characters, on a character
+/// boundary: a generated name is ASCII by then, but a project prefix (and so a
+/// collision suffix on it) is only whoever wrote it.
+fn truncated(name: &str, limit: usize) -> &str {
+    let mut keep = limit;
+    while !name.is_char_boundary(keep) {
+        keep -= 1;
+    }
+    &name[..keep]
 }
 
 /// A library and options with parameterized names applied.
@@ -238,8 +311,9 @@ pub(crate) struct Renamed<'a> {
 
 /// Renames the cells a parameterized export renames: `<factory>$<key>` cells
 /// with settings, to `<project>.<leaf>_<P><value>…`, resolving clashes with a
-/// zero-indexed `$i` (every clashing parameterized cell is indexed; none keeps
-/// the bare name). References and settings keys follow the cells.
+/// zero-indexed `_<i>` inside the cap (every clashing parameterized cell is
+/// indexed; none keeps the bare name). References and settings keys follow the
+/// cells.
 pub(crate) fn rename_for_export<'a>(
     library: &'a Library,
     options: &'a GdsWriteOptions,
@@ -256,11 +330,18 @@ pub(crate) fn rename_for_export<'a>(
         });
     }
     // The base name of every cell: the parameterized one for a renameable cell,
-    // else the cell's own name (so a kept cell can clash with a base).
-    let mut bases: BTreeMap<String, String> = BTreeMap::new();
+    // else the cell's own name (so a kept cell can clash with a base). The flag
+    // says the base is **generated**, which a collision suffix must keep inside
+    // the name's set and length.
+    let mut bases: BTreeMap<String, (String, bool)> = BTreeMap::new();
     let mut all: BTreeMap<String, String> = BTreeMap::new();
     for cell in library.cells() {
-        let base = parse_cell_name(&cell.name).and_then(|(factory, _)| {
+        let parsed = parse_cell_name(&cell.name);
+        // An imported cell keeps its original structure name; its base is a
+        // *kept* name, so its collision suffix stays the literal `$<index>`.
+        let generated =
+            parsed.is_some_and(|(factory, _)| factory != crate::definition::BUILTIN_IMPORT_CELL);
+        let base = parsed.and_then(|(factory, _)| {
             if !options.parameterized_names {
                 return None;
             }
@@ -274,6 +355,7 @@ pub(crate) fn rename_for_export<'a>(
                 params,
                 order,
                 options.project.as_deref(),
+                options.max_name_length,
             ))
         });
         let mut requested = base.as_deref().unwrap_or(&cell.name).to_owned();
@@ -281,7 +363,7 @@ pub(crate) fn rename_for_export<'a>(
             requested = bounded_name(&requested, limit);
         }
         if base.is_some() || requested != cell.name {
-            bases.insert(cell.name.clone(), requested.clone());
+            bases.insert(cell.name.clone(), (requested.clone(), generated));
         }
         all.insert(cell.name.clone(), requested);
     }
@@ -297,7 +379,7 @@ pub(crate) fn rename_for_export<'a>(
         *counts.entry(base.as_str()).or_default() += 1;
     }
     let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (old, base) in &bases {
+    for (old, (base, _)) in &bases {
         groups.entry(base.as_str()).or_default().push(old.as_str());
     }
     let mut rename: BTreeMap<String, String> = BTreeMap::new();
@@ -315,13 +397,20 @@ pub(crate) fn rename_for_export<'a>(
             let mut index = 0_u64;
             // Group members follow the sorted internal names in `bases`.
             for old in olds {
+                // A **generated** base keeps its prompt: `[A-Za-z0-9_]{1,32}`,
+                // so its collision suffix is `_<index>` inside the cap, never a
+                // `$` that would also make the name longer. A cell that keeps
+                // its own name keeps the literal `$<index>` spelling its name
+                // already uses (a `max_name_length` folds both into the cap).
+                let generated = bases.get(old).is_some_and(|(_, generated)| *generated);
                 loop {
-                    let candidate = if let Some(limit) = options.max_name_length {
+                    let candidate = if generated || options.max_name_length.is_some() {
+                        let limit = options.max_name_length.unwrap_or(DEFAULT_NAME_LENGTH);
                         let suffix = format!("_{index}");
                         let room = limit
                             .checked_sub(suffix.len())
                             .ok_or_else(|| format!("no available suffix for {base:?}"))?;
-                        format!("{}{suffix}", &base[..room.min(base.len())])
+                        format!("{}{suffix}", truncated(base, room))
                     } else {
                         format!("{base}${index}")
                     };
@@ -358,10 +447,11 @@ pub(crate) fn rename_for_export<'a>(
     }
     let library = rebuild_library(library, cells);
     let mut options = options.clone();
+    let renamed = |name: &str| rename.get(name).cloned().unwrap_or_else(|| name.to_owned());
     options.settings = options
         .settings
         .into_iter()
-        .map(|(name, params)| (rename.get(&name).cloned().unwrap_or(name), params))
+        .map(|(name, params)| (renamed(&name), params))
         .collect();
     Ok(Renamed {
         library: Cow::Owned(library),
@@ -381,12 +471,7 @@ fn bounded_name(name: &str, limit: usize) -> String {
     if cleaned.is_empty() {
         cleaned.push('_');
     }
-    if cleaned.len() > limit {
-        let hash = crate::definition::fnv1a(name.as_bytes()) & 0xffff_ffff;
-        cleaned.truncate(limit - 9);
-        cleaned.push_str(&format!("_{hash:08x}"));
-    }
-    cleaned
+    shortened(&cleaned, limit)
 }
 
 /// Rebuilds a library from renamed cells, preserving the library's own fields.
@@ -910,6 +995,113 @@ mod naming_tests {
     }
 
     #[test]
+    fn an_unsafe_character_never_reaches_a_generated_name() {
+        // A minus from a negative setting, and the `@<16 hex>` code fingerprint
+        // of a fingerprinted callback, used to land in the structure name.
+        let name = parameterized_name(
+            "gdsfactory.components.tapers.taper_adiabatic.neff_w_stub@c016aa91e919a413",
+            &params(&[
+                ("length", ParamValue::Int(-100)),
+                ("width", ParamValue::Float(-0.5)),
+                ("variant", ParamValue::Str("a-b@c.d".to_owned())),
+                (
+                    "port_orientations",
+                    ParamValue::Sequence(vec![
+                        ParamValue::Int(180),
+                        ParamValue::Int(90),
+                        ParamValue::Int(0),
+                        ParamValue::Int(-90),
+                    ]),
+                ),
+            ]),
+            &[
+                "length".to_owned(),
+                "port_orientations".to_owned(),
+                "variant".to_owned(),
+                "width".to_owned(),
+            ],
+            None,
+            Some(200),
+        );
+        assert!(
+            name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+            "{name}"
+        );
+        assert_eq!(
+            name, "neff_w_stub_Lm100_PO180_90_0_m90_Vamb_cpd_Wm0p5",
+            "{name}"
+        );
+    }
+
+    #[test]
+    fn a_generated_name_is_capped_at_the_structure_name_limit() {
+        let long = ParamValue::Str("x".repeat(300));
+        let name = parameterized_name(
+            "die_frame_phix",
+            &params(&[("size", long)]),
+            &[],
+            None,
+            None,
+        );
+        assert_eq!(name.chars().count(), DEFAULT_NAME_LENGTH, "{name}");
+        assert!(
+            name.starts_with("die_frame_phix_S"),
+            "a shortened name keeps a readable prefix: {name}"
+        );
+        // A caller with a budget of its own gets it, and a plain cell keeps its
+        // own name unless the caller asks for the shortening.
+        let wide = parameterized_name(
+            "die_frame_phix",
+            &params(&[("size", ParamValue::Str("x".repeat(300)))]),
+            &[],
+            None,
+            Some(64),
+        );
+        assert_eq!(wide.chars().count(), 64, "{wide}");
+    }
+
+    #[test]
+    fn names_that_share_a_truncated_prefix_stay_distinct() {
+        let named = |tail: &str| {
+            parameterized_name(
+                "factory",
+                &params(&[(
+                    "detail",
+                    ParamValue::Str(format!("{}{tail}", "x".repeat(60))),
+                )]),
+                &[],
+                None,
+                None,
+            )
+        };
+        let (a, b) = (named("a"), named("b"));
+        assert_eq!(a.len(), DEFAULT_NAME_LENGTH, "{a}");
+        assert_eq!(b.len(), DEFAULT_NAME_LENGTH, "{b}");
+        assert_ne!(a, b, "the digest tells two parameter sets apart");
+    }
+
+    #[test]
+    fn a_project_prefix_keeps_its_dot_and_yields_when_it_cannot_fit() {
+        let short = parameterized_name(
+            "straight",
+            &params(&[("length", ParamValue::Float(10.0))]),
+            &[],
+            Some("demo"),
+            None,
+        );
+        assert_eq!(short, "demo.straight_L10");
+        let crowded = parameterized_name(
+            "straight",
+            &params(&[("length", ParamValue::Float(10.0))]),
+            &[],
+            Some("a_project_name_that_has_no_room_to_pref_ix"),
+            None,
+        );
+        assert!(crowded.chars().count() <= DEFAULT_NAME_LENGTH, "{crowded}");
+        assert!(!crowded.contains('.'), "{crowded}");
+    }
+
+    #[test]
     fn a_realization_gets_a_parameterized_name() {
         let cells = vec![
             cell(0, "demo.waveguides.straight.straight$00000000000000aa"),
@@ -978,10 +1170,10 @@ mod naming_tests {
         }
         let names = written_names(&library(cells), &options);
         assert!(
-            names.contains(&"demo.straight_L10$0".to_owned()),
+            names.contains(&"demo.straight_L10_0".to_owned()),
             "{names:?}"
         );
-        assert!(names.contains(&"demo.straight_L10$1".to_owned()));
+        assert!(names.contains(&"demo.straight_L10_1".to_owned()));
         assert!(!names.contains(&"demo.straight_L10".to_owned()));
         // The cell without settings keeps its content-addressed name.
         assert!(names.contains(&"c.other$0000000000000003".to_owned()));
@@ -1000,8 +1192,43 @@ mod naming_tests {
         }
         assert_eq!(
             written_names(&library(cells), &options),
-            ["demo.track$0", "demo.track$1", "demo.track$2"]
+            ["demo.track$0", "demo.track_0", "demo.track_1"]
         );
+    }
+
+    #[test]
+    fn a_generated_collision_is_still_a_structure_name() {
+        // Two factories with the same leaf, one parameter set: the names
+        // collide, and both must stay inside the cap and the set the name
+        // promises — a `$<index>` would break both.
+        let cells = vec![
+            cell(0, "demo.pdk.straight$0000000000000001"),
+            cell(1, "demo.gf.straight$0000000000000002"),
+        ];
+        let mut options = GdsWriteOptions::default();
+        let long = "x".repeat(300);
+        for name in [
+            "demo.pdk.straight$0000000000000001",
+            "demo.gf.straight$0000000000000002",
+        ] {
+            options.settings.insert(
+                name.to_owned(),
+                params(&[("detail", ParamValue::Str(long.clone()))]),
+            );
+            options
+                .param_order
+                .insert(name.to_owned(), vec!["detail".to_owned()]);
+        }
+        let names = written_names(&library(cells), &options);
+        assert_eq!(names.len(), 2, "{names:?}");
+        for name in &names {
+            assert!(
+                name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+                "{name}"
+            );
+            assert!(name.chars().count() <= DEFAULT_NAME_LENGTH, "{name}");
+        }
+        assert_ne!(names[0], names[1], "{names:?}");
     }
 
     #[test]
