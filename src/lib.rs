@@ -1237,12 +1237,29 @@ impl Component {
     /// Fill gaps between facing edges strictly closer than `min_space`
     /// (microns). Check the snapped result before replacing any geometry.
     ///
-    #[pyo3(signature = (layer, min_space, recursive = false))]
+    /// `size_bias` and `smooth_factor` are gdsfactory9's knobs and are accepted
+    /// and validated, with no effect: they shaped a repair built from
+    /// violation edges. This one fills the span between the facing pair
+    /// exactly, so the fill already meets the material squarely (a bias of the
+    /// fix region would only re-size geometry the repair did not create) and
+    /// every pass is snapped to the database grid, which is as far as
+    /// gdsfactory9's one-database-unit smoothing ever reached. Passing them
+    /// keeps a gdsfactory9 call working instead of raising.
+    ///
+    /// `recursive` reads through the placements, as gdsfactory9 did by default.
+    /// The repair is then **added** to this component's own layer: a placed
+    /// child, and every later user of it, is left untouched, and no child
+    /// geometry is copied into this cell. A repair that changes nothing writes
+    /// nothing. Without it, only the component's own shapes are read, so a gap
+    /// that exists only inside a placed child stays open.
+    #[pyo3(signature = (layer, min_space, size_bias = 0.0, smooth_factor = 0.05, recursive = true))]
     fn fix_spacing(
         &mut self,
         py: Python<'_>,
         layer: &Bound<'_, PyAny>,
         min_space: f64,
+        size_bias: f64,
+        smooth_factor: f64,
         recursive: bool,
     ) -> PyResult<()> {
         self.require_editable()?;
@@ -1252,15 +1269,35 @@ impl Component {
                 "min_space must be finite and non-negative",
             ));
         }
+        if !size_bias.is_finite() {
+            return Err(PyValueError::new_err("size_bias must be finite"));
+        }
+        if !smooth_factor.is_finite() || smooth_factor < 0.0 {
+            return Err(PyValueError::new_err(
+                "smooth_factor must be finite and non-negative",
+            ));
+        }
         let rings = region_rings(py, self, key, recursive)?;
         let repaired = gdsf_sdk::gdsf_types::boolean::fix_spacing(
             &rings,
             (min_space * self.inner.units().dbu_per_um()).round(),
         )
         .map_err(PyValueError::new_err)?;
-        if recursive || repaired != rings {
-            self.inner.replace_region(key, repaired);
+        if repaired == rings {
+            return Ok(());
         }
+        let written = if recursive {
+            // Add only what the repair adds: the region read through the
+            // placements is not this cell's geometry, so writing it back would
+            // flatten a child's shapes into this cell.
+            let added =
+                gdsf_sdk::boolean::combine_polygons(&repaired, &rings, gdsf_sdk::boolean::Op::Not);
+            let local = gdsf_sdk::boolean::polygons_on(&self.inner, key);
+            gdsf_sdk::boolean::combine_polygons(&local, &added, gdsf_sdk::boolean::Op::Or)
+        } else {
+            repaired
+        };
+        self.inner.replace_region(key, written);
         Ok(())
     }
 

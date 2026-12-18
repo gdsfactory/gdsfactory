@@ -288,7 +288,8 @@ converts microns to database units and back, and holds no geometry logic:
   long miter; default 2 keeps right angles square and clips acute tips.
   Both preserve labels. Intersections and grid snapping may differ from
   gdsfactory's KLayout region by slivers. `fix_width(layer, min_width)` and
-  `fix_spacing(layer, min_space)` repair narrow features and gaps.
+  `fix_spacing(layer, min_space, size_bias=0.0, smooth_factor=0.05,
+  recursive=True)` repair narrow features and gaps.
   The minimum is a length in microns. `trim(left, bottom,
   right, top, flatten=False)` clips **every** layer to the box.
   `fill(fill_cell, fill_layers, exclude_layers, ...)` tiles `fill_cell` as
@@ -304,8 +305,18 @@ converts microns to database units and back, and holds no geometry logic:
 - `fix_spacing` fills only opposing edge spans closer than the grid-rounded
   minimum. It checks the snapped result and fails before mutation if the
   minimum is invalid or the repair stalls. A local no-op leaves the source
-  elements intact. Recursive repair writes to the parent, not the children.
-  It is a geometric repair, not a foundry rule deck.
+  elements intact. It reads through the placements by default, as gdsfactory9
+  did, and writes **only what the repair adds** to the component's own layer:
+  a placed child, and every later user of it, is untouched, and no child
+  geometry is copied into the parent. `recursive=False` reads the component's
+  own shapes only, so a gap inside a placed child stays open.
+  `size_bias` and `smooth_factor` are gdsfactory9's knobs: both are accepted
+  and validated, and neither changes the result. They shaped a repair built
+  from violation edges; this one fills the span between the facing pair
+  exactly, so a bias of the fix region has nothing to resize, and every pass
+  is already snapped to the database grid, which is as far as gdsfactory9's
+  one-database-unit smoothing reached. It is a geometric repair, not a foundry
+  rule deck.
 - A layer is a 2-tuple, wherever the SDK takes one (these methods,
   a `CrossSection`'s bands, `rect`) or returns one (`bands()`). gdsfactory's
   **bare layer number** is accepted as `(number, 0)`, so a gdsfactory caller
