@@ -56,3 +56,4 @@ benchmarks/
 # The pinned Emscripten toolchain the Pyodide wheel build provisions
 # (scripts/emsdk.sh).
 /.emsdk/
+logs/
