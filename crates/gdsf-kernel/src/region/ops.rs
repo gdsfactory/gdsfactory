@@ -298,6 +298,16 @@ fn snap_coordinate(value: Scalar, grid: Scalar) -> Scalar {
     snapped as Scalar
 }
 
+fn kla_area(polygon: &Polygon) -> i128 {
+    let outer = (polygon.outer.signed_area2().unsigned_abs() / 2) as i128;
+    let holes: i128 = polygon
+        .holes
+        .iter()
+        .map(|hole| (hole.signed_area2().unsigned_abs() / 2) as i128)
+        .sum();
+    outer - holes
+}
+
 impl Region {
     /// Test-only/helper hook used by selection constructors.
     pub(crate) fn merged_state_reset(&mut self, state: bool) {
@@ -488,29 +498,27 @@ impl Region {
 
     /// Filter by exact area.
     pub fn with_area(&self, area: i128) -> Region {
-        // KLayout's integer area floors half-integer polygon areas, so an
-        // area equality matches the floored value (`area2 / 2`).
-        self.with_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 / 2 == area)
+        self.with_property(|polygon| kla_area(polygon) == area)
     }
 
     /// Filter by area range: `min <= area < max`, `None` for an open bound.
     pub fn with_area_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
         self.with_property(|polygon| {
-            let area2 = polygon.signed_area2().unsigned_abs() as i128;
-            min.map_or(true, |m| area2 >= m * 2) && max.map_or(true, |m| area2 < m * 2)
+            let area = kla_area(polygon);
+            min.map_or(true, |m| area >= m) && max.map_or(true, |m| area < m)
         })
     }
 
     /// Exact-area split: `(matching, non_matching)`.
     pub fn split_with_area(&self, area: i128) -> (Region, Region) {
-        self.split_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 / 2 == area)
+        self.split_property(|polygon| kla_area(polygon) == area)
     }
 
     /// Area-range split.
     pub fn split_with_area_range(&self, min: Option<i128>, max: Option<i128>) -> (Region, Region) {
         self.split_property(|polygon| {
-            let area2 = polygon.signed_area2().unsigned_abs() as i128;
-            min.map_or(true, |m| area2 >= m * 2) && max.map_or(true, |m| area2 < m * 2)
+            let area = kla_area(polygon);
+            min.map_or(true, |m| area >= m) && max.map_or(true, |m| area < m)
         })
     }
 

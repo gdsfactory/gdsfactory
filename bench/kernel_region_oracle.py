@@ -511,6 +511,13 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Hole-aware integer area equality.
+    for args in ((96, False), (95, False), (95, 97, False), (95, 96, False)):
+        kp = db.Region(donut_kl).with_area(*args)
+        mp = K.Region([donut_my]).with_area(*args)
+        if kp.count() != mp.count():
+            mismatches.append((f"with_area_donut_{args}", (kp.count(), mp.count())))
+
     # Snap negative-half rounding and scale-and-snap semantics.
     snap_kl = db.Region(db.Box(-3, -1, 10, 5))
     snap_my = K.Region([K.Polygon([(-3, -1), (10, -1), (10, 5), (-3, 5)])])

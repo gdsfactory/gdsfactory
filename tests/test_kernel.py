@@ -251,6 +251,9 @@ def test_integer_area_perimeter_length_and_distance() -> None:
     )
     assert donut.area() == 96
     assert donut.perimeter() == 50
+    donut_region = kernel.Region([donut])
+    assert donut_region.with_area(96, False).count() == 1
+    assert donut_region.with_area(95, False).count() == 0
     clipped = kernel.Region([kernel.Polygon([(0, 0), (2, 0), (0, 1)])])
     assert clipped.area(kernel.Bbox((0, 0), (1, 1))) == 0
     assert clipped.perimeter(kernel.Bbox((0, 0), (1, 1))) == 3
