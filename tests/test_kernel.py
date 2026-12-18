@@ -255,6 +255,12 @@ def test_integer_area_perimeter_length_and_distance() -> None:
     )
     assert donut.area() == 96
     assert donut.perimeter() == 50
+    angled_donut = kernel.Polygon(
+        [(0, 0), (61, 0), (0, 21)], [[(5, 5), (14, 5), (5, 14)]]
+    )
+    assert angled_donut.area() == 600
+    assert angled_donut.perimeter() == 178
+    assert kernel.Region([angled_donut]).with_perimeter(178, False).count() == 1
     donut_region = kernel.Region([donut])
     assert donut_region.with_area(96, False).count() == 1
     assert donut_region.with_area(95, False).count() == 0

@@ -308,6 +308,16 @@ fn kla_area(polygon: &Polygon) -> i128 {
     outer - holes
 }
 
+fn kla_perimeter(polygon: &Polygon) -> i128 {
+    let outer = polygon.outer.perimeter().round() as i128;
+    let holes: i128 = polygon
+        .holes
+        .iter()
+        .map(|hole| hole.perimeter().round() as i128)
+        .sum();
+    outer + holes
+}
+
 impl Region {
     /// Test-only/helper hook used by selection constructors.
     pub(crate) fn merged_state_reset(&mut self, state: bool) {
@@ -524,20 +534,20 @@ impl Region {
 
     /// Filter by perimeter (rounded to an integer, as KLayout reports it).
     pub fn with_perimeter(&self, perimeter: i128) -> Region {
-        self.with_property(|polygon| polygon.perimeter().round() as i128 == perimeter)
+        self.with_property(|polygon| kla_perimeter(polygon) == perimeter)
     }
 
     /// Perimeter range split.
     pub fn with_perimeter_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
         self.with_property(|polygon| {
-            let p = polygon.perimeter().round() as i128;
+            let p = kla_perimeter(polygon);
             min.map_or(true, |m| p >= m) && max.map_or(true, |m| p < m)
         })
     }
 
     /// Exact-perimeter split.
     pub fn split_with_perimeter(&self, perimeter: i128) -> (Region, Region) {
-        self.split_property(|polygon| polygon.perimeter().round() as i128 == perimeter)
+        self.split_property(|polygon| kla_perimeter(polygon) == perimeter)
     }
 
     /// Perimeter-range split.

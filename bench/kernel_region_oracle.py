@@ -511,6 +511,33 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Per-contour rounded perimeter with a fractional diagonal hole.
+    angled_donut_kl = db.Polygon([db.Point(0, 0), db.Point(61, 0), db.Point(0, 21)])
+    angled_donut_kl.insert_hole([db.Point(5, 5), db.Point(14, 5), db.Point(5, 14)])
+    angled_donut_my = K.Polygon(
+        [(0, 0), (61, 0), (0, 21)], [[(5, 5), (14, 5), (5, 14)]]
+    )
+    if (angled_donut_kl.area(), angled_donut_kl.perimeter()) != (
+        angled_donut_my.area(),
+        angled_donut_my.perimeter(),
+    ):
+        mismatches.append(
+            (
+                "angled_donut_area_perimeter",
+                (
+                    angled_donut_kl.area(),
+                    angled_donut_my.area(),
+                    angled_donut_kl.perimeter(),
+                    angled_donut_my.perimeter(),
+                ),
+            )
+        )
+    if (
+        db.Region(angled_donut_kl).with_perimeter(178, False).count()
+        != K.Region([angled_donut_my]).with_perimeter(178, False).count()
+    ):
+        mismatches.append(("angled_donut_with_perimeter", 0))
+
     # Hole-aware integer area equality.
     for args in ((96, False), (95, False), (95, 97, False), (95, 96, False)):
         kp = db.Region(donut_kl).with_area(*args)

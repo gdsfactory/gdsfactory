@@ -1443,7 +1443,15 @@ fn klayout_polygon_area(polygon: &ModelPolygon) -> i128 {
 }
 
 fn klayout_polygon_perimeter(polygon: &ModelPolygon) -> i128 {
-    klayout_integer(polygon.perimeter())
+    // KLayout rounds the outer and each hole perimeter independently before
+    // summing.
+    let outer = klayout_integer(polygon.outer.perimeter());
+    let holes: i128 = polygon
+        .holes
+        .iter()
+        .map(|hole| klayout_integer(hole.perimeter()))
+        .sum();
+    outer + holes
 }
 
 fn klayout_effective_polygons(region: &ModelRegion) -> &[ModelPolygon] {
