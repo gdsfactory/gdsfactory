@@ -86,3 +86,94 @@ def test_invalid_spacing_leaves_layer_intact(invalid: float) -> None:
     with pytest.raises(ValueError, match="min_space"):
         c.fix_spacing(LAYER, min_space=invalid)
     assert c.area(layer=LAYER) == 6
+
+
+def _ring_area(points: list[tuple[float, float]]) -> float:
+    pairs = zip(points, points[1:])
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in pairs)) / 2
+
+
+def test_size_bias_is_accepted_and_leaves_the_span_fill_alone() -> None:
+    # gdsfactory9 closed the repair region by this bias. A span fill already
+    # meets the material squarely, so the knob has nothing to resize: half the
+    # minimum here must not bridge the legal 1 um gap, and the result is the
+    # one the default call gives.
+    plain = gf.Component()
+    for x in (0, 4, 20):
+        plain.add_rectangle(LAYER, x, 0, x + 3, 4)
+    plain.add_rectangle(LAYER, 23.05, 0, 26, 4)
+    plain.fix_spacing(LAYER, min_space=1)
+    biased = gf.Component()
+    for x in (0, 4, 20):
+        biased.add_rectangle(LAYER, x, 0, x + 3, 4)
+    biased.add_rectangle(LAYER, 23.05, 0, 26, 4)
+    biased.fix_spacing(LAYER, min_space=1, size_bias=0.5)
+    assert biased.get_polygons(layer=LAYER) == plain.get_polygons(layer=LAYER)
+    assert biased.area(layer=LAYER) == pytest.approx(12 + 12 + 24)
+    assert len(biased.get_polygons(layer=LAYER)) == 3, "the legal pair was bridged"
+
+
+def test_smooth_factor_is_accepted_and_the_repair_is_always_snapped() -> None:
+    # 9.x smoothed by at most one database unit, which is where every pass
+    # here already lands, so the knob is accepted and changes nothing.
+    c = gf.Component()
+    c.add_rectangle(LAYER, 0, 0, 3, 4)
+    c.add_rectangle(LAYER, 3.05, 0, 6, 4)
+    c.fix_spacing(LAYER, min_space=1)
+    snapped = c.get_polygons(layer=LAYER)
+    plain = gf.Component()
+    plain.add_rectangle(LAYER, 0, 0, 3, 4)
+    plain.add_rectangle(LAYER, 3.05, 0, 6, 4)
+    plain.fix_spacing(LAYER, min_space=1, smooth_factor=0)
+    assert plain.get_polygons(layer=LAYER) == snapped
+    plain.fix_spacing(LAYER, min_space=1, size_bias=0.0, smooth_factor=0.05)
+    assert plain.get_polygons(layer=LAYER) == snapped
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"size_bias": float("nan")},
+        {"size_bias": float("inf")},
+        {"smooth_factor": -0.1},
+        {"smooth_factor": float("nan")},
+    ],
+)
+def test_invalid_bias_and_smoothing_leave_the_layer_intact(settings: dict) -> None:
+    c = gf.Component()
+    c.add_rectangle(LAYER, 0, 0, 2, 3)
+    with pytest.raises(ValueError):
+        c.fix_spacing(LAYER, min_space=1, **settings)
+    assert c.area(layer=LAYER) == 6
+
+
+@gf.cell
+def _narrow_gap_child() -> gf.Component:
+    c = gf.Component()
+    c.add_rectangle(LAYER, 0, 0, 1, 1)
+    c.add_rectangle(LAYER, 1.05, 0, 2, 1)  # 0.05 gap
+    return c
+
+
+def test_nested_geometry_is_repaired_without_flattening_the_child() -> None:
+    child = _narrow_gap_child()
+    held = child.area(layer=LAYER)
+
+    parent = gf.Component()
+    parent << child
+    parent.fix_spacing(LAYER, min_space=0.1)
+    # The default reads through the placement: the gap closes and the child
+    # is not touched, so a second user of it still sees the violation.
+    assert parent.area(layer=LAYER) == pytest.approx(2)
+    assert child.area(layer=LAYER) == held
+    later = gf.Component()
+    later << child
+    assert later.area(layer=LAYER) == held
+    # Only the fill lands in the parent, not a flattened copy of the child.
+    assert sum(_ring_area(p) for p in parent.polygons(LAYER)) == pytest.approx(0.05)
+
+    own = gf.Component()
+    own << child
+    own.fix_spacing(LAYER, min_space=0.1, recursive=False)
+    assert not own.polygons(LAYER), "the own-shapes read stops at this cell"
+    assert own.area(layer=LAYER) == held

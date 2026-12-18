@@ -110,7 +110,12 @@ narrow.bbox(), wide.bbox()
 
 `fix_spacing` fills the facing edge spans strictly closer than the
 minimum, then checks the snapped result. It is not a general DRC check.
-A repair that cannot converge raises before writing the layer.
+A repair that cannot converge raises before writing the layer. It reads
+through the placements, as gdsfactory9 did, and adds only what the repair
+brings to the component's own layer, so a placed child stays untouched.
+`size_bias` and `smooth_factor` are gdsfactory9's knobs: a span fill has
+nothing to bias, and every pass is already snapped to the grid, so both are
+accepted and change nothing.
 
 ## Corner modes
 

@@ -5611,8 +5611,8 @@ def test_add_port_accepts_a_cross_section_dict_spec() -> None:
 
 
 def test_a_recursive_region_op_reads_through_but_leaves_the_child_alone() -> None:
-    """`recursive=True` reads a child's region and writes the result into the
-    parent; the child is never touched.
+    """`fix_spacing` reads a child's region and writes what the repair adds into
+    the parent; the child is never touched and nothing is copied out of it.
 
     gdsfactory's own read resolves through references *and* strips them
     (`remove_layers` recurses by default), so a shared cell is emptied in place
@@ -5628,17 +5628,34 @@ def test_a_recursive_region_op_reads_through_but_leaves_the_child_alone() -> Non
 
     parent = gf.Component()
     parent << child
-    parent.fix_spacing(layer=layer, min_space=1.0, recursive=True)
+    parent.fix_spacing(layer=layer, min_space=1.0)
     assert child.area(layer) == before, "the child was modified"
-    assert parent.polygons(layer), "the operated region did not land"
+    assert not parent.polygons(layer), "a legal layer is not rewritten"
     later = gf.Component()
     later << child
     assert later.area(layer) == before, "a later user sees a modified child"
 
+    @gf.cell
+    def narrow() -> gf.Component:
+        gap = gf.Component()
+        gap.add_rectangle(layer, 0, 0, 10, 1)
+        gap.add_rectangle(layer, 10.05, 0, 20, 1)
+        return gap
+
+    held = narrow().polygons(layer)
+    parent = gf.Component()
+    parent << narrow()
+    parent.fix_spacing(layer=layer, min_space=1.0)
+    assert narrow().polygons(layer) == held, "the child was modified"
+    # The fill lands on the parent; a flattened copy of the child does not.
+    assert len(parent.polygons(layer)) == 1
+    assert parent.area(layer) == pytest.approx(20.0)
+
     plain = gf.Component()
-    plain << child
-    plain.fix_spacing(layer=layer, min_space=1.0)
-    assert not plain.polygons(layer), "the default read is the component's own"
+    plain << narrow()
+    plain.fix_spacing(layer=layer, min_space=1.0, recursive=False)
+    assert not plain.polygons(layer), "the own-shapes read stops at this cell"
+    assert plain.area(layer) == pytest.approx(19.95), "the child still draws"
 
 
 def test_an_instances_ports_follow_its_parameters() -> None:
