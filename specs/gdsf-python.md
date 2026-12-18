@@ -1178,14 +1178,15 @@ alias of `metal3`.
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
 
-### `@validate` (Python)
+### Scalar validation (Python)
 
-`gf.validate` opts an ordinary Python function into scalar argument checks.
+`@gf.cell`, `@gf.xsection` and `@gf.materializer` check scalar parameters
+automatically. `@gf.validate` opts ordinary functions into the same checks.
 For example, `Annotated[float, "um", "0 < . <= 10"]` declares a finite input in
 micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
 of at least two. Each string is either a unit or a predicate, in any order.
 A unit alone is checked for validity at decoration but adds no runtime
-checks. If no parameter has a predicate, the original function is returned.
+checks. When no parameter has a predicate, `@gf.validate` returns the original function.
 Each parameter's string metadata is parsed once by
 [`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
 units and invalid defaults fail at decoration. Non-string metadata, including
@@ -1200,8 +1201,15 @@ also accepts integers, but neither accepts booleans. Integers outside
 ±2**53 are rejected rather than rounded by the floating-point engine.
 Type mismatches raise `TypeError`; invalid values raise `ValueError` naming
 the parameter before the function runs. Values already use the declared unit:
-no implicit rescaling, coercion or return validation occurs. The decorator
-preserves the signature and does not change existing factory decorators.
+validation does not rescale or coerce values, or check returns.
+
+Factories reuse their bound arguments and check them before numeric
+canonicalization and cache lookup. This prevents a cache hit from bypassing
+a constraint. Materializers check configuration parameters only, both when
+configuring and placing, not the component or spines. Non-scalar factory
+annotations are outside this mechanism. `@gf.model` is registration-only:
+it does not wrap numerical execution, which can involve arrays and tracers
+that cannot be converted to concrete Python scalars.
 
 ### `@cell` (Python)
 

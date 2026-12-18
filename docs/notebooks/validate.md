@@ -2,120 +2,109 @@
 
 *Generated from [`notebooks/validate.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/validate.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
 
-Use `@gf.validate` on ordinary Python functions to catch invalid arguments before their bodies run. The base type is still `float` or `int`. The strings inside `Annotated` describe the unit and the conditions a value must satisfy.
+Use `typing.Annotated` to declare a unit and the conditions a number must satisfy. **`@gf.xsection`, `@gf.cell` and `@gf.materializer` check these conditions automatically.** No second decorator is needed.
 
-Run these cells in order. Try changing a width, sample count or rotation, and compare the resulting error messages.
+We'll define a waveguide profile, draw a straight section, then route a span with the same profile. Run the cells in order.
 
 ```gdsf
 from typing import Annotated
 
 import gdsfactory as gf
-```
+from gdsfactory._materializers import place_extrude
 
-## 1. Bound a waveguide width
-
-Each string is either a unit or a predicate. Write `"um", "> 0"`, not `"um > 0"`. The unit alone describes the number without validating it. A dot stands for the current value, so `> 0` is shorthand for `. > 0`.
-
-Bare numbers are already in the declared unit. A unit declaration does **not** convert nanometres into micrometres.
-
-```gdsf
 Length = Annotated[float, "um"]
-PositiveLength = Annotated[Length, "> 0"]
 Width = Annotated[Length, "0.2 <= . <= 0.8"]
-
-
-@gf.validate
-def offset(x: Length) -> float:
-    return x
-
-
-assert offset(-2.0) == -2.0  # A length need not be positive.
-
-
-@gf.validate
-def strip_area(length: PositiveLength, width: Width = 0.5) -> float:
-    """Return the area in square micrometres."""
-    return length * width
-
-
-assert strip_area(10) == 5.0
-assert strip_area(length=10, width=0.2) == 2.0
-print(strip_area(10, width=0.45), "µm²")
+PositiveLength = Annotated[Length, "> 0"]
 ```
 
+Each string is either a unit or a predicate. Write `"um", "> 0"`, not `"um > 0"`. A unit alone describes a value without checking or converting it. A dot stands for the input, so `> 0` means `. > 0`. The unit can come before or after the predicates.
+
+## 1. Define a cross-section with `@gf.xsection`
+
+Our strip supports widths from 0.2 to 0.8 µm, including both endpoints. Bare values are already in micrometres.
+
 ```gdsf
+@gf.xsection
+def strip_profile(width: Width = 0.5) -> gf.CrossSection:
+    half = width / 2
+    return gf.CrossSection("strip_profile", [((1, 0), -half, half)], domain="optical")
+
+
+xs = strip_profile(width=0.45)
+assert xs.width == 0.45
+
 try:
-    strip_area(10, width=450)  # 450 µm, not 450 nm
+    strip_profile(width=450)  # 450 µm, not 450 nm
 except ValueError as error:
     print(error)
 else:
-    raise AssertionError("Expected the width check to fail")
+    raise AssertionError("Expected a width error")
 ```
 
-## 2. Combine independent checks
+## 2. Draw a straight with `@gf.cell`
 
-A reusable alias can carry more than one string. Every predicate must hold. This splitter needs an even number of outputs, and at least two. For the dimensionless power fraction we use a closed interval. The unit can come before or after the predicates.
+Reuse `Width` and require a positive length. Defaults are checked at decoration. Each call is checked before the cell cache is consulted, even if the body doesn't run.
+
+```gdsf
+@gf.cell
+def strip_section(length: PositiveLength = 10.0, width: Width = 0.5) -> gf.Component:
+    c = gf.Component()
+    gf.extrude(c, strip_profile(width), [(0, 0), (length, 0)], ports=("o1", "o2"))
+    return c
+
+
+straight = strip_section(length=20, width=0.45)
+print(straight.name)
+
+try:
+    strip_section(length=0)
+except ValueError as error:
+    print(error)
+else:
+    raise AssertionError("Expected a length error")
+```
+
+## 3. Configure a routing pass with `@gf.materializer`
+
+A partial pass can draw a batch of spines and return the rest for another pass. Here the batch size must be at least two **and** even. Both `.configure()` and direct placement check the configuration, not the component or the spines.
 
 ```gdsf
 EvenCount = Annotated[int, ">= 2", "% 2 == 0"]
-Fraction = Annotated[float, "0 <= . <= 1"]
 
 
-@gf.validate
-def power_per_output(
-    power: Annotated[float, "mW", ">= 0"],
-    outputs: EvenCount,
-    *,
-    efficiency: Fraction = 1.0,
-) -> float:
-    """Return the power per output in milliwatts."""
-    return power * efficiency / outputs
+@gf.materializer(domain="optical")
+def draw_batch(
+    c: gf.Component, spines: list[gf.Spine], batch_size: EvenCount = 2
+) -> list[gf.Spine]:
+    leftovers = place_extrude(c, spines[:batch_size])
+    return leftovers + spines[batch_size:]
 
 
-assert power_per_output(8, 4, efficiency=0.75) == 1.5
-for count in (0, 3, 4):
+route = gf.Component()
+spans = [gf.Spine([(0, y), (20, y)], xs, xs) for y in (0, 5, 10)]
+configured = draw_batch.configure(batch_size=2)
+remaining = configured.place(route, spans)
+assert len(remaining) == 1
+print(len(remaining), "span left for the next pass")
+
+for count in (0, 3):
     try:
-        print(count, "outputs:", power_per_output(8, count), "mW each")
+        draw_batch.configure(batch_size=count)
     except ValueError as error:
         print(error)
+    else:
+        raise AssertionError("Expected a batch size error")
 ```
 
-## 3. Restrict a rotation to right angles
+## Other functions
 
-Arithmetic predicates can use the dot explicitly or leave it out at the start. Remainder works well for integer-valued degrees. It is not a tolerance-based check for a decimal manufacturing grid.
+For an ordinary Python function, opt in with `@gf.validate`. It uses the same checks and passes the original numbers through. `@gf.model` only registers a model and does not impose scalar checks on numerical inputs such as arrays or JAX tracers.
 
 ```gdsf
 @gf.validate
-def quarter_turns(angle: Annotated[float, "deg", "% 90 == 0"]) -> int:
-    """Return a rotation as a number of quarter turns modulo four."""
-    return int(angle / 90) % 4
+def strip_area(length: PositiveLength, width: Width) -> float:
+    return length * width
 
 
-assert quarter_turns(-90) == 3
-for angle in (0, 45, 90, 360):
-    try:
-        print(angle, "degrees:", quarter_turns(angle), "quarter turns")
-    except ValueError as error:
-        print(error)
+assert strip_area(10, 0.45) == 4.5
 ```
-
-## 4. Catch bad defaults immediately
-
-The decorator parses the metadata and checks defaults when the function is defined. This example fails without ever calling the function.
-
-```gdsf
-try:
-
-    @gf.validate
-    def invalid_radius(radius: PositiveLength = 0.0) -> float:
-        return radius
-
-except ValueError as error:
-    print(error)
-else:
-    raise AssertionError("Expected decoration to reject the default")
-```
-
-## Scope
-
-String metadata on checked parameters is strict: an unknown unit or a malformed predicate is an error. Non-string metadata is ignored. Predicates require finite scalar arguments, not arrays or return values. Use ordinary Python inside the function for relationships between parameters, such as `inner_radius < outer_radius`. Existing factory decorators do not automatically enable these checks.

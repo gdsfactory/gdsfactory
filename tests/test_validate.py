@@ -84,6 +84,61 @@ def test_descriptive_units_and_order_independent_composition() -> None:
         gf.validate(mixed)
 
 
+def test_factories_validate_before_lookup_and_placement() -> None:
+    @gf.xsection
+    def profile(width: Width = 0.5) -> gf.CrossSection:
+        return gf.CrossSection(
+            "profile", [((1, 0), -width / 2, width / 2)], domain="optical"
+        )
+
+    @gf.cell
+    def tile(count: Annotated[int, ">= 2", "% 2 == 0"] = 2) -> gf.Component:
+        c = gf.Component()
+        c.add_polygon([(0, 0), (count, 0), (0, 1)], layer=(1, 0))
+        return c
+
+    @gf.materializer
+    def draw(
+        c: gf.Component, spines: list[gf.Spine], width: Width = 0.5
+    ) -> list[gf.Spine]:
+        return spines
+
+    assert profile(0.5).width == 0.5
+    assert tile().key == tile(2).key
+    with pytest.raises(ValueError, match="profile.width"):
+        profile(width=1.0)
+    with pytest.raises(ValueError, match="tile.count"):
+        tile(3)
+    # Even a call canonicalizing to the existing key must be checked.
+    with pytest.raises(TypeError, match="tile.count"):
+        tile(2.0)  # ty: ignore[invalid-argument-type]
+
+    c = gf.Component()
+    draw.configure(width=0.4)
+    assert draw(c, [], width=0.4) is c
+    with pytest.raises(ValueError, match="draw.width"):
+        draw.configure(width=0.9)
+    with pytest.raises(ValueError, match="draw.width"):
+        draw.place(c, [], width=0.9)
+    with pytest.raises(ValueError, match="draw.width"):
+        draw(c, [], width=0.9)
+
+
+def test_factory_defaults_fail_at_declaration() -> None:
+    with pytest.raises(ValueError, match="invalid.width"):
+
+        @gf.cell
+        def invalid(width: Width = 1.5) -> gf.Component:
+            return gf.Component()
+
+
+def test_model_registration_does_not_wrap_numerical_execution() -> None:
+    def numerical(width: Width = 0.5) -> float:
+        return width
+
+    assert gf.model(numerical, engine="sax") is numerical
+
+
 def test_declaration_errors() -> None:
     def bad_default(x: Annotated[float, "um", "> 0"] = 0.0) -> None:
         pass

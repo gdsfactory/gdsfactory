@@ -36,6 +36,7 @@ from gdsfactory._session import (
     _relative_source,
     _store,
 )
+from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
     from typing import Callable
@@ -156,6 +157,7 @@ def xsection(
     signature = _factory_signature(func, qualified)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
+    check = _compile_checks(signature, qualified, factory=True)
     param_specs = _param_specs(signature)
     try:
         source_line = _source_line(func)
@@ -177,6 +179,8 @@ def xsection(
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
+        if check is not None:
+            check(bound.arguments)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
         params, sources = _call_params(bound)
