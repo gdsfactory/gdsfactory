@@ -31,11 +31,15 @@ investigation, not a claim of complete platform coverage.
   rules on every host: reserved device stems (`CON`, `NUL`, `COM1`, ...),
   invalid characters and trailing dots/spaces are refused before any files are
   written or decorators touched. Native regression test added.
+- Editable-distribution discovery now maps PEP 610 `file://` URLs to local
+  paths on every host, including percent-encoded Windows drive URLs
+  (`file:///C:/...`) and UNC shares (`file://server/share/...`) instead of
+  treating a UNC host as a relative directory. Native unit test passes.
 
 ## Next leads
 
-- Inspect editable Python install discovery and `.pth` path resolution on
-  Windows.
+- Exercise `.pth`-based editable installs and Python setup with the current
+  extension.
 - Exercise Python setup and store-backed SDK flows with a rebuilt extension
   when Rust changes affect the SDK.
 - Keep regression evidence and environmental blockers separate.

@@ -1340,11 +1340,37 @@ fn parse_editable_root(dist_info: &Path) -> Option<PathBuf> {
         return None;
     }
     let url = json.get("url")?.as_str()?;
-    let path_str = url.strip_prefix("file://")?;
-    #[cfg(windows)]
-    let path_str = path_str.strip_prefix('/').unwrap_or(path_str);
-    let path = PathBuf::from(percent_decode(path_str));
+    let path = file_url_path(url)?;
     path.is_dir().then_some(path)
+}
+
+/// Converts a PEP 610 `file://` URL to a local path. Windows accepts both
+/// `file:///C:/...` local-drive URLs and `file://host/share/...` UNC URLs.
+fn file_url_path(url: &str) -> Option<PathBuf> {
+    let scheme_end = url.find("://")?;
+    if !url[..scheme_end].eq_ignore_ascii_case("file") {
+        return None;
+    }
+    let rest = &url[scheme_end + 3..];
+    #[cfg(windows)]
+    {
+        let (host, path) = rest.split_once('/')?;
+        let decoded = percent_decode(path);
+        if host.is_empty() || host.eq_ignore_ascii_case("localhost") {
+            Some(PathBuf::from(decoded))
+        } else {
+            let share = decoded.replace('/', r"\");
+            Some(PathBuf::from(format!(
+                r"\\{}\{}",
+                percent_decode(host),
+                share
+            )))
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Some(PathBuf::from(percent_decode(rest)))
+    }
 }
 
 fn percent_decode(input: &str) -> String {
@@ -1371,6 +1397,37 @@ fn hex_val(b: u8) -> Option<u8> {
         b'a'..=b'f' => Some(b - b'a' + 10),
         b'A'..=b'F' => Some(b - b'A' + 10),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_url_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn file_urls_map_to_local_paths() {
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                file_url_path("file:///C:/Users/Jane%20Doe/project").unwrap(),
+                PathBuf::from("C:/Users/Jane Doe/project")
+            );
+            assert_eq!(
+                file_url_path("file://localhost/C:/project").unwrap(),
+                PathBuf::from("C:/project")
+            );
+            assert_eq!(
+                file_url_path("file://server/share/a%20b").unwrap(),
+                PathBuf::from(r"\\server\share\a b")
+            );
+        }
+        #[cfg(not(windows))]
+        assert_eq!(
+            file_url_path("file:///home/jane/a%20b").unwrap(),
+            PathBuf::from("/home/jane/a b")
+        );
+        assert!(file_url_path("https://example.com/project").is_none());
     }
 }
 
