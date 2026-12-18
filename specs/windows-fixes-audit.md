@@ -22,7 +22,10 @@ investigation, not a claim of complete platform coverage.
 - Native Python `tests/test_gdsf.py` passes 159 tests with an isolated worker
   store; `tests/components` passes 1263 tests (94 skipped, 51 xfailed);
   `tests/technology` passes 9; `tests/read` passes 35 excluding the optional
-  `skimage` test.
+  `skimage` test; `tests/routing` + `tests/labels` pass 177; path/context/
+  dependency/export tests pass 123; multi-library/schematic/serialization
+  tests pass 23; pack/release/tech/technology-graph tests pass 211 (with 58
+  subtests).
 
 ## Fixed issues
 
