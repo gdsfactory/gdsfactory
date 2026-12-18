@@ -120,8 +120,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `merged` | partial | `min_wc` verified; invalid self-intersecting raw polygons resolve with NonZero winding fill; `min_coherence=False` corner-touch joining currently follows OGC separate-component output (to improve). |
 | `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `min_coherence` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `minkowski_sum` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `minkowsky_sum` | covered | Deprecated alias of `minkowski_sum`. |
+| `minkowski_sum` | partial | Exact convex hull Minkowski sum matches KLayout on box/edge/axis fixtures and preserves raw overlapping pieces; KLayout's polygon-pen output can differ by small integer edge simplifications on acute triangles (to verify/improve). |
+| `minkowsky_sum` | partial | Deprecated alias of `minkowski_sum`; inherits polygon-pen approximation caveat. |
 | `move` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `moved` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `nets` | blocked | Needs a LayoutToNetlist database; raises `NotImplementedError`. |
@@ -233,6 +233,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
 - `break_polygons` convex multipoint / fine area-ratio decompositions can use a different number of pieces than KLayout (orthogonal L/U/box/triangle fixtures match).
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
+- `minkowski_sum` polygon-pen output can differ by small integer edge simplifications on acute triangles; edge/box/axis fixtures match.
 - DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-/two-layer negative pseudo markers on box fixtures are verified; clipped negative edges, overlap shielded containment/identical cases, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. The Python bindings now follow KLayout's integer-rounded `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
 - `write` matches the documented flat layer 0/0 debug format; holes are decomposed into convex boundaries before writing.
