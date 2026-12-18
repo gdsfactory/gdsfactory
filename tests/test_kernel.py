@@ -194,6 +194,10 @@ def test_matrices_smoothing_breaking_and_drc_hull() -> None:
     hull = l_shape.drc_hull(kernel.Metrics.Square, 5, 8)
     assert hull.count() >= 1
     assert hull.merged().area() > l_shape.merged().area()
+    projection = l_shape.drc_hull(kernel.Metrics.Projection, 5, 8)
+    assert projection.area() == 1675
+    square = l_shape.drc_hull(kernel.Metrics.Square, 5, 8)
+    assert square.area() == 1800
 
 
 def test_flat_recursive_shape_iterator() -> None:

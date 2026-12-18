@@ -405,62 +405,63 @@ impl Region {
     /// Forbidden-region hull for a space DRC check.
     pub fn drc_hull(&self, metrics: super::edges::Metrics, space: Scalar, n_circle: u32) -> Region {
         use super::edges::Metrics;
+        if space <= 0 {
+            return self.merged();
+        }
         match metrics {
             Metrics::Euclidian => {
                 let sized = self.sized(space, 2);
                 sized.rounded_corners(space as f64, space as f64, n_circle)
             }
-            Metrics::Square => {
+            Metrics::Square | Metrics::Projection => {
+                let extend_tangent = matches!(metrics, Metrics::Square);
                 let mut polygons = Vec::new();
                 for polygon in self.each_merged() {
-                    let bbox = polygon.bounding_box();
-                    if bbox.is_empty() {
-                        continue;
-                    }
-                    polygons.push(Polygon::new(
-                        Contour(vec![
-                            Vec2::new(bbox.min.x - space, bbox.min.y - space),
-                            Vec2::new(bbox.max.x + space, bbox.min.y - space),
-                            Vec2::new(bbox.max.x + space, bbox.max.y + space),
-                            Vec2::new(bbox.min.x - space, bbox.max.y + space),
-                        ]),
-                        Vec::new(),
-                    ));
-                }
-                Region::from_raw(polygons)
-            }
-            Metrics::Projection => {
-                // Projection forbidden region: an axis-aligned band around
-                // each edge, preserving the interior corners.
-                let mut polygons = Vec::new();
-                for polygon in self.each_merged() {
-                    let bbox = polygon.bounding_box();
-                    if bbox.is_empty() {
-                        continue;
-                    }
-                    let outer = Contour(vec![
-                        Vec2::new(bbox.min.x - space, bbox.min.y),
-                        Vec2::new(bbox.min.x, bbox.min.y),
-                        Vec2::new(bbox.min.x, bbox.min.y - space),
-                        Vec2::new(bbox.max.x, bbox.min.y - space),
-                        Vec2::new(bbox.max.x, bbox.min.y),
-                        Vec2::new(bbox.max.x + space, bbox.min.y),
-                        Vec2::new(bbox.max.x + space, bbox.max.y),
-                        Vec2::new(bbox.max.x, bbox.max.y),
-                        Vec2::new(bbox.max.x, bbox.max.y + space),
-                        Vec2::new(bbox.min.x, bbox.max.y + space),
-                        Vec2::new(bbox.min.x, bbox.max.y),
-                        Vec2::new(bbox.min.x - space, bbox.max.y),
-                    ]);
-                    if let Some(p) = Polygon::new(outer, Vec::new()).normalized() {
-                        polygons.push(p);
+                    polygons.push(polygon.clone());
+                    for contour in polygon.contours() {
+                        let points = contour.points();
+                        let count = points.len();
+                        if count < 2 {
+                            continue;
+                        }
+                        for index in 0..count {
+                            let start = points[index];
+                            let end = points[(index + 1) % count];
+                            let dx = end.x as f64 - start.x as f64;
+                            let dy = end.y as f64 - start.y as f64;
+                            let length = dx.hypot(dy);
+                            if length == 0.0 {
+                                continue;
+                            }
+                            let ux = dx / length;
+                            let uy = dy / length;
+                            // Right normal points away from material for both
+                            // outer (CCW) and hole (CW) contours.
+                            let nx = (uy * space as f64).round() as Scalar;
+                            let ny = (-ux * space as f64).round() as Scalar;
+                            let (ex, ey) = if extend_tangent {
+                                (
+                                    (ux * space as f64).round() as Scalar,
+                                    (uy * space as f64).round() as Scalar,
+                                )
+                            } else {
+                                (0, 0)
+                            };
+                            let a = Vec2::new(start.x - ex, start.y - ey);
+                            let b = Vec2::new(end.x + ex, end.y + ey);
+                            let c = Vec2::new(b.x + nx, b.y + ny);
+                            let d = Vec2::new(a.x + nx, a.y + ny);
+                            if nx == 0 && ny == 0 {
+                                continue;
+                            }
+                            polygons.push(Polygon::new(Contour(vec![a, b, c, d]), Vec::new()));
+                        }
                     }
                 }
-                Region::from_raw(polygons)
+                Region::from_raw(polygons).merged()
             }
         }
     }
-
     /// Constrained Delaunay triangulation of the effective polygons.
     pub fn delaunay(&self) -> Region {
         let mut triangles = Vec::new();

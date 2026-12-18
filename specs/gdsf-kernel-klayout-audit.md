@@ -75,7 +75,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `destroy` | partial | Lifecycle no-op. |
 | `destroyed` | partial | Always false. |
 | `disable_progress` | partial | No-op. |
-| `drc_hull` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `drc_hull` | partial | Projection edge-strip hulls match KLayout exactly on L/triangle/diamond fixtures; Square tangent-extended strips match orthogonal and large-radius fixtures but differ slightly at small acute corners, and Euclidean rounded-corner hulls have small approximation differences (to improve). |
 | `dup` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `each` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `each_merged` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -232,6 +232,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
 - `break_polygons` convex multipoint / fine area-ratio decompositions can use a different number of pieces than KLayout (orthogonal L/U/box/triangle fixtures match).
+- `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
 - DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-layer negative pseudo markers are verified; two-layer negative clipped-edge output and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. The Python bindings now follow KLayout's integer-rounded `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.

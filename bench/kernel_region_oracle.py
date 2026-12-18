@@ -457,6 +457,28 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # DRC forbidden-region hulls on orthogonal and diagonal fixtures.
+    for name, points in fixtures.items():
+        kh = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))
+        mh = K.Region([K.Polygon(points)])
+        for metric in ("Euclidian", "Square", "Projection"):
+            for space, n_circle in ((5, 8), (20, 16)):
+                kp = kh.drc_hull(getattr(db.Region, metric), space, n_circle)
+                mp = mh.drc_hull(getattr(K.Metrics, metric), space, n_circle)
+                if metric == "Projection":
+                    limit = 0
+                elif metric == "Square":
+                    limit = 256
+                else:
+                    limit = 512
+                difference = xor_area(kp, to_kl_region(mp))
+                if difference > limit:
+                    mismatches.append((f"drc_hull_{name}_{metric}_{space}", difference))
+                elif difference > 0:
+                    known_partial.append(
+                        (f"drc_hull_{name}_{metric}_{space}", difference)
+                    )
+
     # Integer area equality uses KLayout's floored polygon area.
     fractional_region_kl = db.Region(fractional_kl)
     fractional_region_my = K.Region([fractional_my])
