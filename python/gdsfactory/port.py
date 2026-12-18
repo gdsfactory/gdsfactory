@@ -742,12 +742,12 @@ def csv2port(csvpath: PathType) -> dict[str, list[str]]:
         from gdsfactory.port import csv2port
 
         csv = pathlib.Path("ports.csv")
-        csv.write_text("name,x,y,orientation,width,layer\\no1,0,0,180,0.5,1/0\\n")
+        csv.write_text("name,x,y,orientation,width,layer\\no1,0,0,180,0.5,1/0\\n", encoding="utf-8")
         list(csv2port(csv).keys())
         ```
     """
     ports = {}
-    with open(csvpath) as csvfile:
+    with open(csvpath, encoding="utf-8") as csvfile:
         for row in csv.reader(csvfile, delimiter=",", quotechar="|"):
             ports[row[0]] = row[1:]
     return ports

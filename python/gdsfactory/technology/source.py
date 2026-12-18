@@ -220,7 +220,7 @@ def binding_line(path: str | pathlib.Path, name: str) -> int:
     if not name or file.suffix != ".py" or not file.exists():
         return 0
     try:
-        tree = ast.parse(file.read_text())
+        tree = ast.parse(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, SyntaxError):
         return 0
     for node in tree.body:
@@ -247,7 +247,7 @@ def origin_of(path: str | pathlib.Path, names: tuple[str, ...]) -> str | None:
     if file.suffix != ".py" or not file.exists():
         return None
     try:
-        tree = ast.parse(file.read_text())
+        tree = ast.parse(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, SyntaxError):
         return None
     for node in tree.body:
@@ -272,7 +272,7 @@ def assigns(path: str | pathlib.Path, name: str) -> bool:
     if file.suffix != ".py" or not file.exists():
         return False
     try:
-        text = file.read_text()
+        text = file.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
     try:
@@ -312,7 +312,7 @@ def technology_binding(path: str | pathlib.Path, field: str) -> str | None:
     file = pathlib.Path(path)
     if not file.is_file():
         return None
-    for node in reversed(ast.parse(file.read_text()).body):
+    for node in reversed(ast.parse(file.read_text(encoding="utf-8")).body):
         if isinstance(node, ast.Assign):
             targets = node.targets
         elif isinstance(node, ast.AnnAssign):
@@ -356,7 +356,7 @@ def write(
     literals it held, and that is exactly what the caller has to say out loud.
     """
     file = pathlib.Path(path)
-    source = file.read_text() if file.exists() else ""
+    source = file.read_text(encoding="utf-8") if file.exists() else ""
     expression = literal(value)
     tree = ast.parse(source) if source.strip() else ast.parse("")
     starts = _starts(source)
@@ -464,7 +464,7 @@ def write(
         text += f"\nTECH = {base}.copy({technology_field}={name})\n"
     ast.parse(text)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(text)
+    file.write_text(text, encoding="utf-8")
     return {
         # A `/`-separated path, as the SDK's other relative paths are: a
         # Windows `str(path)` would report backslashes.

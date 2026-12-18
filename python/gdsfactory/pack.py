@@ -216,7 +216,7 @@ def pack(
 
     rows: dict[str, tuple[float, float, float, float]] = {}
     if csvpath and pathlib.Path(csvpath).exists():
-        with open(csvpath, newline="") as handle:
+        with open(csvpath, newline="", encoding="utf-8") as handle:
             for row in csv.DictReader(handle):
                 rows[row["name"]] = tuple(float(row[key]) for key in _CSV_COLUMNS)
 
@@ -319,7 +319,7 @@ def pack(
     if csvpath:
         path = pathlib.Path(csvpath)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", newline="") as handle:
+        with open(path, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             writer.writerow(("name", *_CSV_COLUMNS))
             for name, values in rows.items():
