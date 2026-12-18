@@ -55,8 +55,27 @@ fn apply(a: &[IntShape<i64>], b: &[IntShape<i64>], rule: OverlayRule) -> IntShap
         .overlay(rule, FillRule::NonZero)
 }
 
+fn rectangle(shape: &IntShape<i64>) -> bool {
+    let [ring] = shape.as_slice() else {
+        return false;
+    };
+    let Ok(points) = <&[_; 4]>::try_from(ring.as_slice()) else {
+        return false;
+    };
+    crate::contours::validate::rectangle_grid(points.map(|p| [p.x, p.y]))
+}
+
 pub(crate) fn union(shapes: &[IntShape<i64>]) -> IntShapes<i64> {
-    fold(shapes, |a, b| apply(a, b, OverlayRule::Union))
+    // Exterior windings are normalized on input, so overlapping boxes
+    // reinforce rather than cancel under non-zero fill.
+    if shapes.len() > 2 && shapes.iter().all(rectangle) {
+        return apply(shapes, &[], OverlayRule::Union);
+    }
+    fold(shapes, union_pair)
+}
+
+pub(super) fn union_pair(a: &[IntShape<i64>], b: &[IntShape<i64>]) -> IntShapes<i64> {
+    apply(a, b, OverlayRule::Union)
 }
 
 /// Sweep a square along each boundary, including the edges of holes.

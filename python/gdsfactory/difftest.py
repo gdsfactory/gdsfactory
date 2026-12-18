@@ -869,5 +869,7 @@ def report(
         "regressions": regressions,
     }
     if out is not None:
-        pathlib.Path(out).write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+        pathlib.Path(out).write_text(
+            json.dumps(ledger, indent=2) + "\n", encoding="utf-8"
+        )
     return ledger

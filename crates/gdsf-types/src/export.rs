@@ -18,6 +18,7 @@ use gdsii::parser::{
 };
 use gdsii::writer::GdsWriter;
 use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
+use rayon::prelude::*;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -463,12 +464,101 @@ pub fn to_gds_with_options(
     if options.metadata {
         write_context(&mut writer, library, options)?;
     }
-    let mut scratch = Vec::new();
-    for cell in library.cells() {
-        write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+    let cells = library.cells();
+    let total_elements: usize = cells.iter().map(|cell| cell.elements.len()).sum();
+    if total_elements < PARALLEL_MIN_ELEMENTS || rayon::current_num_threads() <= 1 {
+        let mut scratch = Vec::new();
+        for cell in cells {
+            write_cell(&mut writer, cell, &mut scratch, options.max_points)?;
+        }
+        writer.write_event(&GdsEvent::LibraryEnd)?;
+        return Ok(writer.into_inner());
     }
-    writer.write_event(&GdsEvent::LibraryEnd)?;
-    Ok(writer.into_inner())
+    let chunks = element_chunks(cells);
+    let mut bytes = writer.into_inner();
+    // Bound temporary buffers to one wave instead of retaining a second
+    // copy of the entire file. Indexed collection keeps errors in file order.
+    for wave in chunks.chunks(2 * rayon::current_num_threads()) {
+        let results: Vec<_> = wave
+            .par_iter()
+            .map(|chunk| chunk.write(options.max_points))
+            .collect();
+        for result in results {
+            bytes.extend_from_slice(&result?);
+        }
+    }
+    let mut trailer = GdsWriter::new(bytes);
+    trailer.write_event(&GdsEvent::LibraryEnd)?;
+    Ok(trailer.into_inner())
+}
+
+// Below this many elements, thread-pool setup and per-chunk buffers cost more
+// than serial encoding.
+const PARALLEL_MIN_ELEMENTS: usize = 4096;
+
+// A chunk is a self-contained run of elements and properties; boundaries fall
+// between elements so each chunk can be encoded with a fresh writer.
+const ELEMENTS_PER_CHUNK: usize = 1024;
+
+struct ElementChunk<'a> {
+    cell: &'a Cell,
+    elements: &'a [Element],
+    first: bool,
+    last: bool,
+}
+
+impl ElementChunk<'_> {
+    fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
+        let mut writer = GdsWriter::new(Vec::new());
+        if self.first {
+            let timestamps = timestamps(&self.cell.timestamps);
+            writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                timestamps: &timestamps,
+                name: &self.cell.name,
+            }))?;
+        }
+        let mut scratch = Vec::new();
+        for element in self.elements {
+            write_element(&mut writer, element, &mut scratch, max_points)?;
+        }
+        if self.last {
+            writer.write_event(&GdsEvent::StructureEnd)?;
+        } else {
+            writer.flush_endel()?;
+        }
+        Ok(writer.into_inner())
+    }
+}
+
+fn element_chunks(cells: &[Cell]) -> Vec<ElementChunk<'_>> {
+    let mut chunks = Vec::new();
+    for cell in cells {
+        if cell.elements.is_empty() {
+            chunks.push(ElementChunk {
+                cell,
+                elements: &[],
+                first: true,
+                last: true,
+            });
+            continue;
+        }
+        let mut first = true;
+        let mut rest = cell.elements.as_slice();
+        while !rest.is_empty() {
+            let take = rest.len().min(ELEMENTS_PER_CHUNK);
+            let (elements, tail) = rest.split_at(take);
+            let last = tail.is_empty();
+            chunks.push(ElementChunk {
+                cell,
+                elements,
+                first,
+                last,
+            });
+            first = false;
+            rest = tail;
+        }
+    }
+    chunks
 }
 
 /// Writes one structure (cell) and its elements.
@@ -1052,6 +1142,49 @@ mod record_tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn parallel_export_matches_serial_across_properties_and_empty_cells() {
+        let mut populated = library_with(vec![[0, 0], [2, 0], [2, 1], [0, 0]]).cells()[0].clone();
+        populated
+            .elements
+            .resize(PARALLEL_MIN_ELEMENTS + 1, populated.elements[0].clone());
+        for i in [
+            ELEMENTS_PER_CHUNK - 1,
+            ELEMENTS_PER_CHUNK,
+            PARALLEL_MIN_ELEMENTS,
+        ] {
+            let Element::Boundary(b) = &mut populated.elements[i] else {
+                unreachable!()
+            };
+            b.props.push(crate::model::Property {
+                attr: 1,
+                value: i.to_string(),
+            });
+        }
+        let empty = Cell {
+            id: CellId::new(1),
+            name: "empty".into(),
+            elements: vec![],
+            ..populated.clone()
+        };
+        let lib = Library::from_cells(
+            "lib".into(),
+            600,
+            [0; 12],
+            Units::default(),
+            vec![populated, empty],
+        )
+        .unwrap();
+        let encode = |threads| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(|| to_gds_with_options(&lib, &GdsWriteOptions::default()).unwrap())
+        };
+        assert_eq!(encode(1), encode(2));
     }
 
     #[test]

@@ -290,7 +290,9 @@ def render(records_dir: Path, today: datetime.date) -> str:
     mirror_now = mirror_counts((ROOT / "mirror.toml").read_text(encoding="utf-8"))
     mirror_then = mirror_counts(git_show(then_rev, "mirror.toml"))
 
-    cells_now = cell_divergences((ROOT / "divergences.toml").read_text(encoding="utf-8"))
+    cells_now = cell_divergences(
+        (ROOT / "divergences.toml").read_text(encoding="utf-8")
+    )
     cells_then = cell_divergences(git_show(then_rev, "divergences.toml"))
     cell_pages = {
         f"{entry['page']}.md" for entry in cells_now.values() if entry.get("page")

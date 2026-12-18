@@ -418,7 +418,9 @@ def write_schema(
         )
     properties = {f.name: {} for f in dataclasses.fields(model)}
     schema = {"title": model.__name__, "type": "object", "properties": properties}
-    pathlib.Path(schema_path_json).write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
+    pathlib.Path(schema_path_json).write_text(
+        json.dumps(schema, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 @mirrors(

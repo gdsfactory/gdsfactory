@@ -10,7 +10,7 @@
 def plot_graphviz(graph: Annotated[str, MirrorTypeDivergence("gdsfactory10 takes DOT source str instead of gdsfactory9's graphviz.Digraph")], interactive: bool = False, splines: str = 'ortho') -> Annotated[Path, MirrorTypeDivergence("gdsfactory10 returns Path to the written .dot file instead of gdsfactory9's None")]
 ```
 
-*Source: [`python/gdsfactory/schematic.py:485`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L485)*
+*Source: [`python/gdsfactory/schematic.py:487`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L487)*
 
 Write the DOT source to a file, as gdsfactory9's `plot_graphviz`.
 
@@ -78,7 +78,7 @@ dot.splitlines()[0]
 def to_yaml_graph_networkx(netlist: Netlist, nets: list[Net]) -> Annotated[tuple[list[tuple[str, str]], dict[str, str], dict[str, tuple[float, float]]], MirrorTypeDivergence("gdsfactory10 returns edge list list[tuple[str, str]] instead of gdsfactory9's nx.Graph")]
 ```
 
-*Source: [`python/gdsfactory/schematic.py:424`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L424)*
+*Source: [`python/gdsfactory/schematic.py:426`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/schematic.py#L426)*
 
 The netlist graph as `(edges, labels, positions)`, as gdsfactory9's.
 

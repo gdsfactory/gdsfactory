@@ -229,7 +229,7 @@ from_yaml(yaml_str).plot()
 def make_connection(instance_src_name: str, port_src_name: str, instance_dst_name: str, port_dst_name: str, instances: dict[str, InstanceOrVInstance], src_ia: int | None = None, src_ib: int | None = None, dst_ia: int | None = None, dst_ib: int | None = None) -> None
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:543`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L543)*
+*Source: [`python/gdsfactory/read/from_yaml.py:545`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L545)*
 
 Connect one instance's port to another's, as gdsfactory9's `make_connection`.
 
@@ -269,7 +269,7 @@ c.plot()
 def transform_connections_dict(connections_conf: dict[str, str]) -> dict[str, dict[str, str | int | None]]
 ```
 
-*Source: [`python/gdsfactory/read/from_yaml.py:706`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L706)*
+*Source: [`python/gdsfactory/read/from_yaml.py:708`](https://github.com/gdsfactory/gdsfactory/blob/main/python/gdsfactory/read/from_yaml.py#L708)*
 
 A `{source instance: connection}` dict, as gdsfactory9's.
 

@@ -421,7 +421,9 @@ def to_gerber(
     if write_job:
         job_path = dirpath / f"{component.name or 'gdsf'}.gbrjob"
         job_path.write_text(
-            json.dumps(_job_file(component, job_files, options, board), indent=2) + "\n", encoding="utf-8"
+            json.dumps(_job_file(component, job_files, options, board), indent=2)
+            + "\n",
+            encoding="utf-8",
         )
         written.append(job_path)
 

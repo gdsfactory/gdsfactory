@@ -124,7 +124,9 @@ class MaterialLibrary:
         """Write the library as `{"materials": {...}}` to `path`."""
         file = pathlib.Path(path)
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps({"materials": self.to_dict()}, indent=2), encoding="utf-8")
+        file.write_text(
+            json.dumps({"materials": self.to_dict()}, indent=2), encoding="utf-8"
+        )
 
     def to_source(self) -> str:
         """The Python call that builds this library.
