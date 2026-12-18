@@ -1205,6 +1205,7 @@ impl Region {
         let d_f = d as f64;
         let ignore = options.ignore_angle.unwrap_or(90.0);
         let mut pairs = Vec::new();
+        let mut violated = vec![false; edges.len()];
         let order = sorted_indices(&edges);
         let mut candidate_indices = Vec::new();
         for (position, &i) in order.iter().enumerate() {
@@ -1276,8 +1277,18 @@ impl Region {
             }
             let pair = EdgePair::new(e1.edge, e2.edge);
             if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges, options.metrics) {
-                if !options.negative {
+                if options.negative {
+                    violated[i] = true;
+                    violated[j] = true;
+                } else {
                     pairs.push(clipped);
+                }
+            }
+        }
+        if options.negative {
+            for (index, edge) in edges.iter().enumerate() {
+                if !violated[index] {
+                    pairs.push(EdgePair::new(edge.edge, edge.edge.reversed()));
                 }
             }
         }
