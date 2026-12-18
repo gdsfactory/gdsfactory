@@ -2692,14 +2692,28 @@ impl PyRegion {
     }
 
     /// Snaps to the grid in place and returns the region.
-    fn snap<'py>(mut slf: PyRefMut<'py, Self>, gx: Scalar, gy: Scalar) -> PyRefMut<'py, Self> {
+    fn snap<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        gx: Scalar,
+        gy: Scalar,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        if gx < 0 || gy < 0 {
+            return Err(PyValueError::new_err(
+                "Grid snap requires a positive grid value",
+            ));
+        }
         slf.0.snap_grid(gx, gy);
-        slf
+        Ok(slf)
     }
 
     /// Returns a snapped copy.
-    fn snapped(&self, gx: Scalar, gy: Scalar) -> Self {
-        Self(self.0.snapped_to_grid(gx, gy))
+    fn snapped(&self, gx: Scalar, gy: Scalar) -> PyResult<Self> {
+        if gx < 0 || gy < 0 {
+            return Err(PyValueError::new_err(
+                "Grid snap requires a positive grid value",
+            ));
+        }
+        Ok(Self(self.0.snapped_to_grid(gx, gy)))
     }
 
     /// Applies isotropic or anisotropic sizing in place.

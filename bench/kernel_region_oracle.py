@@ -487,6 +487,26 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Snap negative-half rounding and scale-and-snap semantics.
+    snap_kl = db.Region(db.Box(-3, -1, 10, 5))
+    snap_my = K.Region([K.Polygon([(-3, -1), (10, -1), (10, 5), (-3, 5)])])
+    for args in ((2, 2), (0, 0), (3, 4)):
+        kp = snap_kl.snapped(*args)
+        mp = snap_my.snapped(*args)
+        if xor_area(kp, to_kl_region(mp)) != 0:
+            mismatches.append((f"snap_{args}", 0))
+    for args in ((2, 1, 1, 2, 1, 1), (3, 5, 2, 3, 7, 3), (0, 1, 1, 0, 1, 1)):
+        kp = snap_kl.scaled_and_snapped(*args)
+        mp = snap_my.scaled_and_snapped(*args)
+        if xor_area(kp, to_kl_region(mp)) != 0:
+            mismatches.append((f"scale_and_snap_{args}", 0))
+    for bad_args in ((-2, 2), (2, -2)):
+        try:
+            snap_my.snapped(*bad_args)
+            mismatches.append((f"snap_negative_{bad_args}", 0))
+        except ValueError:
+            pass
+
     # Rectangle-restricted area/perimeter overloads and degenerate boxes.
     clip_triangle_kl = db.Region(
         db.Polygon([db.Point(0, 0), db.Point(2, 0), db.Point(0, 1)])

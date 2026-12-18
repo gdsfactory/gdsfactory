@@ -1379,19 +1379,29 @@ impl Region {
         my: Scalar,
         dy: Scalar,
     ) -> Result<Self, &'static str> {
-        if dx == 0 || dy == 0 {
-            return Err("scale_and_snap divisor must not be zero");
+        if gx < 0 || gy < 0 {
+            return Err("Grid snap requires a positive grid value");
         }
-        let grid_x = if gx == 0 { 1.0 } else { gx as f64 };
-        let grid_y = if gy == 0 { 1.0 } else { gy as f64 };
-        let sx = mx as f64 / dx as f64;
-        let sy = my as f64 / dy as f64;
+        if mx <= 0 || dx <= 0 || my <= 0 || dy <= 0 {
+            return Err(
+                "Scale and snap requires positive and non-null magnification or divisor values",
+            );
+        }
+        let grid_x = if gx == 0 { 1 } else { gx };
+        let grid_y = if gy == 0 { 1 } else { gy };
+        let snap_scaled = |value: Scalar, m: Scalar, d: Scalar, grid: Scalar| -> Scalar {
+            let numerator = 2 * i128::from(value) * i128::from(m);
+            let denominator = 2 * i128::from(d) * i128::from(grid);
+            let rounded = (numerator + i128::from(d) * i128::from(grid)).div_euclid(denominator);
+            (rounded * i128::from(grid)) as Scalar
+        };
         let mut result = self.clone();
         for polygon in &mut result.polygons {
             *polygon = transform_points(polygon, |point| {
-                let x = (point.x as f64 * sx / grid_x).round() * grid_x;
-                let y = (point.y as f64 * sy / grid_y).round() * grid_y;
-                Vec2::new(x as Scalar, y as Scalar)
+                Vec2::new(
+                    snap_scaled(point.x, mx, dx, grid_x),
+                    snap_scaled(point.y, my, dy, grid_y),
+                )
             });
         }
         result.invalidate();

@@ -67,6 +67,16 @@ def test_filters_selectors_and_transforms() -> None:
     adapted = kernel.Trans(3, 4)
     assert left.transformed(adapted).bbox() == left.moved(3, 4).bbox()
     assert kernel.Region([box(0, 0, 10, 10)]).snapped(3, 3).bbox().max == (9, 9)
+    assert kernel.Region([box(-3, -1, 10, 5)]).snapped(2, 2).bbox() == kernel.Bbox(
+        (-2, 0), (10, 6)
+    )
+    assert kernel.Region([box(-3, -1, 10, 5)]).scaled_and_snapped(
+        2, 1, 1, 2, 1, 1
+    ).bbox() == kernel.Bbox((-2, 0), (10, 6))
+    with pytest.raises(ValueError):
+        kernel.Region([box(0, 0, 10, 10)]).snapped(-2, 2)
+    with pytest.raises(ValueError):
+        kernel.Region([box(0, 0, 10, 10)]).scaled_and_snapped(-2, 1, 1, 2, 1, 1)
 
 
 def test_edges_and_drc_checks() -> None:
