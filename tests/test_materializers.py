@@ -542,3 +542,133 @@ def test_place_taper_polygon_collapses_sub_grid_remnant() -> None:
     assert leftover == []
     nets = c.get_circuit()["nets"]
     assert len(nets) == 1
+
+
+def test_a_route_that_cannot_be_placed_leaves_nothing_behind() -> None:
+    """An atomic run copies its work over only when every spine was placed, so
+    a route is never half-built: a leftover, or a materializer that raises
+    part-way, leaves the component as it was."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=5.0,
+        cross_section=xs,
+    )
+    straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
+    bends_and_straights = chain(
+        partial(place_bends_at_corners, bend=bend),
+        partial(place_straights, straight=straight),
+    )
+
+    def spine(points: list[tuple[float, float]]) -> Spine:
+        return Spine(points, xs, xs)
+
+    placeable = spine([(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (80.0, 20.0)])
+    # A jog shorter than two 10 µm bends: no pass can place the corners.
+    too_tight = spine([(0.0, 60.0), (4.0, 60.0), (4.0, 100.0), (40.0, 100.0)])
+
+    component = gf.Component("nothing_left")
+    with pytest.raises(UnplacedError):
+        place_all(component, bends_and_straights, [placeable, too_tight])
+    assert list(component.insts) == []
+    assert component.get_polygons_points() == {}
+
+    with pytest.raises(UnplacedError):
+        gf.route(component, [placeable, too_tight], bends_and_straights)
+    assert list(component.insts) == []
+
+    def raises_after_placing(
+        c: gf.Component, spines: list[Spine]
+    ) -> list[Spine] | None:
+        place_bends_at_corners(c, spines, bend)
+        raise RuntimeError("the pass gave up")
+
+    with pytest.raises(RuntimeError):
+        gf.route(component, placeable, raises_after_placing)
+    assert list(component.insts) == []
+
+    # The same input, complete, places and records as usual.
+    gf.route(component, placeable, bends_and_straights)
+    assert len(list(component.insts)) > 0
+    netlist = component.get_netlist()
+    assert len(netlist["instances"]) == len(list(component.insts))
+    assert netlist["nets"], "a complete route records its connectivity"
+
+
+def test_an_atomic_run_copies_an_array_reference() -> None:
+    """A materializer may place an array; the copy keeps its columns, rows and
+    pitches, so the component is the same size it would be without the scratch."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
+    spine = Spine([(0.0, 0.0), (40.0, 0.0)], xs, xs)
+
+    def array_of_straights(c: gf.Component, spines: list[Spine]) -> list[Spine]:
+        for _ in spines:
+            c.add_ref(straight(length=8.0), 0, 0, columns=4, rows=1, column_pitch=10.0)
+        return []
+
+    direct = gf.Component("array_direct")
+    array_of_straights(direct, [spine])
+    atomic = gf.Component("array_atomic")
+    place_all(atomic, array_of_straights, [spine])
+
+    assert atomic.bbox == direct.bbox
+    assert [inst.array for inst in atomic.insts] == [(4, 1, 10.0, 0.0)]
+
+
+def test_an_atomic_run_refuses_a_transform_it_cannot_copy() -> None:
+    """A magnified reference carries a scale the instance does not expose, so
+    the copy cannot reproduce it: refuse instead of shrinking the geometry."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
+    spine = Spine([(0.0, 0.0), (40.0, 0.0)], xs, xs)
+
+    def magnified(c: gf.Component, spines: list[Spine]) -> list[Spine]:
+        for _ in spines:
+            c.add_ref(straight(length=8.0), 0, 0, mag=2.0)
+        return []
+
+    component = gf.Component("magnified")
+    with pytest.raises(ValueError, match="cannot copy the instance"):
+        place_all(component, magnified, [spine])
+
+
+def test_a_failed_batch_leaves_no_connection_behind() -> None:
+    """A spine of no length is a join, not geometry: a batch that fails must
+    not leave that join recorded on a component with nothing in it."""
+    _open_store()
+    xs = gf.get_cross_section("strip")
+    straight = gf.get_cell("gdsfactory.components.waveguides.straight.straight")
+    bend = gf.get_component(
+        "gdsfactory.components.bends.bend_euler.bend_euler",
+        radius=10.0,
+        cross_section=xs,
+    )
+    component = gf.Component("failed_batch")
+    left = component << straight(length=5.0)
+    right = component << straight(length=5.0)
+    right.move((5.0, 0.0))
+    other = component << straight(length=5.0)
+    other.move((40.0, 40.0))
+    coincident = Spine([(5.0, 0.0), (5.0, 0.0)], left.ports["o2"], right.ports["o1"])
+    # Not a 90 degree corner: the bend pass refuses the batch.
+    impossible = Spine(
+        [(5.0, 0.0), (10.0, 0.0), (10.0, 3.0), (40.0, 40.0)],
+        left.ports["o2"],
+        other.ports["o1"],
+    )
+
+    with pytest.raises(ValueError):
+        gf.route(
+            component,
+            [coincident, impossible],
+            partial(place_bends_at_corners, bend=bend),
+        )
+    assert component.get_circuit().get("nets", []) == []
+
+    # On its own, the join is the whole route and is recorded.
+    gf.route(component, coincident, partial(place_bends_at_corners, bend=bend))
+    assert len(component.get_circuit().get("nets", [])) >= 1

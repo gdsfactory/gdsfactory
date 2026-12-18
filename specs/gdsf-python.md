@@ -1929,7 +1929,23 @@ the spine's two profiles, leaving a profile change on either side to a later
 pass. The built-in bends-and-straights materializer links its chain in spine
 order. The route driver runs the materializer's `.place` (the same canonical
 config a direct call binds) over the route's spines, then requires it
-complete. Points and `radius` are
+complete. A route is placed **atomically**: the driver and `place_all` run the
+materializer over a scratch component and copy its work into the caller's only
+when every spine was placed, so a component that cannot route keeps none of it
+— not the part that was placed before the failure, and nothing at all when the
+materializer raises part-way. `run_atomic` is that step; `place` stays the
+partial, in-place primitive. The copies arrive as instances at the scratch
+transforms plus the shapes drawn on the route, and each spine's connectivity is
+recorded from the copies' coincident ports (a port object does not survive the
+copy; its cell's ports do). A reference is copied whole -- position, angle,
+mirror and, for an array, its columns, rows and both pitches -- and kept off
+grid when the scratch instance was (`add_ref_off_grid`), because `add_ref`
+snaps. The copy's box is then compared with its source's to within the grid
+precision: a transform neither placement reproduces (a magnified reference,
+whose scale the instance does not expose) raises `ValueError` instead of
+silently covering a different area. A spine of no length is a join and is
+recorded only once the rest of the batch placed, so a failed batch leaves no
+connection behind either. Points and `radius` are
 microns, and every length and position a materializer computes is snapped to
 the grid with `snap`, so floating-point noise never becomes a different cache
 key; the stored config holds the radius in database units and
