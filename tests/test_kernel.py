@@ -50,6 +50,10 @@ def test_filters_selectors_and_transforms() -> None:
     assert region.with_bbox_width(10, False).count() == 1
     split_yes, split_no = region.split_with_area(200)
     assert isinstance(region.split_with_area(200), list)
+    pc = kernel.Region.IgnoreProperties
+    assert isinstance(region.and_(region, pc), kernel.Region)
+    assert isinstance(region.not_(region, pc), kernel.Region)
+    assert isinstance(region.andnot(region, pc), list)
     assert split_yes.count() == 1 and split_no.count() == 1
     multi = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
     key = kernel.Region([box(0, 0, 25, 10)])

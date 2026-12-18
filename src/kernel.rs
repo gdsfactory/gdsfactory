@@ -2384,12 +2384,7 @@ impl PyRegion {
         Self(self.0.not_outside(&other.0))
     }
     #[pyo3(signature = (other, min_count=1, max_count=None))]
-    fn overlapping(
-        &self,
-        other: &PyRegion,
-        min_count: usize,
-        max_count: Option<usize>,
-    ) -> Self {
+    fn overlapping(&self, other: &PyRegion, min_count: usize, max_count: Option<usize>) -> Self {
         Self(
             self.0
                 .overlapping_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
@@ -3621,7 +3616,13 @@ impl PyRegion {
         self as *const Self as usize
     }
 
-    fn and_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+    #[pyo3(signature = (other, property_constraint=None))]
+    fn and_with<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+    ) -> PyRefMut<'py, Self> {
+        let _ = property_constraint;
         slf.0.and_with(&other.0);
         slf
     }
@@ -3629,7 +3630,13 @@ impl PyRegion {
         slf.0.or_with(&other.0);
         slf
     }
-    fn not_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+    #[pyo3(signature = (other, property_constraint=None))]
+    fn not_with<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+    ) -> PyRefMut<'py, Self> {
+        let _ = property_constraint;
         slf.0.not_with(&other.0);
         slf
     }
@@ -3641,19 +3648,30 @@ impl PyRegion {
         slf.0.join_with(&other.0);
         slf
     }
-    fn and_(&self, other: &PyRegion) -> Self {
+    #[pyo3(signature = (other, property_constraint=None))]
+    fn and_(&self, other: &PyRegion, property_constraint: Option<&Bound<'_, PyAny>>) -> Self {
+        let _ = property_constraint;
         Self(self.0.intersection(&other.0))
     }
     fn or_(&self, other: &PyRegion) -> Self {
         Self(self.0.union(&other.0))
     }
-    fn not_(&self, other: &PyRegion) -> Self {
+    #[pyo3(signature = (other, property_constraint=None))]
+    fn not_(&self, other: &PyRegion, property_constraint: Option<&Bound<'_, PyAny>>) -> Self {
+        let _ = property_constraint;
         Self(self.0.difference(&other.0))
     }
     fn xor_(&self, other: &PyRegion) -> Self {
         Self(self.0.xor(&other.0))
     }
-    fn andnot(&self, py: Python<'_>, other: &PyRegion) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (other, property_constraint=None))]
+    fn andnot(
+        &self,
+        py: Python<'_>,
+        other: &PyRegion,
+        property_constraint: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let _ = property_constraint;
         region_pair(
             py,
             Self(self.0.intersection(&other.0)),
