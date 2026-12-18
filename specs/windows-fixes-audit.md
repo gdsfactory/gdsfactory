@@ -23,6 +23,10 @@ investigation, not a claim of complete platform coverage.
   exports, `pack`, and port helpers) now explicitly uses UTF-8 instead of the
   Windows locale code page (cp1252), preventing Unicode decode/encode failures
   on non-ASCII paths or data. `py_compile` passes on every changed file.
+- `gdsf-types::conventions::module_parts` now refuses Windows-invalid
+  qualified-name segments (reserved device names, invalid characters, trailing
+  spaces/dots) everywhere, so circuit/module creation cannot accept a name only
+  to fail writing its file on Windows. Native regression test added.
 - `gdsf-project::symbols` now validates saved SVG basenames against Windows
   rules on every host: reserved device stems (`CON`, `NUL`, `COM1`, ...),
   invalid characters and trailing dots/spaces are refused before any files are

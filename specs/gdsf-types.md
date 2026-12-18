@@ -407,8 +407,9 @@ parameters are keyed by name.
   (`Artifact::provenance`) for its realization views.
 - **`conventions`** owns the project's naming rules, so no caller re-derives
   them:
-  `module_parts(name)` (validation — a separator, `..`, a leading dot or an
-  empty segment is an error), `file_for(root, name, extension)` (a qualified
+  `module_parts(name)` (validation — a separator, `..`, a leading dot, an
+  empty segment, or a segment Windows cannot create as a file name is an
+  error), `file_for(root, name, extension)` (a qualified
   name's file, dots as directories), `qualified_name(root, path)` (the inverse),
   `module_name(root, path)` (the Python-module rule: a leading `src/` dropped,
   `__init__.py` naming the package), and `leaf(name)` / `module(name)`.
