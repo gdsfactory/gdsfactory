@@ -81,7 +81,7 @@ def mzi_pads_center(
     """
     cross_section = gf.get_cross_section(cross_section)
     cross_section_metal = gf.get_cross_section(cross_section_metal)
-    from gdsfactory import routing
+    import gdsfactory.routing as routing
 
     c = gf.Component("mzi_pads_center")
     mzi_ps = gf.get_cell(mzi)(

@@ -1,8 +1,8 @@
 """grating_couplers.grating_coupler_loss: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 
 __all__ = ["grating_coupler_loss"]
 

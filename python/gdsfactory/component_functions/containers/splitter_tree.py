@@ -1,8 +1,8 @@
 """containers.splitter_tree: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions.containers._helpers import _as_component
 
 __all__ = ["splitter_tree", "switch_tree"]

@@ -501,7 +501,7 @@ def spiral_racetrack_fixed_length(
         `spiral_racetrack_fixed_length`.
     """
     cross_section = gf.get_cross_section(cross_section)
-    from gdsfactory import routing
+    import gdsfactory.routing as routing
 
     if n_straight_sections < 2 or n_straight_sections % 2 != 0:
         raise ValueError(

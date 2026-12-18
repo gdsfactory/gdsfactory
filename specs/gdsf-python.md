@@ -2125,8 +2125,9 @@ gdsfactory9's list-order pairing in optical arrays, including
 `grating_coupler_tree`. On the default tree, the symbol and layout both
 label the south row `o4, o3, o2, o1, o8, o7, o6, o5` from left to right.
 Electrical fanout retains its positional pairing.
-The built-in fiber containers import the routing module directly so their
-factory fingerprints include the code that determines their interfaces.
+Built-in component cells import `gdsfactory.routing` as
+`import gdsfactory.routing as routing` so their factory fingerprints include
+the routing submodules whose symbols they call.
 `force_manhattan` shifts a grating row
 that sits closer to a port than a bend pair fits, `route_width` routes in the
 cross-section at that width, bends included (gdsfactory keeps its bends at the
