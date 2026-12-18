@@ -1576,7 +1576,7 @@ def topic(
         raise ValueError("The bend's total angle should be larger than 1e-6.")
     if p < 1e-4:
         path = arc(radius=radius, angle=angle, npoints=npoints)
-        path.end_angle = angle
+        path.end_angle = angle % 360
         path.info["Rmin"] = radius
         return path
 
@@ -1619,7 +1619,7 @@ def topic(
         points[:, 1] *= -1
     path = Path()
     path.points = points
-    path.end_angle = angle
+    path.end_angle = angle % 360
     path.info["Rmin"] = Rc
     return path
 

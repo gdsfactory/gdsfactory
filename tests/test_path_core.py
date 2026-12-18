@@ -519,7 +519,8 @@ def test_topic_negative_angle_mirrors_positive() -> None:
     np.testing.assert_allclose(right.points, left.points * [1, -1])
     np.testing.assert_allclose(right.points[-1], (10, -10), atol=1e-6)
     assert right.points[1][0] > 0
-    assert right.end_angle % 360 == 270
+    assert right.end_angle == 270
+    assert gf.path.topic(radius=10, angle=-90, p=0).end_angle == 270
 
 
 def test_arc_zero_angle_returns_origin() -> None:
