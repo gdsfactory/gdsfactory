@@ -244,6 +244,11 @@ polygons (row 0 at the bottom).
 `region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
 (six corner cutoff modes 0..5), plus the incremental
 `size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.
+Raw invalid (self-intersecting) polygons are preserved by `each()` and
+resolved with NonZero winding fill on merge, matching KLayout's non-empty
+merged area; `strange_polygon_check` reports the negatively wound (relative to
+the stored contour) self-intersection lobes.
+
 Anisotropic sizing is performed in coordinates normalized by `(|dx|, |dy|)`
 and scaled back, which gives KLayout's edge shift vector; offset lines are
 intersected with exact perpendicular normals, raw contour vertices are snapped

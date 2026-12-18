@@ -117,7 +117,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `map_properties` | partial | No property map in the kernel; no-op. |
 | `members_of` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `merge` | partial | Same as `merged` (to improve). |
-| `merged` | partial | `min_wc` verified; `min_coherence=False` corner-touch joining currently follows OGC separate-component output (to improve). |
+| `merged` | partial | `min_wc` verified; invalid self-intersecting raw polygons resolve with NonZero winding fill; `min_coherence=False` corner-touch joining currently follows OGC separate-component output (to improve). |
 | `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `min_coherence` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `minkowski_sum` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -201,7 +201,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 | `split_with_perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_with_relative_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `squares` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `strange_polygon_check` | partial | Valid polygons return empty; invalid-polygon detail markers are approximate (to improve). |
+| `strange_polygon_check` | covered | Valid polygons return empty; self-intersecting bowtie/touching/collinear/spike fixtures match KLayout (Negative-winding strange lobes). |
 | `strict_handling` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `swap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `texts` | partial | Returns an empty Region (Texts are not modelled in the kernel). |
@@ -230,7 +230,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 ## Known remaining gaps (to improve)
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
-- `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`) and `strange_polygon_check` invalid-polygon markers.
+- `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
 - DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.

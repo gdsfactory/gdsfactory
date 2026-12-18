@@ -333,25 +333,24 @@ impl Region {
 
     /// Returns those raw polygons (or their overlap) which are not simple.
     pub fn strange_polygon_check(&self) -> Region {
-        let mut result = Vec::new();
+        let mut walks = Vec::new();
         for polygon in self.each() {
             if polygon.is_valid() {
                 continue;
             }
-            // The self-overlapping part of an invalid polygon is where the
-            // raw winding differs from the even-odd/nonzero resolved area.
-            let raw = Region::from_raw(vec![polygon.clone()]);
-            let resolved = raw.merged();
-            if let Some(outer) = polygon.normalized() {
-                // Report the invalid contour's bounding polygon as a marker;
-                // for valid polygons this check returns empty.
-                let _ = outer;
-            }
-            for component in resolved.each_merged() {
-                result.push(component.clone());
-            }
+            walks.push(polygon.outer.clone());
+            walks.extend(polygon.holes.iter().cloned());
         }
-        Region::from_raw(result)
+        if walks.is_empty() {
+            return Region::empty();
+        }
+        // KLayout reports the positively wound lobe(s) of self-intersecting
+        // polygons as the "strange" parts. NonZero merge resolves the full
+        // resolved area separately.
+        Region::from_raw(crate::geometry::boolean::fill_walks(
+            &walks,
+            crate::geometry::boolean::FillRule::Negative,
+        ))
     }
 
     /// Forbidden-region hull for a space DRC check.
@@ -545,5 +544,23 @@ mod tests {
             assert!(vertices <= 3);
         }
         assert_eq!(region.area(), 2500.0);
+    }
+
+    #[test]
+    fn invalid_self_intersecting_polygon_resolves_on_merge() {
+        let bow_tie = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(100, 100),
+                Vec2::new(100, 0),
+                Vec2::new(0, 100),
+            ]),
+            Vec::new(),
+        );
+        let region = Region::from_raw(vec![bow_tie]);
+        assert!(!region.is_empty());
+        assert!((region.area() - 5000.0).abs() < 1e-9);
+        assert!((region.merged().area() - 5000.0).abs() < 1e-9);
+        assert!((region.strange_polygon_check().area() - 2500.0).abs() < 1e-9);
     }
 }

@@ -551,8 +551,20 @@ impl Region {
 
 /// Resolves raw polygons into their merged envelope.
 fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
-    let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
-    union_all(normalized)
+    if polygons.iter().all(Polygon::is_valid) {
+        let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+        return union_all(normalized);
+    }
+    // KLayout keeps raw invalid (self-intersecting) polygons and resolves
+    // them with winding fill on merge. Valid polygons normalize to CCW outer
+    // / CW holes, so feeding all raw contours to NonZero preserves holes
+    // while giving self-crossing contours a non-empty resolved area.
+    let mut walks = Vec::new();
+    for polygon in polygons {
+        walks.push(polygon.outer.clone());
+        walks.extend(polygon.holes.iter().cloned());
+    }
+    boolean::fill_walks(&walks, FillRule::NonZero)
 }
 
 /// The area of `polygon` clipped to `rect`.
