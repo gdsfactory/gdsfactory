@@ -898,8 +898,7 @@ def _in_project(root: str, absolute: str) -> bool:
     if relative.startswith(".."):
         return False
     return all(
-        not part.startswith(".")
-        and os.path.normcase(part) not in _IGNORED_DIRS_CASED
+        not part.startswith(".") and os.path.normcase(part) not in _IGNORED_DIRS_CASED
         for part in relative.split(os.sep)
     )
 

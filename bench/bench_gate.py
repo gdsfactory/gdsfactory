@@ -120,7 +120,9 @@ def main() -> int:
         if not path.exists():
             print(f"bench-gate: {path} does not exist", file=sys.stderr)
             continue
-        lines, row_warned = compare(base, json.loads(path.read_text(encoding="utf-8")), args.threshold)
+        lines, row_warned = compare(
+            base, json.loads(path.read_text(encoding="utf-8")), args.threshold
+        )
         warned = warned or row_warned
         print("\n".join(lines))
         print()
