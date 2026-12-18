@@ -2,13 +2,14 @@
 //!
 //! Inputs are assumed valid and normalized before conversion: polygons with
 //! counter-clockwise outers and clockwise holes then reach i_overlay with the
-//! orientation its fill rules expect. Results are normalized before return.
+//! orientation its fill rules expect. Results are normalized and extracted in
+//! OGC-valid mode; a hole may still meet another boundary at a vertex.
 
 use bytemuck::{TransparentWrapper, TransparentWrapperAlloc};
 
 use i_overlay::core::fill_rule::FillRule as CoreFillRule;
+use i_overlay::core::overlay::{IntOverlayOptions, Overlay};
 use i_overlay::core::overlay_rule::OverlayRule as CoreBooleanRule;
-use i_overlay::core::single::SingleIntOverlay;
 use i_overlay::i_float::int::point::IntPoint;
 use i_overlay::i_shape::int::shape::{IntShape, IntShapes};
 use i_overlay::i_shape::source::int::resource::IntShapeResource;
@@ -94,17 +95,53 @@ impl<'p> IntShapeResource<Scalar> for PolygonShape<'p> {
     }
 }
 
+/// Iterates raw boundary walks in their stored winding.
+struct WalkPaths<'a> {
+    walks: &'a [Contour],
+    index: usize,
+}
+
+impl<'a> Iterator for WalkPaths<'a> {
+    type Item = &'a [IntPoint<Scalar>];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while let Some(walk) = self.walks.get(self.index) {
+            self.index += 1;
+            if walk.len() >= 3 {
+                return Some(int_points(walk));
+            }
+        }
+        None
+    }
+}
+
+/// A boundary-walk slice that i_overlay can fill without reversing its winding.
+struct WalkShape<'a>(&'a [Contour]);
+
+impl<'p> IntShapeResource<Scalar> for WalkShape<'p> {
+    type ResourceIter<'a>
+        = WalkPaths<'a>
+    where
+        Scalar: 'a,
+        Self: 'a;
+
+    fn iter_paths(&self) -> Self::ResourceIter<'_> {
+        WalkPaths {
+            walks: self.0,
+            index: 0,
+        }
+    }
+}
+
 /// Converts an i_overlay shape back to a polygon without validation.
 ///
-/// The first contour becomes the outer ring and the rest become holes. The
-/// point vectors and their outer allocation are reused without copying.
-fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
-    let mut contours = Contour::wrap_vec(shape);
-    if contours.is_empty() {
-        return Polygon::default();
-    }
-    let outer = contours.remove(0);
-    Polygon::new(outer, contours)
+/// Reuse each point buffer separately: Vec2 is transparent over IntPoint,
+/// but that does not guarantee matching layouts for the two Vec types.
+fn from_int_shape(shape: IntShape<Scalar>) -> Option<Polygon> {
+    let mut contours = shape
+        .into_iter()
+        .map(|points| Contour(Vec2::wrap_vec(points)));
+    Some(Polygon::new(contours.next()?, contours.collect()))
 }
 
 /// Applies a Boolean operation to two polygon collections.
@@ -121,10 +158,27 @@ pub fn boolean(
 ) -> Vec<Polygon> {
     let subject = normalized_inputs(subject);
     let clip = normalized_inputs(clip);
-    let subject = PolygonShape(&subject);
-    let clip = PolygonShape(&clip);
+    overlay_normalized(&subject, &clip, rule, fill_rule)
+}
+
+/// Overlay normalized polygons, including resolved region components whose
+/// holes may touch another boundary at a vertex.
+pub(crate) fn overlay_normalized(
+    subject: &[Polygon],
+    clip: &[Polygon],
+    rule: BooleanRule,
+    fill_rule: FillRule,
+) -> Vec<Polygon> {
+    let subject = PolygonShape(subject);
+    let clip = PolygonShape(clip);
+    let mut overlay: Overlay<Scalar> = Overlay::from_subj_and_clip_custom(
+        &subject,
+        &clip,
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
     let result: IntShapes<Scalar> =
-        subject.overlay(&clip, core_boolean_rule(rule), core_fill_rule(fill_rule));
+        overlay.overlay(core_boolean_rule(rule), core_fill_rule(fill_rule));
     from_shapes(result)
 }
 
@@ -163,8 +217,30 @@ fn normalized_inputs(polygons: &[Polygon]) -> Vec<Polygon> {
 fn from_shapes(shapes: IntShapes<Scalar>) -> Vec<Polygon> {
     shapes
         .into_iter()
-        .filter_map(|shape| from_int_shape(shape).normalized())
+        .filter_map(|shape| from_int_shape(shape)?.normalized())
         .collect()
+}
+
+/// Resolves arbitrary boundary walks into filled polygon shapes.
+///
+/// Unlike [`boolean`], this does not normalize the input contours first:
+/// their winding is what [`FillRule::Positive`] and [`FillRule::Negative`]
+/// classify. Walks with fewer than three vertices are ignored.
+pub(crate) fn fill_walks(walks: &[Contour], fill_rule: FillRule) -> Vec<Polygon> {
+    if walks.iter().all(|walk| walk.len() < 3) {
+        return Vec::new();
+    }
+    let subject = WalkShape(walks);
+    let empty: [Polygon; 0] = [];
+    let clip = PolygonShape(&empty);
+    let mut overlay: Overlay<Scalar> = Overlay::from_subj_and_clip_custom(
+        &subject,
+        &clip,
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
+    let result = overlay.overlay(CoreBooleanRule::Union, core_fill_rule(fill_rule));
+    from_shapes(result)
 }
 
 fn core_fill_rule(fill_rule: FillRule) -> CoreFillRule {
@@ -234,9 +310,7 @@ mod tests {
         let shape: IntShape<Scalar> = vec![outer_path.to_vec(), hole_path.to_vec()];
         let outer_ptr = shape[0].as_ptr();
         let hole_ptr = shape[1].as_ptr();
-        let shape_ptr = shape.as_ptr() as usize;
-        let shape_capacity = shape.capacity();
-        let round_trip = from_int_shape(shape);
+        let round_trip = from_int_shape(shape).unwrap();
         assert_eq!(round_trip, polygon);
         assert_eq!(
             round_trip.outer.0.as_ptr() as *const IntPoint<Scalar>,
@@ -246,9 +320,8 @@ mod tests {
             round_trip.holes[0].0.as_ptr() as *const IntPoint<Scalar>,
             hole_ptr
         );
-        assert_eq!(round_trip.holes.capacity(), shape_capacity);
-        assert_eq!(round_trip.holes.as_ptr() as usize, shape_ptr);
     }
+
     #[test]
     fn boolean_operations_cover_all_rules() {
         let left = rect(0, 0, 4, 4);

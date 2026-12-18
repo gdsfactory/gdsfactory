@@ -4,10 +4,11 @@ Path: `crates/gdsf-kernel`. Library name `gdsf_kernel`.
 
 An integer geometry kernel: planar value types, exact predicates, contour
 normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
-segment relations, and `i_overlay`-backed Boolean operations. It is a
+segment relations, `i_overlay`-backed Boolean operations, and planar regions.
+It is a
 standalone leaf crate: no workspace crate depends on it, and its dependencies
-are `i_overlay` (9.3) and `bytemuck`. All public geometry lives in
-`gdsf_kernel::geometry`.
+are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
+`gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
 
 ## Coordinate scalar and width feature
 
@@ -36,7 +37,9 @@ operations expect contract-compatible coordinates.
   `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar; 2]`/tuple
   conversions.
 - `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
-  with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
+  with inverted bounds. Inversion on either axis makes a box empty: it
+  overlaps nothing and including a point resets both corners to that point.
+  `is_empty`, `from_points`, `include`, `union`, `contains`,
   `overlaps`, `width`, `height` cover construction and queries. Its `Default`
   is `EMPTY`.
 - `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
@@ -109,7 +112,7 @@ exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
 
 ## Boolean operations
 
-`geometry::boolean` is the sole public Boolean API and wraps `i_overlay` 9.3.
+`geometry::boolean` is the raw polygon Boolean API and wraps `i_overlay` 9.3.
 It exposes `BooleanRule` (`Union`, `Intersection`, `Difference`, `Xor`),
 `FillRule` (`EvenOdd`, `NonZero` default, `Positive`, `Negative`),
 `boolean(subject, clip, rule, fill_rule) -> Vec<Polygon>`, and the convenience
@@ -118,13 +121,60 @@ re-exported from the geometry root. The conversions to and from i_overlay's
 `IntShape` are private.
 
 `Vec2` is `#[repr(transparent)]` around `IntPoint<Scalar>` and implements
-`bytemuck::TransparentWrapper`. `Contour` is also transparent over `Vec<Vec2>`,
-so i_overlay can traverse its points through an iterator without allocating a
-path vector, and returned contour vectors are adopted with their allocations
-intact. Before the engine call, every polygon is normalized so outers are CCW
-and holes CW. Callers must pass valid polygons (see `Polygon::validate`): the
-Boolean operations do not revalidate inputs. Output shapes are normalized
-before return. `i_overlay` types do not appear in the public API.
+`bytemuck::TransparentWrapper`. The overlay borrows point slices and converts
+each returned point buffer separately with `Vec2::wrap_vec`, without assuming
+that vectors of different element types have identical layouts. Before the
+engine call, every polygon is normalized so outers are CCW and holes CW.
+Callers must pass valid polygons (see `Polygon::validate`): the Boolean
+operations do not revalidate inputs. Output shapes are normalized
+before return and extracted with i_overlay's OGC-valid mode so that its output
+does not contain self-touching contours. A result may still have a hole vertex
+touching its outer contour or another hole; `Region` admits that contact.
+The engine rounds off-grid intersections to integer coordinates. Successive
+Boolean operations can therefore differ from resolving all inputs at once.
+
+## Regions
+
+`gdsf_kernel::region::Region` is an opaque planar area backed by one
+private `Vec<Polygon>`. Its component contours are simple and normalized, and
+their interiors are pairwise disjoint and share no boundary edge. Boundaries
+may touch at vertices. A hole lies inside its outer contour and may touch that
+contour or another hole at vertices. `Polygon::validate` is stricter (it
+requires holes to be strictly contained), so a region component need not pass
+that predicate. Component order follows the overlay output and is not a
+stability guarantee; callers that need an order should impose one themselves.
+
+`Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
+the boundary-walk constructor. All walks are resolved together under the
+requested fill rule using their stored winding, so overlapping walks,
+self-intersections and holes written by winding are accepted. Walks with fewer
+than three vertices contribute no area. Coordinates outside the arithmetic
+contract are rejected. The fill rule is not stored.
+
+`Region::new(Vec<Polygon>) -> Result<Region, ValidationError>`
+validates and normalizes the inputs, then unions them under non-zero fill.
+Polygons may overlap or share an edge. If any outer or hole edge is diagonal,
+a single overlay avoids insertion-order-dependent rounding of intermediate
+intersections. For axis-aligned inputs all crossings are integral, so the
+union uses a balanced fold to limit peak memory on dense layouts.
+
+`Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
+`iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
+`point_in_region` and `contains`. Point classification is boundary-first across
+all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
+a polygon or polygon vector, `Default`, `Clone` and `Debug`.
+
+`gdsf_kernel::region::RegionBuilder` is the editable accumulator.
+`insert(Polygon)` and `extend` are infallible and do not validate, merge or
+normalize. `build()` passes the accumulated polygons to `Region::new`.
+The builder also implements `Extend<Polygon>` and `FromIterator<Polygon>`
+and has `new`, `with_capacity`, `len` and `is_empty`.
+
+`Region::boolean(&Region, BooleanRule) -> Region` applies an overlay to two
+resolved regions. Because both operands are already resolved areas, the
+operation borrows their contours directly and uses the non-zero fill rule.
+`union`, `intersection`, `difference` and `xor` are the four convenience methods;
+every result is normalized.
 
 ## Tests
 
@@ -132,6 +182,8 @@ Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
 cover exact orientation at the contract limits, every segment relation,
 normalization, validation failures, measures (including holes and a
 contract-sized rectangle), point location, zero-copy conversion round-trips,
-all four Boolean rules, and holes with unnormalized winding.
+all four Boolean rules, holes with unnormalized winding, region invariants,
+winding-based fills, point-touching components, region queries, the builder,
+and every Region Boolean operation.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features 64bit`.
