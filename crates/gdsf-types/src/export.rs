@@ -17,7 +17,10 @@ use gdsii::parser::{
     Sref as PSref, Strans as PStrans, StructureBegin as PStructureBegin, Text as PText, XyCoords,
 };
 use gdsii::writer::GdsWriter;
-use gdsii::{GdsEightByteReal, I16, I32, MAX_XY_POINTS_PER_RECORD, PORTABLE_XY_POINTS_PER_RECORD};
+use gdsii::{
+    DataType, GdsEightByteReal, RecordType, I16, I32, MAX_XY_POINTS_PER_RECORD,
+    PORTABLE_XY_POINTS_PER_RECORD,
+};
 use rayon::prelude::*;
 
 use std::borrow::Cow;
@@ -527,10 +530,87 @@ struct ElementChunk<'a> {
     last: bool,
 }
 
+fn fast_boundary(element: &Element, max_points: usize) -> Option<&Boundary> {
+    let Element::Boundary(b) = element else {
+        return None;
+    };
+    if b.elflags.is_some()
+        || b.plex.is_some()
+        || !b.props.is_empty()
+        || b.geometry.hole_count() != 0
+    {
+        return None;
+    }
+    let xy = b.geometry.exterior().xy;
+    (xy.len().is_multiple_of(2) && xy.len() <= max_points * 2).then_some(b)
+}
+
+fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
+    let xy = b.geometry.exterior().xy;
+    let length = u16::try_from(4 + xy.len() * 4).expect("bounded boundary XY record");
+    let [x0, x1] = length.to_be_bytes();
+    let [l0, l1] = b.layer.to_be_bytes();
+    let [d0, d1] = b.datatype.to_be_bytes();
+    bytes.extend_from_slice(&[
+        0,
+        4,
+        RecordType::Boundary as u8,
+        DataType::NoData as u8,
+        0,
+        6,
+        RecordType::Layer as u8,
+        DataType::TwoByteSignedInt as u8,
+        l0,
+        l1,
+        0,
+        6,
+        RecordType::Datatype as u8,
+        DataType::TwoByteSignedInt as u8,
+        d0,
+        d1,
+        x0,
+        x1,
+        RecordType::Xy as u8,
+        DataType::FourByteSignedInt as u8,
+    ]);
+    for &v in xy {
+        bytes.extend_from_slice(&v.to_be_bytes());
+    }
+    bytes.extend_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+}
+
 impl ElementChunk<'_> {
     fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
+        let capacity = self.elements.len() * 64 + 64;
+        if self
+            .elements
+            .iter()
+            .all(|e| fast_boundary(e, max_points).is_some())
+        {
+            let mut bytes = if self.first {
+                let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
+                let timestamps = timestamps(&self.cell.timestamps);
+                writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                    timestamps: &timestamps,
+                    name: &self.cell.name,
+                }))?;
+                writer.into_inner()
+            } else {
+                Vec::with_capacity(capacity)
+            };
+            for element in self.elements {
+                let Element::Boundary(boundary) = element else {
+                    unreachable!("checked above")
+                };
+                append_boundary(&mut bytes, boundary);
+            }
+            if self.last {
+                bytes.extend_from_slice(&[0, 4, RecordType::EndStr as u8, DataType::NoData as u8]);
+            }
+            return Ok(bytes);
+        }
         // 64 bytes covers a five-point boundary record and its properties.
-        let mut writer = GdsWriter::new(Vec::with_capacity(self.elements.len() * 64 + 64));
+        let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
         if self.first {
             let timestamps = timestamps(&self.cell.timestamps);
             writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {

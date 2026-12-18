@@ -936,7 +936,9 @@ them with `gdsii::writer::GdsWriter`:
   cells into chunks of at most 8192 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last
   writes `ENDSTR`, and the chunk bytes are copied into one output buffer in
-  file order on the pool after the serial header and context structure. Smaller libraries and one-thread
+  file order on the pool after the serial header and context structure. A
+  chunk of simple boundary elements without properties serializes directly
+  into its chunk buffer. Smaller libraries and one-thread
   pools use the serial loop; both paths produce byte-identical output.
 
 Ingest → export → ingest is identity for the model, except that a fractured
