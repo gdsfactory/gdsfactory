@@ -1,4 +1,26 @@
-use gdsf_units::{Annotation, Error, Unit};
+use gdsf_units::{Annotation, Error, Expression, Unit};
+
+#[test]
+fn named_arithmetic_is_separate_from_predicates() {
+    let expr: Expression = "2 * (width_1 + gap) - width_1".parse().unwrap();
+    assert_eq!(expr.names(), &["width_1", "gap"]);
+    assert_eq!(expr.evaluate(&[0.5, 0.25]), Some(1.0));
+    assert_eq!(expr.evaluate(&[0.5]), None);
+    assert_eq!(expr.evaluate(&[f64::INFINITY, 0.0]), None);
+    assert_eq!(
+        "1 / n".parse::<Expression>().unwrap().evaluate(&[0.0]),
+        None
+    );
+    assert_eq!(
+        "1e-3 + .5".parse::<Expression>().unwrap().evaluate(&[]),
+        Some(0.501)
+    );
+    for text in ["", ".", "a < b", "obj.x", "name()", "a[0]", "a ** 2"] {
+        assert!(text.parse::<Expression>().is_err(), "{text}");
+    }
+    assert!("x".repeat(257).parse::<Expression>().is_err());
+    assert!("> width".parse::<Annotation>().is_err());
+}
 
 fn unit(name: &str) -> Unit {
     name.parse().unwrap()

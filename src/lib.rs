@@ -9906,6 +9906,8 @@ mod _gdsf {
     #[pymodule_export]
     use super::validate_layout_vs_symbol_port_order;
     #[pymodule_export]
+    use super::validation::DefaultExpression;
+    #[pymodule_export]
     use super::validation::ScalarAnnotation;
     #[pymodule_export]
     use super::write_gds;

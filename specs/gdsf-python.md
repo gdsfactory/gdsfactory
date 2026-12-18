@@ -1184,6 +1184,28 @@ alias of `metal3`.
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
 
+### Derived defaults (Python)
+
+`gf.expr("width + gap")` is an overridable default for a numeric parameter
+of `@gf.cell`, `@gf.xsection`, `@gf.materializer` (configuration only) or
+`@gf.validate`. The public signature retains the formula. The decorator
+compiles [arithmetic expressions](gdsf-units.md#arithmetic-expressions)
+and orders their dependencies once. Names refer to parameters, including
+later parameters; `pi` means π unless it names a parameter. Unknown names
+and cycles fail at decoration. Defaults with all inputs available are
+evaluated and checked then. A required input defers evaluation until binding.
+
+On a call, omitted expressions use the actual arguments, including upstream
+overrides. An explicit value bypasses its own formula but not validation.
+The body, cache lookup and factory schema use concrete numbers (the schema
+records the default realization, not a formula). Equal resolved arguments
+therefore share a cache key. The scanner and store do not evaluate formulas.
+The numerical engine uses finite f64 arithmetic. Integer targets require
+integral results within ±2**53. Expressions require concrete Python scalar
+inputs, not arrays or tracers. Differing declared units in a dependency chain
+are rejected; there is no conversion or dimensional analysis. Predicates
+still use a dot for the current value, not named parameters.
+
 ### Scalar, container and array validation (Python)
 
 `@gf.cell`, `@gf.xsection` and `@gf.materializer` check scalar parameters
@@ -1192,7 +1214,8 @@ For example, `Annotated[float, "um", "0 < . <= 10"]` declares a finite input in
 micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
 of at least two. Each string is either a unit or a predicate, in any order.
 A unit alone is checked for validity at decoration but adds no runtime
-checks. When no parameter has a predicate, `@gf.validate` returns the original function.
+checks. Without predicates or expression defaults, `@gf.validate` returns
+the original function.
 Each parameter's string metadata is parsed once by
 [`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
 units and invalid defaults fail at decoration. Non-string metadata, including

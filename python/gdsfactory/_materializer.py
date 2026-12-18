@@ -117,8 +117,8 @@ def materializer(
     bind_signature = (
         signature.replace(parameters=_parameters[2:]) if takes_component else signature
     )
-    check = _compile_checks(bind_signature, qualified, factory=True)
-    param_specs = _param_specs(bind_signature)
+    concrete, check = _compile_checks(bind_signature, qualified, factory=True)
+    param_specs = _param_specs(concrete)
     try:
         source_line = _source_line(func)
     except (AttributeError, TypeError):

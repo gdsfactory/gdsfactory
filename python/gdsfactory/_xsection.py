@@ -157,8 +157,8 @@ def xsection(
     signature = _factory_signature(func, qualified)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
-    check = _compile_checks(signature, qualified, factory=True)
-    param_specs = _param_specs(signature)
+    concrete, check = _compile_checks(signature, qualified, factory=True)
+    param_specs = _param_specs(concrete)
     try:
         source_line = _source_line(func)
     except (AttributeError, TypeError):
