@@ -284,7 +284,9 @@ def from_yaml(
     circuit_name = name or netlist_name or data.pop("name", None) or "from_yaml"
     circuit_json = json.dumps(data)
     root = tempfile.mkdtemp()
-    pathlib.Path(root, f"{circuit_name}.json").write_text(circuit_json, encoding="utf-8")
+    pathlib.Path(root, f"{circuit_name}.json").write_text(
+        circuit_json, encoding="utf-8"
+    )
     from gdsfactory._context import compose_context
 
     component = session.compose_circuit(root, circuit_name, compose_context(root))

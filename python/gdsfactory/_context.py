@@ -44,6 +44,7 @@ def _path_key(path: str) -> str:
     """A path in the form the host compares it: Windows is case-insensitive."""
     return os.path.normcase(os.path.abspath(path))
 
+
 #: The context the build runs in, entered once by the outermost cell wrapper
 #: (project root, declaring module, library). All three are selected once:
 #: loading a child module cannot move the build into that module's namespace.

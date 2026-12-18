@@ -66,6 +66,123 @@ pub(crate) fn simple(points: &[Point]) -> bool {
     true
 }
 
+trait GridCoord:
+    Copy + Ord + From<i32> + std::ops::Sub<Output = Self> + std::ops::Mul<Output = Self>
+{
+}
+impl GridCoord for i64 {}
+impl GridCoord for i128 {}
+
+fn orient<T: GridCoord>(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> T {
+    let abx = T::from(b[0]) - T::from(a[0]);
+    let aby = T::from(b[1]) - T::from(a[1]);
+    let acx = T::from(c[0]) - T::from(a[0]);
+    let acy = T::from(c[1]) - T::from(a[1]);
+    abx * acy - aby * acx
+}
+
+fn crosses_grid<T: GridCoord>([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
+    let zero = T::from(0);
+    let straddles = |x: T, y: T| x == zero || y == zero || (x < zero) != (y < zero);
+    straddles(orient(a, b, c), orient(a, b, d)) && straddles(orient(c, d, a), orient(c, d, b))
+}
+
+pub(crate) fn rectangle_grid<T: Eq>([p0, p1, p2, p3]: [[T; 2]; 4]) -> bool {
+    (p0[0] == p1[0]
+        && p1[1] == p2[1]
+        && p2[0] == p3[0]
+        && p3[1] == p0[1]
+        && p0[0] != p2[0]
+        && p0[1] != p1[1])
+        || (p0[1] == p1[1]
+            && p1[0] == p2[0]
+            && p2[1] == p3[1]
+            && p3[0] == p0[0]
+            && p0[1] != p2[1]
+            && p0[0] != p1[0])
+}
+
+#[test]
+fn integer_simplicity_matches_robust_predicates() {
+    let check = |ring: &[[i32; 2]]| {
+        let floats: Vec<_> = ring.iter().map(|p| p.map(f64::from)).collect();
+        assert_eq!(simple_grid(ring), simple(&floats), "{ring:?}");
+    };
+    check(&[[0, 0], [2, 1], [3, 3], [1, 2], [0, 0]]);
+    check(&[[i32::MIN, 0], [i32::MAX, 1], [0, 1], [1, 0], [i32::MIN, 0]]);
+    // All ordered quads on a small grid, including contacts and reversals.
+    for mut code in 0..9_i32.pow(4) {
+        let mut ring = [[0; 2]; 5];
+        for p in &mut ring[..4] {
+            *p = [code % 3, code / 3 % 3];
+            code /= 9;
+        }
+        ring[4] = ring[0];
+        check(&ring);
+    }
+}
+
+fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
+    let n = points.len() - 1;
+    let mut boxes = [(0_i32, 0_i32, 0_i32, 0_i32); 16];
+    for i in 0..n {
+        let a = points[i];
+        let b = points[i + 1];
+        let c = points[(i + 2) % n];
+        if a == b || (orient::<T>(a, b, c) == T::from(0) && !((a < b && b < c) || (c < b && b < a)))
+        {
+            return false;
+        }
+        let bounds = (
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[0].max(b[0]),
+            a[1].max(b[1]),
+        );
+        let end = i.saturating_sub(1);
+        let start = usize::from(i == n - 1 && end > 0);
+        for j in start..end {
+            let (x0, y0, x1, y1) = boxes[j];
+            if bounds.0 <= x1
+                && x0 <= bounds.2
+                && bounds.1 <= y1
+                && y0 <= bounds.3
+                && crosses_grid::<T>([a, b], [points[j], points[j + 1]])
+            {
+                return false;
+            }
+        }
+        boxes[i] = bounds;
+    }
+    true
+}
+
+/// Integer mirror of `simple` for small imported rings. i32 coordinates are
+/// exact in f64, so i128 orientations match robust's signs.
+pub(crate) fn simple_grid(points: &[[i32; 2]]) -> bool {
+    if points.len() < 4 || points.first() != points.last() {
+        return false;
+    }
+    if let &[a, b, c, d, _] = points {
+        if rectangle_grid([a, b, c, d]) {
+            return true;
+        }
+    }
+    let mut min = points[0];
+    let mut max = points[0];
+    for &p in points {
+        min[0] = min[0].min(p[0]);
+        min[1] = min[1].min(p[1]);
+        max[0] = max[0].max(p[0]);
+        max[1] = max[1].max(p[1]);
+    }
+    if max[0].abs_diff(min[0]) <= 1_000_000_000 && max[1].abs_diff(min[1]) <= 1_000_000_000 {
+        simple_grid_impl::<i64>(points)
+    } else {
+        simple_grid_impl::<i128>(points)
+    }
+}
+
 // Only used after excluding boundary contact. Half-open y intervals count
 // a ray through a vertex once, without computing a rounded intersection.
 fn inside(ring: &[Point], p: Point) -> bool {

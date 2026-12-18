@@ -43,8 +43,7 @@ def _prepare_project(root: str) -> None:
     for directory in (os.path.join(absolute, "src"), absolute):
         if os.path.isdir(directory) and not any(
             isinstance(entry, str)
-            and os.path.normcase(os.path.abspath(entry))
-            == os.path.normcase(directory)
+            and os.path.normcase(os.path.abspath(entry)) == os.path.normcase(directory)
             for entry in sys.path
         ):
             sys.path.insert(0, directory)

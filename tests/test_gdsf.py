@@ -3586,9 +3586,7 @@ def test_windows_path_case_differences_do_not_hide_project_code() -> None:
             )
         assert gf._refresh_project(lower)
         assert "case_module" not in sys.modules
-        assert _context._is_gdsf(
-            os.path.join(_context._GDSF_DIR, "context.py").lower()
-        )
+        assert _context._is_gdsf(os.path.join(_context._GDSF_DIR, "context.py").lower())
         assert _context._is_dependency(
             os.path.join(os.path.abspath(sys.base_prefix), "Lib", "os.py").lower()
         )
