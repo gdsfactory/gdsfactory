@@ -1339,6 +1339,78 @@ impl PyRegion {
         Self(self.0.snapped_to_grid(gx, gy))
     }
 
+    /// Applies isotropic or anisotropic sizing in place.
+    #[pyo3(signature = (*args))]
+    fn size<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        args: &Bound<'_, PyTuple>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let (dx, dy, mode) = parse_size_args(args)?;
+        slf.0.size_xy(dx, dy, mode);
+        Ok(slf)
+    }
+
+    /// Returns an isotropically or anisotropically sized copy.
+    #[pyo3(signature = (*args))]
+    fn sized(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let (dx, dy, mode) = parse_size_args(args)?;
+        Ok(Self(self.0.sized_xy(dx, dy, mode)))
+    }
+
+    /// Incremental sizing that stays inside another region.
+    #[pyo3(name = "size_inside", signature = (*args))]
+    fn size_inside<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        args: &Bound<'_, PyTuple>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let inside = args.get_item(0)?.extract::<PyRef<'_, PyRegion>>()?;
+        let (dx, dy, steps, mode) = parse_inside_args(args, 1)?;
+        let result = slf
+            .0
+            .sized_inside(&inside.0, dx, dy, steps, mode)
+            .map_err(PyValueError::new_err)?;
+        slf.0 = result;
+        Ok(slf)
+    }
+
+    /// Returns an incrementally inside-sized copy.
+    #[pyo3(name = "sized_inside", signature = (*args))]
+    fn sized_inside_py(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let inside = args.get_item(0)?.extract::<PyRef<'_, PyRegion>>()?;
+        let (dx, dy, steps, mode) = parse_inside_args(args, 1)?;
+        self.0
+            .sized_inside(&inside.0, dx, dy, steps, mode)
+            .map(Self)
+            .map_err(PyValueError::new_err)
+    }
+
+    /// Incremental sizing that stays outside another region.
+    #[pyo3(name = "size_outside", signature = (*args))]
+    fn size_outside<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        args: &Bound<'_, PyTuple>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let outside = args.get_item(0)?.extract::<PyRef<'_, PyRegion>>()?;
+        let (dx, dy, steps, mode) = parse_inside_args(args, 1)?;
+        let result = slf
+            .0
+            .sized_outside(&outside.0, dx, dy, steps, mode)
+            .map_err(PyValueError::new_err)?;
+        slf.0 = result;
+        Ok(slf)
+    }
+
+    /// Returns an incrementally outside-sized copy.
+    #[pyo3(name = "sized_outside", signature = (*args))]
+    fn sized_outside_py(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let outside = args.get_item(0)?.extract::<PyRef<'_, PyRegion>>()?;
+        let (dx, dy, steps, mode) = parse_inside_args(args, 1)?;
+        self.0
+            .sized_outside(&outside.0, dx, dy, steps, mode)
+            .map(Self)
+            .map_err(PyValueError::new_err)
+    }
+
     /// Applies a Boolean operation to two regions.
     #[pyo3(signature = (other, rule = None))]
     fn boolean(&self, other: &PyRegion, rule: Option<PyBooleanRule>) -> PyRegion {
@@ -1393,6 +1465,59 @@ impl PyRegion {
     }
     fn __iadd__(&mut self, other: &PyRegion) {
         self.0.join_with(&other.0);
+    }
+}
+
+fn parse_inside_args(
+    args: &Bound<'_, PyTuple>,
+    offset: usize,
+) -> PyResult<(Scalar, Scalar, usize, u32)> {
+    // args after the region: (d, steps[, mode]) or (dx, dy, steps, mode)
+    let n = args.len() - offset;
+    match n {
+        2 => Ok((
+            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
+            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
+            args.get_item(offset + 1)?.extract::<usize>()?,
+            2,
+        )),
+        3 => Ok((
+            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
+            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
+            args.get_item(offset + 1)?.extract::<usize>()?,
+            args.get_item(offset + 2)?.extract::<u32>()?,
+        )),
+        4 => Ok((
+            to_scalar(args.get_item(offset)?.extract::<i128>()?)?,
+            to_scalar(args.get_item(offset + 1)?.extract::<i128>()?)?,
+            args.get_item(offset + 2)?.extract::<usize>()?,
+            args.get_item(offset + 3)?.extract::<u32>()?,
+        )),
+        _ => Err(PyValueError::new_err(
+            "expected (inside, d, steps[, mode]) or (inside, dx, dy, steps, mode)",
+        )),
+    }
+}
+
+fn parse_size_args(args: &Bound<'_, PyTuple>) -> PyResult<(Scalar, Scalar, u32)> {
+    match args.len() {
+        1 => {
+            let d = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
+            Ok((d, d, 2))
+        }
+        2 => {
+            let d = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
+            let mode = args.get_item(1)?.extract::<u32>()?;
+            Ok((d, d, mode))
+        }
+        3 => Ok((
+            to_scalar(args.get_item(0)?.extract::<i128>()?)?,
+            to_scalar(args.get_item(1)?.extract::<i128>()?)?,
+            args.get_item(2)?.extract::<u32>()?,
+        )),
+        _ => Err(PyValueError::new_err(
+            "expected (d[, mode]) or (dx, dy, mode)",
+        )),
     }
 }
 

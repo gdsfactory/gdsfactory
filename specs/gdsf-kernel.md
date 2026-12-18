@@ -196,6 +196,14 @@ operation borrows their contours directly and uses the non-zero fill rule.
 `union`, `intersection`, `difference` and `xor` are the four convenience methods;
 every result is normalized.
 
+`region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
+(six corner cutoff modes 0..5), plus the incremental
+`size_inside`/`sized_inside` and `size_outside`/`sized_outside` variants.
+Edge offsets quantize each edge's rounded integer normal like KLayout and run
+the per-owner positive fill at a fixed-point scale before snapping to DBU.
+Orthogonal and 45-degree shapes match KLayout; corners between non-45-degree
+sloped edges can differ by one DBU on half-unit rounding (to improve).
+
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They

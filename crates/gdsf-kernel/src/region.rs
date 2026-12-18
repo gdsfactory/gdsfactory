@@ -11,6 +11,7 @@ use std::fmt;
 use std::sync::OnceLock;
 
 mod ops;
+mod sizing;
 
 use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};

@@ -29,7 +29,8 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   the four Boolean functions and `COORD_MIN`/`COORD_MAX`), passing points as
   `(x, y)` integer pairs with no unit conversion. `Region` exposes KLayout's
   raw/merged views, selectors/filters, extents/holes/hulls, translation,
-  snapping and operators (`+`, `|`, `&`, `-`, `^` and in-place forms).
+  snapping, sizing (`size`, `sized`, `size_inside`, `size_outside` and their
+  `sized_*` forms) and operators (`+`, `|`, `&`, `-`, `^` and in-place forms).
   `src/current.rs` holds what the extension owns for the process (the current
   session, the factory registry, the context provider,
   layer and name resolution) and `src/views.rs` the gdsfactory-shaped
