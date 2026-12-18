@@ -89,6 +89,8 @@ See [Contributing](docs/contributing.md) for setup and the [Code of Conduct](doc
 ## Crates
 
 - `crates/gdsii` — vendored GDSII parser/writer (git subtree, MIT).
+- `crates/gdsf-units` — scalar unit conversions and numeric predicates for
+  parameter annotations.
 - `crates/gdsf-types` — the storage-independent domain model: cells,
   elements, ports, cross-sections, definitions, circuits, routing spines, tech
   (layer map, layer stack, layer views) and the SVG symbol library.

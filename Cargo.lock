@@ -910,6 +910,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gdsf-units"
+version = "0.0.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "gdsii"
 version = "0.3.0"
 dependencies = [

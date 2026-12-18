@@ -2,7 +2,7 @@
 
 The repository root is the **`gdsf-python` crate** (`Cargo.toml`, `src/`,
 `python/`) — a plain `cargo build` here builds the SDK and its PyO3 binding —
-in a single Cargo workspace (`resolver = "2"`) with nineteen support crates
+in a single Cargo workspace (`resolver = "2"`) with twenty support crates
 under `crates/`, every one a member. The toolchain is pinned by
 `rust-toolchain.toml` (1.100.1 with `rustfmt` and `clippy`).
 
@@ -15,6 +15,7 @@ spine is `gdsii → gdsf-types → gdsf-db → gdsf-sdk`, and `gdsf-python` bind
 ```
 gdsii                    —
 gdsf-types               gdsii
+gdsf-units               —
 gdsf-db                  gdsf-types
 gdsf-scan                gdsf-types
 gdsf-project             gdsf-types, gdsf-scan
