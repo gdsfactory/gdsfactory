@@ -110,7 +110,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `is_deep` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_empty` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `is_merged` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `isolated_check` | partial | Euclidean/zero-distance/filter fixtures verified; metric wedge/negative caveats as `space_check`. |
+| `isolated_check` | partial | Euclidean/zero-distance/filter and negative fixtures verified; metric wedge/clipped negative caveats as `space_check`. |
 | `join` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `join_properties_on_merge` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `join_with` | covered | In-place join alias. |
@@ -138,7 +138,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `not_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `not_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `not_with` | covered | In-place difference alias. |
-| `notch_check` | partial | Euclidean/zero-distance/filter fixtures verified; metric wedge/negative caveats as `space_check`. |
+| `notch_check` | partial | Euclidean/zero-distance/filter and negative fixtures verified; metric wedge/clipped negative caveats as `space_check`. |
 | `or_` | covered | Alias of union. |
 | `or_with` | covered | In-place union alias. |
 | `outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -211,7 +211,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `transform_icplx` | covered | Deprecated alias of `transform` with ICplxTrans. |
 | `transformed` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `transformed_icplx` | covered | Deprecated alias of `transformed` with ICplxTrans. |
-| `width_check` | partial | Euclidean/Projection/Square verified on the local fixture suite; negative emits pseudo pairs for non-violating edges on tested boxes (partial on clipped edges); opposite/rect filters limited (to improve). |
+| `width_check` | partial | Euclidean/Projection/Square verified; negative pseudo-pair output matches KLayout on box/two/notch fixtures (clipped partial); filter caveats as `space_check`. |
 | `with_angle` | partial | Interior-angle corner pairs verified on tested fixtures. |
 | `with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -231,7 +231,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
-- DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter` and `zero_distance_mode` touching/overlapping/collinear/coincident edges are verified; full `negative` clipped-edge output and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
+- DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-layer negative pseudo markers are verified; two-layer negative clipped-edge output and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. The Python bindings now follow KLayout's integer-rounded `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
 - The blocked layout/netlist/fill/compound APIs above (`complex_op`, `fill`, `fill_multi`, `insert_into`, `nets`) require external Layout/Cell/CompoundOperation models and raise `NotImplementedError`; flat `begin_shapes_rec`/`begin_merged_shapes_rec` iteration is implemented.

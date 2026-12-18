@@ -1254,6 +1254,7 @@ impl Region {
         let mut pairs = Vec::new();
         let mut violations: Vec<(usize, usize, EdgePair)> = Vec::new();
         let mut violated = vec![false; edges.len()];
+        let mut had_violation = false;
         let order = sorted_indices(&edges);
         let mut candidate_indices = Vec::new();
         for (position, &i) in order.iter().enumerate() {
@@ -1332,12 +1333,16 @@ impl Region {
                 if options.negative {
                     violated[i] = true;
                     violated[j] = true;
+                    had_violation = true;
                 } else {
                     violations.push((i, j, clipped));
                 }
             }
         }
         if options.negative {
+            if kind == SingleLayerKind::Isolated && !had_violation {
+                return EdgePairs::new(pairs);
+            }
             for (index, edge) in edges.iter().enumerate() {
                 if !violated[index] {
                     pairs.push(EdgePair::new(edge.edge, edge.edge.reversed()));
@@ -1845,5 +1850,25 @@ mod tests {
         assert_eq!(three.space_check(50, two_connected).len(), 4);
         assert_eq!(three.space_check(50, only_opposite).len(), 2);
         assert_eq!(three.space_check(50, not_opposite).len(), 2);
+    }
+
+    #[test]
+    fn negative_single_layer_checks_match_edge_markers() {
+        let two = region(vec![rect(0, 0, 100, 100), rect(130, 0, 230, 100)]);
+        let default = CheckOptions::default();
+        let negative = CheckOptions {
+            negative: true,
+            ..default
+        };
+        assert_eq!(two.width_check(20, negative).len(), 8);
+        assert_eq!(two.space_check(20, negative).len(), 8);
+        assert_eq!(two.space_check(40, negative).len(), 6);
+        assert_eq!(two.notch_check(20, negative).len(), 8);
+        // KLayout's isolated negative check reports nothing when no isolation
+        // violation exists.
+        assert_eq!(two.isolated_check(20, negative).len(), 0);
+        assert_eq!(two.isolated_check(40, negative).len(), 6);
+        let single = region(vec![rect(0, 0, 100, 100)]);
+        assert_eq!(single.isolated_check(120, negative).len(), 0);
     }
 }

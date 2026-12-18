@@ -212,7 +212,9 @@ matching KLayout's public output. Square-metric wedge clipping remains
 limited (to improve). All four `zero_distance_mode`
 behaviours (touching, never, overlapping, collinear-and-touching) are
 verified for shared-edge, corner-touch and coincident inside/enclosing
-fixtures. Shielding uses a midpoint material test, which matches KLayout
+fixtures. Single-layer negative mode emits pseudo pairs for non-violating
+edges (isolated returns empty when there is no violation), matching KLayout on
+box/two/notch fixtures; two-layer clipped negative output remains partial. Shielding uses a midpoint material test, which matches KLayout
 except for rare midpoint-on-boundary arrangements (to improve).
 
 `region::finish` adds `rounded_corners`/`round_corners` (KLayout's

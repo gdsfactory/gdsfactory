@@ -195,6 +195,25 @@ def check_drc_fixtures(mismatches):
         if kresult.count() != mresult.count():
             mismatches.append((f"drc_{name}", (kresult.count(), mresult.count())))
 
+    for region_name, items in (
+        ("single", [(0, 0, 100, 100)]),
+        ("two", [(0, 0, 100, 100), (130, 0, 230, 100)]),
+        ("notch", [(0, 0, 100, 100), (20, 0, 80, 30)]),
+    ):
+        ksingle = kl_region([box(*item) for item in items])
+        msingle = my_region([box(*item) for item in items])
+        for check in ("width_check", "space_check", "isolated_check", "notch_check"):
+            for distance in (20, 120):
+                kp = getattr(ksingle, check)(distance, negative=True)
+                mp = getattr(msingle, check)(distance, negative=True)
+                if kp.count() != mp.count():
+                    mismatches.append(
+                        (
+                            f"negative_{region_name}_{check}_{distance}",
+                            (kp.count(), mp.count()),
+                        )
+                    )
+
     # Zero-distance modes: shared edge and corner touch.
     modes = (
         "IncludeZeroDistanceWhenTouching",
