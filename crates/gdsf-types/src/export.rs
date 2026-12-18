@@ -545,13 +545,12 @@ fn fast_boundary(element: &Element, max_points: usize) -> Option<&Boundary> {
     (xy.len().is_multiple_of(2) && xy.len() <= max_points * 2).then_some(b)
 }
 
-fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
-    let xy = b.geometry.exterior().xy;
-    let length = u16::try_from(4 + xy.len() * 4).expect("bounded boundary XY record");
+fn boundary_header(layer: i16, datatype: i16, coords: usize) -> [u8; 20] {
+    let length = u16::try_from(4 + coords * 4).expect("bounded boundary XY record");
     let [x0, x1] = length.to_be_bytes();
-    let [l0, l1] = b.layer.to_be_bytes();
-    let [d0, d1] = b.datatype.to_be_bytes();
-    bytes.extend_from_slice(&[
+    let [l0, l1] = layer.to_be_bytes();
+    let [d0, d1] = datatype.to_be_bytes();
+    [
         0,
         4,
         RecordType::Boundary as u8,
@@ -572,7 +571,25 @@ fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
         x1,
         RecordType::Xy as u8,
         DataType::FourByteSignedInt as u8,
-    ]);
+    ]
+}
+
+fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
+    let xy = b.geometry.exterior().xy;
+    let header = boundary_header(b.layer, b.datatype, xy.len());
+    if xy.len() == 10 {
+        let mut record = [0_u8; 64];
+        record[..header.len()].copy_from_slice(&header);
+        for (i, &[x, y]) in xy.as_chunks::<2>().0.iter().enumerate() {
+            let offset = header.len() + i * 8;
+            record[offset..offset + 4].copy_from_slice(&x.to_be_bytes());
+            record[offset + 4..offset + 8].copy_from_slice(&y.to_be_bytes());
+        }
+        record[60..].copy_from_slice(&[0, 4, RecordType::Endel as u8, DataType::NoData as u8]);
+        bytes.extend_from_slice(&record);
+        return;
+    }
+    bytes.extend_from_slice(&header);
     for &v in xy {
         bytes.extend_from_slice(&v.to_be_bytes());
     }
