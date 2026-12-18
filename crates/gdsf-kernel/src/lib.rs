@@ -10,7 +10,7 @@
 //! [`region`] adds a canonical planar area and a builder for assembling it
 //! before merging.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
 pub mod geometry;
 pub mod region;

@@ -37,7 +37,9 @@ operations expect contract-compatible coordinates.
   `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar; 2]`/tuple
   conversions.
 - `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
-  with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
+  with inverted bounds. Inversion on either axis makes a box empty: it
+  overlaps nothing and including a point resets both corners to that point.
+  `is_empty`, `from_points`, `include`, `union`, `contains`,
   `overlaps`, `width`, `height` cover construction and queries. Its `Default`
   is `EMPTY`.
 - `Edge { start, end }` is directed; it has `new`, `reversed`, `bounding_box`,
@@ -119,16 +121,17 @@ re-exported from the geometry root. The conversions to and from i_overlay's
 `IntShape` are private.
 
 `Vec2` is `#[repr(transparent)]` around `IntPoint<Scalar>` and implements
-`bytemuck::TransparentWrapper`. `Contour` is also transparent over `Vec<Vec2>`,
-so i_overlay can traverse its points through an iterator without allocating a
-path vector, and returned contour vectors are adopted with their allocations
-intact. Before the engine call, every polygon is normalized so outers are CCW
-and holes CW. Callers must pass valid polygons (see `Polygon::validate`): the
-Boolean operations do not revalidate inputs. Output shapes are normalized
+`bytemuck::TransparentWrapper`. The overlay borrows point slices and converts
+each returned point buffer separately with `Vec2::wrap_vec`, without assuming
+that vectors of different element types have identical layouts. Before the
+engine call, every polygon is normalized so outers are CCW and holes CW.
+Callers must pass valid polygons (see `Polygon::validate`): the Boolean
+operations do not revalidate inputs. Output shapes are normalized
 before return and extracted with i_overlay's OGC-valid mode so that its output
 does not contain self-touching contours. A result may still have a hole vertex
 touching its outer contour or another hole; `Region` admits that contact.
-`i_overlay` types do not appear in the public API.
+The engine rounds off-grid intersections to integer coordinates. Successive
+Boolean operations can therefore differ from resolving all inputs at once.
 
 ## Regions
 
@@ -149,11 +152,11 @@ than three vertices contribute no area. Coordinates outside the arithmetic
 contract are rejected. The fill rule is not stored.
 
 `Region::new(Vec<Polygon>) -> Result<Region, ValidationError>`
-validates every polygon, then unions the valid inputs in a balanced fold and
-returns a normalized result. A valid polygon may overlap another or share an
-edge. Invalid input polygons are rejected with the existing
-`ValidationError`. Normalization may leave hole boundaries touching other
-contours at vertices.
+validates and normalizes the inputs, then unions them under non-zero fill.
+Polygons may overlap or share an edge. If any outer or hole edge is diagonal,
+a single overlay avoids insertion-order-dependent rounding of intermediate
+intersections. For axis-aligned inputs all crossings are integral, so the
+union uses a balanced fold to limit peak memory on dense layouts.
 
 `Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
 `iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
@@ -163,15 +166,15 @@ a polygon or polygon vector, `Default`, `Clone` and `Debug`.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
-normalize. `build()` validates all accumulated polygons, unions them in one
-balanced fold and returns a normalized `Region`. The builder also implements
-`Extend<Polygon>` and `FromIterator<Polygon>` and has `new`, `with_capacity`,
-`len` and `is_empty`.
+normalize. `build()` passes the accumulated polygons to `Region::new`.
+The builder also implements `Extend<Polygon>` and `FromIterator<Polygon>`
+and has `new`, `with_capacity`, `len` and `is_empty`.
 
 `Region::boolean(&Region, BooleanRule) -> Region` applies an overlay to two
 resolved regions. Because both operands are already resolved areas, the
-operation uses the non-zero fill rule. `union`, `intersection`, `difference`
-and `xor` are the four convenience methods; every result is normalized.
+operation borrows their contours directly and uses the non-zero fill rule.
+`union`, `intersection`, `difference` and `xor` are the four convenience methods;
+every result is normalized.
 
 ## Tests
 
