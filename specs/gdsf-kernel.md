@@ -125,17 +125,23 @@ path vector, and returned contour vectors are adopted with their allocations
 intact. Before the engine call, every polygon is normalized so outers are CCW
 and holes CW. Callers must pass valid polygons (see `Polygon::validate`): the
 Boolean operations do not revalidate inputs. Output shapes are normalized
-before return. `i_overlay` types do not appear in the public API.
+before return and extracted with i_overlay's OGC-valid mode so that its output
+does not contain self-touching contours. A result may still have a hole vertex
+touching its outer contour or another hole; `Region` admits that contact.
+`i_overlay` types do not appear in the public API.
 
 ## Regions
 
 `gdsf_kernel::region::Region` is an opaque canonical planar area backed by one
-private `Vec<Polygon>`. Its components are valid and normalized, their
-interiors are pairwise disjoint, they share no boundary edge, and point
-contact is permitted. A hole is strictly inside its outer contour. Components
-are sorted by their normalized outer contour and then their holes; each
-polygon's holes are sorted the same way. The order therefore does not depend
-on the order in which input contributions were supplied.
+private `Vec<Polygon>`. Its component contours are simple and normalized, and
+their interiors are pairwise disjoint and share no boundary edge. Boundaries
+may touch at vertices. A hole lies inside its outer contour and may touch that
+contour or another hole at vertices. `Polygon::validate` is stricter (it
+requires holes to be strictly contained), so a canonical region component need
+not pass that predicate. Components are sorted by their normalized outer
+contour and then their holes; each polygon's holes are sorted the same way. The
+order therefore does not depend on the order in which input contributions were
+supplied.
 
 `Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
 the boundary-walk constructor. All walks are resolved together under the
@@ -147,7 +153,9 @@ contract are rejected. The fill rule is not stored.
 `Region::from_polygons(Vec<Polygon>) -> Result<Region, ValidationError>`
 validates every polygon, then unions the valid inputs in a balanced fold and
 canonicalizes the result. A valid polygon may overlap another or share an
-edge. Invalid polygons are rejected with the existing `ValidationError`.
+edge. Invalid input polygons are rejected with the existing
+`ValidationError`. Canonicalization may leave hole boundaries touching other
+contours at vertices.
 
 `Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
 `iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,

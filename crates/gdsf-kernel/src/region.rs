@@ -1,10 +1,11 @@
 //! Canonical planar regions and a builder for assembling them.
 //!
 //! [`Region`] is a finished area: a deterministically ordered collection of
-//! valid normalized polygons whose interiors do not overlap and whose
-//! boundaries never share an edge. A boundary may touch another at isolated
-//! vertices. [`RegionBuilder`] is the editable form for accumulating polygons
-//! before merging them into a `Region`.
+//! normalized polygons whose contours are simple. Their interiors do not
+//! overlap and no boundaries share an edge. Boundaries may touch at isolated
+//! vertices, including a hole touching its outer contour. [`RegionBuilder`] is
+//! the editable form for accumulating polygons before merging them into a
+//! `Region`.
 
 use std::cmp::Ordering;
 
@@ -15,10 +16,15 @@ use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Ve
 
 /// A canonical planar area.
 ///
-/// The polygons are normalized, valid and deterministically ordered. Their
-/// interiors are pairwise disjoint, they share no boundary edge, and a hole
-/// is strictly inside its outer contour. Components may touch at vertices.
-/// An empty region is valid.
+/// The polygons are normalized and deterministically ordered, their contours
+/// are simple, their interiors are pairwise disjoint, and they share no
+/// boundary edge. A hole lies inside its outer contour, possibly touching it (or
+/// another hole) at vertices; components may also touch at vertices. An empty
+/// region is valid.
+///
+/// [`Polygon::validate`] is stricter: it rejects every boundary contact by a
+/// hole. A canonical region component therefore need not pass that standalone
+/// polygon validity predicate.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Region {
     polygons: Vec<Polygon>,
@@ -52,8 +58,8 @@ impl Region {
     ///
     /// Every input polygon is validated first. Valid polygons may overlap or
     /// share edges; they are unioned in a balanced fold and then put in
-    /// canonical form. Returns a validation error instead of storing an
-    /// invalid polygon.
+    /// canonical form. Returns a validation error if an input polygon is
+    /// invalid.
     pub fn from_polygons(polygons: Vec<Polygon>) -> Result<Self, ValidationError> {
         for polygon in &polygons {
             polygon.validate()?;
@@ -327,8 +333,43 @@ mod tests {
 
     fn assert_canonical(region: &Region) {
         for polygon in region.iter() {
-            assert!(polygon.is_valid(), "{polygon:?}");
             assert_eq!(polygon.normalized().as_ref(), Some(polygon));
+            let outer = Polygon::from(polygon.outer.clone());
+            assert!(outer.is_valid(), "{polygon:?}");
+            for hole in &polygon.holes {
+                assert!(Polygon::from(hole.clone()).is_valid(), "{polygon:?}");
+                for point in hole.iter() {
+                    assert_ne!(
+                        outer.point_in_polygon(*point),
+                        PointLocation::Outside,
+                        "{polygon:?}"
+                    );
+                }
+                for edge_outer in polygon.outer.edges() {
+                    for edge_hole in hole.edges() {
+                        assert!(matches!(
+                            edge_outer.segments_relation(edge_hole),
+                            SegmentRelation::Disjoint | SegmentRelation::Touch(_)
+                        ));
+                    }
+                }
+            }
+            for (index, hole) in polygon.holes.iter().enumerate() {
+                let hole_polygon = Polygon::from(hole.clone());
+                for other in &polygon.holes[index + 1..] {
+                    for point in other.iter() {
+                        assert_ne!(hole_polygon.point_in_polygon(*point), PointLocation::Inside);
+                    }
+                    for edge_a in hole.edges() {
+                        for edge_b in other.edges() {
+                            assert!(matches!(
+                                edge_a.segments_relation(edge_b),
+                                SegmentRelation::Disjoint | SegmentRelation::Touch(_)
+                            ));
+                        }
+                    }
+                }
+            }
             let mut holes = polygon.holes.clone();
             holes.sort_by(compare_contours);
             assert_eq!(polygon.holes, holes);
@@ -338,6 +379,12 @@ mod tests {
         }
         for (index, a) in region.iter().enumerate() {
             for b in &region.components()[index + 1..] {
+                for point in a.contours().flat_map(|contour| contour.iter()) {
+                    assert_ne!(b.point_in_polygon(*point), PointLocation::Inside);
+                }
+                for point in b.contours().flat_map(|contour| contour.iter()) {
+                    assert_ne!(a.point_in_polygon(*point), PointLocation::Inside);
+                }
                 for edge_a in a.contours().flat_map(Contour::edges) {
                     for edge_b in b.contours().flat_map(Contour::edges) {
                         let relation = edge_a.segments_relation(edge_b);
@@ -578,5 +625,38 @@ mod tests {
 
     fn self_intersecting() -> Polygon {
         Polygon::from(Contour(vec![v(0, 0), v(4, 0), v(4, 4), v(2, 0), v(0, 4)]))
+    }
+
+    #[test]
+    fn merged_components_stay_valid_when_they_pinch_at_a_vertex() {
+        let notched = Polygon::from(Contour(vec![
+            v(0, 0),
+            v(7, 0),
+            v(7, 2),
+            v(5, 2),
+            v(5, 1),
+            v(4, 1),
+            v(4, 2),
+            v(0, 2),
+        ]));
+        let cover = Polygon::from(Contour(vec![v(2, 2), v(5, 2), v(5, 5), v(2, 5)]));
+        assert!(notched.is_valid());
+        assert!(cover.is_valid());
+
+        let region = Region::from_polygons(vec![notched, cover]).unwrap();
+        assert_canonical(&region);
+    }
+
+    #[test]
+    fn walk_fills_stay_valid_when_a_hole_touches_an_outer_boundary() {
+        let touching = Contour(vec![v(5, 0), v(4, 4), v(6, 4)]);
+        let touching_region =
+            Region::from_walks(&[square(0, 0, 10, 10), touching], FillRule::NonZero).unwrap();
+        let first = Contour(vec![v(2, 2), v(2, 9), v(9, 9), v(9, 2)]);
+        let second = Contour(vec![v(9, 9), v(9, 16), v(16, 16), v(16, 9)]);
+        let holes_region =
+            Region::from_walks(&[square(0, 0, 10, 10), first, second], FillRule::NonZero).unwrap();
+        assert_canonical(&touching_region);
+        assert_canonical(&holes_region);
     }
 }

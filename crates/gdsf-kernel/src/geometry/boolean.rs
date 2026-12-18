@@ -2,13 +2,14 @@
 //!
 //! Inputs are assumed valid and normalized before conversion: polygons with
 //! counter-clockwise outers and clockwise holes then reach i_overlay with the
-//! orientation its fill rules expect. Results are normalized before return.
+//! orientation its fill rules expect. Results are normalized and extracted in
+//! OGC-valid mode; a hole may still meet another boundary at a vertex.
 
 use bytemuck::{TransparentWrapper, TransparentWrapperAlloc};
 
 use i_overlay::core::fill_rule::FillRule as CoreFillRule;
+use i_overlay::core::overlay::{IntOverlayOptions, Overlay};
 use i_overlay::core::overlay_rule::OverlayRule as CoreBooleanRule;
-use i_overlay::core::single::SingleIntOverlay;
 use i_overlay::i_float::int::point::IntPoint;
 use i_overlay::i_shape::int::shape::{IntShape, IntShapes};
 use i_overlay::i_shape::source::int::resource::IntShapeResource;
@@ -161,8 +162,14 @@ pub fn boolean(
     let clip = normalized_inputs(clip);
     let subject = PolygonShape(&subject);
     let clip = PolygonShape(&clip);
+    let mut overlay: Overlay<Scalar> = Overlay::from_subj_and_clip_custom(
+        &subject,
+        &clip,
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
     let result: IntShapes<Scalar> =
-        subject.overlay(&clip, core_boolean_rule(rule), core_fill_rule(fill_rule));
+        overlay.overlay(core_boolean_rule(rule), core_fill_rule(fill_rule));
     from_shapes(result)
 }
 
@@ -217,7 +224,13 @@ pub(crate) fn fill_walks(walks: &[Contour], fill_rule: FillRule) -> Vec<Polygon>
     let subject = WalkShape(walks);
     let empty: [Polygon; 0] = [];
     let clip = PolygonShape(&empty);
-    let result = subject.overlay(&clip, CoreBooleanRule::Union, core_fill_rule(fill_rule));
+    let mut overlay: Overlay<Scalar> = Overlay::from_subj_and_clip_custom(
+        &subject,
+        &clip,
+        IntOverlayOptions::ogc(),
+        Default::default(),
+    );
+    let result = overlay.overlay(CoreBooleanRule::Union, core_fill_rule(fill_rule));
     from_shapes(result)
 }
 
