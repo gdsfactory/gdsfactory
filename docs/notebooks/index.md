@@ -2,7 +2,7 @@
 
 *Generated from [`notebooks/`](https://github.com/gdsfactory/gdsfactory/tree/main/notebooks) by `scripts/gen_notebook_docs.py` (`just docs-gen`); do not edit by hand.*
 
-**14 interactive notebooks** (158 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
+**14 interactive notebooks** (160 executable cells) covering tutorials, spine-materializer routing, cross-sections, dummy fill, and off-grid geometry. Every notebook runs directly in your browser against the real `gdsfactory10` SDK compiled to WebAssembly, and is checked natively by `just notebooks-check` and `just docs-exec-check`.
 
 !!! tip "Running locally"
 
@@ -32,11 +32,11 @@ Hands-on introductions to declaring cells, references, routing, rendering, and G
 
     End-to-end walkthrough of cells, references, routing, pins/padding, booleans, rendering, and GDS I/O.
 
--   **[Validate scalar parameters](validate.md)**
+-   **[Validate scalar and array parameters](validate.md)**
 
     ---
 
-    Declare units and check scalar parameters on cross-sections, cells and materializers.
+    Check scalar factory parameters and validate NumPy wavelength sweeps.
 
 </div>
 

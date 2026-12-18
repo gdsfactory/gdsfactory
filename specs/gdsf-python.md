@@ -1181,7 +1181,7 @@ alias of `metal3`.
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
 
-### Scalar validation (Python)
+### Scalar and array validation (Python)
 
 `@gf.cell`, `@gf.xsection` and `@gf.materializer` check scalar parameters
 automatically. `@gf.validate` opts ordinary functions into the same checks.
@@ -1198,14 +1198,28 @@ Python `type` aliases compose. As with normal Python type introspection,
 postponed annotations must be resolvable when decorating trusted Python code;
 the predicate strings themselves are never Python expressions.
 
-The decorator uses the function signature to bind arguments. Checked inputs
-must be scalar `int` or `float` parameters, not variadics. A float parameter
+The decorator uses the function signature to bind arguments. Variadics are
+not supported. For scalar `int` and `float` parameters, a float parameter
 also accepts integers, but neither accepts booleans. Integers outside
 ±2**53 are rejected rather than rounded by the floating-point engine.
 Type mismatches raise `TypeError`; invalid values raise `ValueError` naming
 the parameter before the function runs. Values already use the declared unit:
 validation does not rescale or coerce values, or check returns.
 
+For ordinary functions, `@gf.validate` also accepts real NumPy scalars,
+`np.ndarray`, `numpy.typing.NDArray[T]` and scalar-or-array unions such as
+`Annotated[float | np.ndarray, "um", "> 0"]`. A typed array requires its
+declared element type. The dot means one element: every predicate must hold
+for every element. Empty arrays pass; zero-dimensional arrays have one
+element. The Rust binding returns the first failing flat index in logical
+row-major order, which Python reports as a multidimensional index. A
+validation view may convert to aligned native float64, but the function
+receives the original object. Integer precision limits apply elementwise.
+Masked arrays, complex, boolean, object and wider-than-64-bit dtypes are not
+supported. Array defaults are checked again when used because they can mutate.
+There is no shape checking or implicit conversion of device arrays or tracers.
+
+Factory validation remains scalar-only; arrays do not become store parameters.
 Factories reuse their bound arguments and check them before numeric
 canonicalization and cache lookup. This prevents a cache hit from bypassing
 a constraint. Materializers check configuration parameters only, both when
