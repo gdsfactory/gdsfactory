@@ -142,7 +142,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `or_` | covered | Alias of union. |
 | `or_with` | covered | In-place union alias. |
 | `outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `overlap_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `overlap_check` | partial | Facing-width overlap semantics, nested/partial Euclidean & Square fixtures and filters/zero-distance verified; shielded identical/flat containment cases and Projection metric thresholds remain partial. |
 | `overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `peel` | partial | Flat kernel has no child cells; returns a copy. |
 | `perimeter` | covered | Verified against KLayout including per-polygon nearest-integer rounding and rectangle-restricted overloads. |

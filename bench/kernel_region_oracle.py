@@ -254,6 +254,25 @@ def check_drc_fixtures(mismatches):
         if kp.count() != mp.count():
             mismatches.append((f"zero_corner_{mode}", (kp.count(), mp.count())))
 
+    # Overlap check facing-width fixtures.
+    inner_k, inner_m = boxes([(20, 20, 80, 80)])
+    partial_k, partial_m = boxes([(50, 50, 150, 150)])
+    for distance in (50, 99, 100):
+        for name, other_k, other_m, expected in (
+            ("nested", inner_k, inner_m, (0, 4, 4)),
+            ("partial", partial_k, partial_m, (0, 2, 2)),
+        ):
+            idx = (50, 99, 100).index(distance)
+            kp = center_k.overlap_check(other_k, distance)
+            mp = center_m.overlap_check(other_m, distance)
+            if kp.count() != mp.count() or kp.count() != expected[idx]:
+                mismatches.append(
+                    (
+                        f"overlap_{name}_{distance}",
+                        (kp.count(), mp.count(), expected[idx]),
+                    )
+                )
+
     # Two-layer opposite and rectangle filters.
     left_k, left_m = boxes([(-120, 0, -20, 100)])
     both_k = kl_region([box(-120, 0, -20, 100), box(120, 0, 220, 100)])

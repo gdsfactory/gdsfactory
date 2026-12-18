@@ -99,6 +99,9 @@ def test_edges_and_drc_checks() -> None:
     )
     diagonal = kernel.Region([box(120, 120, 220, 220)])
     assert left.separation_check(diagonal, 50).count() == 2
+    inner = kernel.Region([box(20, 20, 80, 80)])
+    assert left.overlap_check(inner, 50).count() == 0
+    assert left.overlap_check(inner, 99).count() == 4
     assert (
         left.separation_check(
             diagonal, 50, rect_filter=kernel.RectFilter.TwoConnectedSidesAllowed

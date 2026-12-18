@@ -1503,9 +1503,8 @@ impl Region {
                 }
                 let facing = match kind {
                     TwoLayerKind::Separation => facing_space(e1, e2),
-                    TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Overlap => {
-                        facing_inside(e1, e2)
-                    }
+                    TwoLayerKind::Inside | TwoLayerKind::Enclosed => facing_inside(e1, e2),
+                    TwoLayerKind::Overlap => facing_width(e1, e2),
                     TwoLayerKind::Enclosing => facing_enclosing(e1, e2),
                 };
                 let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
@@ -1878,5 +1877,18 @@ mod tests {
         assert_eq!(two.isolated_check(40, negative).len(), 6);
         let single = region(vec![rect(0, 0, 100, 100)]);
         assert_eq!(single.isolated_check(120, negative).len(), 0);
+    }
+
+    #[test]
+    fn overlap_check_uses_facing_width_semantics() {
+        let outer = region(vec![rect(0, 0, 100, 100)]);
+        let inner = region(vec![rect(20, 20, 80, 80)]);
+        let default = CheckOptions::default();
+        assert_eq!(outer.overlap_check(&inner, 50, default).len(), 0);
+        assert_eq!(outer.overlap_check(&inner, 99, default).len(), 4);
+        assert_eq!(outer.overlap_check(&inner, 100, default).len(), 4);
+        let partial = region(vec![rect(50, 50, 150, 150)]);
+        assert_eq!(outer.overlap_check(&partial, 50, default).len(), 0);
+        assert_eq!(outer.overlap_check(&partial, 100, default).len(), 2);
     }
 }
