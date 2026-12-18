@@ -27,11 +27,12 @@ def _metadata(annotation: object) -> tuple[object, list[str]]:
 def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """Check scalar arguments against units and predicates in `Annotated`.
 
-    For example, `Annotated[float, "um 0 < . <= 10"]` accepts finite lengths
+    For example, `Annotated[float, "um", "0 < . <= 10"]` accepts finite lengths
     in micrometres. Bare numbers already use the declared unit. A leading
     operand can be omitted: `Annotated[int, ">= 2", "% 2 == 0"]` checks both
     predicates. String metadata is strict; other metadata is ignored.
 
+    Each string is either a unit or a predicate. A unit alone is descriptive.
     Check defaults at decoration and arguments before calling the function.
     Neither argument values nor the return value are converted.
     """
@@ -51,8 +52,11 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
         try:
             compiled = _ScalarAnnotation(metadata)
         except ValueError as error:
-            raise ValueError(f"{label}: {error}") from error
-        checks.append((param.name, base is int, compiled, ", ".join(metadata)))
+            raise ValueError(
+                f"{label}: {error} in {metadata!r}. Use separate strings for units and predicates."
+            ) from error
+        if compiled.has_predicates():
+            checks.append((param.name, base is int, compiled, ", ".join(metadata)))
 
     def check(arguments: dict[str, object]) -> None:
         for name, integer, compiled, description in checks:

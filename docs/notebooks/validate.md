@@ -14,16 +14,26 @@ import gdsfactory as gf
 
 ## 1. Bound a waveguide width
 
-A dot stands for the current value. Here both endpoints are allowed. The length uses the shorthand `um > 0`, equivalent to `um . > 0`.
+Each string is either a unit or a predicate. Write `"um", "> 0"`, not `"um > 0"`. The unit alone describes the number without validating it. A dot stands for the current value, so `> 0` is shorthand for `. > 0`.
 
 Bare numbers are already in the declared unit. A unit declaration does **not** convert nanometres into micrometres.
 
 ```gdsf
+Length = Annotated[float, "um"]
+PositiveLength = Annotated[Length, "> 0"]
+Width = Annotated[Length, "0.2 <= . <= 0.8"]
+
+
 @gf.validate
-def strip_area(
-    length: Annotated[float, "um > 0"],
-    width: Annotated[float, "um 0.2 <= . <= 0.8"] = 0.5,
-) -> float:
+def offset(x: Length) -> float:
+    return x
+
+
+assert offset(-2.0) == -2.0  # A length need not be positive.
+
+
+@gf.validate
+def strip_area(length: PositiveLength, width: Width = 0.5) -> float:
     """Return the area in square micrometres."""
     return length * width
 
@@ -44,7 +54,7 @@ else:
 
 ## 2. Combine independent checks
 
-A reusable alias can carry more than one string. Every predicate must hold. This splitter needs an even number of outputs, and at least two. For the dimensionless power fraction we use a closed interval.
+A reusable alias can carry more than one string. Every predicate must hold. This splitter needs an even number of outputs, and at least two. For the dimensionless power fraction we use a closed interval. The unit can come before or after the predicates.
 
 ```gdsf
 EvenCount = Annotated[int, ">= 2", "% 2 == 0"]
@@ -53,7 +63,7 @@ Fraction = Annotated[float, "0 <= . <= 1"]
 
 @gf.validate
 def power_per_output(
-    power: Annotated[float, "mW >= 0"],
+    power: Annotated[float, "mW", ">= 0"],
     outputs: EvenCount,
     *,
     efficiency: Fraction = 1.0,
@@ -76,7 +86,7 @@ Arithmetic predicates can use the dot explicitly or leave it out at the start. R
 
 ```gdsf
 @gf.validate
-def quarter_turns(angle: Annotated[float, "deg % 90 == 0"]) -> int:
+def quarter_turns(angle: Annotated[float, "deg", "% 90 == 0"]) -> int:
     """Return a rotation as a number of quarter turns modulo four."""
     return int(angle / 90) % 4
 
@@ -97,7 +107,7 @@ The decorator parses the metadata and checks defaults when the function is defin
 try:
 
     @gf.validate
-    def invalid_radius(radius: Annotated[float, "um > 0"] = 0.0) -> float:
+    def invalid_radius(radius: PositiveLength = 0.0) -> float:
         return radius
 
 except ValueError as error:
@@ -108,4 +118,4 @@ else:
 
 ## Scope
 
-String metadata on checked parameters is strict: an unknown unit or a malformed predicate is an error. Non-string metadata is ignored. Checks apply to finite scalar arguments, not arrays or return values. Use ordinary Python inside the function for relationships between parameters, such as `inner_radius < outer_radius`. Existing factory decorators do not automatically enable these checks.
+String metadata on checked parameters is strict: an unknown unit or a malformed predicate is an error. Non-string metadata is ignored. Predicates require finite scalar arguments, not arrays or return values. Use ordinary Python inside the function for relationships between parameters, such as `inner_radius < outer_radius`. Existing factory decorators do not automatically enable these checks.

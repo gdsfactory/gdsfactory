@@ -53,14 +53,14 @@ fn incompatible_unknown_and_out_of_range() {
     );
     for bad in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
         assert_eq!(unit("m").convert(bad, unit("m")), Err(Error::OutOfRange));
-        assert!(!accepts("um", bad));
+        assert!(accepts("um", bad));
         assert!(!accepts(". != 0", bad));
     }
 }
 
 #[test]
 fn metadata_compose_in_the_declared_unit() {
-    let width = Annotation::from_metadata(["um", "µm . > 0", ".2 <= . <= 8E-1"]).unwrap();
+    let width = Annotation::from_metadata(["um", "> 0", "µm", ".2 <= . <= 8E-1"]).unwrap();
     assert_eq!(width.unit(), Some(unit("um")));
     for nm in [200., 450., 800.] {
         assert!(!width.accepts(nm));
@@ -80,22 +80,22 @@ fn metadata_compose_in_the_declared_unit() {
 #[test]
 fn an_omitted_input_is_a_separate_leading_operand() {
     for (short, explicit, pass, fail) in [
-        ("um < 3", "um . < 3", 2., 3.),
+        ("< 3", ". < 3", 2., 3.),
         (">= .5", ". >= .5", 0.5, 0.4),
         ("!= 0", ". != 0", 2., 0.),
-        ("deg % 90 == 0", "deg . % 90 == 0", 180., 45.),
+        ("% 90 == 0", ". % 90 == 0", 180., 45.),
         ("* 2 + 1 < 10", ". * 2 + 1 < 10", 4., 5.),
         ("/ 2 >= 1", ". / 2 >= 1", 2., 1.),
         ("+ 1 <= 10", ". + 1 <= 10", 9., 10.),
-        ("um -1 < 3", "um . - 1 < 3", 3., 4.),
+        ("-1 < 3", ". - 1 < 3", 3., 4.),
     ] {
         for text in [short, explicit] {
             assert!(accepts(text, pass), "{text}");
             assert!(!accepts(text, fail), "{text}");
         }
     }
-    assert!(!accepts("um -1 < . < 3", -2.));
-    assert!(accepts("um -1 < . < 3", 0.));
+    assert!(!accepts("-1 < . < 3", -2.));
+    assert!(accepts("-1 < . < 3", 0.));
     assert!(Annotation::from_metadata(["um", ">= 0.2", "<= 0.8"])
         .unwrap()
         .accepts(0.5));
@@ -106,14 +106,14 @@ fn an_omitted_input_is_a_separate_leading_operand() {
 
 #[test]
 fn chains_compare_adjacent_values() {
-    for text in ["um 1.0<.<3.0", " 1 < . < 3 ", "3. > . > 1", "0 < 1 < . < 3"] {
+    for text in ["1.0<.<3.0", " 1 < . < 3 ", "3. > . > 1", "0 < 1 < . < 3"] {
         assert!(accepts(text, 2.));
         assert!(!accepts(text, 1.));
         assert!(!accepts(text, 3.));
     }
-    assert!(accepts("deg -180 <= . < 180", -180.));
-    assert!(!accepts("deg -180 <= . < 180", 180.));
-    assert!(accepts("Hz . >= 1e+9", 1e9));
+    assert!(accepts("-180 <= . < 180", -180.));
+    assert!(!accepts("-180 <= . < 180", 180.));
+    assert!(accepts(". >= 1e+9", 1e9));
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn arithmetic_precedence_and_invalid_intermediates() {
     assert!(accepts("(1 + .) * 2 == 8", 3.));
     assert!(accepts(". / 2 / 3 == 1", 6.));
     assert!(accepts("-(-.) == +.", -3.));
-    assert!(accepts("nm (. - 1) % 5 == 0", 11.));
+    assert!(accepts("(. - 1) % 5 == 0", 11.));
     assert!(!accepts(". * . < 4", -2.));
     assert!(!accepts("1 / . != 0", 0.));
     assert!(!accepts(". % 0 != 1", 5.));
@@ -135,6 +135,9 @@ fn malformed_or_non_numeric_metadata_is_rejected() {
         "",
         " ",
         "um .",
+        "um > 0",
+        "um 1 < . < 1000",
+        "deg % 90 == 0",
         "um.>0",
         "1 < 2",
         "sqrt(.) < 2",

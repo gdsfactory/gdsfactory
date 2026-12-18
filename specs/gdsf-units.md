@@ -29,14 +29,15 @@ Non-finite inputs or results and nonzero inputs converted to zero are errors.
 
 ## Scalar metadata
 
-An `Annotation` parses one string, such as `um`, `. != 0` or `um 1.0<.<3.0`.
-`Annotation::from_metadata` combines strings: `["um", "1.0<.<3.0"]` means the
-same thing as the combined spelling. Repeated unit declarations must name the
+Each string specifies either a unit or a predicate, never both.
+`Annotation::from_metadata(["um", "1.0<.<3.0"])` combines them in either
+order. A comparison marks a predicate; otherwise the entire string goes to
+the unit parser. Repeated unit declarations must name the
 same unit, not just the same quantity. An empty collection has no unit and no
 predicates. An empty string is invalid.
 
 ```text
-annotation = unit | predicate | unit whitespace predicate
+annotation = unit | predicate
 predicate  = sum (comparison sum)+
 comparison = "<" | "<=" | "==" | "!=" | ">=" | ">"
 sum        = product (("+" | "-") product)*
@@ -48,8 +49,8 @@ Whitespace between expression tokens is optional. Numbers are finite decimal
 literals with optional `e` or `E` exponent and exponent sign. A dot adjacent
 to digits belongs to the number (`.25`, `1.`); a standalone dot denotes
 the input. If a predicate contains no standalone dot, it is valid only if
-inserting an input token at the start makes it valid. For example, `um < 3`,
-`deg % 90 == 0` and `>= .5` mean `um . < 3`, `deg . % 90 == 0` and
+inserting an input token at the start makes it valid. For example, `< 3`,
+`% 90 == 0` and `>= .5` mean `. < 3`, `. % 90 == 0` and
 `. >= .5`. This includes signed expressions: `-1 < 3` reads as `. - 1 < 3`,
 but `-1 < . < 3` keeps its explicit input and negative lower bound.
 Neither `5 < 10` nor `< .` is valid.
@@ -59,7 +60,8 @@ limited to 256 UTF-8 bytes to bound parsing and expression depth. Syntax error
 offsets count bytes from the start of that predicate. Names and calls are
 not expressions.
 
-`accepts(value)` requires a finite `f64` in the declared unit and all
+When `has_predicates()` is false, `accepts(value)` always returns true:
+a unit alone is descriptive. Otherwise it requires a finite `f64` and all
 predicates to hold. Each comparison tests its two adjacent expressions.
 Arithmetic uses Rust `f64` semantics, including signed remainder (`%`),
 left associativity within each precedence level and exact comparisons.

@@ -46,7 +46,7 @@ def test_aliases_defaults_and_call_shape() -> None:
 
 def test_validation_preserves_values_and_ignores_other_metadata() -> None:
     @gf.validate
-    def angle(x: Annotated[float, "deg % 90 == 0", gf.Range(0, 90)]) -> float:
+    def angle(x: Annotated[float, "deg", "% 90 == 0", gf.Range(0, 90)]) -> float:
         return x
 
     assert type(angle(180)) is int
@@ -63,8 +63,29 @@ def test_validation_preserves_values_and_ignores_other_metadata() -> None:
     assert gf.validate(plain) is plain
 
 
+def test_descriptive_units_and_order_independent_composition() -> None:
+    def length(x: Length = math.inf) -> float:
+        return x
+
+    assert gf.validate(length) is length
+
+    @gf.validate
+    def area(x: Annotated[float, "> 0", "um", "µm"]) -> float:
+        return x * x
+
+    assert area(2) == 4
+    with pytest.raises(ValueError, match="area.x"):
+        area(-1)
+
+    def mixed(x: Annotated[float, "um > 0"]) -> None:
+        pass
+
+    with pytest.raises(ValueError, match="separate strings"):
+        gf.validate(mixed)
+
+
 def test_declaration_errors() -> None:
-    def bad_default(x: Annotated[float, "um > 0"] = 0.0) -> None:
+    def bad_default(x: Annotated[float, "um", "> 0"] = 0.0) -> None:
         pass
 
     def typo(x: Annotated[float, "umm"]) -> None:

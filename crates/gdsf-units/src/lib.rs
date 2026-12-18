@@ -6,7 +6,7 @@
 //! ```
 //! use gdsf_units::{Annotation, Unit};
 //!
-//! let width: Annotation = "um 0.2 <= . <= 0.8".parse()?;
+//! let width = Annotation::from_metadata(["um", "0.2 <= . <= 0.8"])?;
 //! let nm: Unit = "nm".parse()?;
 //! assert!(width.accepts(nm.convert(450.0, width.unit().unwrap())?));
 //! assert!(!width.accepts(450.0));
@@ -54,22 +54,20 @@ impl Annotation {
         let mut unit = None;
         let mut predicates = Vec::new();
         for text in strings {
-            let mut rest = text.trim();
-            if rest.starts_with(char::is_alphabetic) || rest.starts_with(['°', 'Ω']) {
-                let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-                let declared = rest[..end].parse()?;
+            let text = text.trim();
+            // Only predicates contain comparisons. Give the unit parser the
+            // entire string, without assumptions about unit spelling.
+            if text.contains(['<', '>', '=', '!']) {
+                predicates.push(Predicate::parse(text)?);
+            } else {
+                let declared = text.parse()?;
                 if let Some(previous) = unit {
                     if previous != declared {
                         return Err(Error::Conflict(previous, declared));
                     }
                 }
                 unit = Some(declared);
-                rest = rest[end..].trim_start();
-                if rest.is_empty() {
-                    continue;
-                }
             }
-            predicates.push(Predicate::parse(rest)?);
         }
         Ok(Self { unit, predicates })
     }
@@ -79,9 +77,15 @@ impl Annotation {
         self.unit
     }
 
-    /// Test a finite scalar in the declared unit. Undefined arithmetic fails closed.
+    /// Unit declarations alone describe values without constraining them.
+    pub fn has_predicates(&self) -> bool {
+        !self.predicates.is_empty()
+    }
+
+    /// With predicates, non-finite inputs and undefined arithmetic fail closed.
     pub fn accepts(&self, value: f64) -> bool {
-        value.is_finite() && self.predicates.iter().all(|p| p.accepts(value))
+        !self.has_predicates()
+            || (value.is_finite() && self.predicates.iter().all(|p| p.accepts(value)))
     }
 }
 

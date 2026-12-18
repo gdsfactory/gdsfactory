@@ -1181,9 +1181,12 @@ alias of `metal3`.
 ### `@validate` (Python)
 
 `gf.validate` opts an ordinary Python function into scalar argument checks.
-For example, `Annotated[float, "um 0 < . <= 10"]` declares a finite input in
+For example, `Annotated[float, "um", "0 < . <= 10"]` declares a finite input in
 micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
-of at least two. Each parameter's string metadata is parsed once by
+of at least two. Each string is either a unit or a predicate, in any order.
+A unit alone is checked for validity at decoration but adds no runtime
+checks. If no parameter has a predicate, the original function is returned.
+Each parameter's string metadata is parsed once by
 [`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
 units and invalid defaults fail at decoration. Non-string metadata, including
 `gf.Range`, does not contribute constraints. Normal assignment aliases and

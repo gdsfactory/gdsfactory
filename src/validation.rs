@@ -15,6 +15,10 @@ impl ScalarAnnotation {
             .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 
+    fn has_predicates(&self) -> bool {
+        self.0.has_predicates()
+    }
+
     fn accepts(&self, value: f64) -> bool {
         self.0.accepts(value)
     }
