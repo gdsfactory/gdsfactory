@@ -487,6 +487,32 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Rectangle-restricted area/perimeter overloads and degenerate boxes.
+    clip_triangle_kl = db.Region(
+        db.Polygon([db.Point(0, 0), db.Point(2, 0), db.Point(0, 1)])
+    )
+    clip_triangle_my = K.Region([K.Polygon([(0, 0), (2, 0), (0, 1)])])
+    for x0, y0, x1, y1 in ((0, 0, 1, 1), (0, 0, 1, 0), (0, 0, 0, 1), (1, 0, 2, 1)):
+        kbox = db.Box(x0, y0, x1, y1)
+        mbox = K.Bbox((x0, y0), (x1, y1))
+        if (clip_triangle_kl.area(kbox), clip_triangle_kl.perimeter(kbox)) != (
+            clip_triangle_my.area(mbox),
+            clip_triangle_my.perimeter(mbox),
+        ):
+            entry = (
+                f"rect_area_perimeter_{x0}_{y0}_{x1}_{y1}",
+                (
+                    clip_triangle_kl.area(kbox),
+                    clip_triangle_my.area(mbox),
+                    clip_triangle_kl.perimeter(kbox),
+                    clip_triangle_my.perimeter(mbox),
+                ),
+            )
+            if (x0, y0, x1, y1) == (1, 0, 2, 1):
+                known_partial.append(entry)
+            else:
+                mismatches.append(entry)
+
     # DRC forbidden-region hulls on orthogonal and diagonal fixtures.
     for name, points in fixtures.items():
         kh = db.Region(db.Polygon([db.Point(x, y) for x, y in points]))

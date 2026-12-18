@@ -1417,7 +1417,7 @@ impl Region {
     /// counted; an edge on the border counts only when its material side
     /// points into the rectangle.
     pub fn perimeter_in(&self, rect: Bbox) -> f64 {
-        if rect.is_empty() {
+        if rect.is_empty() || rect.width() <= 0 || rect.height() <= 0 {
             return 0.0;
         }
         let mut total = 0.0;

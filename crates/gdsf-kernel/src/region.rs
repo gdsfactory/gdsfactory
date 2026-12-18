@@ -356,6 +356,9 @@ impl Region {
 
     /// The area restricted to a rectangle.
     pub fn area_in(&self, rect: Bbox) -> f64 {
+        if rect.width() <= 0 || rect.height() <= 0 {
+            return 0.0;
+        }
         if !self.merged_semantics {
             return self
                 .polygons
@@ -607,7 +610,11 @@ fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
 
 /// The area of `polygon` clipped to `rect`.
 fn clip_area(polygon: &Polygon, rect: Bbox) -> f64 {
-    if rect.is_empty() || !polygon.bounding_box().overlaps(&rect) {
+    if rect.is_empty()
+        || rect.width() <= 0
+        || rect.height() <= 0
+        || !polygon.bounding_box().overlaps(&rect)
+    {
         return 0.0;
     }
     let clip = Polygon::new(
