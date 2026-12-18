@@ -1423,7 +1423,15 @@ fn klayout_integer(value: f64) -> i128 {
 }
 
 fn klayout_polygon_area(polygon: &ModelPolygon) -> i128 {
-    (polygon.signed_area2().unsigned_abs() / 2) as i128
+    // KLayout floors the outer and each hole contour independently before
+    // subtracting hole areas.
+    let outer = (polygon.outer.signed_area2().unsigned_abs() / 2) as i128;
+    let holes: i128 = polygon
+        .holes
+        .iter()
+        .map(|hole| (hole.signed_area2().unsigned_abs() / 2) as i128)
+        .sum();
+    outer - holes
 }
 
 fn klayout_polygon_perimeter(polygon: &ModelPolygon) -> i128 {

@@ -487,6 +487,30 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Fractional hole area uses KLayout's per-contour integer floor.
+    donut_kl = db.Polygon(
+        [db.Point(0, 0), db.Point(10, 0), db.Point(10, 10), db.Point(0, 10)]
+    )
+    donut_kl.insert_hole([db.Point(2, 2), db.Point(5, 2), db.Point(2, 5)])
+    donut_my = K.Polygon(
+        [(0, 0), (10, 0), (10, 10), (0, 10)], [[(2, 2), (5, 2), (2, 5)]]
+    )
+    if (donut_kl.area(), donut_kl.perimeter()) != (
+        donut_my.area(),
+        donut_my.perimeter(),
+    ):
+        mismatches.append(
+            (
+                "donut_area_perimeter",
+                (
+                    donut_kl.area(),
+                    donut_my.area(),
+                    donut_kl.perimeter(),
+                    donut_my.perimeter(),
+                ),
+            )
+        )
+
     # Snap negative-half rounding and scale-and-snap semantics.
     snap_kl = db.Region(db.Box(-3, -1, 10, 5))
     snap_my = K.Region([K.Polygon([(-3, -1), (10, -1), (10, 5), (-3, 5)])])
