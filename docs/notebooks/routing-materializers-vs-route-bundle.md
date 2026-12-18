@@ -407,7 +407,7 @@ print("partial face, leftovers:", place(c, bends_then_straights, spine))
 c.plot()
 ```
 
-A pass **declines** work it cannot do. It does not raise. A 20 µm bend does not fit a 15 µm jog, so the bend pass returns the whole spine untouched. The straight pass declines it as well, because the spine is not straight. The checked face then names what was left over:
+A pass **declines** work it cannot do. It does not raise. A 20 µm bend does not fit a 15 µm jog, so the bend pass returns the whole spine untouched, because none of its corners can be bent. When only *some* corners fit, the pass places those and hands back the stretch around the tight one — a second pass with a smaller radius then claims that stretch alone. The straight pass declines the jog as well, because the spine is not straight. The checked face then names what was left over:
 
 ```gdsf
 tight = Spine(np.array([[0, 0], [30, 0], [30, 15], [60, 15]], float), XS, XS)

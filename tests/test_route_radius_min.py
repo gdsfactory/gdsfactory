@@ -99,6 +99,8 @@ def test_materializer_checks_explicit_radius_before_placing_any_lane() -> None:
 @pytest.mark.parametrize("fixed", [False, True])
 @pytest.mark.parametrize("allow", [False, True])
 def test_bend_pass_checks_each_turn_before_placing(fixed: bool, allow: bool) -> None:
+    """A turn below the profile's minimum radius is never placed. The turn
+    that does fit is, and the stretch around the tight one goes back."""
     from gdsfactory._materializers import place_bends, place_bends_at_corners
 
     c = gf.Component()
@@ -112,9 +114,14 @@ def test_bend_pass_checks_each_turn_before_placing(fixed: bool, allow: bool) -> 
         leftover = place_bends(c, spine, lambda turn: left if turn > 0 else right)
     if allow:
         assert len(list(c.insts)) == 2
-    else:
-        assert leftover == [spine]
-        assert not list(c.insts)
+        return
+    # One bend for the turn the pass may place; the tight turn stays inside the
+    # piece handed on, so a later pass with a smaller radius can claim it.
+    assert len(list(c.insts)) == 1
+    assert [one.points.tolist() for one in leftover] == [
+        [[0.0, 0.0], [50.0, 0.0]],
+        [[100.0, 50.0], [100.0, 100.0], [200.0, 100.0]],
+    ]
 
 
 def _route(
