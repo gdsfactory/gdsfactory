@@ -236,7 +236,7 @@ def test_integer_area_perimeter_length_and_distance() -> None:
     assert triangle.perimeter() == 15
     assert kernel.Region([triangle]).area() == 3
     assert kernel.Region([triangle]).perimeter() == 15
-    clipped = kernel.Region([triangle])
+    clipped = kernel.Region([kernel.Polygon([(0, 0), (2, 0), (0, 1)])])
     assert clipped.area(kernel.Bbox((0, 0), (1, 1))) == 0
     assert clipped.perimeter(kernel.Bbox((0, 0), (1, 1))) == 3
     assert clipped.area(kernel.Bbox((0, 0), (1, 0))) == 0
