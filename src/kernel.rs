@@ -2383,11 +2383,29 @@ impl PyRegion {
     fn not_outside(&self, other: &PyRegion) -> Self {
         Self(self.0.not_outside(&other.0))
     }
-    fn overlapping(&self, other: &PyRegion) -> Self {
-        Self(self.0.overlapping(&other.0))
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn overlapping(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> Self {
+        Self(
+            self.0
+                .overlapping_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
     }
-    fn not_overlapping(&self, other: &PyRegion) -> Self {
-        Self(self.0.not_overlapping(&other.0))
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn not_overlapping(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> Self {
+        Self(
+            self.0
+                .not_overlapping_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
     }
     #[pyo3(signature = (other, min_count=1, max_count=None))]
     fn overlapping_range(

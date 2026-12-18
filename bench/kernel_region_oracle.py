@@ -511,6 +511,37 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Overlapping / not-overlapping count range arguments.
+    multi_kl, multi_my = (
+        db.Region([db.Box(0, 0, 10, 10), db.Box(20, 0, 30, 10)]),
+        K.Region(
+            [
+                K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)]),
+                K.Polygon([(20, 0), (30, 0), (30, 10), (20, 10)]),
+            ]
+        ),
+    )
+    key_kl, key_my = (
+        db.Region([db.Box(0, 0, 25, 10)]),
+        K.Region([K.Polygon([(0, 0), (25, 0), (25, 10), (0, 10)])]),
+    )
+    for method, args in [
+        ("overlapping", ()),
+        ("overlapping", (2, 2)),
+        ("not_overlapping", ()),
+        ("not_overlapping", (2, 2)),
+        ("not_overlapping", (2, 10**9)),
+    ]:
+        kcount = getattr(multi_kl, method)(key_kl, *args).count()
+        mcount = getattr(multi_my, method)(key_my, *args).count()
+        if kcount != mcount:
+            mismatches.append((f"multi_{method}_{args}", (kcount, mcount)))
+    if (
+        key_kl.overlapping(multi_kl, 2, 10**9).count()
+        != key_my.overlapping(multi_my, 2, 10**9).count()
+    ):
+        mismatches.append(("key_overlapping_multi", 0))
+
     # Split/andnot APIs return Python lists, matching KLayout's Region[] results.
     split_region_kl = db.Region(db.Box(0, 0, 10, 10))
     split_region_my = K.Region(

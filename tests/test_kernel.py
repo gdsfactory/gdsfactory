@@ -51,6 +51,13 @@ def test_filters_selectors_and_transforms() -> None:
     split_yes, split_no = region.split_with_area(200)
     assert isinstance(region.split_with_area(200), list)
     assert split_yes.count() == 1 and split_no.count() == 1
+    multi = kernel.Region([box(0, 0, 10, 10), box(20, 0, 30, 10)])
+    key = kernel.Region([box(0, 0, 25, 10)])
+    assert multi.overlapping(key).count() == 2
+    assert multi.overlapping(key, 2, 2).count() == 0
+    assert multi.overlapping(key, 1, 1).count() == 2
+    assert multi.not_overlapping(key, 2, 2).count() == 2
+    assert key.overlapping(multi, 2, 10**9).count() == 1
     assert region.rectangles().count() == 2
 
     touching = kernel.Region([box(10, 0, 20, 10)])
