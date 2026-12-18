@@ -88,6 +88,7 @@ __all__ = [
     "chain",
     "place",
     "place_all",
+    "run_atomic",
     "require_placed",
     "plot_spines",
     "place_crossings",
@@ -1832,6 +1833,128 @@ def place(
     return list(materializer(component, batch) or ())
 
 
+def _box(
+    bounds: Sequence[tuple[float, float]],
+) -> tuple[float, float, float, float]:
+    """A bbox as `(xmin, ymin, xmax, ymax)`."""
+    (x0, y0), (x1, y1) = bounds
+    return float(x0), float(y0), float(x1), float(y1)
+
+
+def _same_box(
+    one: Sequence[tuple[float, float]],
+    other: Sequence[tuple[float, float]],
+) -> bool:
+    """Whether two boxes cover the same area, to the grid's own precision.
+
+    A reference placed off grid reports its exact box, and the same reference
+    placed again can land a database unit away: a copy that differs by less
+    than `_END_TOLERANCE` still covers the same area, while a dropped array or
+    a lost magnification is microns away.
+    """
+    return bool(np.allclose(_box(one), _box(other), rtol=0, atol=_END_TOLERANCE))
+
+
+def _copy_work(component: gf.Component, scratch: gf.Component) -> list[gf.Instance]:
+    """Copy what a materializer placed in `scratch` into `component`.
+
+    Each instance is added at its scratch transform -- position, angle, mirror
+    and, when it is an array, its columns, rows and pitches -- and the shapes
+    the materializer drew on the route itself (an electrical sweep, a taper
+    polygon) are copied on the layers they were drawn on. Returns the copies,
+    in the order they came, so connectivity can be recorded from them.
+
+    A copied instance must cover the same area as its source, which is why the
+    copy is checked rather than assumed: `add_ref` snaps the reference to the
+    database grid and `add_ref_off_grid` keeps the exact transform a
+    non-Manhattan pass placed, and only one of the two reproduces a given
+    source. A box that neither reproduces is an error instead of silently
+    different geometry (a magnified reference carries a scale the instance does
+    not expose, so it cannot be copied faithfully yet).
+    """
+    copies = []
+    probe = gf.Component(f"{component.name}__probe_{_scratch_serial()}")
+    for instance in scratch.insts:
+        # `origin` keeps exact (off-grid) coordinates; the rest of the
+        # transform is angle, mirror and the array extents.
+        x, y = instance.origin
+        angle, mirrored = instance.angle, instance.mirrored
+        columns, rows, column_pitch, row_pitch = instance.array
+        array = {
+            "columns": columns,
+            "rows": rows,
+            "column_pitch": column_pitch,
+            "row_pitch": row_pitch,
+        }
+        snapped = probe.add_ref(instance.cell, x, y, angle, mirrored, **array)
+        if _same_box(snapped.bbox, instance.bbox):
+            copies.append(
+                component.add_ref(instance.cell, x, y, angle, mirrored, **array)
+            )
+            continue
+        # `add_ref_off_grid` carries no array, so an array has only one way to
+        # be placed and it did not reproduce the source.
+        exact = (
+            None
+            if columns > 1 or rows > 1
+            else probe.add_ref_off_grid(
+                instance.cell, x=x, y=y, angle=angle, reflection=mirrored
+            )
+        )
+        if exact is None or not _same_box(exact.bbox, instance.bbox):
+            raise ValueError(
+                f"cannot copy the instance of {instance.cell.name!r} at "
+                f"{tuple(instance.origin)} into the component: its transform is "
+                f"not one this copy can carry (source box {instance.bbox})"
+            )
+        copies.append(
+            component.add_ref_off_grid(
+                instance.cell, x=x, y=y, angle=angle, reflection=mirrored
+            )
+        )
+    for layer in scratch.layers:
+        component._copy_polygons_from(scratch, layer, layer)
+    for text, x, y, layer, datatype in scratch.labels():
+        component.add_label((layer, datatype), x, y, text)
+    return copies
+
+
+def run_atomic(
+    component: gf.Component,
+    run: Callable[[gf.Component], list[Spine] | None],
+    spines: Spine | Sequence[Spine],
+) -> list[Spine]:
+    """Run ``run`` over a scratch component; copy its work only if it places it all.
+
+    ``run`` takes a component, places `spines` in it and returns what it could
+    not place. The caller's component is left untouched both when the work-list
+    is not empty and when ``run`` raises, so a route is either whole or absent.
+    A complete run is copied over, and its routes are recorded from the copies.
+    Returns the leftovers.
+    """
+    batch = [spines] if isinstance(spines, Spine) else list(spines)
+    if not batch:
+        return []
+    scratch = gf.Component(f"{component.name}__route_{_scratch_serial()}")
+    leftover = list(run(scratch) or ())
+    if leftover:
+        return leftover
+    from gdsfactory._routes import _record_routes
+
+    copies = _copy_work(component, scratch)
+    _record_routes(component, copies, batch)
+    return leftover
+
+
+_SCRATCH = [0]
+
+
+def _scratch_serial() -> int:
+    """A number that keeps scratch component names apart in one session."""
+    _SCRATCH[0] += 1
+    return _SCRATCH[0]
+
+
 def place_all(
     component: gf.Component,
     materializer: Callable[[gf.Component, list[Spine]], list[Spine] | None],
@@ -1844,13 +1967,15 @@ def place_all(
     allowed to have leftovers, whereas a materializer must return them so it can
     compose.
 
-    Raises :class:`UnplacedError`, listing every span that was not placed, so a
-    route is never silently incomplete. Returns ``component``, so a driver can
-    keep working on it.
+    It runs over a scratch component, so a component that cannot place
+    everything keeps none of it: not the part that was placed before the
+    failure. Raises :class:`UnplacedError`, listing every span that was not
+    placed, so a route is never silently incomplete. Returns ``component``, so a
+    driver can keep working on it.
 
     """
-    leftover = place(component, materializer, spines)
-    require_placed(leftover)
+    batch = [spines] if isinstance(spines, Spine) else list(spines)
+    require_placed(run_atomic(component, lambda c: materializer(c, batch), spines))
     return component
 
 

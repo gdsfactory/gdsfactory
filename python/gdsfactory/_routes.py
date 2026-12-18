@@ -907,20 +907,28 @@ def _run_materializer(
     callable such as a `chain` of passes. Each sees every spine in **one** call
     (the materializer contract is a work-list), and the route
     must be complete.
+
+    It runs over a scratch component and its work is copied into `component`
+    only when every spine was placed, so a route that fails part-way leaves
+    nothing behind instead of half of itself.
     """
-    from gdsfactory._materializers import place_all, require_placed
+    from gdsfactory._materializers import require_placed, run_atomic
 
     if materializer is None:
         # The built-in fallback: sweep the route's own profile.
         materializer = {"kind": {"polygons": {}}}
-    if isinstance(materializer, Mapping):
-        _materialize_config_spines(component, materializer, spines)
-    elif _has_placement_pass(materializer):
-        require_placed(materializer.place(component, spines))
-    elif callable(materializer):
-        place_all(component, materializer, spines)
-    else:
+
+    def run(target: _gdsf.Component) -> list[Spine]:
+        if isinstance(materializer, Mapping):
+            _materialize_config_spines(target, materializer, spines)
+            return []
+        if _has_placement_pass(materializer):
+            return list(materializer.place(target, spines) or ())
+        if callable(materializer):
+            return list(materializer(target, spines) or ())
         raise TypeError(f"not a materializer: {materializer!r}")
+
+    require_placed(run_atomic(component, run, spines))
 
 
 def _distance_to_polyline(
@@ -938,24 +946,105 @@ def _distance_to_polyline(
     return best
 
 
+def _instance_boxes(placed: Sequence[_gdsf.Instance]) -> list[tuple[float, ...]]:
+    """Each instance's `(xmin, ymin, xmax, ymax)`, to skip far-away cells."""
+    boxes = []
+    for inst in placed:
+        (x0, y0), (x1, y1) = inst.bbox
+        boxes.append((float(x0), float(y0), float(x1), float(y1)))
+    return boxes
+
+
+def _distances_to_polyline(centres: np.ndarray, points: np.ndarray) -> np.ndarray:
+    """Each centre's distance to the polyline `points`, vectorised over centres."""
+    best = np.full(len(centres), np.inf)
+    for a, b in zip(points[:-1], points[1:]):
+        span = b - a
+        length = float(np.dot(span, span))
+        if length == 0:
+            distance = np.hypot(*(centres - a).T)
+        else:
+            t = np.clip(((centres - a) @ span) / length, 0.0, 1.0)
+            closest = a + t[:, None] * span
+            distance = np.hypot(*(centres - closest).T)
+        best = np.minimum(best, distance)
+    return best
+
+
 def _on_spine(
     placed: Sequence[_gdsf.Instance],
     points: np.ndarray | Sequence[tuple[float, float]],
     tol: float = 1e-2,
+    boxes: Sequence[Sequence[float]] | None = None,
 ) -> list[tuple[_gdsf.Instance, list[_gdsf.Port]]]:
     """The placed instances on one spine, each with its ports that lie on that
     spine, as `(inst, ports)`. A crossing lies on two spines, and belongs to
-    each through the axis on it."""
+    each through the axis on it.
+
+    `boxes` (see `_instance_boxes`) skips the cells whose bounding box is
+    nowhere near the spine before any port is tested: a bundle of a hundred
+    routes otherwise tests every cell's ports against every spine. The port
+    test itself runs over all candidates at once.
+    """
+    pts = np.asarray(points, dtype=float)
+    if boxes is None:
+        boxes = _instance_boxes(placed)
+    low = pts.min(axis=0) - tol
+    high = pts.max(axis=0) + tol
+    near, ports = [], []
+    for inst, box in zip(placed, boxes, strict=True):
+        if box[0] > high[0] or box[2] < low[0] or box[1] > high[1] or box[3] < low[1]:
+            continue
+        near.append(inst)
+        ports.append(list(inst.ports))
+    if not near:
+        return []
+    centres = np.array(
+        [port.center for inst_ports in ports for port in inst_ports], dtype=float
+    ).reshape(-1, 2)
+    close = _distances_to_polyline(centres, pts) <= tol
     found = []
-    for inst in placed:
-        ports = [
+    at = 0
+    for inst, inst_ports in zip(near, ports, strict=True):
+        picked = [
             port
-            for port in inst.ports
-            if _distance_to_polyline(port.center, points) <= tol
+            for port, keep in zip(inst_ports, close[at : at + len(inst_ports)])
+            if keep
         ]
-        if ports:
-            found.append((inst, ports))
+        at += len(inst_ports)
+        if picked:
+            found.append((inst, picked))
     return found
+
+
+def _record_routes(
+    component: _gdsf.Component,
+    placed: Sequence[_gdsf.Instance],
+    spines: Sequence[Spine],
+) -> None:
+    """Record each spine's route through the cells that lie on it.
+
+    This is how connectivity is recovered for work a materializer placed
+    without linking it (it drew the route itself, or the cells were copied from
+    the scratch component an atomic run uses): the cells' coincident ports say
+    what joins what, and each crossing joins each route through its own axis.
+    """
+    if len(spines) == 1:
+        one = spines[0]
+        _record_route(component, one.start, one.end, list(placed), points=one.points)
+        return
+    boxes = _instance_boxes(placed)
+    for one in spines:
+        on = _on_spine(placed, one.points, boxes=boxes)
+        ports = {id(inst): inst_ports for inst, inst_ports in on}
+        _record_route(
+            component,
+            one.start,
+            one.end,
+            [inst for inst, _ in on],
+            points=one.points,
+            ports_of=lambda inst, ports=ports: ports[id(inst)],
+        )
 
 
 def route(
@@ -999,33 +1088,23 @@ def route(
             "gf.Spine(points, from_, to)"
         )
     # A spine of no length (two coincident ports) has nothing to place: its
-    # ends are simply joined.
-    batch = list(batch)
-    for one in [one for one in batch if one.length < 5e-4]:
-        link(component, one.start, one.end)
-        batch.remove(one)
+    # ends are simply joined. The join is recorded only once the rest of the
+    # batch placed, so a batch that fails leaves no connection behind either --
+    # with every spine of no length, the joins are the whole route.
+    joined = [one for one in batch if one.length < 5e-4]
+    batch = [one for one in batch if one.length >= 5e-4]
     if not batch:
+        for one in joined:
+            link(component, one.start, one.end)
         return component
     before = len(list(component.insts))
     links = _links_on(component)
     _run_materializer(component, materializer, batch)
-    if _links_on(component) != links:
+    placed_links = _links_on(component)
+    for one in joined:
+        link(component, one.start, one.end)
+    if placed_links != links:
         return component
     # A materializer that linked nothing: recover each route from geometry.
-    placed = list(component.insts)[before:]
-    if len(batch) == 1:
-        one = batch[0]
-        _record_route(component, one.start, one.end, placed, points=one.points)
-        return component
-    for one in batch:
-        on = _on_spine(placed, one.points)
-        ports = {id(inst): inst_ports for inst, inst_ports in on}
-        _record_route(
-            component,
-            one.start,
-            one.end,
-            [inst for inst, _ in on],
-            points=one.points,
-            ports_of=lambda inst, ports=ports: ports[id(inst)],
-        )
+    _record_routes(component, list(component.insts)[before:], batch)
     return component
