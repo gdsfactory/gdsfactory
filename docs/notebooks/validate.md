@@ -159,3 +159,42 @@ else:
 ```
 
 Array checks are for ordinary functions decorated with `@gf.validate`. They don't add array parameters to stored factories, check shapes or convert JAX tracers to NumPy.
+
+## Optional: choose where to validate JAX inputs
+
+Use `jax.Array` explicitly, or `float | np.ndarray | jax.Array` for a function that accepts all three. Validation of a concrete JAX array may synchronize the device and copy values to the host. The function still receives the original array.
+
+**Decorator order matters.** Put `@gf.validate` outside `@jax.jit` to check concrete inputs on every ordinary call. With `@jax.jit` outside, the validator sees tracers instead of values during compilation. It skips their value predicates without inserting checks into the compiled program. Concrete arguments in the same call are still checked.
+
+The cell below runs if JAX is installed. Both functions square their inputs, but only the first rejects a negative input.
+
+```gdsf
+try:
+    from importlib import import_module
+
+    jax = import_module("jax")
+    jnp = import_module("jax.numpy")
+except ImportError:
+    print("JAX is optional. Run this example in a kernel with JAX installed.")
+else:
+
+    @gf.validate
+    @jax.jit
+    def checked_square(x: Annotated[jax.Array, "> 0"]) -> jax.Array:
+        return x**2
+
+    @jax.jit
+    @gf.validate
+    def traced_square(x: Annotated[jax.Array, "> 0"]) -> jax.Array:
+        return x**2
+
+    x = jnp.array([-2.0])
+    try:
+        checked_square(x)
+    except ValueError as error:
+        print(error)
+    else:
+        raise AssertionError("Expected the concrete input to be checked")
+
+    assert traced_square(x).item() == 4.0
+```

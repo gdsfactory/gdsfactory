@@ -1217,7 +1217,22 @@ validation view may convert to aligned native float64, but the function
 receives the original object. Integer precision limits apply elementwise.
 Masked arrays, complex, boolean, object and wider-than-64-bit dtypes are not
 supported. Array defaults are checked again when used because they can mutate.
-There is no shape checking or implicit conversion of device arrays or tracers.
+There is no shape checking or implicit conversion of arbitrary array-like objects.
+
+`@gf.validate` accepts concrete JAX arrays only with an explicit `jax.Array`
+annotation (including unions). JAX is optional and is never imported by the
+validator. Value checks use a NumPy host view or copy and can synchronize the
+device. The original JAX object is passed through. Integer precision limits
+are unchanged; non-native floating formats such as bfloat16 are widened for
+the check. Unit-only metadata does not cause device transfers.
+
+Under JAX transformations, the validator checks real tracer dtypes and
+requires rank zero for scalar annotations. It skips value predicates **per
+tracer** without staging callbacks; concrete arguments are still checked.
+With `@jax.jit` outside `@gf.validate`, dynamic inputs therefore receive no
+value checks in compiled execution. Reversing the decorators validates
+concrete arguments before each ordinary call into the compiled function,
+including cache hits. Neither ordering forces a tracer to become concrete.
 
 Factory validation remains scalar-only; arrays do not become store parameters.
 Factories reuse their bound arguments and check them before numeric

@@ -1,10 +1,19 @@
-"""Scalar checks shared with factories and NumPy checks for @gf.validate."""
+"""Scalar checks shared with factories and array checks for @gf.validate."""
 
 import inspect
+import sys
 from collections.abc import Callable
 from functools import wraps
 from types import SimpleNamespace, UnionType
-from typing import Annotated, TypeAliasType, Union, get_args, get_origin, get_type_hints
+from typing import (
+    Annotated,
+    NamedTuple,
+    TypeAliasType,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 import numpy as np
 import numpy.typing as npt
@@ -65,10 +74,20 @@ def _factory_annotation(hint: str, namespace: dict[str, object]) -> object | Non
     return target if strings and (base is int or base is float) else None
 
 
-def _input_types(base: object, label: str) -> tuple[tuple[type, ...], tuple[type, ...]]:
+class _Inputs(NamedTuple):
+    scalars: tuple[type, ...]
+    arrays: tuple[type, ...] = ()
+    jax_array: bool = False
+
+
+def _input_types(base: object, label: str) -> _Inputs:
     """Compile accepted scalar types and array element types separately."""
     scalars: list[type] = []
     arrays: list[type] = []
+    jax_array = False
+    # An explicit jax.Array annotation already implies JAX is loaded.
+    # Never import it just to validate a Python or NumPy argument.
+    jax_type = getattr(sys.modules.get("jax"), "Array", None)
     members = get_args(base) if get_origin(base) in (Union, UnionType) else (base,)
     for member in members:
         origin = get_origin(member)
@@ -78,6 +97,8 @@ def _input_types(base: object, label: str) -> tuple[tuple[type, ...], tuple[type
             scalars.extend((int, np.integer))
         elif isinstance(member, type) and issubclass(member, (np.floating, np.integer)):
             scalars.append(member)
+        elif jax_type is not None and member is jax_type:
+            jax_array = True
         elif member is np.ndarray or member is npt.NDArray:
             arrays.extend((np.floating, np.integer))
         elif origin is np.ndarray or origin is npt.NDArray:
@@ -102,9 +123,9 @@ def _input_types(base: object, label: str) -> tuple[tuple[type, ...], tuple[type
             arrays.append(dtype)
         else:
             raise TypeError(
-                f"{label}: expected a real scalar or NumPy array annotation"
+                f"{label}: expected a real scalar, NumPy array or jax.Array annotation"
             )
-    return tuple(scalars), tuple(arrays)
+    return _Inputs(tuple(scalars), tuple(arrays), jax_array)
 
 
 def _check_array(
@@ -139,13 +160,52 @@ def _check_array(
         )
 
 
+def _check_jax(
+    value: object,
+    inputs: _Inputs,
+    compiled: _ScalarAnnotation,
+    label: str,
+    description: str,
+) -> bool:
+    """Handle JAX inputs, including scalar tracers created after decoration."""
+    jax = sys.modules.get("jax")
+    if jax is None:
+        return False
+    traced = isinstance(value, jax.core.Tracer)
+    if not traced and not isinstance(value, jax.Array):
+        return False
+
+    dtype = value.dtype
+    floating = jax.dtypes.issubdtype(dtype, np.floating)
+    if not floating and not jax.dtypes.issubdtype(dtype, np.integer):
+        raise TypeError(f"{label}: expected a real JAX dtype, got {dtype}")
+    # Check the abstract type of each tracer, but do not
+    # transfer a value, convert to bool, or stage a callback into the program.
+    if traced:
+        if inputs.jax_array or (
+            value.ndim == 0 and issubclass(dtype.type, inputs.scalars)
+        ):
+            return True
+        raise TypeError(
+            f"{label}: unexpected JAX tracer with dtype {dtype} and shape {value.shape}"
+        )
+    if not inputs.jax_array:
+        raise TypeError(f"{label}: declare jax.Array to accept concrete JAX arrays")
+
+    # A concrete device-to-host copy may synchronize. Widen floating formats
+    # like bfloat16 for NumPy; keep integers exact until the range check.
+    data = np.asarray(value)
+    if floating and data.dtype.kind != "f":
+        data = data.astype(np.float64)
+    _check_array(data, (np.integer, np.floating), compiled, label, description)
+    return True
+
+
 def _compile_checks(
     signature: inspect.Signature, qualified: str, *, factory: bool = False
 ) -> Callable[[dict[str, object]], None] | None:
     """Compile once; factories already bind calls and need no extra wrapper."""
-    checks: list[
-        tuple[str, tuple[type, ...], tuple[type, ...], _ScalarAnnotation, str]
-    ] = []
+    checks: list[tuple[str, _Inputs, _ScalarAnnotation, str]] = []
     for param in signature.parameters.values():
         base, metadata = _metadata(param.annotation)
         if not metadata:
@@ -161,10 +221,9 @@ def _compile_checks(
             raise TypeError(f"{label}: cannot validate variadic parameters")
         if factory:
             # Factory schemas and cache keys still accept only Python scalars.
-            scalars = (int,) if base is int else (float, int)
-            arrays = ()
+            inputs = _Inputs((int,) if base is int else (float, int))
         else:
-            scalars, arrays = _input_types(base, label)
+            inputs = _input_types(base, label)
         try:
             compiled = _ScalarAnnotation(metadata)
         except ValueError as error:
@@ -172,19 +231,23 @@ def _compile_checks(
                 f"{label}: {error} in {metadata!r}. Use separate strings for units and predicates."
             ) from error
         if compiled.has_predicates():
-            checks.append((param.name, scalars, arrays, compiled, ", ".join(metadata)))
+            checks.append((param.name, inputs, compiled, ", ".join(metadata)))
 
     def check(arguments: dict[str, object]) -> None:
-        for name, scalars, arrays, compiled, description in checks:
+        for name, inputs, compiled, description in checks:
             if name not in arguments:
                 continue
             value = arguments[name]
-            if isinstance(value, np.ndarray) and arrays:
+            if isinstance(value, np.ndarray) and inputs.arrays:
                 _check_array(
-                    value, arrays, compiled, f"{qualified}.{name}", description
+                    value, inputs.arrays, compiled, f"{qualified}.{name}", description
                 )
                 continue
-            if isinstance(value, bool) or not isinstance(value, scalars):
+            if isinstance(value, bool) or not isinstance(value, inputs.scalars):
+                if not factory and _check_jax(
+                    value, inputs, compiled, f"{qualified}.{name}", description
+                ):
+                    continue
                 raise TypeError(
                     f"{qualified}.{name}: unexpected input type {type(value).__name__}"
                 )
@@ -219,7 +282,7 @@ def _compile_checks(
 
 
 def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
-    """Check scalar and NumPy array arguments against units and predicates in `Annotated`.
+    """Check scalar, NumPy and JAX array arguments against units and predicates in `Annotated`.
 
     For example, `Annotated[float, "um", "0 < . <= 10"]` accepts finite lengths
     in micrometres. Bare numbers already use the declared unit. A leading
@@ -230,13 +293,29 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     positive scalar or an array of positive values. Use `npt.NDArray[np.float64]`
     instead of `np.ndarray` to require a particular array dtype.
 
+    Declare `jax.Array` to validate concrete JAX arrays on the host. This may
+    synchronize a device. Traced arguments skip value predicates; concrete
+    arguments in the same call are still checked. Put `@gf.validate` outside
+    `@jax.jit` to check concrete inputs on each ordinary call.
+
     Each string is either a unit or a predicate. A unit alone is descriptive.
     Check defaults at decoration and arguments before calling the function.
     For arrays every element must pass, in any shape. A scalar-or-array
     union accepts either form. Neither arguments nor returns are converted.
     """
     qualified = getattr(func, "__qualname__", type(func).__qualname__)
-    signature = inspect.signature(func, eval_str=True)
+    signature = inspect.signature(func)
+    # jax.jit supplies its own __signature__, so signature(eval_str=True)
+    # can still contain postponed annotations. Keep that call shape and
+    # resolve the hints in the wrapped function's namespace.
+    if any(isinstance(p.annotation, str) for p in signature.parameters.values()):
+        hints = inspect.get_annotations(func, eval_str=True)
+        signature = signature.replace(
+            parameters=[
+                p.replace(annotation=hints.get(p.name, p.annotation))
+                for p in signature.parameters.values()
+            ]
+        )
     check = _compile_checks(signature, qualified)
     if check is None:
         return func
