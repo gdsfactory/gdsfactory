@@ -248,7 +248,6 @@ from ._params import (
     _param_specs as _param_specs,
     _refuse_stale_arguments as _refuse_stale_arguments,
     _require_defaults as _require_defaults,
-    Range,
 )
 from ._resolve import (
     _as_cross_section as _as_cross_section,
@@ -360,7 +359,6 @@ __all__ = [
     "CrossSection",
     "Port",
     "Ports",
-    "Range",
     "partial",
     "Session",
     "build",

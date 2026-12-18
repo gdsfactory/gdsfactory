@@ -572,7 +572,7 @@ fn collect_cross_sections(
                         line: line_of(source, function.range.start().to_u32()),
                         end_line: line_of(source, function.range.end().to_u32()),
                         code_hash: cell_code_hash(source, function),
-                        params: parameters(source, &function.parameters),
+                        params: managed_parameters(source, stmts, function),
                     });
                 }
             }
@@ -613,7 +613,7 @@ fn collect_materializers(
                         line: line_of(source, function.range.start().to_u32()),
                         end_line: line_of(source, function.range.end().to_u32()),
                         code_hash: cell_code_hash(source, function),
-                        params: materializer_parameters(source, function),
+                        params: materializer_parameters(source, stmts, function),
                         domain: materializer_domain(source, &function.decorator_list),
                         handles_junctions: materializer_handles_junctions(
                             source,
@@ -752,7 +752,7 @@ fn collect(
                     } else {
                         format!("{module}.{prefix}.{}", function.name)
                     };
-                    let params = parameters(source, &function.parameters);
+                    let params = managed_parameters(source, stmts, function);
                     let parameter_units = documented_parameter_units(&function.body, &params);
                     out.push(Pcell {
                         name,
@@ -938,6 +938,16 @@ fn is_cross_section_decorated(decorators: &[Decorator]) -> bool {
         .any(|decorator| callable_name(&decorator.expression).as_deref() == Some("xsection"))
 }
 
+fn managed_parameters(
+    source: &str,
+    stmts: &[Stmt],
+    function: &ruff_python_ast::StmtFunctionDef,
+) -> Vec<Param> {
+    let mut params = parameters(source, &function.parameters);
+    crate::contract::expand_aliases(source, stmts, function, &mut params);
+    params
+}
+
 /// The **config** parameters a materializer declares. The
 /// new shape is `(c, spines, **config)`: the first two are the materialization
 /// inputs, not config, so they are not offered as editable parameters. A legacy
@@ -945,9 +955,10 @@ fn is_cross_section_decorated(decorators: &[Decorator]) -> bool {
 ///
 fn materializer_parameters(
     source: &str,
+    stmts: &[Stmt],
     function: &ruff_python_ast::StmtFunctionDef,
 ) -> Vec<Param> {
-    let mut params = parameters(source, &function.parameters);
+    let mut params = managed_parameters(source, stmts, function);
     if params.len() >= 2
         && matches!(params[0].name.as_str(), "c" | "component")
         && matches!(params[1].name.as_str(), "spines" | "spine")
@@ -1663,7 +1674,7 @@ def computed():
         let source = "\
 @gdsfactory.model(engine=\"circulox\", cells=[\"pkg.cells.bend\"], ports={\"o1\": (0, 0, 180), \"o2\": (10, 0, 0)}, symbol=\"bend\")\
 \
-\ndef straight(length: Annotated[float, gdsfactory.Range(1.0, 100.0)] = 10.0, wl=1.55):\n    pass\n\n\
+\ndef straight(length: Annotated[float, 'um'] = 10.0, wl=1.55):\n    pass\n\n\
 @gdsfactory.model\ndef mystery(engine: str = \"x\"):\n    pass\n";
         let found = models_in(Path::new("/p"), Path::new("/p/pkg/models.py"), source);
         assert_eq!(found.len(), 2);
@@ -1676,7 +1687,7 @@ def computed():
         assert_eq!(found[0].symbol.as_deref(), Some("bend"));
         assert_eq!(
             found[0].params[0].annotation.as_deref(),
-            Some("Annotated[float, gdsfactory.Range(1.0, 100.0)]")
+            Some("Annotated[float, 'um']")
         );
         assert_eq!(found[0].params.len(), 2);
         // A bare decorator defaults to the Circulox contract and declares nothing.

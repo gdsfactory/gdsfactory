@@ -1,6 +1,6 @@
 """A factory's parameters at the boundary.
 
-The declared schema a decorator records (`_param_specs`, `Range`), the
+The declared schema a decorator records (`_param_specs`), the
 boundary form a reference argument travels in (`_param`), and the defaults that
 are factory calls held unresolved until the call (`_Default`).
 
@@ -434,41 +434,10 @@ _DEFAULT_TYPES = {
 }
 
 
-class Range:
-    """A parameter's numeric bound, for an ``Annotated`` type.
-
-    Declare a bound on the parameter itself, so it travels with the signature
-    and the scanner reads it for a pcell, a cross-section and a model alike::
-
-        length: Annotated[float, gdsfactory.Range(1.0, 1000.0)] = 10.0
-
-    A reversed range is normalized by the reader, not here.
-    """
-
-    __slots__ = ("min", "max")
-
-    def __init__(self, min: float, max: float) -> None:
-        self.min = float(min)
-        self.max = float(max)
-
-    def __repr__(self) -> str:
-        return f"gdsfactory.Range({self.min}, {self.max})"
-
-    def __eq__(self, other: object) -> bool:
-        return (
-            isinstance(other, Range) and self.min == other.min and self.max == other.max
-        )
-
-    # Hashable so an `Annotated[float, Range(...)]` annotation (which hashes its
-    # metadata) can be looked up in the type table.
-    def __hash__(self) -> int:
-        return hash((self.min, self.max))
-
-
 def _annotation_type(annotation: object) -> str | None:
     """The base type an annotation names, unwrapping ``Annotated[...]``.
 
-    The bounds an ``Annotated`` carries are the scanner's to read; the runtime
+    Validation reads metadata separately; this function
     only needs the base type (``float``/``int``/...) for the stored schema.
     """
     import typing as _typing

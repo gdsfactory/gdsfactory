@@ -1217,8 +1217,9 @@ checks. Without predicates or expression defaults, `@gf.validate` returns
 the original function.
 Each parameter's string metadata is parsed once by
 [`gdsf-units`](gdsf-units.md); unknown units, invalid predicates, conflicting
-units and invalid defaults fail at decoration. Non-string metadata, including
-`gf.Range`, does not contribute constraints. Normal assignment aliases and
+units and invalid defaults fail at decoration. Non-string metadata does not contribute
+constraints. The straight's length declares micrometres without imposing a
+minimum or maximum; zero-length straights remain legal. Normal assignment aliases and
 Python `type` aliases compose. As with normal Python type introspection,
 postponed annotations must be resolvable when decorating trusted Python code;
 the predicate strings themselves are never Python expressions.
