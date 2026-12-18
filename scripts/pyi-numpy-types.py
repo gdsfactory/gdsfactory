@@ -24,6 +24,10 @@ DEFAULT = Path(__file__).resolve().parent.parent / "python" / "gdsfactory" / "_g
 # The generated signature (with `Incomplete`) and its NumPy-typed replacement.
 REWRITES = [
     (
+        "    def first_invalid(self, /, values: Incomplete) -> int | None: ...",
+        "    def first_invalid(self, /, values: npt.NDArray[np.float64]) -> int | None: ...",
+    ),
+    (
         "    def add_path(self, /, layer: tuple[int, int] | int | str | LayerValue, width: float, points: Incomplete) -> None: ...",
         "    def add_path(self, /, layer: tuple[int, int] | int | str | LayerValue, width: float, points: npt.ArrayLike) -> None: ...",
     ),

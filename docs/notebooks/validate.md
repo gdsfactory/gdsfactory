@@ -1,4 +1,4 @@
-# Validate scalar parameters
+# Validate scalar and array parameters
 
 *Generated from [`notebooks/validate.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/validate.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
 
@@ -121,4 +121,80 @@ def strip_area(length: PositiveLength, width: Width) -> float:
 
 
 assert strip_area(10, 0.45) == 4.5
+```
+
+## Check a wavelength sweep with NumPy
+
+A numerical function often accepts either one wavelength or a whole sweep. Put the constraint around the union so it applies to both. The dot still means **one value**: every element must satisfy the same bounds.
+
+Use `np.ndarray` for real arrays of any supported numeric dtype or `numpy.typing.NDArray[np.float64]` to require double precision. The function gets the original array, not a converted copy.
+
+```gdsf
+import numpy as np
+
+
+@gf.validate
+def frequency_thz(
+    wavelength: Annotated[float | np.ndarray, "um", "1.2 <= . <= 1.7"],
+) -> float | np.ndarray:
+    """Convert vacuum wavelength in micrometres to frequency in THz."""
+    return 299.792458 / wavelength
+
+
+print(frequency_thz(1.55))
+wavelengths = np.linspace(1.5, 1.6, 5)
+print(frequency_thz(wavelengths))
+```
+
+If a sweep fails, the error identifies the first invalid element in row-major order. Here the second row contains a wavelength outside the supported range.
+
+```gdsf
+try:
+    frequency_thz(np.array([[1.3, 1.4], [1.9, 1.5]]))
+except ValueError as error:
+    print(error)
+    assert "wavelength[1, 0]" in str(error)
+else:
+    raise AssertionError("Expected a wavelength error")
+```
+
+Array checks are for ordinary functions decorated with `@gf.validate`. They don't add array parameters to stored factories, check shapes or convert JAX tracers to NumPy.
+
+## Optional: choose where to validate JAX inputs
+
+Use `jax.Array` explicitly, or `float | np.ndarray | jax.Array` for a function that accepts all three. Validation of a concrete JAX array may synchronize the device and copy values to the host. The function still receives the original array.
+
+**Decorator order matters.** Put `@gf.validate` outside `@jax.jit` to check concrete inputs on every ordinary call. With `@jax.jit` outside, the validator sees tracers instead of values during compilation. It skips their value predicates without inserting checks into the compiled program. Concrete arguments in the same call are still checked.
+
+The cell below runs if JAX is installed. Both functions square their inputs, but only the first rejects a negative input.
+
+```gdsf
+try:
+    from importlib import import_module
+
+    jax = import_module("jax")
+    jnp = import_module("jax.numpy")
+except ImportError:
+    print("JAX is optional. Run this example in a kernel with JAX installed.")
+else:
+
+    @gf.validate
+    @jax.jit
+    def checked_square(x: Annotated[jax.Array, "> 0"]) -> jax.Array:
+        return x**2
+
+    @jax.jit
+    @gf.validate
+    def traced_square(x: Annotated[jax.Array, "> 0"]) -> jax.Array:
+        return x**2
+
+    x = jnp.array([-2.0])
+    try:
+        checked_square(x)
+    except ValueError as error:
+        print(error)
+    else:
+        raise AssertionError("Expected the concrete input to be checked")
+
+    assert traced_square(x).item() == 4.0
 ```

@@ -56,7 +56,7 @@ nav = [
       { "Getting started" = "notebooks/getting-started.md" },
       { "Compose and route" = "notebooks/compose-and-route.md" },
       { "Quickstart" = "notebooks/quickstart.md" },
-      { "Validate scalar parameters" = "notebooks/validate.md" },
+      { "Validate scalar and array parameters" = "notebooks/validate.md" },
     ] },
     { "Routing and spine materializers" = [
       { "Materializers vs route_bundle*" = "notebooks/routing-materializers-vs-route-bundle.md" },

@@ -1,6 +1,7 @@
 //! Compiled scalar metadata shared by all calls to a decorated function.
 
 use gdsf_sdk::gdsf_units::Annotation;
+use numpy::PyReadonlyArrayDyn;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 #[pyclass(name = "_ScalarAnnotation", frozen)]
@@ -17,6 +18,11 @@ impl ScalarAnnotation {
 
     fn has_predicates(&self) -> bool {
         self.0.has_predicates()
+    }
+
+    /// Logical row-major order also for transposed and reversed views.
+    fn first_invalid(&self, values: PyReadonlyArrayDyn<'_, f64>) -> Option<usize> {
+        values.as_array().iter().position(|&v| !self.0.accepts(v))
     }
 
     fn accepts(&self, value: f64) -> bool {
