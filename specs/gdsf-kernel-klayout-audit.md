@@ -232,7 +232,7 @@ Oracle harnesses live outside the repository (never reading KLayout source); res
 - `size`/`sized_xy` non-45° slope rounding and anisotropic diagonal corners (1 DBU differences in the differential harness).
 - `smooth` vertex selection/global guarantee and `strange_polygon_check` invalid-polygon markers.
 - DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
-- `merge`/`merged` with `min_coherence=False` corner-kissing representation.
+- `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
 - The blocked layout/hierarchy/netlist/fill/compound APIs above raise `NotImplementedError`.
 

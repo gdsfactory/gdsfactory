@@ -53,6 +53,10 @@ def test_filters_selectors_and_transforms() -> None:
     assert left.outside(touching).count() == 1
     assert left.overlapping(touching).count() == 0
     assert left.interacting(touching).count() == 1
+    partial = kernel.Region([box(2, 2, 4, 4), box(5, 4, 15, 6)])
+    assert left.covering(partial).count() == 0
+    outside = kernel.Region([box(2, 2, 4, 4), box(20, 20, 22, 22)])
+    assert left.covering(outside).count() == 1
 
     moved = left.moved(3, 4)
     assert moved.bbox().min == (3, 4)
