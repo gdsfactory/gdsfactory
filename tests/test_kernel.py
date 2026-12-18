@@ -202,3 +202,28 @@ def test_flat_recursive_shape_iterator() -> None:
     polygons = [item.shape().polygon for item in merged_iterator.each()]
     assert len(polygons) == 2
     assert merged_iterator.at_end()
+
+
+def test_integer_area_perimeter_length_and_distance() -> None:
+    triangle = kernel.Polygon([(0, 0), (1, 0), (0, 7)])
+    assert triangle.area() == 3
+    assert triangle.perimeter() == 15
+    assert kernel.Region([triangle]).area() == 3
+    assert kernel.Region([triangle]).perimeter() == 15
+
+    edge = kernel.Edge((0, 0), (3, 4))
+    assert edge.length() == 5
+    diagonal = kernel.Edge((0, 0), (1, 1))
+    assert diagonal.length() == 1
+    assert (
+        kernel.EdgePair(
+            kernel.Edge((0, 0), (1, 0)), kernel.Edge((3, 2), (4, 2))
+        ).distance()
+        == 3
+    )
+    assert (
+        kernel.EdgePair(
+            kernel.Edge((0, 0), (10, 0)), kernel.Edge((5, -5), (5, 5))
+        ).distance()
+        == 0
+    )

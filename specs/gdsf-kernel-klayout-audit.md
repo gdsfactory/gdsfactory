@@ -50,7 +50,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `and_` | covered | Alias of intersection. |
 | `and_with` | covered | In-place intersection alias. |
 | `andnot` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `area` | covered | Verified against KLayout including integer floor rounding on fractional areas and rectangle-restricted overloads. |
 | `assign` | covered | Replaces contents with a copy. |
 | `base_verbosity` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `bbox` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -145,7 +145,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `overlap_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
 | `overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `peel` | partial | Flat kernel has no child cells; returns a copy. |
-| `perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `perimeter` | covered | Verified against KLayout including per-polygon nearest-integer rounding and rectangle-restricted overloads. |
 | `process` | partial | Accepts a Python callable returning Polygon/None rather than KLayout C++ processor objects. |
 | `processed` | partial | Accepts a Python callable returning Polygon/Edge/EdgePair/None rather than KLayout C++ processor objects. |
 | `pull_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -232,7 +232,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `size`/`sized_xy`: exact KLayout edge/shift model and corner cutoff fixtures are implemented; randomized sharp-polygon differential still sees small (median ~50 DBU², <1% area) differences where the raw integer offset contour self-intersects and the overlay resolves tiny loops differently. Anisotropic bevel-cap rounding is also approximate on sharp corners (to improve).
 - `smooth` vertex selection among equivalent simplifications (global deviation is bounded by `d`).
 - DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter` and `zero_distance_mode` touching/overlapping/collinear/coincident edges are verified; full `negative` clipped-edge output and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
-- `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. Also KLayout returns integer-rounded `area`/`perimeter` values while this kernel returns exact `f64` (documented in `gdsf-kernel.md`), so oracle comparisons of diagonal geometry account for that rounding.
+- `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. The Python bindings now follow KLayout's integer-rounded `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
 - `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
 - The blocked layout/netlist/fill/compound APIs above (`complex_op`, `fill`, `fill_multi`, `insert_into`, `nets`) require external Layout/Cell/CompoundOperation models and raise `NotImplementedError`; flat `begin_shapes_rec`/`begin_merged_shapes_rec` iteration is implemented.
 

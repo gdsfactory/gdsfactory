@@ -15,7 +15,8 @@ use gdsf_sdk::gdsf_kernel::geometry::boolean::{
 };
 use gdsf_sdk::gdsf_kernel::geometry::{
     Bbox as ModelBbox, Contour as ModelContour, Edge as ModelEdge, Orientation as ModelOrientation,
-    PointLocation, Polygon as ModelPolygon, ValidationError as ModelValidationError, Vec2,
+    PointLocation, Polygon as ModelPolygon, SegmentRelation as ModelSegmentRelation,
+    ValidationError as ModelValidationError, Vec2,
 };
 use gdsf_sdk::gdsf_kernel::region::edges::{
     CheckOptions as ModelCheckOptions, EdgeMode as ModelEdgeMode, EdgePair as ModelEdgePair,
@@ -361,14 +362,14 @@ impl PyPolygon {
         self.0.signed_area2()
     }
 
-    /// The unsigned area as a float.
-    fn area(&self) -> f64 {
-        self.0.area()
+    /// The integer area (KLayout floors each polygon's half-integer area).
+    fn area(&self) -> i128 {
+        klayout_polygon_area(&self.0)
     }
 
-    /// The Euclidean boundary length of the outer contour and all holes.
-    fn perimeter(&self) -> f64 {
-        self.0.perimeter()
+    /// The integer perimeter rounded to nearest like KLayout.
+    fn perimeter(&self) -> i128 {
+        klayout_polygon_perimeter(&self.0)
     }
 
     /// The smallest box containing every vertex of the polygon and its holes.
@@ -787,8 +788,8 @@ impl PyShape {
     fn bbox(&self) -> PyBbox {
         PyBbox(self.polygon.bounding_box())
     }
-    fn area(&self) -> f64 {
-        self.polygon.area()
+    fn area(&self) -> i128 {
+        klayout_polygon_area(&self.polygon)
     }
 }
 
@@ -1220,8 +1221,8 @@ impl PyEdge {
     fn p2(&self) -> (Scalar, Scalar) {
         (self.0.end.x, self.0.end.y)
     }
-    fn length(&self) -> f64 {
-        self.0.length()
+    fn length(&self) -> i128 {
+        klayout_integer(self.0.length())
     }
     fn bbox(&self) -> PyBbox {
         PyBbox(self.0.bounding_box())
@@ -1326,16 +1327,8 @@ impl PyEdgePair {
                 .union(self.0.second.bounding_box()),
         )
     }
-    fn distance(&self) -> f64 {
-        let c1 = (
-            (self.0.first.start.x as f64 + self.0.first.end.x as f64) / 2.0,
-            (self.0.first.start.y as f64 + self.0.first.end.y as f64) / 2.0,
-        );
-        let c2 = (
-            (self.0.second.start.x as f64 + self.0.second.end.x as f64) / 2.0,
-            (self.0.second.start.y as f64 + self.0.second.end.y as f64) / 2.0,
-        );
-        (c1.0 - c2.0).hypot(c1.1 - c2.1)
+    fn distance(&self) -> i128 {
+        klayout_integer(edge_pair_min_distance(self.0.first, self.0.second))
     }
     fn symmetric(&self) -> Self {
         Self(ModelEdgePair::new(self.0.second, self.0.first))
@@ -1408,6 +1401,73 @@ impl PyEdgePairs {
     fn __repr__(&self) -> String {
         self.to_s()
     }
+}
+
+/// KLayout's Python geometry API returns unsigned integer area/perimeter/
+/// length/distance values rounded to nearest integer (ties to even).
+fn klayout_integer(value: f64) -> i128 {
+    value.round_ties_even() as i128
+}
+
+fn klayout_polygon_area(polygon: &ModelPolygon) -> i128 {
+    (polygon.signed_area2().unsigned_abs() / 2) as i128
+}
+
+fn klayout_polygon_perimeter(polygon: &ModelPolygon) -> i128 {
+    klayout_integer(polygon.perimeter())
+}
+
+fn klayout_effective_polygons(region: &ModelRegion) -> &[ModelPolygon] {
+    if region.merged_semantics() {
+        region.each_merged()
+    } else {
+        region.each()
+    }
+}
+
+fn klayout_region_area(region: &ModelRegion) -> i128 {
+    klayout_effective_polygons(region)
+        .iter()
+        .map(klayout_polygon_area)
+        .sum()
+}
+
+fn klayout_region_perimeter(region: &ModelRegion) -> i128 {
+    klayout_effective_polygons(region)
+        .iter()
+        .map(klayout_polygon_perimeter)
+        .sum()
+}
+
+fn point_segment_distance(point: [f64; 2], start: [f64; 2], end: [f64; 2]) -> f64 {
+    let dx = end[0] - start[0];
+    let dy = end[1] - start[1];
+    let length_squared = dx * dx + dy * dy;
+    if length_squared == 0.0 {
+        return (point[0] - start[0]).hypot(point[1] - start[1]);
+    }
+    let t = (((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length_squared)
+        .clamp(0.0, 1.0);
+    let px = start[0] + t * dx;
+    let py = start[1] + t * dy;
+    (point[0] - px).hypot(point[1] - py)
+}
+
+fn edge_pair_min_distance(first: ModelEdge, second: ModelEdge) -> f64 {
+    if !matches!(
+        first.segments_relation(second),
+        ModelSegmentRelation::Disjoint
+    ) {
+        return 0.0;
+    }
+    let a0 = [first.start.x as f64, first.start.y as f64];
+    let a1 = [first.end.x as f64, first.end.y as f64];
+    let b0 = [second.start.x as f64, second.start.y as f64];
+    let b1 = [second.end.x as f64, second.end.y as f64];
+    point_segment_distance(a0, b0, b1)
+        .min(point_segment_distance(a1, b0, b1))
+        .min(point_segment_distance(b0, a0, a1))
+        .min(point_segment_distance(b1, a0, a1))
 }
 
 fn check_options(
@@ -1859,27 +1919,27 @@ impl PyRegion {
         self.0.signed_area2()
     }
 
-    /// The unsigned area, optionally restricted to a rectangle.
+    /// The integer area, optionally restricted to a rectangle.
     #[pyo3(signature = (*args))]
-    fn area(&self, args: &Bound<'_, PyTuple>) -> PyResult<f64> {
+    fn area(&self, args: &Bound<'_, PyTuple>) -> PyResult<i128> {
         match args.len() {
-            0 => Ok(self.0.area()),
+            0 => Ok(klayout_region_area(&self.0)),
             1 => {
                 let rect = parse_bbox(&args.get_item(0)?)?;
-                Ok(self.0.area_in(rect.0))
+                Ok(self.0.area_in(rect.0).floor() as i128)
             }
             _ => Err(PyValueError::new_err("area() takes zero or one rectangle")),
         }
     }
 
-    /// The Euclidean boundary length, optionally restricted to a rectangle.
+    /// The integer boundary length, optionally restricted to a rectangle.
     #[pyo3(signature = (*args))]
-    fn perimeter(&self, args: &Bound<'_, PyTuple>) -> PyResult<f64> {
+    fn perimeter(&self, args: &Bound<'_, PyTuple>) -> PyResult<i128> {
         match args.len() {
-            0 => Ok(self.0.perimeter()),
+            0 => Ok(klayout_region_perimeter(&self.0)),
             1 => {
                 let rect = parse_bbox(&args.get_item(0)?)?;
-                Ok(self.0.perimeter_in(rect.0))
+                Ok(klayout_integer(self.0.perimeter_in(rect.0)))
             }
             _ => Err(PyValueError::new_err(
                 "perimeter() takes zero or one rectangle",

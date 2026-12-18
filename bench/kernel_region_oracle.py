@@ -84,6 +84,21 @@ def check_random_boxes(mismatches, seed=12345):
             mbbox.max[1],
         ):
             mismatches.append(("random_bbox", case))
+        if (kregion.area(), kregion.perimeter()) != (
+            mregion.area(),
+            mregion.perimeter(),
+        ):
+            mismatches.append(
+                (
+                    "random_area_perimeter",
+                    (
+                        kregion.area(),
+                        mregion.area(),
+                        kregion.perimeter(),
+                        mregion.perimeter(),
+                    ),
+                )
+            )
         for name, kfn, mfn in (
             ("and", lambda: kregion & kother, lambda: mregion & mother),
             ("or", lambda: kregion | kother, lambda: mregion | mother),
@@ -345,6 +360,34 @@ def check_geometry_fixtures(mismatches, known_partial):
     if xor_area(kresult, to_kl_region(mresult)) != 0:
         mismatches.append(
             ("sizing_anisotropic_triangle", xor_area(kresult, to_kl_region(mresult)))
+        )
+
+    # Integer-rounded Python area/perimeter/length/distance semantics.
+    fractional_kl = db.Polygon([db.Point(0, 0), db.Point(1, 0), db.Point(0, 7)])
+    fractional_my = K.Polygon([(0, 0), (1, 0), (0, 7)])
+    if (fractional_kl.area(), fractional_kl.perimeter()) != (
+        fractional_my.area(),
+        fractional_my.perimeter(),
+    ):
+        mismatches.append(
+            (
+                "fractional_area_perimeter",
+                (
+                    fractional_kl.area(),
+                    fractional_my.area(),
+                    fractional_kl.perimeter(),
+                    fractional_my.perimeter(),
+                ),
+            )
+        )
+    diagonal_pair_kl = db.EdgePair(db.Edge(0, 0, 1, 0), db.Edge(3, 2, 4, 2))
+    diagonal_pair_my = K.EdgePair(K.Edge((0, 0), (1, 0)), K.Edge((3, 2), (4, 2)))
+    if diagonal_pair_kl.distance() != diagonal_pair_my.distance():
+        mismatches.append(
+            (
+                "edge_pair_distance",
+                (diagonal_pair_kl.distance(), diagonal_pair_my.distance()),
+            )
         )
 
     # Rounded corners, transforms, invalid polygon resolution.

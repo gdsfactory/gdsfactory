@@ -263,6 +263,13 @@ corners carry a raw self-overlap loop through the overlay. Corner cutoff modes
 fixtures. Very sharp contours where the raw offset contour self-intersects can
 still differ by a few DBU around the self-overlap cleanup (to improve).
 
+The Python bindings follow KLayout's integer-valued geometry API for
+`area`, `perimeter`, `Edge.length`, `EdgePair.distance` and `Shape.area`:
+polygon/region areas floor the exact half-integer area (summed per effective
+polygon), perimeters are rounded to nearest integer per polygon, and
+lengths/distances are rounded to nearest integer; the Rust kernel keeps exact
+`f64` metrics.
+
 The Python `Region` class exposes KLayout's class constants (`Region.All`,
 `Region.Euclidian`, `Region.NoOppositeFilter`, property constraints, etc.)
 backed by the kernel enums, the alias/lifecycle methods (`and_`/`or_`/`not_`,
