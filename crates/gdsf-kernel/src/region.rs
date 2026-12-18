@@ -60,7 +60,7 @@ impl Region {
     /// share edges; they are unioned in a balanced fold and then put in
     /// canonical form. Returns a validation error if an input polygon is
     /// invalid.
-    pub fn from_polygons(polygons: Vec<Polygon>) -> Result<Self, ValidationError> {
+    pub fn new(polygons: Vec<Polygon>) -> Result<Self, ValidationError> {
         for polygon in &polygons {
             polygon.validate()?;
         }
@@ -176,7 +176,7 @@ impl TryFrom<Vec<Polygon>> for Region {
     type Error = ValidationError;
 
     fn try_from(polygons: Vec<Polygon>) -> Result<Self, Self::Error> {
-        Self::from_polygons(polygons)
+        Self::new(polygons)
     }
 }
 
@@ -184,7 +184,7 @@ impl TryFrom<Polygon> for Region {
     type Error = ValidationError;
 
     fn try_from(polygon: Polygon) -> Result<Self, Self::Error> {
-        Self::from_polygons(vec![polygon])
+        Self::new(vec![polygon])
     }
 }
 
@@ -285,7 +285,7 @@ impl RegionBuilder {
 
     /// Validates and merges every inserted polygon into a canonical region.
     pub fn build(self) -> Result<Region, ValidationError> {
-        Region::from_polygons(self.polygons)
+        Region::new(self.polygons)
     }
 }
 
@@ -503,32 +503,28 @@ mod tests {
     }
 
     #[test]
-    fn from_polygons_validates_then_merges_canonically() {
+    fn new_validates_then_merges_canonically() {
         let overlapping =
-            Region::from_polygons(vec![square_polygon(0, 0, 4, 4), square_polygon(2, 0, 6, 4)])
-                .unwrap();
+            Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(2, 0, 6, 4)]).unwrap();
         assert_eq!(overlapping.len(), 1);
         assert_close(overlapping.area(), 24.0);
         assert_canonical(&overlapping);
 
         let edge_touching =
-            Region::from_polygons(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 0, 8, 4)])
-                .unwrap();
+            Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 0, 8, 4)]).unwrap();
         assert_eq!(edge_touching.len(), 1);
         assert_close(edge_touching.area(), 32.0);
 
         let point_touching =
-            Region::from_polygons(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 4, 8, 8)])
-                .unwrap();
+            Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 4, 8, 8)]).unwrap();
         assert_eq!(point_touching.len(), 2);
         assert_close(point_touching.area(), 32.0);
         assert_canonical(&point_touching);
 
-        let clockwise =
-            Region::from_polygons(vec![Polygon::from(reversed(&square(0, 0, 4, 4)))]).unwrap();
+        let clockwise = Region::new(vec![Polygon::from(reversed(&square(0, 0, 4, 4)))]).unwrap();
         assert_eq!(
             clockwise,
-            Region::from_polygons(vec![square_polygon(0, 0, 4, 4)]).unwrap()
+            Region::new(vec![square_polygon(0, 0, 4, 4)]).unwrap()
         );
         assert_eq!(
             clockwise.components()[0].outer.orientation(),
@@ -540,11 +536,11 @@ mod tests {
     fn invalid_polygons_and_bad_coordinates_are_errors() {
         let bow_tie = self_intersecting();
         assert!(matches!(
-            Region::from_polygons(vec![bow_tie.clone()]),
+            Region::new(vec![bow_tie.clone()]),
             Err(ValidationError::SelfIntersection { .. })
         ));
         assert!(matches!(
-            Region::from_polygons(vec![Polygon::from(Contour(vec![v(0, 0), v(1, 0)]))]),
+            Region::new(vec![Polygon::from(Contour(vec![v(0, 0), v(1, 0)]))]),
             Err(ValidationError::DegenerateContour { .. })
         ));
 
@@ -556,7 +552,7 @@ mod tests {
             }
         );
         assert_eq!(
-            Region::from_polygons(vec![Polygon::from(Contour(vec![
+            Region::new(vec![Polygon::from(Contour(vec![
                 v(COORD_MAX + 1, 0),
                 v(0, 0),
                 v(0, 1)
@@ -598,7 +594,7 @@ mod tests {
         builder.extend([c.clone()]);
         assert_eq!(builder.len(), 3);
         let built = builder.build().unwrap();
-        let expected = Region::from_polygons(vec![a, b, c]).unwrap();
+        let expected = Region::new(vec![a, b, c]).unwrap();
         assert_eq!(built, expected);
         assert_eq!(built.len(), 2);
         assert_close(built.area(), 40.0);
@@ -643,7 +639,7 @@ mod tests {
         assert!(notched.is_valid());
         assert!(cover.is_valid());
 
-        let region = Region::from_polygons(vec![notched, cover]).unwrap();
+        let region = Region::new(vec![notched, cover]).unwrap();
         assert_canonical(&region);
     }
 

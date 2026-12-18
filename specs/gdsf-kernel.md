@@ -150,7 +150,7 @@ self-intersections and holes written by winding are accepted. Walks with fewer
 than three vertices contribute no area. Coordinates outside the arithmetic
 contract are rejected. The fill rule is not stored.
 
-`Region::from_polygons(Vec<Polygon>) -> Result<Region, ValidationError>`
+`Region::new(Vec<Polygon>) -> Result<Region, ValidationError>`
 validates every polygon, then unions the valid inputs in a balanced fold and
 canonicalizes the result. A valid polygon may overlap another or share an
 edge. Invalid input polygons are rejected with the existing
