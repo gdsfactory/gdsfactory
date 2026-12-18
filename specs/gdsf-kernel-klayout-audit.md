@@ -243,7 +243,7 @@ Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 
 | Operation | KLayout | gdsf-kernel | Ratio |
 | --- | ---: | ---: | ---: |
 | construct 500 boxes | 0.92 ms | 0.22 ms | 0.24x |
-| merge 500 raw boxes | 0.03 ms | 0.76 ms | 24x (copy/fast-path target) |
+| merge 500 raw boxes (eager count+area) | 0.18 ms | 1.07 ms | 6x (further fast path possible) |
 | union 500+500 | 2.92 ms | 1.73 ms | 0.59x |
 | intersection 500+500 | 2.72 ms | 1.31 ms | 0.48x |
 | difference 500+500 | 2.90 ms | 1.52 ms | 0.53x |
@@ -256,4 +256,4 @@ Command: `/tmp/gdsf-oracle/venv/bin/python bench/kernel_region_bench.py` on 500 
 | rasterize 100x100 | 0.45 ms | 0.24 ms | 0.52x |
 | minkowski edge 100 | 0.19 ms | 0.09 ms | 0.49x |
 
-The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` and the following commit. Remaining performance item: raw `merge` is still slower than KLayout's optimized copy/merge path (to improve).
+The single-overlay merge, cached metrics, spatial edge filtering and fast polygon predicates are the committed optimizations from `b1c8f31e4` and the following commit. Remaining performance item: raw `merge` is still slower than KLayout's optimized merge path (to improve); the merge benchmark forces `count()`/`area()` so a lazy KLayout result does not inflate the gap.

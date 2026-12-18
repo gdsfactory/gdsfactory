@@ -68,7 +68,11 @@ mym2 = my2.merged()
 print("counts merged", klm.count(), mym.count())
 
 bench_pair("construct 500 boxes", lambda: kl_region(boxes), lambda: my_region(boxes))
-bench_pair("merge 500", lambda: kl1.merged(), lambda: my1.merged())
+bench_pair(
+    "merge 500",
+    lambda: (kl1.merged().count(), kl1.merged().area()),
+    lambda: (my1.merged().count(), my1.merged().area()),
+)
 bench_pair("area merged 500", lambda: klm.area(), lambda: mym.area(), 5)
 bench_pair("bbox merged 500", lambda: klm.bbox(), lambda: mym.bbox(), 5)
 bench_pair("union 500+500", lambda: klm | klm2, lambda: mym | mym2)
