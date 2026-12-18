@@ -560,6 +560,196 @@ impl From<PyRectFilter> for ModelRectFilter {
     }
 }
 
+/// An integer transformation: mirror at the x-axis, 90-degree rotation and
+/// displacement, applied in that order.
+#[pyclass(name = "Trans", module = "gdsfactory._gdsf.kernel", eq, from_py_object)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PyTrans {
+    dx: Scalar,
+    dy: Scalar,
+    rot: u8,
+    mirror: bool,
+}
+
+#[pymethods]
+impl PyTrans {
+    #[new]
+    #[pyo3(signature = (*args))]
+    fn new(args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            0 => Ok(Self {
+                dx: 0,
+                dy: 0,
+                rot: 0,
+                mirror: false,
+            }),
+            2 => Ok(Self {
+                dx: to_scalar(args.get_item(0)?.extract::<i128>()?)?,
+                dy: to_scalar(args.get_item(1)?.extract::<i128>()?)?,
+                rot: 0,
+                mirror: false,
+            }),
+            4 => {
+                let rot = args.get_item(0)?.extract::<i128>()?.rem_euclid(4) as u8;
+                let mirror = args.get_item(1)?.is_truthy()?;
+                let dx = to_scalar(args.get_item(2)?.extract::<i128>()?)?;
+                let dy = to_scalar(args.get_item(3)?.extract::<i128>()?)?;
+                Ok(Self {
+                    dx,
+                    dy,
+                    rot,
+                    mirror,
+                })
+            }
+            _ => Err(PyValueError::new_err(
+                "Trans requires (), (dx, dy) or (rot, mirror, dx, dy)",
+            )),
+        }
+    }
+
+    #[getter]
+    fn rot(&self) -> u8 {
+        self.rot
+    }
+    #[getter]
+    fn mirror(&self) -> bool {
+        self.mirror
+    }
+    #[getter]
+    fn disp(&self) -> (Scalar, Scalar) {
+        (self.dx, self.dy)
+    }
+    fn is_mirror(&self) -> bool {
+        self.mirror
+    }
+    fn trans(&self, point: (Scalar, Scalar)) -> (Scalar, Scalar) {
+        let mut x = point.0;
+        let y = if self.mirror { -point.1 } else { point.1 };
+        let (nx, ny) = match self.rot {
+            0 => (x, y),
+            1 => (-y, x),
+            2 => (-x, -y),
+            _ => (y, -x),
+        };
+        x = nx + self.dx;
+        (x, ny + self.dy)
+    }
+    fn to_s(&self) -> String {
+        let prefix = if self.rot == 0 && !self.mirror {
+            "r0".to_string()
+        } else if self.mirror {
+            format!("m{}", self.rot as i16 * 45)
+        } else {
+            format!("r{}", self.rot as i16 * 90)
+        };
+        format!("{prefix} {},{ }", self.dx, self.dy)
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
+/// A complex transformation: magnification, mirror at the x-axis, arbitrary
+/// rotation and displacement, rounded to integer coordinates.
+#[pyclass(
+    name = "ICplxTrans",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PyCplxTrans {
+    mag: f64,
+    angle: f64,
+    mirror: bool,
+    dx: f64,
+    dy: f64,
+}
+
+#[pymethods]
+impl PyCplxTrans {
+    #[new]
+    #[pyo3(signature = (*args))]
+    fn new(args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            0 => Ok(Self {
+                mag: 1.0,
+                angle: 0.0,
+                mirror: false,
+                dx: 0.0,
+                dy: 0.0,
+            }),
+            2 => Ok(Self {
+                mag: 1.0,
+                angle: 0.0,
+                mirror: false,
+                dx: args.get_item(0)?.extract::<f64>()?,
+                dy: args.get_item(1)?.extract::<f64>()?,
+            }),
+            5 => Ok(Self {
+                mag: args.get_item(0)?.extract::<f64>()?,
+                angle: args.get_item(1)?.extract::<f64>()?,
+                mirror: args.get_item(2)?.is_truthy()?,
+                dx: args.get_item(3)?.extract::<f64>()?,
+                dy: args.get_item(4)?.extract::<f64>()?,
+            }),
+            _ => Err(PyValueError::new_err(
+                "ICplxTrans requires (), (dx, dy) or (mag, angle, mirror, dx, dy)",
+            )),
+        }
+    }
+
+    #[getter]
+    fn mag(&self) -> f64 {
+        self.mag
+    }
+    #[getter]
+    fn angle(&self) -> f64 {
+        self.angle
+    }
+    #[getter]
+    fn mirror(&self) -> bool {
+        self.mirror
+    }
+    #[getter]
+    fn disp(&self) -> (f64, f64) {
+        (self.dx, self.dy)
+    }
+    fn is_mirror(&self) -> bool {
+        self.mirror
+    }
+    fn trans(&self, point: (Scalar, Scalar)) -> (Scalar, Scalar) {
+        let mut x = point.0 as f64 * self.mag;
+        let mut y = point.1 as f64 * self.mag;
+        if self.mirror {
+            y = -y;
+        }
+        let radians = self.angle.to_radians();
+        let (sin, cos) = radians.sin_cos();
+        let rx = x * cos - y * sin;
+        let ry = x * sin + y * cos;
+        x = rx + self.dx;
+        y = ry + self.dy;
+        let round_half = |value: f64| -> Scalar {
+            let nudged = value + value.signum() * 1e-9;
+            nudged.round() as Scalar
+        };
+        (round_half(x), round_half(y))
+    }
+    fn to_s(&self) -> String {
+        format!(
+            "m{} *{} {},{ }",
+            self.angle / 2.0,
+            self.mag,
+            self.dx,
+            self.dy
+        )
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
+    }
+}
+
 /// A directed segment between two integer points.
 #[pyclass(name = "Edge", module = "gdsfactory._gdsf.kernel", eq, from_py_object)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1210,9 +1400,19 @@ impl PyRegion {
         }
     }
 
-    /// The Euclidean boundary length of all effective components.
-    fn perimeter(&self) -> f64 {
-        self.0.perimeter()
+    /// The Euclidean boundary length, optionally restricted to a rectangle.
+    #[pyo3(signature = (*args))]
+    fn perimeter(&self, args: &Bound<'_, PyTuple>) -> PyResult<f64> {
+        match args.len() {
+            0 => Ok(self.0.perimeter()),
+            1 => {
+                let rect = parse_bbox(&args.get_item(0)?)?;
+                Ok(self.0.perimeter_in(rect.0))
+            }
+            _ => Err(PyValueError::new_err(
+                "perimeter() takes zero or one rectangle",
+            )),
+        }
     }
 
     /// The smallest box containing every component.
@@ -2218,6 +2418,179 @@ impl PyRegion {
                 rect_filter,
             ),
         ))
+    }
+
+    /// Returns a transformed copy; `transform` accepts Trans or ICplxTrans.
+    fn transformed(&self, transform: &Bound<'_, PyAny>) -> PyResult<Self> {
+        if let Ok(trans) = transform.extract::<PyRef<'_, PyTrans>>() {
+            Ok(Self(self.0.transform_trans(
+                trans.mirror,
+                trans.rot,
+                trans.dx,
+                trans.dy,
+            )))
+        } else if let Ok(trans) = transform.extract::<PyRef<'_, PyCplxTrans>>() {
+            Ok(Self(self.0.transformed_cplx(
+                trans.mag,
+                trans.angle,
+                trans.mirror,
+                trans.dx,
+                trans.dy,
+            )))
+        } else {
+            Err(PyValueError::new_err(
+                "transform must be a Trans or ICplxTrans",
+            ))
+        }
+    }
+
+    /// Applies a transform in place; accepts Trans or ICplxTrans.
+    fn transform<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        transform: &Bound<'_, PyAny>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        if let Ok(trans) = transform.extract::<PyRef<'_, PyTrans>>() {
+            slf.0 = slf
+                .0
+                .transform_trans(trans.mirror, trans.rot, trans.dx, trans.dy);
+        } else if let Ok(trans) = transform.extract::<PyRef<'_, PyCplxTrans>>() {
+            slf.0 =
+                slf.0
+                    .transformed_cplx(trans.mag, trans.angle, trans.mirror, trans.dx, trans.dy);
+        } else {
+            return Err(PyValueError::new_err(
+                "transform must be a Trans or ICplxTrans",
+            ));
+        }
+        Ok(slf)
+    }
+
+    /// Scales by rational factors and snaps to the given grids.
+    fn scaled_and_snapped(
+        &self,
+        gx: Scalar,
+        mx: Scalar,
+        dx: Scalar,
+        gy: Scalar,
+        my: Scalar,
+        dy: Scalar,
+    ) -> PyResult<Self> {
+        self.0
+            .scaled_and_snapped(gx, mx, dx, gy, my, dy)
+            .map(Self)
+            .map_err(PyValueError::new_err)
+    }
+
+    /// Scales and snaps in place.
+    fn scale_and_snap<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        gx: Scalar,
+        mx: Scalar,
+        dx: Scalar,
+        gy: Scalar,
+        my: Scalar,
+        dy: Scalar,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        slf.0 = slf
+            .0
+            .scaled_and_snapped(gx, mx, dx, gy, my, dy)
+            .map_err(PyValueError::new_err)?;
+        Ok(slf)
+    }
+
+    /// Whether the region is a single box.
+    fn is_box(&self) -> bool {
+        self.0.is_box()
+    }
+
+    /// Swaps the contents of two regions.
+    fn swap(&mut self, other: &mut PyRegion) {
+        self.0.swap(&mut other.0);
+    }
+
+    /// A `ny x nx` area-coverage map, row 0 at the bottom.
+    ///
+    /// `rasterize(origin, pixel_size, nx, ny)` or
+    /// `rasterize(origin, pixel_distance, pixel_size, nx, ny)`.
+    #[pyo3(signature = (*args))]
+    fn rasterize(&self, args: &Bound<'_, PyTuple>) -> PyResult<Vec<Vec<f64>>> {
+        match args.len() {
+            4 => {
+                let origin = args.get_item(0)?.extract::<(Scalar, Scalar)>()?;
+                let size = args.get_item(1)?.extract::<(f64, f64)>()?;
+                let nx = args.get_item(2)?.extract::<usize>()?;
+                let ny = args.get_item(3)?.extract::<usize>()?;
+                Ok(self.0.rasterize(point(origin), size, nx, ny))
+            }
+            5 => {
+                let origin = args.get_item(0)?.extract::<(Scalar, Scalar)>()?;
+                let distance = args.get_item(1)?.extract::<(f64, f64)>()?;
+                let size = args.get_item(2)?.extract::<(f64, f64)>()?;
+                let nx = args.get_item(3)?.extract::<usize>()?;
+                let ny = args.get_item(4)?.extract::<usize>()?;
+                Ok(self
+                    .0
+                    .rasterize_with_distance(point(origin), distance, size, nx, ny))
+            }
+            _ => Err(PyValueError::new_err(
+                "rasterize expects (origin, pixel_size, nx, ny) or (origin, pixel_distance, pixel_size, nx, ny)",
+            )),
+        }
+    }
+
+    /// Minkowski sum with an Edge, Polygon, Bbox or point trace.
+    fn minkowski_sum(&self, operand: &Bound<'_, PyAny>) -> PyResult<Self> {
+        if let Ok(edge) = operand.extract::<PyRef<'_, PyEdge>>() {
+            return Ok(Self(self.0.minkowski_edge(edge.0)));
+        }
+        if let Ok(polygon) = operand.extract::<PyRef<'_, PyPolygon>>() {
+            return Ok(Self(self.0.minkowski_polygon(&polygon.0)));
+        }
+        if let Ok(bbox) = operand.extract::<PyRef<'_, PyBbox>>() {
+            return Ok(Self(self.0.minkowski_box(bbox.0)));
+        }
+        if let Ok(points) = operand.extract::<Vec<(Scalar, Scalar)>>() {
+            let points: Vec<Vec2> = points.into_iter().map(point).collect();
+            return Ok(Self(self.0.minkowski_trace(&points)));
+        }
+        Err(PyValueError::new_err(
+            "minkowski_sum expects an Edge, Polygon, Bbox or sequence of points",
+        ))
+    }
+
+    /// A KLayout-style string of the effective polygons.
+    fn to_s(&self) -> String {
+        self.0
+            .each_merged()
+            .iter()
+            .map(|polygon| {
+                let outer = polygon
+                    .outer
+                    .points()
+                    .iter()
+                    .map(|p| format!("{},{}", p.x, p.y))
+                    .collect::<Vec<_>>()
+                    .join(";");
+                if polygon.holes.is_empty() {
+                    format!("({outer})")
+                } else {
+                    let holes = polygon
+                        .holes
+                        .iter()
+                        .map(|hole| {
+                            hole.points()
+                                .iter()
+                                .map(|p| format!("{},{}", p.x, p.y))
+                                .collect::<Vec<_>>()
+                                .join(";")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("/");
+                    format!("({outer}/{holes})")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(";")
     }
 }
 

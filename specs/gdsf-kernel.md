@@ -7,7 +7,7 @@ normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
 segment relations, `i_overlay`-backed Boolean operations, and planar regions.
 It is a
 standalone leaf crate: no workspace crate depends on it, and its dependencies
-are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
+are `i_overlay` (9.3), `bytemuck` and `earcutr` (0.4, for triangulation). Geometry values and operations live in
 `gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
 `gdsf-sdk` re-exports the crate, and `gdsf-python` binds it as `_gdsf.kernel`.
 
@@ -209,6 +209,17 @@ behaviour is implemented yet (to improve). The `opposite_filter`,
 and have limited effect so far (to improve). Shielding uses a midpoint
 material test, which matches KLayout except for rare midpoint-on-boundary
 arrangements (to improve).
+
+`region/ops` also provides `transform_trans` (KLayout `Trans` mirror/rotate/
+translate order), `transformed_cplx` (`ICplxTrans` magnification/mirror/
+rotation/displacement with DBU rounding), `scaled_and_snapped`,
+`is_box`, `swap`, `perimeter_in` and the `area_in` rectangle restriction.
+`region::minkowski` adds `minkowski_edge`, `minkowski_polygon`,
+`minkowski_box` and `minkowski_trace` (an open polyline; the sum distributes
+over its segments), triangulating polygons with `earcutr` and returning the
+raw convex sums. `region::raster` adds `rasterize` and
+`rasterize_with_distance`, delivering an `ny x nx` coverage map of raw
+polygons (row 0 at the bottom).
 
 `region::sizing` adds KLayout's `size`/`sized` and `size_xy`/`sized_xy`
 (six corner cutoff modes 0..5), plus the incremental

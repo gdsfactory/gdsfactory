@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::sync::OnceLock;
 
 use crate::geometry::boolean::{self, BooleanRule, FillRule};
-use crate::geometry::{Bbox, Contour, Polygon, Scalar, SegmentRelation, Vec2};
+use crate::geometry::{Bbox, Contour, Edge, Polygon, Scalar, SegmentRelation, Vec2};
 
 use super::Region;
 
@@ -1201,17 +1201,15 @@ impl Region {
         result
     }
 
-    /// Applies a general integer transform: mirror, optional 90-degree
-    /// rotation and translation. Matches KLayout's `Trans` order.
+    /// Applies a general integer transform: mirror at the x-axis, optional
+    /// 90-degree counter-clockwise rotation and translation. Matches
+    /// KLayout's `Trans` order (mirror, rotate, translate).
     pub fn transform_trans(&self, mirror: bool, rotation: u8, dx: Scalar, dy: Scalar) -> Self {
         let mut result = self.clone();
         for polygon in &mut result.polygons {
             *polygon = transform_points(polygon, |point| {
-                let mut x = point.x;
-                let y = point.y;
-                if mirror {
-                    x = -x;
-                }
+                let x = point.x;
+                let y = if mirror { -point.y } else { point.y };
                 let (nx, ny) = match rotation % 4 {
                     0 => (x, y),
                     1 => (-y, x),
@@ -1223,6 +1221,126 @@ impl Region {
         }
         result.merged_cache = OnceLock::new();
         result
+    }
+
+    /// Applies a complex transform: magnification, mirror at the x-axis,
+    /// counter-clockwise rotation in degrees and displacement, rounding each
+    /// transformed coordinate to integer DBU.
+    pub fn transformed_cplx(
+        &self,
+        mag: f64,
+        angle_deg: f64,
+        mirror: bool,
+        dx: f64,
+        dy: f64,
+    ) -> Self {
+        let radians = angle_deg.to_radians();
+        let cos = radians.cos();
+        let sin = radians.sin();
+        let mut result = self.clone();
+        for polygon in &mut result.polygons {
+            *polygon = transform_points(polygon, |point| {
+                let mut x = point.x as f64 * mag;
+                let mut y = point.y as f64 * mag;
+                if mirror {
+                    y = -y;
+                }
+                let rx = x * cos - y * sin;
+                let ry = x * sin + y * cos;
+                x = rx + dx;
+                y = ry + dy;
+                let round_half = |value: f64| -> Scalar {
+                    let nudged = value + value.signum() * 1e-9;
+                    nudged.round() as Scalar
+                };
+                Vec2::new(round_half(x), round_half(y))
+            });
+        }
+        result.merged_cache = OnceLock::new();
+        result
+    }
+
+    /// Scales by `(mx/dx, my/dy)` and snaps to `(gx, gy)`. A zero grid snaps
+    /// to a grid of 1.
+    pub fn scaled_and_snapped(
+        &self,
+        gx: Scalar,
+        mx: Scalar,
+        dx: Scalar,
+        gy: Scalar,
+        my: Scalar,
+        dy: Scalar,
+    ) -> Result<Self, &'static str> {
+        if dx == 0 || dy == 0 {
+            return Err("scale_and_snap divisor must not be zero");
+        }
+        let grid_x = if gx == 0 { 1.0 } else { gx as f64 };
+        let grid_y = if gy == 0 { 1.0 } else { gy as f64 };
+        let sx = mx as f64 / dx as f64;
+        let sy = my as f64 / dy as f64;
+        let mut result = self.clone();
+        for polygon in &mut result.polygons {
+            *polygon = transform_points(polygon, |point| {
+                let x = (point.x as f64 * sx / grid_x).round() * grid_x;
+                let y = (point.y as f64 * sy / grid_y).round() * grid_y;
+                Vec2::new(x as Scalar, y as Scalar)
+            });
+        }
+        result.merged_cache = OnceLock::new();
+        Ok(result)
+    }
+
+    /// `is_box`: whether the effective region is one rectangular polygon.
+    pub fn is_box(&self) -> bool {
+        if self.each_merged().len() != 1 {
+            return false;
+        }
+        is_rectangle(&self.each_merged()[0])
+    }
+
+    /// Swaps the contents of two regions.
+    pub fn swap(&mut self, other: &mut Region) {
+        std::mem::swap(self, other);
+    }
+
+    /// Sum of boundary lengths of the effective polygons inside `rect`.
+    ///
+    /// Parts of an original edge lying inside or on the rectangle are
+    /// counted; an edge on the border counts only when its material side
+    /// points into the rectangle.
+    pub fn perimeter_in(&self, rect: Bbox) -> f64 {
+        if rect.is_empty() {
+            return 0.0;
+        }
+        let mut total = 0.0;
+        for polygon in self.effective() {
+            for contour in polygon.contours() {
+                for edge in contour.edges() {
+                    let on_left = edge.start.x == rect.min.x && edge.end.x == rect.min.x;
+                    let on_right = edge.start.x == rect.max.x && edge.end.x == rect.max.x;
+                    let on_bottom = edge.start.y == rect.min.y && edge.end.y == rect.min.y;
+                    let on_top = edge.start.y == rect.max.y && edge.end.y == rect.max.y;
+                    let material_left =
+                        Vec2::new(-(edge.end.y - edge.start.y), edge.end.x - edge.start.x);
+                    if on_left && material_left.x <= 0 {
+                        continue;
+                    }
+                    if on_right && material_left.x >= 0 {
+                        continue;
+                    }
+                    if on_bottom && material_left.y <= 0 {
+                        continue;
+                    }
+                    if on_top && material_left.y >= 0 {
+                        continue;
+                    }
+                    if let Some((start, end)) = clip_segment_to_rect(edge, rect) {
+                        total += (end.0 - start.0).hypot(end.1 - start.1);
+                    }
+                }
+            }
+        }
+        total
     }
 
     /// Our old `move` name kept as an alias for in-place translation.
@@ -1244,6 +1362,42 @@ impl Region {
     pub fn is_rectilinear_polygon(polygon: &Polygon) -> bool {
         is_rectilinear(polygon)
     }
+}
+
+fn clip_segment_to_rect(edge: Edge, rect: Bbox) -> Option<((f64, f64), (f64, f64))> {
+    let x0 = edge.start.x as f64;
+    let y0 = edge.start.y as f64;
+    let x1 = edge.end.x as f64;
+    let y1 = edge.end.y as f64;
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    let p = [-dx, dx, -dy, dy];
+    let q = [
+        x0 - rect.min.x as f64,
+        rect.max.x as f64 - x0,
+        y0 - rect.min.y as f64,
+        rect.max.y as f64 - y0,
+    ];
+    for i in 0..4 {
+        if p[i] == 0.0 {
+            if q[i] < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q[i] / p[i];
+            if p[i] < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+            if t0 > t1 {
+                return None;
+            }
+        }
+    }
+    Some(((x0 + t0 * dx, y0 + t0 * dy), (x0 + t1 * dx, y0 + t1 * dy)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

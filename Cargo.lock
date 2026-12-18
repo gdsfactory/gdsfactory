@@ -743,6 +743,7 @@ name = "gdsf-kernel"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "earcutr",
  "i_overlay",
 ]
 

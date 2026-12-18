@@ -9954,9 +9954,9 @@ mod _gdsf {
         #[pymodule_export]
         use crate::kernel::{
             boolean, difference, intersection, orient2d, union, xor, PyBbox, PyBooleanRule,
-            PyContour, PyEdge, PyEdgeMode, PyEdgePair, PyEdgePairs, PyEdges, PyFillRule, PyMetrics,
-            PyOppositeFilter, PyOrientation, PyPointLocation, PyPolygon, PyRectFilter, PyRegion,
-            PyRegionBuilder, PyZeroDistanceMode,
+            PyContour, PyCplxTrans, PyEdge, PyEdgeMode, PyEdgePair, PyEdgePairs, PyEdges,
+            PyFillRule, PyMetrics, PyOppositeFilter, PyOrientation, PyPointLocation, PyPolygon,
+            PyRectFilter, PyRegion, PyRegionBuilder, PyTrans, PyZeroDistanceMode,
         };
 
         #[pymodule_export]

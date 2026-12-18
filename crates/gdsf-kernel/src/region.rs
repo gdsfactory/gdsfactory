@@ -11,7 +11,9 @@ use std::fmt;
 use std::sync::OnceLock;
 
 pub mod edges;
+mod minkowski;
 mod ops;
+mod raster;
 mod sizing;
 
 use crate::geometry::boolean;

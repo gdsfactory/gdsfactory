@@ -921,11 +921,7 @@ mod tests {
         assert_eq!(left.overlap_check(&right, 6, options).len(), 1);
 
         let grid = region(vec![Polygon::new(
-            Contour(vec![
-                Vec2::new(0, 0),
-                Vec2::new(10, 0),
-                Vec2::new(10, 7),
-            ]),
+            Contour(vec![Vec2::new(0, 0), Vec2::new(10, 0), Vec2::new(10, 7)]),
             Vec::new(),
         )]);
         assert_eq!(grid.grid_check(5, 5).len(), 1);
