@@ -1056,8 +1056,10 @@ declaring file under it is gone or its fingerprint moved — never `gdsfactory`,
 `__main__`, a file under a hidden or ignored directory, or an installed
 package (`site-packages`/`dist-packages`, or under `sys.prefix` /
 `sys.base_prefix` unless that prefix contains the project); a namespace
-package (no file) goes when all its directories are in the project. The next
-import loads them as they are. On a store switch, a declaration-time build
+package (no file) goes when all its directories are in the project. Path
+containment and library/project frame checks normalize separators and case on
+Windows, so a root or frame path spelled in another case still refreshes and
+classifies correctly. The next import loads them as they are. On a store switch, a declaration-time build
 made before its module was forgotten (by declaration counter) is skipped. The
 commands call it before opening the store, so no forgotten code is replayed
 there. A

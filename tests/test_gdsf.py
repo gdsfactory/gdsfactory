@@ -3543,6 +3543,60 @@ def test_a_refresh_forgets_the_project_when_its_code_changed() -> None:
             sys.modules.pop(name, None)
 
 
+def test_windows_path_case_differences_do_not_hide_project_code() -> None:
+    """Windows compares paths case-insensitively: a lowercase root still
+    refreshes the project and recognizes gdsfactory/library frames."""
+    if os.name != "nt":
+        return
+    import importlib
+    import sys
+
+    from gdsfactory import _context, _fingerprints
+
+    root = tempfile.mkdtemp(prefix="fresh-case-")
+    with open(os.path.join(root, "pyproject.toml"), "w") as handle:
+        handle.write('[project]\nname = "fresh-case"\nversion = "0.0.0"\n')
+    with open(os.path.join(root, "case_module.py"), "w") as handle:
+        handle.write(
+            "import gdsfactory\n\n"
+            "@gdsfactory.cell\n"
+            "def cell(n=1):\n"
+            "    c = gdsfactory.Component('case')\n"
+            "    c.add_rectangle((1, 0), 0, 0, n, 1)\n"
+            "    return c\n"
+        )
+    gf.open_store(os.path.join(root, "case.gdsf"))
+    sys.path.insert(0, root)
+    try:
+        importlib.import_module("case_module")
+        lower = root.lower()
+        assert not gf._refresh_project(lower), "nothing changed yet"
+        time.sleep(0.02)
+        with open(os.path.join(root, "case_module.py"), "w") as handle:
+            handle.write(
+                "import gdsfactory\n\n"
+                "@gdsfactory.cell\n"
+                "def cell(n=1):\n"
+                "    c = gdsfactory.Component('case')\n"
+                "    c.add_rectangle((1, 0), 0, 0, n, 2)\n"
+                "    return c\n"
+            )
+        assert gf._refresh_project(lower)
+        assert "case_module" not in sys.modules
+        assert _context._is_gdsf(
+            os.path.join(_context._GDSF_DIR, "context.py").lower()
+        )
+        assert _context._is_dependency(
+            os.path.join(os.path.abspath(sys.base_prefix), "Lib", "os.py").lower()
+        )
+        assert not _fingerprints._in_project(
+            root, os.path.join(root, "Target", "module.py")
+        )
+    finally:
+        sys.path.remove(root)
+        sys.modules.pop("case_module", None)
+
+
 def test_cleanup_refuses_while_a_build_runs() -> None:
     """A build holds the store's shared lock until it has published, so a
     cleanup cannot remove what it consumed."""

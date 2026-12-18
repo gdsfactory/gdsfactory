@@ -36,6 +36,14 @@ investigation, not a claim of complete platform coverage.
   (`file:///C:/...`) and UNC shares (`file://server/share/...`) instead of
   treating a UNC host as a relative directory. Native unit test passes.
 
+- Python project refresh and gdsfactory/library frame classification now compare
+  paths using host case rules (`os.path.normcase`), so a Windows project root or
+  module path spelled with different drive/folder case still refreshes stale
+  modules, ignores `site-packages`/`sys.prefix` dependencies and recognizes
+  gdsfactory frames. `_prepare_project` also avoids duplicate case-variant
+  `sys.path` entries and `compact` refuses a destination inside the store
+  regardless of case. Native `test_gdsf.py -k windows_path_case` passes.
+
 ## Next leads
 
 - Exercise `.pth`-based editable installs and Python setup with the current
