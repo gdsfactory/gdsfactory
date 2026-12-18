@@ -4,8 +4,10 @@
 //! counter-clockwise outers and clockwise holes then reach i_overlay with the
 //! orientation its fill rules expect. Results are normalized before return.
 
+use bytemuck::{TransparentWrapper, TransparentWrapperAlloc};
+
 use i_overlay::core::fill_rule::FillRule as CoreFillRule;
-use i_overlay::core::overlay_rule::OverlayRule as CoreOverlayRule;
+use i_overlay::core::overlay_rule::OverlayRule as CoreBooleanRule;
 use i_overlay::core::single::SingleIntOverlay;
 use i_overlay::i_float::int::point::IntPoint;
 use i_overlay::i_shape::int::shape::{IntShape, IntShapes};
@@ -29,7 +31,7 @@ pub enum FillRule {
 
 /// The Boolean operation to apply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum OverlayRule {
+pub enum BooleanRule {
     /// The area covered by either operand.
     Union,
     /// The area covered by both operands.
@@ -40,30 +42,30 @@ pub enum OverlayRule {
     Xor,
 }
 
-/// Converts a polygon to i_overlay's shape representation.
-///
-/// The conversion is lossless: vertices, order, orientation and holes are kept
-/// as stored, and no validation or normalization is performed. The first
-/// contour is the outer ring and the rest are holes, as i_overlay expects.
-pub fn to_int_shape(polygon: &Polygon) -> IntShape<Scalar> {
-    let mut shape = Vec::with_capacity(polygon.holes.len() + 1);
-    shape.push(to_int_contour(&polygon.outer));
-    shape.extend(polygon.holes.iter().map(to_int_contour));
-    shape
+/// Returns a contour's points as i_overlay points without copying them.
+fn int_points(contour: &Contour) -> &[IntPoint<Scalar>] {
+    Vec2::peel_slice(&contour.0)
+}
+
+/// Borrows every contour of the polygons as an i_overlay path.
+fn int_paths(polygons: &[Polygon]) -> Vec<&[IntPoint<Scalar>]> {
+    let contours = polygons.iter().map(|polygon| polygon.holes.len() + 1).sum();
+    let mut paths = Vec::with_capacity(contours);
+    for polygon in polygons {
+        paths.push(int_points(&polygon.outer));
+        paths.extend(polygon.holes.iter().map(int_points));
+    }
+    paths
 }
 
 /// Converts an i_overlay shape back to a polygon without validation.
 ///
-/// The first contour becomes the outer ring and the rest become holes.
-pub fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
-    let mut contours = shape.into_iter().map(|contour| {
-        Contour(
-            contour
-                .into_iter()
-                .map(|point| Vec2::new(point.x, point.y))
-                .collect(),
-        )
-    });
+/// The first contour becomes the outer ring and the rest become holes. The
+/// point vectors are reused without copying.
+fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
+    let mut contours = shape
+        .into_iter()
+        .map(|contour| Contour(Vec2::wrap_vec(contour)));
     let outer = contours.next().unwrap_or_default();
     Polygon::new(outer, contours.collect())
 }
@@ -78,16 +80,21 @@ pub fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
 /// # Panics
 ///
 /// Panics if any input polygon fails [`Polygon::validate`].
-pub fn overlay(
+pub fn boolean(
     subject: &[Polygon],
     clip: &[Polygon],
-    rule: OverlayRule,
+    rule: BooleanRule,
     fill_rule: FillRule,
 ) -> Vec<Polygon> {
-    let subject = to_shapes(subject);
-    let clip = to_shapes(clip);
-    let result: IntShapes<Scalar> =
-        subject.overlay(&clip, core_overlay_rule(rule), core_fill_rule(fill_rule));
+    let subject = normalized_inputs(subject);
+    let clip = normalized_inputs(clip);
+    let subject_paths = int_paths(&subject);
+    let clip_paths = int_paths(&clip);
+    let result: IntShapes<Scalar> = subject_paths.overlay(
+        &clip_paths,
+        core_boolean_rule(rule),
+        core_fill_rule(fill_rule),
+    );
     from_shapes(result)
 }
 
@@ -97,7 +104,7 @@ pub fn overlay(
 ///
 /// Panics if any input polygon fails [`Polygon::validate`].
 pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
-    overlay(subject, clip, OverlayRule::Union, fill_rule)
+    boolean(subject, clip, BooleanRule::Union, fill_rule)
 }
 
 /// The intersection of two polygon collections.
@@ -106,7 +113,7 @@ pub fn union(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<
 ///
 /// Panics if any input polygon fails [`Polygon::validate`].
 pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
-    overlay(subject, clip, OverlayRule::Intersection, fill_rule)
+    boolean(subject, clip, BooleanRule::Intersection, fill_rule)
 }
 
 /// The subject minus the clip.
@@ -115,7 +122,7 @@ pub fn intersection(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) 
 ///
 /// Panics if any input polygon fails [`Polygon::validate`].
 pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
-    overlay(subject, clip, OverlayRule::Difference, fill_rule)
+    boolean(subject, clip, BooleanRule::Difference, fill_rule)
 }
 
 /// The symmetric difference of two polygon collections.
@@ -124,28 +131,19 @@ pub fn difference(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) ->
 ///
 /// Panics if any input polygon fails [`Polygon::validate`].
 pub fn xor(subject: &[Polygon], clip: &[Polygon], fill_rule: FillRule) -> Vec<Polygon> {
-    overlay(subject, clip, OverlayRule::Xor, fill_rule)
+    boolean(subject, clip, BooleanRule::Xor, fill_rule)
 }
 
-fn to_int_contour(contour: &Contour) -> Vec<IntPoint<Scalar>> {
-    contour
-        .points()
-        .iter()
-        .map(|point| IntPoint::new(point.x, point.y))
-        .collect()
-}
-
-fn to_shapes(polygons: &[Polygon]) -> Vec<IntShape<Scalar>> {
+fn normalized_inputs(polygons: &[Polygon]) -> Vec<Polygon> {
     polygons
         .iter()
         .map(|polygon| {
             if let Err(error) = polygon.validate() {
-                panic!("invalid polygon passed to overlay: {error}");
+                panic!("invalid polygon passed to boolean: {error}");
             }
-            let normalized = polygon
+            polygon
                 .normalized()
-                .expect("a validated polygon always normalizes");
-            to_int_shape(&normalized)
+                .expect("a validated polygon always normalizes")
         })
         .collect()
 }
@@ -166,12 +164,12 @@ fn core_fill_rule(fill_rule: FillRule) -> CoreFillRule {
     }
 }
 
-fn core_overlay_rule(rule: OverlayRule) -> CoreOverlayRule {
+fn core_boolean_rule(rule: BooleanRule) -> CoreBooleanRule {
     match rule {
-        OverlayRule::Union => CoreOverlayRule::Union,
-        OverlayRule::Intersection => CoreOverlayRule::Intersect,
-        OverlayRule::Difference => CoreOverlayRule::Difference,
-        OverlayRule::Xor => CoreOverlayRule::Xor,
+        BooleanRule::Union => CoreBooleanRule::Union,
+        BooleanRule::Intersection => CoreBooleanRule::Intersect,
+        BooleanRule::Difference => CoreBooleanRule::Difference,
+        BooleanRule::Xor => CoreBooleanRule::Xor,
     }
 }
 
@@ -201,15 +199,36 @@ mod tests {
     }
 
     #[test]
-    fn overlay_conversions_are_lossless() {
+    fn boolean_conversions_are_lossless() {
         let polygon = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(3, 3, 7, 7)]);
-        let shape = to_int_shape(&polygon);
-        assert_eq!(shape.len(), 2);
-        assert_eq!(shape[0].len(), 4);
-        assert_eq!(shape[1].len(), 4);
-        assert_eq!(from_int_shape(shape), polygon);
-    }
+        let paths = int_paths(std::slice::from_ref(&polygon));
+        assert_eq!(paths.len(), 2);
+        assert_eq!(paths[0].len(), 4);
+        assert_eq!(paths[1].len(), 4);
+        assert_eq!(paths[0][0], IntPoint::new(0, 0));
+        assert_eq!(
+            paths[0].as_ptr(),
+            polygon.outer.0.as_ptr() as *const IntPoint<Scalar>
+        );
+        assert_eq!(
+            paths[1].as_ptr(),
+            polygon.holes[0].0.as_ptr() as *const IntPoint<Scalar>
+        );
 
+        let shape: IntShape<Scalar> = paths.iter().map(|path| path.to_vec()).collect();
+        let outer_ptr = shape[0].as_ptr();
+        let hole_ptr = shape[1].as_ptr();
+        let round_trip = from_int_shape(shape);
+        assert_eq!(round_trip, polygon);
+        assert_eq!(
+            round_trip.outer.0.as_ptr() as *const IntPoint<Scalar>,
+            outer_ptr
+        );
+        assert_eq!(
+            round_trip.holes[0].0.as_ptr() as *const IntPoint<Scalar>,
+            hole_ptr
+        );
+    }
     #[test]
     fn boolean_operations_cover_all_rules() {
         let left = rect(0, 0, 4, 4);
@@ -235,10 +254,10 @@ mod tests {
         assert_eq!(exclusive.len(), 2);
         assert_close(total_area(&exclusive), 16.0);
 
-        let same = overlay(
+        let same = boolean(
             &subject,
             &clip,
-            OverlayRule::Intersection,
+            BooleanRule::Intersection,
             FillRule::NonZero,
         );
         assert_eq!(same, common);
@@ -257,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn overlay_handles_holes_and_unnormalized_winding() {
+    fn boolean_handles_holes_and_unnormalized_winding() {
         let outer = Contour(vec![v(0, 0), v(0, 10), v(10, 10), v(10, 0)]);
         let hole = rect_contour(2, 2, 6, 6);
         let donut = Polygon::new(outer, vec![hole]);
@@ -273,8 +292,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "invalid polygon passed to overlay")]
-    fn overlay_rejects_invalid_input() {
+    #[should_panic(expected = "invalid polygon passed to boolean")]
+    fn boolean_rejects_invalid_input() {
         let degenerate = Polygon::from(Contour(vec![v(0, 0), v(1, 0)]));
         let _ = union(&[degenerate], &[], FillRule::NonZero);
     }

@@ -744,6 +744,7 @@ dependencies = [
 name = "gdsf-kernel"
 version = "0.0.0"
 dependencies = [
+ "bytemuck",
  "i_overlay",
 ]
 

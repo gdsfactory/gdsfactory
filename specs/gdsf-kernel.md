@@ -5,8 +5,9 @@ Path: `crates/gdsf-kernel`. Library name `gdsf_kernel`.
 An integer geometry kernel: planar value types, exact predicates, contour
 normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
 segment relations, and `i_overlay`-backed Boolean operations. It is a
-standalone leaf crate: no workspace crate depends on it, and its own dependency
-is `i_overlay` (9.3). All public geometry lives in `gdsf_kernel::geometry`.
+standalone leaf crate: no workspace crate depends on it, and its dependencies
+are `i_overlay` (9.3) and `bytemuck`. All public geometry lives in
+`gdsf_kernel::geometry`.
 
 ## Coordinate scalar and width feature
 
@@ -28,10 +29,12 @@ operations expect contract-compatible coordinates.
 
 ## Value types
 
-- `Vec2 { x, y }` is both the point and the vector type. It has `new`,
-  `from_array`, `to_array`, `dot`, `cross` (both `i128`), `length` (`f64`),
-  `is_collinear` and `point_on_segment`, plus `Add`, `Sub`, `Neg`, `Mul<Scalar>`
-  and assign variants, and the `[Scalar; 2]`/tuple conversions.
+- `Vec2` is both the point and the vector type and is a transparent wrapper
+  around i_overlay's `IntPoint<Scalar>` whose `x` and `y` fields are available
+  through `Deref`. It has `new`, `from_array`, `to_array`, `dot`, `cross` (both
+  `i128`), `length` (`f64`), `is_collinear` and `point_on_segment`, plus `Add`,
+  `Sub`, `Neg`, `Mul<Scalar>` and assign variants, and the `[Scalar; 2]`/tuple
+  conversions.
 - `Bbox { min, max }` is an inclusive axis-aligned box. `Bbox::EMPTY` is a box
   with `min > max`; `is_empty`, `from_points`, `include`, `union`, `contains`,
   `overlaps`, `width`, `height` cover construction and queries. Its `Default`
@@ -104,29 +107,31 @@ hole or outer boundary is `Boundary`, and boundary wins. The ring test is an
 exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
 `Inside` and `Boundary`.
 
-## i_overlay integration
+## Boolean operations
 
-`geometry::overlay` wraps `i_overlay` 9.3:
+`geometry::boolean` is the sole public Boolean API and wraps `i_overlay` 9.3.
+It exposes `BooleanRule` (`Union`, `Intersection`, `Difference`, `Xor`),
+`FillRule` (`EvenOdd`, `NonZero` default, `Positive`, `Negative`),
+`boolean(subject, clip, rule, fill_rule) -> Vec<Polygon>`, and the convenience
+functions `union`, `intersection`, `difference` and `xor`. These items are not
+re-exported from the geometry root. The conversions to and from i_overlay's
+`IntShape` are private.
 
-- `to_int_shape(&Polygon) -> IntShape<Scalar>` keeps point order, orientation
-  and holes unchanged; `from_int_shape(IntShape<Scalar>) -> Polygon` takes the
-  first contour as outer and the rest as holes without validation.
-- `overlay(subject, clip, rule, fill_rule) -> Vec<Polygon>` and the
-  convenience functions `union`, `intersection`, `difference`, `xor` take
-  polygon slices. The enum `OverlayRule` is `Union`, `Intersection`,
-  `Difference`, `Xor`; `FillRule` is `EvenOdd`, `NonZero` (default),
-  `Positive`, `Negative`.
-- Before the engine call, every polygon is validated (panic with the
-  `ValidationError` message on failure) and normalized so outers are CCW and
-  holes CW. Output shapes are normalized before return. `i_overlay` types
-  appear only in the conversion signatures.
+`Vec2` is `#[repr(transparent)]` around `IntPoint<Scalar>` and implements
+`bytemuck::TransparentWrapper`. Input point slices are therefore borrowed
+directly without copying, and output point vectors are adopted with their
+allocations intact. Before the engine call, every polygon is validated (panic
+with the `ValidationError` message on failure) and normalized so outers are CCW
+and holes CW. Output shapes are normalized before return. `i_overlay` types do
+not appear in the public API.
 
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
 cover exact orientation at the contract limits, every segment relation,
 normalization, validation failures, measures (including holes and a
-contract-sized rectangle), point location, conversion round-trips, all four
-Boolean rules, holes with unnormalized winding, and the invalid-input panic.
+contract-sized rectangle), point location, zero-copy conversion round-trips,
+all four Boolean rules, holes with unnormalized winding, and the invalid-input
+panic.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features i64`.

@@ -25,7 +25,7 @@ impl Bbox {
 
     /// Returns `true` if the box contains no points.
     pub const fn is_empty(&self) -> bool {
-        self.min.x > self.max.x || self.min.y > self.max.y
+        self.min.0.x > self.max.0.x || self.min.0.y > self.max.0.y
     }
 
     /// Builds the smallest box containing every point.
@@ -39,17 +39,17 @@ impl Bbox {
 
     /// Grows the box to include `point`.
     pub fn include(&mut self, point: Vec2) {
-        if point.x < self.min.x {
-            self.min.x = point.x;
+        if point.0.x < self.min.0.x {
+            self.min.0.x = point.0.x;
         }
-        if point.y < self.min.y {
-            self.min.y = point.y;
+        if point.0.y < self.min.0.y {
+            self.min.0.y = point.0.y;
         }
-        if point.x > self.max.x {
-            self.max.x = point.x;
+        if point.0.x > self.max.0.x {
+            self.max.0.x = point.0.x;
         }
-        if point.y > self.max.y {
-            self.max.y = point.y;
+        if point.0.y > self.max.0.y {
+            self.max.0.y = point.0.y;
         }
     }
 
@@ -62,25 +62,31 @@ impl Bbox {
             return self;
         }
         Self {
-            min: Vec2::new(self.min.x.min(other.min.x), self.min.y.min(other.min.y)),
-            max: Vec2::new(self.max.x.max(other.max.x), self.max.y.max(other.max.y)),
+            min: Vec2::new(
+                self.min.0.x.min(other.min.0.x),
+                self.min.0.y.min(other.min.0.y),
+            ),
+            max: Vec2::new(
+                self.max.0.x.max(other.max.0.x),
+                self.max.0.y.max(other.max.0.y),
+            ),
         }
     }
 
     /// Whether `point` lies inside or on the boundary of the box.
     pub const fn contains(&self, point: Vec2) -> bool {
-        point.x >= self.min.x
-            && point.x <= self.max.x
-            && point.y >= self.min.y
-            && point.y <= self.max.y
+        point.0.x >= self.min.0.x
+            && point.0.x <= self.max.0.x
+            && point.0.y >= self.min.0.y
+            && point.0.y <= self.max.0.y
     }
 
     /// Whether the two boxes share at least one point.
     pub const fn overlaps(&self, other: &Self) -> bool {
-        self.min.x <= other.max.x
-            && other.min.x <= self.max.x
-            && self.min.y <= other.max.y
-            && other.min.y <= self.max.y
+        self.min.0.x <= other.max.0.x
+            && other.min.0.x <= self.max.0.x
+            && self.min.0.y <= other.max.0.y
+            && other.min.0.y <= self.max.0.y
     }
 
     /// Width along x, or zero for an empty box.
@@ -88,7 +94,7 @@ impl Bbox {
         if self.is_empty() {
             0
         } else {
-            self.max.x - self.min.x
+            self.max.0.x - self.min.0.x
         }
     }
 
@@ -97,7 +103,7 @@ impl Bbox {
         if self.is_empty() {
             0
         } else {
-            self.max.y - self.min.y
+            self.max.0.y - self.min.0.y
         }
     }
 }

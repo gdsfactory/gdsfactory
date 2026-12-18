@@ -16,4 +16,5 @@ path = "src/lib.rs"
 i64 = []
 
 [dependencies]
+bytemuck = { version = "1.25.2", features = ["derive", "extern_crate_alloc"] }
 i_overlay = "9.3"

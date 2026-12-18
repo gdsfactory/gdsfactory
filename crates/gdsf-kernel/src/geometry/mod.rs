@@ -17,7 +17,9 @@
 //! width, which is what makes [`Orientation::orient2d`] exact without
 //! arbitrary-precision arithmetic.
 
-use core::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use core::ops::{Add, AddAssign, Deref, DerefMut, Mul, MulAssign, Neg, Sub, SubAssign};
+
+use i_overlay::i_float::int::point::IntPoint;
 
 /// The integer type of a coordinate component.
 ///
@@ -63,14 +65,12 @@ pub(crate) const fn in_range(value: Scalar) -> bool {
 ///
 /// The same type is used for both: a point is an origin, a vector is a
 /// displacement, and neither carries a unit. Construct one with
-/// [`Vec2::new`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Vec2 {
-    /// X coordinate.
-    pub x: Scalar,
-    /// Y coordinate.
-    pub y: Scalar,
-}
+/// [`Vec2::new`]. The `x` and `y` fields are available through [`Deref`].
+/// The transparent point representation lets boolean operations borrow a
+/// contour's points instead of copying and rebuilding them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, bytemuck::TransparentWrapper)]
+#[repr(transparent)]
+pub struct Vec2(IntPoint<Scalar>);
 
 impl Vec2 {
     /// The origin.
@@ -78,17 +78,17 @@ impl Vec2 {
 
     /// Creates a vector from its components.
     pub const fn new(x: Scalar, y: Scalar) -> Self {
-        Self { x, y }
+        Self(IntPoint { x, y })
     }
 
     /// Creates a vector from `[x, y]`.
     pub const fn from_array([x, y]: [Scalar; 2]) -> Self {
-        Self { x, y }
+        Self::new(x, y)
     }
 
     /// Returns `[x, y]`.
     pub const fn to_array(self) -> [Scalar; 2] {
-        [self.x, self.y]
+        [self.0.x, self.0.y]
     }
 
     /// The dot product, accumulated in `i128` so it cannot overflow for
@@ -105,6 +105,20 @@ impl Vec2 {
     /// The Euclidean length as an `f64`.
     pub fn length(self) -> f64 {
         (self.x as f64).hypot(self.y as f64)
+    }
+}
+
+impl Deref for Vec2 {
+    type Target = IntPoint<Scalar>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Vec2 {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
     }
 }
 
@@ -190,10 +204,10 @@ impl Vec2 {
 }
 
 mod bbox;
+pub mod boolean;
 mod contour;
 mod edge;
 mod normalize;
-pub mod overlay;
 mod polygon;
 mod predicates;
 
@@ -202,8 +216,6 @@ pub use contour::Contour;
 pub use edge::{Edge, SegmentRelation};
 pub use polygon::{PointLocation, Polygon, ValidationError};
 pub use predicates::Orientation;
-
-pub use overlay::{difference, intersection, overlay, union, xor, FillRule, OverlayRule};
 
 #[cfg(test)]
 mod tests {
