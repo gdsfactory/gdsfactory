@@ -4,8 +4,8 @@ import math
 from collections.abc import Sequence
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions.xsections import heater_metal
 
 __all__ = ["straight_heater_meander"]

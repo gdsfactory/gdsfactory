@@ -1,8 +1,8 @@
 """filters.loop_mirror: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 
 __all__ = ["loop_mirror"]
 

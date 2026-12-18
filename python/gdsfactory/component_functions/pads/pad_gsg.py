@@ -78,7 +78,7 @@ def pad_gsg_short(
 
     pad = gf.get_component(pad)
 
-    from gdsfactory import routing
+    import gdsfactory.routing as routing
 
     c = gf.Component("pad_gsg_short")
     layer = get_layer(layer_metal)

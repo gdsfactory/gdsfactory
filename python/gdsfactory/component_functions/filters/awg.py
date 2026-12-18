@@ -3,8 +3,8 @@
 import numpy as np
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions.tapers._helpers import core, profile
 
 __all__ = [

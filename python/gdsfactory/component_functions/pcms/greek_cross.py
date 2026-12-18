@@ -3,8 +3,8 @@
 from collections.abc import Sequence
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions.layers import get_layer
 
 __all__ = ["greek_cross", "greek_cross_with_pads"]

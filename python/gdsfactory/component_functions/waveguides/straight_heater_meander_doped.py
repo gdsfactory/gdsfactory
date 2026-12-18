@@ -54,7 +54,7 @@ def straight_heater_meander_doped(
         to the profile and looped back, over a doped heater with a via stack at each end.
     """
     cross_section = gf.get_cross_section(cross_section)
-    from gdsfactory import routing
+    import gdsfactory.routing as routing
 
     def snap2(value: float) -> float:
         return 0.002 * math.floor(value / 0.002 + 0.5)

@@ -2845,6 +2845,43 @@ def test_editing_a_helper_module_rebuilds_its_importers() -> None:
     assert realize("other_mod.other") == other, "an unrelated module is not"
 
 
+def test_builtin_component_fingerprints_cover_their_routing_modules() -> None:
+    """Every built-in component that calls a `routing.<name>` symbol has the
+    module defining that symbol in its fingerprint closure, so editing the
+    routing code rebuilds the component."""
+    import ast
+    import sys
+
+    component_functions = Path(gf.__file__).parent / "component_functions"
+    checked = 0
+    for path in sorted(component_functions.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        used = {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "routing"
+        }
+        if not used:
+            continue
+        checked += 1
+        gf._fingerprint(os.path.abspath(path))
+        closure = {
+            os.path.realpath(name)
+            for name, _ in (gf._gdsf.closure_digests(os.path.abspath(path)) or [])
+        }
+        for name in sorted(used):
+            target = getattr(gf.routing, name)
+            module = sys.modules[target.__module__]
+            assert module.__file__ is not None
+            assert os.path.realpath(module.__file__) in closure, (
+                f"{path.relative_to(component_functions)} calls routing.{name} "
+                f"from {target.__module__}, which its fingerprint does not include"
+            )
+    assert checked >= 14
+
+
 def test_concurrent_processes_share_a_store() -> None:
     """Several processes building overlapping trees into one store at once
     publish side by side: the store stays consistent and they agree on every

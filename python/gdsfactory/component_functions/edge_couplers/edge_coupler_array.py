@@ -1,8 +1,8 @@
 """edge_couplers.edge_coupler_array: gdsfactory-compatible cells rebuilt with gdsfactory10."""
 
 import gdsfactory as gf
+import gdsfactory.routing as routing
 import gdsfactory.typings as gt
-from gdsfactory import routing
 from gdsfactory.component_functions._geometry import add_clockwise
 
 __all__ = [
