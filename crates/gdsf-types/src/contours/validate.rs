@@ -96,37 +96,23 @@ fn overlap_grid([a, b]: [[i32; 2]; 2], [c, d]: [[i32; 2]; 2]) -> bool {
 }
 
 fn rectangle_grid(points: &[[i32; 2]]) -> Option<bool> {
-    let mut min = points[0];
-    let mut max = points[0];
-    for &p in &points[1..4] {
-        min[0] = min[0].min(p[0]);
-        min[1] = min[1].min(p[1]);
-        max[0] = max[0].max(p[0]);
-        max[1] = max[1].max(p[1]);
-    }
-    let mut corners = 0_u8;
-    for (i, &p) in points[..4].iter().enumerate() {
-        let x = match p[0] {
-            x if x == min[0] => 0,
-            x if x == max[0] => 1,
-            _ => return None,
-        };
-        let y = match p[1] {
-            y if y == min[1] => 0,
-            y if y == max[1] => 1,
-            _ => return None,
-        };
-        let next = points[(i + 1) % 4];
-        if (p[0] == next[0]) == (p[1] == next[1]) {
-            return Some(false);
-        }
-        let bit = 1_u8 << (x * 2 + y);
-        if corners & bit != 0 {
-            return Some(false);
-        }
-        corners |= bit;
-    }
-    Some(corners == 0b1111)
+    let &[p0, p1, p2, p3, ..] = points else {
+        return None;
+    };
+    let rectangle = (p0[0] == p1[0]
+        && p1[1] == p2[1]
+        && p2[0] == p3[0]
+        && p3[1] == p0[1]
+        && p0[0] != p2[0]
+        && p0[1] != p1[1])
+        || (p0[1] == p1[1]
+            && p1[0] == p2[0]
+            && p2[1] == p3[1]
+            && p3[0] == p0[0]
+            && p0[1] != p2[1]
+            && p0[0] != p1[0]);
+    // Degenerate or crossed quads fall through to the general check.
+    rectangle.then_some(true)
 }
 
 fn simple_grid_impl<T: GridCoord>(points: &[[i32; 2]]) -> bool {
