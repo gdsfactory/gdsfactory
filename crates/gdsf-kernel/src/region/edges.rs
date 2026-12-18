@@ -487,12 +487,244 @@ fn clip_near(edge: Edge, other: Edge, d: f64) -> Option<Edge> {
     Some(Edge::new(start, end))
 }
 
-fn clip_pair(pair: EdgePair, d: f64, whole_edges: bool) -> Option<EdgePair> {
+fn point_segment_linf(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let mut candidates = vec![0.0_f64, 1.0_f64];
+    // qx = px
+    if dx != 0.0 {
+        candidates.push((p[0] - a[0]) / dx);
+    }
+    // qy = py
+    if dy != 0.0 {
+        candidates.push((p[1] - a[1]) / dy);
+    }
+    // px - qx = ±(py - qy)
+    let solve = |sign: f64| {
+        let denom = dx + sign * dy;
+        if denom.abs() > 1e-15 {
+            let num = p[0] - a[0] + sign * (p[1] - a[1]);
+            Some(num / denom)
+        } else {
+            None
+        }
+    };
+    if let Some(t) = solve(1.0) {
+        candidates.push(t);
+    }
+    if let Some(t) = solve(-1.0) {
+        candidates.push(t);
+    }
+    candidates
+        .into_iter()
+        .map(|t| t.clamp(0.0, 1.0))
+        .map(|t| {
+            let qx = a[0] + t * dx;
+            let qy = a[1] + t * dy;
+            (p[0] - qx).abs().max((p[1] - qy).abs())
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+fn segment_distance_metric(e1: Edge, e2: Edge, metrics: Metrics) -> f64 {
+    match metrics {
+        Metrics::Euclidian | Metrics::Projection => segment_distance(e1, e2),
+        Metrics::Square => {
+            if segments_intersect(e1, e2) {
+                return 0.0;
+            }
+            let a0 = [e1.start.x as f64, e1.start.y as f64];
+            let a1 = [e1.end.x as f64, e1.end.y as f64];
+            let b0 = [e2.start.x as f64, e2.start.y as f64];
+            let b1 = [e2.end.x as f64, e2.end.y as f64];
+            point_segment_linf(a0, b0, b1)
+                .min(point_segment_linf(a1, b0, b1))
+                .min(point_segment_linf(b0, a0, a1))
+                .min(point_segment_linf(b1, a0, a1))
+        }
+    }
+}
+
+fn zero_distance_allowed(e1: Edge, e2: Edge, mode: ZeroDistanceMode) -> bool {
+    match mode {
+        ZeroDistanceMode::IncludeZeroDistanceWhenTouching => true,
+        ZeroDistanceMode::NeverIncludeZeroDistance => false,
+        ZeroDistanceMode::IncludeZeroDistanceWhenOverlapping => {
+            matches!(
+                e1.segments_relation(e2),
+                crate::geometry::SegmentRelation::Overlap(_)
+            )
+        }
+        ZeroDistanceMode::IncludeZeroDistanceWhenCollinearAndTouching => {
+            matches!(
+                e1.segments_relation(e2),
+                crate::geometry::SegmentRelation::Overlap(_)
+                    | crate::geometry::SegmentRelation::Touch(_)
+            )
+        }
+    }
+}
+
+fn clip_near_projection(edge: Edge, other: Edge, d: f64) -> Option<Edge> {
+    if d <= 0.0 {
+        return None;
+    }
+    let a0 = [edge.start.x as f64, edge.start.y as f64];
+    let a1 = [edge.end.x as f64, edge.end.y as f64];
+    let dir = [a1[0] - a0[0], a1[1] - a0[1]];
+    if dir[0] == 0.0 && dir[1] == 0.0 {
+        return None;
+    }
+    let b0 = [other.start.x as f64, other.start.y as f64];
+    let b1 = [other.end.x as f64, other.end.y as f64];
+    let bdir = [b1[0] - b0[0], b1[1] - b0[1]];
+    let blen = bdir[0].hypot(bdir[1]);
+    if blen == 0.0 {
+        return None;
+    }
+    let bu = [bdir[0] / blen, bdir[1] / blen];
+    // Projection onto other lies in [0, blen].
+    let proj0 = (a0[0] - b0[0]) * bu[0] + (a0[1] - b0[1]) * bu[1];
+    let proj1 = (a1[0] - b0[0]) * bu[0] + (a1[1] - b0[1]) * bu[1];
+    let proj_dir = proj1 - proj0;
+    let mut lo: f64 = 0.0;
+    let mut hi: f64 = 1.0;
+    let clip_interval =
+        |slope: f64, intercept: f64, low: f64, high: f64, lo: &mut f64, hi: &mut f64| -> bool {
+            if slope.abs() < 1e-15 {
+                return intercept >= low && intercept <= high;
+            }
+            let t1 = (low - intercept) / slope;
+            let t2 = (high - intercept) / slope;
+            let (a, b) = if slope > 0.0 { (t1, t2) } else { (t2, t1) };
+            *lo = lo.max(a);
+            *hi = hi.min(b);
+            *lo < *hi
+        };
+    if !clip_interval(proj_dir, proj0, 0.0, blen, &mut lo, &mut hi) {
+        return None;
+    }
+    // Perpendicular distance to the infinite line of other < d.
+    let perp0 = (a0[0] - b0[0]) * bu[1] - (a0[1] - b0[1]) * bu[0];
+    let perp1 = (a1[0] - b0[0]) * bu[1] - (a1[1] - b0[1]) * bu[0];
+    let perp_dir = perp1 - perp0;
+    if !clip_interval(perp_dir, perp0, -d, d, &mut lo, &mut hi) {
+        return None;
+    }
+    let start = Vec2::new(
+        (a0[0] + dir[0] * lo).round() as Scalar,
+        (a0[1] + dir[1] * lo).round() as Scalar,
+    );
+    let end = Vec2::new(
+        (a0[0] + dir[0] * hi).round() as Scalar,
+        (a0[1] + dir[1] * hi).round() as Scalar,
+    );
+    Some(Edge::new(start, end))
+}
+
+fn convex_hull_points(mut points: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    points.sort_by(|a, b| {
+        a[0].partial_cmp(&b[0])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a[1].partial_cmp(&b[1]).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    points.dedup();
+    if points.len() <= 2 {
+        return points;
+    }
+    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| -> f64 {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut lower: Vec<[f64; 2]> = Vec::new();
+    for &p in &points {
+        while lower.len() >= 2 && cross(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0.0 {
+            lower.pop();
+        }
+        lower.push(p);
+    }
+    let mut upper: Vec<[f64; 2]> = Vec::new();
+    for &p in points.iter().rev() {
+        while upper.len() >= 2 && cross(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0.0 {
+            upper.pop();
+        }
+        upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    lower
+}
+
+fn clip_near_square(edge: Edge, other: Edge, d: f64) -> Option<Edge> {
+    if d <= 0.0 {
+        return None;
+    }
+    let ox0 = other.start.x as f64;
+    let oy0 = other.start.y as f64;
+    let ox1 = other.end.x as f64;
+    let oy1 = other.end.y as f64;
+    let mut points = Vec::with_capacity(8);
+    for (x, y) in [(ox0, oy0), (ox1, oy1)] {
+        points.push([x - d, y - d]);
+        points.push([x + d, y - d]);
+        points.push([x + d, y + d]);
+        points.push([x - d, y + d]);
+    }
+    let hull = convex_hull_points(points);
+    let a0 = [edge.start.x as f64, edge.start.y as f64];
+    let a1 = [edge.end.x as f64, edge.end.y as f64];
+    let dir = [a1[0] - a0[0], a1[1] - a0[1]];
+    let mut lo: f64 = 0.0;
+    let mut hi: f64 = 1.0;
+    for i in 0..hull.len() {
+        let p = hull[i];
+        let q = hull[(i + 1) % hull.len()];
+        let ex = q[0] - p[0];
+        let ey = q[1] - p[1];
+        // Inside is to the left of the CCW hull edge: ex*(y-p.y) - ey*(x-p.x) >= 0.
+        let slope = ex * dir[1] - ey * dir[0];
+        let intercept = ex * (a0[1] - p[1]) - ey * (a0[0] - p[0]);
+        if slope.abs() < 1e-15 {
+            if intercept < 0.0 {
+                return None;
+            }
+        } else {
+            let t = -intercept / slope;
+            if slope > 0.0 {
+                lo = lo.max(t);
+            } else {
+                hi = hi.min(t);
+            }
+            if lo >= hi {
+                return None;
+            }
+        }
+    }
+    let start = Vec2::new(
+        (a0[0] + dir[0] * lo).round() as Scalar,
+        (a0[1] + dir[1] * lo).round() as Scalar,
+    );
+    let end = Vec2::new(
+        (a0[0] + dir[0] * hi).round() as Scalar,
+        (a0[1] + dir[1] * hi).round() as Scalar,
+    );
+    Some(Edge::new(start, end))
+}
+
+fn clip_near_metric(edge: Edge, other: Edge, d: f64, metrics: Metrics) -> Option<Edge> {
+    match metrics {
+        Metrics::Euclidian => clip_near(edge, other, d),
+        Metrics::Projection => clip_near_projection(edge, other, d),
+        Metrics::Square => clip_near_square(edge, other, d),
+    }
+}
+
+fn clip_pair(pair: EdgePair, d: f64, whole_edges: bool, metrics: Metrics) -> Option<EdgePair> {
     if whole_edges {
         return Some(pair);
     }
-    let first = clip_near(pair.first, pair.second, d)?;
-    let second = clip_near(pair.second, pair.first, d)?;
+    let first = clip_near_metric(pair.first, pair.second, d, metrics)?;
+    let second = clip_near_metric(pair.second, pair.first, d, metrics)?;
     Some(EdgePair::new(first, second))
 }
 
@@ -1017,7 +1249,7 @@ impl Region {
             if !facing {
                 continue;
             }
-            let distance = segment_distance(e1.edge, e2.edge);
+            let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
             if distance >= d_f {
                 continue;
             }
@@ -1033,7 +1265,7 @@ impl Region {
                 }
             }
             let pair = EdgePair::new(e1.edge, e2.edge);
-            if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
+            if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges, options.metrics) {
                 if !options.negative {
                     pairs.push(clipped);
                 }
@@ -1100,7 +1332,12 @@ impl Region {
                 if !facing {
                     continue;
                 }
-                let distance = segment_distance(e1.edge, e2.edge);
+                let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
+                if distance == 0.0
+                    && !zero_distance_allowed(e1.edge, e2.edge, options.zero_distance_mode)
+                {
+                    continue;
+                }
                 if distance >= d_f {
                     continue;
                 }
@@ -1127,7 +1364,7 @@ impl Region {
                     }
                 }
                 let pair = EdgePair::new(e1.edge, e2.edge);
-                if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges) {
+                if let Some(clipped) = clip_pair(pair, d_f, options.whole_edges, options.metrics) {
                     if !options.negative {
                         pairs.push(clipped);
                     }

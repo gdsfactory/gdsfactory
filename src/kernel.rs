@@ -5,9 +5,9 @@
 //! boundary as an `(x, y)` integer pair, and contour/polygon inputs are
 //! sequences of those pairs.
 
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyIOError, PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyList, PyTuple};
+use pyo3::types::{PyDict, PyList, PyTuple};
 
 use gdsf_sdk::gdsf_kernel::geometry::boolean as model_boolean;
 use gdsf_sdk::gdsf_kernel::geometry::boolean::{
@@ -750,6 +750,108 @@ impl PyCplxTrans {
     }
 }
 
+/// Property-relation constraint (property maps are not modelled yet, so the
+/// DRC and Boolean checks ignore this setting).
+#[pyclass(
+    name = "PropertyConstraint",
+    module = "gdsfactory._gdsf.kernel",
+    eq,
+    eq_int,
+    from_py_object
+)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PyPropertyConstraint {
+    IgnoreProperties,
+    IgnorePropertiesDrop,
+    NoPropertyConstraint,
+    SamePropertiesConstraint,
+    SamePropertiesConstraintDrop,
+    DifferentPropertiesConstraint,
+    DifferentPropertiesConstraintDrop,
+}
+
+fn gds_record(kind: u8, data_type: u8, data: &[u8]) -> Vec<u8> {
+    let length = (4 + data.len()) as u16;
+    let mut out = Vec::with_capacity(length as usize);
+    out.extend_from_slice(&length.to_be_bytes());
+    out.push(kind);
+    out.push(data_type);
+    out.extend_from_slice(data);
+    out
+}
+
+fn gds_string(kind: u8, text: &str) -> Vec<u8> {
+    let mut data = text.as_bytes().to_vec();
+    if data.len() % 2 == 1 {
+        data.push(0);
+    }
+    gds_record(kind, 0x06, &data)
+}
+
+fn gds_int2(kind: u8, value: i16) -> Vec<u8> {
+    gds_record(kind, 0x02, &value.to_be_bytes())
+}
+
+fn gds_real8(value: f64) -> [u8; 8] {
+    if value == 0.0 {
+        return [0; 8];
+    }
+    let negative = value < 0.0;
+    let mut v = value.abs();
+    let mut exponent = 64_i32;
+    while v >= 1.0 {
+        v /= 16.0;
+        exponent += 1;
+    }
+    while v < 1.0 / 16.0 {
+        v *= 16.0;
+        exponent -= 1;
+    }
+    let mut mantissa = (v * (1_u64 << 56) as f64).round() as u64;
+    if mantissa >= (1_u64 << 56) {
+        mantissa >>= 4;
+        exponent += 1;
+    }
+    let mut out = [0_u8; 8];
+    out[0] = ((if negative { 0x80 } else { 0 }) | (exponent as u8 & 0x7f)) as u8;
+    for i in 0..7 {
+        out[i + 1] = ((mantissa >> (8 * (6 - i))) & 0xff) as u8;
+    }
+    out
+}
+
+fn region_gds(region: &ModelRegion) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend(gds_record(0x00, 0x02, &600_i16.to_be_bytes()));
+    out.extend(gds_record(0x01, 0x02, &[0_u8; 24]));
+    out.extend(gds_string(0x02, "LIB"));
+    let mut units = Vec::with_capacity(16);
+    units.extend_from_slice(&gds_real8(0.001));
+    units.extend_from_slice(&gds_real8(1e-9));
+    out.extend(gds_record(0x03, 0x05, &units));
+    out.extend(gds_record(0x05, 0x02, &[0_u8; 24]));
+    out.extend(gds_string(0x06, "REGION"));
+    for polygon in region.each_merged() {
+        out.extend(gds_record(0x08, 0x00, &[]));
+        out.extend(gds_int2(0x0d, 0));
+        out.extend(gds_int2(0x0e, 0));
+        let mut xy = Vec::new();
+        let mut points: Vec<Vec2> = polygon.outer.points().to_vec();
+        if let Some(first) = points.first().copied() {
+            points.push(first);
+        }
+        for point in points {
+            xy.extend_from_slice(&(point.x as i32).to_be_bytes());
+            xy.extend_from_slice(&(point.y as i32).to_be_bytes());
+        }
+        out.extend(gds_record(0x10, 0x03, &xy));
+        out.extend(gds_record(0x11, 0x00, &[]));
+    }
+    out.extend(gds_record(0x07, 0x00, &[]));
+    out.extend(gds_record(0x04, 0x00, &[]));
+    out
+}
+
 /// A directed segment between two integer points.
 #[pyclass(name = "Edge", module = "gdsfactory._gdsf.kernel", eq, from_py_object)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1370,6 +1472,13 @@ impl PyRegion {
 
     fn __len__(&self) -> usize {
         self.0.len()
+    }
+
+    fn __iter__(slf: PyRef<'_, Self>) -> PyResult<Py<PyAny>> {
+        let py = slf.py();
+        let items: Vec<PyPolygon> = slf.0.each().iter().cloned().map(PyPolygon).collect();
+        let list = PyList::new(py, items)?;
+        Ok(list.call_method0("__iter__")?.unbind())
     }
 
     fn count(&self) -> usize {
@@ -2056,6 +2165,130 @@ impl PyRegion {
         slf.0.select_not_covering(&other.0);
         slf
     }
+
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const All: PyEdgeMode = PyEdgeMode::All;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Convex: PyEdgeMode = PyEdgeMode::Convex;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Concave: PyEdgeMode = PyEdgeMode::Concave;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Step: PyEdgeMode = PyEdgeMode::Step;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const StepIn: PyEdgeMode = PyEdgeMode::StepIn;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const StepOut: PyEdgeMode = PyEdgeMode::StepOut;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotConvex: PyEdgeMode = PyEdgeMode::NotConvex;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotConcave: PyEdgeMode = PyEdgeMode::NotConcave;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotStep: PyEdgeMode = PyEdgeMode::NotStep;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotStepIn: PyEdgeMode = PyEdgeMode::NotStepIn;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotStepOut: PyEdgeMode = PyEdgeMode::NotStepOut;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Euclidian: PyMetrics = PyMetrics::Euclidian;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Square: PyMetrics = PyMetrics::Square;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const Projection: PyMetrics = PyMetrics::Projection;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const IncludeZeroDistanceWhenTouching: PyZeroDistanceMode =
+        PyZeroDistanceMode::IncludeZeroDistanceWhenTouching;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const AlwaysIncludeZeroDistance: PyZeroDistanceMode =
+        PyZeroDistanceMode::IncludeZeroDistanceWhenTouching;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const IncludeZeroDistanceWhenOverlapping: PyZeroDistanceMode =
+        PyZeroDistanceMode::IncludeZeroDistanceWhenOverlapping;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const IncludeZeroDistanceWhenCollinearAndTouching: PyZeroDistanceMode =
+        PyZeroDistanceMode::IncludeZeroDistanceWhenCollinearAndTouching;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NeverIncludeZeroDistance: PyZeroDistanceMode =
+        PyZeroDistanceMode::NeverIncludeZeroDistance;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NoOppositeFilter: PyOppositeFilter = PyOppositeFilter::NoOppositeFilter;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const OnlyOpposite: PyOppositeFilter = PyOppositeFilter::OnlyOpposite;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NotOpposite: PyOppositeFilter = PyOppositeFilter::NotOpposite;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const OppositeFilter: PyOppositeFilter = PyOppositeFilter::NoOppositeFilter;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NoRectFilter: PyRectFilter = PyRectFilter::NoRectFilter;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const OneSideAllowed: PyRectFilter = PyRectFilter::OneSideAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const TwoConnectedSidesAllowed: PyRectFilter = PyRectFilter::TwoConnectedSidesAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const TwoOppositeSidesAllowed: PyRectFilter = PyRectFilter::TwoOppositeSidesAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const TwoSidesAllowed: PyRectFilter = PyRectFilter::TwoSidesAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const ThreeSidesAllowed: PyRectFilter = PyRectFilter::ThreeSidesAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const FourSidesAllowed: PyRectFilter = PyRectFilter::FourSidesAllowed;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const RectFilter: PyRectFilter = PyRectFilter::NoRectFilter;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const IgnoreProperties: PyPropertyConstraint = PyPropertyConstraint::IgnoreProperties;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const IgnorePropertiesDrop: PyPropertyConstraint = PyPropertyConstraint::IgnorePropertiesDrop;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const NoPropertyConstraint: PyPropertyConstraint = PyPropertyConstraint::NoPropertyConstraint;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const SamePropertiesConstraint: PyPropertyConstraint =
+        PyPropertyConstraint::SamePropertiesConstraint;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const SamePropertiesConstraintDrop: PyPropertyConstraint =
+        PyPropertyConstraint::SamePropertiesConstraintDrop;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const DifferentPropertiesConstraint: PyPropertyConstraint =
+        PyPropertyConstraint::DifferentPropertiesConstraint;
+    #[allow(non_upper_case_globals)]
+    #[classattr]
+    const DifferentPropertiesConstraintDrop: PyPropertyConstraint =
+        PyPropertyConstraint::DifferentPropertiesConstraintDrop;
 
     /// Moves the region in place and returns it.
     #[pyo3(name = "move", signature = (dx=0, dy=0))]
@@ -2890,6 +3123,292 @@ impl PyRegion {
     }
     fn data_id(&self) -> usize {
         self as *const Self as usize
+    }
+
+    fn and_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.and_with(&other.0);
+        slf
+    }
+    fn or_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.or_with(&other.0);
+        slf
+    }
+    fn not_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.not_with(&other.0);
+        slf
+    }
+    fn xor_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.xor_with(&other.0);
+        slf
+    }
+    fn join_with<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.join_with(&other.0);
+        slf
+    }
+    fn and_(&self, other: &PyRegion) -> Self {
+        Self(self.0.intersection(&other.0))
+    }
+    fn or_(&self, other: &PyRegion) -> Self {
+        Self(self.0.union(&other.0))
+    }
+    fn not_(&self, other: &PyRegion) -> Self {
+        Self(self.0.difference(&other.0))
+    }
+    fn xor_(&self, other: &PyRegion) -> Self {
+        Self(self.0.xor(&other.0))
+    }
+    fn andnot(&self, other: &PyRegion) -> (Self, Self) {
+        (
+            Self(self.0.intersection(&other.0)),
+            Self(self.0.difference(&other.0)),
+        )
+    }
+    fn assign(&mut self, other: &PyRegion) {
+        *self = other.clone();
+    }
+    fn create(&self) {}
+    fn destroy(&self) {}
+    fn destroyed(&self) -> bool {
+        false
+    }
+    fn is_const_object(&self) -> bool {
+        false
+    }
+    fn __getitem__(&self, index: isize) -> PyResult<Option<PyPolygon>> {
+        let count = self.0.count() as isize;
+        let index = if index < 0 { index + count } else { index };
+        if index < 0 || index >= count {
+            return Ok(None);
+        }
+        Ok(Some(PyPolygon(self.0.each()[index as usize].clone())))
+    }
+    #[staticmethod]
+    #[pyo3(name = "new")]
+    fn python_new(polygons: Vec<PyPolygon>) -> Self {
+        Self(ModelRegion::from_raw(self::polygons(polygons)))
+    }
+    #[pyo3(name = "minkowsky_sum")]
+    fn minkowsky_sum(&self, operand: &Bound<'_, PyAny>) -> PyResult<Self> {
+        self.minkowski_sum(operand)
+    }
+    fn transformed_icplx(&self, transform: &Bound<'_, PyAny>) -> PyResult<Self> {
+        self.transformed(transform)
+    }
+    fn transform_icplx<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        transform: &Bound<'_, PyAny>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        if let Ok(trans) = transform.extract::<PyRef<'_, PyCplxTrans>>() {
+            slf.0 =
+                slf.0
+                    .transformed_cplx(trans.mag, trans.angle, trans.mirror, trans.dx, trans.dy);
+            Ok(slf)
+        } else {
+            Err(PyValueError::new_err(
+                "transform_icplx expects an ICplxTrans",
+            ))
+        }
+    }
+
+    #[pyo3(signature = (*args))]
+    fn extent_refs(&self, args: &Bound<'_, PyTuple>) -> PyEdges {
+        let _ = args;
+        PyEdges(ModelEdges::default())
+    }
+
+    #[pyo3(signature = (*args))]
+    fn extent_refs_edges(&self, args: &Bound<'_, PyTuple>) -> PyEdges {
+        let _ = args;
+        PyEdges(ModelEdges::default())
+    }
+
+    fn texts(&self) -> PyEdges {
+        PyEdges(ModelEdges::default())
+    }
+    fn texts_dots(&self) -> PyEdges {
+        PyEdges(ModelEdges::default())
+    }
+
+    fn filtered(&self, predicate: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let py = predicate.py();
+        let mut selected = Vec::new();
+        for polygon in self.0.each() {
+            let object = Py::new(py, PyPolygon(polygon.clone()))?;
+            if predicate.call1((object,))?.is_truthy()? {
+                selected.push(polygon.clone());
+            }
+        }
+        Ok(Self(ModelRegion::from_raw(selected)))
+    }
+    fn filter<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        predicate: &Bound<'_, PyAny>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let result = slf.filtered(predicate)?;
+        slf.0 = result.0;
+        Ok(slf)
+    }
+    fn split_filter(&self, predicate: &Bound<'_, PyAny>) -> PyResult<(Self, Self)> {
+        let py = predicate.py();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.0.each() {
+            let object = Py::new(py, PyPolygon(polygon.clone()))?;
+            if predicate.call1((object,))?.is_truthy()? {
+                yes.push(polygon.clone());
+            } else {
+                no.push(polygon.clone());
+            }
+        }
+        Ok((
+            Self(ModelRegion::from_raw(yes)),
+            Self(ModelRegion::from_raw(no)),
+        ))
+    }
+    fn process<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        processor: &Bound<'_, PyAny>,
+    ) -> PyResult<PyRefMut<'py, Self>> {
+        let py = processor.py();
+        let mut polygons = Vec::new();
+        for polygon in slf.0.each() {
+            let object = Py::new(py, PyPolygon(polygon.clone()))?;
+            let result = processor.call1((object,))?;
+            if let Ok(new_polygon) = result.extract::<PyRef<'_, PyPolygon>>() {
+                polygons.push(new_polygon.0.clone());
+            } else if result.is_none() {
+                continue;
+            } else {
+                return Err(PyValueError::new_err(
+                    "processor must return a Polygon or None",
+                ));
+            }
+        }
+        slf.0 = ModelRegion::from_raw(polygons);
+        Ok(slf)
+    }
+    fn processed(&self, processor: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let py = processor.py();
+        let mut polygons = Vec::new();
+        let mut edges = Vec::new();
+        let mut pairs = Vec::new();
+        let mut kind = 0;
+        for polygon in self.0.each() {
+            let object = Py::new(py, PyPolygon(polygon.clone()))?;
+            let result = processor.call1((object,))?;
+            if let Ok(new_polygon) = result.extract::<PyRef<'_, PyPolygon>>() {
+                kind = kind.max(1);
+                polygons.push(new_polygon.0.clone());
+            } else if let Ok(edge) = result.extract::<PyRef<'_, PyEdge>>() {
+                kind = kind.max(2);
+                edges.push(edge.0);
+            } else if let Ok(pair) = result.extract::<PyRef<'_, PyEdgePair>>() {
+                kind = kind.max(3);
+                pairs.push(pair.0);
+            } else if result.is_none() {
+                continue;
+            } else {
+                return Err(PyValueError::new_err(
+                    "processor must return Polygon, Edge, EdgePair or None",
+                ));
+            }
+        }
+        match kind {
+            2 => Ok(Py::new(py, PyEdges(ModelEdges::new(edges)))?.into_any()),
+            3 => Ok(Py::new(py, PyEdgePairs(ModelEdgePairs::new(pairs)))?.into_any()),
+            _ => Ok(Py::new(py, Self(ModelRegion::from_raw(polygons)))?.into_any()),
+        }
+    }
+
+    /// Writes the merged polygons as a flat GDSII cell (layer 0/0).
+    ///
+    /// Holes are not represented yet in this debug writer (to improve).
+    fn write(&self, filename: &str) -> PyResult<()> {
+        let bytes = region_gds(&self.0);
+        std::fs::write(filename, bytes).map_err(PyIOError::new_err)
+    }
+
+    /// Flat-region peel is a no-op copy (no child cells exist in the kernel).
+    #[pyo3(signature = (complexity_factor = f64::INFINITY))]
+    fn peel(&self, complexity_factor: f64) -> Self {
+        let _ = complexity_factor;
+        self.clone()
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn begin_shapes_rec(
+        &self,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "begin_shapes_rec needs the hierarchical RecursiveShapeIterator model, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn begin_merged_shapes_rec(
+        &self,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "begin_merged_shapes_rec needs the hierarchical RecursiveShapeIterator model, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn complex_op(
+        &self,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "complex_op needs CompoundRegionOperationNode, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn fill(&self, args: &Bound<'_, PyTuple>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "Region.fill needs a Layout/Cell, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn fill_multi(
+        &self,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "Region.fill_multi needs a Layout/Cell, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn insert_into(
+        &self,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "Region.insert_into needs a Layout/Cell, which gdsf-kernel does not provide",
+        ))
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn nets(&self, args: &Bound<'_, PyTuple>, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+        let _ = (args, kwargs);
+        Err(PyNotImplementedError::new_err(
+            "Region.nets needs a LayoutToNetlist database, which gdsf-kernel does not provide",
+        ))
     }
 
     /// A KLayout-style string of the effective polygons.

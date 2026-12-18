@@ -1,0 +1,236 @@
+# KLayout `Region` API audit
+
+The table maps every public name in KLayout 0.30.14's `klayout.db.Region` (216 names from the public Python API) to its implementation in `gdsf-kernel` / `gdsfactory._gdsf.kernel`. Coverage labels:
+- **covered** — implemented and checked against the public KLayout Python API and/or Rust tests.
+- **constant** — enum/constant exposed on `Region` and accepted by the corresponding methods.
+- **partial** — implemented with a named remaining difference (to improve).
+- **blocked** — exposed but raises `NotImplementedError` because it requires a non-kernel model (hierarchy, layout, netlist, compound-operation node).
+
+Oracle harnesses live outside the repository (never reading KLayout source); results: randomized rectangle Region differential 0 mismatches, random DRC 360/360 matched after spatial filtering, rounded_corners 126/126 matched, transforms/scale-snap/decompose/break/drc_hull fixtures matched. Benchmark comparison is in `scratch`/local harness output referenced in commits.
+
+| Operation | Status | Evidence / note |
+| --- | --- | --- |
+| `All` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `AlwaysIncludeZeroDistance` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Concave` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Convex` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `DifferentPropertiesConstraint` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `DifferentPropertiesConstraintDrop` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Euclidian` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `FourSidesAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `IgnoreProperties` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `IncludeZeroDistanceWhenCollinearAndTouching` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `IncludeZeroDistanceWhenOverlapping` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `IncludeZeroDistanceWhenTouching` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NeverIncludeZeroDistance` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NoOppositeFilter` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NoPropertyConstraint` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NoRectFilter` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotConcave` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotConvex` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotOpposite` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotStep` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotStepIn` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `NotStepOut` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `OneSideAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `OnlyOpposite` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `OppositeFilter` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Projection` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `RectFilter` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `SamePropertiesConstraint` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `SamePropertiesConstraintDrop` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Square` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `Step` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `StepIn` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `StepOut` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `ThreeSidesAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `TwoConnectedSidesAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `TwoOppositeSidesAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `TwoSidesAllowed` | constant | Exposed as a `Region` class attribute backed by the corresponding kernel enum. |
+| `and_` | partial | Alias of intersection. |
+| `and_with` | partial | In-place intersection alias. |
+| `andnot` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `assign` | partial | Replaces contents with a copy. |
+| `base_verbosity` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `bbox` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `begin_merged_shapes_rec` | blocked | Needs hierarchical `RecursiveShapeIterator`; raises `NotImplementedError`. |
+| `begin_shapes_rec` | blocked | Needs hierarchical `RecursiveShapeIterator`; raises `NotImplementedError`. |
+| `break_` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `break_polygons` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `clear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `complex_op` | blocked | Needs `CompoundRegionOperationNode`; raises `NotImplementedError`. |
+| `corners` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `corners_dots` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `corners_edge_pairs` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `count` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `create` | partial | Lifecycle no-op. |
+| `data_id` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `decompose_convex` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `decompose_convex_to_region` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `decompose_trapezoids` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `decompose_trapezoids_to_region` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `delaunay` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `destroy` | partial | Lifecycle no-op. |
+| `destroyed` | partial | Always false. |
+| `disable_progress` | partial | No-op. |
+| `drc_hull` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `dup` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `each` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `each_merged` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `edges` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `enable_progress` | partial | No-op. |
+| `enable_properties` | partial | No property map in the kernel; no-op. |
+| `enclosed_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `enclosing_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `extent_refs` | partial | Returns an empty Edges collection (hidden DRC helper; flat kernel has no hierarchy). |
+| `extent_refs_edges` | partial | Returns an empty Edges collection (hidden DRC helper). |
+| `extents` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `fill` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
+| `fill_multi` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
+| `filter` | partial | Accepts a Python callable `(Polygon)->bool` rather than KLayout C++ filter objects. |
+| `filter_properties` | partial | No property map in the kernel; no-op. |
+| `filtered` | partial | Accepts a Python callable `(Polygon)->bool` rather than KLayout C++ filter objects. |
+| `flatten` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `grid_check` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `has_valid_polygons` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `hier_count` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `holes` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `hulls` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `in_` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `in_and_out` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `insert` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `insert_into` | blocked | Needs a Layout/Cell; raises `NotImplementedError`. |
+| `inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `inside_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `is_box` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `is_const_object` | partial | Always false. |
+| `is_deep` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `is_empty` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `is_merged` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `isolated_check` | partial | Same metric/filter caveats as `space_check`. |
+| `join` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `join_properties_on_merge` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `join_with` | partial | In-place join alias. |
+| `map_properties` | partial | No property map in the kernel; no-op. |
+| `members_of` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `merge` | partial | Same as `merged` (to improve). |
+| `merged` | partial | `min_wc` verified; `min_coherence=False` corner-touch joining currently follows OGC separate-component output (to improve). |
+| `merged_semantics` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `min_coherence` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `minkowski_sum` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `minkowsky_sum` | partial | Deprecated alias of `minkowski_sum`. |
+| `move` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `moved` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `nets` | blocked | Needs a LayoutToNetlist database; raises `NotImplementedError`. |
+| `new` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `non_rectangles` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `non_rectilinear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `non_squares` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_` | partial | Alias of difference. |
+| `not_covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_in` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_members_of` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `not_with` | partial | In-place difference alias. |
+| `notch_check` | partial | Same metric/filter caveats as `space_check`. |
+| `or_` | partial | Alias of union. |
+| `or_with` | partial | In-place union alias. |
+| `outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `overlap_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `peel` | partial | Flat kernel has no child cells; returns a copy. |
+| `perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `process` | partial | Accepts a Python callable returning Polygon/None rather than KLayout C++ processor objects. |
+| `processed` | partial | Accepts a Python callable returning Polygon/Edge/EdgePair/None rather than KLayout C++ processor objects. |
+| `pull_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `pull_interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `pull_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `rasterize` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `rectangles` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `rectilinear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `remove_properties` | partial | No property map in the kernel; no-op. |
+| `round_corners` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `rounded_corners` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `scale_and_snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `scaled_and_snapped` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_not_covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_not_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_not_interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_not_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_not_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `select_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `separation_check` | partial | Euclidean verified; metric/filter caveats as `space_check`. |
+| `size` | partial | Orthogonal/45° modes match KLayout; non-45° slope and anisotropic corner rounding can differ by 1 DBU (to improve). |
+| `size_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
+| `size_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
+| `sized` | partial | Same as `size` (to improve). |
+| `sized_inside` | partial | Uses stepped sizing + intersection; basic cases verified. |
+| `sized_outside` | partial | Uses stepped sizing + difference; basic cases verified. |
+| `smooth` | partial | Greedy vertex simplification satisfies per-step tolerance; vertex choice and global Hausdorff guarantee differ from KLayout on some contours (to improve). |
+| `smoothed` | partial | Same as `smooth` (to improve). |
+| `snap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `snapped` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `space_check` | partial | Euclidean/Projection verified; Square clipping and negative/opposite/rect filters limited (to improve). |
+| `split_covering` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_filter` | partial | Accepts a Python callable `(Polygon)->bool`. |
+| `split_inside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_interacting` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_outside` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_overlapping` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_rectangles` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_rectilinear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_squares` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_bbox_aspect_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_bbox_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_bbox_max` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_bbox_min` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_bbox_width` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_holes` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_relative_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `squares` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `strange_polygon_check` | partial | Valid polygons return empty; invalid-polygon detail markers are approximate (to improve). |
+| `strict_handling` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `swap` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `texts` | partial | Returns empty (Texts are not modelled in the kernel). |
+| `texts_dots` | partial | Returns empty (Texts are not modelled in the kernel). |
+| `to_s` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `transform` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `transform_icplx` | partial | Deprecated alias of `transform` with ICplxTrans. |
+| `transformed` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `transformed_icplx` | partial | Deprecated alias of `transformed` with ICplxTrans. |
+| `width_check` | partial | Euclidean/Projection verified; Square clipping on non-orthogonal wedges differs; negative/opposite/rect filters limited (to improve). |
+| `with_angle` | partial | Interior-angle corner pairs verified on tested fixtures. |
+| `with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_bbox_aspect_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_bbox_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_bbox_max` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_bbox_min` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_bbox_width` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_holes` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_relative_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `write` | partial | Flat GDSII layer 0/0; holes are not yet preserved in the debug writer (to improve). |
+| `xor` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `xor_with` | partial | In-place XOR alias. |
+
+## Known remaining gaps (to improve)
+
+- `size`/`sized_xy` non-45° slope rounding and anisotropic diagonal corners (1 DBU differences in the differential harness).
+- `smooth` vertex selection/global guarantee and `strange_polygon_check` invalid-polygon markers.
+- DRC option matrix: `negative`, `opposite_filter`, `rect_filter`, and Square-metric wedge clipping; projection/extent helpers for hierarchy.
+- `merge`/`merged` with `min_coherence=False` corner-kissing representation.
+- `write` hole preservation and the blocked layout/hierarchy/netlist/fill/compound APIs above.

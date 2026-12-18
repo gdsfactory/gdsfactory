@@ -1,0 +1,121 @@
+"""Tests for the integer geometry kernel exposed at gdsfactory._gdsf.kernel."""
+
+from __future__ import annotations
+
+import pytest
+
+from gdsfactory._gdsf import kernel
+
+
+def box(x0: int, y0: int, x1: int, y1: int) -> kernel.Polygon:
+    return kernel.Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+
+def test_region_raw_merged_and_boolean_operators() -> None:
+    region = kernel.Region([box(0, 0, 10, 10), box(5, 0, 15, 10), box(20, 0, 30, 10)])
+    assert region.count() == 3
+    assert not region.is_merged()
+    assert future_eq(region.area(), 250.0)
+    assert len(region.each()) == 3
+    assert len(region.each_merged()) == 2
+    region.merged_semantics = False
+    assert future_eq(region.area(), 300.0)
+    region.merged_semantics = True
+
+    left = kernel.Region([box(0, 0, 4, 4)])
+    right = kernel.Region([box(2, 0, 6, 4)])
+    assert future_eq((left | right).area(), 24.0)
+    assert future_eq((left & right).area(), 8.0)
+    assert future_eq((left - right).area(), 8.0)
+    assert future_eq((left ^ right).area(), 16.0)
+    assert (left + right).count() == 2
+    combined = left.dup()
+    combined |= right
+    assert future_eq(combined.area(), 24.0)
+
+
+def future_eq(a: float, b: float) -> bool:
+    return abs(a - b) < 1e-9
+
+
+def test_filters_selectors_and_transforms() -> None:
+    region = kernel.Region([box(0, 0, 10, 10), box(20, 0, 40, 10)])
+    assert region.with_area(200, False).count() == 1
+    assert region.with_area(80, 150, False).count() == 1
+    assert region.with_bbox_width(10, False).count() == 1
+    assert region.split_with_area(200)[0].count() == 1
+    assert region.rectangles().count() == 2
+
+    touching = kernel.Region([box(10, 0, 20, 10)])
+    left = kernel.Region([box(0, 0, 10, 10)])
+    assert left.inside(touching).count() == 0
+    assert left.outside(touching).count() == 1
+    assert left.overlapping(touching).count() == 0
+    assert left.interacting(touching).count() == 1
+
+    moved = left.moved(3, 4)
+    assert moved.bbox().min == (3, 4)
+    adapted = kernel.Trans(3, 4)
+    assert left.transformed(adapted).bbox() == left.moved(3, 4).bbox()
+    assert kernel.Region([box(0, 0, 10, 10)]).snapped(3, 3).bbox().max == (9, 9)
+
+
+def test_edges_and_drc_checks() -> None:
+    region = kernel.Region([box(0, 0, 100, 100)])
+    assert region.edges().count() == 4
+    assert region.width_check(100).count() == 0
+    assert region.width_check(101).count() == 2
+    two = kernel.Region([box(0, 0, 100, 100), box(120, 0, 220, 100)])
+    assert two.space_check(20).count() == 0
+    assert two.space_check(21).count() == 1
+    assert two.isolated_check(21).count() == 1
+    assert two.notch_check(21).count() == 0
+    outer = kernel.Region([box(0, 0, 100, 100)])
+    inner = kernel.Region([box(10, 10, 90, 90)])
+    assert inner.inside_check(outer, 10).count() == 0
+    assert inner.inside_check(outer, 11).count() == 4
+    assert region.grid_check(100, 100).count() == 0
+
+
+def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:
+    region = kernel.Region([box(0, 0, 10, 10)])
+    assert future_eq(region.sized(2, 2).area(), 14.0 * 14.0)
+    assert region.sized(-1, 2).bbox().min == (1, 1)
+    rounded = kernel.Region([box(0, 0, 20, 20)]).rounded_corners(4, 4, 8)
+    assert future_eq(rounded.area(), 392.0)
+    assert rounded.count() == 1
+
+    diamond = kernel.Region(
+        [kernel.Polygon([(0, 5), (5, 0), (10, 5), (5, 10)])]
+    )
+    assert future_eq(diamond.decompose_trapezoids_to_region().area(), 50.0)
+    assert future_eq(diamond.decompose_convex_to_region().area(), 50.0)
+    assert future_eq(diamond.delaunay().area(), 50.0)
+
+    swept = region.minkowski_sum(kernel.Edge((0, 0), (5, 0)))
+    assert future_eq(swept.area(), 150.0)
+    image = region.rasterize((0, 0), (10.0, 10.0), 2, 2)
+    assert image[0][0] == 100.0
+
+    corners = kernel.Region(
+        [kernel.Polygon([(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)])]
+    )
+    assert corners.corners(0, 90).count() == 1
+    assert corners.with_angle(90, False).count() == 5
+
+
+def test_merge_wrap_count_and_write(tmp_path) -> None:
+    raw = kernel.Region()
+    raw.insert(box(0, 0, 10, 10))
+    raw.insert(box(0, 0, 10, 10))
+    raw.insert(box(5, 0, 15, 10))
+    assert future_eq(raw.merged(2).area(), 100.0)
+    target = tmp_path / "region.gds"
+    raw.merged().write(str(target))
+    assert target.exists() and target.stat().st_size > 0
+
+
+def test_errors_for_out_of_contract_coordinates() -> None:
+    polygon = kernel.Polygon([(kernel.COORD_MAX + 1, 0), (0, 0), (0, 1)])
+    with pytest.raises(ValueError):
+        polygon.validate()
