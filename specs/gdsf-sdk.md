@@ -21,12 +21,13 @@ Python SDK, and `gdsf-python` binds it alone.
 - `gdsf-scene`, `gdsf-render` — the retained layout scene and headless PNG.
 - `gdsf-schematic-adapters`, `gdsf-picyml` — `.pic.yml` / kfnetlist lowering.
 - `gdsf-units` — scalar unit conversion and annotation predicates.
+- `gdsf-kernel` — the integer geometry kernel.
 - `gdsf-qr`, `gdsf-fonts` and `thiserror`.
 
 It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`,
-`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_units`, `gdsf_qr` and
-`gdsf_fonts`, plus `Element`, `ElementKind`, `Port`, `SpatialIndex`, and
-`StoredCell`.
+`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_units`, `gdsf_qr`,
+`gdsf_fonts` and `gdsf_kernel`, plus `Element`, `ElementKind`, `Port`,
+`SpatialIndex`, and `StoredCell`.
 
 ## API
 

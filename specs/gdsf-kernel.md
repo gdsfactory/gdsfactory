@@ -9,6 +9,7 @@ It is a
 standalone leaf crate: no workspace crate depends on it, and its dependencies
 are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
 `gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
+`gdsf-sdk` re-exports the crate, and `gdsf-python` binds it as `_gdsf.kernel`.
 
 ## Coordinate scalar and width feature
 

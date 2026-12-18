@@ -5,8 +5,8 @@ Python package (`python/gdsfactory`). This is the Python authoring SDK from
 
 ## Dependencies
 
-- `gdsf-sdk` — the model (`gdsf_types`) and the store; the extension uses only
-  the SDK's re-exports.
+- `gdsf-sdk` — the model (`gdsf_types`), the store and the integer geometry
+  kernel (`gdsf_kernel`); the extension uses only the SDK's re-exports.
 - `pyo3` `0.28` with `extension-module` and `abi3-py312`, so one wheel works
   across CPython 3.12+. A `stubs` feature turns on `pyo3/experimental-inspect`
   for stub generation only; it is off in normal
@@ -23,6 +23,11 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
 
 - `src/lib.rs` — the extension: `Component`, `CrossSection`, `Session`,
   `extrude`, `rect`, `simplify`, `read_gds`, `write_gds`, `content_key`.
+  `src/kernel.rs` binds the integer geometry kernel as the `_gdsf.kernel`
+  submodule (`Contour`, `Polygon`, `Bbox`, `Region`, `RegionBuilder`, the
+  `BooleanRule`/`FillRule`/`Orientation`/`PointLocation` enums, `orient2d`,
+  the four Boolean functions and `COORD_MIN`/`COORD_MAX`), passing points as
+  `(x, y)` integer pairs with no unit conversion.
   `src/current.rs` holds what the extension owns for the process (the current
   session, the factory registry, the context provider,
   layer and name resolution) and `src/views.rs` the gdsfactory-shaped
@@ -78,8 +83,8 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   bump rewrites one small file.
 - `python/gdsfactory/_model.py` — model declarations: the `@gf.model` marker, the
   process registry, `models()` and `lookup()`.
-- `python/gdsfactory/_gdsf.pyi` — the extension's **type stub**, generated from the
-  Rust signatures and committed;
+- `python/gdsfactory/_gdsf/__init__.pyi` and `kernel.pyi` — the extension's
+  **type stub** package, generated from the Rust signatures and committed;
   `python/gdsfactory/py.typed` marks the package typed for type checkers.
 - `pyproject.toml` — the uv/maturin project: the `gdsfactory` distribution (the
   same name as the import package), `maturin` build backend,
@@ -2601,8 +2606,10 @@ path cannot be named in the store and take the standalone viewer.
 
 ## Type stubs
 
-The extension ships a PEP 561 type stub, `python/gdsfactory/_gdsf.pyi`, generated
-from the Rust signatures, and a `python/gdsfactory/py.typed` marker. Both are
+The extension ships a PEP 561 type stub package,
+`python/gdsfactory/_gdsf/__init__.pyi` (with `kernel.pyi` for the `_gdsf.kernel`
+submodule), generated from the Rust signatures, and a
+`python/gdsfactory/py.typed` marker. Both are
 copied into every wheel next to `_gdsf.abi3.so` (native and Pyodide), so
 `Component`, `Instance`, `CrossSection`, `Port`, `Ports`, `Session`,
 `Info`, `Settings` and the free functions are typed in an editor or under a
@@ -2610,7 +2617,8 @@ type checker.
 
 The stub is produced by maturin's PyO3 introspection: `maturin generate-stubs`
 reads the `.pyo3i0` section that `pyo3/experimental-inspect` (the crate's
-`stubs` feature) emits, and writes `python/gdsfactory/_gdsf.pyi`. It is **committed**;
+`stubs` feature) emits, and writes the `python/gdsfactory/_gdsf/` stub
+package. It is **committed**;
 the code and the stub change together. Because PyO3's introspection cannot see
 through the `numpy` crate's array types, `scripts/pyi-numpy-types.py` restores
 those annotations (`numpy.typing.ArrayLike`, `NDArray`) after generation.
@@ -2635,11 +2643,11 @@ have explicit type-only imports so they do not force eager runtime imports.
 From the repository root:
 
 ```sh
-# regenerate python/gdsfactory/_gdsf.pyi from the Rust code
+# regenerate python/gdsfactory/_gdsf/ from the Rust code
 uv run maturin generate-stubs --out python --features stubs
 uv run python scripts/pyi-numpy-types.py
 # a stale stub then shows up as a diff
-git diff --exit-code -- python/gdsfactory/_gdsf.pyi
+git diff --exit-code -- python/gdsfactory/_gdsf
 ```
 
 A few signatures carry `_typeshed.Incomplete`: the recursive parameter-value

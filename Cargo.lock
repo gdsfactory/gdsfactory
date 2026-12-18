@@ -902,6 +902,7 @@ dependencies = [
  "dunce",
  "gdsf-db",
  "gdsf-fonts",
+ "gdsf-kernel",
  "gdsf-picyml",
  "gdsf-project",
  "gdsf-qr",

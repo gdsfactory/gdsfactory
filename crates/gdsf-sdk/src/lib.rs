@@ -33,6 +33,7 @@ use gdsf_types::{
 
 pub use gdsf_db::{self, SpatialIndex, StoredCell};
 pub use gdsf_fonts;
+pub use gdsf_kernel;
 pub use gdsf_picyml;
 pub use gdsf_project;
 pub use gdsf_qr;
