@@ -43,6 +43,10 @@ def test_filters_selectors_and_transforms() -> None:
     region = kernel.Region([box(0, 0, 10, 10), box(20, 0, 40, 10)])
     assert region.with_area(200, False).count() == 1
     assert region.with_area(80, 150, False).count() == 1
+    fractional = kernel.Region([kernel.Polygon([(0, 0), (1, 0), (0, 7)])])
+    assert fractional.with_area(3, False).count() == 1
+    assert fractional.with_area(3, True).count() == 0
+    assert fractional.with_area(4, False).count() == 0
     assert region.with_bbox_width(10, False).count() == 1
     assert region.split_with_area(200)[0].count() == 1
     assert region.rectangles().count() == 2

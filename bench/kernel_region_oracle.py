@@ -457,6 +457,17 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Integer area equality uses KLayout's floored polygon area.
+    fractional_region_kl = db.Region(fractional_kl)
+    fractional_region_my = K.Region([fractional_my])
+    for args in ((3, False), (3, True), (4, False), (0, 4, False), (0, 3, False)):
+        kp = fractional_region_kl.with_area(*args)
+        mp = fractional_region_my.with_area(*args)
+        if kp.count() != mp.count():
+            mismatches.append(
+                (f"with_area_fractional_{args}", (kp.count(), mp.count()))
+            )
+
     # Break-polygon good-location fixtures.
     break_fixtures = {
         "L": [(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)],

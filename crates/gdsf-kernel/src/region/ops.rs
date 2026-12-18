@@ -488,7 +488,9 @@ impl Region {
 
     /// Filter by exact area.
     pub fn with_area(&self, area: i128) -> Region {
-        self.with_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 == area * 2)
+        // KLayout's integer area floors half-integer polygon areas, so an
+        // area equality matches the floored value (`area2 / 2`).
+        self.with_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 / 2 == area)
     }
 
     /// Filter by area range: `min <= area < max`, `None` for an open bound.
@@ -501,7 +503,7 @@ impl Region {
 
     /// Exact-area split: `(matching, non_matching)`.
     pub fn split_with_area(&self, area: i128) -> (Region, Region) {
-        self.split_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 == area * 2)
+        self.split_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 / 2 == area)
     }
 
     /// Area-range split.

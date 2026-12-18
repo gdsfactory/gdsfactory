@@ -190,7 +190,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `split_rectangles` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_rectilinear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_squares` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `split_with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `split_with_area` | covered | Uses KLayout floored integer polygon area equality; verified with `with_area`. |
 | `split_with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_with_bbox_aspect_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `split_with_bbox_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
@@ -213,7 +213,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `transformed_icplx` | covered | Deprecated alias of `transformed` with ICplxTrans. |
 | `width_check` | partial | Euclidean/Projection/Square verified; negative pseudo-pair output matches KLayout on box/two/notch fixtures (clipped partial); filter caveats as `space_check`. |
 | `with_angle` | covered | Exact-angle and `[amin, amax)` range markers verified against KLayout on L-shape and square fixtures. |
-| `with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
+| `with_area` | covered | Uses KLayout floored integer polygon area equality and half-open ranges; verified on integer and fractional-area polygons. |
 | `with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_bbox_aspect_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_bbox_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |

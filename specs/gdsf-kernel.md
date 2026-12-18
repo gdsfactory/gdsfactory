@@ -172,7 +172,7 @@ a polygon or polygon vector, `Default`, `Clone` and `Debug`.
 Flat region operations live in `region::ops`: `extents`/`extents_by`,
 `holes`/`hulls`, appearance filters (`rectangles`/`non_rectangles`,
 `rectilinear`/`non_rectilinear`, `squares`/`non_squares` and their `split_`
-forms), property filters (`with_area`, `with_perimeter`, `with_bbox_width`,
+forms; `with_area` uses KLayout's floored integer polygon area, while `with_perimeter` uses nearest-integer perimeter), property filters (`with_area`, `with_perimeter`, `with_bbox_width`,
 `with_bbox_height`, `with_bbox_min`, `with_bbox_max`, `with_area_ratio`,
 `with_bbox_aspect_ratio`, `with_relative_height`, `with_holes` and each
 `_range` and `split_` form), polygon selectors (`inside`, `outside`,
