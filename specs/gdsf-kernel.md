@@ -248,6 +248,20 @@ the per-owner positive fill at a fixed-point scale before snapping to DBU.
 Orthogonal and 45-degree shapes match KLayout; corners between non-45-degree
 sloped edges can differ by one DBU on half-unit rounding (to improve).
 
+The Python `Region` class exposes KLayout's class constants (`Region.All`,
+`Region.Euclidian`, `Region.NoOppositeFilter`, property constraints, etc.)
+backed by the kernel enums, the alias/lifecycle methods (`and_`/`or_`/`not_`,
+`and_with`/`or_with`/`not_with`/`xor_with`/`join_with`, `andnot`,
+`minkowsky_sum`, `transform_icplx`), `__getitem__`/`__iter__`, callable
+`filter`/`filtered`/`process`/`processed`/`split_filter`, flat `peel`, GDSII
+`write` (holes decomposed to convex boundaries), and explicit
+`NotImplementedError` stubs for layout/hierarchy/netlist operations
+(`begin_shapes_rec`, `begin_merged_shapes_rec`, `complex_op`, `fill`,
+`fill_multi`, `insert_into`, `nets`). Every public KLayout 0.30 `Region`
+name is mapped in [`gdsf-kernel-klayout-audit.md`](gdsf-kernel-klayout-audit.md),
+which also records the remaining partial items and the local benchmark
+snapshot.
+
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
