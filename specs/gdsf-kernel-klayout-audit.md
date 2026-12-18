@@ -56,8 +56,8 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `bbox` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `begin_merged_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over merged polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
 | `begin_shapes_rec` | covered | Returns flat `RecursiveShapeIterator` over raw polygons plus identity `ICplxTrans` (flat kernel has no hierarchy). |
-| `break_` | partial | Good-location axis cuts through vertex coordinates match KLayout on L/U/box/triangle fixtures; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
-| `break_polygons` | partial | Good-location axis cuts through vertex coordinates match KLayout on L/U/box/triangle fixtures; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
+| `break_` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle fixtures; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
+| `break_polygons` | partial | Piece-minimizing vertex-aligned good-location cuts match KLayout on L/U/box/triangle fixtures including `U vc=6`; convex multipoint/fine area-ratio decomposition can use different piece counts (to improve). |
 | `clear` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `complex_op` | blocked | Needs `CompoundRegionOperationNode`; raises `NotImplementedError`. |
 | `corners` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |

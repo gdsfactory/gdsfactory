@@ -315,7 +315,7 @@ impl Region {
             if two_way_midpoint(bbox.min.y, bbox.max.y).is_some() {
                 cuts_y.push(bbox.min.y + height / 2);
             }
-            let mut best: Option<((usize, usize, f64), Vec<Polygon>)> = None;
+            let mut best: Option<((usize, usize, usize, f64), Vec<Polygon>)> = None;
             for (axis_x, cut) in cuts_x
                 .into_iter()
                 .map(|cut| (true, cut))
@@ -355,10 +355,16 @@ impl Region {
                 if !improves_vertices && !improves_ratio {
                     continue;
                 }
+                let piece_count = pieces.len();
                 let score = if too_many {
-                    (stats.0, stats.1, stats.2)
+                    (piece_count, stats.0, stats.1, stats.2)
                 } else {
-                    ((stats.2 * 1_000_000.0) as usize, stats.0, stats.1 as f64)
+                    (
+                        piece_count,
+                        (stats.2 * 1_000_000.0) as usize,
+                        stats.0,
+                        stats.1 as f64,
+                    )
                 };
                 if best
                     .as_ref()
