@@ -170,7 +170,7 @@ c << gf.components.straight(length=10)
 c.add_label(text="opt-out", position=(10, 0), layer=(66, 0))
 gf.write_gds([c], "labeled2.gds")
 csv = write_labels("labeled2.gds", layer_label=(66, 0), filepath=pathlib.Path("labels.csv"))
-csv.read_text()
+csv.read_text(encoding="utf-8")
 ```
 
 ## `gdsfactory.labels.write_test_manifest.write_test_manifest`
