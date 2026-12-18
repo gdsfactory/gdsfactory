@@ -1519,11 +1519,10 @@ impl Region {
                 let zero_facing = distance == 0.0
                     && zero_allowed
                     && match kind {
-                        TwoLayerKind::Separation => normal_dot < -0.99,
+                        TwoLayerKind::Separation | TwoLayerKind::Overlap => normal_dot < -0.99,
                         TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Enclosing => {
                             normal_dot > 0.99
                         }
-                        TwoLayerKind::Overlap => false,
                     };
                 if !facing && !zero_facing {
                     continue;
@@ -1550,7 +1549,31 @@ impl Region {
                                 continue;
                             }
                         }
-                        TwoLayerKind::Overlap => {}
+                        TwoLayerKind::Overlap => {
+                            if distance > 0.0 {
+                                let endpoint_strictly_inside = |region: &Region, edge: Edge| {
+                                    let inside = |point: Vec2| {
+                                        region.point_in_region(point)
+                                            == crate::geometry::PointLocation::Inside
+                                    };
+                                    if inside(edge.start) || inside(edge.end) {
+                                        return true;
+                                    }
+                                    let midpoint = Vec2::new(
+                                        ((i128::from(edge.start.x) + i128::from(edge.end.x)) / 2)
+                                            as Scalar,
+                                        ((i128::from(edge.start.y) + i128::from(edge.end.y)) / 2)
+                                            as Scalar,
+                                    );
+                                    inside(midpoint)
+                                };
+                                if !endpoint_strictly_inside(other, e1.edge)
+                                    && !endpoint_strictly_inside(self, e2.edge)
+                                {
+                                    continue;
+                                }
+                            }
+                        }
                     }
                 }
                 let pair = EdgePair::new(e1.edge, e2.edge);
