@@ -575,7 +575,8 @@ converts microns to database units and back, and holds no geometry logic:
 - `info` — the component's derived metadata, as a live dict-like `Info` view,
   not a dict: `__getitem__`/`__setitem__`/`__delitem__`/`__contains__`/`__len__`/
   `__iter__`, `get`, `keys`, `values`, `items`, `update`, `copy`, `clear`. Reads
-  and writes go to the component; lists read as plain copies and a nested
+  and writes go to the component (a write to a keyed component raises
+  `ValueError`; edit a `copy()`); lists read as plain copies and a nested
   map is itself a live view, so
   `c.info["a"]["b"] = 1` sticks. A value is a null, bool, number, string, list
   or dict of those; anything else is a `TypeError`, and a non-finite float is a
@@ -638,7 +639,8 @@ including unmatched right layers for unfiltered union and XOR.
 
 `gf.select(a, b, relation="overlapping", layer=None, layer1=None,
 layer2=None, invert=False)` returns a flat `Component` of whole merged
-islands from `a`. It reads placed geometry and pairs layers like `gf.boolean`
+islands from `a`. Operands are resolved and flattened as for `gf.boolean`, so a
+reference that cannot be resolved is an error. It reads placed geometry and pairs layers like `gf.boolean`
 but never clips an island to the mask or outputs a mask-only layer.
 `overlapping` requires shared area, `interacting` includes edge and point
 contact, and `inside` requires full coverage, including equality. Corner
@@ -1009,8 +1011,9 @@ the module the reference's qualified name names (the reference is data).
   fallback as process selection applies. Nested calls, lazy defaults, forwarded
   arguments and implementation bodies do not change the namespace. Model
   engine filters narrow the candidates before ranking; a missing or ambiguous
-  model returns `None`. Explicit PDK mappings and prefix views stay scoped;
-  the ambient PDK view does not override build selection. Use a callable for
+  model returns `None`. An explicit package prefix
+  (`gf.pdk.cross_section_factory(name, prefix=...)`) stays scoped to that
+  package and its submodules. Use a callable for
   a fixed dependency, as the SDK pad does for its compass. Frozen profile
   labels are data, not names to resolve.
 - **The context id comes through one provider.** `gdsfactory._context`, which
@@ -1499,11 +1502,9 @@ then a unique SDK library match. No match or a remaining ambiguity raises
 does not), a store must be open, and the definition's module is imported the
 way `gdsf realize` imports it. A dotted name resolves in full, and a name that
 does not resolve — a `gdsfactory.`-namespaced one, say — falls back to its leaf,
-which is all gdsfactory keeps of a dotted path. Resolution does not consult the
-PDK — a
-deliberate divergence (recorded as known divergences); the PDK exists for layers,
-cross-sections and settings; its `.activate()` only warns that it does nothing
-(see *The PDK* below).
+which is all gdsfactory keeps of a dotted path. Resolution follows the build
+namespace (see *One build namespace*), not a process-global registry:
+gdsfactory's `Pdk` is removed (see *Technology (Python)*).
 
 `component` may also be gdsfactory's dict `ComponentSpec`:
 `{"component": "straight", "settings": {"length": 5}}` — the name under
@@ -1924,9 +1925,11 @@ port lines: how much of the leg the bend consumes, and the only number a
 Manhattan corner needs. For a circular arc that distance is `R·tan(angle/2)`,
 the geometric tangent length, which is why the radius looked like the quantity to
 plan with, while `wire_corner` consumes half its width and has no tangent to
-anything. `radius` is therefore a construction argument and nothing else: it is
-forwarded to a bend factory and enters no computation, so a fixed cell that takes
-none plans with its own ports whatever radius the caller passes. A built bend (a
+anything. `radius` is therefore a construction argument: when the route places
+its own bend, it is forwarded to the bend factory and enters no computation, so a
+fixed cell that takes none plans with its own ports whatever radius the caller
+passes (with an opaque `config` there is no bend cell to measure, so the route's
+`radius` is the plan). A built bend (a
 `Component`, not a factory) is placed as built: the materializer takes that cell
 itself, so a caller may hand in a bend built at a different radius than the
 route's without it being rebuilt. A factory is still built at the route's
@@ -2698,7 +2701,7 @@ directory timestamp tick. Errors are not retried or treated as fallback signals.
   or `gf.open_store(path)` pins a location, not a process. Nested builds
   publish into one store so references remain self-contained.
 - **Component origin store:** `Component.store_path` records the store that
-  created the component so `flatten`, `boolean`, and `gdsfactory.show` resolve child
+  created the component so `flatten`, `boolean`, `select` and `gdsfactory.show` resolve child
   references in the originating store. After an explicit store switch, a
   hierarchy read reopens the recorded store for that operation only, checks
   its grid and leaves the active destination and factory registrations alone.
