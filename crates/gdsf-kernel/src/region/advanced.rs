@@ -646,4 +646,36 @@ mod tests {
         assert!((region.merged().area() - 5000.0).abs() < 1e-9);
         assert!((region.strange_polygon_check().area() - 2500.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn drc_hull_projection_and_square_match_strip_fixtures() {
+        let l_shape = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 0),
+                Vec2::new(50, 0),
+                Vec2::new(50, 30),
+                Vec2::new(30, 30),
+                Vec2::new(30, 10),
+                Vec2::new(0, 10),
+            ]),
+            Vec::new(),
+        );
+        let region = Region::from_shapes(vec![l_shape]);
+        assert!(
+            (region
+                .drc_hull(super::super::edges::Metrics::Square, 5, 8)
+                .area()
+                - 1800.0)
+                .abs()
+                < 1e-9
+        );
+        assert!(
+            (region
+                .drc_hull(super::super::edges::Metrics::Projection, 5, 8)
+                .area()
+                - 1675.0)
+                .abs()
+                < 1e-9
+        );
+    }
 }

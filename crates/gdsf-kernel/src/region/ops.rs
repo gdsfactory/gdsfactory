@@ -1724,4 +1724,17 @@ mod extra_tests {
         assert_eq!(square.area_in(clip), 50.0);
         assert_eq!(square.perimeter_in(clip), 20.0);
     }
+
+    #[test]
+    fn with_area_uses_klayout_floored_integer_area() {
+        let triangle = Polygon::new(
+            Contour(vec![Vec2::new(0, 0), Vec2::new(1, 0), Vec2::new(0, 7)]),
+            Vec::new(),
+        );
+        let region = Region::from_shapes(vec![triangle]);
+        assert_eq!(region.with_area(3).count(), 1);
+        assert_eq!(region.with_area(4).count(), 0);
+        assert_eq!(region.with_area_range(Some(3), Some(4)).count(), 1);
+        assert_eq!(region.with_area_range(Some(4), Some(5)).count(), 0);
+    }
 }
