@@ -1257,10 +1257,14 @@ impl Region {
                     facing_space(e1, e2)
                 }
             };
-            if !facing {
+            let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
+            let zero_facing = distance == 0.0
+                && kind != SingleLayerKind::Width
+                && zero_distance_allowed(e1.edge, e2.edge, options.zero_distance_mode)
+                && e1.inward[0] * e2.inward[0] + e1.inward[1] * e2.inward[1] < -0.99;
+            if !facing && !zero_facing {
                 continue;
             }
-            let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
             if distance >= d_f {
                 continue;
             }
@@ -1350,13 +1354,23 @@ impl Region {
                     }
                     TwoLayerKind::Enclosing => facing_enclosing(e1, e2),
                 };
-                if !facing {
+                let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
+                let zero_allowed =
+                    zero_distance_allowed(e1.edge, e2.edge, options.zero_distance_mode);
+                if distance == 0.0 && !zero_allowed {
                     continue;
                 }
-                let distance = segment_distance_metric(e1.edge, e2.edge, options.metrics);
-                if distance == 0.0
-                    && !zero_distance_allowed(e1.edge, e2.edge, options.zero_distance_mode)
-                {
+                let normal_dot = e1.inward[0] * e2.inward[0] + e1.inward[1] * e2.inward[1];
+                let zero_facing = distance == 0.0
+                    && zero_allowed
+                    && match kind {
+                        TwoLayerKind::Separation => normal_dot < -0.99,
+                        TwoLayerKind::Inside | TwoLayerKind::Enclosed | TwoLayerKind::Enclosing => {
+                            normal_dot > 0.99
+                        }
+                        TwoLayerKind::Overlap => false,
+                    };
+                if !facing && !zero_facing {
                     continue;
                 }
                 if distance >= d_f {
@@ -1524,5 +1538,28 @@ mod tests {
             Vec::new(),
         )]);
         assert_eq!(grid.grid_check(5, 5).len(), 1);
+    }
+
+    #[test]
+    fn zero_distance_modes_cover_touching_and_coincident_edges() {
+        let left = region(vec![rect(0, 0, 100, 100)]);
+        let right = region(vec![rect(100, 0, 200, 100)]);
+        let default = CheckOptions::default();
+        assert_eq!(left.separation_check(&right, 10, default).len(), 1);
+        let never = CheckOptions {
+            zero_distance_mode: ZeroDistanceMode::NeverIncludeZeroDistance,
+            ..default
+        };
+        assert_eq!(left.separation_check(&right, 10, never).len(), 0);
+        let overlapping = CheckOptions {
+            zero_distance_mode: ZeroDistanceMode::IncludeZeroDistanceWhenOverlapping,
+            ..default
+        };
+        assert_eq!(left.separation_check(&right, 10, overlapping).len(), 1);
+        let corner = region(vec![rect(100, 100, 200, 200)]);
+        assert_eq!(left.separation_check(&corner, 10, default).len(), 2);
+        assert_eq!(left.separation_check(&corner, 10, overlapping).len(), 0);
+        assert_eq!(left.inside_check(&left, 10, default).len(), 4);
+        assert_eq!(left.inside_check(&left, 10, never).len(), 0);
     }
 }

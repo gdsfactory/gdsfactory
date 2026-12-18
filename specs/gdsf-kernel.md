@@ -202,13 +202,14 @@ and the flat DRC checks `width_check`, `space_check`, `isolated_check`,
 `notch_check`, `separation_check`, `inside_check`, `enclosed_check`,
 `enclosing_check`, `overlap_check` and `grid_check`. Checks support the
 `whole_edges`, `metrics`, `ignore_angle`, `min_projection`, `max_projection`,
-`shielded` and `negative` options in `CheckOptions`; non-Euclidean metrics and
-the opposite/rectangle filters are accepted but only the basic Euclidean
-behaviour is implemented yet (to improve). The `opposite_filter`,
-`rect_filter`, and `zero_distance_mode` controls are stored in `CheckOptions`
-and have limited effect so far (to improve). Shielding uses a midpoint
-material test, which matches KLayout except for rare midpoint-on-boundary
-arrangements (to improve).
+`shielded` and `negative` options in `CheckOptions`. Euclidean, Square
+(L-infinity) and Projection metrics are implemented with metric clipping;
+Square-metric wedge clipping and the `opposite_filter`/`rect_filter` controls
+are stored but still limited (to improve). All four `zero_distance_mode`
+behaviours (touching, never, overlapping, collinear-and-touching) are
+verified for shared-edge, corner-touch and coincident inside/enclosing
+fixtures. Shielding uses a midpoint material test, which matches KLayout
+except for rare midpoint-on-boundary arrangements (to improve).
 
 `region::finish` adds `rounded_corners`/`round_corners` (KLayout's
 circumscribed tangent-line corner approximation, including the per-corner
