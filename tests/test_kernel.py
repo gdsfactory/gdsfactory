@@ -122,3 +122,40 @@ def test_errors_for_out_of_contract_coordinates() -> None:
     polygon = kernel.Polygon([(kernel.COORD_MAX + 1, 0), (0, 0), (0, 1)])
     with pytest.raises(ValueError):
         polygon.validate()
+
+
+def test_anisotropic_sizing_and_invalid_polygon_resolution() -> None:
+    triangle = kernel.Region([kernel.Polygon([(0, 0), (100, 0), (0, 100)])])
+    sized = triangle.sized(1, 2, 0)
+    # KLayout oracle fixture: Region.sized(1, 2, 0) on the unit-right triangle.
+    assert sized.bbox() == kernel.Bbox((-1, -2), (100, 102))
+    assert future_eq(sized.area(), 5502.0)
+
+    bowtie = kernel.Region([kernel.Polygon([(0, 0), (100, 100), (100, 0), (0, 100)])])
+    assert future_eq(bowtie.area(), 5000.0)
+    assert future_eq(bowtie.merged().area(), 5000.0)
+    assert future_eq(bowtie.strange_polygon_check().area(), 2500.0)
+
+
+def test_matrices_smoothing_breaking_and_drc_hull() -> None:
+    region = kernel.Region([box(0, 0, 3, 3)])
+    scaled = region.transformed(kernel.IMatrix2d(2, 0, 0, 3))
+    assert scaled.bbox() == kernel.Bbox((0, 0), (6, 9))
+    translated = region.transformed(kernel.IMatrix3d(1, 0, 2, 0, 1, 3, 0, 0, 1))
+    assert translated.bbox() == kernel.Bbox((2, 3), (5, 6))
+
+    smoothed = kernel.Region(
+        [kernel.Polygon([(0, 0), (100, 0), (100, 100), (50, 96), (0, 100)])]
+    ).smoothed(5, False)
+    assert future_eq(smoothed.area(), 10000.0)
+
+    l_shape = kernel.Region(
+        [kernel.Polygon([(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)])]
+    )
+    l_shape.break_polygons(3, 0.0)
+    assert l_shape.count() >= 2
+    assert future_eq(l_shape.merged().area(), 900.0)
+
+    hull = l_shape.drc_hull(kernel.Metrics.Square, 5, 8)
+    assert hull.count() >= 1
+    assert hull.merged().area() > l_shape.merged().area()
