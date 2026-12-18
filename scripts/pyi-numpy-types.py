@@ -64,7 +64,7 @@ def component_methods(stub: str) -> str:
     Keep Rust signatures for existing methods. Only the added descriptors
     need Python signatures: maturin never sees those assignments.
     """
-    module = ast.parse(DEFAULT.with_name("_component.py").read_text())
+    module = ast.parse(DEFAULT.with_name("_component.py").read_text(encoding="utf-8"))
     functions = {f.name: f for f in module.body if isinstance(f, ast.FunctionDef)}
     component = next(
         c
@@ -135,7 +135,7 @@ def patch(stub: str) -> str:
 
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
-    path.write_text(patch(path.read_text()))
+    path.write_text(patch(path.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 if __name__ == "__main__":

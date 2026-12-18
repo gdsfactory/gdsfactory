@@ -28,6 +28,7 @@ investigation, not a claim of complete platform coverage.
   subtests).
 
 ## Fixed issues
+- Open-core tooling scripts (`scripts/status.py`, `scripts/pyi-numpy-types.py`, `bench/bench_gate.py`) now specify UTF-8 when reading/writing JSON, TOML, Markdown and generated stubs, avoiding Windows cp1252 decode failures; `py_compile` and bench unit tests (14) pass on Windows.
 
 - The Python SDK's text file I/O (technology source/materials/layer views,
   `from_yaml`, `schematic`, `difftest`, CSV/table writers, Gerber/STL/SVG
