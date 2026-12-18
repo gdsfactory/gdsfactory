@@ -502,22 +502,12 @@ pub fn to_gds_with_options(
         .ok_or_else(|| {
             std::io::Error::new(std::io::ErrorKind::InvalidInput, "GDS output size overflow")
         })?;
-    let mut bytes = vec![0_u8; total];
-    let (header_slot, rest) = bytes.split_at_mut(header.len());
-    header_slot.copy_from_slice(&header);
-    let (body, trailer_slot) = rest.split_at_mut(body_len);
-    trailer_slot.copy_from_slice(&trailer);
-    let mut remaining = body;
-    let mut destination = Vec::with_capacity(encoded.len());
-    for chunk in &encoded {
-        let (slot, tail) = remaining.split_at_mut(chunk.len());
-        destination.push(slot);
-        remaining = tail;
+    let mut bytes = Vec::with_capacity(total);
+    bytes.extend_from_slice(&header);
+    for chunk in encoded {
+        bytes.extend_from_slice(&chunk);
     }
-    destination
-        .into_par_iter()
-        .zip(encoded.into_par_iter())
-        .for_each(|(slot, chunk)| slot.copy_from_slice(&chunk));
+    bytes.extend_from_slice(&trailer);
     Ok(bytes)
 }
 
