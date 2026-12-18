@@ -1184,10 +1184,10 @@ alias of `metal3`.
     component = gf.Component("wg")
     gf.extrude(component, strip(width=300), [(0, 0), (1000, 0)])
 
-### Scalar and array validation (Python)
+### Scalar, container and array validation (Python)
 
 `@gf.cell`, `@gf.xsection` and `@gf.materializer` check scalar parameters
-automatically. `@gf.validate` opts ordinary functions into the same checks.
+and annotated elements of stored sequences and maps automatically. `@gf.validate` opts ordinary functions into the same checks.
 For example, `Annotated[float, "um", "0 < . <= 10"]` declares a finite input in
 micrometres, and `Annotated[int, ">= 2", "% 2 == 0"]` requires an even count
 of at least two. Each string is either a unit or a predicate, in any order.
@@ -1208,6 +1208,18 @@ also accepts integers, but neither accepts booleans. Integers outside
 Type mismatches raise `TypeError`; invalid values raise `ValueError` naming
 the parameter before the function runs. Values already use the declared unit:
 validation does not rescale or coerce values, or check returns.
+
+The decorator compiles checks recursively through `list`, `tuple`, `Sequence`,
+`dict` and `Mapping`. With `Width = Annotated[float, "um", "> 0"]`,
+`list[Width]` and `Annotated[list[float], "um", "> 0"]` check the same values.
+Outer constraints combine with inner ones at each leaf. Mappings check values,
+not keys. Errors name the path, e.g. `widths['output'][1]`. A fixed tuple
+with constrained fields checks its length and validates each constrained
+position independently. `tuple[Width, ...]` checks any number of widths.
+Branches with no predicates require no traversal. Empty variable-length
+containers pass. Text and byte strings are not numeric sequences, and checks
+do not consume arbitrary iterators. Defaults are rechecked on use because
+containers may mutate. Validation does not copy or convert the containers.
 
 For ordinary functions, `@gf.validate` also accepts real NumPy scalars,
 `np.ndarray`, `numpy.typing.NDArray[T]` and scalar-or-array unions such as
@@ -1237,12 +1249,13 @@ value checks in compiled execution. Reversing the decorators validates
 concrete arguments before each ordinary call into the compiled function,
 including cache hits. Neither ordering forces a tracer to become concrete.
 
-Factory validation remains scalar-only; arrays do not become store parameters.
+Factory validation does not extend the store's parameter types. NumPy and
+JAX array checks, including arrays nested in containers, are for ordinary
+functions only.
 Factories reuse their bound arguments and check them before numeric
 canonicalization and cache lookup. This prevents a cache hit from bypassing
 a constraint. Materializers check configuration parameters only, both when
-configuring and placing, not the component or spines. Non-scalar factory
-annotations are outside this mechanism. `@gf.model` is registration-only:
+configuring and placing, not the component or spines. `@gf.model` is registration-only:
 it does not wrap numerical execution, which can involve arrays and tracers
 that cannot be converted to concrete Python scalars.
 
@@ -1787,9 +1800,9 @@ outright. `get(name)` finds an entry by name or alias, case-insensitively;
 
 A `@gf.cell` parameter may be a **tuple** of scalars: a `(0.2, 0.3)` default
 makes it a `sequence` parameter, passed to Rust as `ParamInput::Sequence` and
-stored as `ParamValue::Sequence`. A call must pass a tuple; a
-`list`, `set`, `dict`, numpy array or anything else is a `TypeError` (a
-parameter must be hashable and comparable). Elements follow the same
+stored as `ParamValue::Sequence`. Calls accept tuples or lists; the factory
+canonicalizes a list to a tuple before lookup. Sets, dicts and NumPy arrays
+are not valid sequence arguments. Elements follow the same
 canonicalization as scalar parameters (an `int` for a `float` element becomes
 that `float`), and a sequence parameter is read-only in the UI.
 

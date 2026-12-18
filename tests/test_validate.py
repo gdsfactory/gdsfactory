@@ -152,7 +152,7 @@ def test_declaration_errors() -> None:
     def invalid(x: Annotated[int, ">="]) -> None:
         pass
 
-    def unsupported(x: Annotated[list[float], "nm"]) -> None:
+    def unsupported(x: Annotated[set[float], "nm"]) -> None:
         pass
 
     def variadic(*values: Annotated[int, "> 0"]) -> None:
