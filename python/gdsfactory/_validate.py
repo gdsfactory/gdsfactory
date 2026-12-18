@@ -1,8 +1,8 @@
-"""Scalar checks shared with factories and array checks for @gf.validate."""
+"""Compile scalar and container checks once, then validate bound arguments."""
 
 import inspect
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from functools import wraps
 from types import SimpleNamespace, UnionType
 from typing import (
@@ -39,8 +39,27 @@ def _metadata(annotation: object) -> tuple[object, list[str]]:
             return annotation, strings
 
 
+_CONTAINERS = (list, tuple, Sequence, dict, Mapping)
+
+
+def _factory_metadata(hint: object, seen: frozenset[int] = frozenset()) -> bool:
+    """Leave unrelated postponed annotations out of the factory schema."""
+    base, strings = _metadata(hint)
+    if base is int or base is float:
+        return bool(strings)
+    origin = get_origin(base)
+    if origin not in _CONTAINERS or id(base) in seen:
+        return False
+    args = get_args(base)
+    if origin in (dict, Mapping):
+        args = args[1:]
+    return bool(strings) or any(
+        _factory_metadata(arg, seen | {id(base)}) for arg in args
+    )
+
+
 def _factory_annotation(hint: str, namespace: dict[str, object]) -> object | None:
-    """Resolve postponed scalar metadata without changing unrelated factory types."""
+    """Resolve postponed parameter metadata without changing unrelated factory types."""
     # A project's aliases may live in another module, e.g. dimensions.Width.
     head, bracket, _ = hint.partition("[")
     root, *attrs = head.strip().split(".")
@@ -50,7 +69,11 @@ def _factory_annotation(hint: str, namespace: dict[str, object]) -> object | Non
             return None
         target = getattr(target, attr, None)
     if bracket:
-        if target is not Annotated:
+        if (
+            target is not Annotated
+            and head.strip() not in ("list", "tuple", "dict")
+            and (get_origin(target) or target) not in _CONTAINERS
+        ):
             return None
         # A whole-function get_type_hints would also resolve return types
         # and parameters imported only under TYPE_CHECKING.
@@ -65,13 +88,12 @@ def _factory_annotation(hint: str, namespace: dict[str, object]) -> object | Non
             # Non-scalar hints like Annotated[PathType, MirrorAdded] may
             # deliberately use type-only imports.
             base_name = hint.partition("[")[2].partition(",")[0].strip()
-            if base_name in ("int", "float") or base_name in namespace:
+            if target is Annotated and (
+                base_name in ("int", "float") or base_name in namespace
+            ):
                 raise
             return None
-    if get_origin(target) is not Annotated and not isinstance(target, TypeAliasType):
-        return None
-    base, strings = _metadata(target)
-    return target if strings and (base is int or base is float) else None
+    return target if _factory_metadata(target) else None
 
 
 class _Inputs(NamedTuple):
@@ -201,72 +223,150 @@ def _check_jax(
     return True
 
 
+type _Check = Callable[[object, str], None]
+
+
+def _leaf_check(
+    base: object, metadata: list[str], label: str, factory: bool
+) -> _Check | None:
+    if not metadata:
+        return None
+    if factory:
+        if base is not int and base is not float:
+            return None
+        inputs = _Inputs((int,) if base is int else (float, int))
+    else:
+        inputs = _input_types(base, label)
+    try:
+        compiled = _ScalarAnnotation(metadata)
+    except ValueError as error:
+        raise ValueError(
+            f"{label}: {error} in {metadata!r}. Use separate strings for units and predicates."
+        ) from error
+    if not compiled.has_predicates():
+        return None
+    description = ", ".join(metadata)
+
+    def check(value: object, path: str) -> None:
+        if isinstance(value, np.ndarray) and inputs.arrays:
+            _check_array(value, inputs.arrays, compiled, path, description)
+            return
+        if isinstance(value, bool) or not isinstance(value, inputs.scalars):
+            if not factory and _check_jax(value, inputs, compiled, path, description):
+                return
+            raise TypeError(f"{path}: unexpected input type {type(value).__name__}")
+        if not factory and isinstance(value, np.generic):
+            if value.dtype.kind not in "iuf" or value.dtype.itemsize > 8:
+                raise TypeError(f"{path}: unsupported dtype {value.dtype}")
+            value = value.item()
+        if not isinstance(value, (float, int)):
+            raise TypeError(f"{path}: expected a real scalar")
+        # Never round an odd integer to an even one before checking parity.
+        if isinstance(value, int) and abs(value) > 2**53:
+            raise ValueError(f"{path}: integer outside ±2**53")
+        if not compiled.accepts(value):
+            raise ValueError(f"{path} = {value!r}: expected {description}")
+
+    return check
+
+
+def _compile_value(
+    hint: object,
+    label: str,
+    factory: bool,
+    inherited: tuple[str, ...] = (),
+    ancestors: frozenset[int] = frozenset(),
+) -> _Check | None:
+    """Push outer metadata to leaves; discard branches with no predicates."""
+    base, strings = _metadata(hint)
+    origin = get_origin(base)
+    if origin not in _CONTAINERS:
+        return _leaf_check(base, [*inherited, *strings], label, factory)
+    if id(base) in ancestors:
+        if inherited or strings:
+            raise TypeError(f"{label}: recursive validation aliases are unsupported")
+        return None
+    ancestors = ancestors | {id(base)}
+    metadata = (*inherited, *strings)
+    args = get_args(base)
+    if not args:
+        if metadata:
+            raise TypeError(f"{label}: declare the element type for {base}")
+        return None
+
+    if origin in (dict, Mapping):
+        item = _compile_value(args[1], label, factory, metadata, ancestors)
+        if item is None:
+            return None
+
+        def check_mapping(value: object, path: str) -> None:
+            if not isinstance(value, Mapping) or (
+                origin is dict and not isinstance(value, dict)
+            ):
+                raise TypeError(f"{path}: expected {origin.__name__}")
+            for key, element in value.items():
+                item(element, f"{path}[{key!r}]")
+
+        return check_mapping
+
+    fixed = origin is tuple and args[-1] is not Ellipsis
+    if fixed:
+        positions = []
+        for i, arg in enumerate(args):
+            child = _compile_value(arg, f"{label}[{i}]", factory, metadata, ancestors)
+            if child is not None:
+                positions.append((i, child))
+        if not positions:
+            return None
+    else:
+        element_check = _compile_value(args[0], label, factory, metadata, ancestors)
+        if element_check is None:
+            return None
+
+    # Factory callers can supply a list for a stored tuple. The normal
+    # canonicalization step still runs after validation.
+    expected = (tuple, list) if factory and origin is tuple else origin
+
+    def check_sequence(value: object, path: str) -> None:
+        if not isinstance(value, expected) or isinstance(
+            value, (str, bytes, bytearray)
+        ):
+            raise TypeError(f"{path}: expected {origin.__name__}")
+        if fixed:
+            if len(value) != len(args):
+                raise ValueError(
+                    f"{path}: expected {len(args)} elements, got {len(value)}"
+                )
+            for i, check in positions:
+                check(value[i], f"{path}[{i}]")
+        else:
+            for i, element in enumerate(value):
+                element_check(element, f"{path}[{i}]")
+
+    return check_sequence
+
+
 def _compile_checks(
     signature: inspect.Signature, qualified: str, *, factory: bool = False
 ) -> Callable[[dict[str, object]], None] | None:
     """Compile once; factories already bind calls and need no extra wrapper."""
-    checks: list[tuple[str, _Inputs, _ScalarAnnotation, str]] = []
+    checks: list[tuple[str, str, _Check]] = []
     for param in signature.parameters.values():
-        base, metadata = _metadata(param.annotation)
-        if not metadata:
-            continue
-        if factory and base is not int and base is not float:
-            # Non-scalar factory annotations may carry unrelated metadata.
-            continue
         label = f"{qualified}.{param.name}"
+        validator = _compile_value(param.annotation, label, factory)
+        if validator is None:
+            continue
         if param.kind in (
             inspect.Parameter.VAR_POSITIONAL,
             inspect.Parameter.VAR_KEYWORD,
         ):
             raise TypeError(f"{label}: cannot validate variadic parameters")
-        if factory:
-            # Factory schemas and cache keys still accept only Python scalars.
-            inputs = _Inputs((int,) if base is int else (float, int))
-        else:
-            inputs = _input_types(base, label)
-        try:
-            compiled = _ScalarAnnotation(metadata)
-        except ValueError as error:
-            raise ValueError(
-                f"{label}: {error} in {metadata!r}. Use separate strings for units and predicates."
-            ) from error
-        if compiled.has_predicates():
-            checks.append((param.name, inputs, compiled, ", ".join(metadata)))
+        checks.append((param.name, label, validator))
 
     def check(arguments: dict[str, object]) -> None:
-        for name, inputs, compiled, description in checks:
-            if name not in arguments:
-                continue
-            value = arguments[name]
-            if isinstance(value, np.ndarray) and inputs.arrays:
-                _check_array(
-                    value, inputs.arrays, compiled, f"{qualified}.{name}", description
-                )
-                continue
-            if isinstance(value, bool) or not isinstance(value, inputs.scalars):
-                if not factory and _check_jax(
-                    value, inputs, compiled, f"{qualified}.{name}", description
-                ):
-                    continue
-                raise TypeError(
-                    f"{qualified}.{name}: unexpected input type {type(value).__name__}"
-                )
-            if not factory and isinstance(value, np.generic):
-                if value.dtype.kind not in "iuf" or value.dtype.itemsize > 8:
-                    raise TypeError(
-                        f"{qualified}.{name}: unsupported dtype {value.dtype}"
-                    )
-                value = value.item()
-            if not isinstance(value, (float, int)):
-                raise TypeError(f"{qualified}.{name}: expected a real scalar")
-            # The predicate engine uses f64. Rounding a large odd integer to
-            # an even one could otherwise make a parity check silently pass.
-            if isinstance(value, int) and abs(value) > 2**53:
-                raise ValueError(f"{qualified}.{name}: integer outside ±2**53")
-            if not compiled.accepts(value):
-                raise ValueError(
-                    f"{qualified}.{name} = {value!r}: expected {description}"
-                )
+        for name, label, validator in checks:
+            if name in arguments:
+                validator(arguments[name], label)
 
     if not checks:
         return None
@@ -282,7 +382,7 @@ def _compile_checks(
 
 
 def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
-    """Check scalar, NumPy and JAX array arguments against units and predicates in `Annotated`.
+    """Check scalar, container and array arguments using `Annotated` metadata.
 
     For example, `Annotated[float, "um", "0 < . <= 10"]` accepts finite lengths
     in micrometres. Bare numbers already use the declared unit. A leading
@@ -292,6 +392,10 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     For example, `Annotated[float | np.ndarray, "um", "> 0"]` accepts a
     positive scalar or an array of positive values. Use `npt.NDArray[np.float64]`
     instead of `np.ndarray` to require a particular array dtype.
+
+    With `Width = Annotated[float, "um", "> 0"]`, `dict[str, list[Width]]`
+    checks every width, not the keys. `Annotated[list[float], "um", "> 0"]`
+    is equivalent to `list[Width]`. Fixed tuples can mix different constraints.
 
     Declare `jax.Array` to validate concrete JAX arrays on the host. This may
     synchronize a device. Traced arguments skip value predicates; concrete
@@ -323,7 +427,7 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     @wraps(func)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         bound = signature.bind(*args, **kwargs)
-        # Array defaults may have been mutated since decoration.
+        # Containers and arrays may have been mutated since decoration.
         bound.apply_defaults()
         check(bound.arguments)
         return func(*args, **kwargs)

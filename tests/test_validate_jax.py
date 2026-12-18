@@ -71,6 +71,15 @@ def test_scalar_tracers_and_static_arguments() -> None:
         jax.jit(power)(jnp.array([1.0]))
 
 
+def test_nested_values_skip_only_traced_leaves() -> None:
+    @gf.validate
+    def total(groups: dict[str, list[Annotated[float | jax.Array, "> 0"]]]) -> object:
+        return sum(groups["input"])
+
+    with pytest.raises(ValueError, match=r"groups\['input'\]\[1\]"):
+        jax.jit(lambda x: total({"input": [x, -1.0]}))(1.0)
+
+
 def test_union_and_descriptive_only() -> None:
     @gf.validate
     def positive(x: Annotated[float | np.ndarray | jax.Array, "> 0"]) -> object:

@@ -1,4 +1,4 @@
-# Validate scalar and array parameters
+# Validate scalars, containers and arrays
 
 *Generated from [`notebooks/validate.ipynb`](https://github.com/gdsfactory/gdsfactory/blob/main/notebooks/validate.ipynb) by `just docs-gen` — every code cell runs live in your browser via WebAssembly.*
 
@@ -76,7 +76,33 @@ PositiveLength = Annotated[Length, "> 0"]
 assert Width == Annotated[float, "um", "0.2 <= . <= 0.8"]
 ```
 
-## 4. Configure a routing pass with `@gf.materializer`
+## 4. Validate a pair of widths
+
+Reuse `Width` inside a tuple to draw two parallel waveguides. The signature requires exactly two widths. For any number of widths, use `tuple[Width, ...]`. Each position can also have a different annotation, for example `tuple[PositiveLength, Width]`.
+
+```gdsf
+@gf.cell
+def strip_pair(widths: tuple[Width, Width] = (0.4, 0.5)) -> gf.Component:
+    c = gf.Component()
+    for i, width in enumerate(widths):
+        ref = c << strip_section(width=width)
+        ref.movey(i * 3.0)
+    return c
+
+
+pair = strip_pair(widths=(0.45, 0.6))
+print(pair.name)
+
+try:
+    strip_pair(widths=(0.45, 1.2))
+except ValueError as error:
+    print(error)
+    assert "widths[1]" in str(error)
+else:
+    raise AssertionError("Expected an invalid second width")
+```
+
+## 5. Configure a routing pass with `@gf.materializer`
 
 A partial pass can draw a batch of spines and return the rest for another pass. Here the batch size must be at least two **and** even. Both `.configure()` and direct placement check the configuration, not the component or the spines.
 
@@ -121,6 +147,29 @@ def strip_area(length: PositiveLength, width: Width) -> float:
 
 
 assert strip_area(10, 0.45) == 4.5
+```
+
+## Check lists and mapping values
+
+Suppose we want one total width per port group. In `dict[str, list[Width]]`, the rule applies to each width, not the group names. The error path tells us which group and which element failed.
+
+For homogeneous data, `Annotated[list[float], "um", "0.2 <= . <= 0.8"]` means the same as `list[Width]`. Use `Sequence[Width]` or `Mapping[str, Width]` from `collections.abc` to accept multiple container implementations.
+
+```gdsf
+@gf.validate
+def total_widths(widths: dict[str, list[Width]]) -> dict[str, float]:
+    return {group: sum(values) for group, values in widths.items()}
+
+
+print(total_widths({"input": [0.4], "output": [0.3, 0.5]}))
+
+try:
+    total_widths({"input": [0.4], "output": [0.3, -0.2]})
+except ValueError as error:
+    print(error)
+    assert "widths['output'][1]" in str(error)
+else:
+    raise AssertionError("Expected an invalid output width")
 ```
 
 ## Check a wavelength sweep with NumPy
