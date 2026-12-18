@@ -1,31 +1,29 @@
-//! Canonical planar regions and a builder for assembling them.
+//! Planar regions and a builder for assembling them.
 //!
-//! [`Region`] is a finished area: a deterministically ordered collection of
-//! normalized polygons whose contours are simple. Their interiors do not
+//! [`Region`] is a finished area: a collection of normalized polygons whose
+//! contours are simple. Their interiors do not
 //! overlap and no boundaries share an edge. Boundaries may touch at isolated
 //! vertices, including a hole touching its outer contour. [`RegionBuilder`] is
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
-
-use std::cmp::Ordering;
 
 use crate::geometry::boolean;
 use crate::geometry::boolean::FillRule;
 use crate::geometry::in_range;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
-/// A canonical planar area.
+/// A resolved planar area.
 ///
-/// The polygons are normalized and deterministically ordered, their contours
-/// are simple, their interiors are pairwise disjoint, and they share no
+/// The polygons are normalized, their contours are simple, their interiors are
+/// pairwise disjoint, and they share no
 /// boundary edge. A hole lies inside its outer contour, possibly touching it (or
 /// another hole) at vertices; components may also touch at vertices. An empty
 /// region is valid.
 ///
 /// [`Polygon::validate`] is stricter: it rejects every boundary contact by a
-/// hole. A canonical region component therefore need not pass that standalone
+/// hole. A region component therefore need not pass that standalone
 /// polygon validity predicate.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default)]
 pub struct Region {
     polygons: Vec<Polygon>,
 }
@@ -57,8 +55,7 @@ impl Region {
     /// Builds a region from polygon components.
     ///
     /// Every input polygon is validated first. Valid polygons may overlap or
-    /// share edges; they are unioned in a balanced fold and then put in
-    /// canonical form. Returns a validation error if an input polygon is
+    /// share edges; they are unioned in a balanced fold. Returns a validation error if an input polygon is
     /// invalid.
     pub fn new(polygons: Vec<Polygon>) -> Result<Self, ValidationError> {
         for polygon in &polygons {
@@ -78,7 +75,7 @@ impl Region {
         Ok(Self::from_shapes(union_all(normalized)))
     }
 
-    /// The canonical polygon components in their deterministic order.
+    /// The polygon components.
     pub fn components(&self) -> &[Polygon] {
         &self.polygons
     }
@@ -150,12 +147,8 @@ impl Region {
         self.point_in_region(point) != PointLocation::Outside
     }
 
-    /// Canonicalizes resolved overlay shapes.
-    fn from_shapes(mut polygons: Vec<Polygon>) -> Self {
-        for polygon in &mut polygons {
-            polygon.holes.sort_by(compare_contours);
-        }
-        polygons.sort_by(compare_polygons);
+    /// Wraps resolved overlay shapes.
+    fn from_shapes(polygons: Vec<Polygon>) -> Self {
         Self { polygons }
     }
 }
@@ -206,7 +199,7 @@ impl IntoIterator for Region {
     }
 }
 
-/// Union many polygons in balanced pairs before canonicalizing them.
+/// Union many polygons in balanced pairs before merging them.
 ///
 /// A single overlay over a large set can need much more memory than a series
 /// of small overlays over already-simple intermediates.
@@ -218,24 +211,6 @@ fn union_all(mut polygons: Vec<Polygon>) -> Vec<Polygon> {
     let left = union_all(polygons);
     let right = union_all(right);
     boolean::union(&left, &right, FillRule::NonZero)
-}
-
-fn compare_contours(a: &Contour, b: &Contour) -> Ordering {
-    a.iter()
-        .map(|point| (point.x, point.y))
-        .cmp(b.iter().map(|point| (point.x, point.y)))
-}
-
-fn compare_holes(a: &[Contour], b: &[Contour]) -> Ordering {
-    a.iter()
-        .zip(b)
-        .map(|(left, right)| compare_contours(left, right))
-        .find(|ordering| *ordering != Ordering::Equal)
-        .unwrap_or_else(|| a.len().cmp(&b.len()))
-}
-
-fn compare_polygons(a: &Polygon, b: &Polygon) -> Ordering {
-    compare_contours(&a.outer, &b.outer).then_with(|| compare_holes(&a.holes, &b.holes))
 }
 
 /// An editable accumulator for polygons that will become a [`Region`].
@@ -283,7 +258,7 @@ impl RegionBuilder {
         self.polygons.is_empty()
     }
 
-    /// Validates and merges every inserted polygon into a canonical region.
+    /// Validates and merges every inserted polygon into a `Region`.
     pub fn build(self) -> Result<Region, ValidationError> {
         Region::new(self.polygons)
     }
@@ -305,6 +280,8 @@ impl FromIterator<Polygon> for RegionBuilder {
 
 #[cfg(test)]
 mod tests {
+    use std::cmp::Ordering;
+
     use super::*;
     use crate::geometry::boolean::FillRule;
     use crate::geometry::{Scalar, SegmentRelation, COORD_MAX};
@@ -331,7 +308,38 @@ mod tests {
         assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
     }
 
-    fn assert_canonical(region: &Region) {
+    fn compare_contours(a: &Contour, b: &Contour) -> Ordering {
+        a.iter()
+            .map(|point| (point.x, point.y))
+            .cmp(b.iter().map(|point| (point.x, point.y)))
+    }
+
+    fn compare_holes(a: &[Contour], b: &[Contour]) -> Ordering {
+        a.iter()
+            .zip(b)
+            .map(|(left, right)| compare_contours(left, right))
+            .find(|ordering| *ordering != Ordering::Equal)
+            .unwrap_or_else(|| a.len().cmp(&b.len()))
+    }
+
+    fn compare_polygons(a: &Polygon, b: &Polygon) -> Ordering {
+        compare_contours(&a.outer, &b.outer).then_with(|| compare_holes(&a.holes, &b.holes))
+    }
+
+    fn assert_same_region(actual: &Region, expected: &Region) {
+        fn ordered(region: &Region) -> Vec<Polygon> {
+            let mut polygons = region.components().to_vec();
+            for polygon in &mut polygons {
+                polygon.holes.sort_by(compare_contours);
+            }
+            polygons.sort_by(compare_polygons);
+            polygons
+        }
+
+        assert_eq!(ordered(actual), ordered(expected));
+    }
+
+    fn assert_region_invariants(region: &Region) {
         for polygon in region.iter() {
             assert_eq!(polygon.normalized().as_ref(), Some(polygon));
             let outer = Polygon::from(polygon.outer.clone());
@@ -370,12 +378,6 @@ mod tests {
                     }
                 }
             }
-            let mut holes = polygon.holes.clone();
-            holes.sort_by(compare_contours);
-            assert_eq!(polygon.holes, holes);
-        }
-        for pair in region.components().windows(2) {
-            assert_eq!(compare_polygons(&pair[0], &pair[1]), Ordering::Less);
         }
         for (index, a) in region.iter().enumerate() {
             for b in &region.components()[index + 1..] {
@@ -402,13 +404,13 @@ mod tests {
     }
 
     #[test]
-    fn from_walks_canonicalizes_and_answers_queries() {
+    fn from_walks_normalizes_and_answers_queries() {
         let left = square(0, 0, 10, 10);
         let right = square(20, 0, 30, 10);
         let first = Region::from_walks(&[left.clone(), right.clone()], FillRule::NonZero).unwrap();
         let second = Region::from_walks(&[right, left], FillRule::NonZero).unwrap();
 
-        assert_eq!(first, second);
+        assert_same_region(&first, &second);
         assert_eq!(first.len(), 2);
         assert!(!first.is_empty());
         assert_eq!(
@@ -432,11 +434,11 @@ mod tests {
         assert_eq!(first.point_in_region(v(15, 5)), PointLocation::Outside);
         assert!(first.contains(v(10, 5)));
         assert!(!first.contains(v(15, 5)));
-        assert_canonical(&first);
+        assert_region_invariants(&first);
 
         let polygons = first.clone().into_polygons();
         assert_eq!(polygons.len(), 2);
-        assert_eq!(Region::try_from(polygons).unwrap(), first);
+        assert_same_region(&Region::try_from(polygons).unwrap(), &first);
         assert_eq!(first.iter().count(), 2);
         assert_eq!((&first).into_iter().count(), 2);
         assert_eq!(first.into_iter().count(), 2);
@@ -456,15 +458,15 @@ mod tests {
         assert_close(even_odd.area(), 16.0);
         assert_eq!(even_odd.point_in_region(v(3, 2)), PointLocation::Outside);
         assert_eq!(even_odd.point_in_region(v(1, 2)), PointLocation::Inside);
-        assert_canonical(&union);
-        assert_canonical(&even_odd);
+        assert_region_invariants(&union);
+        assert_region_invariants(&even_odd);
 
         let bow_tie = Contour(vec![v(0, 0), v(4, 4), v(0, 4), v(4, 0)]);
         let resolved = Region::from_walks(&[bow_tie], FillRule::EvenOdd).unwrap();
         assert_close(resolved.area(), 8.0);
         assert_eq!(resolved.point_in_region(v(2, 3)), PointLocation::Inside);
         assert_eq!(resolved.point_in_region(v(2, 1)), PointLocation::Inside);
-        assert_canonical(&resolved);
+        assert_region_invariants(&resolved);
 
         let counter_clockwise = square(0, 0, 10, 10);
         let clockwise = reversed(&counter_clockwise);
@@ -482,7 +484,7 @@ mod tests {
     }
 
     #[test]
-    fn winding_creates_holes_and_holes_are_sorted() {
+    fn winding_creates_holes() {
         let outer = square(0, 0, 20, 20);
         let first_hole = reversed(&square(2, 2, 6, 6));
         let second_hole = reversed(&square(10, 10, 16, 16));
@@ -493,22 +495,22 @@ mod tests {
         .unwrap();
         let b = Region::from_walks(&[outer, second_hole, first_hole], FillRule::NonZero).unwrap();
 
-        assert_eq!(a, b);
+        assert_same_region(&a, &b);
         assert_eq!(a.len(), 1);
         assert_eq!(a.components()[0].holes.len(), 2);
         assert_close(a.area(), 400.0 - 16.0 - 36.0);
         assert_eq!(a.point_in_region(v(12, 12)), PointLocation::Outside);
         assert_eq!(a.point_in_region(v(10, 10)), PointLocation::Boundary);
-        assert_canonical(&a);
+        assert_region_invariants(&a);
     }
 
     #[test]
-    fn new_validates_then_merges_canonically() {
+    fn new_validates_then_merges() {
         let overlapping =
             Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(2, 0, 6, 4)]).unwrap();
         assert_eq!(overlapping.len(), 1);
         assert_close(overlapping.area(), 24.0);
-        assert_canonical(&overlapping);
+        assert_region_invariants(&overlapping);
 
         let edge_touching =
             Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 0, 8, 4)]).unwrap();
@@ -519,12 +521,12 @@ mod tests {
             Region::new(vec![square_polygon(0, 0, 4, 4), square_polygon(4, 4, 8, 8)]).unwrap();
         assert_eq!(point_touching.len(), 2);
         assert_close(point_touching.area(), 32.0);
-        assert_canonical(&point_touching);
+        assert_region_invariants(&point_touching);
 
         let clockwise = Region::new(vec![Polygon::from(reversed(&square(0, 0, 4, 4)))]).unwrap();
-        assert_eq!(
-            clockwise,
-            Region::new(vec![square_polygon(0, 0, 4, 4)]).unwrap()
+        assert_same_region(
+            &clockwise,
+            &Region::new(vec![square_polygon(0, 0, 4, 4)]).unwrap(),
         );
         assert_eq!(
             clockwise.components()[0].outer.orientation(),
@@ -578,7 +580,7 @@ mod tests {
         )
         .unwrap();
         assert!(none.is_empty());
-        assert_eq!(none, short);
+        assert_same_region(&none, &short);
         assert_eq!(none.area(), 0.0);
         assert_eq!(none.point_in_region(v(0, 0)), PointLocation::Outside);
     }
@@ -595,14 +597,14 @@ mod tests {
         assert_eq!(builder.len(), 3);
         let built = builder.build().unwrap();
         let expected = Region::new(vec![a, b, c]).unwrap();
-        assert_eq!(built, expected);
+        assert_same_region(&built, &expected);
         assert_eq!(built.len(), 2);
         assert_close(built.area(), 40.0);
-        assert_canonical(&built);
+        assert_region_invariants(&built);
 
         assert!(RegionBuilder::new().build().unwrap().is_empty());
         let collected: RegionBuilder = built.components().iter().cloned().collect();
-        assert_eq!(collected.build().unwrap(), built);
+        assert_same_region(&collected.build().unwrap(), &built);
         let collected: RegionBuilder = built.components().iter().cloned().collect();
         assert_eq!(collected.len(), 2);
         assert!(RegionBuilder::new().is_empty());
@@ -640,7 +642,7 @@ mod tests {
         assert!(cover.is_valid());
 
         let region = Region::new(vec![notched, cover]).unwrap();
-        assert_canonical(&region);
+        assert_region_invariants(&region);
     }
 
     #[test]
@@ -652,7 +654,7 @@ mod tests {
         let second = Contour(vec![v(9, 9), v(9, 16), v(16, 16), v(16, 9)]);
         let holes_region =
             Region::from_walks(&[square(0, 0, 10, 10), first, second], FillRule::NonZero).unwrap();
-        assert_canonical(&touching_region);
-        assert_canonical(&holes_region);
+        assert_region_invariants(&touching_region);
+        assert_region_invariants(&holes_region);
     }
 }
