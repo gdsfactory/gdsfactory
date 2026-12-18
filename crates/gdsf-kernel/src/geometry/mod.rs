@@ -196,18 +196,43 @@ mod normalize;
 pub mod overlay;
 mod polygon;
 mod predicates;
-mod segment;
-mod validate;
 
 pub use bbox::Bbox;
 pub use contour::Contour;
-pub use edge::Edge;
-pub use polygon::{PointLocation, Polygon};
+pub use edge::{Edge, SegmentRelation};
+pub use polygon::{PointLocation, Polygon, ValidationError};
 pub use predicates::Orientation;
-pub use segment::SegmentRelation;
-pub use validate::ValidationError;
 
 pub use overlay::{difference, intersection, overlay, union, xor, FillRule, OverlayRule};
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    #[test]
+    fn scalar_width_follows_feature() {
+        assert_eq!(Scalar::BITS, if cfg!(feature = "i64") { 64 } else { 32 });
+        assert_eq!(COORD_MIN, Scalar::MIN / 2);
+        assert_eq!(COORD_MAX, Scalar::MAX / 2);
+    }
+
+    #[test]
+    fn vec2_arithmetic() {
+        let a = v(1, 2);
+        let b = v(3, 4);
+        assert_eq!(a + b, v(4, 6));
+        assert_eq!(b - a, v(2, 2));
+        assert_eq!(-a, v(-1, -2));
+        assert_eq!(a * 3, v(3, 6));
+        assert_eq!(a.dot(b), 11);
+        assert_eq!(a.cross(b), -2);
+        assert_eq!(v(3, 4).length(), 5.0);
+        assert_eq!(Vec2::from([1, 2]), a);
+        assert_eq!(Vec2::from((1, 2)), a);
+        assert_eq!(<[Scalar; 2]>::from(a), [1, 2]);
+    }
+}

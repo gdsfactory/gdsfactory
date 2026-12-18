@@ -174,3 +174,108 @@ fn core_overlay_rule(rule: OverlayRule) -> CoreOverlayRule {
         OverlayRule::Xor => CoreOverlayRule::Xor,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Scalar;
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    fn rect_contour(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Contour {
+        Contour(vec![v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)])
+    }
+
+    fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
+        Polygon::from(rect_contour(x0, y0, x1, y1))
+    }
+
+    fn total_area(polygons: &[Polygon]) -> f64 {
+        polygons.iter().map(Polygon::area).sum()
+    }
+
+    fn assert_close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn overlay_conversions_are_lossless() {
+        let polygon = Polygon::new(rect_contour(0, 0, 10, 10), vec![rect_contour(3, 3, 7, 7)]);
+        let shape = to_int_shape(&polygon);
+        assert_eq!(shape.len(), 2);
+        assert_eq!(shape[0].len(), 4);
+        assert_eq!(shape[1].len(), 4);
+        assert_eq!(from_int_shape(shape), polygon);
+    }
+
+    #[test]
+    fn boolean_operations_cover_all_rules() {
+        let left = rect(0, 0, 4, 4);
+        let right = rect(2, 0, 6, 4);
+        let subject = [left];
+        let clip = [right];
+
+        let united = union(&subject, &clip, FillRule::NonZero);
+        assert_eq!(united.len(), 1);
+        assert_close(total_area(&united), 24.0);
+        assert!(united.iter().all(Polygon::is_valid));
+        assert_eq!(united[0], united[0].normalized().unwrap());
+
+        let common = intersection(&subject, &clip, FillRule::NonZero);
+        assert_eq!(common.len(), 1);
+        assert_close(total_area(&common), 8.0);
+
+        let only_left = difference(&subject, &clip, FillRule::NonZero);
+        assert_eq!(only_left.len(), 1);
+        assert_close(total_area(&only_left), 8.0);
+
+        let exclusive = xor(&subject, &clip, FillRule::NonZero);
+        assert_eq!(exclusive.len(), 2);
+        assert_close(total_area(&exclusive), 16.0);
+
+        let same = overlay(
+            &subject,
+            &clip,
+            OverlayRule::Intersection,
+            FillRule::NonZero,
+        );
+        assert_eq!(same, common);
+
+        let none = intersection(&subject, &[rect(100, 100, 110, 110)], FillRule::NonZero);
+        assert!(none.is_empty());
+
+        let disjoint = union(
+            &[rect(0, 0, 1, 1), rect(3, 0, 4, 1)],
+            &[],
+            FillRule::NonZero,
+        );
+        assert_eq!(disjoint.len(), 2);
+        assert_close(total_area(&disjoint), 2.0);
+        assert_eq!(FillRule::default(), FillRule::NonZero);
+    }
+
+    #[test]
+    fn overlay_handles_holes_and_unnormalized_winding() {
+        let outer = Contour(vec![v(0, 0), v(0, 10), v(10, 10), v(10, 0)]);
+        let hole = rect_contour(2, 2, 6, 6);
+        let donut = Polygon::new(outer, vec![hole]);
+        assert_close(donut.area(), 84.0);
+
+        let united = union(std::slice::from_ref(&donut), &[], FillRule::NonZero);
+        assert_close(total_area(&united), 84.0);
+        assert!(united.iter().all(Polygon::is_valid));
+
+        let clipped = intersection(&[donut], &[rect(0, 0, 5, 10)], FillRule::NonZero);
+        assert_close(total_area(&clipped), 38.0);
+        assert!(clipped.iter().all(Polygon::is_valid));
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid polygon passed to overlay")]
+    fn overlay_rejects_invalid_input() {
+        let degenerate = Polygon::from(Contour(vec![v(0, 0), v(1, 0)]));
+        let _ = union(&[degenerate], &[], FillRule::NonZero);
+    }
+}

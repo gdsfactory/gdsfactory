@@ -113,3 +113,44 @@ impl FromIterator<Vec2> for Bbox {
         Self::from_points(iter)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Scalar;
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    #[test]
+    fn bbox_basics() {
+        assert!(Bbox::EMPTY.is_empty());
+        assert_eq!(Bbox::default(), Bbox::EMPTY);
+        assert_eq!(Bbox::EMPTY.width(), 0);
+        assert_eq!(Bbox::EMPTY.height(), 0);
+
+        let bounds = Bbox::from_points([v(1, -1), v(4, 2), v(-3, 5)]);
+        assert_eq!(bounds.min, v(-3, -1));
+        assert_eq!(bounds.max, v(4, 5));
+        assert_eq!(bounds.width(), 7);
+        assert_eq!(bounds.height(), 6);
+        assert!(bounds.contains(v(1, 2)));
+        assert!(bounds.contains(v(4, 5)));
+        assert!(!bounds.contains(v(5, 5)));
+        assert!(bounds.overlaps(&Bbox::from_points([v(0, 0), v(1, 1)])));
+        assert!(!bounds.overlaps(&Bbox::from_points([v(10, 10), v(11, 11)])));
+
+        let union = bounds.union(Bbox::from_points([v(0, 0), v(10, 10)]));
+        assert_eq!(union.min, v(-3, -1));
+        assert_eq!(union.max, v(10, 10));
+        let collected: Bbox = [v(0, 0), v(-1, 3)].into_iter().collect();
+        assert_eq!(collected.min, v(-1, 0));
+        assert_eq!(collected.max, v(0, 3));
+
+        let mut grown = Bbox::EMPTY;
+        grown.include(v(2, 2));
+        assert_eq!(grown.min, v(2, 2));
+        assert_eq!(grown.max, v(2, 2));
+    }
+}

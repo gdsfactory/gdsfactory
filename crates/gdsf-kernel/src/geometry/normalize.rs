@@ -105,3 +105,64 @@ fn between(a: Vec2, b: Vec2, point: Vec2) -> bool {
         && point.y >= a.y.min(b.y)
         && point.y <= a.y.max(b.y)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Scalar;
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    #[test]
+    fn normalization_produces_the_canonical_ring() {
+        let messy = Contour(vec![
+            v(0, 0),
+            v(0, 2),
+            v(0, 4),
+            v(0, 4),
+            v(2, 4),
+            v(4, 4),
+            v(4, 2),
+            v(4, 0),
+            v(2, 0),
+            v(0, 0),
+        ]);
+        let normalized = messy.normalized().unwrap();
+        assert_eq!(
+            normalized,
+            Contour(vec![v(0, 0), v(4, 0), v(4, 4), v(0, 4)])
+        );
+        assert_eq!(normalized, normalized.normalized().unwrap());
+        assert_eq!(normalized.signed_area2(), 32);
+        assert_eq!(normalized.orientation(), Orientation::CounterClockwise);
+
+        let clockwise = Contour(vec![v(0, 0), v(0, 4), v(4, 4), v(4, 0)]);
+        assert_eq!(clockwise.normalized().unwrap(), normalized);
+
+        assert_eq!(Contour(vec![v(0, 0), v(1, 0), v(2, 0)]).normalized(), None);
+        assert_eq!(Contour(vec![v(0, 0), v(1, 0)]).normalized(), None);
+        assert_eq!(Contour::default().normalized(), None);
+
+        let outer = Contour(vec![v(4, 0), v(4, 4), v(0, 4), v(0, 0)]);
+        let hole = Contour(vec![v(1, 1), v(3, 1), v(3, 3), v(1, 3)]);
+        let polygon = Polygon::new(outer, vec![hole]);
+        let normalized = polygon.normalized().unwrap();
+        assert_eq!(
+            normalized.outer,
+            Contour(vec![v(0, 0), v(4, 0), v(4, 4), v(0, 4)])
+        );
+        assert_eq!(
+            normalized.holes[0],
+            Contour(vec![v(1, 1), v(1, 3), v(3, 3), v(3, 1)])
+        );
+        assert_eq!(normalized.holes[0].orientation(), Orientation::Clockwise);
+
+        let degenerate_hole = Polygon::new(
+            normalized.outer.clone(),
+            vec![Contour(vec![v(1, 1), v(2, 2)])],
+        );
+        assert_eq!(degenerate_hole.normalized(), None);
+    }
+}

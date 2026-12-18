@@ -137,3 +137,43 @@ impl IntoIterator for Contour {
         self.0.into_iter()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Scalar;
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    fn rect_contour(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Contour {
+        Contour(vec![v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)])
+    }
+
+    fn assert_close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn contour_measures_are_exact() {
+        let square = rect_contour(0, 0, 4, 3);
+        assert_eq!(square.signed_area2(), 24);
+        assert_close(square.area(), 12.0);
+        assert_close(square.perimeter(), 14.0);
+        assert_eq!(
+            square.bounding_box(),
+            Bbox {
+                min: v(0, 0),
+                max: v(4, 3)
+            }
+        );
+
+        let clockwise = Contour(vec![v(0, 0), v(0, 3), v(4, 3), v(4, 0)]);
+        assert_eq!(clockwise.signed_area2(), -24);
+        assert_close(clockwise.area(), 12.0);
+
+        let triangle = Contour(vec![v(0, 0), v(3, 0), v(0, 4)]);
+        assert_close(triangle.perimeter(), 12.0);
+    }
+}

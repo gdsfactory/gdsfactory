@@ -123,9 +123,10 @@ exact winding-number walk. `Polygon::contains(&self, Vec2) -> bool` is true for
 
 ## Tests
 
-The unit tests in `src/geometry/tests.rs` cover the public API: exact orientation at the contract
-limits, every segment relation, normalization, validation failures, measures
-(including holes and a contract-sized rectangle), point location, conversion
-round-trips, all four Boolean rules, holes with unnormalized winding, and the
-invalid-input panic. Run both widths with `cargo test -p gdsf-kernel` and
-`cargo test -p gdsf-kernel --features i64`.
+Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
+cover exact orientation at the contract limits, every segment relation,
+normalization, validation failures, measures (including holes and a
+contract-sized rectangle), point location, conversion round-trips, all four
+Boolean rules, holes with unnormalized winding, and the invalid-input panic.
+Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
+--features i64`.
