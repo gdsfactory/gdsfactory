@@ -285,3 +285,23 @@ mod tests {
         assert_eq!(box_region.rounded_corners(4.0, 4.0, 4).area(), 400.0);
     }
 }
+
+#[cfg(test)]
+mod smooth_tests {
+    use super::*;
+
+    #[test]
+    fn smooth_stays_within_the_deviation_bound() {
+        let points = vec![
+            Vec2::new(0, 0),
+            Vec2::new(100, 0),
+            Vec2::new(100, 100),
+            Vec2::new(50, 98),
+            Vec2::new(0, 100),
+        ];
+        let region = Region::from_shapes(vec![Polygon::new(Contour(points), Vec::new())]);
+        let smoothed = region.smoothed(2.0, false);
+        assert_eq!(smoothed.area(), 10000.0);
+        assert_eq!(smoothed.count(), 1);
+    }
+}

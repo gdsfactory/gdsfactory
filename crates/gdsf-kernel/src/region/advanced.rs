@@ -219,8 +219,13 @@ impl Region {
     /// limits (0 disables a limit).
     pub fn break_polygons(&mut self, max_vertex_count: usize, max_area_ratio: f64) -> &mut Self {
         let mut output = Vec::new();
-        let mut queue: Vec<Polygon> = self.each_merged().to_vec();
-        while let Some(polygon) = queue.pop() {
+        let mut queue: Vec<(Polygon, usize)> = self
+            .each_merged()
+            .iter()
+            .cloned()
+            .map(|polygon| (polygon, 0_usize))
+            .collect();
+        while let Some((polygon, depth)) = queue.pop() {
             let vertices: usize = polygon.contours().map(Contour::len).sum();
             let bbox = polygon.bounding_box();
             let bbox_area = (bbox.width() as f64) * (bbox.height() as f64);
@@ -228,9 +233,26 @@ impl Region {
             let ratio = if area > 0.0 { bbox_area / area } else { 0.0 };
             let too_many = max_vertex_count > 0 && vertices > max_vertex_count;
             let too_big_ratio = max_area_ratio > 0.0 && ratio > max_area_ratio;
-            if !too_many && !too_big_ratio {
+            if (!too_many && !too_big_ratio) || depth >= 20 {
                 output.push(polygon);
                 continue;
+            }
+            if too_many && max_vertex_count > 0 && max_vertex_count < 4 {
+                let triangles: Vec<Polygon> = triangulate(&polygon)
+                    .into_iter()
+                    .filter_map(|triangle| {
+                        Polygon::new(Contour(triangle.to_vec()), Vec::new()).normalized()
+                    })
+                    .collect();
+                if triangles.len() > 1
+                    || triangles
+                        .first()
+                        .map(|t| polygon_area2(t.outer.points()).abs())
+                        != Some(polygon_area2(polygon.outer.points()).abs())
+                {
+                    queue.extend(triangles.into_iter().map(|triangle| (triangle, depth + 1)));
+                    continue;
+                }
             }
             let width = bbox.width();
             let height = bbox.height();
@@ -299,14 +321,13 @@ impl Region {
             if pieces.len() <= 1 {
                 output.push(polygon);
             } else {
-                queue.extend(pieces);
+                queue.extend(pieces.into_iter().map(|piece| (piece, depth + 1)));
             }
         }
         self.clear();
         for polygon in output {
             self.insert(polygon);
         }
-        self.merge();
         self
     }
 
@@ -480,4 +501,49 @@ fn in_circle(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
     let blift = bdx * bdx + bdy * bdy;
     let clift = cdx * cdx + cdy * cdy;
     alift * bc + blift * ca + clift * ab > 0.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
+        Polygon::new(
+            Contour(vec![
+                Vec2::new(x0, y0),
+                Vec2::new(x1, y0),
+                Vec2::new(x1, y1),
+                Vec2::new(x0, y1),
+            ]),
+            Vec::new(),
+        )
+    }
+
+    #[test]
+    fn decompositions_cover_the_same_area() {
+        let diamond = Polygon::new(
+            Contour(vec![
+                Vec2::new(0, 5),
+                Vec2::new(5, 0),
+                Vec2::new(10, 5),
+                Vec2::new(5, 10),
+            ]),
+            Vec::new(),
+        );
+        let region = Region::from_shapes(vec![diamond]);
+        assert_eq!(region.decompose_convex_to_region().area(), 50.0);
+        assert_eq!(region.decompose_trapezoids_to_region().area(), 50.0);
+        assert_eq!(region.delaunay().area(), 50.0);
+    }
+
+    #[test]
+    fn break_polygons_respects_limits() {
+        let mut region = Region::from_shapes(vec![rect(0, 0, 50, 50)]);
+        region.break_polygons(3, 0.0);
+        for polygon in region.each() {
+            let vertices: usize = polygon.contours().map(Contour::len).sum();
+            assert!(vertices <= 3);
+        }
+        assert_eq!(region.area(), 2500.0);
+    }
 }

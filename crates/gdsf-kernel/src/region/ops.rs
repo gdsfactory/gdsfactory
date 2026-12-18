@@ -1669,3 +1669,57 @@ mod tests {
         assert_eq!(left.area(), 24.0);
     }
 }
+
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    use crate::geometry::{Contour, Scalar};
+
+    fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
+        Polygon::new(
+            Contour(vec![
+                Vec2::new(x0, y0),
+                Vec2::new(x1, y0),
+                Vec2::new(x1, y1),
+                Vec2::new(x0, y1),
+            ]),
+            Vec::new(),
+        )
+    }
+
+    #[test]
+    fn wrap_count_merge_and_covering_rules() {
+        let raw = Region::from_raw(vec![
+            rect(0, 0, 10, 10),
+            rect(0, 0, 10, 10),
+            rect(5, 0, 15, 10),
+        ]);
+        assert_eq!(raw.merged_with(1).area(), 150.0);
+        assert_eq!(raw.merged_with(2).area(), 100.0);
+        assert_eq!(raw.merged_with(3).area(), 50.0);
+
+        let a = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        let partial = Region::from_shapes(vec![rect(2, 2, 4, 4), rect(5, 4, 15, 6)]);
+        assert_eq!(a.covering(&partial, 1, usize::MAX).count(), 0);
+        let outside = Region::from_shapes(vec![rect(2, 2, 4, 4), rect(20, 20, 22, 22)]);
+        assert_eq!(a.covering(&outside, 1, usize::MAX).count(), 1);
+    }
+
+    #[test]
+    fn matrix_transforms_and_rectangle_perimeter() {
+        let region = Region::from_shapes(vec![rect(1, 2, 4, 5)]);
+        let scaled = region.transformed_matrix2(2.0, 0.0, 0.0, 3.0);
+        assert_eq!(scaled.bounding_box().min, Vec2::new(2, 6));
+        assert_eq!(scaled.bounding_box().max, Vec2::new(8, 15));
+        let translated = region.transformed_matrix3([1.0, 0.0, 2.0, 0.0, 1.0, 3.0, 0.0, 0.0, 1.0]);
+        assert_eq!(translated.bounding_box().min, Vec2::new(3, 5));
+
+        let square = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        let clip = Bbox {
+            min: Vec2::new(0, 0),
+            max: Vec2::new(5, 10),
+        };
+        assert_eq!(square.area_in(clip), 50.0);
+        assert_eq!(square.perimeter_in(clip), 20.0);
+    }
+}
