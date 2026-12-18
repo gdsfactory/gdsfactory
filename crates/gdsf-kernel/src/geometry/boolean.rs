@@ -135,15 +135,13 @@ impl<'p> IntShapeResource<Scalar> for WalkShape<'p> {
 
 /// Converts an i_overlay shape back to a polygon without validation.
 ///
-/// The first contour becomes the outer ring and the rest become holes. The
-/// point vectors and their outer allocation are reused without copying.
-fn from_int_shape(shape: IntShape<Scalar>) -> Polygon {
-    let mut contours = Contour::wrap_vec(shape);
-    if contours.is_empty() {
-        return Polygon::default();
-    }
-    let outer = contours.remove(0);
-    Polygon::new(outer, contours)
+/// Reuse each point buffer separately: Vec2 is transparent over IntPoint,
+/// but that does not guarantee matching layouts for the two Vec types.
+fn from_int_shape(shape: IntShape<Scalar>) -> Option<Polygon> {
+    let mut contours = shape
+        .into_iter()
+        .map(|points| Contour(Vec2::wrap_vec(points)));
+    Some(Polygon::new(contours.next()?, contours.collect()))
 }
 
 /// Applies a Boolean operation to two polygon collections.
@@ -160,8 +158,19 @@ pub fn boolean(
 ) -> Vec<Polygon> {
     let subject = normalized_inputs(subject);
     let clip = normalized_inputs(clip);
-    let subject = PolygonShape(&subject);
-    let clip = PolygonShape(&clip);
+    overlay_normalized(&subject, &clip, rule, fill_rule)
+}
+
+/// Overlay normalized polygons, including resolved region components whose
+/// holes may touch another boundary at a vertex.
+pub(crate) fn overlay_normalized(
+    subject: &[Polygon],
+    clip: &[Polygon],
+    rule: BooleanRule,
+    fill_rule: FillRule,
+) -> Vec<Polygon> {
+    let subject = PolygonShape(subject);
+    let clip = PolygonShape(clip);
     let mut overlay: Overlay<Scalar> = Overlay::from_subj_and_clip_custom(
         &subject,
         &clip,
@@ -208,7 +217,7 @@ fn normalized_inputs(polygons: &[Polygon]) -> Vec<Polygon> {
 fn from_shapes(shapes: IntShapes<Scalar>) -> Vec<Polygon> {
     shapes
         .into_iter()
-        .filter_map(|shape| from_int_shape(shape).normalized())
+        .filter_map(|shape| from_int_shape(shape)?.normalized())
         .collect()
 }
 
@@ -301,9 +310,7 @@ mod tests {
         let shape: IntShape<Scalar> = vec![outer_path.to_vec(), hole_path.to_vec()];
         let outer_ptr = shape[0].as_ptr();
         let hole_ptr = shape[1].as_ptr();
-        let shape_ptr = shape.as_ptr() as usize;
-        let shape_capacity = shape.capacity();
-        let round_trip = from_int_shape(shape);
+        let round_trip = from_int_shape(shape).unwrap();
         assert_eq!(round_trip, polygon);
         assert_eq!(
             round_trip.outer.0.as_ptr() as *const IntPoint<Scalar>,
@@ -313,9 +320,8 @@ mod tests {
             round_trip.holes[0].0.as_ptr() as *const IntPoint<Scalar>,
             hole_ptr
         );
-        assert_eq!(round_trip.holes.capacity(), shape_capacity);
-        assert_eq!(round_trip.holes.as_ptr() as usize, shape_ptr);
     }
+
     #[test]
     fn boolean_operations_cover_all_rules() {
         let left = rect(0, 0, 4, 4);

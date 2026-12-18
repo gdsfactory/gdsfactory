@@ -8,7 +8,7 @@
 //! `Region`.
 
 use crate::geometry::boolean;
-use crate::geometry::boolean::FillRule;
+use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
@@ -55,14 +55,11 @@ impl Region {
     /// Builds a region from polygon components.
     ///
     /// Every input polygon is validated first. Valid polygons may overlap or
-    /// share edges; they are unioned in a balanced fold. Returns a validation error if an input polygon is
-    /// invalid.
+    /// share edges. If any edge is diagonal, all polygons are resolved in a
+    /// single overlay to avoid rounding intermediate intersections.
     pub fn new(polygons: Vec<Polygon>) -> Result<Self, ValidationError> {
         for polygon in &polygons {
             polygon.validate()?;
-        }
-        if polygons.is_empty() {
-            return Ok(Self::empty());
         }
         let normalized = polygons
             .into_iter()
@@ -147,6 +144,39 @@ impl Region {
         self.point_in_region(point) != PointLocation::Outside
     }
 
+    /// Applies a Boolean operation to two resolved regions.
+    ///
+    /// Both operands are already resolved areas, so the overlay uses the
+    /// non-zero fill rule. The returned region is normalized.
+    pub fn boolean(&self, other: &Region, rule: BooleanRule) -> Self {
+        Self::from_shapes(boolean::overlay_normalized(
+            self.components(),
+            other.components(),
+            rule,
+            FillRule::NonZero,
+        ))
+    }
+
+    /// The area covered by either region.
+    pub fn union(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Union)
+    }
+
+    /// The area covered by both regions.
+    pub fn intersection(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Intersection)
+    }
+
+    /// The area covered by this region but not by `other`.
+    pub fn difference(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Difference)
+    }
+
+    /// The area covered by exactly one of the two regions.
+    pub fn xor(&self, other: &Region) -> Self {
+        self.boolean(other, BooleanRule::Xor)
+    }
+
     /// Wraps resolved overlay shapes.
     fn from_shapes(polygons: Vec<Polygon>) -> Self {
         Self { polygons }
@@ -199,24 +229,39 @@ impl IntoIterator for Region {
     }
 }
 
-/// Union many polygons in balanced pairs before merging them.
-///
-/// A single overlay over a large set can need much more memory than a series
-/// of small overlays over already-simple intermediates.
-fn union_all(mut polygons: Vec<Polygon>) -> Vec<Polygon> {
+/// A balanced fold saves memory on dense inputs, but rounding intermediate
+/// crossings can make the result depend on insertion order. With axis-aligned
+/// edges every intermediate crossing stays on the grid.
+fn union_all(polygons: Vec<Polygon>) -> Vec<Polygon> {
+    if polygons.len() <= 1 {
+        return polygons;
+    }
+    let axis_aligned = polygons
+        .iter()
+        .flat_map(Polygon::contours)
+        .flat_map(Contour::edges)
+        .all(|e| e.start.x == e.end.x || e.start.y == e.end.y);
+    if axis_aligned {
+        union_axis_aligned(polygons)
+    } else {
+        boolean::overlay_normalized(&polygons, &[], BooleanRule::Union, FillRule::NonZero)
+    }
+}
+
+fn union_axis_aligned(mut polygons: Vec<Polygon>) -> Vec<Polygon> {
     if polygons.len() <= 1 {
         return polygons;
     }
     let right = polygons.split_off(polygons.len() / 2);
-    let left = union_all(polygons);
-    let right = union_all(right);
-    boolean::union(&left, &right, FillRule::NonZero)
+    let left = union_axis_aligned(polygons);
+    let right = union_axis_aligned(right);
+    boolean::overlay_normalized(&left, &right, BooleanRule::Union, FillRule::NonZero)
 }
 
 /// An editable accumulator for polygons that will become a [`Region`].
 ///
 /// Insertion is infallible and does not validate or merge. [`Self::build`]
-/// performs validation and one balanced union, so a sequence of inserts does
+/// performs validation and one batch union, so a sequence of inserts does
 /// not re-normalize after each one.
 #[derive(Clone, Debug, Default)]
 pub struct RegionBuilder {
@@ -403,6 +448,88 @@ mod tests {
         }
     }
 
+    fn square_region(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Region {
+        Region::from_walks(&[square(x0, y0, x1, y1)], FillRule::NonZero).unwrap()
+    }
+
+    #[test]
+    fn boolean_methods_cover_all_operations() {
+        let left = square_region(0, 0, 4, 4);
+        let right = square_region(2, 0, 6, 4);
+
+        let union = left.union(&right);
+        assert_same_region(&union, &left.boolean(&right, BooleanRule::Union));
+        assert_eq!(union.len(), 1);
+        assert_close(union.area(), 24.0);
+        assert_region_invariants(&union);
+
+        let intersection = left.intersection(&right);
+        assert_same_region(
+            &intersection,
+            &left.boolean(&right, BooleanRule::Intersection),
+        );
+        assert_eq!(intersection.len(), 1);
+        assert_close(intersection.area(), 8.0);
+        assert_region_invariants(&intersection);
+
+        let difference = left.difference(&right);
+        assert_same_region(&difference, &left.boolean(&right, BooleanRule::Difference));
+        assert_eq!(difference.len(), 1);
+        assert_close(difference.area(), 8.0);
+        assert_region_invariants(&difference);
+
+        let exclusive = left.xor(&right);
+        assert_same_region(&exclusive, &left.boolean(&right, BooleanRule::Xor));
+        assert_eq!(exclusive.len(), 2);
+        assert_close(exclusive.area(), 16.0);
+        assert_region_invariants(&exclusive);
+
+        assert_same_region(&left.union(&left), &left);
+        assert_same_region(&left.intersection(&left), &left);
+        assert!(left.difference(&left).is_empty());
+        assert!(left.xor(&left).is_empty());
+    }
+
+    #[test]
+    fn boolean_methods_handle_empty_operands_and_order_disjoint_results() {
+        let left = square_region(0, 0, 10, 10);
+        let right = square_region(20, 0, 30, 10);
+        let empty = Region::empty();
+
+        assert_same_region(&left.union(&empty), &left);
+        assert_same_region(&empty.union(&left), &left);
+        assert_same_region(&left.intersection(&empty), &empty);
+        assert_same_region(&left.difference(&empty), &left);
+        assert_same_region(&empty.difference(&left), &empty);
+        assert_same_region(&left.xor(&empty), &left);
+        assert_same_region(&empty.xor(&left), &left);
+
+        let first = left.union(&right);
+        let second = right.union(&left);
+        assert_same_region(&first, &second);
+        assert_eq!(first.len(), 2);
+        assert_region_invariants(&first);
+    }
+
+    #[test]
+    fn boolean_methods_keep_holes() {
+        let outer = square(0, 0, 20, 20);
+        let hole = reversed(&square(5, 5, 15, 15));
+        let donut = Region::from_walks(&[outer, hole], FillRule::NonZero).unwrap();
+        let window = square_region(0, 0, 10, 20);
+
+        let clipped = donut.intersection(&window);
+        assert_close(clipped.area(), 200.0 - 50.0);
+        assert_eq!(clipped.point_in_region(v(7, 10)), PointLocation::Outside);
+        assert_eq!(clipped.point_in_region(v(3, 10)), PointLocation::Inside);
+        assert_region_invariants(&clipped);
+
+        let filled =
+            donut.union(&Region::from_walks(&[square(5, 5, 15, 15)], FillRule::NonZero).unwrap());
+        assert_close(filled.area(), 400.0);
+        assert_region_invariants(&filled);
+    }
+
     #[test]
     fn from_walks_normalizes_and_answers_queries() {
         let left = square(0, 0, 10, 10);
@@ -502,6 +629,31 @@ mod tests {
         assert_eq!(a.point_in_region(v(12, 12)), PointLocation::Outside);
         assert_eq!(a.point_in_region(v(10, 10)), PointLocation::Boundary);
         assert_region_invariants(&a);
+    }
+
+    #[test]
+    fn batch_union_is_independent_of_insertion_order_at_off_grid_crossings() {
+        let a = square_polygon(0, 0, 4, 4);
+        let b = square_polygon(3, 0, 6, 4);
+        let c = Polygon::from(Contour(vec![v(1, 0), v(6, 0), v(6, 8)]));
+        // The diagonal crosses y = 4 at x = 3.5. Pairwise unions can snap
+        // this to different grid points depending on which pair merges first.
+        let expected = Region::from_walks(
+            &[a.outer.clone(), b.outer.clone(), c.outer.clone()],
+            FillRule::NonZero,
+        )
+        .unwrap();
+        for order in [
+            [&a, &b, &c],
+            [&a, &c, &b],
+            [&b, &a, &c],
+            [&b, &c, &a],
+            [&c, &a, &b],
+            [&c, &b, &a],
+        ] {
+            let builder: RegionBuilder = order.into_iter().cloned().collect();
+            assert_same_region(&builder.build().unwrap(), &expected);
+        }
     }
 
     #[test]

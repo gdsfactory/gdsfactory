@@ -39,6 +39,13 @@ impl Bbox {
 
     /// Grows the box to include `point`.
     pub fn include(&mut self, point: Vec2) {
+        if self.is_empty() {
+            *self = Self {
+                min: point,
+                max: point,
+            };
+            return;
+        }
         if point.0.x < self.min.0.x {
             self.min.0.x = point.0.x;
         }
@@ -83,7 +90,9 @@ impl Bbox {
 
     /// Whether the two boxes share at least one point.
     pub const fn overlaps(&self, other: &Self) -> bool {
-        self.min.0.x <= other.max.0.x
+        !self.is_empty()
+            && !other.is_empty()
+            && self.min.0.x <= other.max.0.x
             && other.min.0.x <= self.max.0.x
             && self.min.0.y <= other.max.0.y
             && other.min.0.y <= self.max.0.y
@@ -127,6 +136,35 @@ mod tests {
 
     fn v(x: Scalar, y: Scalar) -> Vec2 {
         Vec2::new(x, y)
+    }
+
+    #[test]
+    fn inverted_boxes_are_empty_on_either_axis() {
+        let bounds = Bbox::from_points([v(0, 0), v(5, 5)]);
+        for mut empty in [
+            Bbox {
+                min: v(2, 0),
+                max: v(1, 1),
+            },
+            Bbox {
+                min: v(0, 2),
+                max: v(1, 1),
+            },
+        ] {
+            assert!(empty.is_empty());
+            assert!(!empty.overlaps(&bounds));
+            assert!(!bounds.overlaps(&empty));
+
+            let point = v(4, 4);
+            empty.include(point);
+            assert_eq!(
+                empty,
+                Bbox {
+                    min: point,
+                    max: point
+                }
+            );
+        }
     }
 
     #[test]
