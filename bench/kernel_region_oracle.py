@@ -511,6 +511,16 @@ def check_geometry_fixtures(mismatches, known_partial):
             )
         )
 
+    # Split/andnot APIs return Python lists, matching KLayout's Region[] results.
+    split_region_kl = db.Region(db.Box(0, 0, 10, 10))
+    split_region_my = K.Region(
+        [K.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)])]
+    ).merged()
+    if not isinstance(split_region_my.split_with_area(100), list) or not isinstance(
+        split_region_my.andnot(split_region_my), list
+    ):
+        mismatches.append(("split_result_type", 0))
+
     # Per-contour rounded perimeter with a fractional diagonal hole.
     angled_donut_kl = db.Polygon([db.Point(0, 0), db.Point(61, 0), db.Point(0, 21)])
     angled_donut_kl.insert_hole([db.Point(5, 5), db.Point(14, 5), db.Point(5, 14)])

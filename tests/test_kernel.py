@@ -48,7 +48,9 @@ def test_filters_selectors_and_transforms() -> None:
     assert fractional.with_area(3, True).count() == 0
     assert fractional.with_area(4, False).count() == 0
     assert region.with_bbox_width(10, False).count() == 1
-    assert region.split_with_area(200)[0].count() == 1
+    split_yes, split_no = region.split_with_area(200)
+    assert isinstance(region.split_with_area(200), list)
+    assert split_yes.count() == 1 and split_no.count() == 1
     assert region.rectangles().count() == 2
 
     touching = kernel.Region([box(10, 0, 20, 10)])
