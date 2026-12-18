@@ -118,12 +118,13 @@ re-exported from the geometry root. The conversions to and from i_overlay's
 `IntShape` are private.
 
 `Vec2` is `#[repr(transparent)]` around `IntPoint<Scalar>` and implements
-`bytemuck::TransparentWrapper`. Input point slices are therefore borrowed
-directly without copying, and output point vectors are adopted with their
-allocations intact. Before the engine call, every polygon is validated (panic
-with the `ValidationError` message on failure) and normalized so outers are CCW
-and holes CW. Output shapes are normalized before return. `i_overlay` types do
-not appear in the public API.
+`bytemuck::TransparentWrapper`. `Contour` is also transparent over `Vec<Vec2>`,
+so i_overlay can traverse its points through an iterator without allocating a
+path vector, and returned contour vectors are adopted with their allocations
+intact. Before the engine call, every polygon is normalized so outers are CCW
+and holes CW. Callers must pass valid polygons (see `Polygon::validate`): the
+Boolean operations do not revalidate inputs. Output shapes are normalized
+before return. `i_overlay` types do not appear in the public API.
 
 ## Tests
 
@@ -131,7 +132,6 @@ Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
 cover exact orientation at the contract limits, every segment relation,
 normalization, validation failures, measures (including holes and a
 contract-sized rectangle), point location, zero-copy conversion round-trips,
-all four Boolean rules, holes with unnormalized winding, and the invalid-input
-panic.
+all four Boolean rules, and holes with unnormalized winding.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features 64bit`.

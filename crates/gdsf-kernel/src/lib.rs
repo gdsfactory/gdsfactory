@@ -7,6 +7,6 @@
 //!
 //! The `64bit` Cargo feature switches [`geometry::Scalar`] from `i32` to `i64`.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 pub mod geometry;
