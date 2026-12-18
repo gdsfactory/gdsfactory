@@ -4,10 +4,11 @@ Path: `crates/gdsf-kernel`. Library name `gdsf_kernel`.
 
 An integer geometry kernel: planar value types, exact predicates, contour
 normalization, polygon validation, area/perimeter/bounds, point-in-polygon,
-segment relations, and `i_overlay`-backed Boolean operations. It is a
+segment relations, `i_overlay`-backed Boolean operations, and canonical
+planar regions. It is a
 standalone leaf crate: no workspace crate depends on it, and its dependencies
-are `i_overlay` (9.3) and `bytemuck`. All public geometry lives in
-`gdsf_kernel::geometry`.
+are `i_overlay` (9.3) and `bytemuck`. Geometry values and operations live in
+`gdsf_kernel::geometry`; regions are a top-level `gdsf_kernel::region` module.
 
 ## Coordinate scalar and width feature
 
@@ -126,12 +127,50 @@ and holes CW. Callers must pass valid polygons (see `Polygon::validate`): the
 Boolean operations do not revalidate inputs. Output shapes are normalized
 before return. `i_overlay` types do not appear in the public API.
 
+## Regions
+
+`gdsf_kernel::region::Region` is an opaque canonical planar area backed by one
+private `Vec<Polygon>`. Its components are valid and normalized, their
+interiors are pairwise disjoint, they share no boundary edge, and point
+contact is permitted. A hole is strictly inside its outer contour. Components
+are sorted by their normalized outer contour and then their holes; each
+polygon's holes are sorted the same way. The order therefore does not depend
+on the order in which input contributions were supplied.
+
+`Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
+the boundary-walk constructor. All walks are resolved together under the
+requested fill rule using their stored winding, so overlapping walks,
+self-intersections and holes written by winding are accepted. Walks with fewer
+than three vertices contribute no area. Coordinates outside the arithmetic
+contract are rejected. The fill rule is not stored.
+
+`Region::from_polygons(Vec<Polygon>) -> Result<Region, ValidationError>`
+validates every polygon, then unions the valid inputs in a balanced fold and
+canonicalizes the result. A valid polygon may overlap another or share an
+edge. Invalid polygons are rejected with the existing `ValidationError`.
+
+`Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
+`iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
+`point_in_region` and `contains`. Point classification is boundary-first across
+all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
+a polygon or polygon vector, `Default`, `Clone`, `Debug`, and structural
+equality and hashing over the canonical components.
+
+`gdsf_kernel::region::RegionBuilder` is the editable accumulator.
+`insert(Polygon)` and `extend` are infallible and do not validate, merge or
+normalize. `build()` validates all accumulated polygons, unions them in one
+balanced fold and returns the canonical `Region`. The builder also implements
+`Extend<Polygon>` and `FromIterator<Polygon>` and has `new`, `with_capacity`,
+`len` and `is_empty`.
+
 ## Tests
 
 Each geometry module carries its own `#[cfg(test)] mod tests` unit tests. They
 cover exact orientation at the contract limits, every segment relation,
 normalization, validation failures, measures (including holes and a
 contract-sized rectangle), point location, zero-copy conversion round-trips,
-all four Boolean rules, and holes with unnormalized winding.
+all four Boolean rules, holes with unnormalized winding, region canonical
+ordering, winding-based fills, point-touching components, region queries and
+the builder.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
 --features 64bit`.

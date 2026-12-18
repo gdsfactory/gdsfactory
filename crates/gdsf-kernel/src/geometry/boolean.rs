@@ -94,6 +94,44 @@ impl<'p> IntShapeResource<Scalar> for PolygonShape<'p> {
     }
 }
 
+/// Iterates raw boundary walks in their stored winding.
+struct WalkPaths<'a> {
+    walks: &'a [Contour],
+    index: usize,
+}
+
+impl<'a> Iterator for WalkPaths<'a> {
+    type Item = &'a [IntPoint<Scalar>];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while let Some(walk) = self.walks.get(self.index) {
+            self.index += 1;
+            if walk.len() >= 3 {
+                return Some(int_points(walk));
+            }
+        }
+        None
+    }
+}
+
+/// A boundary-walk slice that i_overlay can fill without reversing its winding.
+struct WalkShape<'a>(&'a [Contour]);
+
+impl<'p> IntShapeResource<Scalar> for WalkShape<'p> {
+    type ResourceIter<'a>
+        = WalkPaths<'a>
+    where
+        Scalar: 'a,
+        Self: 'a;
+
+    fn iter_paths(&self) -> Self::ResourceIter<'_> {
+        WalkPaths {
+            walks: self.0,
+            index: 0,
+        }
+    }
+}
+
 /// Converts an i_overlay shape back to a polygon without validation.
 ///
 /// The first contour becomes the outer ring and the rest become holes. The
@@ -165,6 +203,22 @@ fn from_shapes(shapes: IntShapes<Scalar>) -> Vec<Polygon> {
         .into_iter()
         .filter_map(|shape| from_int_shape(shape).normalized())
         .collect()
+}
+
+/// Resolves arbitrary boundary walks into filled polygon shapes.
+///
+/// Unlike [`boolean`], this does not normalize the input contours first:
+/// their winding is what [`FillRule::Positive`] and [`FillRule::Negative`]
+/// classify. Walks with fewer than three vertices are ignored.
+pub(crate) fn fill_walks(walks: &[Contour], fill_rule: FillRule) -> Vec<Polygon> {
+    if walks.iter().all(|walk| walk.len() < 3) {
+        return Vec::new();
+    }
+    let subject = WalkShape(walks);
+    let empty: [Polygon; 0] = [];
+    let clip = PolygonShape(&empty);
+    let result = subject.overlay(&clip, CoreBooleanRule::Union, core_fill_rule(fill_rule));
+    from_shapes(result)
 }
 
 fn core_fill_rule(fill_rule: FillRule) -> CoreFillRule {
