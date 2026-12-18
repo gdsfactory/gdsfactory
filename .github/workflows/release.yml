@@ -251,19 +251,15 @@ jobs:
       url: https://pypi.org/project/gdsfactory/${{ needs.verify.outputs.version }}/
     permissions:
       contents: read
+      # PyPI Trusted Publishing: exchange the job's OIDC token for an upload
+      # token bound to this repository, workflow and pypi environment.
+      id-token: write
     steps:
       # Reuse the immutable artifacts tested above; never rebuild at publish.
       - *download-wheels
       - *require-six
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install twine
       - name: Publish to PyPI
-        env:
-          TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}
-          TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-        run: twine upload --non-interactive dist/*.whl
+        uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
     needs: publish-pypi
