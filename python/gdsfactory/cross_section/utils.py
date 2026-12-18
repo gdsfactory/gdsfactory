@@ -84,6 +84,16 @@ class _RegisteredCrossSections(Mapping):
         except ValueError as error:
             raise KeyError(str(error)) from error
         factory = _gdsf.factory(qualified, "xsection")
+        if factory is None and "." not in key:
+            # A public preset can be a re-export under a different name.
+            # Admit only registered factories, not arbitrary module attributes.
+            from gdsfactory.cross_section import presets
+
+            exported = vars(presets).get(key)
+            if callable(exported):
+                factory = _gdsf.factory(
+                    f"{exported.__module__}.{exported.__name__}", "xsection"
+                )
         if factory is None:
             raise KeyError(key)
         return factory
@@ -695,6 +705,25 @@ def with_width(xs: CrossSection, width: float) -> CrossSection:
         domain=xs.domain,
         simplify=list(xs.simplify) or None,
     )
+
+
+def _transition_pairs(
+    start: Sequence[tuple[tuple[int, int], float, float]],
+    end: Sequence[tuple[tuple[int, int], float, float]],
+    start_cores: Sequence[int],
+    end_cores: Sequence[int],
+) -> list[tuple[int, int]]:
+    """Pair cores in profile order and auxiliaries by layer and occurrence."""
+    # Exclude *all* cores from layer matching, even unmatched ones: a
+    # same-layer auxiliary must never be routed into a spare core.
+    pairs = list(zip(start_cores, end_cores))
+    left, right = set(start_cores), set(end_cores)
+    layers = dict.fromkeys(band[0] for i, band in enumerate(start) if i not in left)
+    for layer in layers:
+        a = (i for i, band in enumerate(start) if i not in left and band[0] == layer)
+        b = (i for i, band in enumerate(end) if i not in right and band[0] == layer)
+        pairs.extend(zip(a, b))
+    return pairs
 
 
 __all__ = [

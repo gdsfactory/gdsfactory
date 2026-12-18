@@ -1037,16 +1037,39 @@ def _apply_offsets(
 def _section_ports(
     bands: Sequence[tuple[tuple[int, int], float, float]],
     ports: dict[int, tuple[str, str, str]] | None,
+    cores: Sequence[int],
 ) -> dict[int, tuple[str, str, str]]:
     """Choose extrusion ports; explicit maps override the index convention."""
     if ports is not None:
         return ports
-    result = {}
-    n = 0
-    for i in range(len(bands)):
-        result[i] = (f"o{n + 1}", f"o{n + 2}", "optical")
-        n += 2
-    return result
+    order = [*cores, *(i for i in range(len(bands)) if i not in cores)]
+    return {
+        i: (f"o{2 * n + 1}", f"o{2 * n + 2}", "optical") for n, i in enumerate(order)
+    }
+
+
+def _core_aperture(
+    endpoint: _gdsf.CrossSection, index: int, origin: float
+) -> _gdsf.CrossSection:
+    """Express the whole face about one core's port, not the path spine."""
+    cores = endpoint.core_bands
+    if index == cores[0] and origin == 0:
+        return endpoint
+    bands = [(layer, lo - origin, hi - origin) for layer, lo, hi in endpoint.bands()]
+    # Scalar layer and width come from the first designated slot. Put the
+    # selected core there; the other cores and auxiliaries stay physical.
+    first = cores[0]
+    bands[first], bands[index] = bands[index], bands[first]
+    tolerances = dict(endpoint.simplify)
+    slots = {first: index, index: first}
+    return _gdsf.CrossSection(
+        endpoint.name,
+        bands,
+        cores,
+        endpoint.radius_min,
+        domain=endpoint.domain,
+        simplify=sorted((slots.get(i, i), t) for i, t in tolerances.items()),
+    )
 
 
 def _add_section_port(
@@ -1059,7 +1082,6 @@ def _add_section_port(
     points2: np.ndarray,
     end: int,
     angle: float,
-    mirror: bool = False,
 ) -> None:
     if not name:
         return
@@ -1067,12 +1089,17 @@ def _add_section_port(
     center = (a + b) / 2
     width = float(np.linalg.norm(a - b))
     layer, low, high = endpoint.bands()[index]
-    if (
-        index == endpoint.core_bands[0]
-        and low == -high
-        and math.isclose(width, high - low, rel_tol=0, abs_tol=1e-9)
+    if index in endpoint.core_bands and math.isclose(
+        width, high - low, rel_tol=0, abs_tol=1e-9
     ):
-        profile = endpoint
+        # Translate by whole DBU so odd bands keep both edges. For a
+        # multiband face the port origin must move by the same amount.
+        grid = _gdsf.dbu()
+        lo, hi = round(low / grid), round(high / grid)
+        origin = (lo + hi) // 2
+        if (lo + hi) % 2 and len(endpoint.bands()) > 1:
+            center = b + (a - b) * ((origin - lo) / (hi - lo))
+        profile = _core_aperture(endpoint, index, origin * grid)
     else:
         # This port is already at the swept band's own center, not the
         # profile origin. Keep the measured span, snapping it only once.
@@ -1091,7 +1118,7 @@ def _add_section_port(
         angle=angle,
         cross_section=profile,
         port_type=port_type,
-        mirror=mirror,
+        mirror=end == 0 and profile.is_asymmetric(),
     )
 
 
@@ -1128,15 +1155,19 @@ def extrude_transition(
 ]:
     """Extrude paired strips between two cross-sections, as gdsfactory9's.
 
-    Re-modeled: `simplify` and `all_angle` are not honored; ports are built
-    from each paired band's layer and width (no PDK port types).
+    Re-modeled: `simplify` and `all_angle` are not honored. Each core port
+    carries the endpoint profile relative to that port, including auxiliary
+    bands. Auxiliary ports describe only their own strip.
 
     Args:
         p: Path to extrude.
         transition: Transition or TransitionAsymmetric object describing the cross-sections and default transition types.
         all_angle: [removed: gdsfactory10 has one Component type that holds all-angle geometry; there is no ComponentAllAngle to return] if True, returns a ComponentAllAngle.
-        ports: Ports to process.
-        section_pairs: Section pairs.
+        ports: Map original input band indices to port names and type. Default
+            names count input cores first, then auxiliary bands.
+        section_pairs: Explicit pairs of original input and output band indices.
+            By default, cores pair in profile order and auxiliary bands pair by
+            layer and occurrence. Unmatched bands are skipped.
         skip_transition: Skip transition.
         hidden: Hidden.
         simplify: [review -> pending: polygon simplification tolerance can be forwarded to Rust extrusion] Simplify.
@@ -1166,11 +1197,9 @@ def extrude_transition(
     x2 = get_cross_section(transition.cross_section2)
     s1, s2 = x1.bands(), x2.bands()
     if section_pairs is None:
-        pairs = [(0, 0)]
-        for layer in dict.fromkeys(s[0] for s in s1[1:]):
-            a = [i for i, s in enumerate(s1) if i and s[0] == layer]
-            b = [j for j, s in enumerate(s2) if j and s[0] == layer]
-            pairs.extend(zip(a, b))
+        from gdsfactory.cross_section.utils import _transition_pairs
+
+        pairs = _transition_pairs(s1, s2, x1.core_bands, x2.core_bands)
     else:
         pairs = list(section_pairs)
     if isinstance(transition, TransitionAsymmetric):
@@ -1196,7 +1225,7 @@ def extrude_transition(
             "parabolic": _parabolic_transition,
         }[kind](a, b)(t)
 
-    selected_ports = _section_ports(s1, ports)
+    selected_ports = _section_ports(s1, ports, x1.core_bands)
     c = Component()
     c.name = (
         "transition_"
@@ -1241,7 +1270,6 @@ def extrude_transition(
                 points2,
                 0,
                 (p.start_angle + 180) % 360,
-                mirror=x1.is_asymmetric(),
             )
             _add_section_port(
                 c,

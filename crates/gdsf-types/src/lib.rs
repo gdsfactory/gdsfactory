@@ -41,6 +41,7 @@ pub mod routing_graph;
 pub use junction::Cardinal;
 pub mod schematic;
 pub mod schematic_layout;
+pub mod select;
 mod setting;
 pub mod simplify;
 pub mod stroke;

@@ -24,6 +24,10 @@ DEFAULT = Path(__file__).resolve().parent.parent / "python" / "gdsfactory" / "_g
 # The generated signature (with `Incomplete`) and its NumPy-typed replacement.
 REWRITES = [
     (
+        "    def first_invalid(self, /, values: Incomplete) -> int | None: ...",
+        "    def first_invalid(self, /, values: npt.NDArray[np.float64]) -> int | None: ...",
+    ),
+    (
         "    def add_path(self, /, layer: tuple[int, int] | int | str | LayerValue, width: float, points: Incomplete) -> None: ...",
         "    def add_path(self, /, layer: tuple[int, int] | int | str | LayerValue, width: float, points: npt.ArrayLike) -> None: ...",
     ),
@@ -64,7 +68,7 @@ def component_methods(stub: str) -> str:
     Keep Rust signatures for existing methods. Only the added descriptors
     need Python signatures: maturin never sees those assignments.
     """
-    module = ast.parse(DEFAULT.with_name("_component.py").read_text())
+    module = ast.parse(DEFAULT.with_name("_component.py").read_text(encoding="utf-8"))
     functions = {f.name: f for f in module.body if isinstance(f, ast.FunctionDef)}
     component = next(
         c
@@ -135,7 +139,7 @@ def patch(stub: str) -> str:
 
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
-    path.write_text(patch(path.read_text()))
+    path.write_text(patch(path.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 if __name__ == "__main__":

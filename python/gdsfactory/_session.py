@@ -17,7 +17,10 @@ import os
 import sys
 import tempfile
 import typing
-from collections.abc import Callable, Iterator
+
+if typing.TYPE_CHECKING:
+    from gdsfactory.pdk import Technology
+from collections.abc import Callable, Generator
 
 from gdsfactory import _gdsf
 from gdsfactory._fingerprints import _fingerprint, _local
@@ -62,21 +65,6 @@ if _PROJECT_ROOT is not None:
 #: explicitly targets another library.
 _PINNED_STORE: str | None = None
 _ACTIVE_LIBRARY: str | None = None
-
-
-def _install_declared_dbu(root: str | None) -> None:
-    """Install the grid `root`'s `pyproject.toml` declares.
-
-    Read **before any cell is built**, because a PDK reads `gf.kcl.dbu` while it
-    is imported to size geometry. Only the declaration installs it; the public
-    views are read-only, and an open store's recorded units still win (a
-    conflict is reported when `Session` opens).
-
-    """
-    _gdsf.set_grid(_gdsf.project_dbu(root) if root is not None else 0.001)
-
-
-_install_declared_dbu(_gdsf.pyproject_root(os.path.join(os.getcwd(), "__init__.py")))
 
 
 # A failed call has no artifact key, but its factory revision is still an input.
@@ -265,20 +253,30 @@ def open_store(path: str) -> None:
     same path again **reuses** the open store, so its replication journal
     survives; the web owner is read by the host page after a realize.
     """
+    _open_store(path)
+
+
+def _open_store(path: str, dbu: float | None = None) -> None:
     global _STORE_PATH, _PROJECT_ROOT, _PINNED_STORE, _ACTIVE_LIBRARY
     path = os.path.realpath(path)
     current = _gdsf.current_session()
     _PINNED_STORE = path
     _ACTIVE_LIBRARY = _library_id_from_store_path(path)
-    if current is not None and os.path.abspath(current.path) == path:
+    if (
+        current is not None
+        and os.path.abspath(current.path) == path
+        and (dbu is None or dbu == current.dbu)
+    ):
         return
     del current
     # Registrations still pending belong to the store being left; the new store registers every declaration when it opens.
     _flush()
     _STORE_PATH = path
     _PROJECT_ROOT = _project_root_of(path)
-    _install_declared_dbu(_PROJECT_ROOT)
-    _gdsf.open_pooled_session(path, _PROJECT_ROOT, replace=True)
+    from gdsfactory._context import _declared_contexts
+
+    _declared_contexts.cache_clear()
+    _gdsf.open_pooled_session(path, _PROJECT_ROOT, replace=True, dbu=dbu)
 
 
 def _library_id_from_store_path(path: str) -> str | None:
@@ -294,6 +292,35 @@ def _library_id_from_store_path(path: str) -> str | None:
     return None
 
 
+def _bind_build_store(owner: str, root: str | None, *, force: bool) -> None:
+    """Route only this build. Explicit destinations stay process-wide."""
+    current = _gdsf.current_session()
+    dbu = _gdsf.dbu()
+    if _PINNED_STORE is not None and not force:
+        if current is None or current.dbu != dbu:
+            raise ValueError("technology grid conflicts with the pinned store")
+        return
+    if root:
+        target = _gdsf.library_store_dir(root, owner)
+    elif owner == "gdsfactory":
+        target = _default_store_path()
+    else:
+        # A notebook outside a project still needs independent owner stores.
+        target = _gdsf.library_store_dir(tempfile.gettempdir(), owner)
+    if current is not None and (
+        current.path == target
+        or os.path.realpath(current.path) == os.path.realpath(target)
+    ):
+        if current.dbu != dbu:
+            raise ValueError("technology grid conflicts with an open store")
+        return
+    # Retain a first neutral session for loose geometry, as for an implicit
+    # open. A non-neutral build never changes another thread's default.
+    _gdsf.open_pooled_session(
+        target, root, dbu=dbu, scoped=current is not None or owner != "gdsfactory"
+    )
+
+
 def _activate_library_store(
     library_id: str, project_root: str | None = None, *, force: bool = False
 ) -> tuple[Session | None, str | None, str | None, str | None] | None:
@@ -305,6 +332,8 @@ def _activate_library_store(
     """
     global _STORE_PATH, _PROJECT_ROOT, _ACTIVE_LIBRARY
     if _PINNED_STORE is not None and not force:
+        if _require_session().dbu != _gdsf.dbu():
+            raise ValueError("technology grid conflicts with the pinned store")
         return None
     root = (
         project_root
@@ -322,11 +351,10 @@ def _activate_library_store(
         and _ACTIVE_LIBRARY == library_id
     ):
         return prev_state
+    _gdsf.open_pooled_session(target, root, dbu=_gdsf.dbu())
     _STORE_PATH = target
     _PROJECT_ROOT = root
     _ACTIVE_LIBRARY = library_id
-    _install_declared_dbu(root)
-    _gdsf.open_pooled_session(target, root)
     return prev_state
 
 
@@ -338,11 +366,16 @@ def _restore_library_store(
     if token is None:
         return
     prev_session, prev_store_path, prev_project_root, prev_active_library = token
+    if prev_session is None and _ACTIVE_LIBRARY == "gdsfactory":
+        # Keep the neutral session available to loose geometry operations.
+        return
     _STORE_PATH = prev_store_path
     _PROJECT_ROOT = prev_project_root
     _ACTIVE_LIBRARY = prev_active_library
     if prev_session is not None:
         _gdsf.set_current_session(prev_session, prev_project_root)
+    else:
+        _gdsf.clear_current_session()
 
 
 def _flush() -> None:
@@ -354,34 +387,46 @@ atexit.register(_flush)
 
 
 @contextlib.contextmanager
-def build(*, library: str | None = None, _switch_store: bool = True) -> Iterator[None]:
+def build(
+    *, tech: Technology | None = None, library: str | None = None
+) -> Generator[None]:
     """Build everything called inside the block as **one** build: what it stages is published in a single write transaction when the
     block ends, also when it raises.
 
-    Passing `library` pins the build's tech context and target library store for
-    the duration of the block:
+    Pass a technology value, or a qualified library ID at a serialization
+    boundary. A nested build inherits the outer selection.
 
-        with gdsfactory.build(library="ph18dab"):
-            for factory in library:
-                factory()
+        with gdsfactory.build(tech=blue):
+            component = draw_chip()
     """
-    from gdsfactory._context import enter_library, leave
+    from gdsfactory._context import current_module
 
-    ctx_token = (
-        enter_library(library, switch_store=_switch_store)
-        if library is not None
-        else None
-    )
-    session = _store()
-    session.enter()
-    try:
+    with _build_scope(current_module(), tech=tech, library=library):
         yield
-    finally:
+
+
+@contextlib.contextmanager
+def _build_scope(
+    module: str | None,
+    *,
+    tech: Technology | None = None,
+    library: str | None = None,
+    destination: str | None = None,
+) -> Generator[None]:
+    from gdsfactory._context import enter, leave
+
+    token = enter(module, tech=tech, library=library, switch_store=destination is None)
+    try:
+        if destination is not None:
+            _open_store(destination, dbu=_gdsf.dbu())
+        session = _store()
+        session.enter()
         try:
-            session.exit()
+            yield
         finally:
-            if ctx_token is not None:
-                leave(ctx_token)
+            session.exit()
+    finally:
+        leave(token)
 
 
 def _require_session() -> Session:
@@ -400,6 +445,9 @@ def revision() -> int:
 def _store_path() -> str:
     """The store the process uses: the open one, else the default, resolved once."""
     global _STORE_PATH
+    current = _gdsf.current_session()
+    if current is not None:
+        return current.path
     if _STORE_PATH is None:
         _STORE_PATH = _default_store_path()
     return _STORE_PATH

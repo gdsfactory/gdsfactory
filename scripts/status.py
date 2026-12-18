@@ -133,7 +133,7 @@ def divergence_pages(exclude: Set[str] = frozenset()) -> list[tuple[str, str]]:
     for path in sorted(folder.glob("*.md")):
         if path.name in skip:
             continue
-        title = path.read_text().splitlines()[0].lstrip("# ").strip()
+        title = path.read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
         pages.append((title, path.name))
     return pages
 
@@ -168,7 +168,7 @@ def load_records(folder: Path) -> list[dict]:
         if path.name == "latest.json":
             continue
         try:
-            record = json.loads(path.read_text())
+            record = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
         if "scenarios" in record:
@@ -287,10 +287,12 @@ def render(records_dir: Path, today: datetime.date) -> str:
     then_rev = week_ago_rev()
     week_ago = datetime.datetime.combine(today - WEEK, datetime.time.max)
 
-    mirror_now = mirror_counts((ROOT / "mirror.toml").read_text())
+    mirror_now = mirror_counts((ROOT / "mirror.toml").read_text(encoding="utf-8"))
     mirror_then = mirror_counts(git_show(then_rev, "mirror.toml"))
 
-    cells_now = cell_divergences((ROOT / "divergences.toml").read_text())
+    cells_now = cell_divergences(
+        (ROOT / "divergences.toml").read_text(encoding="utf-8")
+    )
     cells_then = cell_divergences(git_show(then_rev, "divergences.toml"))
     cell_pages = {
         f"{entry['page']}.md" for entry in cells_now.values() if entry.get("page")
@@ -302,7 +304,7 @@ def render(records_dir: Path, today: datetime.date) -> str:
     previous = record_at(records, week_ago)
     built = builds(latest)
 
-    runs = ledger_runs((ROOT / "ported/tests/LEDGER.md").read_text())
+    runs = ledger_runs((ROOT / "ported/tests/LEDGER.md").read_text(encoding="utf-8"))
     run_now = runs[0] if runs else None
     run_then = run_at(runs, today - WEEK)
 

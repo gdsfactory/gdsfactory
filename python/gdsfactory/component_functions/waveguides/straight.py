@@ -16,7 +16,9 @@ def _at_width(spec: gf.cross_section.CrossSectionSpec, width: float) -> gf.Cross
         raise ValueError(f"width must be positive, got {width}")
     name = spec.get("cross_section") if isinstance(spec, dict) else spec
     if isinstance(name, str):
-        factory = gf.get_active_pdk().cross_section_factory(name)
+        from gdsfactory.pdk import cross_section_factory
+
+        factory = cross_section_factory(name)
         if factory is not None and "width" in inspect.signature(factory).parameters:
             # Pass width before realization: cladding can depend on it.
             return gf.get_cross_section(spec, width=width)

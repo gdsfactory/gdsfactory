@@ -178,7 +178,7 @@ def grating_coupler_elliptical_te(
     spiked: bool = True,
     cross_section: gf.cross_section.CrossSectionSpec = "strip",
 ) -> gf.Component:
-    """`grating_coupler_elliptical` for TE (its defaults).
+    """`grating_coupler_elliptical` for TE, its defaults (gdsfactory9's alias).
 
     Args:
         polarization: te or tm.
@@ -207,6 +207,12 @@ def grating_coupler_elliptical_te(
                    layer_slab |
             o1  ______________|
     ```
+
+    Notes:
+        gdsfactory9 makes this name the same object as
+        `grating_coupler_elliptical`. Here it is its own cell, so the
+        factory scan and the name lookup still find it: it draws what
+        `grating_coupler_elliptical` draws, under its own cell name.
     """
     cross_section = gf.get_cross_section(cross_section)
     return _elliptical(

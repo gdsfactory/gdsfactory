@@ -22,6 +22,10 @@ pub fn project_python(root: &Path) -> Command {
         command
     };
     command.current_dir(root);
+    // Without UTF-8 mode, Windows selects the locale code page (cp1252) when
+    // stdout is a pipe, corrupting `µm` and raising on characters such as `→`.
+    command.env("PYTHONUTF8", "1");
+    command.env("PYTHONIOENCODING", "utf-8");
     crate::process::hide_console(&mut command);
     command
 }
@@ -39,4 +43,29 @@ pub fn venv_python(venv: &Path) -> Option<PathBuf> {
         .iter()
         .map(|name| venv.join(name))
         .find(|path| path.exists())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::project_python;
+    use std::path::Path;
+
+    #[test]
+    fn project_python_uses_utf8_for_piped_output() {
+        let command = project_python(Path::new("missing-gdsf-project"));
+        let env: std::collections::BTreeMap<_, _> = command
+            .get_envs()
+            .filter_map(|(name, value)| {
+                Some((
+                    name.to_string_lossy().into_owned(),
+                    value?.to_string_lossy().into_owned(),
+                ))
+            })
+            .collect();
+        assert_eq!(env.get("PYTHONUTF8").map(String::as_str), Some("1"));
+        assert_eq!(
+            env.get("PYTHONIOENCODING").map(String::as_str),
+            Some("utf-8")
+        );
+    }
 }

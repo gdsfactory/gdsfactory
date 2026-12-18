@@ -112,7 +112,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 0
-    base = json.loads(base_path.read_text())
+    base = json.loads(base_path.read_text(encoding="utf-8"))
 
     warned = False
     for head_file in args.head:
@@ -120,7 +120,9 @@ def main() -> int:
         if not path.exists():
             print(f"bench-gate: {path} does not exist", file=sys.stderr)
             continue
-        lines, row_warned = compare(base, json.loads(path.read_text()), args.threshold)
+        lines, row_warned = compare(
+            base, json.loads(path.read_text(encoding="utf-8")), args.threshold
+        )
         warned = warned or row_warned
         print("\n".join(lines))
         print()

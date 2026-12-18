@@ -51,9 +51,14 @@ impl Bbox {
     /// Grows the box to include a floating-point point, rounding the box
     /// outward so it always contains the point.
     pub fn include_f(&mut self, point: [f64; 2]) {
-        for (axis, &value) in point.iter().enumerate() {
-            let low = value.floor() as i32;
-            let high = value.ceil() as i32;
+        self.include_range_f(point, point);
+    }
+
+    /// Grows the box to include both extremes, rounding outward only once.
+    pub(crate) fn include_range_f(&mut self, min: [f64; 2], max: [f64; 2]) {
+        for axis in 0..2 {
+            let low = min[axis].floor() as i32;
+            let high = max[axis].ceil() as i32;
             if low < self.min[axis] {
                 self.min[axis] = low;
             }

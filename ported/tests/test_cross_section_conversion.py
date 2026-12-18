@@ -473,7 +473,7 @@ def test_dynamic_taper_can_end_at_zero_with_output_port() -> None:
 
 
 def _roundtrip_presets(directory: Path, reverse: bool = False) -> None:
-    gf.gpdk.PDK.activate()
+
     factories = dict(gf.cross_section.cross_sections)
     factories.update(
         symmetric_bbox=partial(
@@ -608,7 +608,6 @@ def test_process_profiles_are_initialized_before_use(setup: str) -> None:
             sys.executable,
             "-c",
             "import gdsfactory as gf; import test_path; "
-            "gf.gpdk.PDK.activate(); "
             f"{setup}; "
             "gf.c.straight(); gf.c.straight_heater_metal(); "
             "assert gf.get_cross_section('strip').radius == 10; "

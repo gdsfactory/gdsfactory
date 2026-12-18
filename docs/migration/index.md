@@ -42,14 +42,14 @@ hand-written.
 
 *Generated from [`mirror.toml`](https://github.com/gdsfactory/gdsfactory/blob/main/mirror.toml) by `just docs-gen`; do not edit by hand.*
 
-**1628 names.** **1358 fully ported**, 155 semi-ported, 0 pending, 12 review, **16 removed with an alternative**, **87 removed**.
+**1628 names.** **1353 fully ported**, 155 semi-ported, 0 pending, 12 review, **21 removed with an alternative**, **87 removed**.
 
 | status | names | |
 | --- | ---: | --- |
-| Fully ported | 1358 | implemented, every gdsfactory9 argument accepted under its own name |
+| Fully ported | 1353 | implemented, every gdsfactory9 argument accepted under its own name |
 | Semi-ported | 155 | implemented, with some gdsfactory9 arguments dropped or renamed — [see the list](partial.md) |
 | Review | 12 | a live `@stub` waiting on a maintainer's decision |
-| Removed with an alternative | 16 | not carried, a replacement named — [see the list](removed-with-alternatives.md) |
+| Removed with an alternative | 21 | not carried, a replacement named — [see the list](removed-with-alternatives.md) |
 | Removed | 87 | not carried, no replacement — [see the list](removed.md) |
 
 <!-- gen:ledger-counts:end -->
@@ -79,7 +79,7 @@ hand-written.
 ## At a glance
 
 - **Implemented** — the great majority of the surface, including `Component`,
-  `Port`, `Path`, `CrossSection`, `Pdk`, the packing/grid helpers and the
+  `Port`, `Path`, `CrossSection`, `Technology`, the packing/grid helpers and the
   routers.
 - **Dropped arguments** — concentrated in the routers (`route_bundle`,
   `route_single`), the port selectors, `import_gds`, `get_netlist`, `pack`,

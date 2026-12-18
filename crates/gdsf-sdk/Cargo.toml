@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 gdsf-db = { path = "../gdsf-db" }
 gdsf-qr = { path = "../gdsf-qr" }
+gdsf-units = { path = "../gdsf-units" }
 gdsf-fonts = { path = "../gdsf-fonts" }
 gdsf-scan = { path = "../gdsf-scan" }
 gdsf-project = { path = "../gdsf-project" }

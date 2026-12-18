@@ -308,10 +308,16 @@ def via_stack(
 def via_stack_m1_m3(
     size: tuple[float, float] = (11.0, 11.0), *, compass: gt.ComponentSpecOrComponent
 ) -> gf.Component:
-    """`via_stack` (M1, M2, MTOP).
+    """`via_stack_m1_mtop` (gdsfactory9's alias).
 
     Args:
         size: size in x and y.
+
+    Notes:
+        gdsfactory9 makes this name the same object as `via_stack_m1_mtop`. Here
+        it is its own cell, so the factory scan and the name lookup
+        still find it: it draws what `via_stack_m1_mtop` draws, under its own cell
+        name.
     """
     size_x, size_y = size
     return _stack(
@@ -403,10 +409,16 @@ def via_stack_heater_mtop(
 def via_stack_heater_m3(
     size: tuple[float, float] = (11.0, 11.0), *, compass: gt.ComponentSpecOrComponent
 ) -> gf.Component:
-    """`via_stack_heater_mtop`.
+    """`via_stack_heater_mtop` (gdsfactory9's alias).
 
     Args:
         size: size in x and y.
+
+    Notes:
+        gdsfactory9 makes this name the same object as `via_stack_heater_mtop`.
+        Here it is its own cell, so the factory scan and the name
+        lookup still find it: it draws what `via_stack_heater_mtop` draws, under
+        its own cell name.
     """
     size_x, size_y = size
     return _stack(

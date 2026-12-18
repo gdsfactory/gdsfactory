@@ -59,11 +59,6 @@ kind = "rounding"
 checks = ["gds"]
 reason = "rounding-scale XOR sliver"
 
-[cells.crossing_linear_taper]
-kind = "rounding"
-checks = ["gds"]
-reason = "rounding-scale XOR sliver"
-
 [cells.cutback_2x2]
 kind = "model"
 checks = ["gds", "parity"]

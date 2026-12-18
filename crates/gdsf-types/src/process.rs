@@ -30,17 +30,23 @@ pub enum ProcessKind {
     Materials,
     /// The routing strategies.
     RoutingStrategies,
+    /// Database grid, connectivity and named port/transition implementations.
+    Policy,
+    /// Project material cards (distinct from wavelength-dependent indices).
+    MaterialLibrary,
 }
 
 impl ProcessKind {
     /// Every kind, in a stable order.
-    pub const ALL: [ProcessKind; 6] = [
+    pub const ALL: [ProcessKind; 8] = [
         ProcessKind::LayerMap,
         ProcessKind::LayerStack,
         ProcessKind::LayerViews,
         ProcessKind::Constants,
         ProcessKind::Materials,
         ProcessKind::RoutingStrategies,
+        ProcessKind::Policy,
+        ProcessKind::MaterialLibrary,
     ];
 
     /// The kind's stable name, as the store's key and the interchange use it.
@@ -53,6 +59,8 @@ impl ProcessKind {
             ProcessKind::Constants => "constants",
             ProcessKind::Materials => "materials",
             ProcessKind::RoutingStrategies => "routing_strategies",
+            ProcessKind::Policy => "policy",
+            ProcessKind::MaterialLibrary => "material_library",
         }
     }
 
@@ -74,6 +82,8 @@ impl ProcessKind {
             ProcessKind::Constants => 3,
             ProcessKind::Materials => 4,
             ProcessKind::RoutingStrategies => 5,
+            ProcessKind::Policy => 6,
+            ProcessKind::MaterialLibrary => 7,
         }
     }
 }

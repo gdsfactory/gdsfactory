@@ -447,6 +447,7 @@ def test_compose_circuit_builds_in_the_placing_projects_context(
     (package / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('layered', WG=(1, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (package / "cells.py").write_text(
         "import gdsfactory\n"
@@ -547,6 +548,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
     (library / "libpkg" / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('libproj', WG=(2, 0))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (library / "libpkg" / "cells.py").write_text(
         "import gdsfactory\n"
@@ -568,6 +570,7 @@ def test_from_yaml_instance_inherits_the_enclosing_projects_context(
     (host / "hostpkg" / "tech.py").write_text(
         "from gdsfactory.technology import LayerMap\n"
         "LAYERS = LayerMap('hostproj', WG=(9, 9))\n"
+        "from gdsfactory import Technology\nTECH = Technology(layers=LAYERS)\n"
     )
     (host / "hostpkg" / "cells.py").write_text(
         "import gdsfactory\n"
@@ -3540,6 +3543,61 @@ def test_a_refresh_forgets_the_project_when_its_code_changed() -> None:
             sys.modules.pop(name, None)
 
 
+def test_windows_path_case_differences_do_not_hide_project_code() -> None:
+    """Windows compares paths case-insensitively: a lowercase root still
+    refreshes the project and recognizes gdsfactory/library frames."""
+    if os.name != "nt":
+        return
+    import importlib
+    import sys
+
+    from gdsfactory import _context, _fingerprints
+
+    root = tempfile.mkdtemp(prefix="fresh-case-")
+    with open(os.path.join(root, "pyproject.toml"), "w") as handle:
+        handle.write('[project]\nname = "fresh-case"\nversion = "0.0.0"\n')
+    with open(os.path.join(root, "case_module.py"), "w") as handle:
+        handle.write(
+            "import gdsfactory\n\n"
+            "@gdsfactory.cell\n"
+            "def cell(n=1):\n"
+            "    c = gdsfactory.Component('case')\n"
+            "    c.add_rectangle((1, 0), 0, 0, n, 1)\n"
+            "    return c\n"
+        )
+    gf.open_store(os.path.join(root, "case.gdsf"))
+    sys.path.insert(0, root)
+    try:
+        importlib.import_module("case_module")
+        lower = root.lower()
+        snapshot = _fingerprints._snapshot(os.path.join(lower, "case_module.py"))
+        assert snapshot is not None
+        assert all(runs for _, _, runs in snapshot[1]), snapshot
+        assert not gf._refresh_project(lower), "nothing changed yet"
+        time.sleep(0.02)
+        with open(os.path.join(root, "case_module.py"), "w") as handle:
+            handle.write(
+                "import gdsfactory\n\n"
+                "@gdsfactory.cell\n"
+                "def cell(n=1):\n"
+                "    c = gdsfactory.Component('case')\n"
+                "    c.add_rectangle((1, 0), 0, 0, n, 2)\n"
+                "    return c\n"
+            )
+        assert gf._refresh_project(lower)
+        assert "case_module" not in sys.modules
+        assert _context._is_gdsf(os.path.join(_context._GDSF_DIR, "context.py").lower())
+        assert _context._is_dependency(
+            os.path.join(os.path.abspath(sys.base_prefix), "Lib", "os.py").lower()
+        )
+        assert not _fingerprints._in_project(
+            root, os.path.join(root, "Target", "module.py")
+        )
+    finally:
+        sys.path.remove(root)
+        sys.modules.pop("case_module", None)
+
+
 def test_cleanup_refuses_while_a_build_runs() -> None:
     """A build holds the store's shared lock until it has published, so a
     cleanup cannot remove what it consumed."""
@@ -5191,7 +5249,7 @@ def test_get_component_resolves_a_recorded_cell_reference() -> None:
         length(gf.get_component(reference, settings={"length": 4.0}, length=3.0)) == 4.0
     )
     # the PDK's own resolver accepts it too
-    assert length(gf.pdk.Pdk().get_component(reference, length=5.0)) == 5.0
+    assert length(gf.pdk.get_component(reference, length=5.0)) == 5.0
 
     # an anonymous, content-addressed cell is its parameters: the store holds
     # it, and an override is a `ValueError` rather than a silent drop

@@ -1,6 +1,11 @@
 # `gdsf-sdk` crate
 
-Path: `crates/gdsf-sdk`. A library crate.
+A session with no explicit context uses the store’s selected process for native lookups. Explicit builds supply their own context; the selected pointer is not a mutable input to an ongoing build.
+
+Path: `crates/gdsf-sdk`. A library crate. `python::project_python` starts the
+project interpreter in the project root with UTF-8 mode (`PYTHONUTF8=1` and
+`PYTHONIOENCODING=utf-8`), so piped Windows Python output is UTF-8 rather than
+the locale code page.
 
 The user-facing SDK: an ergonomic, session-style API over the store so callers
 never touch the substrate.
@@ -15,10 +20,11 @@ Python SDK, and `gdsf-python` binds it alone.
 - `gdsf-scan`, `gdsf-project` — Python-source scanning and project scanning.
 - `gdsf-scene`, `gdsf-render` — the retained layout scene and headless PNG.
 - `gdsf-schematic-adapters`, `gdsf-picyml` — `.pic.yml` / kfnetlist lowering.
+- `gdsf-units` — scalar unit conversion and annotation predicates.
 - `gdsf-qr`, `gdsf-fonts` and `thiserror`.
 
 It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`,
-`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_qr` and
+`gdsf_render`, `gdsf_schematic_adapters`, `gdsf_picyml`, `gdsf_units`, `gdsf_qr` and
 `gdsf_fonts`, plus `Element`, `ElementKind`, `Port`, `SpatialIndex`, and
 `StoredCell`.
 
@@ -76,7 +82,9 @@ It re-exports `gdsf_db`, `gdsf_types`, `gdsf_scan`, `gdsf_project`, `gdsf_scene`
   `Current { revisions, fallback_to_latest, schemas }` (`schemas`: declarations
   the caller holds, consulted before the store's revision rows when a
   fingerprint matches, so a declaration not yet written still canonicalizes
-  its calls): `Current::declared(revisions)` is
+  its calls; `revisions` and `schemas` are shared behind `Arc`, so cloning
+  `Current` for a per-call session copies handles and a mutation copies through
+  `Arc::make_mut` only while another holder exists): `Current::declared(revisions)` is
   exactly what a Python process declared (a factory it does not name resolves
   to no revision, so an artifact with that input is not current);
   `Current::over_latest(revisions)` is what a scan saw, over every other
@@ -273,8 +281,10 @@ units.
   pitches, named by the element; `connect_instance` with such a name moves
   the array until that element meets the target and records the element name
   in the connect, so the terminal is the schematic's `inst<ia.ib>,port`.
+  `remembered_child(name)` shares the parent's in-memory hierarchy and
+  grid so the child can still resolve its own descendants.
   `reference_component(id)` returns a **new** component holding only that
-  reference (its element, placement and the component's remembered children),
+  reference (its element, placement, parent grid and remembered children),
   which is what `Instance.to_component` flattens. `remove_instance(id)`, and
   `absorb`, **tombstone** the reference: its `Placed` slot stays (marked
   `removed`) so every later `Instance` handle keeps its index, and
@@ -492,18 +502,31 @@ Every op reads a component's geometry as its `Boundary` elements **plus its
 stroked `Path` elements**, so a `PATH`
 counts the same region KLayout's region engine reports.
 `gdsf_sdk::boolean::difference(a, b, layer1, layer2, layer)` subtracts `b`'s
-boundaries from `a`'s, per layer, over the `geo` crate; `union(component, layer)`
+boundaries from `a`'s, per layer, using `gdsf-types::boolean`; `union(component, layer)`
 unions every boundary per layer into merged regions, and `Component::merge`
 does the same in place. `difference`'s `layer1`/`layer2`
 select the operands' layers (`None` = all of `a`'s layers, or `b`'s same
-layer) and its `layer` is the result's layer (`None` = the operand's own);
-`union`'s `layer` selects a single pair to merge, copying the others, and
+layer) and its `layer` is the result's layer (`None` = the operand's own).
+`combine_components` evaluates an explicit left layer exactly once, even
+when empty, against the specified right layer or the matching one. With
+only a right selector, it applies that operand once to each left layer;
+if there are none, union and XOR retain the right layer. With no selectors,
+union and XOR include the layers present only on the right.
+
+`select_components` reads the same per-layer contours and pairs each source
+layer with the specified mask layer or its own counterpart. Only source
+islands can be selected. An absent mask matches nothing, so inversion
+keeps that entire source layer. The output layer can be remapped after
+selection. This operation delegates to `gdsf_types::select::select_polygons`,
+not to a Boolean operator.
+
+The `layer` argument to `union` selects a single pair to merge, copying the others, and
 `None` merges every layer. A merge touches only a layer with two or more
 boundaries, so a lone boundary keeps its exact bytes and place. Every boolean
 **operation** reads an operand as a region: an operand with more than one
 boundary is first unioned to its non-zero region, so `and`/`xor`/`not` do not
 let two overlapping boundaries in one operand cancel each other. A union uses
-`geo`'s **non-zero** fill rule, not its default even-odd one, which would
+the **non-zero** fill rule, not an even-odd one, which would
 cancel an overlap, and folds the boundaries in a **balanced tree** of pairwise
 unions rather than one overlay over the whole set: a foundry layer can hold
 hundreds of overlapping, self-intersecting boundaries, and the single overlay
@@ -529,6 +552,10 @@ material with miter joins, shrinking holes as exteriors grow. The legacy
 elements),
 which `outward == -inward` makes the morphological **closing**, and
 `boolean::clip(component, min, max)` intersects every layer with a box.
+
+`Component::replace_region` replaces only a layer's boundaries and paths
+with supplied polygons (`Contours`, holes included). Unlike removing the entire layer before rebaking,
+this leaves text on the same layer intact, as well as all references.
 
 `gdsf_sdk::fill` is the **pattern generator**:
 `fill::region(component, layers) -> Vec<Contours>` builds a region from
@@ -710,6 +737,13 @@ files, non-regular files and failed reads invalidate that candidate. The
 requested path is re-opened (relative to the working directory for relative
 paths), so replacing a symlink does not pin its original target. The content
 that restores an earlier candidate can make it current again.
+
+An artifact with file inputs also depends on the built-in layout decoder's
+revision. A factory can measure an imported port without ever placing the
+cell, so changing how the same bytes are decoded can change its result.
+File-backed candidates without the current decoder revision miss the cache.
+File inputs include callback sources and do not record their kind, so
+callback-only consumers also rebuild once when the decoder changes.
 
 `Transaction::publish` first checks, for each staged artifact in order, that
 everything it consumed and every cell it places is held in the transaction

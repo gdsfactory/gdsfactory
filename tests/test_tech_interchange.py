@@ -226,6 +226,24 @@ def test_the_class_form_is_the_same_map_as_the_value_form() -> None:
     assert LAYER.get_layer("RIB") == (6, 0)
 
 
+def test_technology_edit_inserts_import_before_use(tmp_path: pathlib.Path) -> None:
+    from gdsfactory.technology import source
+    from gdsfactory.technology.layer_stack import LayerLevel, LayerStack
+
+    module = tmp_path / "tech.py"
+    module.write_text(
+        "from gdsfactory.technology.layer_stack import LayerStack\n"
+        "LAYER_STACK = LayerStack(layers={})\n"
+        "from gdsfactory.gpdk.tech import TECH as BASE\n"
+        "TECH = BASE.copy(layer_stack=LAYER_STACK)\n"
+    )
+    stack = LayerStack(layers={"WG": LayerLevel(layer=(1, 0), thickness=0.3)})
+    source.write(module, "LAYER_STACK", stack, technology_field="layer_stack")
+    namespace = {}
+    exec(module.read_text(), namespace)
+    assert namespace["TECH"].layer_stack.to_dict() == stack.to_dict()
+
+
 def test_a_class_declaration_binds_and_writes_the_value_form(
     tmp_path: pathlib.Path,
 ) -> None:

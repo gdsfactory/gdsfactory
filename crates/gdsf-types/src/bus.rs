@@ -300,27 +300,30 @@ pub fn is_bus_pin(pin: &crate::definition::Pin) -> bool {
 /// every wire of `name`.
 #[must_use]
 pub fn bus_pin_members<'a>(pins: &'a [crate::definition::Pin], name: &str) -> Option<Vec<&'a str>> {
-    let wanted: Vec<(String, u32)> = match BusRange::parse(name) {
-        Some(bus) => bus
-            .indices()
-            .map(|index| (bus.base.clone(), index))
-            .collect(),
-        None => {
-            let (base, index) = parse_single_indexed(name)?;
-            vec![(base.to_owned(), index)]
-        }
-    };
-    pins.iter().filter(|pin| is_bus_pin(pin)).find_map(|pin| {
+    let wanted = BusRange::parse(name).or_else(|| {
+        let (base, index) = parse_single_indexed(name)?;
+        Some(BusRange {
+            base: base.to_owned(),
+            first: index,
+            last: index,
+        })
+    })?;
+    pins.iter().find_map(|pin| {
         let bus = BusRange::parse(&pin.name)?;
+        if bus.width() != pin.ports.len()
+            || bus.base != wanted.base
+            || wanted.low() < bus.low()
+            || wanted.high() > bus.high()
+        {
+            return None;
+        }
         wanted
-            .iter()
-            .map(|(base, index)| {
-                (base == &bus.base)
-                    .then(|| bus.position_of(*index))
-                    .flatten()
+            .indices()
+            .map(|index| {
+                bus.position_of(index)
                     .map(|position| pin.ports[position].as_str())
             })
-            .collect()
+            .collect::<Option<Vec<_>>>()
     })
 }
 

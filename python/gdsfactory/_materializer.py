@@ -27,6 +27,7 @@ from gdsfactory._params import (
     _require_defaults,
 )
 from gdsfactory._session import _build, _consume, _Consumed, _relative_source, _store
+from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
     from gdsfactory._materializers import Spine
@@ -116,6 +117,7 @@ def materializer(
     bind_signature = (
         signature.replace(parameters=_parameters[2:]) if takes_component else signature
     )
+    check = _compile_checks(bind_signature, qualified, factory=True)
     param_specs = _param_specs(bind_signature)
     try:
         source_line = _source_line(func)
@@ -149,6 +151,8 @@ def materializer(
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(c, spines, **config)
         bound.apply_defaults()
+        if check is not None:
+            check(bound.arguments)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
         from gdsfactory._context import enter, leave
@@ -185,6 +189,8 @@ def materializer(
         _refuse_if_stale(wrapper, func, qualified)
         bound = bind_signature.bind(**config)
         bound.apply_defaults()
+        if check is not None:
+            check(bound.arguments)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
         params, sources = _call_params(bound)
@@ -245,7 +251,12 @@ def materializer(
     wrapper._gdsf_spec = getattr(sys.modules.get(func.__module__), "__spec__", None)
     wrapper._gdsf_code = code_state
     _gdsf.register_factory("materializer", qualified, wrapper)
-    _ensure_declared(_store())
+    if (session := _gdsf.current_session()) is not None:
+        _ensure_declared(session)
+    else:
+        _gdsf.Session._register_declaration(
+            qualified, "materializer", code_hash, param_specs, source_decl
+        )
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.
     _require_defaults(bind_signature, "materializer", qualified)

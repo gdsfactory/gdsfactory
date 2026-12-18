@@ -117,14 +117,16 @@ class MaterialLibrary:
         if isinstance(source, pathlib.Path) or (
             isinstance(source, str) and not source.lstrip().startswith("{")
         ):
-            text = pathlib.Path(source).read_text()
+            text = pathlib.Path(source).read_text(encoding="utf-8")
         return cls.from_dict(json.loads(text).get("materials", {}))
 
     def to_json(self, path: str | pathlib.Path) -> None:
         """Write the library as `{"materials": {...}}` to `path`."""
         file = pathlib.Path(path)
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps({"materials": self.to_dict()}, indent=2))
+        file.write_text(
+            json.dumps({"materials": self.to_dict()}, indent=2), encoding="utf-8"
+        )
 
     def to_source(self) -> str:
         """The Python call that builds this library.

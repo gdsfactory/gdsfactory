@@ -78,17 +78,8 @@ def test_ensure_manhattan_waypoints_one_dbu_offset_is_position_independent(
 @pytest.fixture
 def fine_grid() -> Iterator[None]:
     """Temporarily halve the layout database unit."""
-    from gdsfactory.gpdk import PDK
-
-    original_dbu = gf.kcl.dbu
-    gf.kcl.clear_kcells()
-    try:
-        gf.kcl.dbu = 0.0005
+    with gf.build(tech=gf.gpdk.TECH.copy(dbu=0.0005)):
         yield
-    finally:
-        gf.kcl.clear_kcells()
-        gf.kcl.dbu = original_dbu
-        PDK.activate(force=True)
 
 
 @pytest.mark.decided(

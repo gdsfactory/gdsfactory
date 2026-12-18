@@ -1,13 +1,7 @@
 from __future__ import annotations
 
 import gdsfactory as gf
-import pytest
 from gdsfactory.gpdk import LAYER
-
-
-@pytest.fixture(autouse=True)
-def activate_generic_pdk() -> None:
-    gf.gpdk.PDK.activate()
 
 
 def test_add_electrical_pins_without_layer_map() -> None:

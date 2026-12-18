@@ -36,6 +36,7 @@ from gdsfactory._session import (
     _relative_source,
     _store,
 )
+from gdsfactory._validate import _compile_checks
 
 if TYPE_CHECKING:
     from typing import Callable
@@ -156,6 +157,7 @@ def xsection(
     signature = _factory_signature(func, qualified)
     source_file = _source_file(func)
     code_hash, code_state = _declare_code(func, source_file)
+    check = _compile_checks(signature, qualified, factory=True)
     param_specs = _param_specs(signature)
     try:
         source_line = _source_line(func)
@@ -177,6 +179,8 @@ def xsection(
         _refuse_if_stale(wrapper, func, qualified)
         bound = signature.bind(*args, **kwargs)
         bound.apply_defaults()
+        if check is not None:
+            check(bound.arguments)
         _canonical_arguments(bound, param_specs)
         _refuse_stale_arguments(bound, qualified)
         params, sources = _call_params(bound)
@@ -248,15 +252,12 @@ def xsection(
     wrapper._gdsf_spec = getattr(sys.modules.get(func.__module__), "__spec__", None)
     wrapper._gdsf_code = code_state
     _gdsf.register_factory("xsection", qualified, wrapper)
-    # Declare the factory at import - except gdsfactory10's own library
-    # profiles imported with `gdsfactory` itself, before any store is open:
-    # opening the default store resolves the project's library, which may
-    # import a module that imports `gdsfactory`, still half-initialized. Those
-    # are declared by their first call (the wrapper's `_ensure_declared`).
-    if not (
-        func.__module__.startswith("gdsfactory.") and _gdsf.current_session() is None
-    ):
-        _ensure_declared(_store())
+    if (session := _gdsf.current_session()) is not None:
+        _ensure_declared(session)
+    else:
+        _gdsf.Session._register_declaration(
+            qualified, "xsection", code_hash, param_specs, source_decl
+        )
     # Every parameter must have a default: the declared-default call is what an
     # on-demand realization uses. Nothing is realized here.
     _require_defaults(signature, "xsection", qualified)

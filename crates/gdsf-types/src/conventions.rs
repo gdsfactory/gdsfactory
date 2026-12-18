@@ -22,12 +22,37 @@ pub enum NameError {
     Segment(String),
 }
 
+/// Whether a name segment is a portable file name on Windows too. Characters
+/// `< > : " / \ | ? *`, control bytes, trailing dots/spaces and reserved
+/// device stems (`CON`, `NUL`, `COM1`, ...) cannot be created on Windows, so
+/// refusing them everywhere keeps project naming portable.
+fn portable_segment(part: &str) -> bool {
+    if part.ends_with([' ', '.'])
+        || part.chars().any(|ch| {
+            ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+        })
+    {
+        return false;
+    }
+    let device = part.split('.').next().unwrap_or(part).to_ascii_uppercase();
+    if matches!(
+        device.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return false;
+    }
+    !(device.len() == 4
+        && (device.starts_with("COM") || device.starts_with("LPT"))
+        && matches!(device.as_bytes()[3], b'1'..=b'9'))
+}
+
 /// The parts of a qualified name: `mzi.circuits.mzi` becomes
 /// `["mzi", "circuits", "mzi"]`.
 ///
-/// A separator (`/`, `\`), a leading dot, an empty segment or `..` is
-/// **rejected**, so a name can never escape the project — validation is part of
-/// the convention, not something each caller remembers.
+/// A separator (`/`, `\`), a leading dot, an empty segment, `..`, or a segment
+/// Windows cannot use as a file name is **rejected**, so a name can never escape
+/// the project or fail only on Windows — validation is part of the convention,
+/// not something each caller remembers.
 ///
 /// # Errors
 ///
@@ -40,7 +65,10 @@ pub fn module_parts(name: &str) -> Result<Vec<String>, NameError> {
         return Err(NameError::Path(name.to_owned()));
     }
     let parts: Vec<String> = name.split('.').map(str::to_owned).collect();
-    if parts.iter().any(|part| part.is_empty() || part == "..") {
+    if parts
+        .iter()
+        .any(|part| part.is_empty() || part == ".." || !portable_segment(part))
+    {
         return Err(NameError::Segment(name.to_owned()));
     }
     Ok(parts)
@@ -155,6 +183,25 @@ mod tests {
                 "{bad:?} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn a_name_segment_must_be_a_portable_file_name() {
+        for bad in [
+            "mzi.CON",
+            "mzi.nul",
+            "mzi.COM1",
+            "mzi.bad:name",
+            "mzi.bad?name",
+            "mzi.<bad>",
+            "mzi.trailing ",
+        ] {
+            assert!(module_parts(bad).is_err(), "{bad:?} must be rejected");
+        }
+        assert_eq!(
+            module_parts("mzi.ring-2.optical").unwrap(),
+            vec!["mzi", "ring-2", "optical"]
+        );
     }
 
     #[test]

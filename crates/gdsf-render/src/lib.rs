@@ -500,9 +500,9 @@ mod tests {
         assert_eq!(png_ab, png_ba);
 
         // Center pixel must be blue (`40/0`, mesh_order=1) painted on top of red (`41/0`, mesh_order=2).
-        let decoder = png::Decoder::new(png_ab.as_slice());
+        let decoder = png::Decoder::new(std::io::Cursor::new(png_ab.as_slice()));
         let mut reader = decoder.read_info().expect("decode png");
-        let mut buf = vec![0; reader.output_buffer_size()];
+        let mut buf = vec![0; reader.output_buffer_size().expect("buffer size")];
         reader.next_frame(&mut buf).expect("frame");
         let mid = (32 * 64 + 32) * 4;
         assert_eq!(&buf[mid..mid + 4], &[0, 0, 255, 255]);

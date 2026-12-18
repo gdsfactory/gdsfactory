@@ -68,7 +68,7 @@ def _write_stl(
         lines.append("  endloop")
         lines.append("endfacet")
     lines.append(f"endsolid {name}")
-    filepath.write_text("\n".join(lines) + "\n")
+    filepath.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 @mirrors("gdsfactory.export.to_stl.to_stl")

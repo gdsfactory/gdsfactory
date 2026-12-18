@@ -37,6 +37,11 @@ from gdsfactory import _gdsf
 _local = threading.local()
 
 
+def _path_key(path: str) -> str:
+    """A path in the form the host compares it: Windows is case-insensitive."""
+    return os.path.normcase(os.path.abspath(path))
+
+
 # Project modules `_refresh_project` forgot, with the declaration counter at
 # that moment: a wrapper from one of them declared before it, and not imported
 # again, is stale.
@@ -114,7 +119,7 @@ def _environment_paths() -> tuple:
 
     paths = sysconfig.get_paths()
     found = {
-        os.path.abspath(paths[key]) + os.sep
+        _path_key(paths[key]) + os.sep
         for key in ("stdlib", "platstdlib", "purelib", "platlib")
         if key in paths
     }
@@ -130,11 +135,12 @@ def _project_file(path: str) -> bool:
     they are on disk."""
     if not path.endswith(".py"):
         return False
-    parts = path.split(os.sep)
+    normalized = _path_key(path)
+    parts = normalized.split(os.sep)
     return (
         "site-packages" not in parts
         and "dist-packages" not in parts
-        and not path.startswith(_ENVIRONMENT)
+        and not normalized.startswith(_ENVIRONMENT)
     )
 
 
@@ -406,10 +412,17 @@ def _record_loaded() -> None:
 def _live_runs(path: str) -> tuple:
     """What the modules loaded from `path` ran: one entry per module name
     still loaded from it (`-1` for `_FOREIGN`), sorted."""
+    key = path
+    if key not in _executed:
+        wanted = _path_key(path)
+        key = next(
+            (candidate for candidate in _executed if _path_key(candidate) == wanted),
+            path,
+        )
     runs = []
-    for name, ran in _executed.get(path, {}).items():
+    for name, ran in _executed.get(key, {}).items():
         file = getattr(sys.modules.get(name), "__file__", None)
-        if file != path and (not file or os.path.abspath(file) != path):
+        if file != path and (not file or _path_key(file) != _path_key(path)):
             continue
         runs.append(-1 if ran is _FOREIGN else ran)
     return tuple(sorted(runs))
@@ -546,11 +559,11 @@ def _refresh_project(root: str) -> bool:
     next import loads the files as they are. Returns whether anything was
     forgotten."""
     root = os.path.abspath(root)
-    prefix = root + os.sep
+    prefix = _path_key(root) + os.sep
     stale = [
         file
         for file, fingerprint in list(_declared_files.items())
-        if file.startswith(prefix)
+        if _path_key(file).startswith(prefix)
         and (not os.path.isfile(file) or _fingerprint(file) != fingerprint)
     ]
     if not stale:
@@ -563,7 +576,7 @@ def _refresh_project(root: str) -> bool:
         if file:
             file = os.path.abspath(file)
             inside = (
-                file.startswith(prefix)
+                _path_key(file).startswith(prefix)
                 and _in_project(root, file)
                 and not _is_environment(file, root)
             )
@@ -576,7 +589,8 @@ def _refresh_project(root: str) -> bool:
                 for path in getattr(module, "__path__", None) or []
             ]
             inside = bool(paths) and all(
-                (path + os.sep).startswith(prefix) and _in_project(root, path)
+                (_path_key(path) + os.sep).startswith(prefix)
+                and _in_project(root, path)
                 for path in paths
             )
         if not inside:
@@ -593,7 +607,7 @@ def _refresh_project(root: str) -> bool:
         except (OSError, NotImplementedError, ValueError):
             pass
     for file in list(_declared_files):
-        if file.startswith(prefix):
+        if _path_key(file).startswith(prefix):
             del _declared_files[file]
     return forgotten
 
@@ -602,16 +616,17 @@ def _is_environment(file: str, root: str) -> bool:
     """Whether a file belongs to an installed environment, not the project. A
     prefix that contains the project (a distro Python under `/usr` with the
     project below it) does not make the project environment."""
-    parts = file.split(os.sep)
+    parts = _path_key(file).split(os.sep)
     if "site-packages" in parts or "dist-packages" in parts:
         return True
+    root_prefix = _path_key(root) + os.sep
     for prefix in {sys.prefix, sys.base_prefix}:
         if not prefix:
             continue
-        prefix = os.path.abspath(prefix)
-        if (root + os.sep).startswith(prefix + os.sep):
+        prefix = _path_key(prefix)
+        if root_prefix.startswith(prefix + os.sep):
             continue
-        if file.startswith(prefix + os.sep):
+        if _path_key(file).startswith(prefix + os.sep):
             return True
     return False
 
@@ -657,7 +672,7 @@ def _declare_code(func: FunctionType, source_file: str) -> tuple[int, _SourceSta
     own = (
         absolute is not None
         and bool(mod_file)
-        and (mod_file == absolute or os.path.abspath(mod_file) == absolute)
+        and (mod_file == absolute or _path_key(mod_file) == _path_key(absolute))
     )
     texts = []
     # A function made inside another, or a lambda, is one of several pieces of
@@ -869,17 +884,21 @@ def _file_fingerprint(file: str | None) -> int:
 # Directories the scanner does not read; a module inside one is not in the
 # project.
 _IGNORED_DIRS = {"__pycache__", "build", "dist", "node_modules", "venv", "target"}
+_IGNORED_DIRS_CASED = {os.path.normcase(name) for name in _IGNORED_DIRS}
 # Each module file a factory was declared from, with its fingerprint then: a
 # long-lived interpreter re-imports the project when one has moved.
 _declared_files: dict[str, int] = {}
 
 
 def _in_project(root: str, absolute: str) -> bool:
-    relative = os.path.relpath(absolute, root)
+    try:
+        relative = os.path.relpath(absolute, root)
+    except ValueError:
+        return False
     if relative.startswith(".."):
         return False
     return all(
-        not part.startswith(".") and part not in _IGNORED_DIRS
+        not part.startswith(".") and os.path.normcase(part) not in _IGNORED_DIRS_CASED
         for part in relative.split(os.sep)
     )
 
@@ -910,7 +929,7 @@ def _root_from_module(absolute: str, name: str, module: ModuleType) -> str | Non
     if name == "__main__":
         return None
     file = getattr(module, "__file__", None)
-    if not file or (file != absolute and os.path.abspath(file) != absolute):
+    if not file or (file != absolute and _path_key(file) != _path_key(absolute)):
         return None
     parts = name.split(".")
     root = os.path.dirname(absolute)
@@ -950,7 +969,9 @@ def _import_root(absolute: str, module_name: str | None = None) -> str:
     above = [
         entry
         for entry in entries
-        if (os.path.dirname(absolute) + os.sep).startswith(entry + os.sep)
+        if (_path_key(os.path.dirname(absolute)) + os.sep).startswith(
+            _path_key(entry) + os.sep
+        )
     ]
     if above:
         return max(above, key=len)

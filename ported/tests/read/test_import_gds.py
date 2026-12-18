@@ -98,7 +98,6 @@ def test_import_gds_cross_section_naming_conflict(tmp_path: Path) -> None:
     must resolve to the already-registered (canonical) cross-section instead of
     raising ``CrossSectionNamingConflictError``/``KeyError``.
     """
-    gf.gpdk.PDK.activate()
 
     width_dbu = 602  # even (dbu symmetry) and unlikely to collide with defaults
     layer_info = kf.kdb.LayerInfo(2, 0)
@@ -165,7 +164,6 @@ def test_import_gds_cross_section_naming_conflict(tmp_path: Path) -> None:
 @_skip_kfactory_registry
 def test_import_gds_cross_section_radius_conflict(tmp_path: Path) -> None:
     """A genuine radius conflict must still surface instead of being silently aliased."""
-    gf.gpdk.PDK.activate()
 
     width_dbu = 604
     layer_info = kf.kdb.LayerInfo(3, 0)

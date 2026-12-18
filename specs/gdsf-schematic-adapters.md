@@ -89,7 +89,10 @@ that recorded no units uses the default 1 nm grid.
   per wire via `gdsf_types::bus_nets` (and `wires` for interface buses), and
   walk an iterated instance as its copies (`CircuitFile::with_iterated_copies`).
   `circuit_netlist` is the flat
-  comparison netlist: each instance becomes `name -> component`, each net's
+  comparison netlist: physical arrays expand to zero-based `instance<column.row>`
+  placements, with pitch transformed by the reference and each one-based
+  `port_row_column` linked to its own child. Bare ports select the first
+  element. Each instance becomes `name -> component`, each net's
   instance terminals are chained pairwise, and an interface terminal names the
   instance port it lands on. A component name is simplified the way extraction
   simplifies a cell name.

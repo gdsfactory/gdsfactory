@@ -14,6 +14,8 @@ aspirational; it changes in the same commit as the behaviour it describes.
 - [`parity.md`](parity.md) — parity tracking: one source per metric, the
   randomized sweep, the status page and the comparison notebooks.
 - [`vendoring.md`](vendoring.md) — the vendored upstream code and test data.
+- [`windows-fixes-audit.md`](windows-fixes-audit.md) — the native Windows
+  investigation ledger: confirmed checks, fixed issues and open leads.
 
 ## Crates
 

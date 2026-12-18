@@ -150,14 +150,14 @@ these pages — no server and no KLayout.
 
     ---
 
-    A `Pdk` is a value: layers, cross-sections, cells and models.
+    Declare the process once and share factories between technologies.
 
 -   **[Importing a PDK](pdk-import.md)**
 
     ---
 
     Bring a foundry's artwork in with `import_gds`/`import_oas` and register it
-    on a `Pdk`.
+    as ordinary factories.
 
 -   **[Layer stack and 3D](layer-stack.md)**
 

@@ -54,7 +54,7 @@ fn open_sources_always_lists_the_generic_library() {
     assert_eq!(generic.kind, gdsf_project::LibraryKind::TechOwning);
     assert_eq!(generic.source, gdsf_project::LibrarySource::Builtin);
     assert_eq!(generic.store_id, "gdsfactory");
-    assert_eq!(generic.layer_map_module, None);
+    assert_eq!(generic.technology_module, None);
 }
 
 const MODELS_MODULE: &str = r#"
@@ -202,7 +202,7 @@ fn a_scanned_package_attaches_as_a_dependency_library() {
     std::fs::write(
         pkg.join("tech.py"),
         "from gdsfactory.technology.layer_map import LayerMap\n\
-         LAYER = LayerMap('fakepdk', WG=(1, 0))\n",
+         LAYER = LayerMap('fakepdk', WG=(1, 0))\nTECH = Technology(layers=LAYER)\n",
     )
     .unwrap();
     std::fs::write(pkg.join("cells/__init__.py"), "").unwrap();

@@ -9,7 +9,7 @@ import gdsfactory as gf
 import gdsfactory.pdk as pdk_module
 import gdsfactory.typings as gt
 import pytest
-from gdsfactory.pdk import Pdk
+from gdsfactory.pdk import Technology
 from gdsfactory.technology.layer_map import LayerMap
 
 
@@ -39,8 +39,8 @@ def viewer_capture(
     # The build's context, not a global: the viewer inherits
     # whatever the current project's PDK view resolves connectivity in.
     monkeypatch.setattr(
-        "gdsfactory._context.current_pdk",
-        lambda: Pdk(
+        "gdsfactory._context.current_technology",
+        lambda: Technology(
             layers=LayerMap("test", metal1=(41, 0), via1=(40, 0), metal2=(42, 0)),
             connectivity=[("metal1", "via1", "metal2")],
         ),
@@ -135,7 +135,7 @@ def test_show_explicit_config_does_not_require_a_pdk(
     def unavailable() -> None:
         raise RuntimeError("PDK is unavailable")
 
-    monkeypatch.setattr(pdk_module, "get_active_pdk", unavailable)
+    monkeypatch.setattr(pdk_module, "get_technology", unavailable)
     gf.show("layout.gds", wait=True, connectivity=connectivity)
     assert json.loads(viewer_capture.read_text()) == expected
 

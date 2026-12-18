@@ -1,28 +1,19 @@
-"""gdsfactory10's mirror of gdsfactory9's ``pdk.py``.
-
-gdsfactory9's PDK is a process-wide singleton with an ``activate()`` and a
-registry of cells, cross-sections, layers and port types. gdsfactory10 has **no active
-PDK**: a build resolves names in its own project's context, so the module-level
-``get_*`` helpers below ask the context and never a global. A ``Pdk`` is a value
-a *project* holds - and ``get_active_pdk`` survives only as the context's legacy
-view.
-``Pdk.activate`` is kept for gdsfactory9 compatibility but only warns that it does
-nothing.
-"""
+"""Technology data and build-scoped factory and layer lookups."""
 
 from __future__ import annotations
 
-import warnings
+import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, TypeGuard, cast
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
+from types import MappingProxyType
+from typing import TYPE_CHECKING, TypeGuard
 
 from gdsfactory import _gdsf
 from gdsfactory._migration import mirrors
+from gdsfactory._removed import module_getattr, removed
 
 if TYPE_CHECKING:
-    import collections.abc
-
     import gdsfactory as gf
     import gdsfactory.typings as gt
     from gdsfactory.technology.layer_map import LayerMap
@@ -31,12 +22,12 @@ if TYPE_CHECKING:
 __all__ = [
     "GenericConstants",
     "LayerInfo",
-    "Pdk",
+    "Technology",
     "component_settings",
     "cross_section_settings",
     "evanescent_coupler_sample",
     "extract_args_from_docstring",
-    "get_active_pdk",
+    "get_technology",
     "get_cell",
     "get_component",
     "get_constant",
@@ -51,6 +42,14 @@ __all__ = [
     "get_routing_strategies",
     "nm",
 ]
+
+removed("gdsfactory.pdk", "Pdk", "declare TECH = gf.Technology(layers=...) instead")
+removed("gdsfactory.pdk", "get_active_pdk", "use gf.get_technology() inside a build")
+
+
+def __getattr__(name: str) -> object:
+    return module_getattr(__name__, name)
+
 
 component_settings = ["function", "component", "settings"]
 """gdsfactory's component-name settings keys."""
@@ -119,7 +118,7 @@ class LayerInfo:
     name: str = ""
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class GenericConstants:
     """The generic PDK's constants, as gdsfactory9's ``GenericConstants``."""
 
@@ -189,217 +188,96 @@ def extract_args_from_docstring(docstring: str) -> dict[str, object]:
     return args_dict
 
 
-class _Declarations[T](Mapping[str, Callable[..., T]]):
-    """The store's declarations of one kind under one prefix.
+def _freeze(value: object) -> object:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, (tuple, list)):
+        return tuple(map(_freeze, value))
+    if callable(value) and not isinstance(value, _gdsf.Material):
+        raise TypeError(
+            "name a factory in technology policy instead of storing a callable"
+        )
+    if isinstance(
+        value, (str, int, float, bool, type(None), GenericConstants, _gdsf.Material)
+    ):
+        return value
+    raise TypeError(f"unsupported technology data: {type(value).__name__}")
 
-    A PDK's `cells` and `cross_sections` are **views, not dicts**: every access
-    asks the store, so a declaration made, replaced or forgotten since the PDK was
-    built is visible at once. There is no snapshot to refresh and no hook to fire,
-    which is the point - the view cannot disagree with a scanned cell list,
-    `get_cell`, or a `.pic.yml` reference, because they read one place.
 
-    A key is a **qualified** name or a leaf. A leaf is looked up among the
-    prefix's declarations and must be unambiguous: gdsfactory9's code writes leaves
-    (`cells["straight"]`), a store name is qualified.
+@dataclass(frozen=True, slots=True, eq=False, kw_only=True)
+class Technology:
+    """Immutable process data. Declare a library's value as module-level TECH.
 
+    The display name is optional. Ownership follows the declaration, never
+    the name. The grid is expressed in micrometres per database unit.
     """
 
-    def __init__(self, prefix: str = "", kind: str = "cell") -> None:
-        self.prefix = prefix
-        self.kind = kind
-
-    def _names(self) -> list[str]:
-        """The store's declarations of this kind, under this prefix, now."""
-        from gdsfactory._session import _store
-
-        prefix = self.prefix
-        return sorted(
-            name
-            for name, kind in _store().definitions()
-            if kind == self.kind
-            and (not prefix or name == prefix or name.startswith(prefix + "."))
-        )
-
-    def _factory(self, qualified: str) -> Callable[..., T]:
-        """The declared factory for a qualified name, importing it if it is not
-        loaded yet: one module, not the package."""
-        import importlib
-        import sys
-
-        module, _, leaf = qualified.rpartition(".")
-        if module:
-            importlib.import_module(module)
-        owner = sys.modules.get(module)
-        factory = getattr(owner, leaf, None) if owner is not None else None
-        if factory is None:  # declared by something that is not a module attribute
-            from gdsfactory import get_cell
-
-            factory = get_cell(qualified)
-        # The store filters declarations by kind before resolving the symbol.
-        return cast(Callable[..., T], factory)
-
-    def _uses_build_scope(self) -> bool:
-        if not self.prefix:
-            return True
-        active = get_active_pdk()
-        return self is (active.cells if self.kind == "cell" else active.cross_sections)
-
-    def __getitem__(self, key: str) -> Callable[..., T]:
-        names = self._names()
-        if key in names:
-            return self._factory(key)
-        # An ambient declaration view can span sibling technologies. Use
-        # the build to select a leaf, but never return a non-member.
-        if "." not in key and self._uses_build_scope():
-            from gdsfactory import _gdsf
-
-            selected = (
-                _gdsf.resolve_cell_name(key, process=True)
-                if self.kind == "cell"
-                else _gdsf.resolve_cross_section_name(key)
-            )
-            if selected is None or selected not in names:
-                raise KeyError(key)
-            return self._factory(selected)
-        matches = [name for name in names if name.rpartition(".")[2] == key]
-        if len(matches) == 1:
-            return self._factory(matches[0])
-        if matches:
-            raise ValueError(f"{key!r} is ambiguous: {', '.join(matches)}")
-        raise KeyError(key)
-
-    def __iter__(self) -> collections.abc.Iterator[str]:
-        return iter(self._names())
-
-    def __len__(self) -> int:
-        return len(self._names())
-
-    def __contains__(self, key: object) -> bool:
-        try:
-            return key in self._names() or bool(
-                [name for name in self._names() if name.rpartition(".")[2] == key]
-            )
-        except Exception:  # a store that cannot answer, not a member
-            return False
-
-    def __repr__(self) -> str:
-        return (
-            f"{type(self).__name__}({self.prefix!r}, {self.kind!r}, {len(self)} names)"
-        )
-
-
-@dataclass
-class Pdk:
-    """A process design kit: layers, cross-sections, a layer stack and settings.
-
-    gdsfactory10's re-model of gdsfactory9's ``Pdk``: `activate` is a warning no-op (the
-    project owns the PDK) and there is no kfactory layout, so layers are a
-    `LayerMap`.
-    """
-
-    name: str = "generic"
-    version: str = ""
-    #: What the views are bound to: the package a PDK's
-    #: declarations live under, e.g. `cspdk.si220`. `None` is no filter at all — the
-    #: whole store, which is the open project — so a port states its own rather
-    #: than a name being guessed at.
-    prefix: str | None = None
-    layers: _gdsf.LayerMap | type[LayerMap] | None = None
-    #: The declared cross-section factories, and the declared cell factories, as
-    #: views over the store: `Pdk.cross_sections` and
-    #: `Pdk.cells` are the prefix's declarations, read when they are asked for.
-    cross_sections: Mapping[str, gf.cross_section.CrossSectionFactory] = field(
-        default_factory=lambda: _Declarations(kind="xsection")
-    )
-    cells: Mapping[str, gt.ComponentFactory] = field(default_factory=_Declarations)
+    layers: _gdsf.LayerMap | type[LayerMap]
+    name: str = ""
+    dbu: float = 0.001
     layer_stack: gf.technology.LayerStack | None = None
     layer_views: gf.technology.LayerViews | None = None
+    material_library: gf.technology.MaterialLibrary | None = None
     constants: GenericConstants | Mapping[str, float | tuple[float, float]] | None = (
         None
     )
-    materials_index: (
-        Mapping[str, gt.MaterialSpec] | Callable[..., gt.MaterialSpec] | None
-    ) = None
-    routing_strategies: gt.RoutingStrategies = field(default_factory=dict)
-    port_cross_sections: dict[tuple[int, int], gt.CrossSectionSpec] = field(
-        default_factory=dict
-    )
-    layer_transitions: gt.LayerTransitions = field(default_factory=dict)
+    materials: Mapping[str, _gdsf.Material] = field(default_factory=dict)
+    routing_strategies: Mapping[str, str] = field(default_factory=dict)
+    port_cross_sections: Mapping[tuple[int, int], str] = field(default_factory=dict)
+    layer_transitions: Mapping[
+        gt.LayerSpec | tuple[gt.LayerValue | gt.Layer, gt.LayerValue | gt.Layer], str
+    ] = field(default_factory=dict)
     connectivity: Sequence[tuple[str, str, str]] = ()
-    #: The database unit the PDK declares, as gdsfactory9's ``Pdk.dbu``. gdsfactory10's
-    #: grid is the project's `[tool.gdsfactory.units] dbu`;
-    #: this is a compatibility read, and `activate` reports a mismatch rather
-    #: than applying it.
-    dbu: float = 0.001
-
-    def __setattr__(self, name: str, value: object) -> None:
-        if name == "dbu" and "dbu" in self.__dict__ and value != self.__dict__["dbu"]:
-            from gdsfactory._removed import MigrationError
-
-            raise MigrationError(
-                "gdsfactory.Pdk.dbu is read-only in gdsfactory10; declare the grid as "
-                "[tool.gdsfactory.units] dbu in pyproject.toml"
-            )
-        super().__setattr__(name, value)
 
     def __post_init__(self) -> None:
-        if self.layers is None:
-            from gdsfactory.technology.layer_map import LayerMap
+        if not isinstance(self.layers, _gdsf.LayerMap):
+            raise TypeError("layers must be a LayerMap")
+        if (
+            isinstance(self.dbu, bool)
+            or not isinstance(self.dbu, (float, int))
+            or not math.isfinite(self.dbu)
+            or self.dbu <= 0
+        ):
+            raise ValueError("dbu must be a finite positive number")
+        if not isinstance(self.name, str):
+            raise TypeError("technology name must be a string")
+        if not isinstance(self.materials, Mapping) or any(
+            not isinstance(k, str) or not isinstance(v, _gdsf.Material)
+            for k, v in self.materials.items()
+        ):
+            raise TypeError("materials must map names to Material data")
+        from gdsfactory.technology.materials import MaterialLibrary
 
-            self.layers = LayerMap(self.name)
-        # A PDK is bound to a **prefix**: its views are that
-        # prefix's declarations, and no prefix is no filter, so the generic PDK
-        # sees whatever the open project declared - the project owns the PDK and
-        # the store is the project.
-        prefix = self.prefix or ""
-        if self.cross_sections is None:
-            self.cross_sections = _Declarations(prefix, "xsection")
-        if self.cells is None:
-            self.cells = _Declarations(prefix, "cell")
-        for declarations in (self.cells, self.cross_sections):
-            if isinstance(declarations, _Declarations) and not declarations.prefix:
-                declarations.prefix = prefix
+        for attr, cls in (
+            ("layer_stack", _gdsf.LayerStack),
+            ("layer_views", _gdsf.LayerViews),
+            ("material_library", MaterialLibrary),
+        ):
+            value = getattr(self, attr)
+            if value is not None and not isinstance(value, cls):
+                raise TypeError(f"{attr} must be a {cls.__name__}")
+            object.__setattr__(self, attr, value)
+        for attr in (
+            "constants",
+            "materials",
+            "connectivity",
+            "layer_transitions",
+            "port_cross_sections",
+            "routing_strategies",
+        ):
+            object.__setattr__(self, attr, _freeze(getattr(self, attr)))
 
-    @mirrors("gdsfactory.pdk.Pdk.activate")
-    def activate(self, force: bool = False) -> None:
-        """Warn that gdsfactory10 has no PDK activation (gdsfactory9's ``Pdk.activate``).
+    def __getattribute__(self, name: str) -> object:
+        value = object.__getattribute__(self, name)
+        # The native editors expose live mappings. Neither the constructor's
+        # input nor any returned editor may mutate this declaration's snapshot.
+        if name in ("layer_stack", "layer_views", "material_library"):
+            return deepcopy(value)
+        return value
 
-        The current build's context resolves names: the project's
-        declared cross-sections first, then gdsfactory10's generic library, and a profile
-        or a dict spec is used as given. Kept only so gdsfactory9 code that calls
-        it keeps running; `force` is ignored.
-
-        Args:
-            force: Force.
-
-        Returns:
-            None.
-
-        Example:
-            ```gdsf
-            import warnings
-            import gdsfactory as gf
-
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                gf.get_active_pdk().activate()
-            ```
-        """
-        from gdsfactory import _gdsf
-
-        if self.dbu != _gdsf.dbu():
-            warnings.warn(
-                f"Pdk.dbu={self.dbu} does not match the project's grid "
-                f"({_gdsf.dbu()}); gdsfactory10 converts on [tool.gdsfactory.units] dbu "
-                "in pyproject.toml, so declare the grid there",
-                stacklevel=2,
-            )
-        warnings.warn(
-            f"Pdk.activate({force!r}) does nothing in gdsfactory10: a build resolves in "
-            "its project's context and nothing resolves through a PDK "
-            "",
-            stacklevel=2,
-        )
+    def copy(self, **changes: object) -> Technology:
+        """Derive an independent technology; unchanged fields are retained."""
+        return replace(self, **changes)
 
     def _layer_map(self) -> _gdsf.LayerMap:
         # A LayerMap subclass declaration evaluates to a native map.
@@ -424,148 +302,6 @@ class Pdk:
         number, datatype = self._layer_map().get_layer(layer)
         return LayerInfo(number, datatype, self._layer_map().get_layer_name(layer))
 
-    def cross_section_factory(
-        self, name: str
-    ) -> gf.cross_section.CrossSectionFactory | None:
-        """The factory a cross-section **name** resolves to.
-
-        This PDK's own factories first - the prefix's declared ones, a view over
-        the store, or the generic PDK's dict - then gdsfactory10's generic
-        library, so a name the PDK does not declare still resolves. A **dotted**
-        name is a module attribute: its module is imported and the attribute
-        taken, exactly as [`_resolve_factory`] does for a cell. The declaration
-        view holds only what has been imported already, and a materializer's
-        default config is built at import - before the project's cross-sections
-        have necessarily loaded - so importing the module here is what keeps a
-        bare or qualified name from falling through to the generic library.
-        Kept off the `cross_sections` field so the field stays what the store
-        says it is.
-
-        """
-        from gdsfactory._resolve import _resolve_cross_section_name
-
-        if "." not in name and not isinstance(self.cross_sections, _Declarations):
-            from gdsfactory.gpdk import get_generic_pdk
-
-            # The context's generic view also serves projects with no
-            # layer map. Its preset dict is their fallback, not an override.
-            if self is not get_generic_pdk():
-                own = self.cross_sections.get(name)
-                return own if own is not None else _library_cross_sections().get(name)
-
-        # The ambient PDK is a view, not an explicit package restriction:
-        # multiple technologies can live under the same top-level package.
-        prefix = self.prefix
-        if (
-            isinstance(self.cross_sections, _Declarations)
-            and self.cross_sections._uses_build_scope()
-        ):
-            prefix = None
-        qualified = _resolve_cross_section_name(name, prefix)
-        module, _, leaf = qualified.rpartition(".")
-        if module:
-            import importlib
-            import sys
-
-            try:
-                importlib.import_module(module)
-            except ImportError:
-                pass
-            owner = sys.modules.get(module)
-            factory = getattr(owner, leaf, None) if owner is not None else None
-            if factory is not None:
-                return factory
-        found = None if self.cross_sections is None else self.cross_sections.get(name)
-        if found is None:
-            found = _library_cross_sections().get(name)
-        return found
-
-    def get_cross_section(
-        self,
-        cross_section: gt.CrossSectionSpec | Mapping[str, object],
-        **kwargs: object,
-    ) -> gf.CrossSection:
-        """A cross-section spec as a `CrossSection`, as gdsfactory9's.
-
-        A name resolves in this PDK's pool: the prefix's
-        declared cross-sections, then gdsfactory10's generic library - `self.cross_sections`
-        is that pool, not a bare dict. A dict is gdsfactory9's `CrossSectionSpec`:
-        the name under `cross_section` and its own settings nested under
-        `settings`, or gdsfactory10's own serialized reference
-        `{kind: cross_section, definition, params}` that a cell setting or a
-        port records. `function` is **not** an alias here - gdsfactory9 requires
-        `cross_section` - and `kwargs` override the spec's settings. A profile
-        replaces its `width` and nothing else.
-
-        """
-        from gdsfactory._resolve import _spec_settings
-        from gdsfactory.cross_section import CrossSection, with_width
-
-        if isinstance(cross_section, Mapping):
-            cross_section = dict(cross_section)
-            if cross_section.get("kind") == "literal":
-                from gdsfactory._resolve import _rehydrate
-
-                return self.get_cross_section(_rehydrate(cross_section), **kwargs)
-            if "cross_section" not in cross_section:
-                if "definition" in cross_section:
-                    from gdsfactory._resolve import _rehydrate, _resolve_cross_section
-
-                    reference = dict(cross_section)
-                    # A recorded reference's parameters are boundary-form too: a
-                    # profile that carries another profile nests a kind-tagged
-                    # reference, which `_param` wrote and only `_rehydrate`
-                    # inverts.
-                    params = {
-                        name: _rehydrate(value)
-                        for name, value in _spec_settings(reference, "params").items()
-                    }
-                    params.update(kwargs)
-                    reference["params"] = params
-                    return _resolve_cross_section(reference)
-                raise ValueError("cross_section name is required")
-            settings = _spec_settings(cross_section)
-            settings.update(kwargs)
-            spec = cross_section["cross_section"]
-            if not _is_cross_section_spec(spec):
-                raise ValueError("invalid cross-section spec")
-            return self.get_cross_section(spec, **settings)
-        if isinstance(cross_section, str):
-            registered = self.cross_section_factory(cross_section)
-            if registered is None:
-                raise ValueError(
-                    f"cross-section {cross_section!r} not in PDK {self.name!r}"
-                )
-            return self.get_cross_section(registered(**kwargs))
-        if callable(cross_section):
-            return self.get_cross_section(cross_section(**kwargs))
-        if isinstance(cross_section, CrossSection):
-            if not kwargs:
-                return cross_section
-            factory = (
-                self.cross_sections.get(cross_section.name)
-                if cross_section.reference is not None
-                else None
-            )
-            if factory is not None and factory() == cross_section:
-                return self.get_cross_section(factory(**kwargs))
-            if set(kwargs) != {"width"}:
-                raise ValueError(
-                    "Only width can be replaced on a profile; use a factory for other settings."
-                )
-            return with_width(cross_section, kwargs["width"])
-        raise ValueError(
-            f"get_cross_section expects a CrossSectionSpec, got {type(cross_section)}"
-        )
-
-    def get_layer_stack(self) -> gf.technology.LayerStack | None:
-        """The PDK's layer stack."""
-        return self.layer_stack
-
-    def get_layer_views(self) -> gf.technology.LayerViews | None:
-        """The PDK's layer views."""
-        return self.layer_views
-
     def get_constant(
         self, constant_name: str | float | tuple[float, float]
     ) -> float | tuple[float, float] | None:
@@ -578,75 +314,157 @@ class Pdk:
             return self.constants.get(constant_name)
         return getattr(self.constants, constant_name)
 
-    def get_component(
-        self,
-        component: gt.ComponentSpecOrComponent,
-        *args: object,
-        settings: dict[str, object] | None = None,
-        **kwargs: object,
-    ) -> gf.Component:
-        """Resolve a component spec and build it, as gdsfactory9's.
-
-        The one `get_component` (`gdsfactory.get_component`, in
-        `gdsfactory._resolve`): a `Component` passes through unchanged, a
-        callable is called, a name or gdsfactory9's dict `ComponentSpec` (or
-        gdsfactory10's serialized `{kind: cell, definition, params}` reference) is
-        resolved through the store. The view adds nothing of its own, so the
-        method, `gdsfactory.pdk.get_component` and `gdsfactory.get_component`
-        cannot drift apart.
-        """
-        from gdsfactory._resolve import get_component as _get_component
-
-        return _get_component(component, *args, settings=settings, **kwargs)
-
-    def get_cell(
-        self, cell: gt.ComponentSpecOrComponent | Mapping[str, object], **kwargs: object
-    ) -> gt.ComponentFactory:
-        """Resolve a cell spec to its factory, as gdsfactory9's.
-
-        A dict spec reads only `function` for the name — a `component` key
-        resolves to nothing, as gdsfactory9's does ([gdsfactory/pdk.py]) — with
-        its own settings nested under `settings`. They are bound onto the factory
-        that comes back, and `kwargs` override them.
-        """
-        import functools
-
-        if callable(cell) and not isinstance(cell, (str, Mapping, _gdsf.Component)):
-            return cell
-        if isinstance(cell, Mapping):
-            from gdsfactory._resolve import _spec_settings
-
-            cell = dict(cell)
-            _check_spec_keys(cell, component_settings)
-            name = cell.get("function")
-            if name is None:
-                raise ValueError(f"neither 'function' nor 'component' in {cell!r}")
-            settings = _spec_settings(cell)
-            settings.update(kwargs)
-        else:
-            name = cell
-            settings = kwargs
-        if not isinstance(name, str):
-            raise ValueError("cell name must be a string")
-        factory = _resolve_factory(name)
-        return functools.partial(factory, **settings) if settings else factory
-
     def get_material_index(
         self, material: str, *args: object, **kwargs: object
     ) -> gt.MaterialSpec:
         """A material's refractive index, when the PDK has index data."""
-        index = self.materials_index
-        if index is None:
+        index = self.materials
+        if not index:
             raise NotImplementedError(
                 f"PDK {self.name!r} does not implement 'get_material_index'"
             )
-        if not isinstance(index, Mapping):
-            return index(material, *args, **kwargs)
         return index[material]
 
-    def get_routing_strategies(self) -> gt.RoutingStrategies:
-        """The PDK's routing strategies."""
-        return self.routing_strategies
+
+def get_technology() -> Technology:
+    """Process selected for this build, or the caller's resolved technology."""
+    from gdsfactory._context import current_technology
+
+    return current_technology()
+
+
+def cross_section_factory(
+    name: str, *, prefix: str | None = None
+) -> gf.cross_section.CrossSectionFactory | None:
+    """Resolve a factory from the build scope, independent of process data."""
+    from gdsfactory._resolve import _resolve_cross_section_name
+
+    qualified = _resolve_cross_section_name(name, prefix)
+    live = _gdsf.factory(qualified, "xsection")
+    if live is not None:
+        return live
+    module, _, leaf = qualified.rpartition(".")
+    if module:
+        import importlib
+        import sys
+
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            pass
+        owner = sys.modules.get(module)
+        factory = getattr(owner, leaf, None) if owner is not None else None
+        if factory is not None:
+            return factory
+    return _library_cross_sections().get(name)
+
+
+def get_cross_section(
+    cross_section: gt.CrossSectionSpec | Mapping[str, object],
+    **kwargs: object,
+) -> gf.CrossSection:
+    """A cross-section spec as a `CrossSection`, as gdsfactory9's.
+
+    A name resolves in the build's factory scope and then in the generic
+    library. A dict is gdsfactory9's `CrossSectionSpec`:
+    the name under `cross_section` and its own settings nested under
+    `settings`, or gdsfactory10's own serialized reference
+    `{kind: cross_section, definition, params}` that a cell setting or a
+    port records. `function` is **not** an alias here - gdsfactory9 requires
+    `cross_section` - and `kwargs` override the spec's settings. A profile
+    replaces its `width` and nothing else.
+
+    """
+    from gdsfactory._resolve import _spec_settings
+    from gdsfactory.cross_section import CrossSection, with_width
+
+    if isinstance(cross_section, Mapping):
+        cross_section = dict(cross_section)
+        if cross_section.get("kind") == "literal":
+            from gdsfactory._resolve import _rehydrate
+
+            return get_cross_section(_rehydrate(cross_section), **kwargs)
+        if "cross_section" not in cross_section:
+            if "definition" in cross_section:
+                from gdsfactory._resolve import _rehydrate, _resolve_cross_section
+
+                reference = dict(cross_section)
+                # A recorded reference's parameters are boundary-form too: a
+                # profile that carries another profile nests a kind-tagged
+                # reference, which `_param` wrote and only `_rehydrate`
+                # inverts.
+                params = {
+                    name: _rehydrate(value)
+                    for name, value in _spec_settings(reference, "params").items()
+                }
+                params.update(kwargs)
+                reference["params"] = params
+                return _resolve_cross_section(reference)
+            raise ValueError("cross_section name is required")
+        settings = _spec_settings(cross_section)
+        settings.update(kwargs)
+        spec = cross_section["cross_section"]
+        if not _is_cross_section_spec(spec):
+            raise ValueError("invalid cross-section spec")
+        return get_cross_section(spec, **settings)
+    if isinstance(cross_section, str):
+        registered = cross_section_factory(cross_section)
+        if registered is None:
+            raise ValueError(f"cross-section {cross_section!r} not found")
+        return get_cross_section(registered(**kwargs))
+    if callable(cross_section):
+        return get_cross_section(cross_section(**kwargs))
+    if isinstance(cross_section, CrossSection):
+        if not kwargs:
+            return cross_section
+        factory = (
+            cross_section_factory(cross_section.name)
+            if cross_section.reference is not None
+            else None
+        )
+        if factory is not None and factory() == cross_section:
+            return get_cross_section(factory(**kwargs))
+        if set(kwargs) != {"width"}:
+            raise ValueError(
+                "Only width can be replaced on a profile; use a factory for other settings."
+            )
+        return with_width(cross_section, kwargs["width"])
+    raise ValueError(
+        f"get_cross_section expects a CrossSectionSpec, got {type(cross_section)}"
+    )
+
+
+def get_cell(
+    cell: gt.ComponentSpecOrComponent | Mapping[str, object], **kwargs: object
+) -> gt.ComponentFactory:
+    """Resolve a cell spec to its factory, as gdsfactory9's.
+
+    A dict spec reads only `function` for the name — a `component` key
+    resolves to nothing, as gdsfactory9's does ([gdsfactory/pdk.py]) — with
+    its own settings nested under `settings`. They are bound onto the factory
+    that comes back, and `kwargs` override them.
+    """
+    import functools
+
+    if callable(cell) and not isinstance(cell, (str, Mapping, _gdsf.Component)):
+        return cell
+    if isinstance(cell, Mapping):
+        from gdsfactory._resolve import _spec_settings
+
+        cell = dict(cell)
+        _check_spec_keys(cell, component_settings)
+        name = cell.get("function")
+        if name is None:
+            raise ValueError(f"neither 'function' nor 'component' in {cell!r}")
+        settings = _spec_settings(cell)
+        settings.update(kwargs)
+    else:
+        name = cell
+        settings = kwargs
+    if not isinstance(name, str):
+        raise ValueError("cell name must be a string")
+    factory = _resolve_factory(name)
+    return functools.partial(factory, **settings) if settings else factory
 
 
 def _library_cross_sections() -> dict[str, gf.cross_section.CrossSectionFactory]:
@@ -656,57 +474,39 @@ def _library_cross_sections() -> dict[str, gf.cross_section.CrossSectionFactory]
     return library()
 
 
-def get_active_pdk(name: str | None = None) -> Pdk:
-    """The current build's PDK, as gdsfactory-shaped code expects it.
-
-    A **legacy view**, not an active PDK: gdsfactory10 ships no PDK
-    object and has no registry, and nothing resolves *through* a `Pdk` - this
-    returns the context's view (the project's prefix, layer map and declarations),
-    built once and correct by construction. `name` is accepted for
-    gdsfactory9 compatibility and must be "generic" or `None`.
-
-    """
-    if name not in (None, "generic"):
-        raise ValueError(
-            f"gdsfactory10 has no PDK registry; cannot activate {name!r} "
-            "(a build resolves in its project's context)"
-        )
-    from gdsfactory._context import current_pdk
-
-    return current_pdk()
-
-
 def get_layer(layer: gt.LayerSpec | int) -> tuple[int, int]:
     """A layer spec as the current build's context resolves it."""
-    return get_active_pdk().get_layer(layer)
+    return get_technology().get_layer(layer)
 
 
 def get_layer_name(layer: gt.LayerSpec | int) -> str:
     """The name bound to a layer spec, as gdsfactory9's."""
-    return get_active_pdk().get_layer_name(layer)
+    return get_technology().get_layer_name(layer)
 
 
 def get_layer_tuple(layer: gt.LayerSpec | int) -> tuple[int, int]:
     """A layer spec as a `(layer, datatype)` pair, as gdsfactory9's."""
-    return get_active_pdk().get_layer_tuple(layer)
+    return get_technology().get_layer_tuple(layer)
 
 
 def get_layer_info(layer: gt.LayerSpec | int) -> LayerInfo:
     """A layer spec as a `LayerInfo`, as gdsfactory9's."""
-    return get_active_pdk().get_layer_info(layer)
+    return get_technology().get_layer_info(layer)
 
 
 def get_layer_views() -> gf.technology.LayerViews:
     """The current context's layer views."""
-    views = get_active_pdk().get_layer_views()
-    assert views is not None, "the active context always supplies layer views"
+    views = get_technology().layer_views
+    if views is None:
+        raise ValueError("technology has no layer views")
     return views
 
 
 def get_layer_stack() -> gf.technology.LayerStack:
     """The current context's layer stack."""
-    stack = get_active_pdk().get_layer_stack()
-    assert stack is not None, "the active context always supplies a layer stack"
+    stack = get_technology().layer_stack
+    if stack is None:
+        raise ValueError("technology has no layer stack")
     return stack
 
 
@@ -714,33 +514,30 @@ def get_constant(
     constant_name: str | float | tuple[float, float],
 ) -> float | tuple[float, float] | None:
     """A PDK constant by name, or the value itself, as gdsfactory9's."""
-    return get_active_pdk().get_constant(constant_name)
-
-
-def get_cell(
-    cell: gt.ComponentSpecOrComponent | Mapping[str, object], **kwargs: object
-) -> gt.ComponentFactory:
-    """Resolve a cell spec in the current build's context, as gdsfactory9's."""
-    return get_active_pdk().get_cell(cell, **kwargs)
-
-
-def get_cross_section(
-    cross_section: gt.CrossSectionSpec | Mapping[str, object], **kwargs: object
-) -> gf.CrossSection:
-    """Resolve a cross-section spec in the current build's context."""
-    return get_active_pdk().get_cross_section(cross_section, **kwargs)
+    return get_technology().get_constant(constant_name)
 
 
 def get_material_index(
     material: str, *args: object, **kwargs: object
 ) -> gt.MaterialSpec:
     """A material's index through the current build's context."""
-    return get_active_pdk().get_material_index(material, *args, **kwargs)
+    return get_technology().get_material_index(material, *args, **kwargs)
 
 
 def get_routing_strategies() -> gt.RoutingStrategies:
     """The current context's routing strategies, as gdsfactory9's."""
-    return get_active_pdk().get_routing_strategies()
+    import importlib
+
+    strategies: gt.RoutingStrategies = {}
+    for key, name in get_technology().routing_strategies.items():
+        module, _, leaf = name.rpartition(".")
+        strategy = getattr(
+            importlib.import_module(module or "gdsfactory.routing"), leaf
+        )
+        if not callable(strategy):
+            raise TypeError(f"routing strategy {name!r} is not callable")
+        strategies[key] = strategy
+    return strategies
 
 
 # `gdsfactory.pdk.get_component` is `gdsfactory.get_component`, one object as

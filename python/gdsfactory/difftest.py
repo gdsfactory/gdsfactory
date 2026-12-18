@@ -847,7 +847,7 @@ def report(
 
     previous = None
     if out is not None and pathlib.Path(out).exists():
-        previous = json.loads(pathlib.Path(out).read_text())
+        previous = json.loads(pathlib.Path(out).read_text(encoding="utf-8"))
     before = {d["cell"]: d["bucket"] for d in (previous or {}).get("divergences", [])}
     regressions = [
         {"cell": name, "was": before.get(name, "identical"), "now": bucket}
@@ -869,5 +869,7 @@ def report(
         "regressions": regressions,
     }
     if out is not None:
-        pathlib.Path(out).write_text(json.dumps(ledger, indent=2) + "\n")
+        pathlib.Path(out).write_text(
+            json.dumps(ledger, indent=2) + "\n", encoding="utf-8"
+        )
     return ledger

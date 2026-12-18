@@ -36,13 +36,38 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   More general intersections still go through non-zero overlay. If the
   overlay returns nothing, a closed grid walk is omitted only when all
   directed edges cancel exactly; zero signed area alone is insufficient.
-- `boolean` — `combine_polygons`, `union_polygons` and `buffer_polygons`
-  retain ownership. The point-list interface includes `Layer`, `Ring`, `Op`,
+- `boolean` — `combine_polygons`, `union_polygons`, `buffer_polygons` and
+  `fix_width_polygons` retain ownership. For each merged orthogonal island,
+  `fix_width_polygons` opens by a square spanning W grid pixels (W−1 between
+  outer pixel centers). Two fixed-point overlays subtract, then add the
+  bands swept by that square along the respective boundaries. Coincident
+  edges cancel exactly regardless of the layout span. Islands with sloped
+  edges keep two snapped buffer passes at half the requested width. Holes
+  stay holes in both cases. The point-list interface includes `Layer`, `Ring`, `Op`,
   `combine`, `union_rings`, `buffer` and `merge_elements`, pure geometry over
   `Boundary`/`Element` with no `Component` (so `gdsf-scene` can use it without
   the SDK). `gdsf-sdk::boolean` adds the component API on top and re-exports
-  this. `combine` normalizes each ring operand with the same non-zero fill
-  as `union_rings`, even for a single walk. A twice-wound interior is solid;
+  this. Both grid interfaces feed integer paths
+  directly to i_overlay. Each i32 DBU has 30 fractional working bits in
+  i64, independent of layer extent. The balanced non-zero union fold and
+  final overlay share that scale; grid winding uses i128. Computed cuts
+  round once to the nearest DBU, exact halves toward the lower coordinate
+  on either axis, including below zero. At a working-grid half, a lazy
+  edge index lets us check the original segments with i128 determinants
+  to distinguish a near miss from a tie. If distinct intersections have
+  coalesced and disagree, the working vertex keeps the lower tie. This
+  is not exact rational overlay. Grid operations omit snapped outlines
+  with fewer than three vertices; a collapsed shell never promotes a hole.
+  Authored coordinates, fractional unions before placement and miter
+  offsets retain their own rounding. Unrounded
+  unions and outlines use the floating interface with an i64 working grid.
+  Authored contours are checked before snapping, not normalized by union:
+  adaptive orientation detects crossings and backtracking, and holes
+  must be strictly inside the shell and mutually disjoint. Spatial indexes
+  bound the candidate searches for long rings and perforated plates.
+  `combine` normalizes each operand with the same non-zero fill as
+  `union_rings`. A single input on either side is normalized in the final
+  overlay itself, without a separate pass over its holes. A twice-wound interior is solid;
   a hole traced in the opposite direction remains empty.
   Overlay and offset operate on polygons with interiors. The
   `boolean::projection` module converts results to single point lists for
@@ -54,11 +79,35 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
   multiplicities on the grid. Subdivisions, internal seams and retraced
   bridges cancel, but an equal-area displacement is still an error. The exact path retains
   fractional coordinates.
+  `boolean::sized` is a separate grid sizing operation over polygons with
+  interiors. It merges its operand like the other polygon operations, clips
+  extended tangents at a multiple of the absolute distance (modes 0–5: 0,
+  √2−1, 1, √2+1, 10, 100), snaps to database units and resolves
+  self-crossings by positive winding within each polygon before combining
+  results, so a hole is sized as a contour of its own owner. Otherwise an
+  inverted miter could cut an unrelated island. The existing `buffer` uses
+  a limited miter and is independent of these modes.
   For a rectangle perforated by disjoint rectangular holes, a vertical
   sweep finds each hole's nearest bridge to the left and an explicit stack
   emits the same bridged contour in O(h log h) time for h holes. This applies
   to both grid and exact coordinates. Other contours and ambiguous contacts
   use the general bridge search.
+  `boolean::fix_spacing` merges its polygons into contours with real
+  interiors and indexes their edges with an R-tree. It
+  fills mutually facing spans strictly less than the minimum distance
+  apart, using the common projection for overlapping parallel edges and
+  the convex hull of nearby spans otherwise. The latter extends the
+  contact by one DBU in distance to allow for snapping. It checks the
+  snapped result again and returns an error on a stall or iteration limit,
+  rather than returning an unresolved result. Input without a violation
+  is returned unchanged.
+- `select` — `select_polygons` normalizes source and mask independently on
+  the working grid. R-trees narrow the candidates for spatial predicates;
+  bounding boxes alone do not determine contact. Point-connected source
+  pieces form one island. `Relation::Interacting` and `Overlapping` require
+  any part to touch or share area, respectively; `Inside` requires every
+  part to be covered. Inversion applies once to the island. Only the
+  source supplies output contours, holes and final rounding evidence.
 - `ports` — [`port_to_meta`] / [`port_from_meta`] / [`port_from_meta_in`],
   [`ForeignProfiles`] and [`PORTS_PREFIX`]: a port as its `kfactory:ports:<n>`
   metadata entry, a foreign port's layer and width from gdsfactory's
@@ -75,7 +124,7 @@ geometry, plus the step that turns `gdsii` events into them. No persistence.
 - `check` — a stored check result: `CheckRecord`,
   `CheckKind`, `CheckStatus`, `CheckReport`, `SubmissionRef`.
 - `process` — a project's process: `ProcessKind`
-  (layer map, stack, views, constants, materials, routing strategies) and
+  (layer map, stack, views, constants, materials, material library, routing strategies and policy) and
   `ContextRecord` (a flavor name bound to the fingerprint of each structure it
   resolves from).
 - `tech` — a project's tech: `LayerMap` (a name's only
@@ -186,11 +235,21 @@ Unmodelled fields are kept in `LayerView::extra`.
 
 GDSII has no port concept, so a port is carried in KLayout's
 [`$$$CONTEXT_INFO$$$`](#context-metadata) structure as a `kfactory:ports:<n>`
-entry — the convention gdsfactory uses. An entry is a map with the port's
-`name`, its `trans` (position and rotation), its `cross_section` and
-`port_type` (the port's `port_type`, written unless it is `unspecified`, and
-read back into the domain and `info`). The
-foreign `cross_section` text identifies a file-local projection. Centered
+entry — the convention gdsfactory uses. An entry has a `name`, one transform,
+a `cross_section`, and a `port_type` unless the type is `unspecified`.
+`trans` uses integer database units for quarter turns. `dcplx_trans` uses
+microns and supports fractional angles. For a reflection, the angle in
+the file names the mirror axis, half the port heading. Missing, malformed
+or competing transforms make an invalid port. A nil alternative is allowed.
+
+The standard transform determines the heading and reflection even if an
+older XS1 entry still carries `gdsf:angle` and `gdsf:mirror`. An external
+editor can change the transform without knowing about those fields.
+Only a heading that loses precision when halved needs `gdsf:angle`, and
+it must still agree with the stored axis. An off-grid center additionally
+uses `gdsf:exact` in DBU and must round to the transform's position.
+
+The foreign `cross_section` text identifies a file-local projection. Centered
 even-width single bands have rectangle declarations. Other apertures have
 a native-only identifier rather than a misleading rectangle.
 The authoritative `info["gdsf:xs"]` is `1:` and unpadded base64url of XS1:
@@ -201,12 +260,16 @@ before allocation (1024 bands; 32 KiB payload). Decoding requires canonical
 bytes and full consumption. A corrupt native field never falls back to a
 foreign declaration. The optional semantic label (`gdsf:xs_name`) and
 origin (`gdsf:origin`, qualified name plus `$` and 16 lowercase hex digits)
-are not recipes. Native metadata also includes exact angle
-(`gdsf:angle`), physical domain (`gdsf:domain`, independent of the legacy type)
-and mirror bit (`gdsf:mirror` when reflected). GDS and OASIS carry the port's
-JSON-like metadata in the same map. User keys beginning with `gdsf:` are
-nested under `gdsf:info` to avoid collisions. Foreign entries keep supported
-fields even if another field contains a transform or other unsupported value.
+are not recipes. A layout declaration can recover a rectangle but cannot
+recover minimum radius, auxiliary bands or origin from a name or settings.
+The reader restores custom labels in `info` from the top-level `port_type`.
+The writer includes `gdsf:domain` when the type does not imply the port's
+physical domain, e.g. an optical port of type `test`. GDS and OASIS carry
+JSON-like user metadata in the same map. Native writers nest user keys
+beginning with `gdsf:` under `gdsf:info` to avoid collisions. In foreign
+entries those names alone carry no pose or domain semantics. The reader
+keeps supported fields even if another field contains a transform or
+other unsupported value.
 Context strings escape quotes, backslashes and control characters; non-ASCII
 UTF-8 bytes use KLayout's octal escapes. Connectivity is not carried here: gdsfactory10 records it as
 schematic terminals.
@@ -217,6 +280,13 @@ units and a `layer_enclosure` name), and that `kfactory:layer_enclosure:<name>`
 entry's `main_layer` is the layer. The layer and width define the value. Missing declarations
 are an error, not a zero-width default. Explicit geometry-only ingestion
 discards all context.
+
+Pre-XS1 files that used a factory leaf name, a qualified reference with
+parameters and a separate angle still require an independent declaration.
+For those entries an integer transform can recover the original heading
+and reflection when the rounded heading matches. A complex displacement
+in that representation is ambiguous between DBU and microns and is
+rejected. Reading a file never executes a referenced factory.
 [`ForeignProfiles`] collects those entries from the layout-level context lines
 (the GDS context structure's non-`SREF` elements, an OASIS file's
 `KLAYOUT_CONTEXT`). `port_to_meta` / `port_from_meta` (`port_from_meta_in`,
@@ -337,8 +407,9 @@ parameters are keyed by name.
   (`Artifact::provenance`) for its realization views.
 - **`conventions`** owns the project's naming rules, so no caller re-derives
   them:
-  `module_parts(name)` (validation — a separator, `..`, a leading dot or an
-  empty segment is an error), `file_for(root, name, extension)` (a qualified
+  `module_parts(name)` (validation — a separator, `..`, a leading dot, an
+  empty segment, or a segment Windows cannot create as a file name is an
+  error), `file_for(root, name, extension)` (a qualified
   name's file, dots as directories), `qualified_name(root, path)` (the inverse),
   `module_name(root, path)` (the Python-module rule: a leading `src/` dropped,
   `__init__.py` naming the package), and `leaf(name)` / `module(name)`.
@@ -779,11 +850,11 @@ carries over.
    contains every transformed point: a GDSII placement rotates by a multiple of
    90 degrees, so a child's box maps to a box and the result is exact (only a
    malformed non-quarter-turn angle would make it conservative); fractional
-   extremes are rounded outward. An `Aref` contributes its
-   four corner placements rather than every grid cell, so ingestion does not
-   scale with array size. `compute_bboxes` is public, so a caller that builds a
-   cell outside this path — the SDK's composed circuit — computes its box the
-   same way instead of leaving it empty.
+   extremes are rounded outward. For an `Aref`, the four child box corners are
+   transformed once and translated by the per-axis extremes of the row and
+   column offsets before rounding, independent of array size. `compute_bboxes`
+   is public, so a caller that builds a cell outside this path — the SDK's
+   composed circuit — computes its box the same way instead of leaving it empty.
 
 Errors: `Parse` (invalid GDSII), `DuplicateCell`, `UnknownReference`, and
 `Cycle` (GDSII forbids reference cycles).
@@ -824,6 +895,9 @@ them with `gdsii::writer::GdsWriter`:
   along a vertical or horizontal line through a vertex (the median or a
   quartile coordinate, on whichever axis leaves the smaller larger side), clips
   each side to its half-plane, and cuts a side that is still too large again.
+  On rings without adjacent duplicates, strict vertex counts rule out cuts
+  that cannot improve the best split. A lone vertex on a side does not count
+  because clipping can discard that side.
   An edge crossing the line is split at one point both sides share, rounded
   once to the database grid. The writer checks the directed edge multiplicity
   of the pieces against the original. If rounding changed the boundary or a

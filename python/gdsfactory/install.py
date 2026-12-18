@@ -90,10 +90,10 @@ def copy(src: Path, dest: Path) -> None:
         from gdsfactory.install import copy
 
         src = pathlib.Path("a.txt")
-        src.write_text("hello")
+        src.write_text("hello", encoding="utf-8")
         dst = pathlib.Path("b.txt")
         copy(src, dst)
-        dst.read_text()
+        dst.read_text(encoding="utf-8")
         ```
     """
     dest.parent.mkdir(exist_ok=True, parents=True)
@@ -127,7 +127,7 @@ def make_link(
         from gdsfactory.install import make_link
 
         src = pathlib.Path("target.txt")
-        src.write_text("ok")
+        src.write_text("ok", encoding="utf-8")
         link = pathlib.Path("link.txt")
         make_link(src, link)
         link.is_symlink()
@@ -157,7 +157,7 @@ def remove_path_or_dir(dest: Path) -> None:
         from gdsfactory.install import remove_path_or_dir
 
         p = pathlib.Path("temp.txt")
-        p.write_text("bye")
+        p.write_text("bye", encoding="utf-8")
         remove_path_or_dir(p)
         p.exists()
         ```

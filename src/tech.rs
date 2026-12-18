@@ -126,6 +126,11 @@ pub struct Material {
 
 #[pymethods]
 impl Material {
+    /// Independent snapshot of the native data, without Python live views.
+    fn __deepcopy__(&self, _memo: &Bound<'_, PyAny>) -> Self {
+        self.clone()
+    }
+
     #[new]
     #[pyo3(signature = (name, wavelengths, refractive_indices))]
     fn new(name: String, wavelengths: Vec<f64>, refractive_indices: Vec<f64>) -> Self {
@@ -761,6 +766,11 @@ pub struct LayerViews {
 
 #[pymethods]
 impl LayerViews {
+    /// Independent snapshot of the native data, without Python live views.
+    fn __deepcopy__(&self, _memo: &Bound<'_, PyAny>) -> Self {
+        self.clone()
+    }
+
     #[new]
     #[pyo3(signature = (layer_views = None, custom_dither_patterns = None, custom_line_styles = None, layers = None))]
     fn new(

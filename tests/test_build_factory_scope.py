@@ -76,6 +76,8 @@ def test_transitive_binding_follows_the_build_not_the_helper(
     for module, width in [("alpha", 3), ("beta", 7), ("shared", 11)]:
         (tmp_path / f"{module}.py").write_text(f"""
 import gdsfactory as gf
+from gdsfactory.technology import LayerMap
+TECH = gf.Technology(layers=LayerMap("{module}",WG=(1,0)))
 
 @gf.cell
 def tile():
@@ -124,7 +126,7 @@ def nested(kind="cell"):
     elif kind == "registry":
         width = gf.cross_section.cross_sections["rail"]().width
     elif kind == "pdk":
-        return gf.get_active_pdk().cells["tile"]()
+        return gf.get_cell("tile")()
     elif kind == "materializer":
         fn = _resolve_materializer("lay")
         width = {"alpha":3,"beta":7,"shared":11}[fn.__module__]
@@ -151,11 +153,13 @@ for name in {order!r}.split() * 2:
     with gf.build(library=name):
         assert shared.parent(kind).xsize == expected
         with gf.build(library="shared"):
-            assert shared.parent(kind).xsize == 11
+            assert shared.parent(kind).xsize == expected
         assert shared.parent(kind).xsize == expected
         hits = len(shared.calls)
         assert shared.parent(kind).xsize == expected
         assert len(shared.calls) == hits
+with gf.build(library="shared"):
+    assert shared.parent(kind).xsize == 11
 """,
         )
 
@@ -175,7 +179,7 @@ for factory in (bend, straight):
     matches = [name for name in names if name.endswith("." + factory.__name__)]
     assert matches == [factory.cell_name], matches
 # The warm-up builds SDK cells directly, then a design composes them.
-with gf.build(library="design"):
+with gf.build(tech=gf.gpdk.TECH.copy()):
     assert gf.get_cell("bend_euler") is bend
     assert gf.get_cell("straight") is straight
     gf.c.bend_euler180()
@@ -278,6 +282,8 @@ from gdsfactory.technology.layer_map import LayerMap
 
 class LAYER(LayerMap):
     WG = ({layer}, 0)
+from gdsfactory import Technology
+TECH = Technology(layers=LAYER)
 """)
         (directory / "cells.py").write_text(f"""
 import gdsfactory as gf

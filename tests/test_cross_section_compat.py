@@ -162,6 +162,4 @@ def test_library_presets_are_store_factories(tmp_path: pathlib.Path) -> None:
         "gdsfactory.cross_section.presets.strip",
         "xsection",
     ) in _store().definitions()
-    assert (
-        gf.get_active_pdk().cross_sections["metal_routing"] is gf.cross_section.metal3
-    )
+    assert gf.cross_section.cross_sections["metal_routing"] is gf.cross_section.metal3

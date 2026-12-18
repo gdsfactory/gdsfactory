@@ -26,6 +26,7 @@
 //!
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use crate::definition::{ParamValue, Params};
 use crate::info::InfoValue;
@@ -242,15 +243,17 @@ pub fn parse_property(text: &str) -> Result<(String, MetaValue), MetaError> {
 /// [`parse_property`].
 #[must_use]
 pub fn serialize_property(key: &str, value: &MetaValue) -> String {
-    format!("{PREFIX}{})={}", quote(key), serialize_value(value))
+    let mut out = String::new();
+    out.push_str(PREFIX);
+    write_quoted(&mut out, key).unwrap();
+    out.push_str(")=");
+    write_value(&mut out, value).unwrap();
+    out
 }
 
 /// KLayout context properties are ASCII. Quote UTF-8 bytewise, including
 /// nested map keys, so a user's apostrophe cannot terminate a port entry.
-fn quote(text: &str) -> String {
-    use std::fmt::Write as _;
-
-    let mut out = String::with_capacity(text.len() + 2);
+fn write_quoted(out: &mut String, text: &str) -> std::fmt::Result {
     out.push('\'');
     for byte in text.bytes() {
         match byte {
@@ -260,11 +263,17 @@ fn quote(text: &str) -> String {
             b'\r' => out.push_str("\\r"),
             b'\t' => out.push_str("\\t"),
             b' '..=b'~' => out.push(char::from(byte)),
-            _ => write!(out, "\\{byte:03o}").unwrap(),
+            _ => {
+                // Three octal digits covering the byte, leading zeros included.
+                out.push('\\');
+                out.push(char::from(b'0' + (byte >> 6)));
+                out.push(char::from(b'0' + ((byte >> 3) & 7)));
+                out.push(char::from(b'0' + (byte & 7)));
+            }
         }
     }
     out.push('\'');
-    out
+    Ok(())
 }
 
 /// Parses a value alone (no `META(…)` wrapper).
@@ -280,24 +289,41 @@ pub fn parse_value(text: &str) -> Result<MetaValue, MetaError> {
 /// Writes a value in the grammar.
 #[must_use]
 pub fn serialize_value(value: &MetaValue) -> String {
+    let mut out = String::new();
+    write_value(&mut out, value).unwrap();
+    out
+}
+
+fn write_value(out: &mut String, value: &MetaValue) -> std::fmt::Result {
     match value {
-        MetaValue::Nil => "nil".to_owned(),
-        MetaValue::Bool(true) => "true".to_owned(),
-        MetaValue::Bool(false) => "false".to_owned(),
-        MetaValue::Int(number) => format!("#{number}"),
-        MetaValue::Index(number) => format!("#l{number}"),
-        MetaValue::Float(number) => format!("##{number}"),
-        MetaValue::Text(text) => quote(text),
+        MetaValue::Nil => out.push_str("nil"),
+        MetaValue::Bool(true) => out.push_str("true"),
+        MetaValue::Bool(false) => out.push_str("false"),
+        MetaValue::Int(number) => write!(out, "#{number}")?,
+        MetaValue::Index(number) => write!(out, "#l{number}")?,
+        MetaValue::Float(number) => write!(out, "##{number}")?,
+        MetaValue::Text(text) => write_quoted(out, text)?,
         MetaValue::List(items) => {
-            let items: Vec<String> = items.iter().map(serialize_value).collect();
-            format!("({})", items.join(","))
+            out.push('(');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_value(out, item)?;
+            }
+            out.push(')');
         }
         MetaValue::Map(entries) => {
-            let entries: Vec<String> = entries
-                .iter()
-                .map(|(key, value)| format!("{}=>{}", quote(key), serialize_value(value)))
-                .collect();
-            format!("{{{}}}", entries.join(","))
+            out.push('{');
+            for (index, (key, value)) in entries.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_quoted(out, key)?;
+                out.push_str("=>");
+                write_value(out, value)?;
+            }
+            out.push('}');
         }
         MetaValue::Transform {
             mirror,
@@ -306,7 +332,7 @@ pub fn serialize_value(value: &MetaValue) -> String {
             y,
         } => {
             let kind = if *mirror { 'm' } else { 'r' };
-            format!("[trans:{kind}{angle} {x},{y}]")
+            write!(out, "[trans:{kind}{angle} {x},{y}]")?;
         }
         MetaValue::DcplxTransform {
             mirror,
@@ -316,20 +342,21 @@ pub fn serialize_value(value: &MetaValue) -> String {
             y,
         } => {
             let kind = if *mirror { 'm' } else { 'r' };
-            format!("[dcplxtrans:{kind}{angle} *{mag} {x},{y}]")
+            write!(out, "[dcplxtrans:{kind}{angle} *{mag} {x},{y}]")?;
         }
         MetaValue::Layer {
             name,
             layer,
             datatype,
-        } if name.is_empty() => format!("[layer:{layer}/{datatype}]"),
+        } if name.is_empty() => write!(out, "[layer:{layer}/{datatype}]")?,
         MetaValue::Layer {
             name,
             layer,
             datatype,
-        } => format!("[layer:{name} ({layer}/{datatype})]"),
-        MetaValue::Raw(text) => text.clone(),
+        } => write!(out, "[layer:{name} ({layer}/{datatype})]")?,
+        MetaValue::Raw(text) => out.push_str(text),
     }
+    Ok(())
 }
 
 struct Parser<'a> {

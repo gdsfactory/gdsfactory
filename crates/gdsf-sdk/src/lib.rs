@@ -41,6 +41,7 @@ pub use gdsf_scan;
 pub use gdsf_scene;
 pub use gdsf_schematic_adapters;
 pub use gdsf_types::{self, Element, ElementKind, Port};
+pub use gdsf_units;
 
 pub mod boolean;
 pub mod code;
@@ -226,15 +227,17 @@ pub enum RouteMaterialization {
 pub struct Current {
     /// When supplied, replay short factory names against this host's namespace.
     pub factory_scope: Option<FactoryScope>,
-    /// The fingerprints the caller knows, by factory.
-    pub revisions: Revisions,
+    /// The fingerprints the caller knows, by factory. Shared behind `Arc` so a
+    /// per-call session clone copies handles; mutation copies on write.
+    pub revisions: std::sync::Arc<Revisions>,
     /// Whether a factory missing from `revisions` resolves to its latest
     /// registered revision, rather than to none.
     pub fallback_to_latest: bool,
     /// Declarations the caller holds, consulted before the store's revision
     /// rows: a declaration not yet written (it rides along with the next
-    /// publish) still canonicalizes its calls.
-    pub schemas: BTreeMap<DefinitionId, DefinitionMeta>,
+    /// publish) still canonicalizes its calls. Shared behind `Arc` like
+    /// `revisions`.
+    pub schemas: std::sync::Arc<BTreeMap<DefinitionId, DefinitionMeta>>,
     /// The process the caller resolves names in: the implicit
     /// argument every call it makes carries. `ContextId(0)` means none.
     pub context: ContextId,
@@ -244,9 +247,9 @@ impl Default for Current {
     fn default() -> Self {
         Current {
             factory_scope: None,
-            revisions: Revisions::new(),
+            revisions: std::sync::Arc::new(Revisions::new()),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -258,15 +261,13 @@ impl Current {
     pub fn declared(mut revisions: Revisions) -> Self {
         // The built-in decoder is always present, even in a strict
         // session with no Python declaration for the imported structures.
-        revisions.insert(
-            definition_id(gdsf_types::definition::BUILTIN_IMPORT_CELL),
-            component::import::REVISION,
-        );
+        let (decoder, revision) = component::import::decoder();
+        revisions.insert(decoder, revision);
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: false,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -276,9 +277,9 @@ impl Current {
     pub fn over_latest(revisions: Revisions) -> Self {
         Current {
             factory_scope: None,
-            revisions,
+            revisions: std::sync::Arc::new(revisions),
             fallback_to_latest: true,
-            schemas: BTreeMap::new(),
+            schemas: std::sync::Arc::new(BTreeMap::new()),
             context: ContextId(0),
         }
     }
@@ -970,9 +971,16 @@ impl Project {
     ///
     /// Returns [`SdkError::Db`] if a snapshot cannot be started.
     pub fn session(&self) -> Result<Session<'_>, SdkError> {
+        let inner = self.store.read()?;
+        let mut current = self.current();
+        if current.context == ContextId(0) {
+            if let Some(id) = inner.selected_context()? {
+                std::sync::Arc::make_mut(&mut current).context = ContextId(id);
+            }
+        }
         Ok(Session {
-            inner: self.store.read()?,
-            current: self.current(),
+            inner,
+            current,
             build: std::sync::Arc::new(Build::new()),
         })
     }
@@ -3788,6 +3796,12 @@ impl<R: Reads> Resolver<'_, R> {
         if let Some(fingerprint) = self.current.revisions.get(&factory) {
             return Ok(Some(*fingerprint));
         }
+        // Even a file measurement that publishes no imported structures
+        // depends on the decoder in this executable.
+        let (decoder, revision) = component::import::decoder();
+        if factory == decoder {
+            return Ok(Some(revision));
+        }
         if !self.current.fallback_to_latest {
             return Ok(None);
         }
@@ -3878,6 +3892,11 @@ impl<R: Reads> Resolver<'_, R> {
     ///
     /// Returns [`SdkError::Db`] on a decode or environment failure.
     fn is_current(&self, artifact: &Artifact) -> Result<bool, SdkError> {
+        // Older measurement-only builds recorded the bytes but no decoder.
+        // A matching file digest alone cannot validate their port values.
+        if !artifact.files.is_empty() && !artifact.inputs.contains(&component::import::decoder()) {
+            return Ok(false);
+        }
         for (factory, fingerprint) in &artifact.inputs {
             if self.fingerprint(*factory)? != Some(*fingerprint) {
                 return Ok(false);
@@ -4038,6 +4057,12 @@ impl<R: Reads> Resolver<'_, R> {
         let resolved = self.canonicalize(Some(&meta.params), params, 0)?;
         let mut consumed: BTreeSet<CellKey> = consumed.iter().copied().collect();
         let mut extra = revisions.to_vec();
+        // Reading a port can affect the result without placing its cell.
+        // FileInput also covers callback sources, so do not guess file kinds
+        // from extensions. The dependency propagates to cached parents.
+        if !files.is_empty() {
+            extra.push(component::import::decoder());
+        }
         // Containers preserve the reference's call, not its realized revision.
         // A consumer can measure a nested argument without placing it.
         fn collect_references<'a>(value: &'a ParamValue, out: &mut Vec<&'a Reference>) {

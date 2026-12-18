@@ -54,7 +54,7 @@ import pathlib
 from gdsfactory.technology.layer_map import lyp_to_dataclass
 
 lyp = pathlib.Path("demo.lyp")
-lyp.write_text("<layer-properties><properties><name>WG</name><source>1/0@1</source></properties></layer-properties>")
+lyp.write_text("<layer-properties><properties><name>WG</name><source>1/0@1</source></properties></layer-properties>", encoding="utf-8")
 "WG" in lyp_to_dataclass(lyp)
 ```
 

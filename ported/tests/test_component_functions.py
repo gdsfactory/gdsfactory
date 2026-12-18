@@ -7,11 +7,11 @@ import contextlib
 import inspect
 from collections.abc import Callable, Iterator
 from functools import partial
+from typing import Protocol, runtime_checkable
 
 import gdsfactory as gf
 import pytest
 from gdsfactory import component_functions as cf
-from gdsfactory.gpdk import PDK
 from gdsfactory.typings import ComponentSpec, CrossSectionSpec, Delta, Ints, LayerSpec
 
 MARKER = "DRC_MARKER"
@@ -28,15 +28,21 @@ def restore_pdk() -> Iterator[None]:
         yield
     finally:
         gf.clear_cache()
-        PDK.activate(force=True)
-
-
-from typing import Protocol, runtime_checkable
 
 
 @runtime_checkable
 class _CopyablePdk(Protocol):
-    def model_copy(self, *, update: dict[str, object]) -> gf.Pdk: ...
+    name: str
+    cells: dict[str, Callable[..., gf.Component]]
+
+    def model_copy(self, *, update: dict[str, object]) -> _CopyablePdk: ...
+    def activate(self, *, force: bool) -> None: ...
+
+
+# Only the decided registry cases use this gdsfactory9 object.
+PDK: _CopyablePdk
+if "PDK" in vars(gf.gpdk):
+    PDK = vars(gf.gpdk)["PDK"]
 
 
 def _activate_pdk(name: str, cells: dict[str, Callable[..., gf.Component]]) -> None:
@@ -424,7 +430,7 @@ def test_component_functions_are_not_cached() -> None:
 )
 def test_component_functions_not_registered_as_pdk_cells() -> None:
     functions = {getattr(cf, name) for name in component_function_names}
-    assert functions.isdisjoint(gf.get_active_pdk().cells.values())
+    assert functions.isdisjoint(vars(gf)["get_active_pdk"]().cells.values())
 
 
 @pytest.mark.decided(
@@ -804,7 +810,7 @@ def test_cell_alias_resolves_base_cell_by_name(restore_pdk: None) -> None:
 @pytest.mark.decided("gdsfactory10 resolves component specs without a CellAlias type")
 def test_partials_of_cells_are_cell_aliases() -> None:
     """Every partial of a cell in gf.components is a CellAlias."""
-    cells = gf.get_active_pdk().cells
+    cells = vars(gf)["get_active_pdk"]().cells
     plain = sorted(
         name
         for name, cell in cells.items()
