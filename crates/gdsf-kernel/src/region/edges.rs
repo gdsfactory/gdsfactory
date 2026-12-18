@@ -1100,7 +1100,7 @@ impl Region {
             .into_iter()
             .filter(|corner| {
                 let angle = corner.interior_angle;
-                let within = angle >= angle_min && angle <= angle_max;
+                let within = angle >= angle_min && angle < angle_max;
                 within != inverse
             })
             .map(|corner| EdgePair::new(corner.incoming, corner.outgoing))
@@ -1110,7 +1110,15 @@ impl Region {
 
     /// Edge pairs at corners with the given interior angle.
     pub fn with_angle(&self, angle: f64, inverse: bool) -> EdgePairs {
-        self.with_angle_range(angle, angle, inverse)
+        let pairs = region_corners(self)
+            .into_iter()
+            .filter(|corner| {
+                let within = (corner.interior_angle - angle).abs() < 1e-6;
+                within != inverse
+            })
+            .map(|corner| EdgePair::new(corner.incoming, corner.outgoing))
+            .collect();
+        EdgePairs::new(pairs)
     }
 
     fn polygon_interacts_edge(polygon: &crate::geometry::Polygon, edge: Edge) -> bool {

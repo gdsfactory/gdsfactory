@@ -130,6 +130,9 @@ def test_sizing_corners_decomposition_minkowski_and_rasterize() -> None:
     )
     assert corners.corners(0, 90).count() == 1
     assert corners.with_angle(90, False).count() == 5
+    assert corners.with_angle(90, 90, False).count() == 0
+    assert corners.with_angle(0, 90, False).count() == 0
+    assert corners.with_angle(90, 180, False).count() == 5
 
 
 def test_merge_wrap_count_and_write(tmp_path: Path) -> None:

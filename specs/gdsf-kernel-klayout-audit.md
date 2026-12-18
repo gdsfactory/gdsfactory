@@ -212,7 +212,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `transformed` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `transformed_icplx` | covered | Deprecated alias of `transformed` with ICplxTrans. |
 | `width_check` | partial | Euclidean/Projection/Square verified; negative pseudo-pair output matches KLayout on box/two/notch fixtures (clipped partial); filter caveats as `space_check`. |
-| `with_angle` | partial | Interior-angle corner pairs verified on tested fixtures. |
+| `with_angle` | covered | Exact-angle and `[amin, amax)` range markers verified against KLayout on L-shape and square fixtures. |
 | `with_area` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_area_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_bbox_aspect_ratio` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |

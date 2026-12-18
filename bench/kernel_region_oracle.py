@@ -438,6 +438,25 @@ def check_geometry_fixtures(mismatches, known_partial):
         ):
             mismatches.append(("invalid_strange", 0))
 
+    # Corner / interior-angle selectors.
+    l_points = [(0, 0), (50, 0), (50, 30), (30, 30), (30, 10), (0, 10)]
+    l_kl = db.Region(db.Polygon([db.Point(x, y) for x, y in l_points]))
+    l_my = K.Region([K.Polygon(l_points)])
+    for args in (
+        (90, False),
+        (90, True),
+        (90, 90, False),
+        (0, 90, False),
+        (90, 180, False),
+        (90, 180, True),
+    ):
+        if l_kl.with_angle(*args).count() != l_my.with_angle(*args).count():
+            mismatches.append(("with_angle", args))
+    if l_kl.corners(0, 90).count() != l_my.corners(0, 90).count():
+        mismatches.append(("corners", 0))
+    if l_kl.corners_dots(0, 90).count() != l_my.corners_dots(0, 90).count():
+        mismatches.append(("corners_dots", 0))
+
     # Transform matrices.
     matrix_kl = db.IMatrix2d(2, 0, 0, 3)
     matrix_my = K.IMatrix2d(2, 0, 0, 3)
