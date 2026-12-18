@@ -128,6 +128,7 @@ nav = [
       "migration/divergences/index.md",
       { "Cached components are copies" = "migration/divergences/copy-not-shared.md" },
       { "Frozen settings and metadata" = "migration/divergences/frozen-settings.md" },
+      { "Encoded and capped cell names" = "migration/divergences/cell-names.md" },
       { "Named top-level cells" = "migration/divergences/named-cells.md" },
       { "get_component and the store" = "migration/divergences/get-component-store.md" },
       { "PDK as a value" = "migration/divergences/pdk-is-a-value.md" },

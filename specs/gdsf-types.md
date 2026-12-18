@@ -950,13 +950,32 @@ them with `gdsii::writer::GdsWriter`:
   `track$0` cannot be shadowed by indexing two other `track` structures.
   `on_name_collision=NameCollision::Error` instead rejects a collision
   before serialization.
-- An optional `max_name_length` (at least 10) limits **layout structure**
-  names, including plain cells and raw identities. A minus becomes `m`,
+- A generated (parameterized) name is a **structure name**: `parameterized_name`
+  encodes its definition leaf and every value with gdsfactory's `clean_name`
+  map — a minus reads `m`, a dot `p`, `@`, `#`, `%`, `*`, `/`, `,`, `:` and
+  whitespace `_`, and other punctuation is dropped — and drops a trailing
+  `@<16 hex>` code fingerprint from the leaf. It is capped at
+  `DEFAULT_NAME_LENGTH` (32, the GDSII structure-name limit) unless
+  `GdsWriteOptions::max_name_length` says otherwise, keeping a prefix plus an
+  underscore and eight hex digits of the whole name's FNV-1a hash when it does
+  not fit. Two calls that share a prefix therefore do not collide. The project
+  prefix keeps its separating dot while the whole name fits the cap, and is
+  dropped when it would leave no room for the name itself. An imported cell
+  (`gdsf.builtin.import_cell`) keeps its original name.
+- An optional `max_name_length` (at least 10) limits **every layout structure**
+  name, plain cells and raw identities included. A minus becomes `m`,
   other non-ASCII-alphanumeric characters become underscores. Overlong
   names keep a prefix plus an underscore and eight hex digits of the
-  original name's FNV-1a hash. Collisions are resolved after this pass,
+  cleaned name's FNV-1a hash. Collisions are resolved after this pass,
   using `_i` within the limit in internal-name order. The KLayout metadata
   structure has a fixed protocol name; `metadata=false` omits it.
+- `GdsWriteOptions::definitions` maps a cell name to the definition that made
+  it, and the writer records it in the cell's KLayout metadata as
+  `kfactory:definition` (in `$$$CONTEXT_INFO$$$`, and in the OASIS
+  `KLAYOUT_CONTEXT` lines) — the `@<16 hex>` fingerprint a fingerprinted
+  callback's name carries, kept out of the structure name. It is empty by
+  default; the Python `write_gds` supplies the store's definition for each
+  realization. A reader ignores the key, as it ignores `kfactory:settings`.
 - When the library has at least 4096 elements, `to_gds_with_options` splits
   cells into chunks of at most 1024 elements and encodes the chunks on Rayon's
   work-stealing pool. The first chunk writes the structure header, the last

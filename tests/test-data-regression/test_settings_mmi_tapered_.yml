@@ -1,5 +1,5 @@
 info: {}
-name: mmi_tapered_I1_O2_W0_WTI2_LTI1_WTO0_LTO0_WT1_LT10_LTS0_LTE0_LM5p5_WM5_WMI0_GIT0p25_GOT0p25_CSstrip_Ttaper_IPNone_OPNone
+name: mmi_tapered_I1_O2_W0_WT_0fa98b5b
 settings:
   cross_section: strip
   gap_input_tapers: 0.25

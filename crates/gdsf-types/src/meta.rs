@@ -46,6 +46,10 @@ pub const INFO_KEY: &str = "kfactory:info";
 /// The frozen settings that created a structure, as kfactory names them.
 pub const SETTINGS_KEY: &str = "kfactory:settings";
 
+/// The definition that made a structure, with the code fingerprint a callback's
+/// name carries — the identity a structure name no longer spells.
+pub const DEFINITION_KEY: &str = "kfactory:definition";
+
 /// One value in KLayout's metadata grammar.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MetaValue {

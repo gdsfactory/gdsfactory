@@ -1,7 +1,7 @@
 info:
   length: 42.817
   radius: 10
-name: bend_euler180_R10_A180_P0p5_WAFTrue_N0_CSstrip
+name: bend_euler180_R10_A180__a685ca5b
 settings:
   angle: 180
   cross_section: strip

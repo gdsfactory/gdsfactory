@@ -1,5 +1,5 @@
 info: {}
-name: flux_qubit_LW50_LH50_JW0p15_JH0p3_AJW0p12_AJH0p25_WW2_LM1_0_LJ2_0_LAJ3_0_PTelectrical
+name: flux_qubit_LW50_LH50_JW_eaed472e
 settings:
   alpha_junction_height: 0.25
   alpha_junction_width: 0.12

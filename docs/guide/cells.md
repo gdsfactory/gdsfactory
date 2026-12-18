@@ -69,6 +69,27 @@ The name is deterministic — the same call always lands on the same name, and
 never on a random or run-dependent one. That is what lets a stored layout and a
 later rebuild agree.
 
+## The name is a structure name
+
+A name is going into a GDSII structure, so it is written the way a structure
+name has to be: letters, digits and underscores, and at most 32 characters. A
+setting's punctuation is encoded rather than echoed — a minus reads `m`
+(`length=-10` gives `Lm10`), a dot reads `p` (`0.5` gives `0p5`) — and a name
+too long for the budget keeps a readable prefix plus eight hex digits of a
+digest of the whole name, so two long calls that share a prefix stay distinct.
+
+```gdsf
+c = gf.components.die_frame_phix()
+print(len(c.name), c.name)
+```
+
+The same call twice is still one cell: the digest is a function of the name, so
+it is stable across runs. `.name` is capped at 32 characters; a write takes
+another budget with `c.write("mask.gds", max_name_length=64)`.
+
+The store name (next section) is not capped: it names the factory and the
+settings exactly, and is what the store, the cache and `parse_cell_name` use.
+
 ## Same arguments, same cell
 
 Caching is the other half. A factory that says what it is doing makes it

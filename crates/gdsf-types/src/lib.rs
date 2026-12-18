@@ -84,7 +84,7 @@ pub use info::{Info, InfoValue};
 pub use ingest::ingest;
 pub use meta::{
     parse_property, parse_value, serialize_property, serialize_value, MetaError, MetaValue,
-    CONTEXT_CELL, INFO_KEY, SETTINGS_KEY,
+    CONTEXT_CELL, DEFINITION_KEY, INFO_KEY, SETTINGS_KEY,
 };
 pub use model::{
     Aref, Boundary, Cell, CellId, Element, ElementKind, GdsBox, LayerKey, Library, Node, Path,

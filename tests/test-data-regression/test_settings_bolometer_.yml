@@ -1,5 +1,5 @@
 info: {}
-name: bolometer_AW20_AL20_LW0p5_LL15_NL4_PW5_PL5_LWG_PTelectrical
+name: bolometer_AW20_AL20_LW0_ff4c2a3b
 settings:
   absorber_length: 20
   absorber_width: 20

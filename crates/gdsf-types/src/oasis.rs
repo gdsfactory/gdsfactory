@@ -32,7 +32,7 @@
 //!
 use crate::export::{rename_for_export, GdsWriteOptions};
 use crate::info::InfoValue;
-use crate::meta::{serialize_property, MetaValue, INFO_KEY, SETTINGS_KEY};
+use crate::meta::{serialize_property, MetaValue, DEFINITION_KEY, INFO_KEY, SETTINGS_KEY};
 use crate::model::{Cell, Element, Library, Property, Strans};
 use crate::ports::{port_to_meta_with_units, PORTS_PREFIX};
 
@@ -132,7 +132,12 @@ fn write_cell(
     out.byte(14);
     out.string(&cell.name);
     if options.metadata {
-        let lines = context_lines(cell, options.settings.get(&cell.name), units);
+        let lines = context_lines(
+            cell,
+            options.settings.get(&cell.name),
+            options.definitions.get(&cell.name).map(String::as_str),
+            units,
+        );
         if !lines.is_empty() {
             out.context(&lines);
         }
@@ -145,10 +150,12 @@ fn write_cell(
 }
 
 /// The `KLAYOUT_CONTEXT` lines a cell carries, as the GDS writer puts in
-/// `$$$CONTEXT_INFO$$$`: its `info`, its ports and its frozen settings.
+/// `$$$CONTEXT_INFO$$$`: its `info`, its ports, its frozen settings, and the
+/// definition that made it.
 fn context_lines(
     cell: &Cell,
     settings: Option<&crate::definition::Params>,
+    definition: Option<&str>,
     units: crate::Units,
 ) -> Vec<String> {
     let mut lines = Vec::new();
@@ -166,6 +173,12 @@ fn context_lines(
     }
     if let Some(params) = settings {
         lines.push(serialize_property(SETTINGS_KEY, &MetaValue::from(params)));
+    }
+    if let Some(definition) = definition {
+        lines.push(serialize_property(
+            DEFINITION_KEY,
+            &MetaValue::Text(definition.to_owned()),
+        ));
     }
     lines
 }

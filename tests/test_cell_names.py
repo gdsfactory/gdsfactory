@@ -1,0 +1,127 @@
+"""Generated cell names are structure names: encoded, and capped.
+
+gdsfactory9 encoded a setting's value and capped a name at
+`CONF.max_cellname_length`. gdsfactory10 echoed parameters verbatim (a `-` from
+a negative setting, the `@<16 hex>` code fingerprint of a fingerprinted
+callback) and capped nothing, so a structure name could carry characters a
+reader does not expect and run to hundreds of characters — while GDSII structure
+names are limited to 32 characters (gdsfactory/gdsfactory#5202).
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+
+import gdsfactory as gf
+import pytest
+
+# The structure names dataprep, DRC decks and netlisters assume, inside the
+# GDSII structure-name limit.
+STRUCTURE_NAME = re.compile(r"[A-Za-z0-9_]{1,32}")
+HASH_SUFFIX = re.compile(r".*_[0-9a-f]{8}")
+
+
+def _neff_w(w: float) -> float:
+    """A module-level callback, so it can be a factory argument."""
+    return 2.4 + 0.0 * w
+
+
+def test_a_generated_name_is_a_structure_name() -> None:
+    """Every factory-built name is inside the structure-name limit and set."""
+    built = [
+        gf.components.rectangle(
+            size=(2, 10), layer=(1, 0), port_orientations=(180, 90, 0, -90)
+        ),
+        gf.components.die_frame_phix(),
+        gf.components.pad(),
+        gf.components.litho_ruler(),
+        gf.components.grating_coupler_rectangular_arbitrary(),
+    ]
+    for component in built:
+        assert STRUCTURE_NAME.fullmatch(component.name), component.name
+        assert "@" not in component.name
+        assert "-" not in component.name
+
+
+def test_a_negative_setting_reads_m() -> None:
+    """A minus becomes `m`, as gdsfactory9's `clean_name` spelled it."""
+    component = gf.components.straight(length=-10)
+    assert "Lm10" in component.name, component.name
+    assert "-" not in component.name
+
+
+def test_a_fingerprinted_callback_does_not_reach_the_name(
+    tmp_path: pathlib.Path,
+) -> None:
+    """The `@<16 hex>` code fingerprint of a callback stays out of the name.
+
+    The callback reads as its own name; the fingerprint is only in the
+    metadata. A wider budget shows the whole parameter, uncapped.
+    """
+    component = gf.components.taper_adiabatic(neff_w=_neff_w)
+    assert "@" not in component.name
+    assert STRUCTURE_NAME.fullmatch(component.name), component.name
+    path = component.write(tmp_path / "taper_wide.gds", max_name_length=64)
+    names = [cell.cell_name() for cell in gf.read_gds(str(path))]
+    assert any("_neff_w_" in name for name in names), names
+    assert not any("@" in name for name in names), names
+
+
+def test_a_long_parameter_list_is_capped_with_a_digest() -> None:
+    """A name over the cap keeps a prefix and eight hex digits of a digest."""
+    # 276 characters before the fix.
+    component = gf.components.die_frame_phix()
+    assert len(component.name) == 32, component.name
+    assert HASH_SUFFIX.fullmatch(component.name), component.name
+
+
+def test_two_parameter_sets_over_the_cap_stay_distinct() -> None:
+    """Two calls whose names share a truncated prefix do not collide."""
+    first = gf.components.grating_coupler_rectangular_arbitrary(
+        width_grating=11.0, length_taper=150.0
+    )
+    second = gf.components.grating_coupler_rectangular_arbitrary(
+        width_grating=11.0, length_taper=151.0
+    )
+    assert first.name != second.name
+    assert len(first.name) == len(second.name) == 32
+
+
+def test_the_store_name_keeps_the_definition() -> None:
+    """Only the display name is capped: the store name still names the factory."""
+    component = gf.components.taper_adiabatic(neff_w=_neff_w)
+    factory, key = gf.parse_cell_name(component.cell_name())
+    assert factory.endswith("taper_adiabatic"), factory
+    assert isinstance(key, int)
+
+
+def test_a_written_file_reads_back_with_its_names(tmp_path: pathlib.Path) -> None:
+    """Names survive a GDS round trip, and the file carries only safe ones."""
+    component = gf.components.mzi(delta_length=17)
+    path = component.write(tmp_path / "mzi.gds")
+    names = [cell.cell_name() for cell in gf.read_gds(str(path))]
+    assert component.name in names, names
+    for name in names:
+        assert STRUCTURE_NAME.fullmatch(name), name
+
+
+def test_the_definition_is_recorded_in_the_metadata(tmp_path: pathlib.Path) -> None:
+    """The identity a name no longer spells travels as cell metadata."""
+    component = gf.components.taper_adiabatic(neff_w=_neff_w)
+    path = component.write(tmp_path / "taper.gds")
+    raw = path.read_bytes()
+    assert b"kfactory:definition" in raw
+    # The fingerprint is the callback's revision, in the metadata only.
+    assert b"neff_w@0" in raw or b"_neff_w@" in raw, raw[:200]
+    assert STRUCTURE_NAME.fullmatch(component.name), component.name
+
+
+@pytest.mark.parametrize("limit", [16, 64])
+def test_a_write_may_ask_for_another_budget(tmp_path: pathlib.Path, limit: int) -> None:
+    """`max_name_length` replaces the default cap, for every structure name."""
+    component = gf.components.mzi(delta_length=17)
+    path = component.write(tmp_path / f"mzi_{limit}.gds", max_name_length=limit)
+    for cell in gf.read_gds(str(path)):
+        assert len(cell.cell_name()) <= limit, cell.cell_name()
+        assert re.fullmatch(r"[A-Za-z0-9_]+", cell.cell_name()), cell.cell_name()

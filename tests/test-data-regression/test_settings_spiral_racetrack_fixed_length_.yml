@@ -1,7 +1,7 @@
 info:
   length: 1000
   straight_length: 42.954
-name: spiral_racetrack_fixed_length_L1000_IOPS150_NSS8_MR10_MS5_Sstraight_Bbend_circular_BSbend_s_CSstrip_CSS
+name: spiral_racetrack_fixed__73e49419
 settings:
   bend: bend_circular
   bend_s: bend_s

@@ -1,5 +1,5 @@
 info: {}
-name: ring_asymmetric_R10_LX2_LY4_Sstraight_Bbend_circular_CSstrip
+name: ring_asymmetric_R10_LX2_2ab94516
 settings:
   bend: bend_circular
   cross_section: strip

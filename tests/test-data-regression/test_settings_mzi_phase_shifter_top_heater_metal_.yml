@@ -1,5 +1,5 @@
 info: {}
-name: mzi_phase_shifter_top_heater_metal_DL10_LY2_LX200_CSstrip
+name: mzi_phase_shifter_top_h_b3d674fb
 settings:
   cross_section: strip
   delta_length: 10

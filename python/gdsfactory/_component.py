@@ -81,11 +81,14 @@ def _component_write(
     `filename`, choosing GDSII or OASIS from its extension (`format` overrides,
     as gdsfactory/kfactory's autoformatting write does). Returns the path.
 
-    Use `max_name_length=64` for bounded alphanumeric/underscore structure
-    names; `on_name_collision="error"` rejects collisions instead of adding
-    suffixes. For geometry-only delivery set `with_metadata=False` to omit
-    ports, settings and info, including the special GDS context structure.
-    These options affect the output file only.
+    A generated name is already a structure name: encoded and capped at 32
+    characters, the GDSII structure-name limit. Use `max_name_length=64` for
+    another budget, which also restricts every other structure name to
+    alphanumeric/underscore characters; `on_name_collision="error"` rejects
+    collisions instead of adding suffixes. For geometry-only delivery set
+    `with_metadata=False` to omit ports, settings and info, including the
+    special GDS context structure. These options affect the output file; the
+    component's own name is unchanged.
     """
     import pathlib
 
