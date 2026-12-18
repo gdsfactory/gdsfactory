@@ -39,6 +39,11 @@ __all__ = [
 #: build's own code.
 _GDSF_DIR = os.path.dirname(os.path.abspath(__file__))
 
+
+def _path_key(path: str) -> str:
+    """A path in the form the host compares it: Windows is case-insensitive."""
+    return os.path.normcase(os.path.abspath(path))
+
 #: The context the build runs in, entered once by the outermost cell wrapper
 #: (project root, declaring module, library). All three are selected once:
 #: loading a child module cannot move the build into that module's namespace.
@@ -92,7 +97,9 @@ def _install_prefix() -> str | None:
         getattr(sys, "exec_prefix", sys.prefix),
     ):
         prefix = os.path.abspath(prefix)
-        if _GDSF_DIR == prefix or _GDSF_DIR.startswith(prefix + os.sep):
+        if _path_key(_GDSF_DIR) == _path_key(prefix) or _path_key(_GDSF_DIR).startswith(
+            _path_key(prefix) + os.sep
+        ):
             return prefix
     return None
 
@@ -110,7 +117,9 @@ def _nearest_pyproject(directory: str, stop: str | None = None) -> str | None:
         if os.path.exists(os.path.join(directory, "pyproject.toml")):
             return directory
         parent = os.path.dirname(directory)
-        if parent == directory or directory == stop:
+        if parent == directory or (
+            stop is not None and _path_key(directory) == _path_key(stop)
+        ):
             return None
         directory = parent
 
@@ -121,7 +130,7 @@ def _site_packages_root(file: str) -> str | None:
     rather than crossing into a consuming project's `pyproject.toml`."""
     path = os.path.abspath(file)
     marker = f"{os.sep}site-packages{os.sep}"
-    idx = path.rfind(marker)
+    idx = _path_key(path).rfind(marker)
     if idx != -1:
         return path[: idx + len(marker) - 1]
     return None
@@ -143,19 +152,19 @@ def project_root_of_module(module_name: str) -> str:
 
 
 def _is_gdsf(file: str) -> bool:
-    return os.path.abspath(file).startswith(_GDSF_DIR + os.sep)
+    return _path_key(file).startswith(_path_key(_GDSF_DIR) + os.sep)
 
 
 def _is_dependency(file: str) -> bool:
     """A frame in the standard library or an installed package is not a
     project's own code: gdsfactory10 is the library, and neither is the build."""
-    path = os.path.abspath(file)
+    path = _path_key(file)
     for prefix in {
         sys.prefix,
         sys.base_prefix,
         getattr(sys, "exec_prefix", sys.prefix),
     }:
-        if path.startswith(prefix + os.sep):
+        if prefix and path.startswith(_path_key(prefix) + os.sep):
             return True
     return f"{os.sep}site-packages{os.sep}" in path
 

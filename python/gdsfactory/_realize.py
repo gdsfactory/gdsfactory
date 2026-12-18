@@ -41,7 +41,12 @@ def _prepare_project(root: str) -> None:
     """Make source-only projects importable before selecting a technology."""
     absolute = os.path.abspath(root)
     for directory in (os.path.join(absolute, "src"), absolute):
-        if os.path.isdir(directory) and directory not in sys.path:
+        if os.path.isdir(directory) and not any(
+            isinstance(entry, str)
+            and os.path.normcase(os.path.abspath(entry))
+            == os.path.normcase(directory)
+            for entry in sys.path
+        ):
             sys.path.insert(0, directory)
     _refresh_project(absolute)
 
@@ -120,7 +125,9 @@ def compact(store: str, destination: str) -> tuple[int, int]:
         raise ValueError(f"{store} is not a store")
     if os.path.exists(destination):
         raise ValueError(f"{destination} exists; give a new directory")
-    if os.path.abspath(destination).startswith(os.path.abspath(store) + os.sep):
+    if os.path.normcase(os.path.abspath(destination)).startswith(
+        os.path.normcase(os.path.abspath(store)) + os.sep
+    ):
         raise ValueError("the copy cannot go inside the store")
     open_store(store)
     _store().compact_to(destination)

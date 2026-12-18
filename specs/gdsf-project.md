@@ -298,6 +298,8 @@ A project-authored symbol is source, not a catalog.
 `symbols::save(root, definition, file, function, decorator, filename, symbol)`
 writes the SVG to `<package>/symbols/<filename>` and rewrites — or injects — the
 function's `@cell`/`@model` `symbol=` to `symbols/<filename>`, the path relative
+(only bare basenames are accepted; Windows-reserved names, control characters,
+`< > : " | ? *`, separators and trailing dots/spaces are refused on every host),
 to the definition's top-level package. Saving a parameter variant retains
 previously authored anchors absent from that variant, for other parameter sets.
 `symbols::load(&project)` resolves every path-valued `symbol=` it finds; a bare
@@ -348,7 +350,9 @@ Implemented:
   follows transitive dependencies only out of packages that qualify as gdsfactory10
   libraries; marks `site-packages` installs as `LibrarySource::Venv`
   (`read_only = true`) and editable/path installs as `LibrarySource::Editable`
-  (`read_only = false`); and caches dependency scans by package stamp.
+  (`read_only = false`); reads a PEP 610 `direct_url.json` `file://` URL by
+  percent-decoding it, with Windows drive URLs mapped to `C:/...` and UNC
+  hosts to `\\host\share\...`; and caches dependency scans by package stamp.
   A dependency can ship testbench JSON with its circuit definitions.
   The scan keeps these templates in `Project::dependencies.testbenches`
   with their import-root-relative paths and qualified DUT names. They are

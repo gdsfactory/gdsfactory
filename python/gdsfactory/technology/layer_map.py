@@ -120,7 +120,7 @@ def lyp_to_dataclass(
         from gdsfactory.technology.layer_map import lyp_to_dataclass
 
         lyp = pathlib.Path("demo.lyp")
-        lyp.write_text("<layer-properties><properties><name>WG</name><source>1/0@1</source></properties></layer-properties>")
+        lyp.write_text("<layer-properties><properties><name>WG</name><source>1/0@1</source></properties></layer-properties>", encoding="utf-8")
         "WG" in lyp_to_dataclass(lyp)
         ```
     """
@@ -154,5 +154,5 @@ def lyp_to_dataclass(
                 f"    {layer_name}: Layer = ({layer.layer[0]}, {layer.layer[1]})\n"
             )
     script += f"\n\nLAYER = {map_name}\n"
-    filepathout.write_text(script)
+    filepathout.write_text(script, encoding="utf-8")
     return script

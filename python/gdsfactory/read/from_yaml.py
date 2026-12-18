@@ -200,7 +200,7 @@ def from_yaml(
     import gdsfactory as gf
 
     if isinstance(yaml_str, os.PathLike):
-        yaml_str = pathlib.Path(yaml_str).read_text()
+        yaml_str = pathlib.Path(yaml_str).read_text(encoding="utf-8")
     elif isinstance(yaml_str, dict):
         # gdsfactory's `from_yaml` also takes a netlist mapping.
         import yaml
@@ -209,7 +209,7 @@ def from_yaml(
     elif (
         isinstance(yaml_str, str) and "\n" not in yaml_str and os.path.isfile(yaml_str)
     ):
-        yaml_str = pathlib.Path(yaml_str).read_text()
+        yaml_str = pathlib.Path(yaml_str).read_text(encoding="utf-8")
 
     session = _store()
     circuit_json = session.pic_yml_to_circuit(yaml_str)
@@ -284,7 +284,7 @@ def from_yaml(
     circuit_name = name or netlist_name or data.pop("name", None) or "from_yaml"
     circuit_json = json.dumps(data)
     root = tempfile.mkdtemp()
-    pathlib.Path(root, f"{circuit_name}.json").write_text(circuit_json)
+    pathlib.Path(root, f"{circuit_name}.json").write_text(circuit_json, encoding="utf-8")
     from gdsfactory._context import compose_context
 
     component = session.compose_circuit(root, circuit_name, compose_context(root))

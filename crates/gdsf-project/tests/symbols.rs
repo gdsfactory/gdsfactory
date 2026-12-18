@@ -248,6 +248,41 @@ fn circuit_symbols_round_trip_through_project_files() {
 }
 
 #[test]
+fn saved_symbol_filenames_are_portable_to_windows() {
+    let root = tempfile::tempdir().unwrap();
+    project(
+        root.path(),
+        "import gdsfactory\n\n\n@gdsfactory.cell\ndef thing():\n    return None\n",
+    );
+    for bad in [
+        "CON.svg",
+        "NUL.port.svg",
+        "COM1.svg",
+        "bad:name.svg",
+        "bad?name.svg",
+        "<bad>.svg",
+        "trailing .svg",
+        "../bad.svg",
+        "",
+    ] {
+        assert!(
+            gdsf_project::symbols::save(
+                root.path(),
+                "pkg.cells.thing",
+                Path::new("pkg/cells.py"),
+                "thing",
+                "cell",
+                bad,
+                &capacitor(),
+            )
+            .is_err(),
+            "{bad:?} must be refused"
+        );
+    }
+    assert!(!root.path().join("pkg/symbols").exists());
+}
+
+#[test]
 fn declare_names_a_built_in_without_writing_a_copy() {
     use gdsf_project::symbols::declare_with;
     let root = tempfile::tempdir().unwrap();

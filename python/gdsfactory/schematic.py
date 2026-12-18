@@ -418,7 +418,7 @@ def write_schema(
         )
     properties = {f.name: {} for f in dataclasses.fields(model)}
     schema = {"title": model.__name__, "type": "object", "properties": properties}
-    pathlib.Path(schema_path_json).write_text(json.dumps(schema, indent=2) + "\n")
+    pathlib.Path(schema_path_json).write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
 
 
 @mirrors(
@@ -534,5 +534,5 @@ def plot_graphviz(
     if splines not in valid_splines:
         raise ValueError(f"Invalid splines value. Choose from {valid_splines}")
     path = pathlib.Path(tempfile.mkdtemp()) / "netlist.dot"
-    path.write_text(graph if isinstance(graph, str) else str(graph))
+    path.write_text(graph if isinstance(graph, str) else str(graph), encoding="utf-8")
     return path

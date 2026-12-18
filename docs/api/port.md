@@ -144,7 +144,7 @@ import pathlib
 from gdsfactory.port import csv2port
 
 csv = pathlib.Path("ports.csv")
-csv.write_text("name,x,y,orientation,width,layer\no1,0,0,180,0.5,1/0\n")
+csv.write_text("name,x,y,orientation,width,layer\no1,0,0,180,0.5,1/0\n", encoding="utf-8")
 list(csv2port(csv).keys())
 ```
 
