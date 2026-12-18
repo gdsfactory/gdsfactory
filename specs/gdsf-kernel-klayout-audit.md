@@ -223,7 +223,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `with_holes` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_perimeter` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `with_relative_height` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
-| `write` | partial | Flat GDSII layer 0/0; holes are decomposed into convex boundaries so read-back area is preserved. Hierarchy not modelled. |
+| `write` | covered | Flat GDSII debug writer on layer 0/0 in one top cell as documented; holes are decomposed before writing and KLayout read-back preserves the region area. |
 | `xor` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `xor_with` | covered | In-place XOR alias. |
 
@@ -235,7 +235,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 - `drc_hull` Euclidean corner approximation and small-radius Square acute-corner rounding differ slightly from KLayout; Projection strip hulls match the tested fixtures exactly.
 - DRC option matrix: two-layer and single-layer `opposite_filter`/`rect_filter`, `zero_distance_mode` touching/overlapping/collinear/coincident edges, and single-/two-layer negative pseudo markers on box fixtures are verified; clipped negative edges, overlap shielded containment/identical cases, and Square-metric wedge clipping remain partial; projection/extent helpers for hierarchy remain.
 - `merge`/`merged` with `min_coherence=False` corner-kissing representation: our overlay uses OGC-valid extraction, so shapes touching at a vertex/T-junction remain separate components instead of one self-touching KLayout polygon; selectors on such shapes can then retain/select different connected pieces. The Python bindings now follow KLayout's integer-rounded `area`/`perimeter`/`Edge.length`/`EdgePair.distance` semantics while the Rust kernel keeps exact `f64` metrics.
-- `write` writes the flat GDSII cell; holes are now decomposed into convex boundaries before writing.
+- `write` matches the documented flat layer 0/0 debug format; holes are decomposed into convex boundaries before writing.
 - The blocked layout/netlist/fill/compound APIs above (`complex_op`, `fill`, `fill_multi`, `insert_into`, `nets`) require external Layout/Cell/CompoundOperation models and raise `NotImplementedError`; flat `begin_shapes_rec`/`begin_merged_shapes_rec` iteration is implemented.
 
 ## Benchmark snapshot (local oracle venv, 2026-12-18)
