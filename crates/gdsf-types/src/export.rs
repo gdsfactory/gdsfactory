@@ -605,33 +605,31 @@ fn append_boundary(bytes: &mut Vec<u8>, b: &Boundary) {
 impl ElementChunk<'_> {
     fn write(&self, max_points: usize) -> Result<Vec<u8>, GdsWriteError> {
         let capacity = self.elements.len() * 64 + 64;
-        if self
-            .elements
-            .iter()
-            .all(|e| fast_boundary(e, max_points).is_some())
-        {
-            let mut bytes = if self.first {
-                let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
-                let timestamps = timestamps(&self.cell.timestamps);
-                writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
-                    timestamps: &timestamps,
-                    name: &self.cell.name,
-                }))?;
-                writer.into_inner()
-            } else {
-                Vec::with_capacity(capacity)
-            };
-            for element in self.elements {
-                let Element::Boundary(boundary) = element else {
-                    unreachable!("checked above")
-                };
-                append_boundary(&mut bytes, boundary);
-            }
+        let mut bytes = if self.first {
+            let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
+            let timestamps = timestamps(&self.cell.timestamps);
+            writer.write_event(&GdsEvent::StructureBegin(PStructureBegin {
+                timestamps: &timestamps,
+                name: &self.cell.name,
+            }))?;
+            writer.into_inner()
+        } else {
+            Vec::with_capacity(capacity)
+        };
+        let fast = self.elements.iter().try_for_each(|element| {
+            let boundary = fast_boundary(element, max_points)?;
+            append_boundary(&mut bytes, boundary);
+            Some(())
+        });
+        if fast.is_some() {
             if self.last {
                 bytes.extend_from_slice(&[0, 4, RecordType::EndStr as u8, DataType::NoData as u8]);
             }
             return Ok(bytes);
         }
+        // A mixed chunk discards the partial fast bytes and falls back to the
+        // event writer below.
+        drop(bytes);
         // 64 bytes covers a five-point boundary record and its properties.
         let mut writer = GdsWriter::new(Vec::with_capacity(capacity));
         if self.first {
