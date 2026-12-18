@@ -436,6 +436,7 @@ pub fn to_gds_with_options(
     options: &GdsWriteOptions,
 ) -> Result<Vec<u8>, GdsWriteError> {
     if !(4..=MAX_XY_POINTS_PER_RECORD).contains(&options.max_points) {
+        core::hint::cold_path();
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!(

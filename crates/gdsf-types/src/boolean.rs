@@ -497,6 +497,7 @@ pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
             .iter()
             .find_map(|chunk| chunk.as_ref().err().copied())
         {
+            core::hint::cold_path();
             return Err(format!(
                 "cell {:?}, element {index}: empty or invalid boundary",
                 cell.name
@@ -513,6 +514,7 @@ pub fn resolve_import(cell: &mut crate::Cell) -> Result<(), String> {
                 Ok(ImportResolution::Keep) => {}
                 Ok(resolution) => changes.push((index, resolution)),
                 Err(()) => {
+                    core::hint::cold_path();
                     return Err(format!(
                         "cell {:?}, element {index}: empty or invalid boundary",
                         cell.name
