@@ -420,7 +420,7 @@ impl Region {
         match metrics {
             Metrics::Euclidian => {
                 let sized = self.sized(space, 1);
-                sized.rounded_corners(space as f64, space as f64, n_circle)
+                sized.rounded_corners(0.0, space as f64, n_circle)
             }
             Metrics::Square | Metrics::Projection => {
                 let extend_tangent = matches!(metrics, Metrics::Square);

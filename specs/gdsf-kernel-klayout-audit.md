@@ -75,7 +75,7 @@ The reproducible public-API differential harness is `bench/kernel_region_oracle.
 | `destroy` | partial | Lifecycle no-op. |
 | `destroyed` | partial | Always false. |
 | `disable_progress` | partial | No-op. |
-| `drc_hull` | partial | Projection edge-strip hulls match KLayout exactly on L/triangle/diamond fixtures; Square tangent-extended strips match orthogonal and large-radius fixtures but differ slightly at small acute corners, and Euclidean rounded-corner hulls have small approximation differences (to improve). |
+| `drc_hull` | partial | Projection edge-strip hulls match KLayout exactly on L/triangle/diamond fixtures; Square tangent-extended strips match orthogonal and large-radius fixtures but differ slightly at small acute corners; Euclidean uses mode-1 offset with convex-only rounded corners (matches L fixtures exactly) and retains small acute/sharp corner approximation differences. |
 | `dup` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `each` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
 | `each_merged` | covered | Oracle differential verified in local KLayout/public-API harness and/or Rust unit tests. |
