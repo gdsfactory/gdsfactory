@@ -467,7 +467,7 @@ fn resolve_element(element: &Element) -> Result<ImportResolution, ()> {
 // Small cells stay on the serial path so the fan-out does not cost more than
 // checking their boundaries one by one.
 const PARALLEL_IMPORT_THRESHOLD: usize = 2048;
-const IMPORT_CHUNK: usize = 1024;
+const IMPORT_CHUNK: usize = 256;
 
 /// Resolve each non-simple file walk independently, never grouping unrelated
 /// elements by layer or winding. Untouched low-level libraries keep their walks.
