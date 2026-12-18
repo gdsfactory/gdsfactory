@@ -3570,6 +3570,9 @@ def test_windows_path_case_differences_do_not_hide_project_code() -> None:
     try:
         importlib.import_module("case_module")
         lower = root.lower()
+        snapshot = _fingerprints._snapshot(os.path.join(lower, "case_module.py"))
+        assert snapshot is not None
+        assert all(runs for _, _, runs in snapshot[1]), snapshot
         assert not gf._refresh_project(lower), "nothing changed yet"
         time.sleep(0.02)
         with open(os.path.join(root, "case_module.py"), "w") as handle:

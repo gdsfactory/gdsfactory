@@ -42,7 +42,9 @@ investigation, not a claim of complete platform coverage.
   modules, ignores `site-packages`/`sys.prefix` dependencies and recognizes
   gdsfactory frames. `_prepare_project` also avoids duplicate case-variant
   `sys.path` entries and `compact` refuses a destination inside the store
-  regardless of case. Native `test_gdsf.py -k windows_path_case` passes.
+  regardless of case, and closure live-run lookups match case-variant paths.
+  Native `test_gdsf.py -k windows_path_case` passes; the full
+  `test_gdsf.py` suite passes 159 tests with an isolated worker store.
 
 ## Next leads
 

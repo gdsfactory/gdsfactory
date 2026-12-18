@@ -412,8 +412,12 @@ def _record_loaded() -> None:
 def _live_runs(path: str) -> tuple:
     """What the modules loaded from `path` ran: one entry per module name
     still loaded from it (`-1` for `_FOREIGN`), sorted."""
+    key = path
+    if key not in _executed:
+        wanted = _path_key(path)
+        key = next((candidate for candidate in _executed if _path_key(candidate) == wanted), path)
     runs = []
-    for name, ran in _executed.get(path, {}).items():
+    for name, ran in _executed.get(key, {}).items():
         file = getattr(sys.modules.get(name), "__file__", None)
         if file != path and (not file or _path_key(file) != _path_key(path)):
             continue
