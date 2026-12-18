@@ -10,22 +10,19 @@ We'll define a waveguide profile, draw a straight section, then route a span wit
 from typing import Annotated
 
 import gdsfactory as gf
-from gdsfactory._materializers import place_extrude
-
-Length = Annotated[float, "um"]
-Width = Annotated[Length, "0.2 <= . <= 0.8"]
-PositiveLength = Annotated[Length, "> 0"]
 ```
-
-Each string is either a unit or a predicate. Write `"um", "> 0"`, not `"um > 0"`. A unit alone describes a value without checking or converting it. A dot stands for the input, so `> 0` means `. > 0`. The unit can come before or after the predicates.
 
 ## 1. Define a cross-section with `@gf.xsection`
 
-Our strip supports widths from 0.2 to 0.8 µm, including both endpoints. Bare values are already in micrometres.
+Start with the constraint directly in the function signature. In `Annotated[float, "um", "0.2 <= . <= 0.8"]`, the base type is `float`, the unit is micrometres, and the dot stands for the width. Both endpoints are allowed.
+
+Each string is either a unit or a predicate. A unit alone describes a value without checking or converting it. Passing `450` means 450 µm, not 450 nm.
 
 ```gdsf
 @gf.xsection
-def strip_profile(width: Width = 0.5) -> gf.CrossSection:
+def strip_profile(
+    width: Annotated[float, "um", "0.2 <= . <= 0.8"] = 0.5,
+) -> gf.CrossSection:
     half = width / 2
     return gf.CrossSection("strip_profile", [((1, 0), -half, half)], domain="optical")
 
@@ -43,11 +40,14 @@ else:
 
 ## 2. Draw a straight with `@gf.cell`
 
-Reuse `Width` and require a positive length. Defaults are checked at decoration. Each call is checked before the cell cache is consulted, even if the body doesn't run.
+Repeat the width constraint and add a positive length. The shorthand `"> 0"` means `". > 0"`. Defaults are checked at decoration, and arguments are checked before cache lookup.
 
 ```gdsf
 @gf.cell
-def strip_section(length: PositiveLength = 10.0, width: Width = 0.5) -> gf.Component:
+def strip_section(
+    length: Annotated[float, "um", "> 0"] = 10.0,
+    width: Annotated[float, "um", "0.2 <= . <= 0.8"] = 0.5,
+) -> gf.Component:
     c = gf.Component()
     gf.extrude(c, strip_profile(width), [(0, 0), (length, 0)], ports=("o1", "o2"))
     return c
@@ -64,11 +64,25 @@ else:
     raise AssertionError("Expected a length error")
 ```
 
-## 3. Configure a routing pass with `@gf.materializer`
+## 3. Give repeated annotations a name
+
+The same width limits now appear in two signatures. Define them once as a type alias so the limits stay in sync. You can build on another alias: `Length` supplies the unit, and `Width` adds the bounds. The resulting annotation is identical to the inline version above.
+
+```gdsf
+Length = Annotated[float, "um"]
+Width = Annotated[Length, "0.2 <= . <= 0.8"]
+PositiveLength = Annotated[Length, "> 0"]
+
+assert Width == Annotated[float, "um", "0.2 <= . <= 0.8"]
+```
+
+## 4. Configure a routing pass with `@gf.materializer`
 
 A partial pass can draw a batch of spines and return the rest for another pass. Here the batch size must be at least two **and** even. Both `.configure()` and direct placement check the configuration, not the component or the spines.
 
 ```gdsf
+from gdsfactory._materializers import place_extrude
+
 EvenCount = Annotated[int, ">= 2", "% 2 == 0"]
 
 
@@ -98,7 +112,7 @@ for count in (0, 3):
 
 ## Other functions
 
-For an ordinary Python function, opt in with `@gf.validate`. It uses the same checks and passes the original numbers through. `@gf.model` only registers a model and does not impose scalar checks on numerical inputs such as arrays or JAX tracers.
+Reuse `PositiveLength` and `Width` on an ordinary Python function with `@gf.validate`. It uses the same checks and passes the original numbers through. `@gf.model` only registers a model and does not impose scalar checks on numerical inputs such as arrays or JAX tracers.
 
 ```gdsf
 @gf.validate
