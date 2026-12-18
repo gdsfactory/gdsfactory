@@ -27,7 +27,9 @@ when the interpreter loads the dylib. `maturin` also sets this; plain
   submodule (`Contour`, `Polygon`, `Bbox`, `Region`, `RegionBuilder`, the
   `BooleanRule`/`FillRule`/`Orientation`/`PointLocation` enums, `orient2d`,
   the four Boolean functions and `COORD_MIN`/`COORD_MAX`), passing points as
-  `(x, y)` integer pairs with no unit conversion.
+  `(x, y)` integer pairs with no unit conversion. `Region` exposes KLayout's
+  raw/merged views, selectors/filters, extents/holes/hulls, translation,
+  snapping and operators (`+`, `|`, `&`, `-`, `^` and in-place forms).
   `src/current.rs` holds what the extension owns for the process (the current
   session, the factory registry, the context provider,
   layer and name resolution) and `src/views.rs` the gdsfactory-shaped

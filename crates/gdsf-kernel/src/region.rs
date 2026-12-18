@@ -7,25 +7,63 @@
 //! the editable form for accumulating polygons before merging them into a
 //! `Region`.
 
+use std::fmt;
+use std::sync::OnceLock;
+
+mod ops;
+
 use crate::geometry::boolean;
 use crate::geometry::boolean::{BooleanRule, FillRule};
 use crate::geometry::in_range;
 use crate::geometry::{Bbox, Contour, PointLocation, Polygon, ValidationError, Vec2};
 
-/// A resolved planar area.
+/// A planar region: a collection of polygons with KLayout-style raw and merged
+/// views.
 ///
-/// The polygons are normalized, their contours are simple, their interiors are
-/// pairwise disjoint, and they share no
-/// boundary edge. A hole lies inside its outer contour, possibly touching it (or
-/// another hole) at vertices; components may also touch at vertices. An empty
-/// region is valid.
-///
-/// [`Polygon::validate`] is stricter: it rejects every boundary contact by a
-/// hole. A region component therefore need not pass that standalone
-/// polygon validity predicate.
-#[derive(Clone, Debug, Default)]
+/// The stored polygons are the *raw* polygons: every `insert` appends one
+/// and preserves it. With `merged_semantics` enabled (the default), queries
+/// and geometry operations use the merged envelope; with it disabled they use
+/// the raw polygons directly and overlapping area is counted more than once.
+/// The merged form is cached until the next mutation.
 pub struct Region {
     polygons: Vec<Polygon>,
+    merged_cache: OnceLock<Vec<Polygon>>,
+    merged_semantics: bool,
+    /// Whether the stored polygons are in a merged state (the KLayout state
+    /// flag, not a recomputation of geometry).
+    merged_state: bool,
+}
+
+impl Clone for Region {
+    fn clone(&self) -> Self {
+        Self {
+            polygons: self.polygons.clone(),
+            merged_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: self.merged_state,
+        }
+    }
+}
+
+impl fmt::Debug for Region {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Region")
+            .field("polygons", &self.polygons)
+            .field("merged_semantics", &self.merged_semantics)
+            .field("merged_state", &self.merged_state)
+            .finish()
+    }
+}
+
+impl Default for Region {
+    fn default() -> Self {
+        Self {
+            polygons: Vec::new(),
+            merged_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state: true,
+        }
+    }
 }
 
 impl Region {
@@ -72,51 +110,166 @@ impl Region {
         Ok(Self::from_shapes(union_all(normalized)))
     }
 
-    /// The polygon components.
+    /// Builds a region from raw polygons without validation or merging.
+    ///
+    /// This is the KLayout `Region(Polygon[])`/`insert` construction: the
+    /// polygons are stored as given, `each()` returns them in order, and
+    /// queries resolve them on demand when `merged_semantics` is enabled.
+    pub fn from_raw(polygons: Vec<Polygon>) -> Self {
+        let merged_state = polygons.len() <= 1;
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state,
+        }
+    }
+
+    /// Appends a raw polygon. The region becomes unmerged unless it was empty.
+    pub fn insert(&mut self, polygon: Polygon) {
+        let was_empty = self.polygons.is_empty();
+        self.polygons.push(polygon);
+        self.merged_cache = OnceLock::new();
+        self.merged_state = was_empty;
+    }
+
+    /// Removes every polygon.
+    pub fn clear(&mut self) {
+        self.polygons.clear();
+        self.merged_cache = OnceLock::new();
+        self.merged_state = true;
+    }
+
+    /// The merged polygon components (the resolved area).
+    ///
+    /// Existing kernel callers use this as the canonical resolved view; it is
+    /// always merged, independent of `merged_semantics`.
     pub fn components(&self) -> &[Polygon] {
+        self.merged_components()
+    }
+
+    fn merged_components(&self) -> &[Polygon] {
+        self.merged_cache
+            .get_or_init(|| merge_polygons(&self.polygons))
+    }
+
+    /// The polygons used by geometry queries and operations.
+    fn effective(&self) -> &[Polygon] {
+        if self.merged_semantics {
+            self.merged_components()
+        } else {
+            &self.polygons
+        }
+    }
+
+    /// The raw polygons, as inserted (KLayout `each()`).
+    pub fn each(&self) -> &[Polygon] {
         &self.polygons
     }
 
-    /// Consumes the region and returns its polygon components.
-    pub fn into_polygons(self) -> Vec<Polygon> {
-        self.polygons
+    /// The polygons after merged semantics (KLayout `each_merged()`).
+    pub fn each_merged(&self) -> &[Polygon] {
+        self.effective()
     }
 
-    /// The number of polygon components.
+    /// Whether merged semantics is enabled.
+    pub fn merged_semantics(&self) -> bool {
+        self.merged_semantics
+    }
+
+    /// Enables or disables merged semantics.
+    pub fn set_merged_semantics(&mut self, enabled: bool) {
+        self.merged_semantics = enabled;
+    }
+
+    /// Whether the region is in the merged state.
+    pub fn is_merged(&self) -> bool {
+        self.merged_state
+    }
+
+    /// Merges the region in place and returns it.
+    pub fn merge(&mut self) -> &mut Self {
+        let merged = merge_polygons(&self.polygons);
+        self.polygons = merged;
+        self.merged_cache = OnceLock::new();
+        self.merged_state = true;
+        self
+    }
+
+    /// Returns a merged copy without modifying self.
+    pub fn merged(&self) -> Self {
+        Self {
+            polygons: merge_polygons(&self.polygons),
+            merged_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: true,
+        }
+    }
+
+    /// Consumes the region and returns its merged polygon components.
+    pub fn into_polygons(self) -> Vec<Polygon> {
+        self.merged_components().to_vec()
+    }
+
+    /// The number of raw polygons (KLayout `count`/`len`).
     pub fn len(&self) -> usize {
         self.polygons.len()
     }
 
-    /// Whether the region contains no area.
+    /// The number of raw polygons.
+    pub fn count(&self) -> usize {
+        self.polygons.len()
+    }
+
+    /// Whether the region contains no polygons.
     pub fn is_empty(&self) -> bool {
         self.polygons.is_empty()
     }
 
-    /// Iterates over the polygon components.
+    /// Iterates over the raw polygons.
     pub fn iter(&self) -> std::slice::Iter<'_, Polygon> {
         self.polygons.iter()
     }
 
-    /// Twice the signed area, accumulated from the components.
+    /// Twice the signed area, accumulated from the effective components.
     pub fn signed_area2(&self) -> i128 {
-        self.polygons.iter().map(Polygon::signed_area2).sum()
+        self.effective().iter().map(Polygon::signed_area2).sum()
     }
 
     /// The unsigned area as an `f64`.
     pub fn area(&self) -> f64 {
-        self.polygons.iter().map(Polygon::area).sum()
+        self.effective().iter().map(Polygon::area).sum()
     }
 
-    /// The Euclidean boundary length of all components.
+    /// The area restricted to a rectangle.
+    pub fn area_in(&self, rect: Bbox) -> f64 {
+        if !self.merged_semantics {
+            return self
+                .polygons
+                .iter()
+                .map(|polygon| clip_area(polygon, rect))
+                .sum();
+        }
+        let mut result = 0.0;
+        for polygon in self.effective() {
+            result += clip_area(polygon, rect);
+        }
+        result
+    }
+
+    /// The Euclidean boundary length of all effective components.
     pub fn perimeter(&self) -> f64 {
-        self.polygons.iter().map(Polygon::perimeter).sum()
+        self.effective().iter().map(Polygon::perimeter).sum()
     }
 
-    /// The smallest box containing every component; empty for an empty region.
+    /// The smallest box containing every effective component; empty for an
+    /// empty region.
     pub fn bounding_box(&self) -> Bbox {
-        self.polygons.iter().fold(Bbox::EMPTY, |bounds, polygon| {
-            bounds.union(polygon.bounding_box())
-        })
+        self.effective()
+            .iter()
+            .fold(Bbox::EMPTY, |bounds, polygon| {
+                bounds.union(polygon.bounding_box())
+            })
     }
 
     /// Classifies a point against the whole region.
@@ -125,7 +278,7 @@ impl Region {
     /// point is inside when it is inside any component.
     pub fn point_in_region(&self, point: Vec2) -> PointLocation {
         let mut inside = false;
-        for polygon in &self.polygons {
+        for polygon in self.effective() {
             match polygon.point_in_polygon(point) {
                 PointLocation::Boundary => return PointLocation::Boundary,
                 PointLocation::Inside => inside = true,
@@ -144,10 +297,7 @@ impl Region {
         self.point_in_region(point) != PointLocation::Outside
     }
 
-    /// Applies a Boolean operation to two resolved regions.
-    ///
-    /// Both operands are already resolved areas, so the overlay uses the
-    /// non-zero fill rule. The returned region is normalized.
+    /// Applies a Boolean operation to two regions.
     pub fn boolean(&self, other: &Region, rule: BooleanRule) -> Self {
         Self::from_shapes(boolean::overlay_normalized(
             self.components(),
@@ -177,10 +327,94 @@ impl Region {
         self.boolean(other, BooleanRule::Xor)
     }
 
-    /// Wraps resolved overlay shapes.
-    fn from_shapes(polygons: Vec<Polygon>) -> Self {
-        Self { polygons }
+    /// `join` / `+`: combines the raw polygons of both regions without merging.
+    pub fn join(&self, other: &Region) -> Self {
+        let mut polygons = self.effective().to_vec();
+        polygons.extend(other.effective().iter().cloned());
+        let mutated = !polygons.is_empty();
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            merged_semantics: self.merged_semantics,
+            merged_state: !mutated,
+        }
     }
+
+    /// `+=` / `join_with`: appends the other region's polygons in place.
+    pub fn join_with(&mut self, other: &Region) -> &mut Self {
+        let was_empty = self.polygons.is_empty();
+        self.polygons.extend(other.effective().iter().cloned());
+        self.merged_cache = OnceLock::new();
+        self.merged_state = was_empty && other.is_merged();
+        self
+    }
+
+    /// `&=` / `and_with`: intersection in place.
+    pub fn and_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.intersection(other);
+        *self = result;
+        self
+    }
+
+    /// `|=` / `or_with`: union in place.
+    pub fn or_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.union(other);
+        *self = result;
+        self
+    }
+
+    /// `-=` / `not_with`: difference in place.
+    pub fn not_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.difference(other);
+        *self = result;
+        self
+    }
+
+    /// `^=` / `xor_with`: symmetric difference in place.
+    pub fn xor_with(&mut self, other: &Region) -> &mut Self {
+        let result = self.xor(other);
+        *self = result;
+        self
+    }
+
+    /// Wraps resolved overlay shapes.
+    pub(crate) fn from_shapes(polygons: Vec<Polygon>) -> Self {
+        Self {
+            polygons,
+            merged_cache: OnceLock::new(),
+            merged_semantics: true,
+            merged_state: true,
+        }
+    }
+}
+
+/// Resolves raw polygons into their merged envelope.
+fn merge_polygons(polygons: &[Polygon]) -> Vec<Polygon> {
+    let normalized: Vec<Polygon> = polygons.iter().filter_map(Polygon::normalized).collect();
+    union_all(normalized)
+}
+
+/// The area of `polygon` clipped to `rect`.
+fn clip_area(polygon: &Polygon, rect: Bbox) -> f64 {
+    if rect.is_empty() || !polygon.bounding_box().overlaps(&rect) {
+        return 0.0;
+    }
+    let clip = Polygon::new(
+        Contour(vec![
+            Vec2::new(rect.min.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.min.y),
+            Vec2::new(rect.max.x, rect.max.y),
+            Vec2::new(rect.min.x, rect.max.y),
+        ]),
+        Vec::new(),
+    );
+    let clipped = boolean::boolean(
+        std::slice::from_ref(polygon),
+        &[clip],
+        BooleanRule::Intersection,
+        FillRule::NonZero,
+    );
+    clipped.iter().map(Polygon::area).sum()
 }
 
 impl AsRef<[Polygon]> for Region {

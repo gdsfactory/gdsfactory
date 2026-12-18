@@ -1,0 +1,1411 @@
+//! Flat Region operations: extents, holes/hulls, shape filters, selectors and
+//! integer transformations.
+//!
+//! These mirror the KLayout `Region` surface. The relations are exact: an
+//! overlap is detected through the overlay area, and boundary contact through
+//! the exact segment predicate.
+
+use std::cmp::Ordering;
+use std::sync::OnceLock;
+
+use crate::geometry::boolean::{self, BooleanRule, FillRule};
+use crate::geometry::{Bbox, Contour, Polygon, Scalar, SegmentRelation, Vec2};
+
+use super::Region;
+
+fn bbox_overlap(a: Bbox, b: Bbox) -> bool {
+    a.overlaps(&b)
+}
+
+fn polygon_bbox(polygon: &Polygon) -> Bbox {
+    polygon.bounding_box()
+}
+
+/// Area*2 of the intersection of two single polygons.
+fn overlap_area2(a: &Polygon, b: &Polygon) -> i128 {
+    if !bbox_overlap(polygon_bbox(a), polygon_bbox(b)) {
+        return 0;
+    }
+    let clipped = boolean::boolean(
+        std::slice::from_ref(a),
+        std::slice::from_ref(b),
+        BooleanRule::Intersection,
+        FillRule::NonZero,
+    );
+    clipped
+        .iter()
+        .map(|polygon| polygon.signed_area2().unsigned_abs() as i128)
+        .sum()
+}
+
+fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
+    overlap_area2(a, b) > 0
+}
+
+fn edges_touch(a: &Polygon, b: &Polygon) -> bool {
+    for ca in a.contours() {
+        for ea in ca.edges() {
+            let abox = ea.bounding_box();
+            for cb in b.contours() {
+                for eb in cb.edges() {
+                    if !abox.overlaps(&eb.bounding_box()) {
+                        continue;
+                    }
+                    if ea.segments_relation(eb) != SegmentRelation::Disjoint {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+fn polygons_interact(a: &Polygon, b: &Polygon) -> bool {
+    if !bbox_overlap(polygon_bbox(a), polygon_bbox(b)) {
+        return false;
+    }
+    if polygons_overlap(a, b) {
+        return true;
+    }
+    edges_touch(a, b)
+}
+
+/// Whether polygon `a` is completely inside the union of `others`.
+fn polygon_inside(a: &Polygon, others: &[Polygon]) -> bool {
+    if others.is_empty() {
+        return false;
+    }
+    let abox = polygon_bbox(a);
+    let mut bounds = Bbox::EMPTY;
+    for other in others {
+        bounds = bounds.union(polygon_bbox(other));
+    }
+    if !bounds.contains(abox.min) || !bounds.contains(abox.max) {
+        return false;
+    }
+    let diff = boolean::boolean(
+        std::slice::from_ref(a),
+        others,
+        BooleanRule::Difference,
+        FillRule::NonZero,
+    );
+    diff.iter().all(|polygon| polygon.signed_area2() == 0)
+}
+
+fn polygon_covers(a: &Polygon, others: &[Polygon]) -> usize {
+    others
+        .iter()
+        .filter(|other| polygon_inside(other, std::slice::from_ref(a)))
+        .count()
+}
+
+fn polygon_overlapping_count(a: &Polygon, others: &[Polygon]) -> usize {
+    let abox = polygon_bbox(a);
+    others
+        .iter()
+        .filter(|other| bbox_overlap(abox, polygon_bbox(other)) && polygons_overlap(a, other))
+        .count()
+}
+
+fn polygon_interacting_count(a: &Polygon, others: &[Polygon]) -> usize {
+    let abox = polygon_bbox(a);
+    others
+        .iter()
+        .filter(|other| bbox_overlap(abox, polygon_bbox(other)) && polygons_interact(a, other))
+        .count()
+}
+
+fn region_from_selected(polygons: Vec<Polygon>) -> Region {
+    let mut region = Region::from_raw(polygons);
+    region.set_merged_semantics(true);
+    region.merged_state_reset(true);
+    region
+}
+
+fn region_from_raw_effective(polygons: Vec<Polygon>) -> Region {
+    Region::from_raw(polygons)
+}
+
+/// Canonical form for exact geometry membership.
+fn canonical(polygon: &Polygon) -> Option<Polygon> {
+    let mut polygon = polygon.normalized()?;
+    polygon.holes.sort_by(compare_contours);
+    Some(polygon)
+}
+
+fn compare_contours(a: &Contour, b: &Contour) -> Ordering {
+    a.iter()
+        .map(|point| (point.x, point.y))
+        .cmp(b.iter().map(|point| (point.x, point.y)))
+        .then_with(|| a.len().cmp(&b.len()))
+}
+
+#[allow(dead_code)]
+fn compare_polygons(a: &Polygon, b: &Polygon) -> Ordering {
+    compare_contours(&a.outer, &b.outer).then_with(|| {
+        a.holes
+            .iter()
+            .zip(&b.holes)
+            .map(|(left, right)| compare_contours(left, right))
+            .find(|ordering| *ordering != Ordering::Equal)
+            .unwrap_or_else(|| a.holes.len().cmp(&b.holes.len()))
+    })
+}
+
+fn polygon_membership(a: &Polygon, others: &[Polygon]) -> bool {
+    let Some(canonical_a) = canonical(a) else {
+        return others.iter().any(|b| b == a);
+    };
+    others.iter().any(|b| match canonical(b) {
+        Some(canonical_b) => {
+            canonical_a.outer == canonical_b.outer && canonical_a.holes == canonical_b.holes
+        }
+        None => false,
+    })
+}
+
+fn transform_points(polygon: &Polygon, f: impl Fn(Vec2) -> Vec2) -> Polygon {
+    Polygon::new(
+        Contour(polygon.outer.0.iter().copied().map(&f).collect()),
+        polygon
+            .holes
+            .iter()
+            .map(|hole| Contour(hole.0.iter().copied().map(&f).collect()))
+            .collect(),
+    )
+}
+
+fn bbox_rectangle(bbox: Bbox) -> Option<Polygon> {
+    if bbox.is_empty() {
+        return None;
+    }
+    Some(Polygon::new(
+        Contour(vec![
+            Vec2::new(bbox.min.x, bbox.min.y),
+            Vec2::new(bbox.max.x, bbox.min.y),
+            Vec2::new(bbox.max.x, bbox.max.y),
+            Vec2::new(bbox.min.x, bbox.max.y),
+        ]),
+        Vec::new(),
+    ))
+}
+
+fn is_rectilinear(polygon: &Polygon) -> bool {
+    polygon
+        .contours()
+        .flat_map(Contour::edges)
+        .all(|edge| edge.start.x == edge.end.x || edge.start.y == edge.end.y)
+}
+
+fn is_rectangle(polygon: &Polygon) -> bool {
+    if !polygon.holes.is_empty() {
+        return false;
+    }
+    let Some(normalized) = polygon.normalized() else {
+        return false;
+    };
+    if normalized.outer.len() != 4 {
+        return false;
+    }
+    let bbox = normalized.bounding_box();
+    is_rectilinear(&normalized)
+        && 2 * i128::from(bbox.width()) * i128::from(bbox.height())
+            == normalized.signed_area2().unsigned_abs() as i128
+}
+
+fn is_square(polygon: &Polygon) -> bool {
+    if !is_rectangle(polygon) {
+        return false;
+    }
+    let bbox = polygon.bounding_box();
+    bbox.width() == bbox.height()
+}
+
+fn snap_coordinate(value: Scalar, grid: Scalar) -> Scalar {
+    if grid <= 0 {
+        return value;
+    }
+    let g = i128::from(grid);
+    let v = i128::from(value);
+    let q = v.div_euclid(g);
+    let r = v.rem_euclid(g);
+    let snapped = if r * 2 >= g { (q + 1) * g } else { q * g };
+    snapped as Scalar
+}
+
+impl Region {
+    /// Test-only/helper hook used by selection constructors.
+    pub(crate) fn merged_state_reset(&mut self, state: bool) {
+        self.merged_state = state;
+    }
+
+    /// The polygons after applying merged semantics (public variant for ops).
+    pub(crate) fn selected_effective(&self) -> Vec<Polygon> {
+        self.each_merged().to_vec()
+    }
+
+    /// A region with each polygon replaced by its bounding box enlarged by
+    /// `(dx, dy)` per side.
+    pub fn extents(&self) -> Region {
+        self.extents_by(0, 0)
+    }
+
+    /// Extents variant with per-side enlargement.
+    pub fn extents_by(&self, dx: Scalar, dy: Scalar) -> Region {
+        let mut polygons = Vec::new();
+        for polygon in self.each_merged() {
+            let bbox = polygon.bounding_box();
+            if bbox.is_empty() {
+                continue;
+            }
+            let enlarged = Bbox {
+                min: Vec2::new(bbox.min.x - dx, bbox.min.y - dy),
+                max: Vec2::new(bbox.max.x + dx, bbox.max.y + dy),
+            };
+            if let Some(rect) = bbox_rectangle(enlarged) {
+                polygons.push(rect);
+            }
+        }
+        region_from_raw_effective(polygons)
+    }
+
+    /// All holes of the effective polygons, as filled polygons.
+    pub fn holes(&self) -> Region {
+        let mut polygons = Vec::new();
+        for polygon in self.each_merged() {
+            for hole in &polygon.holes {
+                polygons.push(Polygon::new(hole.clone(), Vec::new()));
+            }
+        }
+        region_from_raw_effective(polygons)
+    }
+
+    /// The filled outer hull of the polygon at index `index`, if present.
+    pub fn hull(&self, index: usize) -> Option<f64> {
+        self.each_merged()
+            .get(index)
+            .map(|polygon| Polygon::new(polygon.outer.clone(), Vec::new()).area())
+    }
+
+    /// All hulls of the effective polygons, with holes removed.
+    pub fn hulls(&self) -> Region {
+        let polygons = self
+            .each_merged()
+            .iter()
+            .map(|polygon| Polygon::new(polygon.outer.clone(), Vec::new()))
+            .collect();
+        region_from_raw_effective(polygons)
+    }
+
+    /// Polygons that are rectangles (no holes, four rectilinear corners).
+    pub fn rectangles(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(is_rectangle)
+                .collect(),
+        )
+    }
+
+    /// Polygons that are not rectangles.
+    pub fn non_rectangles(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| !is_rectangle(polygon))
+                .collect(),
+        )
+    }
+
+    /// Polygons whose edges are all horizontal or vertical.
+    pub fn rectilinear(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(is_rectilinear)
+                .collect(),
+        )
+    }
+
+    /// Polygons with at least one diagonal edge.
+    pub fn non_rectilinear(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| !is_rectilinear(polygon))
+                .collect(),
+        )
+    }
+
+    /// Axis-aligned square polygons.
+    pub fn squares(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(is_square)
+                .collect(),
+        )
+    }
+
+    /// Polygons that are not squares.
+    pub fn non_squares(&self) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| !is_square(polygon))
+                .collect(),
+        )
+    }
+
+    /// `(rectangles, non_rectangles)`.
+    pub fn split_rectangles(&self) -> (Region, Region) {
+        let mut rects = Vec::new();
+        let mut others = Vec::new();
+        for polygon in self.selected_effective() {
+            if is_rectangle(&polygon) {
+                rects.push(polygon);
+            } else {
+                others.push(polygon);
+            }
+        }
+        (region_from_selected(rects), region_from_selected(others))
+    }
+
+    /// `(rectilinear, non_rectilinear)`.
+    pub fn split_rectilinear(&self) -> (Region, Region) {
+        let mut rects = Vec::new();
+        let mut others = Vec::new();
+        for polygon in self.selected_effective() {
+            if is_rectilinear(&polygon) {
+                rects.push(polygon);
+            } else {
+                others.push(polygon);
+            }
+        }
+        (region_from_selected(rects), region_from_selected(others))
+    }
+
+    /// `(squares, non_squares)`.
+    pub fn split_squares(&self) -> (Region, Region) {
+        let mut squares = Vec::new();
+        let mut others = Vec::new();
+        for polygon in self.selected_effective() {
+            if is_square(&polygon) {
+                squares.push(polygon);
+            } else {
+                others.push(polygon);
+            }
+        }
+        (region_from_selected(squares), region_from_selected(others))
+    }
+
+    fn with_property(&self, mut predicate: impl FnMut(&Polygon) -> bool) -> Region {
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| predicate(polygon))
+                .collect(),
+        )
+    }
+
+    fn split_property(&self, mut predicate: impl FnMut(&Polygon) -> bool) -> (Region, Region) {
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            if predicate(&polygon) {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Filter by exact area.
+    pub fn with_area(&self, area: i128) -> Region {
+        self.with_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 == area * 2)
+    }
+
+    /// Filter by area range: `min <= area < max`, `None` for an open bound.
+    pub fn with_area_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
+        self.with_property(|polygon| {
+            let area2 = polygon.signed_area2().unsigned_abs() as i128;
+            min.map_or(true, |m| area2 >= m * 2) && max.map_or(true, |m| area2 < m * 2)
+        })
+    }
+
+    /// Exact-area split: `(matching, non_matching)`.
+    pub fn split_with_area(&self, area: i128) -> (Region, Region) {
+        self.split_property(|polygon| polygon.signed_area2().unsigned_abs() as i128 == area * 2)
+    }
+
+    /// Area-range split.
+    pub fn split_with_area_range(&self, min: Option<i128>, max: Option<i128>) -> (Region, Region) {
+        self.split_property(|polygon| {
+            let area2 = polygon.signed_area2().unsigned_abs() as i128;
+            min.map_or(true, |m| area2 >= m * 2) && max.map_or(true, |m| area2 < m * 2)
+        })
+    }
+
+    /// Filter by perimeter (rounded to an integer, as KLayout reports it).
+    pub fn with_perimeter(&self, perimeter: i128) -> Region {
+        self.with_property(|polygon| polygon.perimeter().round() as i128 == perimeter)
+    }
+
+    /// Perimeter range split.
+    pub fn with_perimeter_range(&self, min: Option<i128>, max: Option<i128>) -> Region {
+        self.with_property(|polygon| {
+            let p = polygon.perimeter().round() as i128;
+            min.map_or(true, |m| p >= m) && max.map_or(true, |m| p < m)
+        })
+    }
+
+    /// Exact-perimeter split.
+    pub fn split_with_perimeter(&self, perimeter: i128) -> (Region, Region) {
+        self.split_property(|polygon| polygon.perimeter().round() as i128 == perimeter)
+    }
+
+    /// Perimeter-range split.
+    pub fn split_with_perimeter_range(
+        &self,
+        min: Option<i128>,
+        max: Option<i128>,
+    ) -> (Region, Region) {
+        self.split_property(|polygon| {
+            let p = polygon.perimeter().round() as i128;
+            min.map_or(true, |m| p >= m) && max.map_or(true, |m| p < m)
+        })
+    }
+
+    /// Whether a polygon matches a bbox dimension filter.
+    fn bbox_dimension(polygon: &Polygon, which: Dimension) -> Scalar {
+        let bbox = polygon.bounding_box();
+        let w = bbox.width();
+        let h = bbox.height();
+        match which {
+            Dimension::Width => w,
+            Dimension::Height => h,
+            Dimension::Min => w.min(h),
+            Dimension::Max => w.max(h),
+        }
+    }
+
+    fn with_bbox_dimension(&self, which: Dimension, value: Scalar) -> Region {
+        self.with_property(|polygon| Self::bbox_dimension(polygon, which) == value)
+    }
+
+    fn with_bbox_dimension_range(
+        &self,
+        which: Dimension,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> Region {
+        self.with_property(|polygon| {
+            let v = Self::bbox_dimension(polygon, which);
+            min.map_or(true, |m| v >= m) && max.map_or(true, |m| v < m)
+        })
+    }
+
+    fn split_bbox_dimension(&self, which: Dimension, value: Scalar) -> (Region, Region) {
+        self.split_property(|polygon| Self::bbox_dimension(polygon, which) == value)
+    }
+
+    fn split_bbox_dimension_range(
+        &self,
+        which: Dimension,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> (Region, Region) {
+        self.split_property(|polygon| {
+            let v = Self::bbox_dimension(polygon, which);
+            min.map_or(true, |m| v >= m) && max.map_or(true, |m| v < m)
+        })
+    }
+
+    /// Filter by bounding-box width.
+    pub fn with_bbox_width(&self, width: Scalar) -> Region {
+        self.with_bbox_dimension(Dimension::Width, width)
+    }
+    /// Filter by bounding-box width range.
+    pub fn with_bbox_width_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Width, min, max)
+    }
+    /// Split by bounding-box width.
+    pub fn split_with_bbox_width(&self, width: Scalar) -> (Region, Region) {
+        self.split_bbox_dimension(Dimension::Width, width)
+    }
+    /// Split by bounding-box width range.
+    pub fn split_with_bbox_width_range(
+        &self,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> (Region, Region) {
+        self.split_bbox_dimension_range(Dimension::Width, min, max)
+    }
+    /// Filter by bounding-box height.
+    pub fn with_bbox_height(&self, height: Scalar) -> Region {
+        self.with_bbox_dimension(Dimension::Height, height)
+    }
+    /// Filter by bounding-box height range.
+    pub fn with_bbox_height_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Height, min, max)
+    }
+    /// Split by bounding-box height.
+    pub fn split_with_bbox_height(&self, height: Scalar) -> (Region, Region) {
+        self.split_bbox_dimension(Dimension::Height, height)
+    }
+    /// Split by bounding-box height range.
+    pub fn split_with_bbox_height_range(
+        &self,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> (Region, Region) {
+        self.split_bbox_dimension_range(Dimension::Height, min, max)
+    }
+    /// Filter by smaller bounding-box dimension.
+    pub fn with_bbox_min(&self, dim: Scalar) -> Region {
+        self.with_bbox_dimension(Dimension::Min, dim)
+    }
+    /// Filter by smaller bounding-box dimension range.
+    pub fn with_bbox_min_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Min, min, max)
+    }
+    /// Split by smaller bounding-box dimension.
+    pub fn split_with_bbox_min(&self, dim: Scalar) -> (Region, Region) {
+        self.split_bbox_dimension(Dimension::Min, dim)
+    }
+    /// Split by smaller bounding-box dimension range.
+    pub fn split_with_bbox_min_range(
+        &self,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> (Region, Region) {
+        self.split_bbox_dimension_range(Dimension::Min, min, max)
+    }
+    /// Filter by larger bounding-box dimension.
+    pub fn with_bbox_max(&self, dim: Scalar) -> Region {
+        self.with_bbox_dimension(Dimension::Max, dim)
+    }
+    /// Filter by larger bounding-box dimension range.
+    pub fn with_bbox_max_range(&self, min: Option<Scalar>, max: Option<Scalar>) -> Region {
+        self.with_bbox_dimension_range(Dimension::Max, min, max)
+    }
+    /// Split by larger bounding-box dimension.
+    pub fn split_with_bbox_max(&self, dim: Scalar) -> (Region, Region) {
+        self.split_bbox_dimension(Dimension::Max, dim)
+    }
+    /// Split by larger bounding-box dimension range.
+    pub fn split_with_bbox_max_range(
+        &self,
+        min: Option<Scalar>,
+        max: Option<Scalar>,
+    ) -> (Region, Region) {
+        self.split_bbox_dimension_range(Dimension::Max, min, max)
+    }
+
+    fn area_ratio(polygon: &Polygon) -> f64 {
+        let bbox = polygon.bounding_box();
+        let bbox_area = f64::from(bbox.width()) * f64::from(bbox.height());
+        let area = polygon.area();
+        if area == 0.0 {
+            0.0
+        } else {
+            bbox_area / area
+        }
+    }
+
+    pub fn bbox_aspect_ratio(polygon: &Polygon) -> f64 {
+        let bbox = polygon.bounding_box();
+        let w = f64::from(bbox.width());
+        let h = f64::from(bbox.height());
+        if w == 0.0 && h == 0.0 {
+            0.0
+        } else {
+            w.max(h) / w.min(h)
+        }
+    }
+
+    pub fn relative_height(polygon: &Polygon) -> f64 {
+        let bbox = polygon.bounding_box();
+        let w = f64::from(bbox.width());
+        if w == 0.0 {
+            0.0
+        } else {
+            f64::from(bbox.height()) / w
+        }
+    }
+
+    /// Filter by area ratio (bbox area / polygon area).
+    pub fn with_area_ratio(&self, ratio: f64) -> Region {
+        self.with_property(|p| (Self::area_ratio(p) - ratio).abs() < f64::EPSILON)
+    }
+    /// Filter by area ratio range.
+    pub fn with_area_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::area_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+    /// Split by area ratio.
+    pub fn split_with_area_ratio(&self, ratio: f64) -> (Region, Region) {
+        self.split_property(|p| (Self::area_ratio(p) - ratio).abs() < f64::EPSILON)
+    }
+    /// Split by area ratio range.
+    pub fn split_with_area_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> (Region, Region) {
+        self.split_property(|p| {
+            let r = Self::area_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+
+    pub fn with_bbox_aspect_ratio(&self, ratio: f64) -> Region {
+        self.with_property(|p| (Self::bbox_aspect_ratio(p) - ratio).abs() < f64::EPSILON)
+    }
+    pub fn with_bbox_aspect_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::bbox_aspect_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+    pub fn split_with_bbox_aspect_ratio(&self, ratio: f64) -> (Region, Region) {
+        self.split_property(|p| (Self::bbox_aspect_ratio(p) - ratio).abs() < f64::EPSILON)
+    }
+    pub fn split_with_bbox_aspect_ratio_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> (Region, Region) {
+        self.split_property(|p| {
+            let r = Self::bbox_aspect_ratio(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+
+    pub fn with_relative_height(&self, ratio: f64) -> Region {
+        self.with_property(|p| (Self::relative_height(p) - ratio).abs() < f64::EPSILON)
+    }
+    pub fn with_relative_height_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> Region {
+        self.with_property(|p| {
+            let r = Self::relative_height(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+    pub fn split_with_relative_height(&self, ratio: f64) -> (Region, Region) {
+        self.split_property(|p| (Self::relative_height(p) - ratio).abs() < f64::EPSILON)
+    }
+    pub fn split_with_relative_height_range(
+        &self,
+        min: Option<f64>,
+        max: Option<f64>,
+        min_included: bool,
+        max_included: bool,
+    ) -> (Region, Region) {
+        self.split_property(|p| {
+            let r = Self::relative_height(p);
+            min.map_or(true, |m| if min_included { r >= m } else { r > m })
+                && max.map_or(true, |m| if max_included { r <= m } else { r < m })
+        })
+    }
+
+    /// Filter by number of holes.
+    pub fn with_holes(&self, holes: usize) -> Region {
+        self.with_property(|p| p.holes.len() == holes)
+    }
+    /// Filter by number of holes range.
+    pub fn with_holes_range(&self, min: Option<usize>, max: Option<usize>) -> Region {
+        self.with_property(|p| {
+            let n = p.holes.len();
+            min.map_or(true, |m| n >= m) && max.map_or(true, |m| n < m)
+        })
+    }
+    /// Split by number of holes.
+    pub fn split_with_holes(&self, holes: usize) -> (Region, Region) {
+        self.split_property(|p| p.holes.len() == holes)
+    }
+    /// Split by number of holes range.
+    pub fn split_with_holes_range(
+        &self,
+        min: Option<usize>,
+        max: Option<usize>,
+    ) -> (Region, Region) {
+        self.split_property(|p| {
+            let n = p.holes.len();
+            min.map_or(true, |m| n >= m) && max.map_or(true, |m| n < m)
+        })
+    }
+
+    fn inside_polygons(&self, other: &Region) -> Vec<Polygon> {
+        let others = other.selected_effective();
+        self.selected_effective()
+            .into_iter()
+            .filter(|polygon| polygon_inside(polygon, &others))
+            .collect()
+    }
+
+    /// Polygons completely inside polygons of `other`.
+    pub fn inside(&self, other: &Region) -> Region {
+        region_from_selected(self.inside_polygons(other))
+    }
+
+    /// Polygons not completely inside polygons of `other`.
+    pub fn not_inside(&self, other: &Region) -> Region {
+        region_from_selected({
+            let others = other.selected_effective();
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| !polygon_inside(polygon, &others))
+                .collect()
+        })
+    }
+
+    /// Split by `inside`.
+    pub fn split_inside(&self, other: &Region) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            if polygon_inside(&polygon, &others) {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons completely outside polygons of `other` (interiors disjoint).
+    pub fn outside(&self, other: &Region) -> Region {
+        region_from_selected({
+            let others = other.selected_effective();
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let bbox = polygon_bbox(polygon);
+                    !others.iter().any(|o| {
+                        bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(polygon, o)
+                    })
+                })
+                .collect()
+        })
+    }
+
+    /// Polygons not completely outside polygons of `other`.
+    pub fn not_outside(&self, other: &Region) -> Region {
+        region_from_selected({
+            let others = other.selected_effective();
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let bbox = polygon_bbox(polygon);
+                    others.iter().any(|o| {
+                        bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(polygon, o)
+                    })
+                })
+                .collect()
+        })
+    }
+
+    /// Split by `outside`.
+    pub fn split_outside(&self, other: &Region) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            let bbox = polygon_bbox(&polygon);
+            let interacting = others
+                .iter()
+                .any(|o| bbox_overlap(bbox, polygon_bbox(o)) && polygons_overlap(&polygon, o));
+            if interacting {
+                no.push(polygon);
+            } else {
+                yes.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons overlapping (interior intersection) with `other`.
+    pub fn overlapping(&self, other: &Region) -> Region {
+        self.overlapping_range(other, 1, usize::MAX)
+    }
+
+    /// Polygons overlapping at least `min_count` times with `other`.
+    pub fn overlapping_range(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_overlapping_count(polygon, &others);
+                    n >= min_count && n <= max_count
+                })
+                .collect(),
+        )
+    }
+
+    /// Polygons not overlapping with `other`.
+    pub fn not_overlapping(&self, other: &Region) -> Region {
+        self.not_overlapping_range(other, 1, usize::MAX)
+    }
+
+    /// Polygons not overlapping in the given count range.
+    pub fn not_overlapping_range(
+        &self,
+        other: &Region,
+        min_count: usize,
+        max_count: usize,
+    ) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_overlapping_count(polygon, &others);
+                    !(n >= min_count && n <= max_count)
+                })
+                .collect(),
+        )
+    }
+
+    /// Split by `overlapping`.
+    pub fn split_overlapping(
+        &self,
+        other: &Region,
+        min_count: usize,
+        max_count: usize,
+    ) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            let n = polygon_overlapping_count(&polygon, &others);
+            if n >= min_count && n <= max_count {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons overlapping or touching `other`.
+    pub fn interacting(&self, other: &Region) -> Region {
+        self.interacting_range(other, 1, usize::MAX)
+    }
+
+    /// Polygons interacting in the given count range with `other`.
+    pub fn interacting_range(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_interacting_count(polygon, &others);
+                    n >= min_count && n <= max_count
+                })
+                .collect(),
+        )
+    }
+
+    /// Polygons not interacting with `other`.
+    pub fn not_interacting(&self, other: &Region) -> Region {
+        self.not_interacting_range(other, 1, usize::MAX)
+    }
+
+    /// Polygons not interacting in the given count range with `other`.
+    pub fn not_interacting_range(
+        &self,
+        other: &Region,
+        min_count: usize,
+        max_count: usize,
+    ) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_interacting_count(polygon, &others);
+                    !(n >= min_count && n <= max_count)
+                })
+                .collect(),
+        )
+    }
+
+    /// Split by `interacting`.
+    pub fn split_interacting(
+        &self,
+        other: &Region,
+        min_count: usize,
+        max_count: usize,
+    ) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            let n = polygon_interacting_count(&polygon, &others);
+            if n >= min_count && n <= max_count {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons completely covering polygons of `other`.
+    pub fn covering(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_covers(polygon, &others);
+                    n >= min_count && n <= max_count
+                })
+                .collect(),
+        )
+    }
+
+    /// Polygons not covering `other` in the given count range.
+    pub fn not_covering(&self, other: &Region, min_count: usize, max_count: usize) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| {
+                    let n = polygon_covers(polygon, &others);
+                    !(n >= min_count && n <= max_count)
+                })
+                .collect(),
+        )
+    }
+
+    /// Split by `covering`.
+    pub fn split_covering(
+        &self,
+        other: &Region,
+        min_count: usize,
+        max_count: usize,
+    ) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            let n = polygon_covers(&polygon, &others);
+            if n >= min_count && n <= max_count {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons exactly matching a polygon of `other`.
+    pub fn members_of(&self, other: &Region) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| polygon_membership(polygon, &others))
+                .collect(),
+        )
+    }
+
+    /// Polygons not exactly matching a polygon of `other`.
+    pub fn not_members_of(&self, other: &Region) -> Region {
+        let others = other.selected_effective();
+        region_from_selected(
+            self.selected_effective()
+                .into_iter()
+                .filter(|polygon| !polygon_membership(polygon, &others))
+                .collect(),
+        )
+    }
+
+    /// `in` alias of `members_of`.
+    pub fn in_(&self, other: &Region) -> Region {
+        self.members_of(other)
+    }
+
+    /// `not_in` alias.
+    pub fn not_in(&self, other: &Region) -> Region {
+        self.not_members_of(other)
+    }
+
+    /// `(members_of, not_members_of)`.
+    pub fn in_and_out(&self, other: &Region) -> (Region, Region) {
+        let others = other.selected_effective();
+        let mut yes = Vec::new();
+        let mut no = Vec::new();
+        for polygon in self.selected_effective() {
+            if polygon_membership(&polygon, &others) {
+                yes.push(polygon);
+            } else {
+                no.push(polygon);
+            }
+        }
+        (region_from_selected(yes), region_from_selected(no))
+    }
+
+    /// Polygons of `other` inside this region.
+    pub fn pull_inside(&self, other: &Region) -> Region {
+        other.inside(self)
+    }
+
+    /// Polygons of `other` overlapping or touching this region.
+    pub fn pull_interacting(&self, other: &Region) -> Region {
+        other.interacting(self)
+    }
+
+    /// Polygons of `other` overlapping this region.
+    pub fn pull_overlapping(&self, other: &Region) -> Region {
+        other.overlapping(self)
+    }
+
+    /// In-place `inside` selection.
+    pub fn select_inside(&mut self, other: &Region) -> &mut Self {
+        let selected = self.inside(other);
+        let mut selected = selected;
+        selected.merged_state = true;
+        *self = selected;
+        self
+    }
+    /// In-place `not_inside` selection.
+    pub fn select_not_inside(&mut self, other: &Region) -> &mut Self {
+        let selected = self.not_inside(other);
+        *self = selected;
+        self
+    }
+    /// In-place `outside` selection.
+    pub fn select_outside(&mut self, other: &Region) -> &mut Self {
+        let selected = self.outside(other);
+        *self = selected;
+        self
+    }
+    /// In-place `not_outside` selection.
+    pub fn select_not_outside(&mut self, other: &Region) -> &mut Self {
+        let selected = self.not_outside(other);
+        *self = selected;
+        self
+    }
+    /// In-place `overlapping` selection.
+    pub fn select_overlapping(&mut self, other: &Region) -> &mut Self {
+        let selected = self.overlapping(other);
+        *self = selected;
+        self
+    }
+    /// In-place `not_overlapping` selection.
+    pub fn select_not_overlapping(&mut self, other: &Region) -> &mut Self {
+        let selected = self.not_overlapping(other);
+        *self = selected;
+        self
+    }
+    /// In-place `interacting` selection.
+    pub fn select_interacting(&mut self, other: &Region) -> &mut Self {
+        let selected = self.interacting(other);
+        *self = selected;
+        self
+    }
+    /// In-place `not_interacting` selection.
+    pub fn select_not_interacting(&mut self, other: &Region) -> &mut Self {
+        let selected = self.not_interacting(other);
+        *self = selected;
+        self
+    }
+    /// In-place `covering` selection.
+    pub fn select_covering(&mut self, other: &Region) -> &mut Self {
+        let selected = self.covering(other, 1, usize::MAX);
+        *self = selected;
+        self
+    }
+    /// In-place `not_covering` selection.
+    pub fn select_not_covering(&mut self, other: &Region) -> &mut Self {
+        let selected = self.not_covering(other, 1, usize::MAX);
+        *self = selected;
+        self
+    }
+
+    /// Translates the region in place.
+    pub fn move_by(&mut self, dx: Scalar, dy: Scalar) -> &mut Self {
+        for polygon in &mut self.polygons {
+            *polygon = transform_points(polygon, |point| Vec2::new(point.x + dx, point.y + dy));
+        }
+        self.merged_cache = OnceLock::new();
+        self
+    }
+
+    /// Returns a translated copy.
+    pub fn moved_by(&self, dx: Scalar, dy: Scalar) -> Self {
+        let mut result = self.clone();
+        result.move_by(dx, dy);
+        result
+    }
+
+    /// Snaps every coordinate to the `(gx, gy)` grid in place.
+    pub fn snap_grid(&mut self, gx: Scalar, gy: Scalar) -> &mut Self {
+        if gx > 0 {
+            for polygon in &mut self.polygons {
+                *polygon = transform_points(polygon, |point| {
+                    Vec2::new(snap_coordinate(point.x, gx), point.y)
+                });
+            }
+        }
+        if gy > 0 {
+            for polygon in &mut self.polygons {
+                *polygon = transform_points(polygon, |point| {
+                    Vec2::new(point.x, snap_coordinate(point.y, gy))
+                });
+            }
+        }
+        self.merged_cache = OnceLock::new();
+        self
+    }
+
+    /// Returns a snapped copy.
+    pub fn snapped_to_grid(&self, gx: Scalar, gy: Scalar) -> Self {
+        let mut result = self.clone();
+        result.snap_grid(gx, gy);
+        result
+    }
+
+    /// Applies a general integer transform: mirror, optional 90-degree
+    /// rotation and translation. Matches KLayout's `Trans` order.
+    pub fn transform_trans(&self, mirror: bool, rotation: u8, dx: Scalar, dy: Scalar) -> Self {
+        let mut result = self.clone();
+        for polygon in &mut result.polygons {
+            *polygon = transform_points(polygon, |point| {
+                let mut x = point.x;
+                let y = point.y;
+                if mirror {
+                    x = -x;
+                }
+                let (nx, ny) = match rotation % 4 {
+                    0 => (x, y),
+                    1 => (-y, x),
+                    2 => (-x, -y),
+                    _ => (y, -x),
+                };
+                Vec2::new(nx + dx, ny + dy)
+            });
+        }
+        result.merged_cache = OnceLock::new();
+        result
+    }
+
+    /// Our old `move` name kept as an alias for in-place translation.
+    pub fn move_to(&mut self, dx: Scalar, dy: Scalar) -> &mut Self {
+        self.move_by(dx, dy)
+    }
+
+    /// Whether a polygon is inside another polygon (helper for tests).
+    pub fn polygon_contains_polygon(a: &Polygon, b: &Polygon) -> bool {
+        polygon_inside(b, std::slice::from_ref(a))
+    }
+
+    /// Whether two polygons overlap (helper for tests).
+    pub fn polygons_overlap(a: &Polygon, b: &Polygon) -> bool {
+        polygons_overlap(a, b)
+    }
+
+    /// Whether a polygon has a horizontal or vertical edge (helper).
+    pub fn is_rectilinear_polygon(polygon: &Polygon) -> bool {
+        is_rectilinear(polygon)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dimension {
+    Width,
+    Height,
+    Min,
+    Max,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::{Contour, Scalar};
+
+    fn v(x: Scalar, y: Scalar) -> Vec2 {
+        Vec2::new(x, y)
+    }
+
+    fn rect(x0: Scalar, y0: Scalar, x1: Scalar, y1: Scalar) -> Polygon {
+        Polygon::new(
+            Contour(vec![v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)]),
+            Vec::new(),
+        )
+    }
+
+    fn boxes() -> Region {
+        Region::from_raw(vec![
+            rect(0, 0, 10, 10),
+            rect(5, 0, 15, 10),
+            rect(20, 0, 30, 10),
+        ])
+    }
+
+    #[test]
+    fn raw_and_merged_views_follow_klayout_semantics() {
+        let mut region = boxes();
+        assert_eq!(region.count(), 3);
+        assert_eq!(region.len(), 3);
+        assert!(!region.is_merged());
+        assert_eq!(region.each().len(), 3);
+        assert_eq!(region.each_merged().len(), 2);
+        assert_eq!(region.area(), 250.0);
+        assert_eq!(region.perimeter(), 90.0);
+
+        region.set_merged_semantics(false);
+        assert_eq!(region.area(), 300.0);
+        assert_eq!(region.perimeter(), 120.0);
+        assert_eq!(region.each_merged().len(), 3);
+
+        region.set_merged_semantics(true);
+        region.merge();
+        assert!(region.is_merged());
+        assert_eq!(region.count(), 2);
+        assert_eq!(region.area(), 250.0);
+    }
+
+    #[test]
+    fn extents_holes_hulls_and_shape_filters() {
+        let outer = Contour(vec![v(0, 0), v(20, 0), v(20, 20), v(0, 20)]);
+        let hole = Contour(vec![v(5, 5), v(5, 15), v(15, 15), v(15, 5)]);
+        let donut = Polygon::new(outer, vec![hole]);
+        let region = Region::from_raw(vec![donut, rect(30, 0, 40, 10)]);
+
+        assert_eq!(region.holes().count(), 1);
+        assert_eq!(region.hulls().each()[0].area(), 400.0);
+        assert_eq!(region.hulls().count(), 2);
+
+        let extents = region.extents_by(2, 3);
+        assert_eq!(extents.bounding_box().min, v(-2, -3));
+        assert_eq!(extents.bounding_box().max, v(42, 23));
+        assert!(!extents.is_merged());
+
+        assert_eq!(region.rectangles().count(), 1);
+        assert_eq!(region.squares().count(), 1);
+        assert_eq!(region.non_rectangles().count(), 1);
+        assert_eq!(region.non_squares().count(), 1);
+        assert_eq!(region.rectilinear().count(), 2);
+        assert_eq!(region.non_rectilinear().count(), 0);
+    }
+
+    #[test]
+    fn property_filters_match_klayout_bounds() {
+        let region = Region::from_raw(vec![
+            rect(0, 0, 10, 10),
+            rect(20, 0, 40, 10),
+            rect(60, 0, 70, 10),
+        ]);
+        assert_eq!(region.with_area(100).count(), 2);
+        assert_eq!(region.with_area_range(Some(80), Some(150)).count(), 2);
+        assert_eq!(region.split_with_area(100).1.count(), 1);
+        assert_eq!(region.with_perimeter(40).count(), 2);
+        assert_eq!(region.with_bbox_width(10).count(), 2);
+        assert_eq!(region.with_bbox_max(20).count(), 1);
+        assert_eq!(region.with_area_ratio(1.0).count(), 3);
+        assert_eq!(region.with_bbox_aspect_ratio(2.0).count(), 1);
+        assert_eq!(region.with_relative_height(0.5).count(), 1);
+        assert_eq!(region.with_holes(0).count(), 3);
+    }
+
+    #[test]
+    fn selectors_use_klayout_contact_rules() {
+        let left = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        let touching = Region::from_shapes(vec![rect(10, 0, 20, 10)]);
+        assert_eq!(left.inside(&touching).count(), 0);
+        assert_eq!(left.outside(&touching).count(), 1);
+        assert_eq!(left.overlapping(&touching).count(), 0);
+        assert_eq!(left.interacting(&touching).count(), 1);
+
+        let overlapping = Region::from_shapes(vec![rect(5, 0, 15, 10)]);
+        assert_eq!(left.overlapping(&overlapping).count(), 1);
+        assert_eq!(left.outside(&overlapping).count(), 0);
+
+        let identical = Region::from_shapes(vec![rect(0, 0, 10, 10)]);
+        assert_eq!(left.inside(&identical).count(), 1);
+        assert_eq!(left.covering(&identical, 1, usize::MAX).count(), 1);
+        assert_eq!(left.members_of(&identical).count(), 1);
+        assert_eq!(left.not_members_of(&identical).count(), 0);
+
+        let mut region = left.clone();
+        region.select_interacting(&touching);
+        assert_eq!(region.count(), 1);
+        assert_eq!(region.area(), 100.0);
+    }
+
+    #[test]
+    fn integer_transforms_and_snapping() {
+        let mut region = boxes();
+        let moved = region.moved_by(3, -4);
+        assert_eq!(moved.bounding_box().min, v(3, -4));
+        assert_eq!(moved.bounding_box().max, v(33, 6));
+        region.move_by(3, -4);
+        assert_eq!(region.bounding_box(), moved.bounding_box());
+
+        let square = Region::from_raw(vec![rect(0, 0, 10, 10)]);
+        assert_eq!(square.snapped_to_grid(4, 4).bounding_box().max, v(12, 12));
+        assert_eq!(square.snapped_to_grid(3, 3).bounding_box().max, v(9, 9));
+        let negative = Region::from_raw(vec![rect(-10, -10, -1, -1)]);
+        assert_eq!(
+            negative.snapped_to_grid(3, 3).bounding_box(),
+            Bbox {
+                min: v(-9, -9),
+                max: v(0, 0)
+            }
+        );
+    }
+
+    #[test]
+    fn boolean_operators_and_join_in_rust() {
+        let a = Region::from_shapes(vec![rect(0, 0, 4, 4)]);
+        let b = Region::from_shapes(vec![rect(2, 0, 6, 4)]);
+        assert_eq!(a.join(&b).count(), 2);
+        assert_eq!(a.union(&b).area(), 24.0);
+        assert_eq!(a.intersection(&b).area(), 8.0);
+        assert_eq!(a.difference(&b).area(), 8.0);
+        assert_eq!(a.xor(&b).area(), 16.0);
+
+        let mut left = a.clone();
+        left.and_with(&b);
+        assert_eq!(left.area(), 8.0);
+        let mut left = a.clone();
+        left.or_with(&b);
+        assert_eq!(left.area(), 24.0);
+    }
+}

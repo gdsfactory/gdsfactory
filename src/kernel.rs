@@ -7,6 +7,7 @@
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 
 use gdsf_sdk::gdsf_kernel::geometry::boolean as model_boolean;
 use gdsf_sdk::gdsf_kernel::geometry::boolean::{
@@ -396,7 +397,237 @@ impl PyPolygon {
     }
 }
 
-/// A resolved planar area: normalized polygons with disjoint interiors.
+fn to_scalar(value: i128) -> PyResult<Scalar> {
+    Scalar::try_from(value)
+        .map_err(|_| PyValueError::new_err(format!("value {value} is out of range for Scalar")))
+}
+
+fn to_opt_scalar(value: Option<i128>) -> PyResult<Option<Scalar>> {
+    value.map(to_scalar).transpose()
+}
+
+fn to_usize(value: i128) -> PyResult<usize> {
+    usize::try_from(value)
+        .map_err(|_| PyValueError::new_err(format!("value {value} is not a valid count")))
+}
+
+fn to_opt_usize(value: Option<i128>) -> PyResult<Option<usize>> {
+    value.map(to_usize).transpose()
+}
+
+enum IntFilter {
+    Exact(i128, bool),
+    Range(Option<i128>, Option<i128>, bool),
+}
+
+fn parse_int_filter(args: &Bound<'_, PyTuple>) -> PyResult<IntFilter> {
+    match args.len() {
+        1 => Ok(IntFilter::Exact(args.get_item(0)?.extract()?, false)),
+        2 => Ok(IntFilter::Exact(
+            args.get_item(0)?.extract()?,
+            args.get_item(1)?.is_truthy()?,
+        )),
+        n if n >= 3 => Ok(IntFilter::Range(
+            optional_i128(&args.get_item(0)?)?,
+            optional_i128(&args.get_item(1)?)?,
+            args.get_item(2)?.is_truthy()?,
+        )),
+        _ => Err(PyValueError::new_err(
+            "expected (value[, inverse]) or (min, max, inverse)",
+        )),
+    }
+}
+
+fn optional_i128(value: &Bound<'_, PyAny>) -> PyResult<Option<i128>> {
+    if value.is_none() {
+        Ok(None)
+    } else {
+        Ok(Some(value.extract::<i128>()?))
+    }
+}
+
+enum SplitIntFilter {
+    Exact(i128),
+    Range(Option<i128>, Option<i128>),
+}
+
+fn parse_split_int_filter(args: &Bound<'_, PyTuple>) -> PyResult<SplitIntFilter> {
+    match args.len() {
+        1 => Ok(SplitIntFilter::Exact(args.get_item(0)?.extract()?)),
+        2 => Ok(SplitIntFilter::Range(
+            optional_i128(&args.get_item(0)?)?,
+            optional_i128(&args.get_item(1)?)?,
+        )),
+        _ => Err(PyValueError::new_err("expected (value) or (min, max)")),
+    }
+}
+
+enum FloatFilter {
+    Exact(f64, bool),
+    Range(Option<f64>, Option<f64>, bool, bool, bool),
+}
+
+fn optional_f64(value: &Bound<'_, PyAny>) -> PyResult<Option<f64>> {
+    if value.is_none() {
+        Ok(None)
+    } else {
+        Ok(Some(value.extract::<f64>()?))
+    }
+}
+
+fn parse_float_filter(args: &Bound<'_, PyTuple>) -> PyResult<FloatFilter> {
+    match args.len() {
+        1 => Ok(FloatFilter::Exact(args.get_item(0)?.extract()?, false)),
+        2 => Ok(FloatFilter::Exact(
+            args.get_item(0)?.extract()?,
+            args.get_item(1)?.is_truthy()?,
+        )),
+        n if n >= 3 => {
+            let min = optional_f64(&args.get_item(0)?)?;
+            let max = optional_f64(&args.get_item(1)?)?;
+            let inverse = args.get_item(2)?.is_truthy()?;
+            let min_included = if n >= 4 {
+                args.get_item(3)?.is_truthy()?
+            } else {
+                true
+            };
+            let max_included = if n >= 5 {
+                args.get_item(4)?.is_truthy()?
+            } else {
+                true
+            };
+            Ok(FloatFilter::Range(
+                min,
+                max,
+                inverse,
+                min_included,
+                max_included,
+            ))
+        }
+        _ => Err(PyValueError::new_err(
+            "expected (ratio[, inverse]) or (min, max, inverse[, min_included, max_included])",
+        )),
+    }
+}
+
+enum SplitFloatFilter {
+    Exact(f64),
+    Range(Option<f64>, Option<f64>, bool, bool),
+}
+
+fn parse_split_float_filter(args: &Bound<'_, PyTuple>) -> PyResult<SplitFloatFilter> {
+    match args.len() {
+        1 => Ok(SplitFloatFilter::Exact(args.get_item(0)?.extract()?)),
+        n if n >= 2 => {
+            let min = optional_f64(&args.get_item(0)?)?;
+            let max = optional_f64(&args.get_item(1)?)?;
+            let min_included = if n >= 3 {
+                args.get_item(2)?.is_truthy()?
+            } else {
+                true
+            };
+            let max_included = if n >= 4 {
+                args.get_item(3)?.is_truthy()?
+            } else {
+                true
+            };
+            Ok(SplitFloatFilter::Range(
+                min,
+                max,
+                min_included,
+                max_included,
+            ))
+        }
+        _ => Err(PyValueError::new_err(
+            "expected (ratio) or (min, max[, min_included, max_included])",
+        )),
+    }
+}
+
+fn int_filter(
+    region: &ModelRegion,
+    filter: IntFilter,
+    exact: impl Fn(&ModelRegion, i128) -> (ModelRegion, ModelRegion),
+    range: impl Fn(&ModelRegion, Option<i128>, Option<i128>) -> (ModelRegion, ModelRegion),
+) -> PyRegion {
+    let (yes, no) = match filter {
+        IntFilter::Exact(value, _) => exact(region, value),
+        IntFilter::Range(min, max, _) => range(region, min, max),
+    };
+    let inverse = match filter {
+        IntFilter::Exact(_, inverse) | IntFilter::Range(_, _, inverse) => inverse,
+    };
+    PyRegion(if inverse { no } else { yes })
+}
+
+fn split_int_filter(
+    region: &ModelRegion,
+    filter: SplitIntFilter,
+    exact: impl Fn(&ModelRegion, i128) -> (ModelRegion, ModelRegion),
+    range: impl Fn(&ModelRegion, Option<i128>, Option<i128>) -> (ModelRegion, ModelRegion),
+) -> (PyRegion, PyRegion) {
+    let (yes, no) = match filter {
+        SplitIntFilter::Exact(value) => exact(region, value),
+        SplitIntFilter::Range(min, max) => range(region, min, max),
+    };
+    (PyRegion(yes), PyRegion(no))
+}
+
+fn float_filter(
+    region: &ModelRegion,
+    filter: FloatFilter,
+    exact: impl Fn(&ModelRegion, f64) -> (ModelRegion, ModelRegion),
+    range: impl Fn(&ModelRegion, Option<f64>, Option<f64>, bool, bool) -> (ModelRegion, ModelRegion),
+) -> PyRegion {
+    let inverse;
+    let (yes, no) = match filter {
+        FloatFilter::Exact(value, inv) => {
+            inverse = inv;
+            exact(region, value)
+        }
+        FloatFilter::Range(min, max, inv, min_included, max_included) => {
+            inverse = inv;
+            range(region, min, max, min_included, max_included)
+        }
+    };
+    PyRegion(if inverse { no } else { yes })
+}
+
+fn split_float_filter(
+    region: &ModelRegion,
+    filter: SplitFloatFilter,
+    exact: impl Fn(&ModelRegion, f64) -> (ModelRegion, ModelRegion),
+    range: impl Fn(&ModelRegion, Option<f64>, Option<f64>, bool, bool) -> (ModelRegion, ModelRegion),
+) -> (PyRegion, PyRegion) {
+    let (yes, no) = match filter {
+        SplitFloatFilter::Exact(value) => exact(region, value),
+        SplitFloatFilter::Range(min, max, min_included, max_included) => {
+            range(region, min, max, min_included, max_included)
+        }
+    };
+    (PyRegion(yes), PyRegion(no))
+}
+
+fn parse_bbox(value: &Bound<'_, PyAny>) -> PyResult<BatchBbox> {
+    if let Ok(bbox) = value.extract::<PyRef<'_, PyBbox>>() {
+        return Ok(BatchBbox(bbox.0));
+    }
+    let numbers: Vec<i128> = value.extract::<Vec<i128>>()?;
+    match numbers.as_slice() {
+        [x0, y0, x1, y1] => Ok(BatchBbox(ModelBbox {
+            min: Vec2::new(to_scalar(*x0)?, to_scalar(*y0)?),
+            max: Vec2::new(to_scalar(*x1)?, to_scalar(*y1)?),
+        })),
+        _ => Err(PyValueError::new_err(
+            "rectangle must be a Bbox or (x0, y0, x1, y1)",
+        )),
+    }
+}
+
+struct BatchBbox(ModelBbox);
+
+/// A planar region: raw polygons plus the merged view selected by
+/// `merged_semantics`, mirroring the KLayout `Region` surface.
 #[pyclass(name = "Region", module = "gdsfactory._gdsf.kernel", from_py_object)]
 #[derive(Clone, Debug, Default)]
 pub struct PyRegion(pub ModelRegion);
@@ -411,13 +642,11 @@ impl Eq for PyRegion {}
 
 #[pymethods]
 impl PyRegion {
-    /// Builds a region from polygons; they are validated and unioned.
+    /// Builds a region from raw polygons (stored unmerged, as KLayout does).
     #[new]
     #[pyo3(signature = (polygons = Vec::new()))]
-    fn new(polygons: Vec<PyPolygon>) -> PyResult<Self> {
-        ModelRegion::new(self::polygons(polygons))
-            .map(Self)
-            .map_err(validation_error)
+    fn new(polygons: Vec<PyPolygon>) -> Self {
+        Self(ModelRegion::from_raw(self::polygons(polygons)))
     }
 
     /// The empty region.
@@ -436,7 +665,40 @@ impl PyRegion {
             .map_err(validation_error)
     }
 
-    /// The polygon components.
+    fn dup(&self) -> Self {
+        self.clone()
+    }
+
+    /// Inserts a raw polygon, as KLayout `Region.insert`.
+    fn insert(&mut self, polygon: &PyPolygon) {
+        self.0.insert(polygon.0.clone());
+    }
+
+    /// Inserts all polygons of another region (raw join).
+    fn insert_region(&mut self, other: &PyRegion) {
+        self.0.join_with(&other.0);
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// The raw polygons (`each()` in KLayout).
+    fn each(&self) -> Vec<PyPolygon> {
+        self.0.each().iter().cloned().map(PyPolygon).collect()
+    }
+
+    /// The effective polygons (`each_merged()` in KLayout).
+    fn each_merged(&self) -> Vec<PyPolygon> {
+        self.0
+            .each_merged()
+            .iter()
+            .cloned()
+            .map(PyPolygon)
+            .collect()
+    }
+
+    /// The merged polygon components.
     fn components(&self) -> Vec<PyPolygon> {
         self.0.components().iter().cloned().map(PyPolygon).collect()
     }
@@ -445,12 +707,12 @@ impl PyRegion {
         self.0.len()
     }
 
+    fn count(&self) -> usize {
+        self.0.count()
+    }
+
     fn __repr__(&self) -> String {
-        format!(
-            "Region(components={}, area={})",
-            self.0.len(),
-            self.0.area()
-        )
+        format!("Region(count={}, area={})", self.0.count(), self.0.area())
     }
 
     fn __eq__(&self, other: &PyRegion) -> bool {
@@ -461,23 +723,60 @@ impl PyRegion {
         self.0.is_empty()
     }
 
-    /// Twice the signed area, accumulated from the components.
+    fn is_merged(&self) -> bool {
+        self.0.is_merged()
+    }
+
+    #[getter]
+    fn merged_semantics(&self) -> bool {
+        self.0.merged_semantics()
+    }
+
+    #[setter]
+    fn set_merged_semantics(&mut self, enabled: bool) {
+        self.0.set_merged_semantics(enabled);
+    }
+
+    /// Merges the region in place.
+    fn merge<'py>(mut slf: PyRefMut<'py, Self>) -> PyRefMut<'py, Self> {
+        slf.0.merge();
+        slf
+    }
+
+    /// Returns a merged copy.
+    fn merged(&self) -> Self {
+        Self(self.0.merged())
+    }
+
+    /// Twice the signed area.
     fn signed_area2(&self) -> i128 {
         self.0.signed_area2()
     }
 
-    /// The unsigned area as a float.
-    fn area(&self) -> f64 {
-        self.0.area()
+    /// The unsigned area, optionally restricted to a rectangle.
+    #[pyo3(signature = (*args))]
+    fn area(&self, args: &Bound<'_, PyTuple>) -> PyResult<f64> {
+        match args.len() {
+            0 => Ok(self.0.area()),
+            1 => {
+                let rect = parse_bbox(&args.get_item(0)?)?;
+                Ok(self.0.area_in(rect.0))
+            }
+            _ => Err(PyValueError::new_err("area() takes zero or one rectangle")),
+        }
     }
 
-    /// The Euclidean boundary length of all components.
+    /// The Euclidean boundary length of all effective components.
     fn perimeter(&self) -> f64 {
         self.0.perimeter()
     }
 
     /// The smallest box containing every component.
     fn bounding_box(&self) -> PyBbox {
+        PyBbox(self.0.bounding_box())
+    }
+
+    fn bbox(&self) -> PyBbox {
         PyBbox(self.0.bounding_box())
     }
 
@@ -491,7 +790,556 @@ impl PyRegion {
         self.0.contains(point(value))
     }
 
-    /// Applies a Boolean operation to two resolved regions.
+    /// A region of each effective polygon's bounding box, optionally enlarged.
+    #[pyo3(signature = (*args))]
+    fn extents(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        match args.len() {
+            0 => Ok(Self(self.0.extents())),
+            1 => {
+                let d = to_scalar(args.get_item(0)?.extract::<i128>()?)?;
+                Ok(Self(self.0.extents_by(d, d)))
+            }
+            2 => Ok(Self(self.0.extents_by(
+                to_scalar(args.get_item(0)?.extract::<i128>()?)?,
+                to_scalar(args.get_item(1)?.extract::<i128>()?)?,
+            ))),
+            _ => Err(PyValueError::new_err(
+                "extents() takes zero, one or two integers",
+            )),
+        }
+    }
+
+    /// The holes of the region as filled polygons.
+    fn holes(&self) -> Self {
+        Self(self.0.holes())
+    }
+
+    /// The hulls of the region with holes removed.
+    fn hulls(&self) -> Self {
+        Self(self.0.hulls())
+    }
+
+    fn rectangles(&self) -> Self {
+        Self(self.0.rectangles())
+    }
+    fn non_rectangles(&self) -> Self {
+        Self(self.0.non_rectangles())
+    }
+    fn rectilinear(&self) -> Self {
+        Self(self.0.rectilinear())
+    }
+    fn non_rectilinear(&self) -> Self {
+        Self(self.0.non_rectilinear())
+    }
+    fn squares(&self) -> Self {
+        Self(self.0.squares())
+    }
+    fn non_squares(&self) -> Self {
+        Self(self.0.non_squares())
+    }
+    fn split_rectangles(&self) -> (Self, Self) {
+        let (a, b) = self.0.split_rectangles();
+        (Self(a), Self(b))
+    }
+    fn split_rectilinear(&self) -> (Self, Self) {
+        let (a, b) = self.0.split_rectilinear();
+        (Self(a), Self(b))
+    }
+    fn split_squares(&self) -> (Self, Self) {
+        let (a, b) = self.0.split_squares();
+        (Self(a), Self(b))
+    }
+
+    /// `split_with_area`: exact or `(min, max)`.
+    #[pyo3(signature = (*args))]
+    fn split_with_area(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_area(v),
+            |r, min, max| r.split_with_area_range(min, max),
+        );
+        Ok((yes, no))
+    }
+
+    /// Filter polygons by area.
+    #[pyo3(signature = (*args))]
+    fn with_area(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        Ok(int_filter(
+            &self.0,
+            parse_int_filter(args)?,
+            |r, v| r.split_with_area(v),
+            |r, min, max| r.split_with_area_range(min, max),
+        ))
+    }
+
+    #[pyo3(signature = (*args))]
+    fn split_with_perimeter(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_perimeter(v),
+            |r, min, max| r.split_with_perimeter_range(min, max),
+        );
+        Ok((yes, no))
+    }
+
+    #[pyo3(signature = (*args))]
+    fn with_perimeter(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        Ok(int_filter(
+            &self.0,
+            parse_int_filter(args)?,
+            |r, v| r.split_with_perimeter(v),
+            |r, min, max| r.split_with_perimeter_range(min, max),
+        ))
+    }
+
+    #[pyo3(signature = (*args))]
+    fn split_with_bbox_width(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_width(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_width_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_bbox_width(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let filter = parse_int_filter(args)?;
+        check_filter_bounds(&filter)?;
+        Ok(int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_width(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_width_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_bbox_height(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_height(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_height_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_bbox_height(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let filter = parse_int_filter(args)?;
+        check_filter_bounds(&filter)?;
+        Ok(int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_height(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_height_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_bbox_min(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_min(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_min_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_bbox_min(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let filter = parse_int_filter(args)?;
+        check_filter_bounds(&filter)?;
+        Ok(int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_min(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_min_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_bbox_max(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_max(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_max_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_bbox_max(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let filter = parse_int_filter(args)?;
+        check_filter_bounds(&filter)?;
+        Ok(int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_bbox_max(to_scalar(v).unwrap()),
+            |r, min, max| {
+                r.split_with_bbox_max_range(
+                    to_opt_scalar(min).unwrap(),
+                    to_opt_scalar(max).unwrap(),
+                )
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_holes(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let filter = parse_split_int_filter(args)?;
+        let (yes, no) = split_int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_holes(to_usize(v).unwrap()),
+            |r, min, max| {
+                r.split_with_holes_range(to_opt_usize(min).unwrap(), to_opt_usize(max).unwrap())
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_holes(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        let filter = parse_int_filter(args)?;
+        check_filter_bounds(&filter)?;
+        Ok(int_filter(
+            &self.0,
+            filter,
+            |r, v| r.split_with_holes(to_usize(v).unwrap()),
+            |r, min, max| {
+                r.split_with_holes_range(to_opt_usize(min).unwrap(), to_opt_usize(max).unwrap())
+            },
+        ))
+    }
+
+    #[pyo3(signature = (*args))]
+    fn split_with_area_ratio(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let (yes, no) = split_float_filter(
+            &self.0,
+            parse_split_float_filter(args)?,
+            |r, v| r.split_with_area_ratio(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_area_ratio_range(min, max, min_inc, max_inc)
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_area_ratio(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        Ok(float_filter(
+            &self.0,
+            parse_float_filter(args)?,
+            |r, v| r.split_with_area_ratio(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_area_ratio_range(min, max, min_inc, max_inc)
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_bbox_aspect_ratio(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let (yes, no) = split_float_filter(
+            &self.0,
+            parse_split_float_filter(args)?,
+            |r, v| r.split_with_bbox_aspect_ratio(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_bbox_aspect_ratio_range(min, max, min_inc, max_inc)
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_bbox_aspect_ratio(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        Ok(float_filter(
+            &self.0,
+            parse_float_filter(args)?,
+            |r, v| r.split_with_bbox_aspect_ratio(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_bbox_aspect_ratio_range(min, max, min_inc, max_inc)
+            },
+        ))
+    }
+    #[pyo3(signature = (*args))]
+    fn split_with_relative_height(&self, args: &Bound<'_, PyTuple>) -> PyResult<(Self, Self)> {
+        let (yes, no) = split_float_filter(
+            &self.0,
+            parse_split_float_filter(args)?,
+            |r, v| r.split_with_relative_height(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_relative_height_range(min, max, min_inc, max_inc)
+            },
+        );
+        Ok((yes, no))
+    }
+    #[pyo3(signature = (*args))]
+    fn with_relative_height(&self, args: &Bound<'_, PyTuple>) -> PyResult<Self> {
+        Ok(float_filter(
+            &self.0,
+            parse_float_filter(args)?,
+            |r, v| r.split_with_relative_height(v),
+            |r, min, max, min_inc, max_inc| {
+                r.split_with_relative_height_range(min, max, min_inc, max_inc)
+            },
+        ))
+    }
+
+    fn inside(&self, other: &PyRegion) -> Self {
+        Self(self.0.inside(&other.0))
+    }
+    fn not_inside(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_inside(&other.0))
+    }
+    fn outside(&self, other: &PyRegion) -> Self {
+        Self(self.0.outside(&other.0))
+    }
+    fn not_outside(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_outside(&other.0))
+    }
+    fn overlapping(&self, other: &PyRegion) -> Self {
+        Self(self.0.overlapping(&other.0))
+    }
+    fn not_overlapping(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_overlapping(&other.0))
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn overlapping_range(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> Self {
+        Self(
+            self.0
+                .overlapping_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
+    }
+    fn interacting(&self, other: &PyRegion) -> Self {
+        Self(self.0.interacting(&other.0))
+    }
+    fn not_interacting(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_interacting(&other.0))
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn interacting_range(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> Self {
+        Self(
+            self.0
+                .interacting_range(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn covering(&self, other: &PyRegion, min_count: usize, max_count: Option<usize>) -> Self {
+        Self(
+            self.0
+                .covering(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn not_covering(&self, other: &PyRegion, min_count: usize, max_count: Option<usize>) -> Self {
+        Self(
+            self.0
+                .not_covering(&other.0, min_count, max_count.unwrap_or(usize::MAX)),
+        )
+    }
+    fn members_of(&self, other: &PyRegion) -> Self {
+        Self(self.0.members_of(&other.0))
+    }
+    fn not_members_of(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_members_of(&other.0))
+    }
+    fn in_(&self, other: &PyRegion) -> Self {
+        Self(self.0.in_(&other.0))
+    }
+    fn not_in(&self, other: &PyRegion) -> Self {
+        Self(self.0.not_in(&other.0))
+    }
+    fn in_and_out(&self, other: &PyRegion) -> (Self, Self) {
+        let (a, b) = self.0.in_and_out(&other.0);
+        (Self(a), Self(b))
+    }
+    fn split_inside(&self, other: &PyRegion) -> (Self, Self) {
+        let (a, b) = self.0.split_inside(&other.0);
+        (Self(a), Self(b))
+    }
+    fn split_outside(&self, other: &PyRegion) -> (Self, Self) {
+        let (a, b) = self.0.split_outside(&other.0);
+        (Self(a), Self(b))
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn split_overlapping(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> (Self, Self) {
+        let (a, b) = self
+            .0
+            .split_overlapping(&other.0, min_count, max_count.unwrap_or(usize::MAX));
+        (Self(a), Self(b))
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn split_interacting(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> (Self, Self) {
+        let (a, b) = self
+            .0
+            .split_interacting(&other.0, min_count, max_count.unwrap_or(usize::MAX));
+        (Self(a), Self(b))
+    }
+    #[pyo3(signature = (other, min_count=1, max_count=None))]
+    fn split_covering(
+        &self,
+        other: &PyRegion,
+        min_count: usize,
+        max_count: Option<usize>,
+    ) -> (Self, Self) {
+        let (a, b) = self
+            .0
+            .split_covering(&other.0, min_count, max_count.unwrap_or(usize::MAX));
+        (Self(a), Self(b))
+    }
+    fn pull_inside(&self, other: &PyRegion) -> Self {
+        Self(self.0.pull_inside(&other.0))
+    }
+    fn pull_interacting(&self, other: &PyRegion) -> Self {
+        Self(self.0.pull_interacting(&other.0))
+    }
+    fn pull_overlapping(&self, other: &PyRegion) -> Self {
+        Self(self.0.pull_overlapping(&other.0))
+    }
+
+    fn select_inside<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.select_inside(&other.0);
+        slf
+    }
+    fn select_not_inside<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_not_inside(&other.0);
+        slf
+    }
+    fn select_outside<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.select_outside(&other.0);
+        slf
+    }
+    fn select_not_outside<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_not_outside(&other.0);
+        slf
+    }
+    fn select_overlapping<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_overlapping(&other.0);
+        slf
+    }
+    fn select_not_overlapping<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_not_overlapping(&other.0);
+        slf
+    }
+    fn select_interacting<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_interacting(&other.0);
+        slf
+    }
+    fn select_not_interacting<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_not_interacting(&other.0);
+        slf
+    }
+    fn select_covering<'py>(mut slf: PyRefMut<'py, Self>, other: &PyRegion) -> PyRefMut<'py, Self> {
+        slf.0.select_covering(&other.0);
+        slf
+    }
+    fn select_not_covering<'py>(
+        mut slf: PyRefMut<'py, Self>,
+        other: &PyRegion,
+    ) -> PyRefMut<'py, Self> {
+        slf.0.select_not_covering(&other.0);
+        slf
+    }
+
+    /// Moves the region in place and returns it.
+    #[pyo3(name = "move", signature = (dx=0, dy=0))]
+    fn move_<'py>(mut slf: PyRefMut<'py, Self>, dx: Scalar, dy: Scalar) -> PyRefMut<'py, Self> {
+        slf.0.move_by(dx, dy);
+        slf
+    }
+
+    /// Returns a translated copy.
+    #[pyo3(signature = (dx=0, dy=0))]
+    fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
+        Self(self.0.moved_by(dx, dy))
+    }
+
+    /// Snaps to the grid in place and returns the region.
+    fn snap<'py>(mut slf: PyRefMut<'py, Self>, gx: Scalar, gy: Scalar) -> PyRefMut<'py, Self> {
+        slf.0.snap_grid(gx, gy);
+        slf
+    }
+
+    /// Returns a snapped copy.
+    fn snapped(&self, gx: Scalar, gy: Scalar) -> Self {
+        Self(self.0.snapped_to_grid(gx, gy))
+    }
+
+    /// Applies a Boolean operation to two regions.
     #[pyo3(signature = (other, rule = None))]
     fn boolean(&self, other: &PyRegion, rule: Option<PyBooleanRule>) -> PyRegion {
         PyRegion(
@@ -503,18 +1351,62 @@ impl PyRegion {
     fn union(&self, other: &PyRegion) -> PyRegion {
         PyRegion(self.0.union(&other.0))
     }
-
+    fn join(&self, other: &PyRegion) -> PyRegion {
+        PyRegion(self.0.join(&other.0))
+    }
     fn intersection(&self, other: &PyRegion) -> PyRegion {
         PyRegion(self.0.intersection(&other.0))
     }
-
     fn difference(&self, other: &PyRegion) -> PyRegion {
         PyRegion(self.0.difference(&other.0))
     }
-
     fn xor(&self, other: &PyRegion) -> PyRegion {
         PyRegion(self.0.xor(&other.0))
     }
+
+    fn __and__(&self, other: &PyRegion) -> Self {
+        Self(self.0.intersection(&other.0))
+    }
+    fn __or__(&self, other: &PyRegion) -> Self {
+        Self(self.0.union(&other.0))
+    }
+    fn __sub__(&self, other: &PyRegion) -> Self {
+        Self(self.0.difference(&other.0))
+    }
+    fn __xor__(&self, other: &PyRegion) -> Self {
+        Self(self.0.xor(&other.0))
+    }
+    fn __add__(&self, other: &PyRegion) -> Self {
+        Self(self.0.join(&other.0))
+    }
+    fn __iand__(&mut self, other: &PyRegion) {
+        self.0.and_with(&other.0);
+    }
+    fn __ior__(&mut self, other: &PyRegion) {
+        self.0.or_with(&other.0);
+    }
+    fn __isub__(&mut self, other: &PyRegion) {
+        self.0.not_with(&other.0);
+    }
+    fn __ixor__(&mut self, other: &PyRegion) {
+        self.0.xor_with(&other.0);
+    }
+    fn __iadd__(&mut self, other: &PyRegion) {
+        self.0.join_with(&other.0);
+    }
+}
+
+fn check_filter_bounds(filter: &IntFilter) -> PyResult<()> {
+    match filter {
+        IntFilter::Exact(value, _) => {
+            to_scalar(*value)?;
+        }
+        IntFilter::Range(min, max, _) => {
+            to_opt_scalar(*min)?;
+            to_opt_scalar(*max)?;
+        }
+    }
+    Ok(())
 }
 
 /// Editable accumulator for building a region.

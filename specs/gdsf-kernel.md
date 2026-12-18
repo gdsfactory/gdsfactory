@@ -136,13 +136,15 @@ Boolean operations can therefore differ from resolving all inputs at once.
 
 ## Regions
 
-`gdsf_kernel::region::Region` is an opaque planar area backed by one
-private `Vec<Polygon>`. Its component contours are simple and normalized, and
-their interiors are pairwise disjoint and share no boundary edge. Boundaries
-may touch at vertices. A hole lies inside its outer contour and may touch that
-contour or another hole at vertices. `Polygon::validate` is stricter (it
-requires holes to be strictly contained), so a region component need not pass
-that predicate. Component order follows the overlay output and is not a
+`gdsf_kernel::region::Region` stores raw polygons and caches their merged
+envelope lazily. It mirrors KLayout's two views: `each()` returns the stored
+raw polygons (a raw `insert` appends without validating or merging), while
+queries and geometry operations use the merged components when
+`merged_semantics` is enabled (the default) and the raw polygons when it is
+disabled. `components()` always returns the merged components, whose contours
+are simple and normalized with pairwise-disjoint interiors. `merge()` replaces
+the stored polygons with the merged form; `merged()` returns a merged copy.
+The resolved region's component order follows the overlay output and is not a
 stability guarantee; callers that need an order should impose one themselves.
 
 `Region::from_walks(&[Contour], FillRule) -> Result<Region, ValidationError>` is
@@ -159,11 +161,28 @@ a single overlay avoids insertion-order-dependent rounding of intermediate
 intersections. For axis-aligned inputs all crossings are integral, so the
 union uses a balanced fold to limit peak memory on dense layouts.
 
-`Region` exposes `empty`, `components`, `into_polygons`, `len`, `is_empty`,
-`iter`, `signed_area2`, `area`, `perimeter`, `bounding_box`,
+`Region` exposes `empty`, `from_raw`, `insert`, `clear`, `components`,
+`into_polygons`, `each`, `each_merged`, `len`/`count`, `is_empty`,
+`is_merged`, `merged_semantics`/`set_merged_semantics`, `merge`, `merged`,
+`iter`, `signed_area2`, `area`, `area_in`, `perimeter`, `bounding_box`,
 `point_in_region` and `contains`. Point classification is boundary-first across
 all components. It implements `AsRef<[Polygon]>`, `IntoIterator`, `TryFrom` for
 a polygon or polygon vector, `Default`, `Clone` and `Debug`.
+
+Flat region operations live in `region::ops`: `extents`/`extents_by`,
+`holes`/`hulls`, appearance filters (`rectangles`/`non_rectangles`,
+`rectilinear`/`non_rectilinear`, `squares`/`non_squares` and their `split_`
+forms), property filters (`with_area`, `with_perimeter`, `with_bbox_width`,
+`with_bbox_height`, `with_bbox_min`, `with_bbox_max`, `with_area_ratio`,
+`with_bbox_aspect_ratio`, `with_relative_height`, `with_holes` and each
+`_range` and `split_` form), polygon selectors (`inside`, `outside`,
+`overlapping`, `interacting`, `covering`, `members_of`, `in_`, their `not_`
+and `pull_` forms, count-range variants and `split_` pairs), in-place
+`select_` forms, translation (`move_by`/`moved_by`), grid snapping
+(`snap_grid`/`snapped_to_grid`), discrete transform (`transform_trans`), and
+join/boolean in-place aliases (`join`, `join_with`, `and_with`, `or_with`,
+`not_with`, `xor_with`). Relations use exact overlay area for interior overlap
+and exact segment predicates for boundary contact.
 
 `gdsf_kernel::region::RegionBuilder` is the editable accumulator.
 `insert(Polygon)` and `extend` are infallible and do not validate, merge or
