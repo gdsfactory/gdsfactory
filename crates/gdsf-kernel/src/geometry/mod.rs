@@ -7,7 +7,7 @@
 //! [`Polygon::validate`] checks that contract (and polygon topology). Inside it,
 //! predicates use widened integer arithmetic and are exact.
 //!
-//! The `i64` Cargo feature switches every coordinate from `i32` to `i64`.
+//! The `64bit` Cargo feature switches every coordinate from `i32` to `i64`.
 //! Cargo features are additive and unified across a build graph, so the choice
 //! is process-wide: one build has exactly one `Scalar` width.
 //!
@@ -23,16 +23,16 @@ use i_overlay::i_float::int::point::IntPoint;
 
 /// The integer type of a coordinate component.
 ///
-/// It is `i32` by default and `i64` with the `i64` Cargo feature. The same
+/// It is `i32` by default and `i64` with the `64bit` Cargo feature. The same
 /// width is used for every `Vec2` field and every area calculation.
-#[cfg(not(feature = "i64"))]
+#[cfg(not(feature = "64bit"))]
 pub type Scalar = i32;
 
 /// The integer type of a coordinate component.
 ///
-/// It is `i32` by default and `i64` with the `i64` Cargo feature. The same
+/// It is `i32` by default and `i64` with the `64bit` Cargo feature. The same
 /// width is used for every `Vec2` field and every area calculation.
-#[cfg(feature = "i64")]
+#[cfg(feature = "64bit")]
 pub type Scalar = i64;
 
 /// Smallest coordinate allowed by the kernel's arithmetic contract.
@@ -42,11 +42,11 @@ pub const COORD_MIN: Scalar = Scalar::MIN / 2;
 pub const COORD_MAX: Scalar = Scalar::MAX / 2;
 
 /// The next integer width, used for exact products and differences.
-#[cfg(not(feature = "i64"))]
+#[cfg(not(feature = "64bit"))]
 pub(crate) type Wide = i64;
 
 /// The next integer width, used for exact products and differences.
-#[cfg(feature = "i64")]
+#[cfg(feature = "64bit")]
 pub(crate) type Wide = i128;
 
 /// Widen a scalar for exact arithmetic.
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn scalar_width_follows_feature() {
-        assert_eq!(Scalar::BITS, if cfg!(feature = "i64") { 64 } else { 32 });
+        assert_eq!(Scalar::BITS, if cfg!(feature = "64bit") { 64 } else { 32 });
         assert_eq!(COORD_MIN, Scalar::MIN / 2);
         assert_eq!(COORD_MAX, Scalar::MAX / 2);
     }

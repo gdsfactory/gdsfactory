@@ -5,7 +5,7 @@
 //! validation, measurements, point location, and `i_overlay`-backed Boolean
 //! operations.
 //!
-//! The `i64` Cargo feature switches [`geometry::Scalar`] from `i32` to `i64`.
+//! The `64bit` Cargo feature switches [`geometry::Scalar`] from `i32` to `i64`.
 
 #![forbid(unsafe_code)]
 

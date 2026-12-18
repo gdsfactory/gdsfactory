@@ -11,10 +11,10 @@ are `i_overlay` (9.3) and `bytemuck`. All public geometry lives in
 
 ## Coordinate scalar and width feature
 
-`geometry::Scalar` is `i32` by default and `i64` when the `i64` Cargo feature
+`geometry::Scalar` is `i32` by default and `i64` when the `64bit` Cargo feature
 is enabled. This is the only public scalar alias: there are no `Wide` or `Area`
 aliases, and widening for exact arithmetic is private. Cargo features are
-additive and unified, so enabling `i64` for one consumer changes `Scalar` for
+additive and unified, so enabling `64bit` for one consumer changes `Scalar` for
 the whole build; one build has exactly one width.
 
 The shared arithmetic contract is `COORD_MIN..=COORD_MAX`, where
@@ -134,4 +134,4 @@ contract-sized rectangle), point location, zero-copy conversion round-trips,
 all four Boolean rules, holes with unnormalized winding, and the invalid-input
 panic.
 Run both widths with `cargo test -p gdsf-kernel` and `cargo test -p gdsf-kernel
---features i64`.
+--features 64bit`.

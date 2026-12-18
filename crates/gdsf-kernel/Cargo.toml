@@ -13,7 +13,7 @@ path = "src/lib.rs"
 # Switch the coordinate scalar from i32 to i64. This changes the type of every
 # `Scalar` in the public API: Cargo feature unification makes that choice
 # process-wide, so a build uses exactly one width.
-i64 = []
+64bit = []
 
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive", "extern_crate_alloc"] }
