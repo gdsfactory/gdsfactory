@@ -1281,14 +1281,27 @@ impl PyEdges {
     fn edges(&self) -> Vec<PyEdge> {
         self.0.iter().copied().map(PyEdge).collect()
     }
+    fn each(&self) -> Vec<PyEdge> {
+        self.edges()
+    }
     fn __iter__(slf: PyRef<'_, Self>) -> PyResult<Py<PyAny>> {
         edge_iter(slf.py(), slf.edges())
     }
     fn bbox(&self) -> PyBbox {
         PyBbox(self.0.bbox())
     }
-    fn length(&self) -> f64 {
-        self.0.length()
+    fn length(&self) -> i128 {
+        klayout_integer(self.0.length())
+    }
+    fn to_s(&self) -> String {
+        self.edges()
+            .iter()
+            .map(PyEdge::to_s)
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+    fn __repr__(&self) -> String {
+        self.to_s()
     }
     fn moved(&self, dx: Scalar, dy: Scalar) -> Self {
         Self(self.0.moved_by(dx, dy))

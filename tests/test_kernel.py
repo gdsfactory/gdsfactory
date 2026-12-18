@@ -72,6 +72,9 @@ def test_filters_selectors_and_transforms() -> None:
 def test_edges_and_drc_checks() -> None:
     region = kernel.Region([box(0, 0, 100, 100)])
     assert region.edges().count() == 4
+    assert len(region.edges().each()) == 4
+    assert region.edges().length() == 400
+    assert ";" in region.edges().to_s()
     assert region.width_check(100).count() == 0
     assert region.width_check(101).count() == 2
     two = kernel.Region([box(0, 0, 100, 100), box(120, 0, 220, 100)])
