@@ -18,6 +18,7 @@ from typing import (
 import numpy as np
 import numpy.typing as npt
 
+from ._expr import _Expr
 from ._gdsf import _ScalarAnnotation
 
 
@@ -348,8 +349,13 @@ def _compile_value(
 
 def _compile_checks(
     signature: inspect.Signature, qualified: str, *, factory: bool = False
-) -> Callable[[dict[str, object]], None] | None:
-    """Compile once; factories already bind calls and need no extra wrapper."""
+) -> tuple[inspect.Signature, Callable[[dict[str, object]], None] | None]:
+    """Return concrete schema defaults and a resolver for already bound calls."""
+    resolve = None
+    if any(isinstance(p.default, _Expr) for p in signature.parameters.values()):
+        from ._defaults import compile_defaults
+
+        signature, resolve = compile_defaults(signature, qualified)
     checks: list[tuple[str, str, _Check]] = []
     for param in signature.parameters.values():
         label = f"{qualified}.{param.name}"
@@ -364,21 +370,20 @@ def _compile_checks(
         checks.append((param.name, label, validator))
 
     def check(arguments: dict[str, object]) -> None:
+        if resolve is not None:
+            resolve(arguments)
         for name, label, validator in checks:
             if name in arguments:
                 validator(arguments[name], label)
 
-    if not checks:
-        return None
-    check(
-        {
-            p.name: p.default
-            for p in signature.parameters.values()
-            if p.default is not inspect.Parameter.empty
-        }
-    )
+    if not checks and resolve is None:
+        return signature, None
+    for name, label, validator in checks:
+        default = signature.parameters[name].default
+        if default is not inspect.Parameter.empty and not isinstance(default, _Expr):
+            validator(default, label)
 
-    return check
+    return signature, check
 
 
 def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
@@ -420,7 +425,7 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
                 for p in signature.parameters.values()
             ]
         )
-    check = _compile_checks(signature, qualified)
+    concrete, check = _compile_checks(signature, qualified)
     if check is None:
         return func
 
@@ -430,6 +435,8 @@ def validate[**P, R](func: Callable[P, R]) -> Callable[P, R]:
         # Containers and arrays may have been mutated since decoration.
         bound.apply_defaults()
         check(bound.arguments)
+        if concrete is not signature:
+            return func(*bound.args, **bound.kwargs)
         return func(*args, **kwargs)
 
     return wrapper

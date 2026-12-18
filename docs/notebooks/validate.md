@@ -149,6 +149,29 @@ def strip_area(length: PositiveLength, width: Width) -> float:
 assert strip_area(10, 0.45) == 4.5
 ```
 
+## Derive a default with `gf.expr`
+
+For two identical waveguides, the centre-to-centre pitch is usually the width plus the edge-to-edge gap. Unlike a predicate, a default is **overridable**. Passing an explicit pitch replaces that formula, and the span is then computed from the new pitch.
+
+The same syntax works in `@gf.cell`, `@gf.xsection`, `@gf.materializer` and `@gf.validate`. Formulas use named scalar inputs, not the dot. They do not convert units.
+
+```gdsf
+@gf.validate
+def pair_dimensions(
+    width: Width = 0.5,
+    gap: PositiveLength = 0.25,
+    pitch: PositiveLength = gf.expr("width + gap"),
+    span: PositiveLength = gf.expr("pitch + width"),
+) -> tuple[float, float]:
+    return pitch, span
+
+
+assert pair_dimensions() == (0.75, 1.25)
+assert pair_dimensions(gap=0.5) == (1.0, 1.5)
+assert pair_dimensions(pitch=1.5) == (1.5, 2.0)
+print(pair_dimensions(width=0.75))
+```
+
 ## Check lists and mapping values
 
 Suppose we want one total width per port group. In `dict[str, list[Width]]`, the rule applies to each width, not the group names. The error path tells us which group and which element failed.

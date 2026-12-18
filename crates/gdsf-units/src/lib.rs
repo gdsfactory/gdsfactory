@@ -21,6 +21,7 @@
 mod predicate;
 mod unit;
 
+pub use predicate::Expression;
 use predicate::Predicate;
 use std::str::FromStr;
 pub use unit::Unit;
@@ -38,6 +39,8 @@ pub enum Error {
     OutOfRange,
     #[error("invalid predicate at byte {offset}: {reason}")]
     Syntax { offset: usize, reason: &'static str },
+    #[error("invalid expression at byte {offset}: {reason}")]
+    ExpressionSyntax { offset: usize, reason: &'static str },
 }
 
 /// One optional unit and a conjunction of predicates, parsed once per parameter.

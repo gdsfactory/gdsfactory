@@ -27,6 +27,17 @@ Decimal conversions scale by the exponent difference in one multiplication
 or division, avoiding an extra rounding step through an intermediate unit.
 Non-finite inputs or results and nonzero inputs converted to zero are errors.
 
+## Arithmetic expressions
+
+`Expression` parses a numeric formula such as `width + gap`. It shares
+the arithmetic grammar below, but takes ASCII identifiers instead of the
+dot, with no implicit operand, comparisons, attribute access or function
+calls. `names()` lists distinct identifiers in first-use order. The caller
+supplies their numerical values in that order to `evaluate()`; an incorrect
+count or a non-finite operand or intermediate returns `None`. The same
+256-byte bound applies. The Rust parser does not assign meaning to names
+or perform unit conversion.
+
 ## Scalar metadata
 
 Each string specifies either a unit or a predicate, never both.

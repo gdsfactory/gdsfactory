@@ -14,16 +14,16 @@ pub(super) struct Predicate {
 
 #[derive(Debug)]
 enum Expr {
-    Input,
+    Slot(usize),
     Number(f64),
     Negate(Box<Expr>),
     Binary(Box<Expr>, Operation, Box<Expr>),
 }
 
 impl Expr {
-    fn eval(&self, input: f64) -> Option<f64> {
+    fn eval(&self, input: &[f64]) -> Option<f64> {
         let value = match self {
-            Self::Input => input,
+            Self::Slot(index) => *input.get(*index)?,
             Self::Number(n) => *n,
             Self::Negate(expr) => -expr.eval(input)?,
             Self::Binary(left, op, right) => op(left.eval(input)?, right.eval(input)?),
@@ -35,6 +35,7 @@ impl Expr {
 
 impl Predicate {
     pub(super) fn accepts(&self, input: f64) -> bool {
+        let input = std::slice::from_ref(&input);
         let Some(mut left) = self.first.eval(input) else {
             return false;
         };
@@ -62,6 +63,7 @@ impl Predicate {
             rest: text,
             prefix_pending: implicit,
             explicit_input: false,
+            names: None,
         };
         // Bound both parser recursion and the depth of the evaluated tree.
         if text.len() > 256 {
@@ -86,18 +88,69 @@ impl Predicate {
     }
 }
 
+/// Numeric expression with named inputs, compiled to indexed operands.
+#[derive(Debug)]
+pub struct Expression {
+    root: Expr,
+    names: Vec<String>,
+}
+
+impl std::str::FromStr for Expression {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Error> {
+        let text = text.trim();
+        let mut parser = Parser {
+            text,
+            rest: text,
+            prefix_pending: false,
+            explicit_input: false,
+            names: Some(Vec::new()),
+        };
+        if text.len() > 256 {
+            return Err(parser.error("expression exceeds 256 bytes"));
+        }
+        let root = parser.sum()?;
+        if !parser.rest.is_empty() {
+            return Err(parser.error("unexpected token"));
+        }
+        Ok(Self {
+            root,
+            names: parser.names.unwrap(),
+        })
+    }
+}
+
+impl Expression {
+    /// Distinct inputs, in first-use order.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Values follow `names()`. Wrong arity or nonfinite arithmetic fails.
+    pub fn evaluate(&self, values: &[f64]) -> Option<f64> {
+        if values.len() != self.names.len() {
+            return None;
+        }
+        self.root.eval(values)
+    }
+}
+
 struct Parser<'a> {
     text: &'a str,
     rest: &'a str,
     prefix_pending: bool,
     explicit_input: bool,
+    names: Option<Vec<String>>,
 }
 
 impl Parser<'_> {
     fn error(&self, reason: &'static str) -> Error {
-        Error::Syntax {
-            offset: self.text.len() - self.rest.len(),
-            reason,
+        let offset = self.text.len() - self.rest.len();
+        if self.names.is_some() {
+            Error::ExpressionSyntax { offset, reason }
+        } else {
+            Error::Syntax { offset, reason }
         }
     }
 
@@ -163,7 +216,7 @@ impl Parser<'_> {
         // Insert a token, not a character: preserve byte offsets and never
         // turn a leading digit into the fractional part of a decimal.
         if std::mem::take(&mut self.prefix_pending) {
-            return Ok(Expr::Input);
+            return Ok(Expr::Slot(0));
         }
         if self.take("(") {
             let expr = self.sum()?;
@@ -179,6 +232,24 @@ impl Parser<'_> {
             return self.atom();
         }
 
+        if let Some(names) = &mut self.names {
+            if self
+                .rest
+                .starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            {
+                let end = self
+                    .rest
+                    .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .unwrap_or(self.rest.len());
+                let (name, rest) = self.rest.split_at(end);
+                self.rest = rest;
+                let index = names.iter().position(|n| n == name).unwrap_or_else(|| {
+                    names.push(name.to_owned());
+                    names.len() - 1
+                });
+                return Ok(Expr::Slot(index));
+            }
+        }
         // A lone dot is the input; a dot beside digits belongs to a decimal.
         let start = self.rest;
         self.digits();
@@ -186,8 +257,11 @@ impl Parser<'_> {
             self.rest = fraction;
             self.digits();
             if start.len() - self.rest.len() == 1 {
+                if self.names.is_some() {
+                    return Err(self.error("use a parameter name instead of '.'"));
+                }
                 self.explicit_input = true;
-                return Ok(Expr::Input);
+                return Ok(Expr::Slot(0));
             }
         }
         if start.len() == self.rest.len() {
