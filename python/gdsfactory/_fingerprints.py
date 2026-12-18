@@ -415,7 +415,10 @@ def _live_runs(path: str) -> tuple:
     key = path
     if key not in _executed:
         wanted = _path_key(path)
-        key = next((candidate for candidate in _executed if _path_key(candidate) == wanted), path)
+        key = next(
+            (candidate for candidate in _executed if _path_key(candidate) == wanted),
+            path,
+        )
     runs = []
     for name, ran in _executed.get(key, {}).items():
         file = getattr(sys.modules.get(name), "__file__", None)

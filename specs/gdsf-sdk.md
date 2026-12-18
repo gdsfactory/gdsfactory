@@ -2,7 +2,10 @@
 
 A session with no explicit context uses the store’s selected process for native lookups. Explicit builds supply their own context; the selected pointer is not a mutable input to an ongoing build.
 
-Path: `crates/gdsf-sdk`. A library crate.
+Path: `crates/gdsf-sdk`. A library crate. `python::project_python` starts the
+project interpreter in the project root with UTF-8 mode (`PYTHONUTF8=1` and
+`PYTHONIOENCODING=utf-8`), so piped Windows Python output is UTF-8 rather than
+the locale code page.
 
 The user-facing SDK: an ergonomic, session-style API over the store so callers
 never touch the substrate.

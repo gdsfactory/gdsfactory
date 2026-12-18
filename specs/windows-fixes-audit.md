@@ -36,6 +36,10 @@ investigation, not a claim of complete platform coverage.
   (`file:///C:/...`) and UNC shares (`file://server/share/...`) instead of
   treating a UNC host as a relative directory. Native unit test passes.
 
+- `gdsf-sdk`'s `project_python` now sets `PYTHONUTF8=1` and
+  `PYTHONIOENCODING=utf-8` on the child, so Windows piped Python output does not
+  fall back to cp1252 (which corrupted `µm` and could raise on `→`). A native
+  regression checks the child environment.
 - Python project refresh and gdsfactory/library frame classification now compare
   paths using host case rules (`os.path.normcase`), so a Windows project root or
   module path spelled with different drive/folder case still refreshes stale
